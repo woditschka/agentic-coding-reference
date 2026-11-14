@@ -350,11 +350,6 @@ body,
   padding-top: 56px;
 }
 
-/* The journey's three reveals: a gap between the groups, none inside. */
-.reveal .steps + .steps {
-  margin-top: 0.9em;
-}
-
 .reveal .pains li.done {
   color: var(--muted);
   text-decoration: line-through;
