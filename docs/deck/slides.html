@@ -134,6 +134,38 @@
   </aside>
 </section>
 
+<section id="seat" class="content" data-variants="talk">
+  <p class="kicker">Where the human sits</p>
+  <h2>The same loops, a different seat</h2>
+  <div class="columns seats">
+    <div>
+      <h3>Four seats</h3>
+      <ul>
+        <li><strong>Human loop</strong> <span class="small">colleagues share the steps</span></li>
+        <li class="fragment" data-fragment-index="0"><strong>Human loop, assisted</strong> <span class="small">you do every step, an assistant helps</span></li>
+        <li class="fragment" data-fragment-index="1"><strong>Human in the loop</strong> <span class="small">agents do the steps; you review and hand over</span></li>
+        <li class="fragment" data-fragment-index="2"><strong>Human on the loop</strong> <span class="small">you at the start and at the end; the team asks when stuck</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>One workflow</h3>
+      <div class="r-stack renders">
+        <img class="fragment fade-out" data-fragment-index="0" src="../images/pipeline-slide-seat-team.drawio.png" alt="A lane of seven green people above a team's workflow, one over each step. The workflow runs left to right: a feature request pill, then requirements, system design, coding, review code, and judge code, then a merge pill. Four nested loop bands named TDD, review, slice, and codebase hold the steps. Dashed accent return arrows carry consultation and rework.">
+        <img class="fragment current-visible" data-fragment-index="0" src="../images/pipeline-slide-seat-assisted.drawio.png" alt="The same workflow and loops. In the lane above, a green person stands over the request and the merge; over each of the five steps a green person stands above a green box labeled assistant.">
+        <img class="fragment current-visible" data-fragment-index="1" src="../images/pipeline-slide-seat-in.drawio.png" alt="The same workflow and loops. In the lane above, a green agent box sits over each of the five steps. A green person stands over the request, requirements, system design, review code, and the merge; no person over coding or judge code.">
+        <img class="fragment" data-fragment-index="2" src="../images/pipeline-slide-seat-on.drawio.png" alt="The same workflow and loops. In the lane above, a green agent box sits over each of the five steps. A person stands over the request, requirements, system design, and the merge; no person over coding, review code, or judge code.">
+      </div>
+    </div>
+  </div>
+  <aside class="notes">
+    Nothing new in the picture: requirements, design, coding, review, a verdict, merge. Loops every good team runs, the steps shared among colleagues.
+    Click: assisted. Chat, a rules file, skills. Still you at every step; the assistant answers when asked.
+    Click: in the loop. Agents do the steps. You still review, and you carry every handover.
+    Click: on the loop. Same loops, run by the team. You at the start and at the end; a question from coding travels the consultation arrows back to where you stand.
+    The next slides walk these seats, one step at a time; each kicker names the seat.
+  </aside>
+</section>
+
 <section id="pains" class="content" data-variants="talk">
   <p class="kicker">Prompting</p>
   <h2>What stays with you</h2>
@@ -142,6 +174,7 @@
 ├── src/
 └── tests/</pre>
     <ul class="pains">
+      <li class="seat">Human loop, assisted</li>
       <li class="fragment">Re-explain the conventions</li>
       <li class="fragment">Spell out every step yourself</li>
       <li class="fragment">Re-explain the product</li>
@@ -164,6 +197,7 @@
 ├── src/
 └── tests/</pre>
     <ul class="pains">
+      <li class="seat">Human loop, assisted</li>
       <li class="done">Re-explain the conventions</li>
       <li>Spell out every step yourself</li>
       <li>Re-explain the product</li>
@@ -188,6 +222,7 @@
 ├── src/
 └── tests/</pre>
     <ul class="pains">
+      <li class="seat">Human loop, assisted</li>
       <li class="done">Re-explain the conventions</li>
       <li class="done">Spell out every step yourself</li>
       <li>Re-explain the product</li>
@@ -216,6 +251,7 @@
 ├── src/
 └── tests/</pre>
     <ul class="pains">
+      <li class="seat">Human in the loop</li>
       <li class="done">Re-explain the conventions</li>
       <li class="done">Spell out every step yourself</li>
       <li class="done">Re-explain the product</li>
@@ -246,6 +282,7 @@
 ├── src/
 └── tests/</pre>
     <ul class="pains">
+      <li class="seat">Human in the loop</li>
       <li class="done">Re-explain the conventions</li>
       <li class="done">Spell out every step yourself</li>
       <li class="done">Re-explain the product</li>
@@ -279,6 +316,7 @@
 ├── src/
 └── tests/</pre>
     <ul class="pains">
+      <li class="seat">Human on the loop</li>
       <li class="done">Re-explain the conventions</li>
       <li class="done">Spell out every step yourself</li>
       <li class="done">Re-explain the product</li>

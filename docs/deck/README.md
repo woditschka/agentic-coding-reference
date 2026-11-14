@@ -61,7 +61,7 @@ A new demo run changes all four places together; a new results version changes t
 
 A figure slide is a section of class `figure` holding a kicker, a heading, and one image. The stylesheet lays it out as a column: the kicker and heading at the top, the image centered in the height that remains. The heading takes the content-slide size it shares with the demo slide; the title slide's headline keeps its own size. The stylesheet caps each image's height so that every figure renders at the same scale; the deck's figure suite pins the caps to the figures.
 
-The images are the two slide figures under `docs/images/`. `tools/deck/figures.py` holds their layout; `deck.py build` renders the draw.io sources from it, and `deck.py build --check` fails on drift. The draw.io export turns each source into its PNG, with a transparent background so the slide's paper shows through. The principles the figures hold, and the split between them and the doc figures, are the `update-diagrams` skill's § Slide figures.
+The images are the slide figures under `docs/images/`: the memory figure, the agent-team figure, and the seat figure in its four renders. The seat slide is a content slide, not a figure slide: it holds the open-closed slide's two cards, a list naming each state in the narrow one and the figure in the wide one. The wide card stacks the four renders in one `r-stack` and swaps them on the fragments that reveal the list's bullets. The figure carries no title, and the card sets its size, below the scale of the two full-width figures.
 
 ## Looks
 

@@ -1,7 +1,8 @@
-"""Render the deck's slide figures as draw.io sources: the memory figure and the agent-team figure."""
+"""Render the deck's slide figures as draw.io sources: the memory figure, the agent-team figure, and the seat figure."""
 
 import html
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
+from functools import partial
 from pathlib import Path
 from typing import NamedTuple
 
@@ -480,6 +481,7 @@ SPECIALISTS = {
     "rev": Specialist(760, "reviewers"),
     "grad": Specialist(962, "change<br>grader"),
 }
+TEAM_NAMES = {key: specialist.name for key, specialist in SPECIALISTS.items()}
 REQUEST = Box(24, CARD_Y + 4, PILL_W, BOX_HEIGHT - 8)
 MERGE = Box(1164, CARD_Y + 4, PILL_W, BOX_HEIGHT - 8)
 LONG_TERM_STRIP = Box(24, 24, 1232, 44)
@@ -497,9 +499,14 @@ LANE_TO_REQUIREMENTS = 194
 LANE_REWORK = 356
 
 
-def _card(key: str) -> Box:
-    """Return a specialist's card box."""
-    return Box(SPECIALISTS[key].x, CARD_Y, CARD_W, BOX_HEIGHT)
+def _raised(box: Box, rise: int) -> Box:
+    """Return a box moved up the canvas by a rise."""
+    return Box(box.x, box.y - rise, box.w, box.h)
+
+
+def _card(key: str, rise: int = 0) -> Box:
+    """Return a specialist's card box, raised for a figure without the top strip."""
+    return Box(SPECIALISTS[key].x, CARD_Y - rise, CARD_W, BOX_HEIGHT)
 
 
 def _team_long_term_strip() -> list[str]:
@@ -535,20 +542,20 @@ def _team_router_and_log() -> list[str]:
     ]
 
 
-def _team_loops() -> list[str]:
+def _team_loops(rise: int = 0) -> list[str]:
     """Draw the four nested loop bands, each named once at a corner."""
     cells = [
         _vertex(
             f"band_{loop.key}",
             "",
             _style(LOOP_BAND, fillColor=loop.fill, strokeColor=loop.stroke),
-            loop.box,
+            _raised(loop.box, rise),
         )
         for loop in LOOPS
     ]
     # The names follow every band, so no inner band paints over an outer name.
     for loop in LOOPS:
-        box = loop.box
+        box = _raised(loop.box, rise)
         if loop.key == "inner":
             # The innermost name sits bottom-left, clear of the consultation lanes.
             style = _style(LOOP_NAME, align="left", spacingLeft=8)
@@ -560,15 +567,15 @@ def _team_loops() -> list[str]:
     return cells
 
 
-def _team_flow() -> list[str]:
-    """Draw the request, the five specialists, and the merge, joined in order."""
-    cells = [_vertex("user", "Feature request", _style(PILL), REQUEST)]
+def _flow(names: Mapping[str, str], merge: str, rise: int = 0) -> list[str]:
+    """Draw the request, the five named cards, and the merge, joined in order."""
+    cells = [_vertex("user", "Feature request", _style(PILL), _raised(REQUEST, rise))]
     cells.extend(
-        _vertex(key, specialist.name, _style(CARD), _card(key))
-        for key, specialist in SPECIALISTS.items()
+        _vertex(key, name, _style(CARD), _card(key, rise))
+        for key, name in names.items()
     )
-    cells.append(_vertex("human", "Human merges", _style(PILL), MERGE))
-    chain = ["user", *SPECIALISTS, "human"]
+    cells.append(_vertex("human", merge, _style(PILL), _raised(MERGE, rise)))
+    chain = ["user", *names, "human"]
     cells.extend(
         _edge(f"e{index}", _style(FORWARD), (chain[index], chain[index + 1]))
         for index in range(len(chain) - 1)
@@ -576,44 +583,56 @@ def _team_flow() -> list[str]:
     return cells
 
 
-def _return(
-    cell_id: str, ends: tuple[str, str], fractions: tuple[float, float], lane: int
-) -> str:
+class Return(NamedTuple):
+    """A return arrow: its id, its two cards, where it leaves and enters, and its lane."""
+
+    cell_id: str
+    ends: tuple[str, str]
+    fractions: tuple[float, float]
+    lane: int
+
+
+RETURNS = (
+    Return("c_sde", ("fi", "sde"), (0.35, 0.65), LANE_TO_DESIGN),
+    Return("c_pre", ("fi", "pre"), (0.65, 0.35), LANE_TO_REQUIREMENTS),
+    Return("r_work", ("rev", "fi"), (0.5, 0.5), LANE_REWORK),
+)
+
+
+def _return(arrow: Return, rise: int = 0) -> str:
     """Draw a return arrow out of one card at a fraction, along a lane, into another."""
-    source, target = ends
-    exit_fraction, entry_fraction = fractions
-    side = 0 if lane < CARD_Y else 1
+    source, target = arrow.ends
+    exit_fraction, entry_fraction = arrow.fractions
+    side = 0 if arrow.lane < CARD_Y else 1
     return _edge(
-        cell_id,
+        arrow.cell_id,
         _style(RETURN) + _anchors((exit_fraction, side), (entry_fraction, side)),
-        ends,
+        arrow.ends,
         Route(
             (
-                Point(_x_at(_card(source), exit_fraction), lane),
-                Point(_x_at(_card(target), entry_fraction), lane),
+                Point(_x_at(_card(source), exit_fraction), arrow.lane - rise),
+                Point(_x_at(_card(target), entry_fraction), arrow.lane - rise),
             )
         ),
     )
 
 
-def _team_returns() -> list[str]:
+def _team_returns(rise: int = 0) -> list[str]:
     """Draw the consultation lanes and the rework lane, each labeled in its gap."""
     design, reviewers = _card("sde"), _card("rev")
     return [
-        _return("c_sde", ("fi", "sde"), (0.35, 0.65), LANE_TO_DESIGN),
-        _return("c_pre", ("fi", "pre"), (0.65, 0.35), LANE_TO_REQUIREMENTS),
-        _return("r_work", ("rev", "fi"), (0.5, 0.5), LANE_REWORK),
+        *(_return(arrow, rise) for arrow in RETURNS),
         _vertex(
             "l_cons",
             "consultation",
             _style(ARROW_LABEL, fillColor=LOOP_FILL),
-            Box(design.x + 24, LANE_TO_REQUIREMENTS + 7, 116, 24),
+            Box(design.x + 24, LANE_TO_REQUIREMENTS + 7 - rise, 116, 24),
         ),
         _vertex(
             "l_work",
             "rework",
             _style(ARROW_LABEL, fillColor=LOOP_FILL),
-            Box(reviewers.x - 24, LANE_REWORK + 6, 96, 24),
+            Box(reviewers.x - 24, LANE_REWORK + 6 - rise, 96, 24),
         ),
     ]
 
@@ -633,7 +652,7 @@ def agent_team_figure() -> str:
     cells = [
         *_team_long_term_strip(),
         *_team_loops(),
-        *_team_flow(),
+        *_flow(TEAM_NAMES, "Human merges"),
         *_team_returns(),
         *_team_router_and_log(),
         *_team_titles(),
@@ -641,9 +660,149 @@ def agent_team_figure() -> str:
     return _document(TEAM_SIZE, cells)
 
 
+# --- the seat figure ----------------------------------------------------------
+#
+# The agent-team figure's flow and loops in a human team's words, under one
+# lane that shows who stands at each step. The lane takes the place of the
+# long-term strip and has no box of its own; no memory band and no router is
+# drawn. The figure renders once per seat, and the slide swaps the renders
+# beside a list naming each
+# seat: people at every step, then one person doing every step with an agent
+# beside them, then agents doing the steps with that person at the start, the
+# review, and the end, then that person at the start and the end alone. The
+# lane holds two rows, each
+# mark centered over its step: people above, agents below, nearest the work.
+# A person attending a step is joined to its helper by a short two-way link;
+# a person whose attention is elsewhere stays as a pale outline, so the seats
+# read as attention moving, not as people leaving.
+# One color coding holds across the seats: a person is an accent silhouette,
+# the requester a lighter one,
+# an agent or an assistant an accent-edged chip in the loop tint, named on it.
+
+PERSON = Size(28, 36)
+AGENT_CHIP = Size(96, 30)
+SEAT_LANE = Box(24, 24, 1232, 112)
+PEOPLE_ROW_Y = SEAT_LANE.y + 10
+# The gap between a person and the helper below holds the link that joins them.
+AGENT_ROW_Y = PEOPLE_ROW_Y + PERSON.h + 26
+# The loops sit one gap under the lane, as the agent-team figure's sit under
+# its long-term strip; the lane is taller than the strip, so they sit lower.
+SEAT_RISE = -52
+SEAT_SIZE = Size(1280, 556)
+STEP_NAMES = {
+    "pre": "requirements",
+    "sde": "system<br>design",
+    "fi": "coding",
+    "rev": "review<br>code",
+    "grad": "judge<br>code",
+}
+PERSON_MARK: Style = {
+    "shape": "actor",
+    "html": 1,
+    "fillColor": ACCENT,
+    "strokeColor": ACCENT,
+}
+# The person who brings the request is someone else than the person in the
+# loop: the same silhouette in the innermost loop's lighter green.
+REQUESTER_TINT = LOOPS[-1].stroke
+REQUESTER_MARK: Style = {
+    **PERSON_MARK,
+    "fillColor": REQUESTER_TINT,
+    "strokeColor": REQUESTER_TINT,
+}
+# A person whose attention is elsewhere stays in the picture as an outline.
+PERSON_AWAY: Style = {
+    **PERSON_MARK,
+    "fillColor": "none",
+    "strokeColor": LOOP_STROKE,
+    "strokeWidth": 1.6,
+}
+# A person working with a helper is joined to it: attention, both ways.
+ATTENTION: Style = {
+    **MEMORY_LINK,
+    "endSize": 5,
+    "startSize": 5,
+    "strokeColor": ACCENT,
+    "strokeWidth": 2,
+}
+ALL_STEPS = ("user", *STEP_NAMES, "human")
+
+
+class Seat(NamedTuple):
+    """One render of the seat figure: the steps a person stands at, and those a helper works.
+
+    The helper is an agent, except on the assisted seat, where it is an assistant
+    that answers the person doing the step.
+    """
+
+    people: tuple[str, ...]
+    agents: tuple[str, ...] = ()
+    helper: str = "agent"
+
+
+SEATS = {
+    "team": Seat(ALL_STEPS),
+    "assisted": Seat(ALL_STEPS, tuple(STEP_NAMES), "assistant"),
+    "in": Seat(("user", "pre", "sde", "rev", "human"), tuple(STEP_NAMES)),
+    "on": Seat(("user", "pre", "sde", "human"), tuple(STEP_NAMES)),
+}
+
+
+def _step_center(key: str) -> int:
+    """Return the canvas x a step's lane marks center on."""
+    box = {"user": REQUEST, "human": MERGE}.get(key) or _card(key)
+    return box.x + box.w // 2
+
+
+def _person(cell_id: str, key: str, style: Style) -> str:
+    """Draw a person silhouette centered over a step."""
+    box = Box(_step_center(key) - PERSON.w // 2, PEOPLE_ROW_Y, *PERSON)
+    return _vertex(cell_id, "", _style(style), box)
+
+
+def _seat_marks(seat: Seat) -> list[str]:
+    """Draw the people and the helper chips, each centered over its step.
+
+    A person attending a step with a helper is linked to it. At a helper's
+    step the person is not attending, an outline stays: the person is still
+    there, their attention is not.
+    """
+    chip = _style(
+        CARD, arcSize=30, fillColor=LOOP_FILL, strokeColor=ACCENT, fontSize=15
+    )
+    link = _style(ATTENTION) + _anchors((0.5, 1), (0.5, 0))
+    cells = [
+        _person(f"who_{key}", key, REQUESTER_MARK if key == "user" else PERSON_MARK)
+        for key in seat.people
+    ]
+    for key in seat.agents:
+        box = Box(_step_center(key) - AGENT_CHIP.w // 2, AGENT_ROW_Y, *AGENT_CHIP)
+        cells.append(_vertex(f"agent_{key}", seat.helper, chip, box))
+        if key in seat.people:
+            cells.append(_edge(f"link_{key}", link, (f"who_{key}", f"agent_{key}")))
+        else:
+            cells.append(_person(f"away_{key}", key, PERSON_AWAY))
+    return cells
+
+
+def seat_figure(seat: Seat) -> str:
+    """Render the seat figure for one seat: who stands where, over a team's loops."""
+    cells = [
+        *_seat_marks(seat),
+        *_team_loops(SEAT_RISE),
+        *_flow(STEP_NAMES, "Merge", SEAT_RISE),
+        *_team_returns(SEAT_RISE),
+    ]
+    return _document(SEAT_SIZE, cells)
+
+
 FIGURES: dict[str, Callable[[], str]] = {
     "pipeline-slide-memory": memory_figure,
     "pipeline-slide-routing": agent_team_figure,
+    **{
+        f"pipeline-slide-seat-{key}": partial(seat_figure, seat)
+        for key, seat in SEATS.items()
+    },
 }
 
 

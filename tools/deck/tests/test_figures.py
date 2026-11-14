@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for the slide figures: well-formed sources, the conventions the two figures share, and their place in the build."""
+"""Tests for the slide figures: well-formed sources, the conventions the figures share, and their place in the build."""
 
 import pathlib
 import re
@@ -123,6 +123,7 @@ class SharedConventions(unittest.TestCase):
     def setUp(self):
         self.memory = cells(f.memory_figure())
         self.team = cells(f.agent_team_figure())
+        self.seats = {key: cells(f.seat_figure(seat)) for key, seat in f.SEATS.items()}
 
     def test_the_accent_marks_the_control_elements_and_memory_stays_grey(self):
         self.assertEqual(self.memory["talk"].style()["strokeColor"], f.ACCENT)
@@ -143,7 +144,9 @@ class SharedConventions(unittest.TestCase):
 
     def test_every_box_renders_at_the_shared_height(self):
         boxes = [self.memory["person"], self.memory["fi"]]
-        boxes.extend(self.team[key] for key in ("pre", "sde", "fi", "rev", "grad"))
+        steps = ("pre", "sde", "fi", "rev", "grad")
+        boxes.extend(self.team[key] for key in steps)
+        boxes.extend(self.seats["on"][key] for key in steps)
         for box in boxes:
             self.assertEqual(box.geometry["height"], str(f.BOX_HEIGHT))
 
@@ -162,6 +165,10 @@ class SharedConventions(unittest.TestCase):
         team_scale = css_cap(css, ".figure img") / exported_height(self.team)
         memory_scale = css_cap(css, "#memory img") / exported_height(self.memory)
         self.assertAlmostEqual(team_scale, memory_scale, delta=0.01)
+        for key, seat in self.seats.items():
+            with self.subTest(key):
+                seat_scale = css_cap(css, "#seat img") / exported_height(seat)
+                self.assertAlmostEqual(team_scale, seat_scale, delta=0.01)
 
     def test_the_palette_mirrors_the_deck_stylesheet(self):
         css = DECK_CSS.read_text(encoding="utf-8")
@@ -212,6 +219,105 @@ class SharedConventions(unittest.TestCase):
             },
         )
 
+    def test_a_seat_figure_carries_the_loops_in_a_team_s_words_and_no_title(self):
+        shared = {
+            "Feature request",
+            "requirements",
+            "system<br>design",
+            "coding",
+            "review<br>code",
+            "judge<br>code",
+            "Merge",
+            "↺ codebase",
+            "↺ slice",
+            "↺ review",
+            "↺ TDD",
+            "consultation",
+            "rework",
+        }
+        helpers = {
+            "team": set(),
+            "assisted": {"assistant"},
+            "in": {"agent"},
+            "on": {"agent"},
+        }
+        for key, drawn in self.seats.items():
+            with self.subTest(key):
+                self.assertEqual(words_on(drawn), shared | helpers[key])
+
+    def test_a_seat_figure_draws_no_memory_band_and_no_router(self):
+        for key, drawn in self.seats.items():
+            with self.subTest(key):
+                self.assertFalse({"band_ltm", "band_stm", "router"} & set(drawn))
+
+    def test_the_seats_differ_only_in_who_stands_at_each_step(self):
+        def marks(drawn, prefix):
+            return {i.removeprefix(prefix) for i in drawn if i.startswith(prefix)}
+
+        steps = {"pre", "sde", "fi", "rev", "grad"}
+        everywhere = steps | {"user", "human"}
+        self.assertEqual(marks(self.seats["team"], "who_"), everywhere)
+        self.assertEqual(marks(self.seats["team"], "agent_"), set())
+        self.assertEqual(marks(self.seats["assisted"], "who_"), everywhere)
+        self.assertEqual(marks(self.seats["assisted"], "agent_"), steps)
+        self.assertEqual(
+            marks(self.seats["in"], "who_"), {"user", "pre", "sde", "rev", "human"}
+        )
+        self.assertEqual(marks(self.seats["in"], "agent_"), steps)
+        self.assertEqual(
+            marks(self.seats["on"], "who_"), {"user", "pre", "sde", "human"}
+        )
+        self.assertEqual(marks(self.seats["on"], "agent_"), steps)
+
+    def test_a_person_and_an_agent_wear_the_accent_on_every_seat(self):
+        for key, drawn in self.seats.items():
+            for cell_id, cell in drawn.items():
+                if cell_id.startswith(("who_", "agent_")) and cell_id != "who_user":
+                    with self.subTest(seat=key, cell=cell_id):
+                        self.assertEqual(cell.style()["strokeColor"], f.ACCENT)
+
+    def test_the_requester_wears_a_lighter_green_than_the_person_in_the_loop(self):
+        inner_loop = self.team["band_inner"].style()["strokeColor"]
+        for key, drawn in self.seats.items():
+            with self.subTest(key):
+                requester = drawn["who_user"].style()
+                self.assertEqual(requester["fillColor"], inner_loop)
+                self.assertNotEqual(requester["fillColor"], f.ACCENT)
+
+    def test_a_person_attending_a_helper_is_linked_and_one_away_stays_as_an_outline(
+        self,
+    ):
+        def marks(drawn, prefix):
+            return {i.removeprefix(prefix) for i in drawn if i.startswith(prefix)}
+
+        steps = {"pre", "sde", "fi", "rev", "grad"}
+        attended = {"team": set(), "assisted": steps, "in": {"pre", "sde", "rev"}}
+        attended["on"] = {"pre", "sde"}
+        for key, drawn in self.seats.items():
+            with self.subTest(key):
+                helpers = marks(drawn, "agent_")
+                self.assertEqual(marks(drawn, "link_"), attended[key])
+                self.assertEqual(marks(drawn, "away_"), helpers - attended[key])
+                for step in marks(drawn, "away_"):
+                    self.assertEqual(drawn[f"away_{step}"].style()["fillColor"], "none")
+                for step in marks(drawn, "link_"):
+                    link = drawn[f"link_{step}"]
+                    self.assertEqual(link.get("source"), f"who_{step}")
+                    self.assertEqual(link.get("target"), f"agent_{step}")
+                    self.assertEqual(link.style()["strokeColor"], f.ACCENT)
+
+    def test_every_lane_mark_centers_over_its_step(self):
+        drawn = self.seats["assisted"]
+        for key in ("pre", "sde", "fi", "rev", "grad"):
+            step = drawn[key].geometry
+            center = float(step["x"]) + float(step["width"]) / 2
+            for mark in (drawn[f"who_{key}"], drawn[f"agent_{key}"]):
+                with self.subTest(step=key, mark=mark.get("id")):
+                    geometry = mark.geometry
+                    self.assertEqual(
+                        float(geometry["x"]) + float(geometry["width"]) / 2, center
+                    )
+
     def test_the_human_reaches_only_long_term_memory_and_the_team_reaches_both(self):
         links = [c for c in self.memory.values() if c.get("id").startswith("mem_")]
         self.assertEqual(
@@ -250,6 +356,10 @@ class DerivedFigures(unittest.TestCase):
             [
                 images / "pipeline-slide-memory.drawio",
                 images / "pipeline-slide-routing.drawio",
+                images / "pipeline-slide-seat-assisted.drawio",
+                images / "pipeline-slide-seat-in.drawio",
+                images / "pipeline-slide-seat-on.drawio",
+                images / "pipeline-slide-seat-team.drawio",
             ],
         )
 

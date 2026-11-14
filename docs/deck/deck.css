@@ -344,6 +344,10 @@ body,
   max-height: 376px;
 }
 
+.reveal #seat img {
+  max-height: 442px;
+}
+
 /* A content slide is one idea under a kicker, with air above it: a short
    list, a pair table, or two columns. */
 .reveal .slides section.content {
@@ -575,6 +579,39 @@ body,
   margin-top: 0.55em;
 }
 
+/* The seat slide: the open-closed columns' two cards, the narrow one a list
+   naming each seat, the wide one the renders of one figure swapped in
+   place. The card, not the height cap, sets this figure's size. */
+.reveal .columns.seats {
+  grid-template-columns: 386px minmax(0, 1fr);
+  gap: 20px;
+}
+
+/* The list's card is as narrow as its text allows: the side padding shrinks,
+   the text keeps the width it wraps at. */
+.reveal .columns.seats > div:first-child {
+  padding-left: 18px;
+  padding-right: 14px;
+}
+
+/* The figure's card keeps its padding and loses its plate, so the figure
+   sits on the slide's paper beside the list's card. */
+.reveal .columns.seats > div:last-child {
+  padding-left: 8px;
+  padding-right: 0;
+  background: none;
+  border-color: transparent;
+}
+
+.reveal .columns.seats .renders {
+  margin-top: 1.1em;
+}
+
+.reveal .columns.seats .renders img {
+  max-width: 100%;
+  margin: 0;
+}
+
 /* The build slides: the repository tree growing on the left, the five
    pains struck on the right as each step removes one. */
 .reveal .build {
@@ -610,6 +647,14 @@ body,
 
 .reveal .build .pains {
   font-size: 0.85em;
+}
+
+/* The list's first line names the human's seat at this step, as the seat
+   slide named it; the accent and the weight set it apart from the pains. */
+.reveal .pains li.seat {
+  margin-bottom: 0.5em;
+  font-weight: 700;
+  color: var(--accent);
 }
 
 /* The pair table: the results' first-to-latest cells. Rules only between

@@ -115,6 +115,10 @@ class Build(unittest.TestCase):
                 self.deck / "casts" / "casts.js",
                 images / "pipeline-slide-memory.drawio",
                 images / "pipeline-slide-routing.drawio",
+                images / "pipeline-slide-seat-team.drawio",
+                images / "pipeline-slide-seat-assisted.drawio",
+                images / "pipeline-slide-seat-in.drawio",
+                images / "pipeline-slide-seat-on.drawio",
             },
         )
         self.assertFalse((self.deck / "casts" / "casts.js").exists())
