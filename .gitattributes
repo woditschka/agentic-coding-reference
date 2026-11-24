@@ -16,7 +16,7 @@ plugins/** linguist-generated=true
 # The samples' runtime is materialized byte-for-byte from /harness by
 # materialize-samples.sh and committed as the copy channel's delivery surface. Collapse
 # its diffs in review; verify-harness step 3 gates its faithfulness. Only the
-# harness-delivered paths are marked — project-owned files (CLAUDE.md, docs/,
+# harness-delivered paths are marked — project-owned files (AGENTS.md, docs/,
 # layout.toml, settings.json, stack.sh, build files) stay fully reviewable.
 samples/*/.claude/agents/** linguist-generated=true
 samples/*/.claude/skills/** linguist-generated=true

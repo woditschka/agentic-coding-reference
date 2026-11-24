@@ -56,7 +56,7 @@ PH_ALLOW = re.compile(
     r"|plugins/[a-z-]+/_engine/scripts/tests/test_doctor\.py$"
     r"|samples/[a-z-]+/(?:[a-z-]+/)?\.claude/skills/doctor/"
     r"|samples/[a-z-]+/(?:[a-z-]+/)?scripts/tests/test_doctor\.py$"
-    r"|samples/[a-z-]+/(?:[a-z-]+/)?CLAUDE\.md$"
+    r"|samples/[a-z-]+/(?:[a-z-]+/)?AGENTS\.md$"
     r"|samples/[a-z-]+/(?:[a-z-]+/)?docs/(prd|system-design)\.md$"
     r"|samples/go/Makefile$"
     # The eval runner fills the init skeletons' tokens per arm; it and its
@@ -1251,10 +1251,16 @@ def _surface_presence_problems(stack: str) -> list[str]:
         if tool != "claude"
     )
     agent_dirs = tuple(row["agents_dir"] for row in TOOLS.values())
-    forbidden = ("AGENTS.md", ".github/copilot-instructions.md", *mirror_skill_dirs)
-    required = ("CLAUDE.md", *agent_dirs, ".claude/skills")
+    forbidden = (
+        "CLAUDE.md",
+        ".claude/CLAUDE.md",
+        "CLAUDE.local.md",
+        ".github/copilot-instructions.md",
+        *mirror_skill_dirs,
+    )
+    required = ("AGENTS.md", *agent_dirs, ".claude/skills")
     problems = [
-        f"samples/{stack}/{path} exists — CLAUDE.md is the single rules "
+        f"samples/{stack}/{path} exists — AGENTS.md is the single rules "
         "file and skills live in .claude/skills/ only"
         for path in forbidden
         if (sample / path).exists()
@@ -1320,7 +1326,46 @@ def check_layout_invariants(b: Battery) -> None:
     for stack in STACKS:
         problems.extend(_surface_presence_problems(stack))
         problems.extend(_copy_channel_problems(stack))
+    problems.extend(_displaced_rules_file_problems())
     b.report(problems, "cross-tool rules and channel invariants hold")
+
+
+# The second rules files no project carries. A CLAUDE.md variant at the
+# repository root, or in a directory between it and a sample, displaces the
+# rules of every project below it, tracked or not.
+SECOND_RULES_FILES = (
+    "CLAUDE.md",
+    ".claude/CLAUDE.md",
+    "CLAUDE.local.md",
+    ".github/copilot-instructions.md",
+)
+
+
+def _displaced_rules_file_problems() -> list[str]:
+    """Hold the root, the workspace umbrella and members, and the directories above them to the single rules file."""
+    samples = ROOT / "samples"
+    workspace = samples / "product-workspace"
+    # Every directory beside the umbrella is a member or the umbrella itself.
+    projects = sorted(
+        path
+        for path in workspace.iterdir()
+        if path.is_dir() and not path.name.startswith(".")
+    )
+    problems = [
+        f"{rel(directory)} carries no AGENTS.md"
+        for directory in projects
+        if not (directory / "AGENTS.md").is_file()
+    ]
+    if not (ROOT / "AGENTS.md").is_file():
+        problems.append("the repository root carries no AGENTS.md")
+    for directory in (ROOT, samples, workspace, *projects):
+        where = rel(directory) if directory != ROOT else "the repository root"
+        problems.extend(
+            f"{where} carries {name} — AGENTS.md is the single rules file"
+            for name in SECOND_RULES_FILES
+            if (directory / name).exists() or (directory / name).is_symlink()
+        )
+    return problems
 
 
 def _hook_registration_problems() -> list[str]:
@@ -1356,7 +1401,9 @@ def _shipped_skills(stack: str) -> list[str]:
     ]
 
 
-def _skills_table_problems(stack: str, claude_md: str, agents_readme: str) -> list[str]:
+def _skills_table_problems(
+    stack: str, rules_file: str, agents_readme: str
+) -> list[str]:
     """Hold the sample's two skills tables equal to the shipped skill roster, both ways."""
     sample = f"samples/{stack}"
     # Presence is judged against the parsed rows, not a whole-file substring,
@@ -1370,9 +1417,9 @@ def _skills_table_problems(stack: str, claude_md: str, agents_readme: str) -> li
             "'## Skills' — roster empty or heading renamed"
         )
     for name in shipped:
-        if f"| `{name}`" not in claude_md:
+        if f"| `{name}`" not in rules_file:
             problems.append(
-                f"{sample}/CLAUDE.md skills table has no row for shipped skill '{name}'"
+                f"{sample}/AGENTS.md skills table has no row for shipped skill '{name}'"
             )
         if name not in readme_rows:
             problems.append(
@@ -1384,8 +1431,8 @@ def _skills_table_problems(stack: str, claude_md: str, agents_readme: str) -> li
             f"no shipped skills found for stack {stack} — roster empty or path renamed"
         )
     problems.extend(
-        f"{sample}/CLAUDE.md skills table row '{row}' names no shipped skill — ghost row"
-        for row in section_rows(claude_md, r"^## (Agent Usage|Stack-specific skills)")
+        f"{sample}/AGENTS.md skills table row '{row}' names no shipped skill — ghost row"
+        for row in section_rows(rules_file, r"^## (Agent Usage|Stack-specific skills)")
         if row not in shipped
     )
     problems.extend(
@@ -1414,7 +1461,7 @@ def _agents_readme_problems(stack: str, agents_readme: str) -> list[str]:
 def _owned_file_problems(stack: str) -> list[str]:
     """Check presence of every project-owned file and byte-identity of the verbatim ones."""
     owned = [
-        ("CLAUDE.md", HERE / "init/stacks" / stack / "CLAUDE.md"),
+        ("AGENTS.md", HERE / "init/stacks" / stack / "AGENTS.md"),
         (".claude/settings.json", HERE / "init/core/.claude/settings.json"),
         ("scripts/layout.toml", HERE / "init/stacks" / stack / "scripts/layout.toml"),
         ("scripts/backlog.sh", HERE / "init/core/scripts/backlog.sh"),
@@ -1536,10 +1583,10 @@ def _adr_placement_problems(stack: str) -> list[str]:
 
 def _stack_roster_problems(stack: str) -> list[str]:
     """Gate one sample's project-owned rosters against the shipped runtime."""
-    claude_md = read_text(ROOT / "samples" / stack / "CLAUDE.md")
+    rules_file = read_text(ROOT / "samples" / stack / "AGENTS.md")
     agents_readme = read_text(ROOT / "samples" / stack / ".claude/agents/README.md")
     return [
-        *_skills_table_problems(stack, claude_md, agents_readme),
+        *_skills_table_problems(stack, rules_file, agents_readme),
         *_agents_readme_problems(stack, agents_readme),
         *_owned_file_problems(stack),
         *_brief_problems(stack),
@@ -1561,14 +1608,14 @@ def _chapter(text: str, heading: str) -> str:
 
 
 def _root_skill_table_problems() -> list[str]:
-    """Hold the root CLAUDE.md skill table and the adoption chapter to the root skills."""
-    root_rows = section_rows(read_text(ROOT / "CLAUDE.md"), r"^## Root-Level Skills$")
+    """Hold the root AGENTS.md skill table and the adoption chapter to the root skills."""
+    root_rows = section_rows(read_text(ROOT / "AGENTS.md"), r"^## Root-Level Skills$")
     adoption = _chapter(read_text(ROOT / "docs/adoption-guide.md"), ADOPTION_CHAPTER)
     root_skills = sorted(
         path.name for path in (ROOT / ".claude/skills").iterdir() if path.is_dir()
     )
     problems = [
-        f"root CLAUDE.md Root-Level Skills table has no row for skill '{name}'"
+        f"root AGENTS.md Root-Level Skills table has no row for skill '{name}'"
         for name in root_skills
         if name not in root_rows
     ]
@@ -1585,7 +1632,7 @@ def _root_skill_table_problems() -> list[str]:
             "no root skills found under .claude/skills/ — roster empty or path renamed"
         )
     problems.extend(
-        f"CLAUDE.md table row '{row}' names no root skill — ghost row"
+        f"AGENTS.md table row '{row}' names no root skill — ghost row"
         for row in root_rows
         if row not in root_skills
     )
@@ -1631,10 +1678,10 @@ def _placeholder_canary_problems() -> list[str]:
     """Confirm the init skeletons still carry the token the gate scans for."""
     problems = []
     for stack in STACKS:
-        skeleton = HERE / "init/stacks" / stack / "CLAUDE.md"
+        skeleton = HERE / "init/stacks" / stack / "AGENTS.md"
         if not skeleton.is_file() or PH_TOKENS[0] not in read_text(skeleton):
             problems.append(
-                f"{PH_TOKENS[0]} not found in harness/init/stacks/{stack}/CLAUDE.md "
+                f"{PH_TOKENS[0]} not found in harness/init/stacks/{stack}/AGENTS.md "
                 "— token format changed; the placeholder gate is scanning for nothing"
             )
     return problems
@@ -2029,7 +2076,7 @@ _EXTERNAL_LINK_SCHEMES = ("http://", "https://", "mailto:")
 
 def _link_sources() -> list[Path]:
     """List the root-level markdown files whose links are checked."""
-    files = [ROOT / "README.md", ROOT / "CLAUDE.md", ROOT / "harness/README.md"]
+    files = [ROOT / "README.md", ROOT / "AGENTS.md", ROOT / "harness/README.md"]
     for pattern in ("docs/**/*.md", ".claude/skills/**/*.md", "tools/**/*.md"):
         files.extend(ROOT.glob(pattern))
     # Run pages under evals/results/runs/ embed agent-authored findings whose

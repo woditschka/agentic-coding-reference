@@ -9,7 +9,7 @@ description: >-
   working-tree diff, or of a commit range when one is given. The default run
   scopes the judgment layers to the diff; "/audit-harness full" runs all six
   consistency checks across the samples.
-  The root CLAUDE.md maintainer loop states when each tier runs. Root-only
+  The root AGENTS.md maintainer loop states when each tier runs. Root-only
   (Claude Code).
 compatibility:
   - claude-code
@@ -37,7 +37,7 @@ else.
 
 ## Tiers
 
-The maintainer loop in the root `CLAUDE.md` is the canonical statement of when
+The maintainer loop in the root `AGENTS.md` is the canonical statement of when
 each tier runs; this table maps only tier → invocation.
 
 | Tier | What runs |
@@ -104,7 +104,7 @@ the numbering, and a renumbering must not invalidate this table.
 | Retired section | Now proven by |
 |---|---|
 | Samples match source; skill parity between samples; orphans | the materialization-faithfulness step (extras count) |
-| Cross-tool layout rules (no AGENTS.md, skills in `.claude/skills/` only, all surfaces present); copy-channel invariants (`channel="copy"`, `extensions=[]`, runtime tracked, `.gitignore` scope) | the layout-invariants step |
+| Cross-tool layout rules (no `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`, or `.github/copilot-instructions.md` beside `AGENTS.md`, at the root, in a sample, or in a workspace member; skills in `.claude/skills/` only, all surfaces present); copy-channel invariants (`channel="copy"`, `extensions=[]`, runtime tracked, `.gitignore` scope) | the layout-invariants step |
 | Skills-table name rows (samples and root, both directions), agents README roster, init skeleton coverage, brief roster, sample `docs/adr/` holds only README.md | the roster step — row *descriptions* stay judgment (check 5) |
 | Template placeholders confined to documented locations (per-file allowlist) | the placeholder step — token *placement* inside an allowed brief stays judgment |
 | Root handbook vs installed copy (pinned delta); sample doc self-containment | the handbook-delta step — a change to `handbook-delta.expected` itself is reviewed as content drift |
@@ -126,7 +126,7 @@ a diff on **either side** of the comparison triggers it.
 |---|---|
 | agent or skill bodies shipped from `/harness` | checks 1–2 (`/audit-agents` sections scoped to the changed agents; root skills ship in no sample — check 5 and Layer 3 cover them) |
 | consultation or routing content (coordinator, `system-design-expert`, `handoff-routing`, `tdd-workflow`, `design-validation`, the consultation schemas) | checks 3–4 |
-| root docs, `CLAUDE.md`, `README.md`, a quality-gate home, a `harness/init/` skeleton | check 5 |
+| root docs, `AGENTS.md`, `README.md`, a quality-gate home, a `harness/init/` skeleton | check 5 |
 | `docs/agentic-harness.md` or its installed copy | checks 4–6 (check 4 guards the handbook's own verdict prose) |
 | a canonical comparison home: `schemas/scratch/`, the `handoff-routing` skill, a roster or the `TOOLS` registry in `harness/registry.py` (the sole roster home — `registry.sh` carries none) | checks 5–6; check 2 for a tool-roster change |
 
@@ -151,7 +151,7 @@ proves the bodies identical. Map every finding back to source:
 
 - A finding in **every** sample, on a file sourced from `core/` → fix in `harness/core/…`.
 - A finding confined to **one stack** → fix in `harness/stacks/<stack>/…`.
-- A finding on a project-owned committed file (`CLAUDE.md`, `scripts/layout.toml`, `docs/` briefs) → fix the skeleton in `harness/init/…` or the doctor template.
+- A finding on a project-owned committed file (`AGENTS.md`, `scripts/layout.toml`, `docs/` briefs) → fix the skeleton in `harness/init/…` or the doctor template.
 
 Then re-materialize and re-run to confirm the finding clears.
 
@@ -180,8 +180,8 @@ design-block context; `approved`/`blocked` stay valid for `review-feedback`.
 **5. Root doc and quality-gate alignment.**
 
 - Scratch-state names, record types, and agent names in root docs agree with the canonical homes: the `handoff-routing` skill and `schemas/scratch/`. The reviewer roster's canonical homes are `review-workflow` § Review Phase and `scripts/doctor-expectations.toml` — the doctor enforces the TOML floor; the two homes' agreement is this check's judgment. The `review-feedback` schema only shape-checks the `author` name.
-- Skills-table row *descriptions* match what the skill actually does — in each sample's `CLAUDE.md` and in the root `CLAUDE.md` table (the README carries no skills table; it links out); the battery gates only the name rosters.
-- Per sample, the quality gate agrees across its three homes: the `CLAUDE.md` Quality Gate chapter, the `code-quality-gate` skill, and the code-quality-reviewer's permitted commands. Java additionally carries `formatJava` and `checkJavaFormat` where each applies.
+- Skills-table row *descriptions* match what the skill actually does — in each sample's `AGENTS.md` and in the root `AGENTS.md` table (the README carries no skills table; it links out); the battery gates only the name rosters.
+- Per sample, the quality gate agrees across its three homes: the `AGENTS.md` Quality Gate chapter, the `code-quality-gate` skill, and the code-quality-reviewer's permitted commands. Java additionally carries `formatJava` and `checkJavaFormat` where each applies.
 - Bare path-shaped tokens outside markdown-link syntax (backticked paths in prose, fenced usage lines) resolve — the battery's link step checks markdown-link targets only.
 
 **6. Samples reflect `docs/agentic-harness.md`.** The doc is the bar for what
@@ -226,7 +226,7 @@ lane. Two rules are non-negotiable:
 |---|---|
 | any script (shipped or maintainer — `harness/`, `tools/`, engines), a hook, a hook registration (`hooks.json`, hook entries in `settings.json`), or a schema | scripts correctness **and** security |
 | agent or skill bodies or frontmatter, marketplace assets | docs-and-skills, cross-tool reach (a widened `tools:` grant also trips sticky security) |
-| root docs (incl. `docs/images`), `CLAUDE.md`, `README.md`, ADRs, root skills, `handbook-delta.expected`, `enforcer-tactics.expected`, `evals/results/notes.toml` (note text is prose under the documentation standards; figures a note states must match the derived tables) | docs-and-skills |
+| root docs (incl. `docs/images`), `AGENTS.md`, `README.md`, ADRs, root skills, `handbook-delta.expected`, `enforcer-tactics.expected`, `evals/results/notes.toml` (note text is prose under the documentation standards; figures a note states must match the derived tables) | docs-and-skills |
 | a rename or retirement of a skill, agent, term, or path (content-keyed: judge the hunks, not the paths) | docs-and-skills (stale-reference sweep) |
 | a principle, quality-bar clause, or reference brief added or moved (content-keyed: judge the hunks, not the paths) | symmetry |
 | anything (every run with a diff) | whole-change |
@@ -237,9 +237,9 @@ misses, not close calls.
 ### The lanes
 
 - **Scripts/engines** (bash, python — shipped or maintainer): correctness and **no behavior regression**; run the affected test suites; check idiom (see the `document-writing` standards for prose, shellcheck/py-syntax for code). On a diff that preserves behavior, compare test lines changed against source lines changed. A ratio well above one is a finding against the tests, coupled to structure, with the weight of a gap. Security is the next lane's job, not this one's.
-- **Security** — a security lens over the diff's untrusted-input surfaces: scripts, hooks, and prose that directs shell command construction. Cover four: log or record content rendered to a terminal (escape injection), shell command construction, path handling, and the `PreToolUse` hooks' auto-approve or deny scope. Hook scripts and their registration both count. The deterministic linters (shellcheck, bandit) run in the battery and gate the mechanical findings; this lens hunts what they cannot — trust-boundary reasoning. The handoff log is agent-authored: treat every field of it as untrusted input.
+- **Security** — a security lens over the diff's untrusted-input surfaces: scripts, hooks, and prose that directs shell command construction. Cover five: log or record content rendered to a terminal (escape injection), shell command construction, and path handling. Then the `PreToolUse` hooks' auto-approve or deny scope, and the text a `SessionStart` hook prints into the session context. Hook scripts and their registration both count. The deterministic linters (shellcheck, bandit) run in the battery and gate the mechanical findings; this lens hunts what they cannot — trust-boundary reasoning. The handoff log is agent-authored: treat every field of it as untrusted input.
 - **Docs and skills** — check five things:
-  - **coherence**: do README, CLAUDE.md, the skills, and the ADRs agree?
+  - **coherence**: do README, AGENTS.md, the skills, and the ADRs agree?
   - **stale-reference sweep**: a renamed or retired term survives only as intentional history in `docs/adr/` or a dated `docs/project-history.md` line.
   - **lost coverage**: did slimming a check drop a guarantee, or did it migrate? A diff touching `harness/handbook-delta.expected` is a re-pin of the handbook delta — review it as content drift, not as a mechanical update.
   - **links and anchors** the diff adds or moves resolve. Repo-wide sweeps are owned elsewhere — file links by the battery's link step, anchors by check 5 — never re-run here.

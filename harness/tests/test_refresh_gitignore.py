@@ -98,6 +98,28 @@ class CommandLineContract(unittest.TestCase):
             check=False,
         )
 
+    def test_a_gitignore_symlink_that_leaves_the_project_is_refused_unwritten(self):
+        with tempfile.TemporaryDirectory() as td:
+            project, outside = Path(td) / "project", Path(td) / "outside"
+            project.mkdir()
+            outside.mkdir()
+            source = Path(td) / "block.txt"
+            source.write_text(TEMPLATE, encoding="utf-8")
+            for name, live in (("dangling", False), ("live", True)):
+                with self.subTest(name=name):
+                    victim = outside / name
+                    if live:
+                        victim.write_text("keep\n", encoding="utf-8")
+                    link = project / ".gitignore"
+                    link.unlink(missing_ok=True)
+                    link.symlink_to(victim)
+                    result = self.run_script(str(link), str(source), MANIFEST)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn("resolves outside the project", result.stderr)
+                    self.assertEqual(victim.exists(), live)
+                    if live:
+                        self.assertEqual(victim.read_text("utf-8"), "keep\n")
+
     def test_a_missing_target_is_created_and_the_count_reported(self):
         with tempfile.TemporaryDirectory() as td:
             template = Path(td) / "block.txt"

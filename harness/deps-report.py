@@ -3,7 +3,7 @@
 
 The mechanical half of the upgrade-deps skill's collect step, plus its
 consistency rule: one item, one version, however many locations restate it
-(build file, README table, CLAUDE.md table, init skeleton). Judgment —
+(build file, README table, AGENTS.md table, init skeleton). Judgment —
 upstream lookup, changelog risk, approval, the bump itself — stays in the
 skill. A missing location or a version disagreement exits non-zero: the
 class of drift where a bump lands in the sample but not the skeleton every
@@ -49,20 +49,20 @@ ITEMS: dict[str, list[tuple[str, str]]] = {
     "go": [
         ("samples/go/go.mod", r"^go (\S+)"),
         ("samples/go/README.md", r"^\| Go \| ([^|]+?) \|"),
-        ("samples/go/CLAUDE.md", r"^\| Go \| ([^|]+?) \|"),
-        ("harness/init/stacks/go/CLAUDE.md", r"^\| Go \| ([^|]+?) \|"),
+        ("samples/go/AGENTS.md", r"^\| Go \| ([^|]+?) \|"),
+        ("harness/init/stacks/go/AGENTS.md", r"^\| Go \| ([^|]+?) \|"),
     ],
     "golangci-lint": [
         ("samples/go/Makefile", r"^GOLANGCI_LINT_VERSION\s*[?:]?=\s*(\S+)"),
         ("samples/go/README.md", r"^\| golangci-lint \| ([^|]+?) \|"),
-        ("samples/go/CLAUDE.md", r"^\| golangci-lint \| ([^|]+?) \|"),
-        ("harness/init/stacks/go/CLAUDE.md", r"^\| golangci-lint \| ([^|]+?) \|"),
+        ("samples/go/AGENTS.md", r"^\| golangci-lint \| ([^|]+?) \|"),
+        ("harness/init/stacks/go/AGENTS.md", r"^\| golangci-lint \| ([^|]+?) \|"),
     ],
     "java": [
         ("samples/java-spring-boot/build.gradle", r"JavaLanguageVersion\.of\((\d+)\)"),
         ("samples/java-spring-boot/README.md", r"^\| Java \| ([^|]+?) \|"),
-        ("samples/java-spring-boot/CLAUDE.md", r"^\| Java \| ([^|]+?) \|"),
-        ("harness/init/stacks/java-spring-boot/CLAUDE.md", r"^\| Java \| ([^|]+?) \|"),
+        ("samples/java-spring-boot/AGENTS.md", r"^\| Java \| ([^|]+?) \|"),
+        ("harness/init/stacks/java-spring-boot/AGENTS.md", r"^\| Java \| ([^|]+?) \|"),
         *(
             (f"{WORKSPACE}/{m}/build.gradle", JAVA_TOOLCHAIN_RE)
             for m in WORKSPACE_MEMBERS
@@ -75,9 +75,9 @@ ITEMS: dict[str, list[tuple[str, str]]] = {
             r"gradle-([0-9][0-9.]*)-bin\.zip",
         ),
         ("samples/java-spring-boot/README.md", r"^\| Gradle \| ([^|]+?) \|"),
-        ("samples/java-spring-boot/CLAUDE.md", r"^\| Gradle \| ([^|]+?) \|"),
+        ("samples/java-spring-boot/AGENTS.md", r"^\| Gradle \| ([^|]+?) \|"),
         (
-            "harness/init/stacks/java-spring-boot/CLAUDE.md",
+            "harness/init/stacks/java-spring-boot/AGENTS.md",
             r"^\| Gradle \| ([^|]+?) \|",
         ),
         (
@@ -99,9 +99,9 @@ ITEMS: dict[str, list[tuple[str, str]]] = {
             r"id 'org\.springframework\.boot' version '([^']+)'",
         ),
         ("samples/java-spring-boot/README.md", r"^\| Spring Boot \| ([^|]+?) \|"),
-        ("samples/java-spring-boot/CLAUDE.md", r"^\| Spring Boot \| ([^|]+?) \|"),
+        ("samples/java-spring-boot/AGENTS.md", r"^\| Spring Boot \| ([^|]+?) \|"),
         (
-            "harness/init/stacks/java-spring-boot/CLAUDE.md",
+            "harness/init/stacks/java-spring-boot/AGENTS.md",
             r"^\| Spring Boot \| ([^|]+?) \|",
         ),
         *(

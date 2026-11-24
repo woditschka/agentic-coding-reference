@@ -46,7 +46,7 @@ For each source, extract the current state of:
 | **Tool permissions** | New tool names, permission syntax changes |
 | **Model support** | New models, changed model IDs, deprecated models |
 | **Multi-agent** | Agent Teams status changes, new orchestration features |
-| **Compatibility** | Changes to cross-tool behavior (CLAUDE.md reading, AGENTS.md fallback) |
+| **Compatibility** | Changes to cross-tool behavior (`AGENTS.md` reading, the `CLAUDE.md` shadowing rule) |
 | **New features** | Capabilities not mentioned in the current doc |
 | **Deprecations** | Features marked deprecated or removed |
 
@@ -121,7 +121,7 @@ Do NOT apply edits automatically. Present them for review.
 
 After edits are applied, recommend:
 
-1. Run `harness/verify-harness.py --quick` (tier 0 for a docs-only edit); before committing a substantive change, `/audit-harness` per the maintainer loop in the root `CLAUDE.md`.
+1. Run `harness/verify-harness.py --quick` (tier 0 for a docs-only edit); before committing a substantive change, `/audit-harness` per the maintainer loop in the root `AGENTS.md`.
 2. Check if any new frontmatter fields should be added to project agent definitions.
 3. Check if any new skill discovery paths change the compatibility rules.
 4. Update the `Status:` snapshot date at the top of `docs/cross-tool-strategy.md`.

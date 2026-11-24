@@ -187,3 +187,5 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-11-02** — Record the owner's reach and a split's position in the ledger: an unattended run resumes on the decisions, and a re-split routes its next slice.
 - **2026-11-04** — Accept the owner-reach decision on its measured arm; record the stopped v0.4.12 row, its cost rise traced to the fixture base.
 - **2026-11-05** — Record the v0.4.13 sweep: 15 of 15 on the bar at a rep-set of $20.68, reversing the v0.4.12 rise on its own base.
+- **2026-11-24** — Make `AGENTS.md` the single rules file and retire `CLAUDE.md`: materialize migrates consumers, the doctor and a session-start hook catch a displacing file.
+- **2026-11-25** — Accept the `AGENTS.md` decision on its measured arm: 10 of 10 with the rules file loaded in every session; the bench probes for it, and a test upgrades past releases.

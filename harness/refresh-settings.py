@@ -19,6 +19,7 @@ from typing import Any
 USAGE = "usage: refresh-settings.py <target-settings.json> <template-settings.json> <target-root>"
 ARGS = 4
 USAGE_EXIT = 2
+FAILURE_EXIT = 1
 # .sh is parsed too, so a legacy matcher forms a recognized pair and a re-run
 # stays idempotent on it; the stale entry lingers for a human to prune.
 HOOK_RE = re.compile(r"\.claude/hooks/([A-Za-z0-9._-]+\.(?:py|sh))")
@@ -137,12 +138,32 @@ def _add_missing_matchers(
     return changed
 
 
+def _stays_inside(path: Path, root: Path) -> bool:
+    # A dangling or self-referential link is refused with the escaping ones.
+    if path.is_symlink() and not path.exists():
+        return False
+    try:
+        return path.resolve().is_relative_to(root)
+    except (OSError, RuntimeError):
+        return False
+
+
 def main(argv: list[str]) -> int:
     """Refresh the target settings from the command line and return the exit code."""
     if len(argv) != ARGS:
         print(USAGE, file=sys.stderr)
         return USAGE_EXIT
     target_path, template_path, root = Path(argv[1]), Path(argv[2]), Path(argv[3])
+    # The settings file is the project's, so a symlink on its path is
+    # untrusted: one that leaves the project would carry the harness hooks
+    # into another file, such as the user-level settings.
+    if not _stays_inside(target_path, root.resolve()):
+        print(
+            "refresh-settings: the settings file is a broken symlink or resolves "
+            "outside the project through one — replace it with a real file",
+            file=sys.stderr,
+        )
+        return FAILURE_EXIT
     # The template is harness-owned: a parse error there is a harness bug and raises.
     template = json.loads(template_path.read_text(encoding="utf-8"))
     target = _read_target(target_path)

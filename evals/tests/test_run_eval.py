@@ -2,11 +2,13 @@
 the judge sweep, stage slices, the JUnit parse, and the leak gate."""
 
 import datetime
+import hashlib
 import io
 import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -1901,11 +1903,11 @@ class SeedIntake(unittest.TestCase):
 
 
 class EraContract(unittest.TestCase):
-    def _src(self, root: Path) -> Path:
+    def _src(self, root: Path, rules_file: str = "CLAUDE.md") -> Path:
         stack = root / "src" / "harness" / "init" / "stacks" / "java-spring-boot"
         (stack / "scripts").mkdir(parents=True)
-        (stack / "CLAUDE.md").write_text(
-            "# CLAUDE.md\n\n{{PROJECT_NAME}}: {{PROJECT_DESCRIPTION}}\n",
+        (stack / rules_file).write_text(
+            "# Rules\n\n{{PROJECT_NAME}}: {{PROJECT_DESCRIPTION}}\n",
             encoding="utf-8",
         )
         (stack / "scripts" / "layout.toml").write_text(
@@ -1942,6 +1944,70 @@ class EraContract(unittest.TestCase):
                 self.assertIn("era contract", note)
             self.assertIn("channel chapter", notes[0])
 
+    def test_a_newer_era_writes_its_own_rules_file_and_removes_the_older_name(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = self._src(root, "AGENTS.md")
+            workdir = root / "work"
+            (workdir / "scripts").mkdir(parents=True)
+            (workdir / "CLAUDE.md").write_text("older-era rules", encoding="utf-8")
+            notes = era_project_contract(workdir, src, root / "run.log")
+            self.assertFalse((workdir / "CLAUDE.md").exists())
+            rules = (workdir / "AGENTS.md").read_text(encoding="utf-8")
+            self.assertIn("spring-petclinic: the Spring PetClinic", rules)
+            self.assertIn("## Harness Channel", rules)
+            self.assertIn("CLAUDE.md removed", notes[0])
+
+    def test_an_older_era_removes_the_newer_rules_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = self._src(root, "CLAUDE.md")
+            workdir = root / "work"
+            (workdir / "scripts").mkdir(parents=True)
+            (workdir / "AGENTS.md").write_text("newer-era rules", encoding="utf-8")
+            era_project_contract(workdir, src, root / "run.log")
+            self.assertFalse((workdir / "AGENTS.md").exists())
+            self.assertTrue((workdir / "CLAUDE.md").is_file())
+
+    def test_every_other_instruction_file_leaves_the_workspace(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = self._src(root, "AGENTS.md")
+            workdir = root / "work"
+            (workdir / ".claude").mkdir(parents=True)
+            (workdir / "scripts").mkdir()
+            (workdir / ".claude" / "CLAUDE.md").write_text("nested", encoding="utf-8")
+            (workdir / "CLAUDE.local.md").write_text("local", encoding="utf-8")
+            (workdir / "CLAUDE.md").symlink_to("CLAUDE.local.md")
+            era_project_contract(workdir, src, root / "run.log")
+            self.assertEqual(
+                sorted(p.name for p in workdir.rglob("*.md")), ["AGENTS.md"]
+            )
+
+    def test_a_symlinked_directory_in_the_workspace_is_refused_unwritten(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = self._src(root, "AGENTS.md")
+            workdir, outside = root / "work", root / "outside"
+            workdir.mkdir()
+            outside.mkdir()
+            (outside / "CLAUDE.md").write_text("keep", encoding="utf-8")
+            (workdir / ".claude").symlink_to(outside)
+            with self.assertRaises(RuntimeError):
+                era_project_contract(workdir, src, root / "run.log")
+            self.assertEqual((outside / "CLAUDE.md").read_text("utf-8"), "keep")
+            self.assertFalse((workdir / "AGENTS.md").exists())
+
+    def test_the_entry_prompt_names_the_era_rules_file(self) -> None:
+        self.assertIn(
+            "file (CLAUDE.md) governs", run_eval.era_entry_prompt("CLAUDE.md")
+        )
+        self.assertIn(
+            "file (AGENTS.md) governs", run_eval.era_entry_prompt("AGENTS.md")
+        )
+
     def test_a_version_source_without_skeletons_fails_loud(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -1949,6 +2015,258 @@ class EraContract(unittest.TestCase):
             (root / "work").mkdir()
             with self.assertRaises(RuntimeError):
                 era_project_contract(root / "work", root / "src", root / "run.log")
+
+
+LEGACY_ERA_PROMPT_SHA256 = (
+    "49d574bc0b9630bfac4cf84ec8b33010b0a8675dc92e80e49494dcfaf04901b6"
+)
+
+
+class RulesContextProbe(unittest.TestCase):
+    LOADED = (
+        "2026-11-25T03:00:00.000Z [DEBUG] [cc-plugin-agents-md] $.ui.log (to debug):"
+        " no CLAUDE.md found; AGENTS.md loaded: {paths}\n"
+    )
+
+    def test_the_workspace_rules_file_is_agents_md_before_claude_md(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            workdir = Path(tmp)
+            with self.assertRaises(RuntimeError):
+                run_eval.workspace_rules_file(workdir)
+            (workdir / "CLAUDE.md").write_text("# Older\n", encoding="utf-8")
+            self.assertEqual(run_eval.workspace_rules_file(workdir).name, "CLAUDE.md")
+            (workdir / "AGENTS.md").write_text("# Rules\n", encoding="utf-8")
+            self.assertEqual(run_eval.workspace_rules_file(workdir).name, "AGENTS.md")
+
+    def test_agents_md_counts_only_on_the_debug_log_naming_the_workspace_file(
+        self,
+    ) -> None:
+        workdir = Path("/scratch/work/dev-abc/2026-11-25-visit-edit-r1-T054454")
+        rules = workdir / "AGENTS.md"
+        own = self.LOADED.format(paths=f"/private{workdir}/AGENTS.md")
+        above = self.LOADED.format(paths="/repo/AGENTS.md")
+        both = self.LOADED.format(paths=f"/repo/AGENTS.md, {workdir}/AGENTS.md")
+        self.assertEqual(run_eval.rules_in_context(rules, own, "NONE"), "debug log")
+        self.assertEqual(run_eval.rules_in_context(rules, both, ""), "debug log")
+        # A file above the workspace, a claim by the model, and a mention
+        # outside the load line are not the workspace's rules file loading.
+        self.assertIsNone(run_eval.rules_in_context(rules, above, "LOADED"))
+        self.assertIsNone(run_eval.rules_in_context(rules, "", "LOADED"))
+        self.assertIsNone(
+            run_eval.rules_in_context(
+                rules, f"not loading {workdir}/AGENTS.md: reason", "LOADED"
+            )
+        )
+        # A sibling whose name merely ends with this workspace's name.
+        sibling = self.LOADED.format(
+            paths=f"/scratch/work/other-{workdir.name}/AGENTS.md"
+        )
+        self.assertIsNone(run_eval.rules_in_context(rules, sibling, "LOADED"))
+
+    def test_workspace_entries_see_a_dangling_link_and_skip_the_git_directory(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            workdir = Path(tmp)
+            (workdir / ".git").mkdir()
+            (workdir / ".git" / "HEAD").write_text("ref", encoding="utf-8")
+            (workdir / ".scratch").mkdir()
+            (workdir / ".scratch" / "latest").symlink_to("gone.log")
+            self.assertEqual(
+                run_eval.workspace_entries(workdir), {".scratch", ".scratch/latest"}
+            )
+
+    def a_cell(self, tmp: str) -> SimpleNamespace:
+        workdir = Path(tmp) / "2026-11-25-visit-edit-r1-T000000"
+        workdir.mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=workdir, check=True)
+        (workdir / "AGENTS.md").write_text("# Rules\n", encoding="utf-8")
+        mode = SimpleNamespace(
+            name="host", agent_argv=lambda args: ["claude", *args], env=lambda: None
+        )
+        return SimpleNamespace(
+            workdir=workdir,
+            mode=mode,
+            log=Path(tmp) / "run.log",
+            root_model="some-model",
+        )
+
+    def probe(
+        self,
+        cell: SimpleNamespace,
+        *,
+        exit_code: int = 0,
+        loaded: bool = True,
+        leave: str = "",
+    ) -> str:
+        real_sh = run_eval.sh
+
+        def fake_sh(argv: list[str], **kwargs: Any) -> Any:
+            if argv[0] != "claude":
+                return real_sh(argv, **kwargs)
+            self.argv = argv
+            log = cell.workdir / run_eval.RULES_PROBE_LOG
+            (log.parent / "latest").symlink_to(log.name)
+            path = f"{cell.workdir}/AGENTS.md" if loaded else "/elsewhere/AGENTS.md"
+            log.write_text(self.LOADED.format(paths=path), encoding="utf-8")
+            if leave:
+                (cell.workdir / leave).write_text("stray", encoding="utf-8")
+            return SimpleNamespace(returncode=exit_code, stdout="LOADED\n", stderr="")
+
+        with mock.patch.object(run_eval, "sh", fake_sh):
+            return run_eval.check_rules_in_context(cell)
+
+    def test_a_loaded_rules_file_passes_and_the_workspace_is_left_as_found(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cell = self.a_cell(tmp)
+            before = run_eval.workspace_entries(cell.workdir)
+            note = self.probe(cell)
+            self.assertEqual(
+                note, "rules file: AGENTS.md in the session context (debug log)"
+            )
+            self.assertEqual(run_eval.workspace_entries(cell.workdir), before)
+            self.assertIn("--no-session-persistence", self.argv)
+            self.assertEqual(self.argv[self.argv.index("--model") + 1], "some-model")
+
+    def test_a_session_without_the_rules_file_fails_the_cell(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            self.assertRaisesRegex(RuntimeError, "not in the session's context"),
+        ):
+            self.probe(self.a_cell(tmp), loaded=False)
+
+    def test_a_failed_probe_session_is_named_as_such(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cell = self.a_cell(tmp)
+            with self.assertRaisesRegex(RuntimeError, r"session failed \(exit 3\)"):
+                self.probe(cell, exit_code=3)
+            self.assertFalse((cell.workdir / run_eval.RULES_PROBE_DIR).exists())
+            self.assertIn("rules-context probe", cell.log.read_text(encoding="utf-8"))
+
+    def test_a_probe_session_that_never_returns_is_logged_and_cleaned_up(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cell = self.a_cell(tmp)
+            real_sh = run_eval.sh
+
+            def hung(argv: list[str], **kwargs: Any) -> Any:
+                if argv[0] != "claude":
+                    return real_sh(argv, **kwargs)
+                raise subprocess.TimeoutExpired(argv, 600)
+
+            with (
+                mock.patch.object(run_eval, "sh", hung),
+                self.assertRaises(subprocess.TimeoutExpired),
+            ):
+                run_eval.check_rules_in_context(cell)
+            self.assertFalse((cell.workdir / run_eval.RULES_PROBE_DIR).exists())
+            self.assertIn("did not finish", cell.log.read_text(encoding="utf-8"))
+
+    def test_the_plugin_ids_match_the_shipped_guard(self) -> None:
+        guard = (
+            run_eval.REPO / "harness/core/.claude/hooks/rules-file-guard.py"
+        ).read_text(encoding="utf-8")
+        for plugin in run_eval.RULES_FILE_PLUGINS:
+            self.assertIn(f'"{plugin}"', guard)
+
+    def test_a_probe_that_changes_the_workspace_fails_the_cell(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            self.assertRaisesRegex(RuntimeError, "changed the workspace: stray.txt"),
+        ):
+            self.probe(self.a_cell(tmp), leave="stray.txt")
+
+    def test_a_probe_that_rewrites_an_existing_file_fails_the_cell(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cell = self.a_cell(tmp)
+            subprocess.run(["git", "add", "AGENTS.md"], cwd=cell.workdir, check=True)
+            subprocess.run(
+                [
+                    "git",
+                    "-c",
+                    "user.name=t",
+                    "-c",
+                    "user.email=t@t",
+                    "commit",
+                    "-qm",
+                    "b",
+                ],
+                cwd=cell.workdir,
+                check=True,
+            )
+            with self.assertRaisesRegex(RuntimeError, "changed the workspace"):
+                self.probe(cell, leave="AGENTS.md")
+
+    def test_claude_md_counts_on_the_session_answer(self) -> None:
+        rules = Path("/scratch/work/v0.4.13/cell/CLAUDE.md")
+        self.assertEqual(
+            run_eval.rules_in_context(rules, "", "LOADED\n"), "session answer"
+        )
+        self.assertIsNone(run_eval.rules_in_context(rules, "", "NONE\n"))
+        self.assertIsNone(run_eval.rules_in_context(rules, "", "LOADED or NONE"))
+        self.assertEqual(
+            run_eval.rules_in_context(rules, "", "**LOADED.**"), "session answer"
+        )
+        self.assertIsNone(run_eval.rules_in_context(rules, "", ""))
+
+
+class OperatorPluginPins(unittest.TestCase):
+    LISTING = json.dumps(
+        [
+            {"id": "sut@agent-team-eval", "enabled": True},
+            {"id": "other@market", "enabled": True},
+            {"id": "cc-plugin-easel@builtin", "enabled": True},
+            {"id": "cc-plugin-agents-md@builtin", "enabled": True},
+            {"id": "agents-md@builtin", "enabled": False},
+        ]
+    )
+
+    def test_the_plugin_that_reads_the_rules_file_is_never_pinned_off(self) -> None:
+        pinned = run_eval.operator_plugin_ids(self.LISTING, "sut@agent-team-eval")
+        self.assertEqual(pinned, ("other@market", "cc-plugin-easel@builtin"))
+
+    def test_the_rules_file_plugin_left_enabled_is_no_leak(self) -> None:
+        pinned = run_eval.operator_plugin_ids(self.LISTING, "sut@agent-team-eval")
+        leaks = unpinned_enabled(
+            self.LISTING,
+            "sut@agent-team-eval",
+            (*pinned, *run_eval.RULES_FILE_PLUGINS),
+        )
+        self.assertEqual(leaks, ())
+
+
+class SetupRulesFileNotes(unittest.TestCase):
+    def test_the_rename_line_setup_prints_reaches_the_manifest(self) -> None:
+        # The line is produced by the shipped setup script from the shipped
+        # migration, so a rewording on either side fails here.
+        migrate = run_eval.REPO / "harness" / "rules-file" / "migrate-rules-file.py"
+        setup = (run_eval.REPO / "harness" / "marketplace" / "setup.sh").read_text(
+            "utf-8"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "CLAUDE.md").write_text("# Rules\n", encoding="utf-8")
+            report = subprocess.run(
+                [sys.executable, str(migrate), tmp],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout
+        self.assertIn(f"sed 's/^/{run_eval.SETUP_RULES_FILE_PREFIX}/'", setup)
+        printed = "engines installed\n" + "".join(
+            run_eval.SETUP_RULES_FILE_PREFIX + line + "\n"
+            for line in report.splitlines()
+        )
+        notes = run_eval.setup_rules_file_notes(printed)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("CLAUDE.md → AGENTS.md", notes[0])
+
+    def test_the_era_entry_prompt_for_the_legacy_name_is_pinned(self) -> None:
+        # Rows recorded under --era-contract were measured under this text.
+        digest = hashlib.sha256(
+            run_eval.era_entry_prompt("CLAUDE.md").encode("utf-8")
+        ).hexdigest()
+        self.assertEqual(digest, LEGACY_ERA_PROMPT_SHA256)
 
 
 class EraRootModel(unittest.TestCase):
@@ -1985,15 +2303,18 @@ class EraRootModel(unittest.TestCase):
 
 class AgentClaudeArgs(unittest.TestCase):
     def test_the_frozen_prompt_passes_verbatim(self) -> None:
-        args = agent_claude_args("fix the bug", "opus", dangerous=True, era_entry=False)
+        args = agent_claude_args("fix the bug", "opus", dangerous=True, era_entry=None)
         self.assertEqual(args[:2], ["-p", "fix the bug"])
         self.assertIn("--dangerously-skip-permissions", args)
         self.assertNotIn("--append-system-prompt", args)
 
     def test_the_era_entry_arm_appends_the_system_prompt(self) -> None:
-        args = agent_claude_args("fix the bug", "opus", dangerous=True, era_entry=True)
+        era_prompt = run_eval.era_entry_prompt("CLAUDE.md")
+        args = agent_claude_args(
+            "fix the bug", "opus", dangerous=True, era_entry=era_prompt
+        )
         i = args.index("--append-system-prompt")
-        self.assertEqual(args[i + 1], run_eval.ERA_ENTRY_PROMPT)
+        self.assertEqual(args[i + 1], era_prompt)
         self.assertIn("pipeline-coordinator", args[i + 1])
         self.assertEqual(args[:2], ["-p", "fix the bug"])
 

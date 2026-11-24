@@ -11,7 +11,7 @@ A product workspace is how the harness serves a product whose modules live in se
 | Product | The umbrella | The PRD, the product design, cross-module decisions, the shared vocabulary, the member list, the dependency graph | The harness, on any distribution channel. Every harness session starts here |
 | Module | A member | Its module design, module decisions, an extension brief only where it deviates, its code and build | Its own build. No harness session starts here |
 
-A member carries no harness runtime and no rules file beyond one line that names the umbrella. Claude Code loads a granted directory's rules file once a file under it is read, and Copilot CLI loads a granted directory's agents and skills. A member with a runtime of its own would therefore load two harnesses into one session.
+A member carries no harness runtime and no rules file beyond one line that names the umbrella. Every harness session starts in the umbrella, and the line redirects a session started inside the member. Claude Code loads no rules file from a granted directory. Copilot CLI loads a granted directory's agents and skills, so a member with a runtime of its own would load two harnesses into one session.
 
 ## Operating Modes
 
@@ -41,7 +41,7 @@ A second rule places the briefs. The umbrella states every principle once, with 
 | `testing-principles.md` | yes | extension only | The product states the bar, with the framework floor per stack in its own section; the cross-module rule, consumer-driven contract tests, is one paragraph in the product design's Contracts section. A member that deviates states the deviation, nothing more |
 | `architecture-principles.md` | yes | extension only | The pattern catalog and naming rules are stated once per stack; boundaries between members and the dependency direction are the product design's job |
 | `security-principles.md` | yes | extension only | Trust boundaries run between members, so the product states them; a member adds a boundary of its own only when it has one |
-| `CLAUDE.md` | yes | one line | The umbrella's rules file is authoritative |
+| `AGENTS.md` | yes | one line | The umbrella's rules file is authoritative |
 | `scripts/layout.toml` | yes | no | One layout classifies every member |
 
 The doctor therefore runs two rosters. Product: every brief of a single repository. Module: the module design and its ADRs, plus any extension brief present, held to the same section shape. Every requirement id a module design cites resolves against the umbrella's PRD.
@@ -76,7 +76,7 @@ Reading a sibling needs no grant in Claude Code; the grants gate writes. The ses
 | Copilot CLI | The per-location `allowed_directories` list | The user's config directory; no launch flag replaces it |
 | claude-dev | A read-write mount | The operator's launch policy |
 
-The doctor holds the two committed grants to the member list and reports a Copilot grant it cannot find. Nesting a member inside the umbrella is rejected for three reasons. The member enters the umbrella's snapshot as an embedded-repository link. Ignoring it hides it from the file tools' search. Its rules file loads on access.
+The doctor's check of the two committed grants against the member list is pending (§ Implementation Status). Nesting a member inside the umbrella is rejected for three reasons. The member enters the umbrella's snapshot as an embedded-repository link. Ignoring it hides it from the file tools' search. Its rules file loads on access.
 
 ## Partial Checkout and Pushback
 
@@ -114,7 +114,7 @@ A slice lands as one commit per member the umbrella's ship step makes. The team 
 A single repository must not load, run, or emit a single thing about workspaces, and the rule is checked, not promised.
 
 - **No setting.** A layout without a `[workspace]` table is a single repository. The reader returns no members, every fan-out loop runs once over the project itself, and no template, init skeleton, or doctor key mentions the table.
-- **No shipped prose, with one exception.** The tiers, the session home, and the pushback rules are one managed `CLAUDE.md` chapter rendered only for the product role. Subagents receive it with the rest of the rules file. Two clauses ship to every consumer, because no chapter can carry them: the review planner keeps `basis.members` on the plan it authors, and the review workflow names the per-member tree override. Agent bodies and skills gain nothing else.
+- **No shipped prose, with one exception.** The tiers, the session home, and the pushback rules are one managed `AGENTS.md` chapter rendered only for the product role. Subagents receive it with the rest of the rules file. Two clauses ship to every consumer, because no chapter can carry them: the review planner keeps `basis.members` on the plan it authors, and the review workflow names the per-member tree override. Agent bodies and skills gain nothing else.
 - **No new fields.** The review plan carries its member map only when members exist. The `changeset` and doctor outputs print no workspace line for a project without the table. Records stay byte-identical.
 - **No extra work.** The single iteration runs the same git commands as today, and the member reader parses the layout once more and finds no table. No grant, sandbox path, or mount is written.
 - **No plugin growth.** The fan-out lives in the shared engine and executes only with members. The umbrella consumes the same marketplace plugin as any generic-stack consumer, and its product-owned files come from init.

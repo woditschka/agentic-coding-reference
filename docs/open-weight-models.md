@@ -201,11 +201,11 @@ A maintainer run on 2026-10-06 served an `--ow` session from the host's Ollama d
 
 Four things decide whether a mapped run completes or fails without an error message: the context window, the endpoint's feature gaps, the request timeout, and where the run executes. A fifth, cost accounting, decides whether the numbers a run reports mean anything. Each is one paragraph.
 
-**Context window.** The material root loads before any work starts, measured on the generic sample with `wc -c` at 4 bytes per token. The Go and Java samples' `CLAUDE.md` differ in size:
+**Context window.** The material root loads before any work starts, measured on the generic sample with `wc -c` at 4 bytes per token. The Go and Java samples' `AGENTS.md` differ in size:
 
 | Loaded by root | Tokens |
 |---|---|
-| `CLAUDE.md` | 4,900 |
+| `AGENTS.md` | 4,900 |
 | `handoff-routing` skill, `SKILL.md` and `route-rules.md` | 8,300 |
 | Handbook copy in the skill | 9,500 |
 | `route-spec.md`, read on demand | 10,600 |

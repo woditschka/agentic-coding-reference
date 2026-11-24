@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Pin the write guard: fail-closed scope, resolved-path containment, atomic replace."""
 
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -100,6 +101,31 @@ class WriteScope(unittest.TestCase):
             wg.unlink(link)
         self.assertFalse(link.is_symlink())
         self.assertEqual(target.read_text(), "keep")
+
+    def test_write_text_never_writes_through_a_symlink_planted_beside_the_target(self):
+        victim = self.outside / "victim.txt"
+        victim.write_text("keep")
+        target = self.inside / "layout.toml"
+        # The names a temp file could take if it were derived from the target.
+        for name in (
+            f"layout.toml.write_guard.{os.getpid()}.tmp",
+            "layout.toml.tmp",
+            ".layout.toml.tmp",
+        ):
+            (self.inside / name).symlink_to(victim)
+        with wg.write_scope(self.inside):
+            wg.write_text(target, ANY_TEXT)
+        self.assertEqual(victim.read_text(), "keep")
+        self.assertFalse(target.is_symlink())
+        self.assertEqual(target.read_text(), ANY_TEXT)
+
+    def test_a_fresh_file_takes_the_umask_default_mode(self):
+        target = self.inside / "fresh.txt"
+        with wg.write_scope(self.inside):
+            wg.write_text(target, ANY_TEXT)
+        mask = os.umask(0)
+        os.umask(mask)
+        self.assertEqual(target.stat().st_mode & 0o777, 0o666 & ~mask)
 
     def test_a_failed_write_text_leaves_no_temp_file(self):
         with wg.write_scope(self.inside), self.assertRaises(OSError):

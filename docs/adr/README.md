@@ -68,3 +68,4 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-10-20 | [The Implementer Keeps No Plan File and the Checkpoint Runs the Gate](2026-10-20-slice-sizing-and-the-checkpoint.md) | Accepted (the size cap re-measured 2026-11-02; see note) |
 | 2026-10-30 | [A Required Gate Check Is Checked Where the Project Declares It](2026-10-30-the-gate-vocabulary-is-checked.md) | Accepted |
 | 2026-11-02 | [The Owner's Reach Is a Recorded Fact, and a Split Slice Routes Its Own Continuation](2026-11-02-the-owner-is-a-recorded-fact.md) | Accepted |
+| 2026-11-24 | [AGENTS.md Is the Rules File](2026-11-24-agents-md-as-the-rules-file.md) | Accepted |

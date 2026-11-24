@@ -282,7 +282,7 @@ Substantive records (closed enum): `build-pass`, `build-failure`, `review-feedba
 
 An earlier design gated recovery on an out-of-band signal from root; the `dispatch-start` record supersedes that trigger. Detection reads `.scratch/handoff.jsonl` alone; `route` fires the implementer's recovery rows the moment the rule is satisfied, and the coordinator fires recovery on `escalate` states.
 
-`pipeline-coordinator` is exempt from the contract — its output is a routing recommendation in the response stream, not a substantive `.scratch/` record, so "start without substantive record" would always fire. The terminal `change-grader` is exempt because nothing routes on its records — the truncation signal would have no consumer; root re-dispatches it on a missing `grader-verdict`. Built-in agents not defined under `.claude/agents/` (e.g. `general-purpose`, `Explore`) are out of scope for this contract; root carries the dispatch-discipline for those per `CLAUDE.md` § Tool-call budget.
+`pipeline-coordinator` is exempt from the contract — its output is a routing recommendation in the response stream, not a substantive `.scratch/` record, so "start without substantive record" would always fire. The terminal `change-grader` is exempt because nothing routes on its records — the truncation signal would have no consumer; root re-dispatches it on a missing `grader-verdict`. Built-in agents not defined under `.claude/agents/` (e.g. `general-purpose`, `Explore`) are out of scope for this contract; root carries the dispatch-discipline for those per `AGENTS.md` § Tool-call budget.
 
 ### Continuation steps
 

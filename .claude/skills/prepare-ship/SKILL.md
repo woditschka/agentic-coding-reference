@@ -33,7 +33,7 @@ root's own docs need
 
 | Name in the core skill, or the root's own | At the root |
 |---|---|
-| the current-state docs a fold may edit | root `docs/*.md`, `CLAUDE.md`, and the prose under `/harness`, the shipped skills' text. `samples/` and `plugins/` follow through propagate, which the battery gates |
+| the current-state docs a fold may edit | root `docs/*.md`, `AGENTS.md`, and the prose under `/harness`, the shipped skills' text. `samples/` and `plugins/` follow through propagate, which the battery gates |
 | the doc checks that rerun after a fold | `harness/verify-harness.py --quick`; `harness/propagate-harness.sh` instead when a fold touched `/harness` |
 | the ADR index | `python3 harness/render-adr-index.py`; never hand-edited |
 | the commit-message files, `<MSGDIR>` | the session's temporary directory; the root has no `.scratch/` |

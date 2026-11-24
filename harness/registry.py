@@ -89,6 +89,15 @@ PLUGIN_NAMESPACE = "agent-team"
 AGENT_DOC_STEMS = frozenset({"README"})
 
 
+# The rules file every tool reads natively, and the names a project may still
+# carry it under. Claude Code reads a legacy name in place of AGENTS.md
+# whenever one sits in the working directory or above it. The migration
+# script, the doctor, and the rules-file guard hook ship to consumers and keep
+# their own copies of the names and the import test; test_migrate_rules_file
+# gates the three against each other.
+RULES_FILE = "AGENTS.md"
+LEGACY_RULES_FILES = ("CLAUDE.md", ".claude/CLAUDE.md")
+
 # The distribution channels a project may declare in scripts/layout.toml
 # [harness].channel. The consumer-side copy lives in the doctor manifest
 # (core/scripts/doctor-expectations.toml channel_values); test_verify_harness

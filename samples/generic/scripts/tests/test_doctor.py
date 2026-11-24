@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The doctor's checks, each driven over a materialized project tree."""
 
+import os
 import shutil
 import subprocess
 import sys
@@ -169,7 +170,7 @@ A_COPY_PROJECT = HarnessTable()
 
 
 def materialize(root, harness=A_COPY_PROJECT, *, write_bodies=True):
-    """Lay down the briefs, the layout, a stamped CLAUDE.md, and the floor bodies."""
+    """Lay down the briefs, the layout, a stamped AGENTS.md, and the floor bodies."""
     for template, target in TEMPLATE_TARGETS.items():
         text = (TEMPLATES / template).read_text(encoding="utf-8")
         text = text.replace("{{PROJECT_NAME}}", SOME_PROJECT_NAME)
@@ -181,8 +182,8 @@ def materialize(root, harness=A_COPY_PROJECT, *, write_bodies=True):
     scripts.mkdir(exist_ok=True)
     (scripts / "layout.toml").write_text(harness.render(), encoding="utf-8")
     chapters = "\n\n".join(f"{t}\n\nDoctrine." for t in doctor.REQUIRED_CHAPTERS)
-    (root / "CLAUDE.md").write_text(
-        f"<!-- harness: {STAMP_DATE} -->\n# CLAUDE.md\n\n{chapters}\n\n## Toolchain\n\nBuild.\n",
+    (root / "AGENTS.md").write_text(
+        f"<!-- harness: {STAMP_DATE} -->\n# AGENTS.md\n\n{chapters}\n\n## Toolchain\n\nBuild.\n",
         encoding="utf-8",
     )
     # Marketplace ships the floor bodies in the plugin, never the tree.
@@ -598,19 +599,19 @@ class LayoutTables(DoctorCase):
 
 
 class ManagedChapters(DoctorCase):
-    def test_a_missing_claude_md_fails(self):
-        (self.root / "CLAUDE.md").unlink()
-        self.assert_failure_mentions("no CLAUDE.md in project root")
+    def test_a_missing_rules_file_fails(self):
+        (self.root / "AGENTS.md").unlink()
+        self.assert_failure_mentions("no AGENTS.md in project root")
 
-    def test_a_claude_md_without_the_chapter_fails(self):
-        (self.root / "CLAUDE.md").write_text(
-            "# CLAUDE.md\n\nNo managed chapter here.\n", encoding="utf-8"
+    def test_a_rules_file_without_the_chapter_fails(self):
+        (self.root / "AGENTS.md").write_text(
+            "# AGENTS.md\n\nNo managed chapter here.\n", encoding="utf-8"
         )
         self.assert_failure_mentions("no '## Agent Usage (Mandatory)' chapter")
 
     def test_an_empty_chapter_fails(self):
-        (self.root / "CLAUDE.md").write_text(
-            "# CLAUDE.md\n\n## Agent Usage (Mandatory)\n\n## Toolchain\n\nBuild.\n",
+        (self.root / "AGENTS.md").write_text(
+            "# AGENTS.md\n\n## Agent Usage (Mandatory)\n\n## Toolchain\n\nBuild.\n",
             encoding="utf-8",
         )
         self.assert_failure_mentions("'## Agent Usage (Mandatory)' chapter is empty")
@@ -619,8 +620,8 @@ class ManagedChapters(DoctorCase):
         chapters = "\n\n".join(
             f"{t}\n\nDoctrine." for t in doctor.REQUIRED_CHAPTERS[1:]
         )
-        (self.root / "CLAUDE.md").write_text(
-            "# CLAUDE.md\n\n```markdown\n## Agent Usage (Mandatory)\n```\n\n"
+        (self.root / "AGENTS.md").write_text(
+            "# AGENTS.md\n\n```markdown\n## Agent Usage (Mandatory)\n```\n\n"
             f"{chapters}\n\n## Toolchain\n\nBuild.\n",
             encoding="utf-8",
         )
@@ -628,8 +629,8 @@ class ManagedChapters(DoctorCase):
 
     def test_a_duplicated_chapter_fails(self):
         chapters = "\n\n".join(f"{t}\n\nDoctrine." for t in doctor.REQUIRED_CHAPTERS)
-        (self.root / "CLAUDE.md").write_text(
-            f"# CLAUDE.md\n\n{chapters}\n\n## Agent Usage (Mandatory)\n\nStale copy.\n",
+        (self.root / "AGENTS.md").write_text(
+            f"# AGENTS.md\n\n{chapters}\n\n## Agent Usage (Mandatory)\n\nStale copy.\n",
             encoding="utf-8",
         )
         self.assert_failure_mentions("'## Agent Usage (Mandatory)' chapters — keep one")
@@ -639,37 +640,325 @@ class HarnessStamp(DoctorCase):
     STAMP = f"<!-- harness: {STAMP_DATE} -->"
 
     def test_a_missing_stamp_fails(self):
-        self.edit("CLAUDE.md", self.STAMP + "\n", "")
+        self.edit("AGENTS.md", self.STAMP + "\n", "")
         self.assert_failure_mentions("has no '<!-- harness: <YYYY-MM-DD> -->' stamp")
 
     def test_a_malformed_stamp_fails(self):
-        self.edit("CLAUDE.md", self.STAMP, "<!-- harness: June 2026 -->")
+        self.edit("AGENTS.md", self.STAMP, "<!-- harness: June 2026 -->")
         self.assert_failure_mentions("harness stamp is malformed")
 
     def test_a_duplicated_stamp_fails(self):
-        self.edit("CLAUDE.md", self.STAMP, f"{self.STAMP}\n{self.STAMP}")
+        self.edit("AGENTS.md", self.STAMP, f"{self.STAMP}\n{self.STAMP}")
         self.assert_failure_mentions("harness stamps — keep one")
 
     def test_a_real_date_stamp_passes(self):
-        self.edit("CLAUDE.md", self.STAMP, f"<!-- harness: {ANOTHER_REAL_DATE} -->")
+        self.edit("AGENTS.md", self.STAMP, f"<!-- harness: {ANOTHER_REAL_DATE} -->")
         self.assertEqual(self.failures(), [])
 
     def test_the_retired_semver_token_is_not_a_stamp(self):
-        self.edit("CLAUDE.md", self.STAMP, "<!-- harness-version: 0.1.0 -->")
+        self.edit("AGENTS.md", self.STAMP, "<!-- harness-version: 0.1.0 -->")
         self.assert_failure_mentions("has no '<!-- harness: <YYYY-MM-DD> -->' stamp")
 
-    def test_a_stampless_crlf_file_reports_crlf_not_a_missing_stamp(self):
-        claude_md = self.root / "CLAUDE.md"
-        text = claude_md.read_text(encoding="utf-8").replace(self.STAMP + "\n", "")
-        claude_md.write_text(text.replace("\n", "\r\n"), encoding="utf-8")
-        self.assert_failure_mentions("CRLF line endings")
+    def test_a_stamp_behind_a_byte_order_mark_is_found(self):
+        rules_file = self.root / "AGENTS.md"
+        rules_file.write_bytes(b"\xef\xbb\xbf" + rules_file.read_bytes())
+        self.assertEqual(self.failures(), [])
 
     def test_a_shaped_but_impossible_date_passes_by_design(self):
         # The check validates shape, not the calendar: the value is machine-written.
         self.edit(
-            "CLAUDE.md", self.STAMP, f"<!-- harness: {IMPOSSIBLE_SHAPED_DATE} -->"
+            "AGENTS.md", self.STAMP, f"<!-- harness: {IMPOSSIBLE_SHAPED_DATE} -->"
         )
         self.assertEqual(self.failures(), [])
+
+
+class RulesFileShadow(unittest.TestCase):
+    """A project under a holder directory that is the walk's ceiling, so no host file above it is read."""
+
+    RULES = "# Project rules\n"
+    THE_IMPORT = "@AGENTS.md\n"
+
+    def setUp(self):
+        self.holder = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, self.holder)
+        self.home = self.holder / "home"
+        self.project = self.holder / "work" / "project"
+        self.project.mkdir(parents=True)
+        self.home.mkdir()
+        self.plant("AGENTS.md")
+
+    def plant(self, rel, content=RULES, base=None):
+        path = (base or self.project) / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+        return path
+
+    def rows(self, project=None):
+        return doctor.check_rules_file_shadow(
+            project or self.project, home=self.home, ceiling=self.holder
+        )
+
+    def assert_one(self, status, fragment, project=None):
+        rows = self.rows(project)
+        self.assertEqual([r.status for r in rows], [status], rows)
+        self.assertIn(fragment, rows[0].detail)
+
+    def test_a_project_with_only_the_rules_file_passes(self):
+        self.assert_one(doctor.PASS, "no CLAUDE.md variant displaces")
+
+    def test_a_claude_md_beside_the_rules_file_fails(self):
+        self.plant("CLAUDE.md")
+        self.assert_one(doctor.FAIL, "CLAUDE.md exists beside AGENTS.md")
+
+    def test_a_claude_md_under_the_claude_directory_fails(self):
+        self.plant(".claude/CLAUDE.md")
+        self.assert_one(doctor.FAIL, ".claude/CLAUDE.md exists beside AGENTS.md")
+
+    def test_an_import_under_the_claude_directory_still_fails(self):
+        self.plant(".claude/CLAUDE.md", self.THE_IMPORT)
+        self.assert_one(doctor.FAIL, ".claude/CLAUDE.md exists beside AGENTS.md")
+
+    def test_a_local_rules_file_fails_with_its_own_remedy(self):
+        self.plant("CLAUDE.local.md")
+        self.assert_one(doctor.FAIL, "or ~/.claude/CLAUDE.md and delete it")
+
+    def test_a_symlink_onto_the_rules_file_fails_as_a_double_read(self):
+        (self.project / "CLAUDE.md").symlink_to("AGENTS.md")
+        self.assert_one(doctor.FAIL, "symlink onto AGENTS.md")
+
+    def test_a_broken_symlink_fails(self):
+        (self.project / "CLAUDE.md").symlink_to("gone.md")
+        self.assert_one(doctor.FAIL, "broken symlink")
+
+    def test_a_legacy_file_without_the_rules_file_names_the_upgrade(self):
+        (self.project / "AGENTS.md").unlink()
+        self.plant("CLAUDE.md")
+        self.assert_one(doctor.FAIL, "carries the rules and AGENTS.md is missing")
+
+    def test_a_rules_file_linked_onto_the_legacy_file_names_the_upgrade(self):
+        (self.project / "AGENTS.md").unlink()
+        self.plant("CLAUDE.md")
+        (self.project / "AGENTS.md").symlink_to("CLAUDE.md")
+        self.assert_one(doctor.FAIL, "AGENTS.md is a symlink onto CLAUDE.md")
+
+    def test_a_stub_without_the_rules_file_is_not_promised_a_rename(self):
+        (self.project / "AGENTS.md").unlink()
+        self.plant("CLAUDE.md", self.THE_IMPORT)
+        self.assert_one(doctor.FAIL, "holds only an import of AGENTS.md")
+
+    def test_a_local_file_without_the_rules_file_is_not_promised_a_rename(self):
+        (self.project / "AGENTS.md").unlink()
+        self.plant("CLAUDE.local.md")
+        self.assert_one(doctor.FAIL, "CLAUDE.local.md exists — Claude Code reads it")
+
+    def test_no_row_about_the_local_file_names_the_upgrade(self):
+        (self.project / "CLAUDE.local.md").symlink_to("AGENTS.md")
+        self.assert_one(doctor.FAIL, "CLAUDE.local.md is a symlink")
+        self.assertNotIn("upgrade", self.rows()[0].detail)
+
+    def test_a_rules_file_linked_onto_the_local_file_is_told_to_rename_it(self):
+        (self.project / "AGENTS.md").unlink()
+        self.plant("CLAUDE.local.md")
+        (self.project / "AGENTS.md").symlink_to("CLAUDE.local.md")
+        self.assert_one(doctor.FAIL, "rename CLAUDE.local.md to AGENTS.md")
+
+    def test_only_claude_md_is_judged_above_the_project(self):
+        self.plant("CLAUDE.local.md", base=self.project.parent)
+        self.plant(".claude/CLAUDE.md", base=self.project.parent)
+        self.assert_one(doctor.PASS, "no CLAUDE.md variant displaces")
+
+    def test_an_import_with_content_and_no_rules_file_keeps_its_content(self):
+        (self.project / "AGENTS.md").unlink()
+        self.plant("CLAUDE.md", "@AGENTS.md\n\n# The only rules\n")
+        self.assert_one(doctor.FAIL, "remove the import line")
+        self.assertNotIn("delete CLAUDE.md", self.rows()[0].detail)
+
+    def test_a_local_file_that_imports_the_rules_file_still_fails(self):
+        self.plant("CLAUDE.local.md", self.THE_IMPORT)
+        self.assert_one(doctor.FAIL, "CLAUDE.local.md exists — Claude Code reads it")
+
+    def test_a_line_separator_in_a_path_above_never_reaches_the_row(self):
+        odd = self.holder / "work" / "odd\u2028name"
+        project = odd / "project"
+        project.mkdir(parents=True)
+        self.plant("AGENTS.md", base=project)
+        self.plant("CLAUDE.md", base=odd)
+        self.assert_one(doctor.WARN, "odd?name", project)
+
+    PIN = '{"enabledPlugins": {"cc-plugin-agents-md@builtin": false}}\n'
+
+    def test_a_project_setting_that_switches_off_the_reader_fails(self):
+        self.plant(".claude/settings.json", self.PIN)
+        self.assert_one(doctor.FAIL, "switches off cc-plugin-agents-md@builtin")
+
+    def test_the_local_settings_layer_and_the_older_plugin_id_count_too(self):
+        self.plant(
+            ".claude/settings.local.json",
+            '{"enabledPlugins": {"agents-md@builtin": false}}\n',
+        )
+        self.assert_one(doctor.FAIL, ".claude/settings.local.json switches off")
+
+    def test_the_local_layer_that_enables_the_reader_outranks_the_project_layer(self):
+        self.plant(".claude/settings.json", self.PIN)
+        self.plant(
+            ".claude/settings.local.json",
+            '{"enabledPlugins": {"cc-plugin-agents-md@builtin": true}}\n',
+        )
+        self.assert_one(doctor.PASS, "no CLAUDE.md variant displaces")
+
+    def test_the_current_id_decides_over_the_older_one_across_layers(self):
+        self.plant(
+            ".claude/settings.local.json",
+            '{"enabledPlugins": {"agents-md@builtin": true}}',
+        )
+        self.plant(".claude/settings.json", self.PIN)
+        self.assert_one(
+            doctor.FAIL,
+            ".claude/settings.json switches off cc-plugin-agents-md@builtin",
+        )
+
+    def test_a_stale_older_id_never_outranks_the_current_one(self):
+        self.plant(
+            ".claude/settings.json",
+            '{"enabledPlugins": {"agents-md@builtin": false, "cc-plugin-agents-md@builtin": true}}',
+        )
+        self.assert_one(doctor.PASS, "no CLAUDE.md variant displaces")
+
+    def test_a_member_path_the_filesystem_cannot_name_is_left_out(self):
+        self.plant(
+            "scripts/layout.toml", '[workspace.members]\na = { path = "a\\u0000b" }\n'
+        )
+        self.assert_one(doctor.PASS, "no CLAUDE.md variant displaces")
+
+    def test_a_member_with_its_rules_under_dot_claude_is_named_with_that_file(self):
+        self.plant(
+            "scripts/layout.toml",
+            '[workspace.members]\napi = { path = "../member-api" }\n',
+        )
+        self.plant(".claude/CLAUDE.md", base=self.project.parent / "member-api")
+        self.assert_one(doctor.WARN, "still carries .claude/CLAUDE.md")
+
+    def test_a_layout_that_is_a_pipe_is_never_read(self):
+        (self.project / "scripts").mkdir(exist_ok=True)
+        (self.project / "scripts" / "layout.toml").unlink(missing_ok=True)
+        os.mkfifo(self.project / "scripts" / "layout.toml")
+        self.assert_one(doctor.PASS, "no CLAUDE.md variant displaces")
+
+    def test_the_older_plugin_id_is_named_as_written(self):
+        self.plant(
+            ".claude/settings.json", '{"enabledPlugins": {"agents-md@builtin": false}}'
+        )
+        self.assert_one(doctor.FAIL, "switches off agents-md@builtin,")
+
+    def test_a_deeply_nested_or_non_regular_settings_file_passes(self):
+        self.plant(".claude/settings.json", "[" * 200_000)
+        os.mkfifo(self.project / ".claude" / "settings.local.json")
+        self.assert_one(doctor.PASS, "no CLAUDE.md variant displaces")
+
+    def test_a_layout_whose_workspace_is_no_table_passes(self):
+        for layout in ('workspace = "x"\n', "workspace = 3\n", "a = " + "[" * 100_000):
+            with self.subTest(layout=layout[:20]):
+                self.plant("scripts/layout.toml", layout)
+                self.assert_one(doctor.PASS, "no CLAUDE.md variant displaces")
+
+    def test_a_member_key_with_control_characters_is_shown_without_them(self):
+        self.plant(
+            "scripts/layout.toml",
+            '[workspace.members]\n"a\\nb" = { path = "../member-api" }\n',
+        )
+        self.plant("CLAUDE.md", base=self.project.parent / "member-api")
+        self.assert_one(doctor.WARN, "workspace member a?b (../member-api)")
+
+    def test_a_member_that_is_the_project_itself_is_left_out(self):
+        self.plant(
+            "scripts/layout.toml", '[workspace.members]\nself = { path = "." }\n'
+        )
+        self.assert_one(doctor.PASS, "no CLAUDE.md variant displaces")
+
+    def test_a_root_import_excuses_a_file_above_the_project(self):
+        self.plant("CLAUDE.md", base=self.project.parent)
+        self.plant("CLAUDE.md", self.THE_IMPORT)
+        self.assert_one(doctor.PASS, "no CLAUDE.md variant displaces")
+
+    def test_a_root_import_excuses_a_switched_off_reader(self):
+        self.plant(".claude/settings.json", self.PIN)
+        self.plant("CLAUDE.md", self.THE_IMPORT)
+        self.assert_one(doctor.PASS, "no CLAUDE.md variant displaces")
+
+    def test_an_enabled_reader_and_an_unreadable_settings_file_pass(self):
+        self.plant(
+            ".claude/settings.json",
+            '{"enabledPlugins": {"cc-plugin-agents-md@builtin": true}}\n',
+        )
+        self.plant(".claude/settings.local.json", "not json")
+        self.assert_one(doctor.PASS, "no CLAUDE.md variant displaces")
+
+    def test_a_workspace_member_with_a_legacy_file_warns(self):
+        self.plant(
+            "scripts/layout.toml",
+            '[workspace.members]\napi = { path = "../member-api" }\n',
+        )
+        self.plant("CLAUDE.md", base=self.project.parent / "member-api")
+        self.assert_one(doctor.WARN, "workspace member api (../member-api)")
+
+    def test_a_migrated_workspace_member_passes(self):
+        self.plant(
+            "scripts/layout.toml",
+            '[workspace.members]\napi = { path = "../member-api" }\n',
+        )
+        self.plant("AGENTS.md", base=self.project.parent / "member-api")
+        self.assert_one(doctor.PASS, "no CLAUDE.md variant displaces")
+
+    def test_the_import_stub_displaces_nothing(self):
+        self.plant("CLAUDE.md", self.THE_IMPORT)
+        self.assert_one(doctor.PASS, "no CLAUDE.md variant displaces")
+
+    def test_an_import_with_more_content_warns(self):
+        self.plant("CLAUDE.md", "@./AGENTS.md\n\n## Claude Code\n\nExtras.\n")
+        self.assert_one(doctor.WARN, "carries more content")
+
+    def test_an_import_inside_a_code_fence_is_no_import(self):
+        self.plant("CLAUDE.md", "```\n@AGENTS.md\n```\n")
+        self.assert_one(doctor.FAIL, "CLAUDE.md exists beside AGENTS.md")
+
+    def test_a_claude_md_above_the_project_warns(self):
+        self.plant("CLAUDE.md", base=self.project.parent)
+        self.assert_one(doctor.WARN, "sits above the project")
+        self.assert_one(
+            doctor.WARN, "add a root CLAUDE.md holding the one line @AGENTS.md"
+        )
+
+    def test_an_import_stub_above_the_project_still_warns(self):
+        self.plant("CLAUDE.md", self.THE_IMPORT, base=self.project.parent)
+        self.assert_one(doctor.WARN, "sits above the project")
+
+    def test_the_user_level_file_above_the_project_is_left_out(self):
+        project = self.home / "project"
+        project.mkdir()
+        self.plant("AGENTS.md", base=project)
+        self.plant(".claude/CLAUDE.md", base=self.home)
+        self.assert_one(doctor.PASS, "no CLAUDE.md variant", project)
+
+    def test_a_project_that_is_the_home_directory_keeps_its_user_level_file(self):
+        self.plant("AGENTS.md", base=self.home)
+        self.plant(".claude/CLAUDE.md", base=self.home)
+        self.assert_one(doctor.PASS, "no CLAUDE.md variant", self.home)
+
+    def test_a_file_beyond_the_ceiling_is_never_read(self):
+        inner = self.project / "inner"
+        inner.mkdir()
+        self.plant("AGENTS.md", base=inner)
+        self.plant("CLAUDE.md", base=self.project.parent)
+        rows = doctor.check_rules_file_shadow(
+            inner, home=self.home, ceiling=self.project
+        )
+        self.assertEqual([r.status for r in rows], [doctor.PASS])
+
+
+class RulesFileShadowInTheDoctorRun(DoctorCase):
+    def test_a_displacing_file_fails_the_whole_run(self):
+        (self.root / "CLAUDE.md").write_text("# Old rules\n", encoding="utf-8")
+        self.assert_failure_mentions("CLAUDE.md exists beside AGENTS.md")
 
 
 class VersionSkew(DoctorCase):

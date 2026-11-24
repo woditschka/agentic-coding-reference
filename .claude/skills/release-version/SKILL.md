@@ -21,7 +21,7 @@ metadata:
 Cut one lockstep version for the whole plugin set: evaluate the bump (judgment,
 below), then hand the mechanical rest to `harness/release-version.sh`. The
 version stamps every `plugin.json` and the marketplace; its release date
-(`harness/VERSION-DATE`) stamps every consumer's `CLAUDE.md`; the `v<VERSION>`
+(`harness/VERSION-DATE`) stamps every consumer's `AGENTS.md`; the `v<VERSION>`
 tag is the reproducible snapshot and rollback point
 ([the marketplace ADR](../../../docs/adr/2026-06-14-distribution-channels.md)).
 
@@ -73,13 +73,13 @@ plan-file ADR of 2026-10-20 is the form such an arm takes.
    `propagate-harness.sh`, then creates the `chore(release)` commit and the
    annotated tag.
    `VERSION-DATE` is the deterministic release date `materialize` writes into
-   consumer `CLAUDE.md` files; a wall-clock-at-materialize value would break
+   consumer `AGENTS.md` files; a wall-clock-at-materialize value would break
    the faithfulness battery. A battery failure reverts the stamp and its
    propagation wholesale (mechanics in the script), then aborts with nothing
    committed — fix at source, re-run the same version.
 
 5. **Stop.** Relay the push commands the script prints — do not execute them
-   ([push requires approval](../../../CLAUDE.md)). After the tag is pushed, a
+   ([push requires approval](../../../AGENTS.md)). After the tag is pushed, a
    GitHub Release can be promoted from it later.
 
 ## Verdict format

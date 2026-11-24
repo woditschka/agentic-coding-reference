@@ -96,6 +96,46 @@ for settings in "$target/.claude/settings.json" "$target/.claude/settings.local.
   fi
 done
 
+# Every file setup writes must land inside the project: the engine files, and
+# the two project files it refreshes in place, .gitignore and AGENTS.md. A
+# symlinked directory or file on one of those paths, such as a .claude that
+# points elsewhere, would carry the write outside the tree the operator
+# named, so the install stops before the first write.
+if ! escaped="$( { (cd "$src" && find . -type f ! -name '.gitignore-block' -print0) \
+    && printf '%s\0' .gitignore AGENTS.md; } \
+  | python3 -I -c '
+import os, sys
+target = os.path.realpath(sys.argv[1])
+for rel in sys.stdin.buffer.read().decode("utf-8", "surrogateescape").split("\0"):
+    if not rel:
+        continue
+    rel = os.path.normpath(rel)
+    path, broken = target, False
+    for part in rel.split(os.sep):
+        path = os.path.join(path, part)
+        broken = broken or (os.path.islink(path) and not os.path.exists(path))
+    dest = os.path.realpath(os.path.join(target, rel))
+    if broken or os.path.commonpath([target, dest]) != target:
+        print(rel)
+        sys.exit(1)
+' "$target")"; then
+  if [ -z "$escaped" ]; then
+    echo "setup: could not check the engine destinations under $target (python3 or find failed); nothing was installed" >&2
+    exit 1
+  fi
+  echo "setup: $escaped sits behind a broken symlink, or one that leaves $target — replace the symlink with a real directory or file; nothing was installed" >&2
+  exit 1
+fi
+
+# Plan the rules-file migration before the first write. A project with two
+# authored rules files, or a legacy file the migration cannot fold, stops here
+# with nothing installed; the rename itself runs below, beside the chapter
+# refresh.
+migrate="$here/rules-file/migrate-rules-file.py"
+if [ -f "$migrate" ]; then
+  python3 "$migrate" "$target" --plan >/dev/null
+fi
+
 copied=0
 while IFS= read -r -d '' f; do
   f="${f#./}"
@@ -185,6 +225,9 @@ done < <(cd "$src" && find . -type f -print0)
 # copy. Purge before running anything.
 for d in "$target/scripts" "$target/.claude/hooks"; do
   if [ -d "$d" ]; then
+    # A linked cache is removed as the link, before the directories: the
+    # interpreter would otherwise read, and write, bytecode through it.
+    find "$d" -type l -name __pycache__ -exec rm -f {} +
     find "$d" -type d -name __pycache__ -prune -exec rm -rf {} +
   fi
 done
@@ -225,17 +268,28 @@ if [ "$fails" -gt 0 ]; then
 fi
 echo "verified: $suites vendored suite(s) pass on this host"
 
-# Refresh the harness-managed chapters of CLAUDE.md, if the project has one. The
+# Fold a legacy CLAUDE.md into AGENTS.md, the marketplace equivalent of
+# materialize.py's rename on the copy channel. The plan above already refused
+# a project it cannot fold. The report is captured first, so a failure exits
+# through set -e and never hides behind the pipe.
+if [ -f "$migrate" ]; then
+  migrated="$(python3 "$migrate" "$target")"
+  if [ -n "$migrated" ]; then
+    printf '%s\n' "$migrated" | sed 's/^/rules file: /'
+  fi
+fi
+
+# Refresh the harness-managed chapters of AGENTS.md, if the project has one. The
 # chapters (Agent Usage, Memory, Writing Standards, Scratch Directory,
 # Documentation Updates) are harness-owned doctrine, identified by their heading
 # — this is the marketplace equivalent of what materialize.py does on the copy
-# channel. The bundled claude-md/ stays in the read-only plugin cache; only the
-# project's CLAUDE.md is written, and only its managed chapters. A project with
-# no CLAUDE.md yet is scaffolded by 'init' (below), which fills the chapters.
-if [ -f "$target/CLAUDE.md" ] && [ -f "$here/claude-md/refresh-chapters.py" ]; then
-  ch="$(python3 "$here/claude-md/refresh-chapters.py" "$target/CLAUDE.md" "$here")"
+# channel. The bundled rules-file/ stays in the read-only plugin cache; only the
+# project's AGENTS.md is written, and only its managed chapters. A project with
+# no AGENTS.md yet is scaffolded by 'init' (below), which fills the chapters.
+if [ -f "$target/AGENTS.md" ] && [ -f "$here/rules-file/refresh-chapters.py" ]; then
+  ch="$(python3 "$here/rules-file/refresh-chapters.py" "$target/AGENTS.md" "$here")"
   echo "managed chapters: $ch"
 fi
 
-echo "next: if the project has no CLAUDE.md / scripts/layout.toml / docs/ briefs yet, scaffold the project-owned files via the plugin's init skill (it fills the managed chapters and pins the marketplace channel), then re-run this setup."
+echo "next: if the project has no AGENTS.md / scripts/layout.toml / docs/ briefs yet, scaffold the project-owned files via the plugin's init skill (it fills the managed chapters and pins the marketplace channel), then re-run this setup."
 echo "upgrades: after every 'plugin update', re-run this setup — the update advances only the cached plugin surfaces; the project-side engines and chapters update here."

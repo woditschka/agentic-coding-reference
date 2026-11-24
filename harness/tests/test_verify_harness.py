@@ -454,9 +454,9 @@ class StackSchemasDoNotShadowCore(unittest.TestCase):
 class PlaceholderAllowlist(unittest.TestCase):
     def test_documented_locations_are_allowed(self):
         for path in (
-            "harness/init/stacks/go/CLAUDE.md",
+            "harness/init/stacks/go/AGENTS.md",
             "harness/core/.claude/skills/doctor/templates/prd.md",
-            "samples/go/CLAUDE.md",
+            "samples/go/AGENTS.md",
             "samples/java-spring-boot/docs/prd.md",
             "plugins/agent-team-go/skills/doctor/templates/prd.md",
             ".claude/skills/init/SKILL.md",

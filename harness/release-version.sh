@@ -49,7 +49,7 @@ note "release-version: $cur -> $new"
 python3 "$here/retired_paths.py" update "v$cur" "$new"
 
 # VERSION-DATE is the deterministic release date materialize stamps into every
-# consumer's CLAUDE.md; a wall-clock-at-materialize value would break the
+# consumer's AGENTS.md; a wall-clock-at-materialize value would break the
 # faithfulness battery.
 printf '%s\n' "$new" > "$here/VERSION"
 date -u +%Y-%m-%d > "$here/VERSION-DATE"

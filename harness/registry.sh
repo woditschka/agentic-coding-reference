@@ -22,7 +22,7 @@ read_stamp() {
   printf '%s\n' "$v"
 }
 
-# empty_chapter <claude-md> <heading> — blank a managed chapter's body in
+# empty_chapter <rules-file> <heading> — blank a managed chapter's body in
 # place, keeping the heading (test helper: simulates a consumer whose chapter
 # content was lost, so a re-run of the refresh must refill it). The heading is
 # matched by exact string equality; awk -v processes backslash escapes, so pass

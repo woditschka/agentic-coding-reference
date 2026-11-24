@@ -69,7 +69,7 @@ Each stage keeps everything below it. Stages 0–4 each add a capability; stage 
 | Stage | Capability | Problem it closes | Memory or feedback it adds |
 |:-:|---|---|---|
 | 0 | Single generalist prompt | — | Nothing persists; output drifts within one session |
-| 1 | Rules file (`CLAUDE.md`) | Re-explaining conventions every session | First long-term memory |
+| 1 | Rules file (`AGENTS.md`) | Re-explaining conventions every session | First long-term memory |
 | 2 | Skills | Pasting the same procedure into prompts | Reusable procedural memory |
 | 3 | Specialist subagents | One context juggling PRD, design, code, and review | Separation of concerns; isolated contexts |
 | 4 | Coordinated routing — coordinator + handoff log + per-record schemas | A human hand-routing every handoff | Auditable working memory |
@@ -112,12 +112,12 @@ One layout serves all three tools. The tree is the canonical shape of an adopted
 
 ```text
 your-project/
-├── CLAUDE.md            # [CC][CP][OC*] Project rules — the single source of truth
+├── AGENTS.md            # [CC][CP][OC] Project rules — the single source of truth
 ├── .claude/
 │   ├── agents/          # [CC] The eleven pipeline agents (roster: agentic-harness.md § Specialist Agents)
-│   ├── hooks/           # [CC] Hook guards — handoff append + raw-write deny, resume channel, intake stop
+│   ├── hooks/           # [CC] Hook guards — handoff append + raw-write deny, resume channel, intake stop, rules-file shadow
 │   ├── skills/          # [CC][CP][OC] The portable skills — every tool reads this one tree;
-│   │                    #   the sample CLAUDE.md skills table is the battery-gated roster
+│   │                    #   the sample AGENTS.md skills table is the battery-gated roster
 │   └── settings.json    # [CC] Hooks, env vars, permissions
 ├── .github/agents/      # [CP] Same eleven agents, `.agent.md` suffix
 ├── .opencode/agents/    # [OC] Same eleven agents
@@ -131,7 +131,7 @@ your-project/
 └── src/                 # Application source code
 ```
 
-**Legend:** `[CC]` = Claude Code, `[CP]` = GitHub Copilot CLI, `[OC]` = OpenCode (`*` fallback), `[ALL]` = tool-agnostic
+**Legend:** `[CC]` = Claude Code, `[CP]` = GitHub Copilot CLI, `[OC]` = OpenCode, `[ALL]` = tool-agnostic
 
 The tree stops at two levels by design: the file-level truth is the committed samples themselves. Browsing `samples/go/` or `samples/java-spring-boot/` is reading the canonical layout, and it cannot go stale.
 
@@ -141,7 +141,7 @@ The tree stops at two levels by design: the file-level truth is the committed sa
 
 ## 4. Reference Implementations
 
-The pipeline is three file types: a **rules file** (`CLAUDE.md`), portable **skills** (`.claude/skills/`), and per-tool **agent definitions**. The live, authoritative copies live in the Go and Java samples; the handoff contract is the Handoff Contract section of [`agentic-harness.md`](agentic-harness.md#handoff-contract). This section shows the one pattern worth seeing up close: the same agent ported across three tools, where the prompt **body is identical** and only the **frontmatter** differs.
+The pipeline is three file types: a **rules file** (`AGENTS.md`), portable **skills** (`.claude/skills/`), and per-tool **agent definitions**. The live, authoritative copies live in the Go and Java samples; the handoff contract is the Handoff Contract section of [`agentic-harness.md`](agentic-harness.md#handoff-contract). This section shows the one pattern worth seeing up close: the same agent ported across three tools, where the prompt **body is identical** and only the **frontmatter** differs.
 
 ### Skills and routing
 
@@ -208,7 +208,7 @@ Three phases move a project from a single rules file to the full pipeline: Claud
 ### Phase 1: Claude Code Only (Week 1–2)
 
 **Do first:**
-1. Create `CLAUDE.md` in project root with build commands, conventions, and forbidden patterns
+1. Create `AGENTS.md` in project root with build commands, conventions, and forbidden patterns
 2. Create `.claude/skills/handoff-routing/` with SKILL.md (routing contract) and route-spec.md (the executable table)
 3. Define two agents: `pipeline-coordinator` and one specialist (start with `feature-implementer`)
 4. Create `schemas/scratch/` and commit the seven record schemas the gates read first (`intake-decision`, `dispatch-start`, `prd-entry`, `design-block`, `build-failure`, `build-pass`, `review-feedback`) — the routing gate validates inbound records against these
@@ -237,7 +237,7 @@ Three phases move a project from a single rules file to the full pipeline: Claud
 
 ### Phase 3: Add Further Tools (Week 5–8, one tool at a time)
 
-The steps are the same for every additional tool: install and authenticate, verify it reads `CLAUDE.md`, verify it discovers skills in `.claude/skills/`, and create its agent definitions. The definitions keep the same personas under tool-specific frontmatter. Each tool's distinct win and the choice framework live in [`cross-tool-strategy.md` § 3. Tool Comparison: Decision Framework](cross-tool-strategy.md).
+The steps are the same for every additional tool: install and authenticate, verify it reads `AGENTS.md`, verify it discovers skills in `.claude/skills/`, and create its agent definitions. The definitions keep the same personas under tool-specific frontmatter. Each tool's distinct win and the choice framework live in [`cross-tool-strategy.md` § 3. Tool Comparison: Decision Framework](cross-tool-strategy.md).
 
 | Tool | Agent definitions | Tool-specific setup |
 |---|---|---|
@@ -246,7 +246,7 @@ The steps are the same for every additional tool: install and authenticate, veri
 
 ### What to Avoid at Every Phase
 
-- **Do not create extra rules files.** No `AGENTS.md`, no `copilot-instructions.md`. `CLAUDE.md` is the single source of truth (see [`cross-tool-strategy.md` §1](cross-tool-strategy.md#1-cross-tool-compatibility)).
+- **Do not create extra rules files.** No `CLAUDE.md`, no `copilot-instructions.md`. `AGENTS.md` is the single source of truth (see [`cross-tool-strategy.md` §1](cross-tool-strategy.md#1-cross-tool-compatibility)).
 - **Do not duplicate skills across paths.** `.claude/skills/` is the portable location. Period.
 - **Do not put workflow logic in agent definitions.** Skills are portable; agents are not. Keep agents thin.
 - **Do not skip the manual phase.** Watch the pipeline run before automating it.

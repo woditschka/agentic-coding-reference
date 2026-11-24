@@ -39,7 +39,7 @@ Append one `dispatch-start` record as your first tool call; the Scoping Pre-Chec
 
 - `docs/testing-principles.md` — test structure, pyramid ratios, coverage measure, mocking policy, data naming conventions
 - [Building Secure & Reliable Systems Ch.13](https://sre.google/books/building-secure-reliable-systems/) — security testing, fuzz testing, dynamic analysis
-- CLAUDE.md "Testing Strategy" section — language-specific conventions
+- AGENTS.md "Testing Strategy" section — language-specific conventions
 
 ## Review Process
 

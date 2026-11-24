@@ -6,7 +6,7 @@
 #   4. package-marketplace.py   re-render the plugins + marketplace.json
 #   5. verify-harness.py        the full deterministic battery
 # The propagate-and-verify step after a /harness edit — tier 0 of the
-# maintainer loop (root CLAUDE.md). Writes the tree; never commits.
+# maintainer loop (root AGENTS.md). Writes the tree; never commits.
 #
 #   harness/propagate-harness.sh
 #

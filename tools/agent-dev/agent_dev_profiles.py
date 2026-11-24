@@ -347,8 +347,9 @@ OPENCODE = Profile(
             path=".local/state/opencode", shadow="opencode-state", lifetime="run"
         ),
         StateRoot(path=".cache/opencode", shadow="opencode-cache", lifetime="run"),
-        # opencode falls back to Claude Code's rules file and skills, so the
-        # same two paths are shared read-only and nothing else of ~/.claude.
+        # opencode falls back to Claude Code's user-level rules file and skills,
+        # so the same two paths are shared read-only and nothing else of
+        # ~/.claude. The project's own rules file arrives with the project mount.
         StateRoot(
             path=".claude",
             shadow="opencode-claude",

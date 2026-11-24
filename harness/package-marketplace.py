@@ -250,13 +250,17 @@ def _render_setup_bundle(stack: str, plugin_dir: Path, release: Release) -> None
     # paths and their pruner, the release date, and the scaffolder with this
     # stack's skeletons. Nothing here is copied wholesale into the project.
     write_guard.copy(HERE / "marketplace/setup.sh", plugin_dir / "setup.sh")
-    claude_md = plugin_dir / "claude-md"
-    write_guard.mkdir(claude_md)
+    rules_file = plugin_dir / "rules-file"
+    write_guard.mkdir(rules_file)
     write_guard.copy(
-        HERE / "claude-md/managed-chapters.md", claude_md / "managed-chapters.md"
+        HERE / "rules-file/managed-chapters.md", rules_file / "managed-chapters.md"
     )
     write_guard.copy(
-        HERE / "claude-md/refresh-chapters.py", claude_md / "refresh-chapters.py"
+        HERE / "rules-file/refresh-chapters.py", rules_file / "refresh-chapters.py"
+    )
+    write_guard.copy(
+        HERE / "rules-file/migrate-rules-file.py",
+        rules_file / "migrate-rules-file.py",
     )
     write_guard.copy(HERE / "refresh-gitignore.py", plugin_dir / "refresh-gitignore.py")
     write_guard.copy(HERE / "retired-paths.txt", plugin_dir / "retired-paths.txt")

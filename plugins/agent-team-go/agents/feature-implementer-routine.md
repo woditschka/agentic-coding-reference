@@ -100,7 +100,7 @@ Load the `tdd-workflow` skill for the TDD cycle, design-check decision tree, and
 
 ## Standards
 
-Follow Google Go Style Guide and project conventions in `docs/system-design.md` for code. Follow Google Go Testing Best Practices and CLAUDE.md "Testing Strategy" for tests. After implementing features that add or change configuration fields, update the project's config example (e.g. `cmd/config.example.yaml`) per the `code-quality-gate` skill completion criteria.
+Follow Google Go Style Guide and project conventions in `docs/system-design.md` for code. Follow Google Go Testing Best Practices and AGENTS.md "Testing Strategy" for tests. After implementing features that add or change configuration fields, update the project's config example (e.g. `cmd/config.example.yaml`) per the `code-quality-gate` skill completion criteria.
 
 ## Temporary Files
 

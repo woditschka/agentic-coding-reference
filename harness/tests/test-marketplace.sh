@@ -211,18 +211,80 @@ install_sim() {
 
   # setup.sh must REFRESH the harness-managed chapters, not just install engines.
   # Empty the Agent Usage chapter, re-run setup, and confirm it is refilled from
-  # the bundled claude-md/ — independent of init's fill (the marketplace upgrade
+  # the bundled rules-file/ — independent of init's fill (the marketplace upgrade
   # path: re-run setup after a plugin update).
-  empty_chapter "$consumer/CLAUDE.md" '## Agent Usage (Mandatory)'
-  if grep -q 'Always use specialized agents' "$consumer/CLAUDE.md"; then
+  empty_chapter "$consumer/AGENTS.md" '## Agent Usage (Mandatory)'
+  if grep -q 'Always use specialized agents' "$consumer/AGENTS.md"; then
     echo "FAIL[$plugin]: test could not empty the Agent Usage chapter" >&2; fail=1; return
   fi
   if ! bash "$cache/setup.sh" "$consumer" >/dev/null 2>&1; then
     echo "FAIL[$plugin]: setup.sh re-run (chapter refresh) exited non-zero" >&2; fail=1; return
   fi
-  if ! grep -q 'Always use specialized agents' "$consumer/CLAUDE.md"; then
+  if ! grep -q 'Always use specialized agents' "$consumer/AGENTS.md"; then
     echo "FAIL[$plugin]: setup.sh did not refresh the Agent Usage chapter from the bundled source" >&2; fail=1; return
   fi
+
+  # setup.sh must FOLD a legacy CLAUDE.md into AGENTS.md — the marketplace
+  # upgrade of a consumer adopted before the rules file was renamed. Claude
+  # Code reads CLAUDE.md in place of AGENTS.md, so the rename is the upgrade.
+  mv "$consumer/AGENTS.md" "$consumer/CLAUDE.md"
+  if ! mout="$(bash "$cache/setup.sh" "$consumer" 2>&1)"; then
+    echo "FAIL[$plugin]: setup.sh re-run (legacy rules file) exited non-zero" >&2; fail=1; return
+  fi
+  if [ -e "$consumer/CLAUDE.md" ] || ! grep -q 'Always use specialized agents' "$consumer/AGENTS.md"; then
+    echo "FAIL[$plugin]: setup.sh did not rename the legacy CLAUDE.md to AGENTS.md" >&2; fail=1; return
+  fi
+  if ! printf '%s\n' "$mout" | grep -q 'rules file: CLAUDE.md → AGENTS.md'; then
+    echo "FAIL[$plugin]: setup.sh did not report the rules-file rename" >&2; fail=1; return
+  fi
+
+  # Two authored rules files must stop setup BEFORE the engine lands: the
+  # consumer merges them, and a half-installed project is the failure avoided.
+  local both="$tmp/both-$plugin"
+  mkdir -p "$both"
+  printf '# Old rules\n' > "$both/CLAUDE.md"
+  printf '# New rules\n' > "$both/AGENTS.md"
+  if bash "$cache/setup.sh" "$both" >/dev/null 2>&1; then
+    echo "FAIL[$plugin]: setup.sh accepted two authored rules files" >&2; fail=1; return
+  fi
+  if [ -e "$both/scripts" ] || [ -e "$both/.gitignore" ]; then
+    echo "FAIL[$plugin]: setup.sh installed before refusing two authored rules files" >&2; fail=1; return
+  fi
+
+  # A symlinked .claude must stop setup BEFORE the engine lands: the copy would
+  # otherwise write the engine's templates into whatever the link points at.
+  local linked="$tmp/linked-$plugin" outside="$tmp/outside-$plugin"
+  mkdir -p "$linked" "$outside"
+  ln -s "$outside" "$linked/.claude"
+  if bash "$cache/setup.sh" "$linked" >/dev/null 2>&1; then
+    echo "FAIL[$plugin]: setup.sh installed through a symlinked .claude" >&2; fail=1; return
+  fi
+  if [ -n "$(ls -A "$outside")" ] || [ -e "$linked/scripts" ]; then
+    echo "FAIL[$plugin]: setup.sh wrote before refusing a symlinked .claude" >&2; fail=1; return
+  fi
+  # A broken or self-referential link on a path setup writes is refused before
+  # the engine lands, like one that leaves the project.
+  local looped="$tmp/looped-$plugin"
+  rm -rf "$looped"; mkdir -p "$looped"
+  ln -s .gitignore "$looped/.gitignore"
+  if bash "$cache/setup.sh" "$looped" >/dev/null 2>&1 || [ -e "$looped/scripts" ]; then
+    echo "FAIL[$plugin]: setup.sh installed past a self-referential .gitignore" >&2; fail=1; return
+  fi
+  # The two project files setup refreshes in place get the same refusal: a
+  # .gitignore or AGENTS.md linked out of the project is never written through.
+  local name
+  for name in .gitignore AGENTS.md; do
+    local escaping="$tmp/escaping-$plugin" victim="$tmp/victim-$plugin"
+    rm -rf "$escaping" "$victim"; mkdir -p "$escaping"
+    printf 'keep\n' > "$victim"
+    ln -s "$victim" "$escaping/$name"
+    if bash "$cache/setup.sh" "$escaping" >/dev/null 2>&1; then
+      echo "FAIL[$plugin]: setup.sh installed with $name linked out of the project" >&2; fail=1; return
+    fi
+    if [ "$(cat "$victim")" != keep ] || [ -e "$escaping/scripts" ]; then
+      echo "FAIL[$plugin]: setup.sh wrote through or beside a linked-out $name" >&2; fail=1; return
+    fi
+  done
 
   # setup.sh must ENSURE the .gitignore runtime paths present on every re-run —
   # the upgrade path. Drop a runtime path and add a project ignore, re-run setup,
@@ -292,7 +354,7 @@ PY
       [ -f "$f" ] || { echo "missing engine $f" >&2; exit 1; }
       git check-ignore -q "$f" || { echo "engine $f not gitignored" >&2; exit 1; }
     done
-    for f in scripts/layout.toml CLAUDE.md; do
+    for f in scripts/layout.toml AGENTS.md; do
       ! git check-ignore -q "$f" || { echo "project file $f is gitignored" >&2; exit 1; }
     done
   ); then

@@ -6,7 +6,7 @@ The stack-independent half of the `doc-sync` skill. Each stack's `SKILL.md` carr
 
 | Change | Documents touched |
 |--------|-------------------|
-| Adding a feature | PRD: requirement with ID, contracts, acceptance criteria. ADR: only if an architectural decision is involved. system-design.md: summaries, patterns, constants reference. CLAUDE.md: only if build commands or workflow change. |
+| Adding a feature | PRD: requirement with ID, contracts, acceptance criteria. ADR: only if an architectural decision is involved. system-design.md: summaries, patterns, constants reference. AGENTS.md: only if build commands or workflow change. |
 | Changing a constraint | Source code is authoritative; update the system-design.md reference. Verify the PRD constraint reference still holds. New ADR only for an architectural decision. |
 | Fixing a bug | Code first. PRD only if acceptance criteria were wrong. system-design.md only if the implementation pattern changes. ADR only if the fix represents an architectural decision. |
 | Editing a derived brief | Any brief carrying provenance marks (the `derive-briefs` skill's forms). Update the statement and keep its mark. Code contradicting a *confirmed* statement is a defect to record, never drift to sync. A *not recoverable* section stays unrecovered until a human supplies the reasoning. |

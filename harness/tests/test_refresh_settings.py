@@ -64,8 +64,8 @@ class EnsurePresentRefresh(unittest.TestCase):
     def setUp(self):
         self.td = tempfile.TemporaryDirectory()
         self.addCleanup(self.td.cleanup)
-        self.root = Path(self.td.name)
-        (self.root / ".claude").mkdir()
+        self.root = Path(self.td.name) / "project"
+        (self.root / ".claude").mkdir(parents=True)
         self.settings = self.root / ".claude" / "settings.json"
 
     def deliver_hooks(self, names=HOOKS):
@@ -90,6 +90,24 @@ class EnsurePresentRefresh(unittest.TestCase):
             text=True,
             check=False,
         )
+
+    def test_a_settings_symlink_that_leaves_the_project_is_refused_unwritten(self):
+        outside = self.root.parent / "outside.json"
+        outside.write_text("{}\n", encoding="utf-8")
+        self.deliver_hooks()
+        self.settings.symlink_to(outside)
+        result = self.run_refresh()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("resolves outside the project", result.stderr)
+        self.assertEqual(outside.read_text(encoding="utf-8"), "{}\n")
+
+    def test_a_settings_symlink_inside_the_project_is_followed(self):
+        shared = self.root / "shared-settings.json"
+        shared.write_text("{}\n", encoding="utf-8")
+        self.deliver_hooks()
+        self.settings.symlink_to(shared)
+        self.assertEqual(self.run_refresh().returncode, 0)
+        self.assertIn("hooks", json.loads(shared.read_text(encoding="utf-8")))
 
     def read_settings(self):
         return json.loads(self.settings.read_text(encoding="utf-8"))

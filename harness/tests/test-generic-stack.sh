@@ -22,7 +22,7 @@ trap 'rm -rf "$T"' EXIT
 python3 "$harness/init.py" generic "$T" "Widget" "A service on an unsupported stack" >/dev/null
 python3 "$harness/materialize.py" generic "$T" --no-verify >/dev/null
 
-for f in scripts/gate.sh scripts/stack.sh scripts/layout.toml CLAUDE.md \
+for f in scripts/gate.sh scripts/stack.sh scripts/layout.toml AGENTS.md \
          .claude/skills/code-quality-gate/SKILL.md docs/testing-principles.md; do
   if [ -f "$T/$f" ]; then echo "ok   present: $f"; else echo "FAIL missing: $f"; fail=1; fi
 done

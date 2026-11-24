@@ -5,6 +5,7 @@ import contextlib
 import io
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,7 +19,7 @@ _SCRIPT = ROOT / "materialize.py"
 
 materialize = load("materialize", "materialize.py")
 doctor = load("doctor", "core/scripts/doctor.py")
-refresh_chapters = load("refresh_chapters", "claude-md/refresh-chapters.py")
+refresh_chapters = load("refresh_chapters", "rules-file/refresh-chapters.py")
 registry = load("registry", "registry.py")
 
 ANY_CONTENT = "x\n"
@@ -163,7 +164,7 @@ class RosterParity(unittest.TestCase):
                 )
 
     def test_doctor_required_chapters_match_managed_chapters_headings(self):
-        source = (ROOT / "claude-md/managed-chapters.md").read_text(encoding="utf-8")
+        source = (ROOT / "rules-file/managed-chapters.md").read_text(encoding="utf-8")
         headings = refresh_chapters.chapter_titles(source.splitlines())
         self.assertEqual(sorted(set(headings)), sorted(set(doctor.REQUIRED_CHAPTERS)))
 
@@ -640,7 +641,7 @@ class PlanInstall(unittest.TestCase):
         # A populated target gives every refresh writer and the runtime copy
         # something to touch; the plan must still write nothing.
         target = a_target(self, COPY_LAYOUT)
-        plant(target, "CLAUDE.md", "# Widget\n\ncontent\n")
+        plant(target, "AGENTS.md", "# Widget\n\ncontent\n")
         plant(target, ".gitignore", "*.tmp\n")
         plant(target, ".claude/agents/README.md")
         plant(target, ".claude/skills/mine/SKILL.md")
@@ -649,6 +650,113 @@ class PlanInstall(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("--- plan overwrite:", result.stdout)
         self.assertEqual(self.snapshot(target), before)
+
+
+class RulesFileMigration(unittest.TestCase):
+    """The upgrade from a legacy CLAUDE.md through materialize; the migration's own cases are in test_migrate_rules_file."""
+
+    AUTHORED = "# Widget\n\nProject rules.\n"
+
+    def test_a_legacy_rules_file_is_renamed_then_refreshed(self):
+        target = a_target(self, COPY_LAYOUT)
+        plant(target, "CLAUDE.md", self.AUTHORED)
+        stdout = run_materialize("go", target)
+        self.assertIn("rules file: CLAUDE.md → AGENTS.md", stdout)
+        self.assertIn("managed chapters:", stdout)
+        self.assertFalse((target / "CLAUDE.md").exists())
+        rules = (target / "AGENTS.md").read_text("utf-8")
+        self.assertIn("Project rules.", rules)
+        self.assertIn("<!-- harness:", rules)
+
+    def test_two_authored_rules_files_are_refused_before_any_install(self):
+        target = a_target(self, COPY_LAYOUT)
+        plant(target, "CLAUDE.md", self.AUTHORED)
+        plant(target, "AGENTS.md", "# Other\n")
+        result = run_script("go", str(target), "--no-verify")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("both carry content", result.stderr)
+        self.assertIn("nothing was installed", result.stderr)
+        self.assertFalse((target / ".claude").exists())
+        self.assertEqual((target / "CLAUDE.md").read_text("utf-8"), self.AUTHORED)
+
+    def test_the_dry_run_names_the_rename_and_writes_nothing(self):
+        target = a_target(self, COPY_LAYOUT)
+        plant(target, "CLAUDE.md", self.AUTHORED)
+        result = run_script("go", str(target), "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("migrate:   CLAUDE.md → AGENTS.md", result.stdout)
+        self.assertIn("refresh:   AGENTS.md managed chapters", result.stdout)
+        self.assertTrue((target / "CLAUDE.md").is_file())
+        self.assertFalse((target / "AGENTS.md").exists())
+
+    def test_the_dry_run_on_two_authored_files_is_refused_and_writes_nothing(self):
+        target = a_target(self, COPY_LAYOUT)
+        plant(target, "CLAUDE.md", self.AUTHORED)
+        plant(target, "AGENTS.md", "# Other\n")
+        result = run_script("go", str(target), "--dry-run")
+        self.assertEqual(result.returncode, 1)
+        self.assertFalse((target / ".claude").exists())
+
+    def test_a_refreshed_project_file_linked_out_of_the_project_stops_the_install(
+        self,
+    ):
+        for rel in materialize.REFRESHED_PROJECT_FILES:
+            with self.subTest(rel=rel):
+                target = a_target(self)
+                outside = target.parent / f"{target.name}-outside"
+                outside.write_text("keep\n", encoding="utf-8")
+                self.addCleanup(outside.unlink)
+                (target / rel).parent.mkdir(parents=True, exist_ok=True)
+                (target / rel).symlink_to(outside)
+                result = run_script("go", str(target), "--no-verify")
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("resolves outside the project", result.stderr)
+                self.assertEqual(outside.read_text(encoding="utf-8"), "keep\n")
+                self.assertFalse((target / ".claude" / "agents").exists())
+
+    def test_a_runtime_path_linked_out_of_the_project_stops_before_any_copy(self):
+        for rel in (
+            ".github",
+            "schemas",
+            ".claude/hooks",
+            ".claude/hooks/handoff-allow.py",
+        ):
+            with self.subTest(rel=rel):
+                target = a_target(self)
+                outside = target.parent / f"{target.name}-outside"
+                outside.mkdir()
+                self.addCleanup(shutil.rmtree, outside)
+                (target / rel).parent.mkdir(parents=True, exist_ok=True)
+                (target / rel).symlink_to(outside)
+                result = run_script("go", str(target), "--no-verify")
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("nothing was installed", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertEqual(list(outside.iterdir()), [])
+                self.assertFalse((target / "scripts").exists())
+
+    def test_a_self_referential_project_file_is_refused_without_a_traceback(self):
+        target = a_target(self)
+        (target / ".gitignore").symlink_to(".gitignore")
+        result = run_script("go", str(target), "--no-verify")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("broken symlink", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertFalse((target / "scripts").exists())
+
+    def test_a_self_referential_runtime_directory_is_refused_before_any_copy(self):
+        target = a_target(self)
+        (target / ".github").symlink_to(".github")
+        result = run_script("go", str(target), "--no-verify")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("nothing was installed", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertFalse((target / "scripts").exists())
+
+    def test_a_project_without_a_legacy_file_reports_no_migration(self):
+        target = a_target(self, COPY_LAYOUT)
+        plant(target, "AGENTS.md", self.AUTHORED)
+        self.assertNotIn("rules file:", run_materialize("go", target))
 
 
 if __name__ == "__main__":

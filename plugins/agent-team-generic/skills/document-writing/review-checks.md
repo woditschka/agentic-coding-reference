@@ -74,7 +74,7 @@ Verify the document follows the Document Structure guidance in [`documentation-s
 | Imperative line in system-design.md without ADR back-link | **High** | Add inline ADR link; if no ADR exists, write one before landing the rule |
 | Hardcoded constants in PRD | **Medium** | Reference a `Constants` section in system-design.md |
 | Implementation details in ADR | **Medium** | Reference system-design.md |
-| Build commands in PRD | **Medium** | Keep in CLAUDE.md |
+| Build commands in PRD | **Medium** | Keep in AGENTS.md |
 | Hyphens in ADR reference lists | **Medium** | Use em-dashes (—) |
 | Version numbers in documents | **Medium** | Git handles versioning |
 

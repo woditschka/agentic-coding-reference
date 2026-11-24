@@ -49,7 +49,7 @@ The Python lives in five trees with one direction of flow. The shipped runtime u
 | `backlog.py` | application | The outer loop's candidate set through the project-owned connector |
 | `doctor.py` | application | The blocking validator of a project's briefs against the expectations manifest |
 | `accounting.py` | vendored module | Transcript usage to tokens and list-price cost; the byte-identical copy of the tools module |
-| `.claude/hooks/*.py` | hooks | Four Claude Code backstops: the sanctioned append form, the ledger write guard, the intake stop guard, the continue-only resume |
+| `.claude/hooks/*.py` | hooks | Five Claude Code backstops: the sanctioned append form, the ledger write guard, the intake stop guard, the continue-only resume, the rules-file guard |
 
 The stack slices under `harness/stacks/<stack>/scripts/` ship no Python: each carries a `layout-defaults.toml` and the stack-default tests ([ADR: vendored suites assert harness-owned facts](adr/2026-07-06-the-python-core.md)); the generic stack adds the verb dispatcher `gate.sh`.
 
@@ -84,9 +84,10 @@ Every import edge under `core/scripts` is declared in the battery's allow table 
 | `registry.py` | library | The rosters: stacks, tools and their agent surfaces, channels, the engine sliver, the stack markers, the one layout reader |
 | `write_guard.py` | library | The confined-write choke point: every tree-rewriting write passes through a declared scope |
 | `retired_paths.py` | library and CLI | The retired-paths manifest: parse, coverage, and the release-time update |
-| `materialize.py` | application | Copy core then the stack slice into a target, channel- and tool-aware; report extras, never delete |
+| `materialize.py` | application | Copy core then the stack slice into a target, channel- and tool-aware; report extras; delete only a symlink between the two rules-file names |
 | `init.py` | application | Scaffold the project-owned files; never overwrite |
-| `refresh-settings.py`, `refresh-gitignore.py`, `claude-md/refresh-chapters.py` | applications | Ensure-present refreshers of the three project-owned files the harness co-owns |
+| `refresh-settings.py`, `refresh-gitignore.py`, `rules-file/refresh-chapters.py` | applications | Ensure-present refreshers of the three project-owned files the harness co-owns |
+| `rules-file/migrate-rules-file.py` | application | Fold a legacy `CLAUDE.md` into `AGENTS.md`: one rename, refused when two authored files exist |
 | `render-agent-mirrors.py` | application | Render the per-tool agent bodies from each `.claude` base; prune orphans |
 | `render-route-rules.py`, `render-adr-index.py` | applications | Generate the route-rule inventory and the ADR index from their sources; `--check` detects drift |
 | `package-marketplace.py` | application | Render the per-(stack, tool) plugins and the marketplace manifest, deterministic and self-cleaning |
@@ -150,12 +151,12 @@ Run folders are ground truth and every view is derived; a development version's 
 | Contracts sync | A requirement id present in the PRD and the design doc, or a named failure | `grading/contracts.py` | [ADR](adr/2026-07-18-design-truth-mid-slice.md) |
 | Backlog connector | Candidates are PRD ids minus delivered, non-goal, and superseded; the team's board enters through a project-owned shell connector with a fixed row format | `backlog.py`, `scripts/backlog.sh` | [ADR](adr/2026-09-12-backlog-connector.md) |
 | Doctor manifest | The blocking checks of a project's briefs, driven by one expectations file | `doctor.py`, `doctor-expectations.toml` | [ADR](adr/2026-06-12-docs-as-harness-project-api.md), [ADR](adr/2026-06-14-the-doctor.md) |
-| Hooks | Four backstops with declared fail directions; the deterministic control is `handoff.py validate` in the quality gate | `.claude/hooks/` | [ADR](adr/2026-05-08-the-handoff-ledger.md), [ADR](adr/2026-06-04-dispatch-lifecycle.md) |
+| Hooks | Five backstops with declared fail directions; the deterministic control is `handoff.py validate` in the quality gate | `.claude/hooks/` | [ADR](adr/2026-05-08-the-handoff-ledger.md), [ADR](adr/2026-06-04-dispatch-lifecycle.md) |
 | Registry rosters | One definition of stacks, tools, channels, and the engine sliver, imported by every producer script and bundled into every plugin | `registry.py` | [ADR](adr/2026-06-14-distribution-channels.md) |
 | Write guard | A context-scoped allowlist of roots; a write outside it fails closed; delete verbs never follow symlinks | `write_guard.py` | [ADR](adr/2026-07-02-tiered-maintainer-workflow.md) |
 | Confinement policy | One manifest of sanctioned writers, spawners, egress, and network; a stale sanction fails | `confinement-policy.toml`, `verify_harness/checks/confinement.py` | same ADR |
 | Retired-paths manifest | Cumulative and append-only; the release script appends the set difference between the last tag and the working tree | `retired-paths.txt`, `retired_paths.py` | [ADR](adr/2026-06-11-materialize.md) |
-| Managed chapters | The harness-owned chapters of a consumer's rules file, replaced heading to heading; the stamp line is the reserved token | `claude-md/refresh-chapters.py` | [ADR](adr/2026-06-12-docs-as-harness-project-api.md) |
+| Managed chapters | The harness-owned chapters of a consumer's rules file, replaced heading to heading; the stamp line is the reserved token | `rules-file/refresh-chapters.py` | [ADR](adr/2026-06-12-docs-as-harness-project-api.md) |
 | Handbook delta | The pinned line-set difference between the root handbook and the shipped copy | `handbook-delta.expected` | [ADR](adr/2026-07-02-tiered-maintainer-workflow.md) |
 | Enforcer tactic pin | The judged set of stack-enforcer checklist lines naming a building block or annotation without citing the brief; a new line fails until judged | `enforcer-tactics.expected` | [ADR](adr/2026-06-13-documentation-standards.md) |
 | Install verification | The exact installed module list is run, never discovery; the battery's own steps use discovery | `materialize.py`, `marketplace/setup.sh` | [ADR](adr/2026-06-11-materialize.md) |
@@ -188,7 +189,7 @@ Exit codes are an interface:
 | `grading.py`, `changeset.py` | 0 success; 1 broken layout, unresolved base, git failure, or append failure |
 | `backlog.py` | 0 success; 2 connector or id failure; the connector's own 3 and 4 are probe sentinels |
 | `doctor.py` | 0 no failing check; 1 any failing check; 2 manifest error |
-| Hooks | allow and log-guard always 0 with a decision or nothing; stop-guard and continue-only 0 allow, 2 block. Claude Code treats 2 as the blocking exit whose stderr reaches the model; any other non-zero exit is a non-blocking error |
+| Hooks | allow and log-guard always 0 with a decision or nothing; stop-guard and continue-only 0 allow, 2 block; the rules-file guard always 0, its stdout a notice added to the session context. Claude Code treats 2 as the blocking exit whose stderr reaches the model; any other non-zero exit is a non-blocking error |
 | `verify-harness.py` | 0 pass; 1 any failure or a refused `--quick`; 2 usage |
 | `materialize.py`, `init.py` | 0 success; 1 target, layout, or verification failure; 2 usage |
 
@@ -239,9 +240,13 @@ Boundaries validate; internal code trusts its contracts. Every input in the tabl
 | Requirement ids and scope-override sources | `handoff.py`, `handoff/scope_lock.py` | Full-match patterns before a child argv or an integer parse |
 | Transcripts | `accounting.py`, `handoff/cost.py` | Any failure drops the cost overlay; the board never gates |
 | Connector output and arguments | `backlog.py` | The id is pattern-checked before any shell; path and id pass as positional arguments, never interpolated; stderr is scrubbed |
-| Hook stdin | the four hooks | The allow and log-guard hooks defer on malformed input; the stop guard fails open; the continue-only guard fails closed |
+| Project rules files | `rules-file/migrate-rules-file.py`, `doctor.py`, `rules-file-guard.py` | The import test reads 64 KiB; the settings, layout, and old-name reads stop at 1 MiB, and none opens a pipe or a device; an import inside a code fence is no import; a path leaves no non-printable character in a row or a notice; a rename or unlink that would leave the project is refused |
+| Project files the installers write | `materialize.py`, `marketplace/setup.sh`, the three refreshers, `prune-retired.py` | Every destination is resolved before the first write. A broken symlink, or one that leaves the project, stops the install with nothing written. `write_guard` creates its temp file exclusively, under an unpredictable name |
+| Hook stdin | the five hooks | The allow and log-guard hooks defer on malformed input; the stop guard and the rules-file guard fail open; the continue-only guard fails closed |
 | Terminal output | `handoff/schema.py`, `grading/conventions.py`, `grading/coverage.py` | One sanitizer drops control and direction characters from every string the handoff engine prints; route output is ASCII-escaped JSON; the two grading maps drop control bytes from every line they list |
 | Child processes | `handoff.py` | The engine child is a constant sibling path with list argv, an isolated interpreter, and a timeout; the battery's confinement steps gate every spawn and every write in the glue |
+
+One boundary the installers do not hold. The engines run from the project's `scripts/` directory and the hooks from `.claude/hooks/`, at install-time verification and in every session, so Python resolves imports there first. A file the repository plants in either under a standard-library name runs with the developer's privileges. Installing the harness into a repository therefore trusts those two trees, as running its build does. An untrusted repository belongs in `claude-dev` ([tools/agent-dev](../tools/agent-dev/README.md)).
 
 Guardrails with their decisions:
 

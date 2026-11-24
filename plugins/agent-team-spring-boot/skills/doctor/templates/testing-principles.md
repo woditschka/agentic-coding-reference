@@ -1,7 +1,7 @@
 <!-- harness: {{HARNESS_DATE}} -->
 # Testing Principles
 
-This document defines how this project writes, structures, and organizes tests. The principles are language-agnostic; language-specific conventions live in the project's `CLAUDE.md`.
+This document defines how this project writes, structures, and organizes tests. The principles are language-agnostic; language-specific conventions live in the project's `AGENTS.md`.
 
 ## Tests Are Specifications
 

@@ -32,7 +32,7 @@ REALIZATION_HEADING = "## Language Realization"
 REALIZATION_SLOT_COMMENT = "<!-- How this project implements"
 A_FILLED_CHAPTER_MIN_CHARS = 100
 SCAFFOLDED_FILES = (
-    "CLAUDE.md",
+    "AGENTS.md",
     "docs/prd.md",
     "docs/system-design.md",
     "docs/adr/README.md",
@@ -100,9 +100,9 @@ class Scaffold(unittest.TestCase):
     def test_greenfield_scaffold_fills_placeholders(self):
         result = run_init(self.target, "go")
         self.assertIn("created, 0 pre-existing kept", result.stdout)
-        claude_md = self.read("CLAUDE.md")
-        self.assertIn(SOME_PROJECT_NAME, claude_md)
-        self.assertIn(SOME_DESCRIPTION, claude_md)
+        rules_file = self.read("AGENTS.md")
+        self.assertIn(SOME_PROJECT_NAME, rules_file)
+        self.assertIn(SOME_DESCRIPTION, rules_file)
         for rel in SCAFFOLDED_FILES:
             self.assertTrue((self.target / rel).is_file(), rel)
             self.assertNotIn("{{", self.read(rel), rel)
@@ -139,20 +139,38 @@ class Scaffold(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("unknown stack", result.stderr)
                 self.assertIn("java-spring-boot", result.stderr)
-                self.assertFalse((target / "CLAUDE.md").exists())
+                self.assertFalse((target / "AGENTS.md").exists())
 
     def test_unknown_tool_fails_loud_and_scaffolds_nothing(self):
         result = init_result(self.target, "go", tools=f"claude, {UNKNOWN_TOOL}")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(UNKNOWN_TOOL, result.stderr)
         self.assertIn("valid:", result.stderr)
-        self.assertFalse((self.target / "CLAUDE.md").exists())
+        self.assertFalse((self.target / "AGENTS.md").exists())
+
+    def test_a_legacy_rules_file_keeps_init_from_scaffolding_a_second(self):
+        (self.target / "CLAUDE.md").write_text("# mine\n", encoding="utf-8")
+        run_init(self.target, "go")
+        self.assertFalse((self.target / "AGENTS.md").exists())
+        self.assertEqual(self.read("CLAUDE.md"), "# mine\n")
+
+    def test_an_import_stub_is_no_rules_file_so_the_skeleton_still_lands(self):
+        (self.target / "CLAUDE.md").write_text("@AGENTS.md\n", encoding="utf-8")
+        run_init(self.target, "go")
+        self.assertTrue((self.target / "AGENTS.md").is_file())
+        self.assertEqual(self.read("CLAUDE.md"), "@AGENTS.md\n")
+
+    def test_a_legacy_rules_file_under_the_claude_directory_stands_in_too(self):
+        (self.target / ".claude").mkdir()
+        (self.target / ".claude/CLAUDE.md").write_text("# mine\n", encoding="utf-8")
+        run_init(self.target, "go")
+        self.assertFalse((self.target / "AGENTS.md").exists())
 
     def test_rerun_never_overwrites(self):
         run_init(self.target, "go")
-        (self.target / "CLAUDE.md").write_text("# mine\n", encoding="utf-8")
+        (self.target / "AGENTS.md").write_text("# mine\n", encoding="utf-8")
         result = run_init(self.target, "go")
-        lines = self.read("CLAUDE.md").splitlines()
+        lines = self.read("AGENTS.md").splitlines()
         self.assertRegex(lines[0], HARNESS_STAMP)
         self.assertEqual(lines[1:], ["# mine"])
         self.assertIn("0 created", result.stdout)
@@ -227,7 +245,7 @@ class Scaffold(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(f"unknown tool(s) {UNKNOWN_TOOL}", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
-        self.assertFalse((self.target / "CLAUDE.md").exists())
+        self.assertFalse((self.target / "AGENTS.md").exists())
 
     def test_declared_malformed_extensions_fails_loud_before_writes(self):
         self.write_layout("[harness]\nextensions = [123]\n")
@@ -235,7 +253,7 @@ class Scaffold(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("extensions must be a list of strings", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
-        self.assertFalse((self.target / "CLAUDE.md").exists())
+        self.assertFalse((self.target / "AGENTS.md").exists())
 
     @unittest.skipIf(os.geteuid() == 0, "root reads through chmod 000")
     def test_unreadable_layout_reports_one_clean_line(self):
@@ -300,9 +318,9 @@ class Scaffold(unittest.TestCase):
 
     def test_managed_chapters_are_filled(self):
         run_init(self.target, "go")
-        claude_md = self.read("CLAUDE.md")
-        self.assertIn(MANAGED_CHAPTER, claude_md)
-        agent_usage = claude_md.split(MANAGED_CHAPTER, 1)[1]
+        rules_file = self.read("AGENTS.md")
+        self.assertIn(MANAGED_CHAPTER, rules_file)
+        agent_usage = rules_file.split(MANAGED_CHAPTER, 1)[1]
         body = agent_usage.split("\n## ", 1)[0]
         self.assertGreater(len(body.strip()), A_FILLED_CHAPTER_MIN_CHARS)
 
@@ -363,7 +381,7 @@ class Scaffold(unittest.TestCase):
 
     def test_harness_date_stamped_on_line_one(self):
         run_init(self.target, "go")
-        first_line = self.read("CLAUDE.md").splitlines()[0]
+        first_line = self.read("AGENTS.md").splitlines()[0]
         self.assertRegex(first_line, HARNESS_STAMP)
 
 

@@ -23,15 +23,15 @@ Run this audit after any change to:
 - Agent definitions (`.claude/agents/`, `.github/agents/`, `.opencode/agents/`)
 - Skills (`.claude/skills/`)
 - Pipeline state files or templates (`.claude/templates/`)
-- CLAUDE.md agent-related sections
+- AGENTS.md agent-related sections
 - `.claude/agents/README.md`
 
 ## Audit Checklist
 
 ### 1. Skills Coverage
 
-- [ ] CLAUDE.md skills table lists every shipped skill — no missing, no extras.
-- [ ] The agents README skills table (a project-side runtime ships one beside the agent bodies) matches CLAUDE.md.
+- [ ] AGENTS.md skills table lists every shipped skill — no missing, no extras.
+- [ ] The agents README skills table (a project-side runtime ships one beside the agent bodies) matches AGENTS.md.
 - [ ] Every skill referenced in an agent file (`Load the X skill`) resolves to a shipped skill. One the agent executes on every dispatch is in its `skills:` preload; agents hold no Skill tool, so an unpreloaded skill is an on-demand read by path.
 
 ### 2. Agent Thinness
@@ -102,7 +102,8 @@ For each agent, compare all three tool versions (`.claude/`, `.github/`, `.openc
 
 The rule is uniform: **every path-shaped string in agent and skill files must resolve to an existing file or directory.** Path-shaped means a token containing `/` and ending in a known extension (`.md`, `.yaml`, `.yml`, `.json`, `.jsonl`, `.sh`, or a source-file extension) or referring to a known directory (`docs/`, `.claude/`, `.github/`, `.opencode/`, `.scratch/`, `schemas/`, or a source root declared in `scripts/layout.toml`).
 
-- [ ] Every path-shaped reference in `.claude/agents/`, `.claude/skills/`, `.claude/templates/`, `.github/agents/`, `.opencode/agents/`, `CLAUDE.md`, and `docs/` resolves to a real file or directory. The check includes — but is not limited to — `docs/X.md`, `docs/X.md#anchor`, `.claude/templates/X.md`, `.scratch/*`, source files, `schemas/scratch/X.schema.json`.
+- [ ] `AGENTS.md` is the only rules file. No `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`, or `.github/copilot-instructions.md` sits beside it, and no agent or skill tells an agent to create one. A root `CLAUDE.md` holding only the line `@AGENTS.md` is the sanctioned import stub and passes. The doctor's `rules-file-shadow` check is the mechanical half for the three `CLAUDE` names; the Copilot file is this item's alone.
+- [ ] Every path-shaped reference in `.claude/agents/`, `.claude/skills/`, `.claude/templates/`, `.github/agents/`, `.opencode/agents/`, `AGENTS.md`, and `docs/` resolves to a real file or directory. The check includes — but is not limited to — `docs/X.md`, `docs/X.md#anchor`, `.claude/templates/X.md`, `.scratch/*`, source files, `schemas/scratch/X.schema.json`.
 - [ ] Exemption: a fictional path inside an explicitly illustrative example — a skill's example records, a template placeholder — need not resolve, but it must not collide with a real artifact.
 - [ ] Every `docs/X.md#anchor` reference points to an existing heading or `<a id="...">` anchor.
 - [ ] **Self-audit:** apply the same check to this skill (`.claude/skills/audit-agents/SKILL.md`). Stale references in the audit skill itself propagate into every audit run.
@@ -111,7 +112,7 @@ Use grep to find candidates. The alternation below covers the universal doc and 
 
 ```
 grep -rohE '[A-Za-z0-9_./-]+\.(md|ya?ml|json|jsonl|sh)' \
-  .claude/ .github/ .opencode/ CLAUDE.md docs/ | sort -u
+  .claude/ .github/ .opencode/ AGENTS.md docs/ | sort -u
 ```
 
 Then check each against the filesystem. Same for directory references.
@@ -137,7 +138,7 @@ Each reviewer appends one `review-feedback` record per dispatch to `.scratch/han
 
 - [ ] No skill duplicates content from another skill.
 - [ ] No agent inlines content that exists in a skill it references.
-- [ ] CLAUDE.md does not duplicate skill content (pointers only).
+- [ ] AGENTS.md does not duplicate skill content (pointers only).
 - [ ] **Open-closed check.** No enforcer or reviewer skill (`design-validation`, `code-quality-review`, …) copies a tactical rule the brief owns as **adaptable** (Pattern Catalog realizations, persistence/mapping/ACL strategy, naming/suffix conventions). Enforcers carry only the closed-kernel checks and framework wiring. A stack's realization of a kernel property lives in the brief's `## Language Realization`; an enforcer cites it rather than restating it. The battery's enforcer-pin step holds the uncited checklist lines to `harness/enforcer-tactics.expected`; judge each pinned line here. Bounded-module structure and the inward-dependency check are kernel, not findings. Language idioms the brief does not own — line length, package-name hygiene, framework wiring — stay with the reviewer. A brief-owned adaptable rule copied verbatim into an enforcer is a finding. The closed kernel is:
   - the four kernel properties: ubiquitous language, bounded modules, isolated testable core, state-vs-history split;
   - the five closed protections: immutability and equality by value, invariants at construction, infra-free core with inward dependencies, aggregate-root entry, anti-corruption at uncontrolled boundaries.
@@ -179,10 +180,10 @@ Expected `review-feedback.verdict` enum (distinct from design-block): `approved`
 ### 8. Quality Gate Consistency
 
 Verify the quality gate matches across all locations:
-- [ ] CLAUDE.md "Quality Gate" section lists all required checks.
-- [ ] `.claude/skills/code-quality-gate/SKILL.md` required checks table matches CLAUDE.md.
+- [ ] AGENTS.md "Quality Gate" section lists all required checks.
+- [ ] `.claude/skills/code-quality-gate/SKILL.md` required checks table matches AGENTS.md.
 - [ ] Code-quality-reviewer agent permitted commands include the gate's format check. Reviewers trust the `build-pass` record as gate verification; a reviewer re-running tests does so as a review instrument (coverage, dynamic analysis), never to re-verify the gate.
-- [ ] The quality-gate pipeline (see CLAUDE.md) includes all required checks.
+- [ ] The quality-gate pipeline (see AGENTS.md) includes all required checks.
 - [ ] Gate-command pre-approval stays user-local: the committed `.claude/settings.json` registers the hooks; format-command permissions belong in the uncommitted `.claude/settings.local.json` or the tool's allowlist, never a committed file.
 
 ### 9. Pipeline Philosophy Enforcement
@@ -285,6 +286,6 @@ When applying fixes for the issues this audit surfaces, three anti-patterns recu
 
 The rule: if the list might grow, name the shape and parenthesize the current members.
 
-**Spread-check every stale reference.** A stale string almost never appears in one file. Before declaring a fix done, grep the entire harness corpus (`.claude/`, `.github/`, `.opencode/`, `docs/`, `CLAUDE.md`) for the original token and fix every occurrence in one pass. Piecemeal fixing across audit runs is how zombie references accumulate.
+**Spread-check every stale reference.** A stale string almost never appears in one file. Before declaring a fix done, grep the entire harness corpus (`.claude/`, `.github/`, `.opencode/`, `docs/`, `AGENTS.md`) for the original token and fix every occurrence in one pass. Piecemeal fixing across audit runs is how zombie references accumulate.
 
 **Redundancy check on new content.** When a finding's fix adds a checklist item, process step, or section, verify no sibling item already covers it. If step 1 says "read every Go file under `internal/`", a step 2 enumerating four files under `internal/` is dead weight — fold or delete.

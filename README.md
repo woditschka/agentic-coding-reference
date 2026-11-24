@@ -28,17 +28,17 @@ The tools change constantly; what holds underneath changes slowly, and that is w
 
 ### Try a reference implementation
 
-Needed once: one agent tool installed ([Claude Code](https://code.claude.com/docs/en/overview), [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli), or [OpenCode](https://opencode.ai/docs/)) and a clone of this repository. Two self-contained samples follow, explicit Go versus convention-driven Spring Boot; each sample's `CLAUDE.md` is its authoritative guide.
+Needed once: one agent tool installed ([Claude Code](https://code.claude.com/docs/en/overview), [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli), or [OpenCode](https://opencode.ai/docs/)) and a clone of this repository. Two self-contained samples follow, explicit Go versus convention-driven Spring Boot; each sample's `AGENTS.md` is its authoritative guide.
 
 ```bash
 git clone https://github.com/woditschka/agentic-coding-reference.git
 cd agentic-coding-reference
 
-# Go — samples/go/CLAUDE.md
+# Go — samples/go/AGENTS.md
 cd samples/go/
 make ci                      # the full quality gate
 
-# Java Spring Boot — samples/java-spring-boot/CLAUDE.md
+# Java Spring Boot — samples/java-spring-boot/AGENTS.md
 cd samples/java-spring-boot/
 ./gradlew build              # compile, format check, test, package
 ```
@@ -47,7 +47,7 @@ Two more samples: [`samples/generic/`](samples/generic/) carries no build toolch
 
 ### Use with an agent tool
 
-Open any sample directory. Configuration loads automatically; one `CLAUDE.md` and one `.claude/skills/` tree serve all three tools.
+Open any sample directory. Configuration loads automatically; one `AGENTS.md` and one `.claude/skills/` tree serve all three tools.
 
 ```bash
 cd samples/go/                     # or samples/java-spring-boot/, samples/generic/
@@ -71,7 +71,7 @@ An upgrade replaces the runtime whole (`.claude/` skills, agents, hooks, schemas
 
 ```text
 my-service/
-├── CLAUDE.md                      # project rules; only the harness-managed chapters inside are replaced
+├── AGENTS.md                      # project rules; only the harness-managed chapters inside are replaced; a legacy CLAUDE.md is renamed to it
 ├── scripts/layout.toml            # stack binding, distribution channel, workspace members
 ├── scripts/backlog.sh             # the /next tracker connector, unbound until a team binds it
 └── docs/
@@ -174,7 +174,7 @@ Claims about agent harnesses are cheap; measurements are not. **The series is pu
 - **Look up a harness term.** The [glossary](docs/glossary.md) holds the working vocabulary, each entry linking its canonical home.
 - **Measure a harness version.** [`evals/README.md`](evals/README.md) prices cost per pass against a fixed SUT; the results are in [`TREND.md`](evals/results/TREND.md).
 - **Understand why the harness evolved this way.** [`docs/adr/`](docs/adr/) is the decision log; it pairs with the [project history](docs/project-history.md), the pre-launch narrative and the dated milestone timeline.
-- **Maintain this reference.** [`CLAUDE.md`](CLAUDE.md) holds the maintainer loop and root skills; [`harness/README.md`](harness/README.md) holds the source tree, scripts, and battery.
+- **Maintain this reference.** [`AGENTS.md`](AGENTS.md) holds the maintainer loop and root skills; [`harness/README.md`](harness/README.md) holds the source tree, scripts, and battery.
 
 ## Disclaimer
 

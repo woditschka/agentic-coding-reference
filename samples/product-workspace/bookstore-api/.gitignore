@@ -20,7 +20,7 @@ Thumbs.db
 *.war
 out/
 
-# Agent scratch directory (git-ignored per CLAUDE.md)
+# Agent scratch directory (git-ignored per AGENTS.md)
 .scratch/
 
 # Environment

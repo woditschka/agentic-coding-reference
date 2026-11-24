@@ -712,6 +712,21 @@ def enabled_plugin_ids(listing_json: str) -> tuple[str, ...]:
     )
 
 
+# The plugin Claude Code carries to read AGENTS.md, under its current id and
+# the one it had before v2.1.285. Pinned off, a workspace whose rules file is
+# AGENTS.md runs without its rules and reports nothing, so no cell pins it.
+RULES_FILE_PLUGINS = ("cc-plugin-agents-md@builtin", "agents-md@builtin")
+
+
+def operator_plugin_ids(listing_json: str, qualified_plugin: str) -> tuple[str, ...]:
+    """Return the installed ids a cell pins off: all but the version under test and the rules-file plugin."""
+    return tuple(
+        pid
+        for pid in installed_plugin_ids(listing_json)
+        if pid != qualified_plugin and pid not in RULES_FILE_PLUGINS
+    )
+
+
 def unpinned_enabled(
     listing_json: str, qualified_plugin: str, pinned: tuple[str, ...]
 ) -> tuple[str, ...]:
@@ -901,6 +916,19 @@ def _verify_installed(
         )
 
 
+# The prefix setup.sh gives each line of its rules-file migration report.
+SETUP_RULES_FILE_PREFIX = "rules file: "
+
+
+def setup_rules_file_notes(setup_stdout: str) -> list[str]:
+    """Return the manifest notes for the rules-file lines a setup run printed."""
+    return [
+        f"setup.sh {line}"
+        for line in setup_stdout.splitlines()
+        if line.startswith(SETUP_RULES_FILE_PREFIX)
+    ]
+
+
 def _install_engine_sliver(cell: CellRun, executed: list[str]) -> None:
     """Run the plugin's setup script, which installs the engine into the workspace."""
     setup = cell.arm.marketplace_src / "plugins" / cell.arm.plugin / "setup.sh"
@@ -911,6 +939,9 @@ def _install_engine_sliver(cell: CellRun, executed: list[str]) -> None:
     log_to(cell.log, f"setup.sh {cell.workdir}", proc.stdout + proc.stderr)
     if proc.returncode != 0:
         raise RuntimeError(f"engine-sliver install failed: {proc.stderr.strip()}")
+    # A setup that renamed the base's rules file changed what the agent
+    # reads, so the manifest names it beside the command.
+    executed.extend(setup_rules_file_notes(proc.stdout))
     handoff_engine = cell.workdir / "scripts" / "handoff.py"
     if not handoff_engine.is_file():
         raise RuntimeError(
@@ -989,11 +1020,7 @@ def prep_harness(cell: CellRun) -> list[str]:
     env = cell.mode.env()
     qualified = f"{cell.arm.plugin}@{EVAL_MARKETPLACE}"
     host_listing = sh(["claude", "plugin", "list", "--json"], env=env, timeout=120)
-    operator_plugins = tuple(
-        pid
-        for pid in installed_plugin_ids(host_listing.stdout.strip())
-        if pid != qualified
-    )
+    operator_plugins = operator_plugin_ids(host_listing.stdout.strip(), qualified)
     rewrite_project_settings(cell.arm.plugin, cell.workdir, operator_plugins)
     executed.append(
         f"settings.json: enabledPlugins -> {qualified}, extraKnownMarketplaces dropped"
@@ -1006,7 +1033,8 @@ def prep_harness(cell: CellRun) -> list[str]:
         executed.append(pin_note)
         log_to(cell.log, "operator plugin pins", pin_note)
     _register_and_install(cell, env, executed)
-    _verify_installed(cell, env, operator_plugins)
+    # The rules-file plugin stays enabled by design, so it is no leak.
+    _verify_installed(cell, env, (*operator_plugins, *RULES_FILE_PLUGINS))
     _install_engine_sliver(cell, executed)
     return [scrub(step) for step in executed]
 
@@ -1133,8 +1161,14 @@ def cell_gradle_home(run_name: str) -> Path:
 
 
 # The two project files whose newer-era content an older runtime cannot
-# execute: the rules file and the layout schema.
-ERA_CONTRACT_FILES = ("CLAUDE.md", "scripts/layout.toml")
+# execute: the rules file and the layout schema. The rules file is named
+# AGENTS.md from the version that ships that skeleton and CLAUDE.md before it.
+ERA_RULES_FILES = ("AGENTS.md", "CLAUDE.md")
+# Every name Claude Code reads as project instructions: the era contract
+# leaves the era's own rules file and removes the rest.
+ERA_INSTRUCTION_FILES = (*ERA_RULES_FILES, ".claude/CLAUDE.md", "CLAUDE.local.md")
+ERA_LAYOUT = "scripts/layout.toml"
+ERA_STACK = ("harness", "init", "stacks", "java-spring-boot")
 
 # Appended to the era rules file: on the marketplace channel the agent
 # surfaces are legitimately absent from the tree, and a parent reading their
@@ -1169,7 +1203,7 @@ records the slice from there.
 ERA_ENTRY_PROMPT = (
     "The agent-team harness for this project is installed as a plugin; its"
     " agents and skills load from the plugin cache, and the project rules"
-    " file (CLAUDE.md) governs the workflow. Route every request through"
+    " file ({rules_file}) governs the workflow. Route every request through"
     " the installed pipeline: the first action is a dispatch of the"
     " pipeline-coordinator agent carrying the request, and the pipeline's"
     " own rules decide the outcome — implementing, consulting, or"
@@ -1182,13 +1216,43 @@ ERA_ENTRY_PROMPT = (
 )
 
 
+def era_rules_file(src: Path) -> str:
+    """Return the rules-file name the version's own init skeleton ships under."""
+    stack = src.joinpath(*ERA_STACK)
+    for name in ERA_RULES_FILES:
+        if (stack / name).is_file():
+            return name
+    raise RuntimeError(f"era skeleton missing in version source: {stack} rules file")
+
+
+def era_entry_prompt(rules_file: str) -> str:
+    """Return the era-contract system prompt naming the era's rules file."""
+    return ERA_ENTRY_PROMPT.format(rules_file=rules_file)
+
+
 def era_project_contract(workdir: Path, src: Path, log: Path) -> list[str]:
     """Replace the era-sensitive project files with the version's own init skeletons."""
     # Runs before the baseline commit, so the swap never reaches the agent
     # diff; the bench's one SUT is Spring Boot.
-    stack = src / "harness" / "init" / "stacks" / "java-spring-boot"
+    stack = src.joinpath(*ERA_STACK)
+    rules_file = era_rules_file(src)
     notes: list[str] = []
-    for rel in ERA_CONTRACT_FILES:
+    # Every other instruction file leaves the workspace: Claude Code reads a
+    # CLAUDE.md variant in place of AGENTS.md whenever both exist.
+    for rel in (*ERA_INSTRUCTION_FILES, ERA_LAYOUT):
+        # A symlinked directory in the clone would move the unlink or the
+        # write below outside the workspace.
+        if not (workdir / rel).parent.resolve().is_relative_to(workdir.resolve()):
+            raise RuntimeError(f"era contract: {rel} sits behind a symlink")
+    for other in ERA_INSTRUCTION_FILES:
+        stale = workdir / other
+        if other != rules_file and (stale.is_symlink() or stale.is_file()):
+            stale.unlink()
+            notes.append(
+                f"era contract: {other} removed (the era's rules file is {rules_file})"
+            )
+            log_to(log, f"era contract {other}", "removed")
+    for rel in (rules_file, ERA_LAYOUT):
         skeleton = stack / rel
         if not skeleton.is_file():
             raise RuntimeError(f"era skeleton missing in version source: {skeleton}")
@@ -1200,11 +1264,13 @@ def era_project_contract(workdir: Path, src: Path, log: Path) -> list[str]:
             )
         )
         note = f"era contract: {rel} <- version init skeleton"
-        if rel == "CLAUDE.md":
+        if rel == rules_file:
             text += ERA_CHANNEL_CHAPTER
             note += " + channel chapter"
         dest = workdir / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
+        if dest.is_symlink():
+            dest.unlink()
         dest.write_text(text, encoding="utf-8")
         notes.append(note)
         log_to(log, f"era contract {rel}", f"replaced from {skeleton}")
@@ -1229,14 +1295,14 @@ def era_root_model(src: Path, plugin: str) -> str:
 
 
 def agent_claude_args(
-    prompt: str, model: str, *, dangerous: bool, era_entry: bool
+    prompt: str, model: str, *, dangerous: bool, era_entry: str | None
 ) -> list[str]:
-    """Build the claude argv tail for one agent turn."""
+    """Build the claude argv tail for one agent turn; era_entry is the era system prompt, or None."""
     args = ["-p", prompt, "--output-format", "json", "--model", model]
     if dangerous:
         args.append("--dangerously-skip-permissions")
     if era_entry:
-        args += ["--append-system-prompt", ERA_ENTRY_PROMPT]
+        args += ["--append-system-prompt", era_entry]
     return args
 
 
@@ -1566,7 +1632,11 @@ def run_agent(cell: CellRun) -> tuple[dict[str, Any] | None, float, str]:
         cell.task.prompt,
         cell.root_model,
         dangerous=cell.mode.name == "claude-dev" or cell.sweep.options.skip_permissions,
-        era_entry=cell.sweep.options.era_contract,
+        era_entry=(
+            era_entry_prompt(era_rules_file(cell.arm.marketplace_src))
+            if cell.sweep.options.era_contract
+            else None
+        ),
     )
     argv = cell.mode.agent_argv(claude_args)
     started = local_now()
@@ -2557,6 +2627,151 @@ def _cell_manifest(cell: CellRun) -> dict[str, Any]:
     }
 
 
+# The rules-context probe: one short session, no tools, with a debug log.
+RULES_PROBE_PROMPT = (
+    "Use no tools. If project instructions are in your context, reply with"
+    " exactly LOADED. If none are, reply with exactly NONE."
+)
+RULES_PROBE_DENIED_TOOLS = (
+    "Read,Bash,Glob,Grep,Agent,Task,Edit,Write,NotebookEdit,Skill,WebFetch,WebSearch"
+)
+# The probe writes inside the workspace, so one relative path serves both
+# executors. Claude Code adds files of its own beside a debug log, a `latest`
+# symlink among them, so the log gets a directory to itself and the whole
+# directory is removed: a dangling link left behind fails the project build.
+RULES_PROBE_DIR = ".eval-rules-probe"
+RULES_PROBE_LOG = f"{RULES_PROBE_DIR}/debug.log"
+# The line Claude Code's debug log carries for each AGENTS.md it loaded.
+AGENTS_LOADED_MARK = "AGENTS.md loaded:"
+
+
+def workspace_rules_file(workdir: Path) -> Path:
+    """Return the rules file the workspace carries: AGENTS.md, or CLAUDE.md on an older arm."""
+    for name in ERA_RULES_FILES:
+        if (workdir / name).is_file():
+            return workdir / name
+    raise RuntimeError(f"no rules file in the workspace {workdir}")
+
+
+def workspace_entries(workdir: Path) -> set[str]:
+    """Return every path in the workspace outside its git directory, files, directories and links alike."""
+    return {
+        path.relative_to(workdir).as_posix()
+        for path in workdir.rglob("*")
+        if ".git" not in path.relative_to(workdir).parts
+    }
+
+
+def agents_md_logged(debug_log: str, workdir: Path) -> bool:
+    """Report whether a debug log names the workspace's own AGENTS.md as loaded."""
+    # The workspace directory name is unique per cell; matching on it holds
+    # whether the log spells the path with or without a symlinked prefix.
+    own = f"/{workdir.name}/AGENTS.md"
+    return any(
+        entry.strip().endswith(own)
+        for line in debug_log.splitlines()
+        if AGENTS_LOADED_MARK in line
+        for entry in line.split(AGENTS_LOADED_MARK, 1)[1].split(",")
+    )
+
+
+def rules_in_context(rules_file: Path, debug_log: str, answer: str) -> str | None:
+    """Return the evidence that a probe session held the rules file, or None when it has none."""
+    # AGENTS.md is read by a plugin that a setting can switch off, so only
+    # the tool's own record of the load counts. CLAUDE.md loads natively and
+    # leaves no such line; the session's own answer stands in for it.
+    if rules_file.name == "AGENTS.md":
+        return "debug log" if agents_md_logged(debug_log, rules_file.parent) else None
+    words = {word.strip(".,:;*`\"'") for word in answer.split()}
+    return "session answer" if "LOADED" in words and "NONE" not in words else None
+
+
+def _workspace_state(workdir: Path) -> tuple[set[str], str]:
+    """Return the workspace's entries and its git status, the two things a probe must leave as they were."""
+    # The workspace's own git config is not trusted: no fsmonitor, no hooks.
+    status = sh(
+        [
+            "git",
+            "-c",
+            "core.fsmonitor=false",
+            "-c",
+            "core.hooksPath=/dev/null",
+            "status",
+            "--porcelain",
+            "--ignored",
+        ],
+        cwd=workdir,
+    )
+    if status.returncode != 0:
+        raise RuntimeError(
+            f"git status failed in the workspace: {status.stderr[-300:]}"
+        )
+    return workspace_entries(workdir), status.stdout
+
+
+def check_rules_in_context(cell: CellRun) -> str:
+    """Fail the cell unless a session in the workspace has the project rules in its context."""
+    # A session that cannot read the rules file runs the pipeline all the
+    # same and reports nothing, so the cell asks one before the agent turn.
+    # The probe runs through the cell's own executor, cwd, env and mounts,
+    # on the cell's own model, and saves no session: its transcript must
+    # never stand in for the agent's.
+    rules_file = workspace_rules_file(cell.workdir)
+    before = _workspace_state(cell.workdir)
+    probe_dir = cell.workdir / RULES_PROBE_DIR
+    log_path = cell.workdir / RULES_PROBE_LOG
+    shutil.rmtree(probe_dir, ignore_errors=True)
+    probe_dir.mkdir()
+    argv = cell.mode.agent_argv(
+        [
+            "-p",
+            RULES_PROBE_PROMPT,
+            "--model",
+            cell.root_model,
+            "--disallowedTools",
+            RULES_PROBE_DENIED_TOOLS,
+            "--no-session-persistence",
+            "--debug-file",
+            RULES_PROBE_LOG,
+        ]
+    )
+    outcome = "the probe session did not finish"
+    answer = debug_log = ""
+    exit_code: int | None = None
+    try:
+        proc = sh(argv, cwd=cell.workdir, env=cell.mode.env(), timeout=600)
+        exit_code, answer = proc.returncode, proc.stdout
+        outcome = proc.stdout + proc.stderr
+        if log_path.is_file():
+            debug_log = log_path.read_text(encoding="utf-8", errors="replace")
+    finally:
+        shutil.rmtree(probe_dir, ignore_errors=True)
+        loaded = [ln for ln in debug_log.splitlines() if AGENTS_LOADED_MARK in ln]
+        log_to(cell.log, "rules-context probe", outcome + "\n".join(loaded))
+    after = _workspace_state(cell.workdir)
+    if after != before:
+        left_behind = sorted(after[0] ^ before[0]) or [
+            "a file whose git status changed"
+        ]
+        raise RuntimeError(
+            "the rules-context probe changed the workspace: "
+            + ", ".join(left_behind[:5])
+        )
+    if exit_code != 0:
+        raise RuntimeError(
+            f"the rules-context probe session failed (exit {exit_code}) in "
+            f"{cell.mode.name} mode; see the probe in the run log"
+        )
+    evidence = rules_in_context(rules_file, debug_log, answer)
+    if evidence is None:
+        raise RuntimeError(
+            f"{rules_file.name} is not in the session's context in "
+            f"{cell.mode.name} mode — the cell would measure a run without the "
+            "project rules; see the probe in the run log"
+        )
+    return f"rules file: {rules_file.name} in the session context ({evidence})"
+
+
 def _install(cell: CellRun, manifest: dict[str, Any]) -> str:
     """Install the harness, apply the era contract and the intake seed, and commit the baseline."""
     manifest["prep"] = prep_harness(cell)
@@ -2569,6 +2784,9 @@ def _install(cell: CellRun, manifest: dict[str, Any]) -> str:
         )
     # After the era swap: the layout the cell runs under is the one checked.
     _check_gate_vocabulary(cell, manifest["prep"])
+    # Before the intake is seeded: a recorded intake obligates a dispatch,
+    # and the stop guard would hold the probe session to it.
+    manifest["prep"].append(check_rules_in_context(cell))
     intake_note = seed_intake(cell.task, cell.workdir, cell.log)
     if intake_note:
         manifest["prep"].append(intake_note)
@@ -3269,7 +3487,7 @@ def _parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:
     parser.add_argument(
         "--era-contract",
         action="store_true",
-        help="replace the workspace CLAUDE.md and scripts/layout.toml with "
+        help="replace the workspace rules file and scripts/layout.toml with "
         "the version's own init skeletons, so an old arm runs under its "
         "era's project contract",
     )

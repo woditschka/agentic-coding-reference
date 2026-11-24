@@ -45,11 +45,11 @@ The two halves have two boundaries:
 
 The procedure names six things a project binds. The defaults hold for a
 consumer of this harness; a project with other names states them in its
-CLAUDE.md.
+AGENTS.md.
 
 | Binding | Default |
 |---|---|
-| the current-state docs a fold may edit | `docs/` and `CLAUDE.md` |
+| the current-state docs a fold may edit | `docs/` and `AGENTS.md` |
 | the doc checks that rerun after a fold | the `doctor` skill's check |
 | the ADR index | the `## Index` table of `docs/adr/README.md` from the doctor's template, edited in the fold. A merged or removed draft loses its row, a retitled one is retitled. A generated index is regenerated |
 | the commit-message files, `<MSGDIR>` in the commands | `.scratch/tmp/` |
@@ -191,7 +191,7 @@ the remote refs are current.
    - Contiguity keeps every intermediate tree one the range already had and
      already gated, so bisect keeps working. A group that skips a commit
      creates a tree no gate ran on; groups never skip.
-   - Each group's message carries a subject per CLAUDE.md § Commit Convention.
+   - Each group's message carries a subject per AGENTS.md § Commit Convention.
      Its body opens with one sentence on what changed and for whom, then one
      bullet per touched area, then how it was verified. The folded commits' trailers
      (`Co-Authored-By`, `Signed-off-by`) carry over, plus the attribution

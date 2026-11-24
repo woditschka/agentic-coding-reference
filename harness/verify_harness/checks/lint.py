@@ -554,7 +554,7 @@ def _stdlib_only_hits(files: list[Path], roots: list[Path]) -> list[str]:
 def check_stdlib_only(b: Battery) -> None:
     """Refuse any third-party import or dependency manifest in the shipped runtime."""
     b.note("stdlib-only shipped runtime (no third-party imports)")
-    roots = [HERE / "core", HERE / "stacks", HERE / "claude-md"]
+    roots = [HERE / "core", HERE / "stacks", HERE / "rules-file"]
     loose = [HERE / "refresh-gitignore.py"]
     missing = [path for path in roots + loose if not path.exists()]
     if missing:

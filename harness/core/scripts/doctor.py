@@ -72,7 +72,7 @@ _FIELD_TABLE_HEADER = re.compile(
 STAMP_LINE = re.compile(r"^<!--\s*harness:")
 STAMP_WELL_FORMED = re.compile(r"^<!--\s*harness:\s*(\d{4}-\d{2}-\d{2})\b.*-->\s*$")
 
-# Harness-managed chapters of the project-owned CLAUDE.md, matched by exact
+# Harness-managed chapters of the project-owned AGENTS.md, matched by exact
 # heading; materialize refreshes each in place from the managed-chapter source.
 REQUIRED_CHAPTERS = (
     "## Agent Usage (Mandatory)",
@@ -1078,8 +1078,8 @@ def _registration_result(name: str, registrations: str) -> Result:
     return failed(
         "hook-registration",
         f"{name} present in .claude/hooks/ but not registered in "
-        ".claude/settings.json — the hook never runs; add its "
-        "PreToolUse matcher (or remove the script)",
+        ".claude/settings.json — the hook never runs; run /materialize, "
+        "which registers it under its event (or remove the script)",
     )
 
 
@@ -1110,7 +1110,7 @@ def _matcher_results(
 
 
 class Headings(NamedTuple):
-    """The live `## ` headings of a CLAUDE.md: every position, and each title's first position and count."""
+    """The live `## ` headings of an AGENTS.md: every position, and each title's first position and count."""
 
     positions: frozenset[int]
     first_at: Mapping[str, int]
@@ -1118,14 +1118,14 @@ class Headings(NamedTuple):
 
 
 def check_required_chapters(root: Path) -> list[Result]:
-    """Check that CLAUDE.md carries each harness-managed chapter once, filled."""
-    claude_md = root / "CLAUDE.md"
-    if not claude_md.is_file():
-        return [failed("required-chapter", "no CLAUDE.md in project root")]
+    """Check that AGENTS.md carries each harness-managed chapter once, filled."""
+    rules_file = root / "AGENTS.md"
+    if not rules_file.is_file():
+        return [failed("required-chapter", "no AGENTS.md in project root")]
     try:
-        lines = claude_md.read_text(encoding="utf-8").splitlines()
+        lines = rules_file.read_text(encoding="utf-8-sig").splitlines()
     except (OSError, UnicodeDecodeError) as exc:
-        return [failed("required-chapter", f"cannot read CLAUDE.md: {exc}")]
+        return [failed("required-chapter", f"cannot read AGENTS.md: {exc}")]
     headings = _live_headings(lines)
     return [_chapter_result(title, headings, lines) for title in REQUIRED_CHAPTERS]
 
@@ -1146,12 +1146,12 @@ def _chapter_result(title: str, headings: Headings, lines: Sequence[str]) -> Res
     start = headings.first_at.get(title)
     if start is None:
         return failed(
-            "required-chapter", f"CLAUDE.md has no '{title}' chapter — run /materialize"
+            "required-chapter", f"AGENTS.md has no '{title}' chapter — run /materialize"
         )
     if headings.occurrences[title] > 1:
         return failed(
             "required-chapter",
-            f"CLAUDE.md has {headings.occurrences[title]} '{title}' chapters — keep one (run /materialize)",
+            f"AGENTS.md has {headings.occurrences[title]} '{title}' chapters — keep one (run /materialize)",
         )
     end = min(
         (index for index in headings.positions if index > start), default=len(lines)
@@ -1164,23 +1164,21 @@ def _chapter_result(title: str, headings: Headings, lines: Sequence[str]) -> Res
 
 
 def check_harness_stamp(root: Path) -> list[Result]:
-    """Check that CLAUDE.md carries one well-formed harness date stamp."""
-    claude_md = root / "CLAUDE.md"
-    if not claude_md.is_file():
-        return [failed("harness-stamp", "no CLAUDE.md in project root")]
+    """Check that AGENTS.md carries one well-formed harness date stamp."""
+    rules_file = root / "AGENTS.md"
+    if not rules_file.is_file():
+        return [failed("harness-stamp", "no AGENTS.md in project root")]
     try:
-        # read_text would translate CRLF away and hide the case below.
-        raw = claude_md.read_bytes()
-        stamps = _stamp_lines(raw.decode("utf-8"))
+        stamps = _stamp_lines(rules_file.read_bytes().decode("utf-8-sig"))
     except (OSError, UnicodeDecodeError) as exc:
-        return [failed("harness-stamp", f"cannot read CLAUDE.md: {exc}")]
+        return [failed("harness-stamp", f"cannot read AGENTS.md: {exc}")]
     if not stamps:
-        return [_absent_stamp_result(raw)]
+        return [_absent_stamp_result()]
     if len(stamps) > 1:
         return [
             failed(
                 "harness-stamp",
-                f"CLAUDE.md has {len(stamps)} harness stamps — keep one (run /materialize)",
+                f"AGENTS.md has {len(stamps)} harness stamps — keep one (run /materialize)",
             )
         ]
     match = STAMP_WELL_FORMED.match(stamps[0].strip())
@@ -1188,7 +1186,7 @@ def check_harness_stamp(root: Path) -> list[Result]:
         return [
             failed(
                 "harness-stamp",
-                "CLAUDE.md harness stamp is malformed — expected "
+                "AGENTS.md harness stamp is malformed — expected "
                 "'<!-- harness: <YYYY-MM-DD> -->' (run /materialize)",
             )
         ]
@@ -1199,18 +1197,356 @@ def _stamp_lines(text: str) -> list[str]:
     return [line for line in text.splitlines() if STAMP_LINE.match(line.lstrip())]
 
 
-def _absent_stamp_result(raw: bytes) -> Result:
-    # The chapter refresh refuses a CRLF file, so a stamp-less CRLF CLAUDE.md
-    # needs the line-ending fix, not another materialize.
-    if b"\r\n" in raw:
-        return failed(
-            "harness-stamp",
-            "CLAUDE.md has CRLF line endings — normalize to LF, then run /materialize",
-        )
+def _absent_stamp_result() -> Result:
     return failed(
         "harness-stamp",
-        "CLAUDE.md has no '<!-- harness: <YYYY-MM-DD> -->' stamp — run /materialize",
+        "AGENTS.md has no '<!-- harness: <YYYY-MM-DD> -->' stamp — run /materialize",
     )
+
+
+# The rules file every tool reads, and the names Claude Code reads in place
+# of it when one sits in the working directory; above it only CLAUDE.md.
+RULES_FILE = "AGENTS.md"
+SHADOWING_RULES_FILES = ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md")
+ROOT_LEGACY_RULES_FILE = "CLAUDE.md"
+LEGACY_RULES_FILES = ("CLAUDE.md", ".claude/CLAUDE.md")
+LAYOUT_READ_LIMIT = 1 << 20
+LOCAL_RULES_FILE = "CLAUDE.local.md"
+# A line that makes Claude Code load the rules file through a root-level
+# CLAUDE.md. An import resolves beside the importing file, so the same line
+# under .claude/ or in a parent directory imports another file.
+RULES_FILE_IMPORTS = ("@AGENTS.md", "@./AGENTS.md")
+# A project file is untrusted input, and a stub's import line sits at its top.
+RULES_FILE_READ_LIMIT = 65536
+UPGRADE = "the harness upgrade (materialize, or the plugin's setup)"
+
+
+def check_rules_file_shadow(
+    root: Path, *, home: Path | None = None, ceiling: Path | None = None
+) -> list[Result]:
+    """Check that no CLAUDE.md variant in the project or above it displaces AGENTS.md."""
+    # home and ceiling are the test seams: the walk otherwise reads every
+    # real directory above the project.
+    project = root.resolve()
+    user_level = (home or Path.home()).resolve() / ".claude" / "CLAUDE.md"
+    results = [
+        result
+        for name in SHADOWING_RULES_FILES
+        if project / name != user_level
+        for result in _in_project_shadow(project, name)
+    ]
+    results += _disabled_reader(project)
+    results += _member_rules_files(project)
+    # A root CLAUDE.md that imports AGENTS.md loads the rules whatever sits
+    # above, so the row is for a project without one.
+    if not _imports_rules_file(project / "CLAUDE.md"):
+        results += [
+            warned(
+                "rules-file-shadow",
+                f"{_shown_path(path)} sits above the project — a Claude Code "
+                "session started here reads it in place of AGENTS.md; add a "
+                "root CLAUDE.md holding the one line @AGENTS.md, or move the "
+                "file out of the path",
+            )
+            for path in _shadowing_ancestors(project, user_level, ceiling)
+        ]
+    return results or [
+        passed("rules-file-shadow", "no CLAUDE.md variant displaces AGENTS.md")
+    ]
+
+
+# The plugin Claude Code carries to read AGENTS.md, under its current id and
+# the one it had before v2.1.285, and the project settings layers that can
+# switch it off for every session in the project.
+RULES_FILE_PLUGINS = ("cc-plugin-agents-md@builtin", "agents-md@builtin")
+PROJECT_SETTINGS_FILES = (".claude/settings.local.json", ".claude/settings.json")
+SETTINGS_READ_LIMIT = 1 << 20
+
+
+def _rules_file_plugin_entries(settings_file: Path) -> dict[str, bool]:
+    """Return the rules-file plugin ids a settings file sets, each with its value."""
+    # A project file is untrusted input: only a regular file is read, and
+    # only to the bound.
+    try:
+        if not settings_file.is_file():
+            return {}
+        with settings_file.open("rb") as handle:
+            raw = handle.read(SETTINGS_READ_LIMIT + 1)
+        if len(raw) > SETTINGS_READ_LIMIT:
+            return {}
+        settings = json.loads(raw.decode("utf-8-sig"))
+    except (OSError, ValueError, RecursionError):
+        return {}
+    enabled = settings.get("enabledPlugins") if isinstance(settings, dict) else None
+    if not isinstance(enabled, dict):
+        return {}
+    return {
+        plugin: enabled[plugin]
+        for plugin in RULES_FILE_PLUGINS
+        if isinstance(enabled.get(plugin), bool)
+    }
+
+
+def _switched_off_reader(project: Path) -> tuple[str, str] | None:
+    # Each id is settled by the first layer that sets it, local before
+    # project. The current id decides when any layer sets it; the older one
+    # decides otherwise.
+    settled: dict[str, tuple[str, bool]] = {}
+    for name in PROJECT_SETTINGS_FILES:
+        for plugin, value in _rules_file_plugin_entries(project / name).items():
+            settled.setdefault(plugin, (name, value))
+    for plugin in RULES_FILE_PLUGINS:
+        if plugin in settled:
+            name, value = settled[plugin]
+            return None if value else (name, plugin)
+    return None
+
+
+def _disabled_reader(project: Path) -> list[Result]:
+    # A root CLAUDE.md that imports AGENTS.md loads the rules without the
+    # plugin, so the import stub is the remedy and the exemption alike.
+    if not _is_regular(project / RULES_FILE):
+        return []
+    root_file = project / ROOT_LEGACY_RULES_FILE
+    if _is_regular(root_file) and _imports_rules_file(root_file):
+        return []
+    switched_off = _switched_off_reader(project)
+    if switched_off is None:
+        return []
+    name, plugin = switched_off
+    return [
+        failed(
+            "rules-file-shadow",
+            f"{name} switches off {plugin}, the plugin Claude Code reads "
+            "AGENTS.md with — sessions start without the project rules; "
+            "remove the entry, or add a root CLAUDE.md holding the one "
+            "line @AGENTS.md",
+        )
+    ]
+
+
+def _members_to_rename(project: Path) -> list[tuple[str, str, str]]:
+    """Return (key, relative path, legacy file) for each declared workspace member that still carries its rules under a legacy name."""
+    # A member is another repository beside the umbrella: nothing here writes
+    # to it, so its legacy file is named for the owner to rename. The layout
+    # is a project file: only a regular file is read, and only to the bound.
+    layout_file = project / "scripts" / "layout.toml"
+    try:
+        if not layout_file.is_file():
+            return []
+        with layout_file.open("rb") as handle:
+            raw = handle.read(LAYOUT_READ_LIMIT + 1)
+        if len(raw) > LAYOUT_READ_LIMIT:
+            return []
+        layout = tomllib.loads(raw.decode("utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return []
+    workspace = layout.get("workspace")
+    members = workspace.get("members") if isinstance(workspace, dict) else None
+    if not isinstance(members, dict):
+        return []
+    found = []
+    for key, entry in sorted(members.items()):
+        rel = entry.get("path") if isinstance(entry, dict) else None
+        if not isinstance(rel, str):
+            continue
+        member = project / rel
+        # ValueError is a path the filesystem cannot name, such as one
+        # holding a NUL.
+        try:
+            if member.resolve() == project.resolve():
+                continue
+            legacy = next(
+                (n for n in LEGACY_RULES_FILES if (member / n).is_file()), None
+            )
+            migrated = (member / RULES_FILE).is_file()
+        except (OSError, RuntimeError, ValueError):
+            continue
+        if legacy is not None and not migrated:
+            found.append((str(key), rel, legacy))
+    return found
+
+
+def _member_rules_files(project: Path) -> list[Result]:
+    return [
+        warned(
+            "rules-file-shadow",
+            f"workspace member {_shown_path(Path(key))} ({_shown_path(Path(rel))}) "
+            f"still carries {legacy} and no AGENTS.md — rename it in that "
+            "repository; the upgrade visits the umbrella only",
+        )
+        for key, rel, legacy in _members_to_rename(project)
+    ]
+
+
+def _shown_path(path: Path) -> str:
+    # The row is read by an agent as well as a terminal, so every
+    # non-printable character of a directory name is replaced.
+    return "".join(ch if ch.isprintable() else "?" for ch in str(path))
+
+
+def _rules_file_lines(path: Path) -> list[str] | None:
+    """Return the non-blank lines of a rules file outside code fences, or None when it cannot be read."""
+    try:
+        if not path.is_file():
+            return None
+        with path.open("rb") as handle:
+            raw = handle.read(RULES_FILE_READ_LIMIT)
+    except OSError:
+        return None
+    lines: list[str] = []
+    fenced = False
+    for line in raw.decode("utf-8-sig", errors="replace").splitlines():
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            fenced = not fenced
+        elif stripped and not fenced:
+            lines.append(stripped)
+    return lines
+
+
+def _imports_rules_file(path: Path) -> bool:
+    lines = _rules_file_lines(path)
+    return lines is not None and any(line in RULES_FILE_IMPORTS for line in lines)
+
+
+def _is_import_stub(path: Path) -> bool:
+    lines = _rules_file_lines(path)
+    return bool(lines) and all(line in RULES_FILE_IMPORTS for line in lines or [])
+
+
+def _resolves_to(link: Path, other: Path) -> bool:
+    # RuntimeError is the symlink-loop signal before Python 3.13.
+    try:
+        return link.resolve() == other.resolve()
+    except (OSError, RuntimeError):
+        return False
+
+
+def _in_project_shadow(project: Path, name: str) -> list[Result]:
+    path = project / name
+    rules = project / RULES_FILE
+    if not (path.is_symlink() or _is_regular(path)):
+        return []
+    detail = _unconditional_shadow(name, path, rules)
+    if detail is not None:
+        return [failed("rules-file-shadow", detail)]
+    return _authored_shadow(name, path)
+
+
+def _unconditional_shadow(name: str, path: Path, rules: Path) -> str | None:
+    """Return the failure for a layout no import can excuse, or None for an authored file beside AGENTS.md."""
+    # The upgrade never touches the local file, so its rows never name it.
+    if name == LOCAL_RULES_FILE:
+        return _local_shadow(path, rules)
+    if path.is_symlink() and not _is_regular(path):
+        return f"{name} is a broken symlink — delete it"
+    if rules.is_symlink() and not path.is_symlink() and _resolves_to(rules, path):
+        return _linked_rules_file(name, path)
+    if not _is_regular(rules):
+        return _without_rules_file(name, path)
+    if path.is_symlink() and _resolves_to(path, rules):
+        return (
+            f"{name} is a symlink onto AGENTS.md — Copilot CLI reads the rules "
+            f"twice; run {UPGRADE}, which removes the link or names what "
+            "blocks it"
+        )
+    return None
+
+
+def _local_shadow(path: Path, rules: Path) -> str:
+    name = LOCAL_RULES_FILE
+    if rules.is_symlink() and not path.is_symlink() and _resolves_to(rules, path):
+        return (
+            f"AGENTS.md is a symlink onto {name} — remove the link and rename "
+            f"{name} to AGENTS.md"
+        )
+    if path.is_symlink():
+        return f"{name} is a symlink — Claude Code reads it as a rules file; delete it"
+    return (
+        f"{name} exists — Claude Code reads it as a rules file; move its "
+        "content into AGENTS.md or ~/.claude/CLAUDE.md and delete it"
+    )
+
+
+def _linked_rules_file(name: str, path: Path) -> str:
+    if _imports_rules_file(path):
+        return (
+            f"AGENTS.md is a symlink onto {name}, which imports it — replace "
+            "the link with the rules as a regular AGENTS.md"
+        )
+    return (
+        f"AGENTS.md is a symlink onto {name} — run {UPGRADE}; it removes the "
+        "link and renames the file, or names what blocks it"
+    )
+
+
+def _without_rules_file(name: str, path: Path) -> str:
+    missing = "AGENTS.md is missing or not a regular file"
+    if path.is_symlink():
+        return (
+            f"{name} is a symlink and {missing} — replace the link with the "
+            "rules as a regular AGENTS.md"
+        )
+    if _is_import_stub(path):
+        return (
+            f"{name} holds only an import of AGENTS.md and {missing} — restore "
+            f"AGENTS.md, or delete {name}"
+        )
+    if _imports_rules_file(path):
+        return (
+            f"{name} imports AGENTS.md and {missing} — restore AGENTS.md, or "
+            "remove the import line so that the next upgrade renames the file"
+        )
+    return (
+        f"{name} carries the rules and {missing} — run {UPGRADE}, which "
+        "renames it or names what blocks the rename"
+    )
+
+
+def _authored_shadow(name: str, path: Path) -> list[Result]:
+    # The import exemption is measured for the root CLAUDE.md only.
+    if name == ROOT_LEGACY_RULES_FILE and _imports_rules_file(path):
+        if _is_import_stub(path):
+            return []
+        return [
+            warned(
+                "rules-file-shadow",
+                f"{name} imports AGENTS.md and carries more content — Copilot "
+                "CLI reads both files; move the content into AGENTS.md",
+            )
+        ]
+    return [
+        failed(
+            "rules-file-shadow",
+            f"{name} exists beside AGENTS.md — Claude Code reads it as the "
+            "rules file; merge its content into AGENTS.md and delete it",
+        )
+    ]
+
+
+def _is_regular(path: Path) -> bool:
+    # is_file re-raises a permission error before Python 3.14.
+    try:
+        return path.is_file()
+    except OSError:
+        return False
+
+
+def _shadowing_ancestors(
+    project: Path, user_level: Path, ceiling: Path | None
+) -> list[Path]:
+    # Only CLAUDE.md is measured above a project. An import stub is no
+    # exemption there: its import resolves beside the stub.
+    found: list[Path] = []
+    stop = ceiling.resolve() if ceiling is not None else None
+    for parent in project.parents:
+        candidate = parent / ROOT_LEGACY_RULES_FILE
+        if candidate != user_level and _is_regular(candidate):
+            found.append(candidate)
+        if parent == stop:
+            break
+    return found
 
 
 def check_layout_module_rules(project: Project) -> list[Result]:
@@ -1512,7 +1848,7 @@ def _legacy_keys(settings: Path) -> list[str]:
 
 
 def check_version_skew(root: Path, version_date_file: Path) -> list[Result]:
-    """Warn when the CLAUDE.md stamp and the plugin's VERSION-DATE disagree."""
+    """Warn when the AGENTS.md stamp and the plugin's VERSION-DATE disagree."""
     try:
         plugin_date = _plugin_date(version_date_file)
         stamp_date = _stamp_date(root)
@@ -1544,15 +1880,15 @@ def _plugin_date(version_date_file: Path) -> str:
 
 def _stamp_date(root: Path) -> str:
     try:
-        stamps = _stamp_lines((root / "CLAUDE.md").read_text(encoding="utf-8"))
+        stamps = _stamp_lines((root / "AGENTS.md").read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError) as exc:
         raise ValueError(
-            "no readable CLAUDE.md stamp to compare (harness-stamp reports it)"
+            "no readable AGENTS.md stamp to compare (harness-stamp reports it)"
         ) from exc
     match = STAMP_WELL_FORMED.match(stamps[0].strip()) if len(stamps) == 1 else None
     if match is None:
         raise ValueError(
-            "no well-formed CLAUDE.md stamp to compare (harness-stamp reports it)"
+            "no well-formed AGENTS.md stamp to compare (harness-stamp reports it)"
         )
     return match.group(1)
 
@@ -1603,6 +1939,7 @@ def run(
     results.extend(check_legacy_plugin_keys(root))
     results.extend(check_required_chapters(root))
     results.extend(check_harness_stamp(root))
+    results.extend(check_rules_file_shadow(root))
     results.extend(_version_skew_results(project, plugin_version_date))
     return results
 
@@ -1658,7 +1995,7 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=None,
         help="marketplace channel: the plugin's VERSION-DATE "
-        "file; compared to the CLAUDE.md stamp, advisory "
+        "file; compared to the AGENTS.md stamp, advisory "
         "WARN on mismatch",
     )
     args = parser.parse_args(argv)

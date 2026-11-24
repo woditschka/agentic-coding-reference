@@ -43,7 +43,7 @@ tasks.named('test') {
 	useJUnitPlatform()
 }
 
-// Aliases referenced in CLAUDE.md and agent definitions
+// Aliases referenced in AGENTS.md and agent definitions
 tasks.register('formatJava') {
 	dependsOn 'spotlessApply'
 	description = 'Format all Java files with google-java-format'

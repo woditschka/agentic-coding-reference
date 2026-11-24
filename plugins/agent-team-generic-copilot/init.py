@@ -10,6 +10,7 @@ stack's <brief>.realization.md fragment fills the brief's Language Realization
 section. The runtime itself is materialize.py's. Stdlib only.
 """
 
+import importlib.util
 import json
 import re
 import subprocess
@@ -24,6 +25,8 @@ from registry import (  # noqa: E402
     ALL_TOOLS,
     CHANNELS,
     FAILURE_EXIT,
+    LEGACY_RULES_FILES,
+    RULES_FILE,
     STACKS,
     USAGE_EXIT,
     LayoutError,
@@ -205,7 +208,7 @@ def resolve_plan(request: Request) -> Plan:
     harness_version = request.harness_version or read_stamp(
         HERE / "VERSION", "init (or pass [harness-version])"
     )
-    # The brief provenance line and the CLAUDE.md stamp carry the release
+    # The brief provenance line and the AGENTS.md stamp carry the release
     # date, the same neutral, orderable token, not the version.
     harness_date = read_stamp(HERE / "VERSION-DATE", "init")
     layout = target / "scripts" / "layout.toml"
@@ -314,7 +317,7 @@ def _overlay_skeletons(plan: Plan, tally: Tally) -> None:
             if rel == GITIGNORE_BLOCK:
                 continue
             dest = plan.target / rel
-            if dest.exists():
+            if dest.exists() or _legacy_rules_file_stands_in(plan.target, rel):
                 tally.skipped += 1
                 continue
             write_guard.mkdir(dest.parent, parents=True, exist_ok=True)
@@ -323,6 +326,37 @@ def _overlay_skeletons(plan: Plan, tally: Tally) -> None:
                 _drop_hook_matchers(dest)
             tally.leaks += [(rel, t) for t in fill(dest, plan.replacements)]
             tally.created += 1
+
+
+def _imports_rules_file(path: Path) -> bool:
+    # The migration script owns the import test and ships beside this file in
+    # the harness tree and in a plugin alike.
+    script = HERE / "rules-file" / "migrate-rules-file.py"
+    spec = importlib.util.spec_from_file_location("migrate_rules_file", script)
+    if spec is None or spec.loader is None:
+        raise InitError(FAILURE_EXIT, f"init: cannot load {script}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return bool(module.imports_rules_file(path))
+
+
+def _legacy_rules_file_stands_in(target: Path, rel: str) -> bool:
+    # A project that still carries an authored CLAUDE.md has its rules file:
+    # scaffolding AGENTS.md beside it would leave two, and materialize renames
+    # the one. A CLAUDE.md that only imports AGENTS.md is no rules file, so
+    # the skeleton still lands beside it.
+    if rel != RULES_FILE:
+        return False
+    for name in LEGACY_RULES_FILES:
+        legacy = target / name
+        if legacy.is_symlink():
+            return True
+        if legacy.is_file() and not (
+            name == LEGACY_RULES_FILES[0] and _imports_rules_file(legacy)
+        ):
+            return True
+    return False
 
 
 def _drop_hook_matchers(settings_path: Path) -> None:
@@ -337,13 +371,13 @@ def _drop_hook_matchers(settings_path: Path) -> None:
 def _refresh_chapters(target: Path) -> None:
     # The skeleton ships each managed heading with an empty body; the single
     # source fills them, and materialize refreshes them on every upgrade.
-    if not (target / "CLAUDE.md").is_file():
+    if not (target / RULES_FILE).is_file():
         return
     refresh = subprocess.run(
         [
             sys.executable,
-            str(HERE / "claude-md" / "refresh-chapters.py"),
-            str(target / "CLAUDE.md"),
+            str(HERE / "rules-file" / "refresh-chapters.py"),
+            str(target / RULES_FILE),
             str(HERE),
         ],
         capture_output=True,

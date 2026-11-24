@@ -97,7 +97,7 @@ Load the `tdd-workflow` skill for the TDD cycle, design-check decision tree, and
 
 ## Standards
 
-Follow the conventions in `docs/architecture-principles.md`, `docs/system-design.md`, and this project's CLAUDE.md for code. Follow `docs/testing-principles.md` and CLAUDE.md "Testing Strategy" for tests. After implementing features that add or change configuration fields, update the project's config example, if any, per the `code-quality-gate` skill completion criteria.
+Follow the conventions in `docs/architecture-principles.md`, `docs/system-design.md`, and this project's AGENTS.md for code. Follow `docs/testing-principles.md` and AGENTS.md "Testing Strategy" for tests. After implementing features that add or change configuration fields, update the project's config example, if any, per the `code-quality-gate` skill completion criteria.
 
 ## Temporary Files
 

@@ -5,7 +5,7 @@ description: >-
   standards, the five-document architecture and ownership boundaries, the
   document-structure model, cross-reference and maintenance rules, and the
   review checklist the doc-reviewer enforces. Load when authoring or reviewing
-  any PRD, system-design doc, ADR, brief, or CLAUDE.md.
+  any PRD, system-design doc, ADR, brief, or AGENTS.md.
 compatibility:
   - claude-code
   - github-copilot

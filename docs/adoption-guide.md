@@ -4,7 +4,7 @@ How to run **agent-team**, the specialist team this reference ships, in a real p
 
 ## Adopt in a Project
 
-One command adopts a project; the same command upgrades it later. The harness adopts a project; it never scaffolds one. The target must already hold its build. The project keeps everything it owns: `CLAUDE.md`, `scripts/layout.toml`, `scripts/backlog.sh`, and the seven `docs/` briefs. The runtime (skills, agents, hooks, schemas, scripts) installs beside them and is completely replaced on every upgrade. The one decision up front is delivery. **Copy**, the default, installs from a clone of this reference: runtime committed with the project, diffable in review (**manifest** is its gitignored variant). **Marketplace** installs as a plugin, no clone needed ([plugin-shipped init](adr/2026-06-14-distribution-channels.md)). Semantics and switching: [Distribution channels](#distribution-channels).
+One command adopts a project; the same command upgrades it later. The harness adopts a project; it never scaffolds one. The target must already hold its build. The project keeps everything it owns: `AGENTS.md`, `scripts/layout.toml`, `scripts/backlog.sh`, and the seven `docs/` briefs. The runtime (skills, agents, hooks, schemas, scripts) installs beside them and is completely replaced on every upgrade. The one decision up front is delivery. **Copy**, the default, installs from a clone of this reference: runtime committed with the project, diffable in review (**manifest** is its gitignored variant). **Marketplace** installs as a plugin, no clone needed ([plugin-shipped init](adr/2026-06-14-distribution-channels.md)). Semantics and switching: [Distribution channels](#distribution-channels).
 
 ```bash
 # Default path — from a clone of this reference:
@@ -26,11 +26,11 @@ Either path ends the same way: open the project in the chosen tool, describe a f
 
 The monorepo root ships skills that form a bidirectional loop between this reference and real projects. They run from the root in Claude Code and detect the stack from the target's build marker. The marker table lives in the [`init` skill](../.claude/skills/init/SKILL.md), its code home in `harness/registry.py`. `/materialize` runs reference → project; `/harvest` runs the opposite direction, pulling generalizable improvements from the project back into `/harness`: language-agnostic findings land in `core/`, stack-specific ones in `stacks/<stack>/`.
 
-Complete replacement of the harness-owned runtime makes onboarding and upgrading the same operation; the command table below carries the full procedure. Project-owned files (briefs, `layout.toml`, `backlog.sh`, `CLAUDE.md`) are never rewritten; the one exception is the harness-managed chapters inside `CLAUDE.md`, refreshed in place on every upgrade.
+Complete replacement of the harness-owned runtime makes onboarding and upgrading the same operation; the command table below carries the full procedure. Project-owned files (briefs, `layout.toml`, `backlog.sh`, `AGENTS.md`) are never rewritten; two exceptions hold. The harness-managed chapters inside `AGENTS.md` are refreshed in place on every upgrade. A project that still carries its rules as `CLAUDE.md` has the file renamed to `AGENTS.md`, content unchanged. Two authored rules files stop the upgrade for a merge. Claude Code 2.1.281 is the lowest supported version ([cross-tool-strategy.md § Rules Files](cross-tool-strategy.md#rules-files)).
 
 | Command | Direction | What it does |
 |---------|-----------|--------------|
-| `/materialize <project-path>` | Reference → project | Detect the stack; scaffold project-owned files via `/init` if missing; **completely replace** the runtime from `/harness`; remove stale orphans; keep project extensions (ask when unsure); respect the project's declared channel; verify the installed suites; validate with the doctor. |
+| `/materialize <project-path>` | Reference → project | Detect the stack; scaffold project-owned files via `/init` if missing; **completely replace** the runtime from `/harness`; remove stale orphans; keep project extensions (ask when unsure); fold a legacy `CLAUDE.md` into `AGENTS.md`; respect the project's declared channel; verify the installed suites; validate with the doctor. |
 | `/harvest <project-path>` | Project → reference | Diff a real project against the materialized harness. Classify each change as **harvest** (generic improvement), **skip** (domain-specific), or **ask** (ambiguous). Auto-generalize domain patterns on the way back (`REQ-DL-*` → `REQ-XX-*`, `internal/render/render.go` → `internal/example/handler.go`); route language-agnostic improvements to `core/`, stack-specific ones to `stacks/<stack>/`, and a brief's Language Realization rules to the stack's fragment. |
 
 ### Onboard or upgrade: the steps
@@ -40,7 +40,7 @@ Step 1 runs in the shell; every later step is a skill, run inside Claude Code fr
 1. **Check out the latest release.** In a clone of this reference: `git fetch --tags && git checkout $(git describe --tags --abbrev=0 origin/main)`. `main` may carry unreleased work stamped with the previous release date.
 2. **Provide a build skeleton.** The target must already hold a recognized build marker (the [`init` skill](../.claude/skills/init/SKILL.md)'s marker table); `/materialize` detects the stack from it and never generates build files. Create one with `go mod init`, `gradle init`, or Spring Initializr, or copy a `samples/` implementation as a starting template. A target with no recognized marker falls back to the **generic** stack: run `/materialize`, then bind the build in `scripts/stack.sh`.
 3. **Run `/materialize <project-path>`** from the reference root. On a new target it answers two prompts, project name and description, and asks which tool surfaces to install. The channel is **not** prompted: it is detected, defaulting a greenfield target to **copy** (see [Distribution channels](#distribution-channels)).
-4. **It scaffolds, installs, and validates.** A new target gets its project-owned files first (via `/init`): `CLAUDE.md`, `.claude/settings.json`, `scripts/layout.toml`, `scripts/backlog.sh` (the `/next` tracker connector, unbound until a team binds it), the seven `docs/` briefs, and the `.gitignore` block. The runtime install then runs per the command table above, ending with the doctor. On an upgrade, a `layout-gate-verbs` failure means the project's `[gate].verbs` predates a verb the gate now requires; `/materialize` proposes the one-line insertion.
+4. **It scaffolds, installs, and validates.** A new target gets its project-owned files first (via `/init`): `AGENTS.md`, `.claude/settings.json`, `scripts/layout.toml`, `scripts/backlog.sh` (the `/next` tracker connector, unbound until a team binds it), the seven `docs/` briefs, and the `.gitignore` block. The runtime install then runs per the command table above, ending with the doctor. On an upgrade, a `layout-gate-verbs` failure means the project's `[gate].verbs` predates a verb the gate now requires; `/materialize` proposes the one-line insertion.
 5. **Commit.** Under the copy channel the runtime is committed with the project; under manifest it stays gitignored.
 
 ```bash
@@ -65,7 +65,7 @@ Onboarding scaffolds four `docs/` briefs as structure-only stubs and three with 
 
 It marks every statement with how it is known: *derived* from code, *confirmed* by a human with the date, or *not recoverable*. The rule it enforces is that observed behavior is not an intended requirement. Code records that a decision was made, never why. A survey presenting an observation as a settled intention invents institutional memory a later reader cannot tell from the record.
 
-Worked example: the upstream project [`spring-petclinic`](https://github.com/spring-projects/spring-petclinic) at commit `88e37c1`, onboarded on the plugin path ([§ Adopt](#adopt-in-a-project)). The project commits only its own files (`CLAUDE.md`, `scripts/layout.toml`, the briefs); the runtime arrives as a plugin plus a gitignored engine sliver. Then, in the project session:
+Worked example: the upstream project [`spring-petclinic`](https://github.com/spring-projects/spring-petclinic) at commit `88e37c1`, onboarded on the plugin path ([§ Adopt](#adopt-in-a-project)). The project commits only its own files (`AGENTS.md`, `scripts/layout.toml`, the briefs); the runtime arrives as a plugin plus a gitignored engine sliver. Then, in the project session:
 
 ```bash
 $ cd spring-petclinic && claude
@@ -118,9 +118,9 @@ A project owns seven briefs under `docs/`. Four arrive as structure only (`prd.m
 
 A rewritten default is policy, not drift. The three defaults open by naming what the project may rewrite and what is kernel-fixed. The harness materializes a missing brief from its template and never writes an existing one.
 
-Upgrades replace only the runtime: skills, agents, hooks, schemas, scripts. A project that needs its own skill or agent declares it in `[harness] extensions`. The harness keeps it beside its own runtime and never prunes it on upgrade: the runtime-side counterpart of a rewritten brief.
+Upgrades replace only the runtime: skills, agents, hooks, schemas, scripts. The rules-file rename below is the exception. A project that needs its own skill or agent declares it in `[harness] extensions`. The harness keeps it beside its own runtime and never prunes it on upgrade: the runtime-side counterpart of a rewritten brief.
 
-That runtime executes on the host: the `scripts/*.py` engines and the `.claude/hooks/*.py` that fire on the session's tool calls and its end. What it carries, and what checks it, is part of the contract.
+That runtime executes on the host: the `scripts/*.py` engines and the `.claude/hooks/*.py` that fire on the session's start, its tool calls, and its end. What it carries, and what checks it, is part of the contract.
 
 It carries **no third-party dependencies**. Every import resolves to the Python standard library or a module in the same directory, and it ships no dependency manifest. A battery step enforces both, so the claim cannot go quietly stale. A CI workflow runs that battery on every push to `main` and every pull request. At install, `/materialize` runs the vendored suites it just copied and fails loudly when one breaks.
 
@@ -185,7 +185,37 @@ Plugin skills carry the **shared `agent-team` namespace**: a consumer types `/ag
 
 **Upgrade note — the backlog connector.** A project onboarded before it has no `scripts/backlog.sh`. `/materialize` scaffolds the missing file through `init`, and the doctor warns until it exists; `/next` ranks from git alone in the meantime.
 
-**Upgrading a marketplace install.** A plugin update advances only the cached surfaces; the project-side engine sliver and managed CLAUDE.md chapters advance only when `marketplace-setup` re-runs. After every plugin update (Claude Code: refresh the marketplace, then update the plugin; other tools: their equivalent), restart and re-run the setup skill. A missed re-run surfaces two ways: new skills hard-fail against old engines, and the doctor, run with `--plugin-version-date <plugin-root>/VERSION-DATE` on this channel, reports an advisory `WARN version-skew`. Setup re-runs also prune: the plugin's bundled retired-paths manifest names each removal, bounded to the engine-sliver namespaces. A currently-produced file or a declared `[harness] extensions` entry is never touched; listed paths elsewhere are reported for hand removal.
+### Upgrading across the rules-file rename
+
+A project whose rules file is `CLAUDE.md` is moved to `AGENTS.md` by the upgrade, the one file every supported tool reads ([ADR](adr/2026-11-24-agents-md-as-the-rules-file.md)). The upgrade is the command of the project's channel: `/materialize` on the copy and manifest channels, the plugin update followed by `marketplace-setup` on the marketplace channel.
+
+Before the upgrade, `claude --version` reports 2.1.281 or later on every machine that opens the project. Nothing checks it, and an older Claude Code starts without the project rules and reports nothing.
+
+What the upgrade does unaided:
+
+- Renames `CLAUDE.md` to `AGENTS.md`, content unchanged, and reports it on a `rules file:` line. `git add` of both paths records a rename.
+- Refreshes the managed chapters in the renamed file, keeping its line endings, and registers the session-start hook.
+- Removes a symlink between the two names.
+
+Where a person acts, with the message that asks for it:
+
+| Situation | Message | Action |
+|---|---|---|
+| Both files carry content | `CLAUDE.md and AGENTS.md both carry content` | Merge the first into `AGENTS.md`, delete it, re-run. Nothing was installed |
+| A personal `CLAUDE.local.md` | `CLAUDE.local.md is present` | Move its content into `AGENTS.md` or `~/.claude/CLAUDE.md`, delete it |
+| A workspace member with its own `CLAUDE.md` | `workspace member <key> … still carries CLAUDE.md` | Rename it in that repository; the upgrade visits the umbrella only |
+| The file's title or a `docs/` brief names the old file | `the old name is still written in the title of AGENTS.md, docs/…` | Edit each mention; `git grep 'CLAUDE\.md'` finds any other |
+| A `CLAUDE.md` in a directory above the project, as in a monorepo | `… sits above the project`, from the upgrade and the doctor | Add a root `CLAUDE.md` holding the one line `@AGENTS.md`; the parent file stays |
+| A project settings entry disables `cc-plugin-agents-md@builtin` | doctor `rules-file-shadow` failure, and the session-start notice | Remove the entry, or add a root `CLAUDE.md` holding `@AGENTS.md` |
+| A user-level settings entry disables it | the session-start notice only; the doctor reads project settings | Remove the entry |
+| A branch that edits `CLAUDE.md` merges after the rename | a modify/delete conflict, or doctor `rules-file-shadow` failure | Apply the branch's edit to `AGENTS.md`, delete `CLAUDE.md` |
+| An organization pins Claude Code below 2.1.281, or restricts instruction files to `CLAUDE.md` in managed settings | none; no guard reads managed settings | Add a root `CLAUDE.md` holding the one line `@AGENTS.md` |
+
+The doctor confirms the result: `rules-file-shadow` passes when `AGENTS.md` is the only rules file. A project whose `[gate] verbs` list lacks a verb the doctor names also sees `layout-gate-verbs` fail until the list gains it; that step is unrelated to the rename. The cases the table leaves out, a rules file under `.claude/` and each refusal, are listed in the [`materialize` skill](../.claude/skills/materialize/SKILL.md).
+
+**Clones and plugins upgrade with the project.** A reference clone or plugin from a version that names the rules file `CLAUDE.md` scaffolds a second rules file beside `AGENTS.md`, and its doctor passes. A team therefore upgrades its reference clones and plugins in the same step as the project. The current doctor and the session-start hook report the stray file.
+
+**Upgrading a marketplace install.** A plugin update advances only the cached surfaces; the project-side engine sliver and the managed `AGENTS.md` chapters advance only when `marketplace-setup` re-runs. The same run renames a legacy `CLAUDE.md`. After every plugin update (Claude Code: refresh the marketplace, then update the plugin; other tools: their equivalent), restart and re-run the setup skill. A missed re-run surfaces two ways: new skills hard-fail against old engines, and the doctor, run with `--plugin-version-date <plugin-root>/VERSION-DATE` on this channel, reports an advisory `WARN version-skew`. Setup re-runs also prune: the plugin's bundled retired-paths manifest names each removal, bounded to the engine-sliver namespaces. A currently-produced file or a declared `[harness] extensions` entry is never touched; listed paths elsewhere are reported for hand removal.
 
 All three samples are consumers of their own harness on the copy channel and pass their own doctor.
 

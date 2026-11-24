@@ -1,0 +1,251 @@
+#!/usr/bin/env python3
+"""Upgrade a consumer scaffolded by a past release with the current tree, on every stack and channel.
+
+The consumer is built by the release's own scaffolder and installer, read out of
+git, so the test holds the upgrade a real project goes through: the rules file
+renamed to AGENTS.md with the project's text kept, the managed chapters
+refreshed, the session-start hook silent, and the installed doctor free of
+failures.
+"""
+
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import unittest
+from pathlib import Path
+
+from _loader import ROOT
+
+REPO = ROOT.parent
+# The last release whose rules file is CLAUDE.md, and an early one whose
+# scaffold predates the gate table; both upgrade to a clean doctor.
+LAST_CLAUDE_MD_RELEASE = "v0.4.13"
+EARLY_RELEASE = "v0.2.0"
+STACKS = ("go", "java-spring-boot", "generic")
+BUILD_MARKER = {"go": "go.mod", "java-spring-boot": "build.gradle"}
+PLUGIN = {
+    "go": "agent-team-go",
+    "java-spring-boot": "agent-team-spring-boot",
+    "generic": "agent-team-generic",
+}
+OWNED_LINE = "A convention this project wrote itself."
+SOME_NAME, SOME_DESCRIPTION = "widget", "a widget service"
+
+_releases: dict[str, Path] = {}
+_holders: list[tempfile.TemporaryDirectory[str]] = []
+
+
+def setUpModule():
+    # A skip would pass the battery unseen, so a clone without the release
+    # tags fails here and says how to get them.
+    git = shutil.which("git")
+    if git is None:
+        raise RuntimeError(
+            "git is not on PATH; the upgrade test reads past releases out of git"
+        )
+    holder = tempfile.TemporaryDirectory()
+    _holders.append(holder)
+    for tag in (LAST_CLAUDE_MD_RELEASE, EARLY_RELEASE):
+        archive = subprocess.run(
+            [git, "-C", str(REPO), "archive", tag, "harness", "plugins"],
+            capture_output=True,
+            check=False,
+        )
+        if archive.returncode != 0:
+            raise RuntimeError(
+                f"release {tag} is not in this clone — run git fetch --tags "
+                "(a shallow clone carries none)"
+            )
+        dest = Path(holder.name) / tag
+        with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
+            tar.extractall(dest, filter="data")
+        _releases[tag] = dest
+
+
+def tearDownModule():
+    for holder in _holders:
+        holder.cleanup()
+
+
+def run(*argv, cwd=None):
+    return subprocess.run(
+        [str(a) for a in argv], capture_output=True, text=True, check=False, cwd=cwd
+    )
+
+
+class UpgradeCase(unittest.TestCase):
+    def a_project(self, stack):
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        project = Path(holder.name) / "project"
+        project.mkdir()
+        if stack in BUILD_MARKER:
+            (project / BUILD_MARKER[stack]).write_text("", encoding="utf-8")
+        return project
+
+    def must(self, result):
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return result
+
+    def assert_unmigrated_notice(self, hook, project):
+        # Before the upgrade the new hook names the file still to rename.
+        result = subprocess.run(
+            [sys.executable, "-B", str(hook)],
+            input=json.dumps({"cwd": str(project)}),
+            capture_output=True,
+            text=True,
+            check=False,
+            env={"HOME": str(project.parent), "PATH": os.environ.get("PATH", "")},
+        )
+        self.assertIn("rules file is still", result.stdout)
+
+    def add_project_text(self, project):
+        rules = project / "CLAUDE.md"
+        self.assertTrue(rules.is_file(), "the release did not scaffold CLAUDE.md")
+        rules.write_text(
+            rules.read_text(encoding="utf-8") + f"\n## Our Own\n\n{OWNED_LINE}\n",
+            encoding="utf-8",
+        )
+
+    def assert_migrated(self, project):
+        self.assertFalse((project / "CLAUDE.md").exists())
+        rules = (project / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn(OWNED_LINE, rules)
+        self.assertIn("Never create `CLAUDE.md`", rules)
+        report = run(sys.executable, "-B", "scripts/doctor.py", "check", cwd=project)
+        self.assertRegex(report.stdout, r"(?m)^\s*0 failure\(s\)", report.stdout[-600:])
+        # The doctor that ran is the upgraded one: it holds the rules-file check.
+        self.assertIn("rules-file-shadow", report.stdout)
+
+    def assert_hook_silent(self, hook, project):
+        # The guard that ships with the upgrade has nothing to say afterwards.
+        home = project.parent / "home"
+        home.mkdir(exist_ok=True)
+        result = subprocess.run(
+            [sys.executable, "-B", str(hook)],
+            input=json.dumps({"cwd": str(project)}),
+            capture_output=True,
+            text=True,
+            check=False,
+            env={"HOME": str(home), "PATH": os.environ.get("PATH", "")},
+        )
+        self.assertEqual((result.returncode, result.stdout), (0, ""), result.stderr)
+
+
+class CopyAndManifest(UpgradeCase):
+    def upgrade(self, tag, stack, channel):
+        old = _releases[tag] / "harness"
+        project = self.a_project(stack)
+        self.must(
+            run(
+                sys.executable,
+                "-B",
+                old / "init.py",
+                stack,
+                project,
+                SOME_NAME,
+                SOME_DESCRIPTION,
+                "",
+                "claude",
+                channel,
+            )
+        )
+        self.must(
+            run(
+                sys.executable,
+                "-B",
+                old / "materialize.py",
+                stack,
+                project,
+                "--no-verify",
+            )
+        )
+        self.add_project_text(project)
+        result = self.must(
+            run(
+                sys.executable,
+                "-B",
+                ROOT / "materialize.py",
+                stack,
+                project,
+                "--no-verify",
+            )
+        )
+        self.assertIn("rules file: CLAUDE.md → AGENTS.md", result.stdout)
+        self.assert_migrated(project)
+        settings = (project / ".claude" / "settings.json").read_text(encoding="utf-8")
+        self.assertIn("rules-file-guard.py", settings)
+        self.assert_hook_silent(
+            project / ".claude" / "hooks" / "rules-file-guard.py"
+            if channel == "copy"
+            else ROOT / "core" / ".claude" / "hooks" / "rules-file-guard.py",
+            project,
+        )
+        # A second upgrade finds nothing left to migrate.
+        again = self.must(
+            run(
+                sys.executable,
+                "-B",
+                ROOT / "materialize.py",
+                stack,
+                project,
+                "--no-verify",
+            )
+        )
+        self.assertNotIn("rules file:", again.stdout)
+
+    def test_every_stack_and_channel_upgrades_from_the_last_claude_md_release(self):
+        for stack in STACKS:
+            for channel in ("copy", "manifest"):
+                with self.subTest(stack=stack, channel=channel):
+                    self.upgrade(LAST_CLAUDE_MD_RELEASE, stack, channel)
+
+    def test_every_stack_and_channel_upgrades_from_an_early_release(self):
+        for stack in STACKS:
+            for channel in ("copy", "manifest"):
+                with self.subTest(stack=stack, channel=channel):
+                    self.upgrade(EARLY_RELEASE, stack, channel)
+
+
+class Marketplace(UpgradeCase):
+    def test_every_stack_upgrades_through_the_plugin_setup(self):
+        for stack in STACKS:
+            with self.subTest(stack=stack):
+                old = _releases[LAST_CLAUDE_MD_RELEASE] / "plugins" / PLUGIN[stack]
+                project = self.a_project(stack)
+                self.must(
+                    run(
+                        sys.executable,
+                        "-B",
+                        old / "init.py",
+                        stack,
+                        project,
+                        SOME_NAME,
+                        SOME_DESCRIPTION,
+                        "",
+                        "claude",
+                        "marketplace",
+                    )
+                )
+                self.must(run("bash", old / "setup.sh", project))
+                self.add_project_text(project)
+                self.assert_unmigrated_notice(
+                    REPO / "plugins" / PLUGIN[stack] / "hooks" / "rules-file-guard.py",
+                    project,
+                )
+                result = self.must(
+                    run("bash", REPO / "plugins" / PLUGIN[stack] / "setup.sh", project)
+                )
+                self.assertIn("rules file: CLAUDE.md → AGENTS.md", result.stdout)
+                self.assert_migrated(project)
+                plugin_hooks = REPO / "plugins" / PLUGIN[stack] / "hooks"
+                self.assert_hook_silent(plugin_hooks / "rules-file-guard.py", project)
+
+
+if __name__ == "__main__":
+    unittest.main()

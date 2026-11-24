@@ -56,7 +56,7 @@ Run `python3 scripts/grading.py contracts-sync --feature <req_id>` with the othe
 
 ### Optional Checks
 
-A stack may need checks beyond the five verbs — a race/concurrency detector, a container build, a vulnerability scan. Bind each inside the relevant verb (for example, fold a race detector into `verb_test`) or document it in `CLAUDE.md` as a project-specific step. Keep the verb surface stable; the pipeline calls only the verbs above.
+A stack may need checks beyond the five verbs — a race/concurrency detector, a container build, a vulnerability scan. Bind each inside the relevant verb (for example, fold a race detector into `verb_test`) or document it in `AGENTS.md` as a project-specific step. Keep the verb surface stable; the pipeline calls only the verbs above.
 
 ## Completion Criteria
 

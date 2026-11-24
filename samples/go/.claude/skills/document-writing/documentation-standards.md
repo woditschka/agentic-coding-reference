@@ -124,7 +124,7 @@ Every agentic project needs documentation at five levels. Each level has a disti
 
 | Level | Document | Concerns | Audience |
 |-------|----------|----------|----------|
-| **Meta** | `CLAUDE.md` | Build commands, commit conventions, agent workflow | Contributors, agents |
+| **Meta** | `AGENTS.md` | Build commands, commit conventions, agent workflow | Contributors, agents |
 | **Strategic** | `docs/prd.md` | Goals, requirements, constraints, acceptance criteria | Product owners, reviewers |
 | **Decision** | `docs/adr/*.md` | Design trade-offs, alternatives considered, rationale | Architects, maintainers |
 | **Tactical** | `docs/system-design.md` | Architecture, patterns, guardrails, file pointers | Developers, agents |
@@ -153,7 +153,7 @@ Every document — and every section longer than 200 words — is organized into
 
 **Applying the rules:**
 
-- **CLAUDE.md:** The one-paragraph project overview is Level 1. Agent usage and toolchain sections are Level 2. Build commands, lint troubleshooting, commit conventions are Level 3. No Level 4.
+- **AGENTS.md:** The one-paragraph project overview is Level 1. Agent usage and toolchain sections are Level 2. Build commands, lint troubleshooting, commit conventions are Level 3. No Level 4.
 - **docs/prd.md:** The Context narrative, goals/non-goals, and primary use case form Level 1. Capability-area headings with their opening prose are Level 2. The narrative requirement statements (tagged inline `[REQ-XX-NNN]`) and their "Done when" acceptance bullets are Level 3. See the `prd-authoring` skill § Requirement Format for the narrative-plus-tagged-bullet format.
 - **docs/system-design.md:** The Overview and package-structure map are Level 1. Section headings (Contracts, Constants, Scale and Load, Dependency Policy, Threat Model) are Level 2. The contract-table rows and per-invariant notes are Level 3. Implementation-order and state-machine tables are Level 4.
 - **docs/adr/*.md:** Context + Decision are Level 1. Rationale and Alternatives are Level 2. Consequences and References are Level 3. ADRs are short enough to skip Level 4.
@@ -166,17 +166,17 @@ Each document owns specific concerns. No overlap. Duplicated information drifts;
 
 | Document | Owns (in brief) | Detailed boundary |
 |---|---|---|
-| `CLAUDE.md` (Meta) | Project overview, build/test commands, agent workflow, commit conventions, doc pointers | This section, below — no governing skill |
+| `AGENTS.md` (Meta) | Project overview, build/test commands, agent workflow, commit conventions, doc pointers | This section, below — no governing skill |
 | `docs/prd.md` (Strategic) | Goals, non-goals, requirements with contracts, constraints, acceptance criteria | `prd-authoring` skill — `boundary-rules.md` |
 | `docs/ubiquitous-language.md` (Language) | Canonical domain vocabulary, one-line definitions, avoid-list | `prd-authoring` skill — § Ubiquitous Language Discipline |
 | `docs/adr/*.md` (Decision) | Context, options with trade-offs, decision and rationale, consequences, implementation mapping | `adr-template` skill — § What an ADR Owns |
 | `docs/system-design.md` (Tactical) | Conventions, invariants, constants, structure, type summaries, state tables | § Abstraction Level, below |
 
-**CLAUDE.md (Meta Level)** owns the project overview, build and test commands, agent workflow and skills reference, commit conventions, and pointers to other docs. It does not own requirements (PRD), design rationale (ADRs), implementation details (system-design.md), or the writing standards (this skill).
+**AGENTS.md (Meta Level)** owns the project overview, build and test commands, agent workflow and skills reference, commit conventions, and pointers to other docs. It does not own requirements (PRD), design rationale (ADRs), implementation details (system-design.md), or the writing standards (this skill).
 
 ### Abstraction Level (system-design.md)
 
-`docs/system-design.md` owns the project's conventions, architectural invariants and guardrails (each imperative line — Do/Don't/Always/Never/Require — carries an inline ADR back-link), the constants reference table, package and module structure, domain-model and type summaries with source pointers, state-machine tables, and checklists for new components. It does not own type or interface definitions (source is authoritative), decision rationale or trade-off discussions (ADRs), what to build (PRD), or build commands (CLAUDE.md).
+`docs/system-design.md` owns the project's conventions, architectural invariants and guardrails (each imperative line — Do/Don't/Always/Never/Require — carries an inline ADR back-link), the constants reference table, package and module structure, domain-model and type summaries with source pointers, state-machine tables, and checklists for new components. It does not own type or interface definitions (source is authoritative), decision rationale or trade-off discussions (ADRs), what to build (PRD), or build commands (AGENTS.md).
 
 **Abstraction rule:** system-design.md describes design artifacts — contracts, invariants, ordering rules, atomicity guarantees, and fail-secure behaviors. It names each type, interface, and function once, says what contract it holds and which requirement it implements, and points at the source file. It does not replicate field lists, parameter lists, constant literals, or rule listings that already live in source — those rot silently when code changes and add no design information the reader cannot get from the code.
 
@@ -284,7 +284,7 @@ Documentation drifts when a change touches code but not the specs that describe 
 1. **PRD:** Add the requirement as narrative prose tagged inline `[REQ-XX-NNN]`, with a "Done when" acceptance bullet and `**ADR:**`/`**Design:**` links where they exist (see the `prd-authoring` skill § Requirement Format)
 2. **ADR:** Create ADR if an architectural decision is involved (new pattern, trade-off, rejection of alternatives)
 3. **system-design.md:** Add summaries, patterns, constants reference, implementation notes
-4. **CLAUDE.md:** Update only if build commands or workflow changes
+4. **AGENTS.md:** Update only if build commands or workflow changes
 5. **ubiquitous-language.md:** Append new domain terms as they resolve; flag terms to avoid
 
 ### When Changing a Constraint
@@ -366,7 +366,7 @@ The patterns below recur across agentic projects. Each places content at the wro
 | Hardcoded constants in PRD | **Medium** | Reference a `Constants` section in `system-design.md` (create the section on first constant) |
 | "Why" explanations in system-design.md | **Critical** | Create ADR; system-design.md carries only the rule plus an ADR back-link (severity per `design-validation` § Documentation Discipline, the canonical system-design table) |
 | Implementation details in ADR | **Medium** | Reference system-design.md |
-| Build commands in PRD | **Medium** | Keep in CLAUDE.md |
+| Build commands in PRD | **Medium** | Keep in AGENTS.md |
 | Hyphens in ADR reference lists | **Medium** | Use em-dashes |
 | Hard-wrapped Markdown prose, or a word broken across lines with a hyphen | **Medium** | One logical line per block; let the editor wrap (YAML frontmatter `>-` excepted) |
 | Version numbers in documents | **Medium** | Use git for versioning |

@@ -1,7 +1,7 @@
 <!-- harness: 2026-06-26 -->
 # Testing Principles
 
-This document defines how this project writes, structures, and organizes tests. The principles are language-agnostic; language-specific conventions live in the project's `CLAUDE.md`.
+This document defines how this project writes, structures, and organizes tests. The principles are language-agnostic; language-specific conventions live in the project's `AGENTS.md`.
 
 ## Tests Are Specifications
 
@@ -268,4 +268,4 @@ When an agent writes or refactors a test, it walks through these checks:
 
 This document defines the principles. This project applies them:
 
-- [`CLAUDE.md`](../CLAUDE.md) — table-driven tests, `t.Run()` subtests, `cmp.Diff` for struct comparison, `t.Helper()` for helpers, no assertion libraries
+- [`AGENTS.md`](../AGENTS.md) — table-driven tests, `t.Run()` subtests, `cmp.Diff` for struct comparison, `t.Helper()` for helpers, no assertion libraries

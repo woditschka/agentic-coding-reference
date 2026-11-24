@@ -27,7 +27,8 @@ _NEVER_PRUNED_PREFIX = ".claude/agents/"
 
 
 def _printable(text: str) -> str:
-    return _CTRL_RE.sub("", text)
+    # Line separators and direction marks are dropped with the control bytes.
+    return "".join(ch for ch in _CTRL_RE.sub("", text) if ch.isprintable())
 
 
 def parse_manifest(text: str) -> list[str]:
@@ -164,6 +165,9 @@ class Pruner:
         """Remove a fully emptied retired directory tree bottom-up, keeping any dir a kept file lives in."""
         base = self.target / entry.rstrip("/")
         if self.dry_run or not base.is_dir() or base.is_symlink():
+            return
+        # A symlinked parent would walk, and empty, a tree outside the project.
+        if not _contained(base, self.target_resolved):
             return
         subdirs = sorted(
             (p for p in base.rglob("*") if p.is_dir() and not p.is_symlink()),

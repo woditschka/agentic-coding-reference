@@ -52,7 +52,7 @@ Append one `dispatch-start` record as your first tool call; the Scoping Pre-Chec
 - [Google Go Testing Best Practices](https://google.github.io/styleguide/go/best-practices#test-structure) — test structure, table-driven tests
 - [Building Secure & Reliable Systems Ch.13](https://sre.google/books/building-secure-reliable-systems/) — security testing, fuzz testing, dynamic analysis
 - `docs/testing-principles.md` — pyramid ratios, coverage measure, mocking policy, naming school
-- CLAUDE.md "Testing Strategy" section — language-specific conventions
+- AGENTS.md "Testing Strategy" section — language-specific conventions
 
 ## Review Process
 

@@ -56,7 +56,7 @@ Review against these sources:
 
 - the `code-quality-review` skill — the code-quality checklist for this stack
 - `docs/architecture-principles.md` — module boundaries, patterns, naming
-- this project's CLAUDE.md — the stack's language-specific conventions
+- this project's AGENTS.md — the stack's language-specific conventions
 
 If the stack adopts an external style guide, record it in the `code-quality-review` skill and consult it here via your runtime's web tools. Record the stack's documentation for its collections and concurrency structures the same way, and consult it when a Workload Fit ruling is uncertain.
 

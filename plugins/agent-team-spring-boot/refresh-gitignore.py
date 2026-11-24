@@ -57,6 +57,16 @@ def refreshed_text(
     return out, len(missing)
 
 
+def _stays_inside(path: Path, root: Path) -> bool:
+    # A dangling or self-referential link is refused with the escaping ones.
+    if path.is_symlink() and not path.exists():
+        return False
+    try:
+        return path.resolve().is_relative_to(root)
+    except (OSError, RuntimeError):
+        return False
+
+
 def main(argv: list[str]) -> int:
     """Refresh the target from the command line and return the exit code."""
     if len(argv) != ARGS:
@@ -65,6 +75,15 @@ def main(argv: list[str]) -> int:
     target, source, channel = Path(argv[1]), Path(argv[2]), argv[3]
     if not source.is_file():
         print(f"refresh-gitignore: missing block source {source}", file=sys.stderr)
+        return FAILURE_EXIT
+    # A committed .gitignore symlink, dangling or live, would create or
+    # extend a file outside the project.
+    if not _stays_inside(target, target.parent.resolve()):
+        print(
+            "refresh-gitignore: .gitignore is a broken symlink or resolves "
+            "outside the project through one — replace it with a real file",
+            file=sys.stderr,
+        )
         return FAILURE_EXIT
     existing_text = target.read_text(encoding="utf-8") if target.is_file() else ""
     out, added = refreshed_text(

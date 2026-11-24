@@ -7,8 +7,9 @@
 The producer-side installer: a byte-identical copy of harness/core/ then
 harness/stacks/<stack>/, limited to the tool surfaces and the channel the
 target declares, followed by the refreshes of the harness-owned lines in the
-project's files. It never deletes: extras are reported for the /materialize
-skill to classify. Stdlib only.
+project's files. A legacy CLAUDE.md is folded into AGENTS.md: planned before
+the install, renamed after it. It never deletes otherwise: extras are reported for the /materialize skill to
+classify. Stdlib only.
 """
 
 import importlib.util
@@ -16,9 +17,11 @@ import re
 import subprocess
 import sys
 import tomllib
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from types import ModuleType
+from typing import Protocol
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -26,6 +29,7 @@ import write_guard  # noqa: E402
 from registry import (  # noqa: E402
     ALL_TOOLS,
     FAILURE_EXIT,
+    RULES_FILE,
     STACKS,
     TOOLS,
     USAGE_EXIT,
@@ -74,7 +78,8 @@ def report(message: str) -> None:
 
 
 def _printable(text: str) -> str:
-    return _CTRL_RE.sub("", text)
+    # Line separators and direction marks are dropped with the control bytes.
+    return "".join(ch for ch in _CTRL_RE.sub("", text) if ch.isprintable())
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,6 +188,61 @@ def plan_install(
     return sorted(created), sorted(overwritten)
 
 
+class RulesFileMigration(Protocol):
+    """The planned migration the loaded script returns; only the rename is read here."""
+
+    @property
+    def rename(self) -> Path | None:
+        """Return the legacy file that becomes AGENTS.md, or None."""
+
+
+def _load_migration() -> ModuleType:
+    # The migration is a script the plugin also bundles; loading it gives the
+    # plan as a value, so nothing here parses its report lines.
+    script = HERE / "rules-file" / "migrate-rules-file.py"
+    spec = importlib.util.spec_from_file_location("migrate_rules_file", script)
+    if spec is None or spec.loader is None:
+        raise MaterializeError(FAILURE_EXIT, f"materialize: cannot load {script}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def plan_rules_file(target: Path) -> tuple[RulesFileMigration, list[str]]:
+    """Return the rules-file migration and its report lines, refusing a target it cannot fold."""
+    # A target with two authored rules files is refused here, before the
+    # first write, so it is never left half-installed.
+    migration_script = _load_migration()
+    try:
+        migration: RulesFileMigration = migration_script.plan(target)
+    except migration_script.MigrationError as exc:
+        raise MaterializeError(
+            FAILURE_EXIT, f"materialize: {exc}; nothing was installed."
+        ) from None
+    lines = [
+        _printable(line) for line in migration_script.report_lines(target, migration)
+    ]
+    return migration, lines
+
+
+def migrate_rules_file(target: Path, migration: RulesFileMigration) -> None:
+    """Apply a planned rules-file migration."""
+    migration_script = _load_migration()
+    try:
+        migration_script.migrate(target, migration)
+    except (migration_script.MigrationError, OSError) as exc:
+        raise MaterializeError(
+            FAILURE_EXIT,
+            f"materialize: rules-file migration failed: {exc}. The runtime is "
+            "installed; fix the cause and re-run.",
+        ) from None
+
+
+def _rules_file_after(target: Path, migration: RulesFileMigration) -> bool:
+    return migration.rename is not None or (target / RULES_FILE).is_file()
+
+
 def show_plan(plan: Install) -> int:
     """Print what a real materialize would change, and write nothing."""
     # The delete decision stays the /materialize skill's: extras are named as
@@ -204,9 +264,12 @@ def show_plan(plan: Install) -> int:
     )
     # The chapter rewrite is the one edit that can overwrite project content
     # placed inside a harness-owned chapter, so the plan names it.
-    if (plan.target / "CLAUDE.md").is_file():
+    migration, planned = plan_rules_file(plan.target)
+    for line in planned:
+        print(f"  migrate:   {line}")
+    if _rules_file_after(plan.target, migration):
         print(
-            "  refresh:   CLAUDE.md managed chapters (harness-owned regions rewritten)"
+            "  refresh:   AGENTS.md managed chapters (harness-owned regions rewritten)"
         )
     print("  refresh:   .gitignore runtime paths, .claude/settings.json keys (ensured)")
     retired = read_manifest()
@@ -299,7 +362,11 @@ def _purge_bytecode(target: Path) -> None:
             if not root.is_dir():
                 continue
             for cache in sorted(root.rglob("__pycache__")):
-                if cache.is_dir():
+                # A linked cache is removed as the link: the interpreter
+                # would otherwise read, and write, bytecode through it.
+                if cache.is_symlink():
+                    write_guard.unlink(cache)
+                elif cache.is_dir():
                     write_guard.remove_tree(cache)
 
 
@@ -518,11 +585,18 @@ def resolve_install(request: Request) -> Install:
         raise MaterializeError(
             FAILURE_EXIT, f"materialize: no such target directory {request.target_arg}"
         )
+    # Before the layout is read: it is one of the files checked.
+    _refuse_escaping_paths(target, REFRESHED_PROJECT_FILES)
     declared, channel = read_layout(target)
     tools = resolve_tools(target, declared)
-    return Install(
+    plan = Install(
         request.stack, target, channel, tools, excluded_prefixes(tools, channel)
     )
+    # Every destination of the copy, before the first one is written.
+    _refuse_escaping_paths(
+        target, (rel for rel, _ in _install_pairs(plan.stack, plan.prefixes))
+    )
+    return plan
 
 
 def materialize(request: Request) -> int:
@@ -530,12 +604,16 @@ def materialize(request: Request) -> int:
     plan = resolve_install(request)
     if request.dry_run:
         return show_plan(plan)
+    migration, planned = plan_rules_file(plan.target)
     with write_guard.write_scope(plan.target):
         installed, copied = install(plan.stack, plan.target, plan.prefixes)
     print(
         f"materialized stack={plan.stack} channel={plan.channel} tools={' '.join(plan.tools)}: "
         f"{copied} file(s) into {plan.target}"
     )
+    migrate_rules_file(plan.target, migration)
+    for line in planned:
+        print(f"rules file: {line}")
     _refresh_managed_chapters(plan.target)
     _refresh_project_files(plan)
     _report_extras(plan, installed)
@@ -545,20 +623,58 @@ def materialize(request: Request) -> int:
     return 0
 
 
+# The project-owned files the refreshes write in place. The copy runs under
+# write_guard; these writers run as child scripts, so their paths are checked
+# here, before the first write.
+REFRESHED_PROJECT_FILES = (
+    RULES_FILE,
+    ".gitignore",
+    ".claude/settings.json",
+    "scripts/layout.toml",
+)
+
+
+def _stays_inside(target: Path, rel: str, root: Path) -> bool:
+    # A dangling or self-referential link is refused with the escaping ones,
+    # on the path itself or on any directory above it: a write through it
+    # lands where the link says, or fails mid-install.
+    path = target
+    for part in Path(rel).parts:
+        path = path / part
+        if path.is_symlink() and not path.exists():
+            return False
+    try:
+        return path.resolve().is_relative_to(root)
+    except (OSError, RuntimeError):
+        return False
+
+
+def _refuse_escaping_paths(target: Path, rels: Iterable[str]) -> None:
+    root = target.resolve()
+    for rel in rels:
+        if not _stays_inside(target, rel, root):
+            raise MaterializeError(
+                FAILURE_EXIT,
+                f"materialize: {_printable(rel)} is a broken symlink or resolves "
+                "outside the project through one — replace the symlink with a "
+                "real file or directory; nothing was installed.",
+            )
+
+
 def _refresh_managed_chapters(target: Path) -> None:
-    # CLAUDE.md is the project's, but its managed chapters are harness
+    # AGENTS.md is the project's, but its managed chapters are harness
     # doctrine identified by heading; only those are rewritten from the single
     # source, and a missing heading is reported, never silently added.
-    if not (target / "CLAUDE.md").is_file():
+    if not (target / RULES_FILE).is_file():
         return
     stamp = HERE / "VERSION-DATE"
     if not stamp.is_file() or not stamp.read_text(encoding="utf-8").strip():
         raise MaterializeError(
             FAILURE_EXIT,
-            f"materialize: missing or empty {stamp} — cannot stamp CLAUDE.md",
+            f"materialize: missing or empty {stamp} — cannot stamp AGENTS.md",
         )
     status = run_refresh(
-        HERE / "claude-md" / "refresh-chapters.py", target / "CLAUDE.md", HERE
+        HERE / "rules-file" / "refresh-chapters.py", target / RULES_FILE, HERE
     )
     print(f"managed chapters: {status}")
 
@@ -622,6 +738,15 @@ def main(argv: list[str]) -> int:
         else:
             report(exc.message)
         return exc.code
+    except write_guard.WriteOutsideScopeError as exc:
+        # The pre-check refuses every known destination; this is the guard
+        # itself stopping a path that changed under the install.
+        report(f"materialize: {_printable(str(exc))} — stopped")
+        return FAILURE_EXIT
+    except OSError as exc:
+        # A path that changed under the run; the pre-check covers the rest.
+        report(f"materialize: {_printable(str(exc))} — stopped")
+        return FAILURE_EXIT
 
 
 if __name__ == "__main__":

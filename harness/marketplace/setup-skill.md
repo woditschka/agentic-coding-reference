@@ -1,6 +1,6 @@
 ---
 name: marketplace-setup
-description: Set up or upgrade this harness plugin's project-side half. Installs the engine sliver (scripts, schemas, templates) into your project and gitignores it, and refreshes the managed CLAUDE.md chapters. Run after installing the plugin and again after every plugin update.
+description: Set up or upgrade this harness plugin's project-side half. Installs the engine sliver (scripts, schemas, templates) into your project and gitignores it, and refreshes the managed AGENTS.md chapters. Run after installing the plugin and again after every plugin update.
 ---
 
 # Marketplace setup
@@ -35,11 +35,13 @@ Find `<plugin-install-dir>` in your tool's plugin cache — Claude exposes it as
 
 All gitignored, so they stay untracked like every harness runtime file.
 
-It also **refreshes the harness-managed chapters** of your `CLAUDE.md` (Agent Usage, Memory, Writing Standards, Scratch Directory, Documentation Updates) from the bundled source, in place by heading — the marketplace equivalent of the copy channel's automatic refresh. Only those chapters are written; the rest of `CLAUDE.md` is yours. If you have no `CLAUDE.md` yet, this step skips it; scaffold it first (next section), then re-run setup.
+It also **refreshes the harness-managed chapters** of your `AGENTS.md` (Agent Usage, Memory, Writing Standards, Scratch Directory, Documentation Updates) from the bundled source, in place by heading — the marketplace equivalent of the copy channel's automatic refresh. Only those chapters are written; the rest of `AGENTS.md` is yours. If you have no `AGENTS.md` yet, this step skips it; scaffold it first (next section), then re-run setup.
+
+Setup also **folds a legacy `CLAUDE.md` into `AGENTS.md`**. Claude Code reads `CLAUDE.md` in place of `AGENTS.md` whenever both exist, so one authored rules file may remain. A `CLAUDE.md` with no `AGENTS.md` beside it is renamed, content unchanged, and reported on a `rules file:` line. A root `CLAUDE.md` holding only the line `@AGENTS.md` is kept. Two authored files stop setup before anything is installed: show the user both, propose the merge into `AGENTS.md`, apply it on approval, delete `CLAUDE.md`, and re-run setup. A symlink between the two names is removed; a broken symlink, or one that leaves the project, on a path setup writes is refused. A `CLAUDE.local.md` is reported and left: tell the user it displaces `AGENTS.md`. A rules file under `.claude/` is moved to the root, and a relative import inside it then resolves from there. Setup prints a `rules file:` line for each of these: a workspace member that still carries `CLAUDE.md`, the title and `docs/` lines that keep the old name, and a `CLAUDE.md` above the project. Relay each line to the user. After a rename, search for any other mention of `CLAUDE.md` in the project's own files and propose each fix.
 
 ## After setup
 
-The plugin's skills now resolve their engine calls against your project. The remaining **project-owned** files — `scripts/layout.toml`, `scripts/backlog.sh`, and the `docs/` briefs, plus `CLAUDE.md` if you have not created it — are yours to provide. Scaffold them with the plugin's own init skill, `/{{PLUGIN_NAMESPACE}}:init` — it runs from this plugin's bundled skeletons, fills the managed chapters, and declares `channel = "marketplace"` by construction. Re-run this setup afterward — it verifies the declaration and brings the engines and chapters current. Then the pipeline is ready.
+The plugin's skills now resolve their engine calls against your project. The remaining **project-owned** files — `scripts/layout.toml`, `scripts/backlog.sh`, and the `docs/` briefs, plus `AGENTS.md` if you have not created it — are yours to provide. Scaffold them with the plugin's own init skill, `/{{PLUGIN_NAMESPACE}}:init` — it runs from this plugin's bundled skeletons, fills the managed chapters, and declares `channel = "marketplace"` by construction. Re-run this setup afterward — it verifies the declaration and brings the engines and chapters current. Then the pipeline is ready.
 
 Scaffolding from a reference clone (`/init <your-project-path> marketplace`) remains equivalent. There, never omit the `marketplace` argument: a bare `/init` infers `manifest` from the gitignored runtime, and a later `/materialize` would then install the full runtime beside the plugin.
 

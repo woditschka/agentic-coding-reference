@@ -2,7 +2,7 @@
 name: init
 description: >-
   Scaffold the project-owned files a new harness consumer commits — its
-  CLAUDE.md rules file, .claude/settings.json, scripts/layout.toml (with the
+  AGENTS.md rules file, .claude/settings.json, scripts/layout.toml (with the
   channel declaration — copy by default), scripts/backlog.sh (the /next
   tracker connector, unbound until a team binds it), the docs/ brief roster, and the
   .gitignore block. Detects the target's stack (Go, Java Spring Boot, or the
@@ -42,7 +42,7 @@ Init overlays `harness/init/core/` then `harness/init/stacks/<stack>/` (stack wi
 | Source | Target | Filled with |
 |---|---|---|
 | `harness/init/core/.claude/settings.json` | `.claude/settings.json` | — (agent-teams flag + hook registration; identical across stacks) |
-| `harness/init/stacks/<stack>/CLAUDE.md` | `CLAUDE.md` | `{{PROJECT_NAME}}`, `{{PROJECT_DESCRIPTION}}` |
+| `harness/init/stacks/<stack>/AGENTS.md` | `AGENTS.md` | `{{PROJECT_NAME}}`, `{{PROJECT_DESCRIPTION}}` |
 | `harness/init/stacks/<stack>/scripts/layout.toml` | `scripts/layout.toml` | — (carries `[harness] channel = "copy"` by default; module rules are the project's to adjust) |
 | `harness/init/core/scripts/backlog.sh` | `scripts/backlog.sh` | — (the `/next` tracker connector; ships unbound, a team defines `backlog_items` and `backlog_claim`) |
 | `harness/core/.claude/skills/doctor/templates/*` | `docs/` roster (see below) | `{{PROJECT_NAME}}`, `{{HARNESS_DATE}}` |
@@ -92,7 +92,7 @@ Init passes the resolved channel to `init.py`, which injects the `[harness]` tab
    ```bash
    harness/init.py <stack> <target-path> "<project-name>" "<project-description>" "" "<tools-csv>" "<channel>"
    ```
-   It reports how many files it created and how many pre-existing ones it kept. Init never overwrites a project file, so re-running it on a partially-set-up target only fills gaps.
+   It reports how many files it created and how many pre-existing ones it kept. Init never overwrites a project file, and scaffolds no `AGENTS.md` beside an authored legacy `CLAUDE.md`, so re-running it on a partially-set-up target only fills gaps.
 6. **Verify** the scaffold: `init.py` self-checks its own fills and exits non-zero on an unfilled token — report any failure verbatim. Intentional `{{FILL}}` rows (the consumer's to complete) are not failures.
 7. Print the next steps below.
 

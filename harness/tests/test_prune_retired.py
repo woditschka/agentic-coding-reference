@@ -192,6 +192,16 @@ class OutputAndCleanup(unittest.TestCase):
             run_prune(plugin, target)
             self.assertFalse(scratch.exists())
 
+    def test_an_empty_tree_behind_a_symlinked_parent_is_never_removed(self):
+        with tempfile.TemporaryDirectory() as td:
+            plugin, target = make_fixture(Path(td), "scripts/legacy/\n")
+            outside = Path(td) / "outside"
+            (outside / "legacy" / "deeper").mkdir(parents=True)
+            shutil.rmtree(target / "scripts")
+            (target / "scripts").symlink_to(outside)
+            run_prune(plugin, target)
+            self.assertTrue((outside / "legacy" / "deeper").is_dir())
+
     def test_a_kept_extension_file_holds_its_retired_directory(self):
         with tempfile.TemporaryDirectory() as td:
             plugin, target = make_fixture(

@@ -23,8 +23,8 @@ metadata:
 | Scope | What It Checks |
 |-------|---------------|
 | *(all)* | Go and Java samples, the root CI workflow actions, the agent model pins, and the dated pricing overrides |
-| `go` | `samples/go/go.mod`, `samples/go/Makefile`, `samples/go/README.md`, `samples/go/CLAUDE.md`, `harness/init/stacks/go/CLAUDE.md` |
-| `java` | `samples/java-spring-boot/build.gradle`, `samples/java-spring-boot/gradle/wrapper/gradle-wrapper.properties`, `samples/java-spring-boot/README.md`, `samples/java-spring-boot/CLAUDE.md`, `samples/java-spring-boot/docs/system-design.md`, `harness/init/stacks/java-spring-boot/CLAUDE.md`, and the bookstore members under `samples/product-workspace/` (three `build.gradle`, three wrapper properties, the workspace `README.md`) |
+| `go` | `samples/go/go.mod`, `samples/go/Makefile`, `samples/go/README.md`, `samples/go/AGENTS.md`, `harness/init/stacks/go/AGENTS.md` |
+| `java` | `samples/java-spring-boot/build.gradle`, `samples/java-spring-boot/gradle/wrapper/gradle-wrapper.properties`, `samples/java-spring-boot/README.md`, `samples/java-spring-boot/AGENTS.md`, `samples/java-spring-boot/docs/system-design.md`, `harness/init/stacks/java-spring-boot/AGENTS.md`, and the bookstore members under `samples/product-workspace/` (three `build.gradle`, three wrapper properties, the workspace `README.md`) |
 | `actions` | `.github/workflows/*.yml` (SHA-pinned GitHub Actions) |
 
 ## Pinned Versions (source of truth)
@@ -33,8 +33,8 @@ metadata:
 
 | Item | Pinned In | Upstream source |
 |------|-----------|-----------------|
-| Go release line | `samples/go/go.mod` (`go` directive), `samples/go/README.md`, `samples/go/CLAUDE.md`, `harness/init/stacks/go/CLAUDE.md` | https://go.dev/doc/devel/release |
-| golangci-lint | `samples/go/Makefile` (`GOLANGCI_LINT_VERSION`), `samples/go/README.md`, `samples/go/CLAUDE.md`, `harness/init/stacks/go/CLAUDE.md` | https://github.com/golangci/golangci-lint/releases |
+| Go release line | `samples/go/go.mod` (`go` directive), `samples/go/README.md`, `samples/go/AGENTS.md`, `harness/init/stacks/go/AGENTS.md` | https://go.dev/doc/devel/release |
+| golangci-lint | `samples/go/Makefile` (`GOLANGCI_LINT_VERSION`), `samples/go/README.md`, `samples/go/AGENTS.md`, `harness/init/stacks/go/AGENTS.md` | https://github.com/golangci/golangci-lint/releases |
 | Direct Go modules | `samples/go/go.mod` (require block) | `go list -m -u all` |
 | Container base images | `samples/go/deploy/Dockerfile` (`FROM ...`) | Image registry (Docker Hub / gcr.io) |
 
@@ -46,9 +46,9 @@ The bookstore members (`samples/product-workspace/bookstore-api`, `-backend`, `-
 
 | Item | Pinned In | Upstream source |
 |------|-----------|-----------------|
-| Java toolchain | `build.gradle` (`languageVersion`), `README.md`, `CLAUDE.md`, `harness/init/stacks/java-spring-boot/CLAUDE.md` | *(none — held at current LTS; see Java rule in Step 2)* |
-| Gradle wrapper | `gradle/wrapper/gradle-wrapper.properties` (`distributionUrl`), `README.md`, `CLAUDE.md`, `docs/system-design.md`, `harness/init/stacks/java-spring-boot/CLAUDE.md` | https://gradle.org/releases/ |
-| Spring Boot plugin | `build.gradle` (`org.springframework.boot`), `README.md`, `CLAUDE.md`, `harness/init/stacks/java-spring-boot/CLAUDE.md` | https://github.com/spring-projects/spring-boot/releases |
+| Java toolchain | `build.gradle` (`languageVersion`), `README.md`, `AGENTS.md`, `harness/init/stacks/java-spring-boot/AGENTS.md` | *(none — held at current LTS; see Java rule in Step 2)* |
+| Gradle wrapper | `gradle/wrapper/gradle-wrapper.properties` (`distributionUrl`), `README.md`, `AGENTS.md`, `docs/system-design.md`, `harness/init/stacks/java-spring-boot/AGENTS.md` | https://gradle.org/releases/ |
+| Spring Boot plugin | `build.gradle` (`org.springframework.boot`), `README.md`, `AGENTS.md`, `harness/init/stacks/java-spring-boot/AGENTS.md` | https://github.com/spring-projects/spring-boot/releases |
 | Spring Dependency Management plugin | `build.gradle` (`io.spring.dependency-management`) | https://github.com/spring-gradle-plugins/dependency-management-plugin/releases |
 | Spotless plugin | `build.gradle` (`com.diffplug.spotless`) | https://github.com/diffplug/spotless/releases |
 | google-java-format | `build.gradle` (`googleJavaFormat(...)`) | https://github.com/google/google-java-format/releases |
@@ -139,7 +139,7 @@ Do NOT edit without explicit user approval. Call out risky bumps separately. A b
 For each approved item:
 
 1. Update the authoritative pin (build file or wrapper).
-2. Update every `README.md` / `CLAUDE.md` table that mirrors the version.
+2. Update every `README.md` / `AGENTS.md` table that mirrors the version.
 3. If a Spring Boot major/minor moves, check for dependency rename announcements (e.g., `spring-boot-starter-web` → `spring-boot-starter-webmvc` in 4.0) and adjust `build.gradle` accordingly.
 
 For a GitHub Action, replace both the `@<sha>` and the trailing `# vX.Y.Z` comment in one edit — they must always name the same release.

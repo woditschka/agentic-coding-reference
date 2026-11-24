@@ -1,7 +1,7 @@
 # Root tool config for the harness Python core (ADR 2026-07-17, now in 2026-07-06-the-python-core).
 # This is the ONLY pyproject.toml in the repo: the stdlib-only battery step
 # (verify-harness.py 1c) forbids a dependency manifest in any shipped tree
-# (harness/core, harness/stacks, harness/claude-md, samples/, plugins/), so the
+# (harness/core, harness/stacks, harness/rules-file, samples/, plugins/), so the
 # ruff + mypy config lives at the root, outside every materialized surface.
 # ruff and mypy are maintainer tools only; nothing here ships to a consumer.
 

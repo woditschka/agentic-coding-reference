@@ -7,6 +7,7 @@ producer: never copied into a plugin.
 
 import os
 import shutil
+import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -73,21 +74,32 @@ def copy(src: Path, dst: Path) -> None:
 
 def write_text(dst: Path, data: str, *, encoding: str = "utf-8") -> None:
     """Write text to dst atomically through a sibling temp file, keeping an existing target's mode."""
-    # An interrupted write never truncates an existing file; a filled
-    # executable skeleton keeps its +x; the pid-suffixed temp cannot collide
-    # across concurrent runs.
+    # An interrupted write never truncates an existing file, and a filled
+    # executable skeleton keeps its +x. The temp file is created exclusively
+    # under an unpredictable name: a name the target tree could predict would
+    # let a planted symlink carry the write outside the scope.
     real = _guard(dst)
-    tmp = real.with_name(f"{real.name}.write_guard.{os.getpid()}.tmp")
     try:
-        tmp.write_text(data, encoding=encoding)
-        try:
-            tmp.chmod(real.stat().st_mode & 0o7777)
-        except FileNotFoundError:
-            pass  # fresh target: the temp's umask-default mode stands
+        mode = real.stat().st_mode & 0o7777
+    except FileNotFoundError:
+        mode = 0o666 & ~_umask()
+    fd, name = tempfile.mkstemp(prefix=f".{real.name}.", suffix=".tmp", dir=real.parent)
+    tmp = Path(name)
+    try:
+        with os.fdopen(fd, "w", encoding=encoding) as handle:
+            handle.write(data)
+        tmp.chmod(mode)
         tmp.replace(real)
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
+
+
+def _umask() -> int:
+    # The process mask is read by setting it; it is restored at once.
+    mask = os.umask(0)
+    os.umask(mask)
+    return mask
 
 
 def remove_tree(dst: Path) -> None:

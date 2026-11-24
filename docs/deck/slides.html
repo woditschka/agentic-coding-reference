@@ -45,7 +45,7 @@
   <h2>Quick show of hands</h2>
   <ul>
     <li class="fragment">Autocomplete and chat in the IDE</li>
-    <li class="fragment">An agent in the repository <span class="small">e.g. Claude Code with a <code>CLAUDE.md</code></span></li>
+    <li class="fragment">An agent in the repository <span class="small">e.g. Claude Code with an <code>AGENTS.md</code></span></li>
     <li class="fragment">An agent team <span class="small">e.g. subagents, skills, hooks</span></li>
   </ul>
   <aside class="notes">
@@ -193,7 +193,7 @@
   <h2>Conventions stick.</h2>
   <div class="build">
 <pre class="tree">my-service/
-<span class="new">├── CLAUDE.md</span>        <span class="why">build commands, conventions</span>
+<span class="new">├── AGENTS.md</span>        <span class="why">build commands, conventions</span>
 ├── src/
 └── tests/</pre>
     <ul class="pains">
@@ -216,7 +216,7 @@
   <h2>A skill remembers how.</h2>
   <div class="build">
 <pre class="tree">my-service/
-├── CLAUDE.md
+├── AGENTS.md
 <span class="new">├── .claude/</span>
 <span class="new">│   └── skills/</span>          <span class="why">how to test, review, ship</span>
 ├── src/
@@ -241,7 +241,7 @@
   <h2>Specs remember what agents forget.</h2>
   <div class="build">
 <pre class="tree">my-service/
-├── CLAUDE.md
+├── AGENTS.md
 ├── .claude/
 │   └── skills/
 <span class="new">├── docs/</span>
@@ -270,7 +270,7 @@
   <h2>Fresh eyes on every change.</h2>
   <div class="build">
 <pre class="tree">my-service/
-├── CLAUDE.md
+├── AGENTS.md
 ├── .claude/
 │   ├── skills/
 <span class="new">│   ├── agents/</span>          <span class="why">requirements, design, review</span>
@@ -302,7 +302,7 @@
   <h2>Handoffs route themselves.</h2>
   <div class="build">
 <pre class="tree">my-service/
-├── CLAUDE.md
+├── AGENTS.md
 ├── .claude/
 │   ├── skills/
 │   ├── agents/

@@ -1,7 +1,7 @@
 ---
 name: code-quality-gate
 description: >-
-  Build, test, format, and lint requirements that must pass before
+  Build, test, and format requirements that must pass before
   code review. Load when checking implementation completeness or
   running the quality gate.
 compatibility:

@@ -47,7 +47,7 @@ Read `[harness] channel` from the source's `scripts/layout.toml` first. On the m
 | Hooks | `<project>/.claude/hooks/*.py` (hooks and their test siblings) | `.claude/hooks/*.py` |
 | Scratch schemas | `<project>/schemas/scratch/*.json` | `schemas/scratch/*.json` |
 | Harness scripts | `<project>/scripts/*.py` | `scripts/*.py` |
-| Rules | `<project>/CLAUDE.md` | *(stack-specific; compare against `stacks/<stack>` only if carried there)* |
+| Rules | `<project>/AGENTS.md` | *(stack-specific; compare against `stacks/<stack>` only if carried there)* |
 | Brief realization | `<project>/docs/<brief>.md` § Language Realization | `.claude/skills/doctor/templates/<brief>.realization.md` under `stacks/<stack>`, where the stack ships one; no fragment, no comparison |
 
 The source project's `docs/` is **not compared file-to-file** — briefs are project-owned and their divergence from the harness defaults is the design, not drift. Harvest signals still come from there; route them by the table below. The brief realization row is section-level: a project's `## Language Realization` against the fragment its stack ships. That section is the one place a stack default lives in a brief.

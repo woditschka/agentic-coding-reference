@@ -5,7 +5,7 @@
 
 > **Scope note:** This guide describes cross-tool support for the sample projects (`samples/go/`, `samples/java-spring-boot/`, and `samples/generic/`). The root of this reference monorepo is itself maintained with Claude Code only. The multi-tool layout (`.github/agents/`, `.opencode/`) lives inside each sample, not at the root.
 
-This document makes three decisions and carries the evidence behind them: one rules file (`CLAUDE.md`, never `AGENTS.md`), one skills tree (`.claude/skills/`), and thin per-tool agent definitions with rendered bodies. § 1 holds the matrices that justify the decisions and the gotchas that enforce them. § 2 covers the IDE paths; § 3 the tool-choice framework.
+This document makes three decisions and carries the evidence behind them. They are one rules file (`AGENTS.md`, never a `CLAUDE.md` beside it), one skills tree (`.claude/skills/`), and thin per-tool agent definitions with rendered bodies. § 1 holds the matrices that justify the decisions and the gotchas that enforce them. § 2 covers the IDE paths; § 3 the tool-choice framework.
 
 ---
 
@@ -15,19 +15,43 @@ This document makes three decisions and carries the evidence behind them: one ru
 
 | Feature | Claude Code | GitHub Copilot CLI | OpenCode |
 |---|---|---|---|
-| **Primary rules file** | `CLAUDE.md` (project root) | `CLAUDE.md`, `AGENTS.md`, or `.github/copilot-instructions.md` | `AGENTS.md` (project root) |
-| **Reads `CLAUDE.md`?** | Yes (native) | Yes (always-on, native) | Yes (fallback if no `AGENTS.md`) |
-| **Reads `AGENTS.md`?** | No | Yes (always-on, additive) | Yes (native, takes precedence) |
+| **Primary rules file** | `AGENTS.md` (project root); a `CLAUDE.md` variant takes its place | `AGENTS.md`, `CLAUDE.md`, or `.github/copilot-instructions.md` | `AGENTS.md` (project root) |
+| **Reads `AGENTS.md`?** | Yes, when no `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` sits in the working directory and no `CLAUDE.md` sits above it (v2.1.277+) | Yes (always-on, additive) | Yes (native, takes precedence) |
+| **Reads `CLAUDE.md`?** | Yes (native, in place of `AGENTS.md`) | Yes (always-on, additive) | Yes (fallback if no `AGENTS.md`) |
 | **Global rules** | `~/.claude/CLAUDE.md` | `COPILOT_CUSTOM_INSTRUCTIONS_DIRS` env var | `~/.config/opencode/AGENTS.md` |
-| **Nested/directory rules** | `CLAUDE.md` in subdirs | `*.instructions.md` files in `.github/instructions/` (with `applyTo` frontmatter) | Glob patterns in `opencode.json` |
+| **Nested/directory rules** | `AGENTS.md` or `CLAUDE.md` in subdirs, loaded when a file there is read | `*.instructions.md` files in `.github/instructions/` (with `applyTo` frontmatter) | Glob patterns in `opencode.json` |
 
-**Decision: Use `CLAUDE.md` only. Do not create `AGENTS.md` or `copilot-instructions.md`.**
+**Decision: Use `AGENTS.md` only. Do not create `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`, or `copilot-instructions.md`.**
 
-All three tools read `CLAUDE.md` at the project root natively or via straightforward configuration. Claude Code reads it as the primary rules file. Copilot CLI reads it as always-on instructions. OpenCode reads it as a fallback when no `AGENTS.md` exists.
+All three tools read `AGENTS.md` at the project root natively. OpenCode reads it as its primary rules file. Copilot CLI reads it as always-on instructions. Claude Code reads it when no `CLAUDE.md` variant exists in the working directory or above it ([ADR 2026-11-24](adr/2026-11-24-agents-md-as-the-rules-file.md)).
 
-Creating `AGENTS.md` breaks this: Claude Code never reads `AGENTS.md` at all, Copilot CLI merges both additively (duplication or conflict), and OpenCode stops reading `CLAUDE.md`. Creating `.github/copilot-instructions.md` has the same problem: Copilot CLI merges it with `CLAUDE.md`, and there is nothing it can hold that `CLAUDE.md` cannot. One file. Three tools. Zero duplication.
+A second rules file breaks this. Claude Code reads `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` in place of `AGENTS.md` and gives no error: the session starts without the project rules. Copilot CLI merges `CLAUDE.md` and `.github/copilot-instructions.md` with `AGENTS.md` additively, which duplicates or conflicts. OpenCode ignores `CLAUDE.md` once `AGENTS.md` exists. One file. Three tools. Zero duplication.
 
-**Path-specific instructions are the exception.** When different file types need different rules (e.g., stricter security rules for `src/auth/**`), use `.github/instructions/*.instructions.md` files with `applyTo` YAML frontmatter. These are Copilot-only, load only when matching files are active, and supplement `CLAUDE.md` without duplicating it:
+Claude Code behavior, measured on 2.1.331 with headless runs and the debug log's list of loaded files (2026-11-24):
+
+| Case | Result |
+|---|---|
+| `AGENTS.md` in the working directory, no `CLAUDE.md` variant | Loaded |
+| `AGENTS.md` in a parent directory and in the working directory | Both loaded |
+| `AGENTS.md` in a subdirectory | Loaded when a file there is read |
+| `CLAUDE.md` in a subdirectory, `AGENTS.md` at the root | Both loaded |
+| `.claude/rules/*.md` beside `AGENTS.md` | Both loaded |
+| `CLAUDE.md` in the working directory or any directory above it | `AGENTS.md` not loaded |
+| `.claude/CLAUDE.md` beside `AGENTS.md` | `AGENTS.md` not loaded |
+| `CLAUDE.local.md` beside `AGENTS.md` | `AGENTS.md` not loaded |
+| `CLAUDE.md` holding the line `@AGENTS.md`, beside `AGENTS.md` | `AGENTS.md` loaded through the import |
+| The same one-line `CLAUDE.md` in a parent directory | The project's `AGENTS.md` not loaded |
+| `AGENTS.md` or `CLAUDE.md` in a granted directory, after a file there is read | Not loaded |
+
+The grant in the last row was tested both as `--add-dir` and as `permissions.additionalDirectories`. The Claude Code documentation names `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD` as the switch that loads a granted directory's `CLAUDE.md`; the harness sets no such variable, and its effect on `AGENTS.md` is unmeasured. Above the project only `CLAUDE.md` is measured, so the doctor and the hook judge that name alone there.
+
+The user-level `~/.claude/CLAUDE.md` displaces nothing and loads beside `AGENTS.md`. A built-in plugin loads `AGENTS.md`; a user can disable it. A user-level instruction setting can restrict Claude Code to `CLAUDE.md`. Before 2.1.281, a session with telemetry disabled reads only `CLAUDE.md`, so 2.1.281 is the floor. A session that cannot load `AGENTS.md` for one of these reasons takes a root `CLAUDE.md` holding the single line `@AGENTS.md`. Claude Code imports the rules file through it and never reads it twice. The import resolves beside the importing file, so the stub works in the project root only.
+
+Three controls hold the Claude Code displacement in a consumer. The harness upgrade folds a legacy `CLAUDE.md` into `AGENTS.md`: `materialize` on the copy and manifest channels, the plugin's setup on the marketplace channel. The doctor's `rules-file-shadow` check fails on a displacing file in the project and warns on a `CLAUDE.md` above it. The `rules-file-guard` hook names a displacing file to every Claude Code session that starts in a harness consumer, a project carrying `scripts/layout.toml`; a plugin's hook is silent everywhere else. No control checks the Claude Code version or `.github/copilot-instructions.md`.
+
+A setting can switch the reading off with no file involved. `"cc-plugin-agents-md@builtin": false` under `enabledPlugins` disables the built-in plugin (`agents-md@builtin` before v2.1.285; the guards read both ids, and the current one decides), and the session starts without the project rules (measured 2026-11-25 on 2.1.332). The doctor fails on that entry in the project's `.claude/settings.json` or `settings.local.json`, and the hook also reads the user-level `settings.json`. The first layer that names the plugin decides: local, then project, then user. Neither reads an organization's managed settings, so an adopting team checks those by hand. In each case a root `CLAUDE.md` holding `@AGENTS.md` loads the rules again, also measured.
+
+**Path-specific instructions are the exception.** When different file types need different rules (e.g., stricter security rules for `src/auth/**`), use `.github/instructions/*.instructions.md` files with `applyTo` YAML frontmatter. These are Copilot-only, load only when matching files are active, and supplement `AGENTS.md` without duplicating it:
 
 ```markdown
 ---
@@ -91,11 +115,11 @@ A product workspace ([`product-workspace.md`](product-workspace.md)) starts ever
 | OpenCode | `permission.external_directory` allow rules, one glob per member | `opencode.json`, committed; the rule has no read and write split |
 | GitHub Copilot CLI | `allowed_directories` per project location, or `/add-dir` in a session | The user's `permissions-config.json`; no launch flag replaces it |
 
-A member repository carries no rules file beyond one deferring line and no agents or skills, because Claude Code reads a granted directory's rules file once a file under it is read, and Copilot CLI loads a granted directory's `.github/agents` and `.github/skills` as trusted configuration.
+A member repository carries no rules file beyond one deferring line and no agents or skills. Every harness session starts in the umbrella, and the line redirects a session started inside the member. Claude Code loads no rules file from a granted directory. Copilot CLI loads a granted directory's `.github/agents` and `.github/skills` as trusted configuration.
 
 ### The Gotchas
 
-1. **Multiple rules files break two tools.** The failure modes and their mechanics are § 1's Decision block. The fix: `CLAUDE.md` only.
+1. **A second rules file breaks two tools.** The failure modes and their mechanics are § 1's Decision block. The fix: `AGENTS.md` only. The Claude Code failure is silent, so the doctor and the session-start hook check for it.
 
 2. **Copilot CLI skills path duality.** Copilot CLI checks both `.github/skills/` and `.claude/skills/`. Use `.claude/skills/` for cross-tool portability; Copilot-specific skills (those using Copilot-only features) belong in `.github/skills/`.
 
@@ -117,13 +141,13 @@ The pipeline runs unchanged in IDE plugins that delegate to the same CLIs: files
 
 ### Plugin Matrix
 
-| IDE plugin | `CLAUDE.md` | `.claude/skills/` | Agents path | Notes |
+| IDE plugin | `AGENTS.md` (recorded for `CLAUDE.md`; unverified for `AGENTS.md`) | `.claude/skills/` | Agents path | Notes |
 |---|---|---|---|---|
 | Claude Code — VS Code extension | Yes | Yes | `.claude/agents/` | Wraps the Claude Code CLI; behavior identical |
 | Claude Code — IntelliJ plugin (Beta) | Yes | Yes | `.claude/agents/` | Wraps the Claude Code CLI; behavior identical |
 | GitHub Copilot — VS Code | Yes (+ `copilot-instructions.md`) | Yes | `.github/agents/` | Agent skills shared with Copilot CLI and cloud agent |
 | GitHub Copilot — JetBrains plugin | Partial (`copilot-instructions.md` primary) | Limited | `.github/agents/` | Chat/completion focus; no `/fleet` |
-| Cursor / Windsurf | AGENTS.md / CLAUDE.md via convention | Windsurf reads `.claude/skills/` with Claude-config flag; native path is `.agents/skills/` | Tool-specific | OpenSkills-style wrappers can bridge skills, but add a dependency for what a symlink solves |
+| Cursor / Windsurf | `AGENTS.md` via convention | Windsurf reads `.claude/skills/` with Claude-config flag; native path is `.agents/skills/` | Tool-specific | OpenSkills-style wrappers can bridge skills, but add a dependency for what a symlink solves |
 
 ### Extending to an IDE Without Duplicating Content
 
@@ -209,7 +233,7 @@ Each tool's capabilities below are a snapshot; the `Status:` line at the top of 
 - One tool must offer multi-model choice (Claude Opus 5, GPT-5.3-Codex, Gemini 3 Pro)
 
 **Where it is strongest:**
-- Reads `CLAUDE.md` natively: no redirect file needed, shares rules with Claude Code and OpenCode
+- Reads `AGENTS.md` natively: no redirect file needed, shares rules with Claude Code and OpenCode
 - Full terminal-native coding agent (GA Feb 2026) with autopilot mode, `/fleet` for parallel subagent execution, built-in specialized agents (Explore, Task, Code Review, Plan), and cloud delegation with `&` prefix
 - Multi-model support with model fallback chains in agent profiles: `model: ['Claude Opus 5 (copilot)', 'GPT-5.3-Codex']`
 - Path-specific `.instructions.md` files with `applyTo` for granular rules per file type
@@ -250,6 +274,7 @@ Each tool's capabilities below are a snapshot; the `Status:` line at the top of 
 
 ### Claude Code
 - [Agent Teams documentation](https://code.claude.com/docs/en/agent-teams) — multi-session orchestration, team creation, teammate communication
+- [Memory and project instructions](https://code.claude.com/docs/en/memory) — `AGENTS.md` reading, the `CLAUDE.md` precedence gate, `@` imports, the instruction-files setting
 - [Custom subagents](https://code.claude.com/docs/en/sub-agents) — agent format, built-in subagents, YAML frontmatter reference
 - [Skills documentation](https://code.claude.com/docs/en/skills) — SKILL.md format, frontmatter fields, progressive disclosure, auto-invocation
 - [Agent Skills open standard](https://resources.anthropic.com/hubfs/The-Complete-Guide-to-Building-Skill-for-Claude.pdf) — portable skill format specification

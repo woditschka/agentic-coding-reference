@@ -86,8 +86,12 @@ why    = "Stop hook runs the deterministic router (scripts/handoff.py route) to 
 
 # writers
 [[sanctioned_writer]]
-path = "harness/claude-md/refresh-chapters.py"
+path = "harness/rules-file/refresh-chapters.py"
 why  = "consumer-shipped, single argv target, stdlib-only — cannot import write_guard"
+
+[[sanctioned_writer]]
+path = "harness/rules-file/migrate-rules-file.py"
+why  = "consumer-shipped, single argv target, stdlib-only — cannot import write_guard; renames the legacy rules file and removes a symlink between the two names"
 
 [[sanctioned_writer]]
 path = "harness/fuzz-grading.py"

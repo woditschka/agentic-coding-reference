@@ -16,7 +16,7 @@ A **token** is the unit the model reads and writes, roughly three quarters of an
 
 ## The Pieces a Tool Is Configured From
 
-A **rules file** is the markdown file the tool reads at the start of every session: build commands, conventions, what to do and not do. Claude Code and Copilot CLI read `CLAUDE.md` natively; OpenCode reads it when no `AGENTS.md` exists. One file serves all three. In the harness, `CLAUDE.md` is project-owned with harness-managed chapters inside it ([`harness-project-api.md` § The CLAUDE.md Managed Chapters](harness-project-api.md#the-claudemd-managed-chapters)).
+A **rules file** is the markdown file the tool reads at the start of every session: build commands, conventions, what to do and not do. Claude Code, Copilot CLI, and OpenCode all read `AGENTS.md` natively. One file serves all three. In the harness, `AGENTS.md` is project-owned with harness-managed chapters inside it ([`harness-project-api.md` § The AGENTS.md Managed Chapters](harness-project-api.md#the-agentsmd-managed-chapters)).
 
 A **skill** is a folder holding a markdown instruction file plus any scripts it needs, loaded on demand when its description matches the task. Skills are portable: all three tools discover them in `.claude/skills/`. The harness ships its methods as skills: the TDD workflow, handoff routing, document writing, and the review checklists ([`specialist-agent-workflow.md` § Reference Implementations](specialist-agent-workflow.md#4-reference-implementations)).
 
@@ -48,7 +48,7 @@ Where each piece lives in a project that runs the harness:
 
 ```text
 my-service/
-├── CLAUDE.md              # the rules file; all three tools read it
+├── AGENTS.md              # the rules file; all three tools read it
 ├── .claude/
 │   ├── skills/            # the skills; all three tools read this one tree
 │   ├── agents/            # the agents, Claude Code form

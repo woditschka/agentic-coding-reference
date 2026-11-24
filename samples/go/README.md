@@ -1,6 +1,6 @@
 # Go Reference Implementation
 
-Agentic coding patterns applied to Go. 11 specialist agents, 24 portable skills, and a Makefile-based toolchain, configured for Claude Code, GitHub Copilot CLI, and OpenCode.
+Agentic coding patterns applied to Go. 11 specialist agents, 26 skills (24 shared across stacks, two for the GoLand oracle), and a Makefile-based toolchain, configured for Claude Code, GitHub Copilot CLI, and OpenCode.
 
 ## Build and Test
 
@@ -63,20 +63,21 @@ This implementation doubles as a project template. Materializing and harvesting 
 
 1. Fill `docs/prd.md` with requirements
 2. Fill `docs/system-design.md` with architecture
-3. Add Security Context to the `security-reviewer` agent for each installed tool: `.claude/agents/security-reviewer.md`, `.github/agents/security-reviewer.agent.md`, `.opencode/agents/security-reviewer.md` (replace `<!-- PROJECT -->` comment)
+3. State the security profile in `docs/system-design.md` (Security Context and Threat Model); the `security-reviewer` agent reads it there
 4. Run the `doctor` skill (blocking) and `/audit-agents` to validate
 
 ## Structure
 
 ```
 .
-├── CLAUDE.md                       # Project rules (all 4 tools read this)
+├── AGENTS.md                       # Project rules (all three tools read this)
 ├── Makefile                        # Build, test, lint, ci targets
 ├── main.go                         # Entry point
 ├── internal/                       # Application packages
 ├── scripts/                        # Harness tooling (handoff log access, change-grader extractor)
 ├── .claude/
 │   ├── agents/                     # 11 Claude Code agents
+│   ├── hooks/                      # Five Claude Code hook guards
 │   ├── skills/                     # Portable skills (incl. doctor, audit-agents)
 │   └── templates/                  # Scratch file templates
 ├── .github/agents/                 # 11 Copilot agents
@@ -90,4 +91,4 @@ This implementation doubles as a project template. Materializing and harvesting 
 
 - **Agent harness overview (loops, agents, handoff contract):** [`.claude/skills/handoff-routing/agentic-harness.md`](.claude/skills/handoff-routing/agentic-harness.md)
 - **Full agent reference:** [`.claude/agents/README.md`](.claude/agents/README.md)
-- **Project instructions:** [`CLAUDE.md`](CLAUDE.md)
+- **Project instructions:** [`AGENTS.md`](AGENTS.md)
