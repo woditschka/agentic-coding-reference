@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from changeset.git_facts import (
@@ -184,7 +185,21 @@ class MemberRepository(unittest.TestCase):
 
         self.assertNotEqual(tree, self.git(self.member, "rev-parse", "HEAD^{tree}"))
         self.assertEqual(self.git(self.member, "status", "--porcelain"), "?? new.txt")
-        self.assertFalse(list((self.project / ".scratch" / "tmp").glob("*.index")))
+        self.assertFalse(list((self.project / ".scratch" / "tmp").iterdir()))
+
+    def test_snapshots_taken_at_once_all_name_the_same_tree(self):
+        # Reviewers open with the change set in parallel; each call owns its index.
+        for number in range(40):
+            (self.member / f"file-{number}.txt").write_text(f"{number}\n")
+        alone = snapshot_worktree(Path(A_MEMBER_PATH))
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            trees = list(
+                pool.map(lambda _: snapshot_worktree(Path(A_MEMBER_PATH)), range(24))
+            )
+
+        self.assertEqual(set(trees), {alone})
+        self.assertFalse(list((self.project / ".scratch" / "tmp").iterdir()))
 
 
 class RefHardening(unittest.TestCase):

@@ -8,7 +8,9 @@ narrows to the merge-base so a diff is the delta and never a superset.
 import fnmatch
 import os
 import re
+import shutil
 import subprocess
+import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,9 +26,7 @@ HeadKind = Literal["worktree", "commit"]
 _TREE_SHA = re.compile(r"^[0-9a-f]{40,64}$")
 _GIT_ENV = {**os.environ, "LC_ALL": "C", "TZ": "UTC", "GIT_PAGER": "cat"}
 _SNAPSHOT_DIR = Path(".scratch") / "tmp"
-_SNAPSHOT_INDEX = _SNAPSHOT_DIR / "grader.index"
 _NUMSTAT_COLUMNS = 3
-_INDEX_SLUG = re.compile(r"[^A-Za-z0-9]+")
 
 
 @dataclass(frozen=True, slots=True)
@@ -179,37 +179,26 @@ def snapshot_worktree(root: Path | None = None) -> str | None:
     """Write a working tree, untracked files included, as a tree object and return its name; None on failure.
 
     The staging happens in a throwaway index under the project's .scratch/tmp,
-    one per repository, so no real index and no working tree is ever read or
-    written.
+    so no real index and no working tree is ever read or written. Each call
+    owns a directory of its own there: reviewers run in parallel, and a shared
+    index would hand one of them another's half-built tree.
     """
-    index = _snapshot_index(root)
-    index.parent.mkdir(parents=True, exist_ok=True)
     try:
-        index.unlink()
-    except FileNotFoundError:
-        pass
+        _SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
+        holder = Path(tempfile.mkdtemp(prefix="snapshot-", dir=_SNAPSHOT_DIR))
     except OSError:
         return None
     # git resolves a relative GIT_INDEX_FILE against the repository top level,
-    # not the working directory.
-    env = {**_GIT_ENV, "GIT_INDEX_FILE": str(index.resolve())}
+    # not the working directory; the index itself must not exist beforehand.
+    env = {**_GIT_ENV, "GIT_INDEX_FILE": str((holder / "index").resolve())}
     try:
         run_git("add", "-A", env=env, root=root)
         tree = run_git("write-tree", env=env, root=root).strip()
     except RuntimeError:
         return None
     finally:
-        try:
-            index.unlink()
-        except OSError:
-            pass
+        shutil.rmtree(holder, ignore_errors=True)
     return tree or None
-
-
-def _snapshot_index(root: Path | None) -> Path:
-    if root is None:
-        return _SNAPSHOT_INDEX
-    return _SNAPSHOT_DIR / f"grader-{_INDEX_SLUG.sub('-', str(root)).strip('-')}.index"
 
 
 def head_kind(head: str) -> HeadKind:
