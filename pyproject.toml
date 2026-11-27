@@ -167,6 +167,7 @@ files = [
     "evals/summarize.py",
     "evals/render_figure.py",
     "evals/refresh_trend.py",
+    "evals/progress.py",
     # The user-level tools: the same bar, with Any at the JSON boundary of
     # the IDE preflight's MCP messages.
     "tools/agent-dev/agent_dev.py",
