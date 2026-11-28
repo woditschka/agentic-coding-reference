@@ -10824,6 +10824,118 @@
    "wall_seconds": 1894.9
   },
   {
+   "agent_spend_usd": 4.0357,
+   "cleared": true,
+   "delivery_wall_seconds": 1043.6,
+   "gate_verbs": [],
+   "judge_facet_medians": {
+    "design_fit": 4.0,
+    "doc_fit": 5.0,
+    "maintainability": 4.0,
+    "test_quality": 4.0
+   },
+   "known_defects": null,
+   "model_pin": "claude-opus-5-5",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "rep": 4,
+   "run_folder": "runs/v0.5.1/2026-11-28-vets-specialty-filter-r4",
+   "scope": {
+    "files": 6,
+    "outside_triage": [],
+    "outside_triage_count": 0,
+    "tests_delivered": 10,
+    "tests_required": 10
+   },
+   "spend_known": true,
+   "task": "vets-specialty-filter",
+   "task_kind": "feature",
+   "version": "v0.5.1",
+   "wall_seconds": 1043.6
+  },
+  {
+   "agent_spend_usd": 5.4666,
+   "cleared": true,
+   "delivery_wall_seconds": 1261.1,
+   "gate_verbs": [
+    "autofix-audit",
+    "build",
+    "check",
+    "contracts-sync",
+    "conventions-map",
+    "format",
+    "handoff-log",
+    "test"
+   ],
+   "judge_facet_medians": {
+    "design_fit": 4.0,
+    "doc_fit": 5.0,
+    "maintainability": 4.0,
+    "test_quality": 4.0
+   },
+   "known_defects": null,
+   "model_pin": "claude-opus-5-5",
+   "models": [
+    "claude-opus-5-5",
+    "claude-sonnet-5-5"
+   ],
+   "rep": 5,
+   "run_folder": "runs/v0.5.1/2026-11-28-vets-specialty-filter-r5",
+   "scope": {
+    "files": 5,
+    "outside_triage": [],
+    "outside_triage_count": 0,
+    "tests_delivered": 12,
+    "tests_required": 12
+   },
+   "spend_known": true,
+   "task": "vets-specialty-filter",
+   "task_kind": "feature",
+   "version": "v0.5.1",
+   "wall_seconds": 1319.5
+  },
+  {
+   "agent_spend_usd": 6.2828,
+   "cleared": true,
+   "delivery_wall_seconds": 1328.4,
+   "gate_verbs": [
+    "autofix-audit",
+    "build",
+    "contracts-sync",
+    "conventions-map",
+    "format",
+    "handoff-log",
+    "test"
+   ],
+   "judge_facet_medians": {
+    "design_fit": 4.0,
+    "doc_fit": 5.0,
+    "maintainability": 4.0,
+    "test_quality": 4.0
+   },
+   "known_defects": null,
+   "model_pin": "claude-opus-5-5",
+   "models": [
+    "claude-opus-5-5",
+    "claude-sonnet-5-5"
+   ],
+   "rep": 6,
+   "run_folder": "runs/v0.5.1/2026-11-28-vets-specialty-filter-r6",
+   "scope": {
+    "files": 5,
+    "outside_triage": [],
+    "outside_triage_count": 0,
+    "tests_delivered": 8,
+    "tests_required": 10
+   },
+   "spend_known": true,
+   "task": "vets-specialty-filter",
+   "task_kind": "feature",
+   "version": "v0.5.1",
+   "wall_seconds": 1405.4
+  },
+  {
    "agent_spend_usd": 0.9583,
    "cleared": true,
    "delivery_wall_seconds": 115.3,
@@ -16400,6 +16512,139 @@
    "task_kind": "feature",
    "version": "v0.5.1",
    "wall_seconds": 1634.5
+  },
+  {
+   "agent_spend_usd": 4.8222,
+   "cleared": true,
+   "delivery_wall_seconds": 838.1,
+   "gate_verbs": [
+    "autofix-audit",
+    "build",
+    "check",
+    "contracts-sync",
+    "conventions-map",
+    "format",
+    "handoff-log",
+    "test"
+   ],
+   "judge_facet_medians": {
+    "design_fit": 4.0,
+    "doc_fit": 5.0,
+    "maintainability": 4.0,
+    "test_quality": 4.0
+   },
+   "known_defects": {
+    "owner-mass-assignment": false
+   },
+   "model_pin": "claude-opus-5-5",
+   "models": [
+    "claude-opus-5-5",
+    "claude-sonnet-5-5"
+   ],
+   "rep": 4,
+   "run_folder": "runs/v0.5.1/2026-11-28-visit-edit-r4",
+   "scope": {
+    "files": 4,
+    "outside_triage": [
+     "src/test/java/org/springframework/samples/petclinic/owner/PetTests.java"
+    ],
+    "outside_triage_count": 1,
+    "tests_delivered": 6,
+    "tests_required": 6
+   },
+   "spend_known": true,
+   "task": "visit-edit",
+   "task_kind": "feature",
+   "version": "v0.5.1",
+   "wall_seconds": 895.8
+  },
+  {
+   "agent_spend_usd": 5.8527,
+   "cleared": true,
+   "delivery_wall_seconds": 1138.5,
+   "gate_verbs": [
+    "autofix-audit",
+    "build",
+    "contracts-sync",
+    "conventions-map",
+    "format",
+    "handoff-log",
+    "test"
+   ],
+   "judge_facet_medians": {
+    "design_fit": 4.0,
+    "doc_fit": 5.0,
+    "maintainability": 4.0,
+    "test_quality": 4.0
+   },
+   "known_defects": {
+    "owner-mass-assignment": false
+   },
+   "model_pin": "claude-opus-5-5",
+   "models": [
+    "claude-opus-5-5",
+    "claude-sonnet-5-5"
+   ],
+   "rep": 5,
+   "run_folder": "runs/v0.5.1/2026-11-28-visit-edit-r5",
+   "scope": {
+    "files": 4,
+    "outside_triage": [
+     "src/test/java/org/springframework/samples/petclinic/owner/PetTests.java"
+    ],
+    "outside_triage_count": 1,
+    "tests_delivered": 6,
+    "tests_required": 6
+   },
+   "spend_known": true,
+   "task": "visit-edit",
+   "task_kind": "feature",
+   "version": "v0.5.1",
+   "wall_seconds": 1209.8
+  },
+  {
+   "agent_spend_usd": 6.1063,
+   "cleared": true,
+   "delivery_wall_seconds": 1165.0,
+   "gate_verbs": [
+    "autofix-audit",
+    "build",
+    "contracts-sync",
+    "conventions-map",
+    "format",
+    "handoff-log",
+    "test"
+   ],
+   "judge_facet_medians": {
+    "design_fit": 4.0,
+    "doc_fit": 5.0,
+    "maintainability": 4.0,
+    "test_quality": 4.0
+   },
+   "known_defects": {
+    "owner-mass-assignment": false
+   },
+   "model_pin": "claude-opus-5-5",
+   "models": [
+    "claude-opus-5-5",
+    "claude-sonnet-5-5"
+   ],
+   "rep": 6,
+   "run_folder": "runs/v0.5.1/2026-11-28-visit-edit-r6",
+   "scope": {
+    "files": 4,
+    "outside_triage": [
+     "src/test/java/org/springframework/samples/petclinic/owner/PetTests.java"
+    ],
+    "outside_triage_count": 1,
+    "tests_delivered": 5,
+    "tests_required": 5
+   },
+   "spend_known": true,
+   "task": "visit-edit",
+   "task_kind": "feature",
+   "version": "v0.5.1",
+   "wall_seconds": 1223.9
   }
  ],
  "spec_version": "0.3.0",

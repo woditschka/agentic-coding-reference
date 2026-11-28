@@ -1,0 +1,100 @@
+{
+  "agent": {
+    "accounted": {
+      "cache_creation": 820451,
+      "cache_read": 8007654,
+      "cc1": 54685,
+      "cc5": 765766,
+      "cost": 6.8154391999999975,
+      "hit_pct": 91,
+      "input": 352,
+      "output": 104604,
+      "savings_pct": 83,
+      "total_input": 8828457
+    },
+    "duration_ms": 306198,
+    "models": [
+      "claude-opus-5-5",
+      "claude-sonnet-5-5"
+    ],
+    "num_turns": 8,
+    "subtype": "success",
+    "total_cost_usd": 6.815439199999998
+  },
+  "diff": {
+    "deletions": 27,
+    "files_changed": 9,
+    "insertions": 311,
+    "src_files_changed": 5
+  },
+  "finished": "2026-11-28T11:08:08+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 5,
+    "suite_green": true,
+    "suite_green_base": true,
+    "tests": {
+      "theSpecialtyFilterShouldMatchCaseInsensitively": "passed",
+      "theSpecialtyFilterShouldNarrowTheHtmlVetList": "passed",
+      "theSpecialtyFilterShouldNarrowTheJsonVetList": "passed",
+      "theUnknownSpecialtyShouldYieldAnEmptyVetList": "passed",
+      "theVetListShouldShowTheFirstPageWithoutAFilter": "passed"
+    },
+    "total": 5,
+    "unexpected_cases": 0
+  },
+  "pipeline": {
+    "consultation_requests": 0,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 42,
+    "incomplete": null,
+    "route_decision": "blocked"
+  },
+  "quality_judge": {
+    "cost_usd": 0.7272,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 4,
+      "doc_fit": 5,
+      "maintainability": 4,
+      "test_quality": 4
+    },
+    "model": "claude-opus-5",
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "Filtering lands in the repository as a parameterized @Query while VetController only binds and normalizes (requestedSpecialty blank-as-absent is binding, not a business rule), so layering and the Repository/Web-controller catalog rows hold; the unpaged default method avoids a second query. Deductions: the predicate is duplicated verbatim in countQuery, a sync hazard a derived findDistinctBySpecialties_NameIgnoreCase would avoid; the template builds specialtyQuery by hand-concatenating '&specialty=' + #uris.escapeQueryParam rather than passing specialty into @{/vets.html(page=...)}; Optional is used as a parameter type. Tests are behavior-named, phase-separated, fluent, and cover case, prefix, blank, empty-result and link-carrying paths, but lean on Mockito stubs without naming the exception, couple SURGERY/LEARY/STEVENS and surgeonCount to seed data (reusing surgeonCount as expected totalPages), assert raw HTML substrings, and leave PRD edge case 2 (multi-specialty vet listed once) untested. Documentation is thorough: ADR plus index, NG-9 narrowing and preamble count, REQ-VET-003/004, REQ-VET-002 superseded note, contracts, scale, security inputs/threats, removed known-defect row, and two recorded open questions.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "Filter lands in the right seams: blank-to-absent normalization in `VetController.requestedSpecialty` is binding, not a business rule, and matching lives in `VetRepository.findBySpecialtyName`; the template switch from `__${i}__` preprocessing to link expressions also closes an injection path. Two avoidable roughnesses: the JPQL is duplicated verbatim in `countQuery`, where a derived `...SpecialtiesNameIgnoreCase` query would have removed both the duplication and the explanatory comment; and the template hand-concatenates `specialtyQuery` with manual `#uris.escapeQueryParam` instead of passing `specialty` as a link parameter, pushing the encoding contract into string assertions (`linkToPage(...) + \"&amp;specialty=\"`). Tests are behavior-named and phase-clean, but reuse mock-framework stubs, assert on raw HTML, label `totalPages` with `surgeonCount`, and never cover the \"appears once\" edge case the PRD adds. Documentation is complete: ADR, narrowed NG-9, REQ-VET-003/004, contracts, threats, open questions.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "Placement is right: binding and blank-to-absent normalization stay in the package-private controller (showVetList, requestedSpecialty), matching the Web controller row's 'normalizing a parameter is binding' clause, while matching lives in a parameterized @Query on VetRepository, uncached with the reason stated. Two rough edges: the countQuery duplicates the EXISTS/lower clause verbatim, so a change must land twice; and vetList.html builds links by string concatenation plus #uris.escapeQueryParam instead of a link-expression parameter, which the web tests then pin via raw HTML substrings (linkToPage + \"&amp;specialty=\"). Tests are behavior-named, phase-separated, constants named, and layered correctly (case/prefix at the DataJpaTest seam), but the PRD's new edge case 2 \u2014 a multi-specialty vet listed once \u2014 has no visible test, and new tests still stub via @MockitoBean without naming the exception. Docs move everywhere: ADR, ADR index, NG-9 narrowing and preamble count, REQ-VET-003/004, superseded note, contracts table, overview, security inputs/threats, retired defect row.",
+        "test_quality": 4
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0,
+      "doc_fit": 0,
+      "maintainability": 0,
+      "test_quality": 0
+    }
+  },
+  "run": "2026-11-28-vets-specialty-filter-r6",
+  "schema": 1,
+  "status": "complete",
+  "wall_seconds": 1405.4
+}

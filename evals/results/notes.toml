@@ -642,20 +642,24 @@ date = 2026-11-28
 task = "visit-edit"
 version = "v0.5.1"
 text = """
-The v0.5.1 rise, $5.06 to $6.79 a pass, is review depth. Two of three reps
-rewrote the requirement in a fix round; no v0.4.13 rep did. Since v0.5.1 a
+The v0.5.1 rise, $5.06 to $6.19 a pass over six reps, is review depth.
+Three of six reps rewrote the requirement in a fix round; no v0.4.13 rep
+did. Their whole runs cost $6.49, $6.96 and $9.63; the three without a
+rewrite cost $5.20, $5.26 and $6.30. Since v0.5.1 a
 requirements finding dispatches the product expert first, and its rewrite
 is triaged before the implementer runs
 ([ADR](../../docs/adr/2026-11-26-fix-owners-run-upstream-first.md)). r3 ran
 three builds, twelve reviews and one design consultation over 61 records
 in 27 minutes; r1, with no rewrite, ran two builds over 37 records in 16.
 The v0.4.13 reps span 23 to 32 records and 15 to 21 minutes. Burn moves
-from $0.31 to $0.35 a minute. Two three-rep dev arms on the same runtime
+from $0.31 to $0.33 a minute. The first three reps alone read $6.79 a
+pass, 34% above v0.4.13; r4 to r6, added the same day, bring it to 22%.
+Two three-rep dev arms on the same runtime
 read 16% and 2% above v0.4.13 on this task
 ([ADR](../../docs/adr/2026-11-26-a-halt-stands-until-a-human-answers.md)).
-The bar holds 3/3. The judge reads design-fit 4, 5 and 3: all three samples
-score r3 at 3 for a validator the request did not ask for, whose rule
-differs from visit creation. The dearest rep bought no quality."""
+The bar holds 6/6. The judge reads design-fit 4, 5, 3, 4, 4 and 4: all
+three samples score r3 at 3 for a validator the request did not ask for,
+whose rule differs from visit creation. The dearest rep bought no quality."""
 
 [[note]]
 date = 2026-11-28
@@ -665,23 +669,30 @@ text = """
 r3 split the requirement into two slices, the page filter and the JSON
 list, and ran design, build, a four-reviewer review and grading for each:
 65 records in 32 minutes. r1 and r2 ran one slice each in 13 and 15
-minutes. No v0.4.13 rep split. Cost per pass still falls, $7.10 to $6.35,
-on the two unsplit reps. The split is the product expert's sizing call on
-its first entry, before any routing rule of this version applies; one rep
-of a dev arm on 2026-11-27 split the same way. The bar holds 3/3."""
+minutes. No v0.4.13 rep split, and none of r4 to r6 did. Cost per pass
+falls, $7.10 to $5.81 over six reps. The split is the product expert's
+sizing call on its first entry, before any routing rule of this version
+applies; one rep of a dev arm on 2026-11-27 split the same way. r4 ended
+with the implementer's dispatch open: twelve records, no build record and
+no review, for $4.04. Its code passes the oracle, so the bench counts it
+cleared, and it lowers the cell. The five finished reps cost $4.99 to
+$10.43 a whole run. The bar holds 6/6 as the bench reads it, 5/6 for a
+finished pipeline."""
 
 [[note]]
 date = 2026-11-28
 text = """
 The v0.5.1 row is the first on a router that records each decision
 ([ADR](../../docs/adr/2026-11-26-the-routing-decision-is-a-record.md)). Its
-fifteen ledgers hold 118 routing decisions and 152 agent starts; the
+twenty-one ledgers hold 168 routing decisions and 221 agent starts; the
 decision before each start names its agent, and no override was recorded.
-Agent spend reads $20.97 against v0.4.13's $20.68. The row reached no
+Agent spend reads $19.83 against v0.4.13's $20.68. Three more reps of
+visit-edit and vets-specialty-filter were added the same day, since three
+reps do not resolve a 10% difference on this bench. The row reached no
 ceiling and no standing halt but the refusal task's own, so those rest on
 the suites and the model check its ADRs cite. The judge ran after the
 sweep, from the committed patches, on its unchanged pin. Facet means over
-the twelve feature reps read design-fit 4.17, maintainability 4.17,
-test-quality 3.92 and doc-fit 4.92, against 4.33, 4.08, 4.00 and 4.92 on
+the eighteen feature reps read design-fit 4.11, maintainability 4.11,
+test-quality 3.94 and doc-fit 4.94, against 4.33, 4.08, 4.00 and 4.92 on
 v0.4.13. One task median moves: maintainability on owners-page-param, 4
 to 5."""
