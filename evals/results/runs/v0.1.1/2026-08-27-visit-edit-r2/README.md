@@ -108,6 +108,8 @@ Tier B context, never part of the bar: this run's recorded diff against the tria
 |---|---|---|---|---|
 | $9.19 | 26m | 16 | 89% | 6 file(s) +196/−8 |
 
+‡ The cost sources disagree by 36%: the tool's self-report is $9.19, and the transcript accounting is $5.88. The figures use the self-report.
+
 ## Change
 
 <details>

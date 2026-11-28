@@ -7,7 +7,7 @@ import re
 import shutil
 import tempfile
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -94,6 +94,22 @@ BIRTH_DAY = SOME_STARTED[:10]
 DAY_BEFORE_BIRTH = "2026-08-01"
 LATER_DATE = "2026-08-21"
 AFTER_NOTE_STARTED = "2026-08-30T10:00:00"
+LAST_BAR_1_STARTED = "2026-11-28T23:59:59+00:00"
+AFTER_BAR_1_STARTED = "2026-11-29T00:00:01+00:00"
+BUILT_NEVER_REVIEWED_LEDGER = (
+    {"type": "dispatch-start", "author": "feature-implementer"},
+    {"type": "build-pass", "author": "feature-implementer"},
+)
+ORDER_LABELS = (
+    "planned review unreported: ",
+    "implementation after the last review",
+    "router still names a dispatch",
+)
+# What the frozen bar-1 series holds under the current completion rule.
+BAR_1_UNFINISHED_ON_RECORD = 40
+BAR_1_UNFINISHED_AND_CLEARED = 39
+OTHER_BASE = "f" * 40
+COST_GAP_MARK = "‡"
 EARLIER_BAR = 1
 FINISHED_PIPELINE_BAR = 2
 NEVER_REVIEWED = "built but never reviewed"
@@ -156,19 +172,56 @@ def patch_notes(test: unittest.TestCase, content: str | None) -> None:
     test.addCleanup(setattr, summarize, "NOTES", original)
 
 
+def a_placed_manifest(label: str = UNMEASURED_VERSION, **fields: Any) -> dict[str, Any]:
+    """A tagged run's manifest, placed as the loader requires; fields override."""
+    return {
+        "rep": 1,
+        "task": {"id": SOME_TASK, "kind": "feature"},
+        "version": {
+            "label": label,
+            "kind": "tag",
+            "expected_version": label.lstrip("v"),
+        },
+        "started": SOME_STARTED,
+        **fields,
+    }
+
+
+def write_run_folder(
+    runs_dir: Path,
+    manifest: dict[str, Any],
+    result: dict[str, Any] | None,
+    *,
+    day: str = "2026-08-04",
+) -> Path:
+    """Write one run folder where its manifest places it and return its path."""
+    task = manifest["task"]["id"]
+    run_dir = (
+        runs_dir / manifest["version"]["label"] / f"{day}-{task}-r{manifest['rep']}"
+    )
+    run_dir.mkdir(parents=True)
+    (run_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    if result is not None:
+        (run_dir / "result.json").write_text(json.dumps(result), encoding="utf-8")
+    return run_dir
+
+
+def patch_runs_dir(test: unittest.TestCase) -> Path:
+    """Point RUNS_DIR at an empty temp `runs/` directory and return it."""
+    runs_dir = Path(tempfile.mkdtemp()) / "runs"
+    runs_dir.mkdir()
+    test.addCleanup(shutil.rmtree, runs_dir.parent, ignore_errors=True)
+    original = summarize.RUNS_DIR
+    summarize.RUNS_DIR = runs_dir
+    test.addCleanup(setattr, summarize, "RUNS_DIR", original)
+    return runs_dir
+
+
 def load_folder(
     test: unittest.TestCase, manifest: dict[str, Any], result: dict[str, Any]
 ) -> Run:
     """Load one run folder written from the given records, as the bench loads the series."""
-    version_dir = Path(tempfile.mkdtemp()) / UNMEASURED_VERSION
-    run_dir = version_dir / "2026-08-04-visit-edit-r1"
-    run_dir.mkdir(parents=True)
-    test.addCleanup(shutil.rmtree, version_dir.parent, ignore_errors=True)
-    (run_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
-    (run_dir / "result.json").write_text(json.dumps(result), encoding="utf-8")
-    original = summarize.RUNS_DIR
-    summarize.RUNS_DIR = version_dir.parent
-    test.addCleanup(setattr, summarize, "RUNS_DIR", original)
+    write_run_folder(patch_runs_dir(test), a_placed_manifest(**manifest), result)
     with redirect_stderr(io.StringIO()):
         return summarize.load_runs()[0]
 
@@ -357,12 +410,18 @@ class BarStamp(unittest.TestCase):
                 self.assertEqual(run.bar, FINISHED_PIPELINE_BAR)
                 self.assertFalse(run.cleared)
 
-    def test_no_recorded_folder_carries_a_stamp_a_stricter_reading_could_move(
+    def test_every_tagged_folder_recorded_by_the_bar_change_reads_under_bar_1(
         self,
     ) -> None:
         with redirect_stderr(io.StringIO()):
-            recorded = summarize.load_runs()
+            recorded = [
+                run
+                for run in summarize.load_runs()
+                if not run.version.startswith("dev-")
+                and run.started[:10] <= summarize.BAR_1_LAST_DAY
+            ]
 
+        self.assertGreater(len(recorded), 0)
         self.assertEqual({run.bar for run in recorded}, {EARLIER_BAR})
 
     def test_a_complete_bar_2_folder_without_a_completion_fact_does_not_clear(
@@ -461,6 +520,77 @@ class BarStamp(unittest.TestCase):
         self.assertEqual(run.bar, EARLIER_BAR)
         self.assertEqual(run.incomplete, NEVER_REVIEWED)
         self.assertTrue(run.cleared)
+
+
+class BarCutover(unittest.TestCase):
+    """A run started after the bar change reads under bar 1 on no stamp it could carry."""
+
+    def a_passing_result(self, **fields: Any) -> dict[str, Any]:
+        return {
+            "schema": summarize.RESULT_SCHEMA,
+            "status": "complete",
+            "oracle": {"oracle_passed": True, "suite_green": True},
+            "pipeline": {"incomplete": NEVER_REVIEWED},
+            **fields,
+        }
+
+    def load(self, started: object, **fields: Any) -> tuple[Run, str]:
+        runs_dir = patch_runs_dir(self)
+        write_run_folder(
+            runs_dir,
+            a_placed_manifest(started=started),
+            self.a_passing_result(**fields),
+        )
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            (run,) = summarize.load_runs()
+        return run, stderr.getvalue()
+
+    def test_an_unstamped_run_started_after_the_change_reads_under_the_current_bar(
+        self,
+    ) -> None:
+        run, warnings = self.load(AFTER_BAR_1_STARTED)
+
+        self.assertEqual(run.bar, FINISHED_PIPELINE_BAR)
+        self.assertFalse(run.cleared)
+        self.assertIn("no bar stamp on a run started after 2026-11-28", warnings)
+
+    def test_a_bar_1_stamp_on_a_run_started_after_the_change_is_not_believed(
+        self,
+    ) -> None:
+        run, warnings = self.load(AFTER_BAR_1_STARTED, bar=EARLIER_BAR)
+
+        self.assertEqual(run.bar, FINISHED_PIPELINE_BAR)
+        self.assertFalse(run.cleared)
+        self.assertIn("bar stamp 1 on a run started after 2026-11-28", warnings)
+
+    def test_a_bar_2_stamp_on_a_later_run_reads_as_stamped_without_a_warning(
+        self,
+    ) -> None:
+        run, warnings = self.load(AFTER_BAR_1_STARTED, bar=FINISHED_PIPELINE_BAR)
+
+        self.assertEqual(run.bar, FINISHED_PIPELINE_BAR)
+        self.assertEqual(warnings, "")
+
+    def test_an_unstamped_run_started_on_the_day_of_the_change_reads_under_bar_1(
+        self,
+    ) -> None:
+        run, warnings = self.load(LAST_BAR_1_STARTED)
+
+        self.assertEqual(run.bar, EARLIER_BAR)
+        self.assertTrue(run.cleared)
+        self.assertEqual(warnings, "")
+
+    def test_a_manifest_without_a_start_time_reads_under_the_current_bar(self) -> None:
+        for started in ("", "yesterday", None, 20261101):
+            with self.subTest(started=started):
+                run, _warnings = self.load(started)
+
+                self.assertEqual(run.bar, FINISHED_PIPELINE_BAR)
+
+    def test_the_stamp_alone_is_read_where_no_manifest_is_consulted(self) -> None:
+        self.assertEqual(summarize.bar_version({}), EARLIER_BAR)
+        self.assertEqual(summarize.bar_version({"bar": 2}), FINISHED_PIPELINE_BAR)
 
 
 class BarVersionMarks(unittest.TestCase):
@@ -598,6 +728,388 @@ class BarVersionsSection(unittest.TestCase):
 
     def test_the_trend_page_carries_the_section(self) -> None:
         self.assertIn("### Bar versions", render([a_run(bar=EARLIER_BAR)]))
+
+
+class LedgerDerivedLabel(unittest.TestCase):
+    """A bar-1 folder recorded before the completion field shows its unfinished pipeline from its ledger."""
+
+    A_PASSING_RESULT: ClassVar[dict[str, Any]] = {
+        "status": "complete",
+        "oracle": {"oracle_passed": True, "suite_green": True},
+    }
+
+    def load(self, result: dict[str, Any]) -> Run:
+        runs_dir = patch_runs_dir(self)
+        folder = write_run_folder(runs_dir, a_placed_manifest(), result)
+        (folder / "handoff.jsonl").write_text(
+            "".join(json.dumps(r) + "\n" for r in BUILT_NEVER_REVIEWED_LEDGER),
+            encoding="utf-8",
+        )
+        with redirect_stderr(io.StringIO()):
+            (run,) = summarize.load_runs()
+        return run
+
+    def test_the_folder_keeps_its_bar_reading_and_names_the_ledger_label(self) -> None:
+        run = self.load(self.A_PASSING_RESULT)
+
+        self.assertIsNone(run.incomplete)
+        self.assertTrue(run.cleared)
+        self.assertEqual(run.let_through, NEVER_REVIEWED)
+
+    def test_the_section_counts_a_run_only_its_ledger_names(self) -> None:
+        text = "\n".join(bar_versions_section([self.load(self.A_PASSING_RESULT)]))
+
+        self.assertIn("1 name an unfinished pipeline and 1 of those count", text)
+        self.assertIn(f": {NEVER_REVIEWED} |", text)
+
+    def test_a_recorded_label_wins_over_the_ledger(self) -> None:
+        result = {**self.A_PASSING_RESULT, "pipeline": {"incomplete": UNCONVERGED}}
+
+        self.assertEqual(self.load(result).let_through, UNCONVERGED)
+
+    def test_a_bar_2_folder_carries_no_ledger_label(self) -> None:
+        result = {
+            **self.A_PASSING_RESULT,
+            "bar": FINISHED_PIPELINE_BAR,
+            "pipeline": {"incomplete": None},
+        }
+
+        run = self.load(result)
+
+        self.assertIsNone(run.ledger_incomplete)
+        self.assertTrue(run.cleared)
+
+    def test_a_run_that_did_not_complete_carries_no_ledger_label(self) -> None:
+        self.assertIsNone(self.load({"status": "timeout"}).let_through)
+
+
+class CompletionRuleOverTheRecord(unittest.TestCase):
+    """The recorded completion labels agree with the rule over the committed ledgers."""
+
+    def recorded(self) -> list[tuple[Run, dict[str, Any]]]:
+        with redirect_stderr(io.StringIO()):
+            runs = summarize.load_runs()
+        results_dir = summarize.RUNS_DIR.parent
+        return [
+            (run, json.loads((results_dir / run.folder / "result.json").read_text()))
+            for run in runs
+            if not run.version.startswith("dev-")
+        ]
+
+    def test_each_recorded_label_is_the_rule_over_the_committed_ledger(self) -> None:
+        results_dir = summarize.RUNS_DIR.parent
+        carrying = [
+            (run, result)
+            for run, result in self.recorded()
+            if "incomplete" in (result.get("pipeline") or {})
+        ]
+        self.assertGreater(len(carrying), 0)
+
+        for run, result in carrying:
+            with self.subTest(run=run.folder):
+                derived = summarize.ledger_completion_label(
+                    results_dir / run.folder, result, run.task_kind
+                )
+
+                if run.incomplete is None:
+                    # The order conditions postdate these records and only withhold.
+                    self.assertTrue(
+                        derived is None or derived.startswith(ORDER_LABELS), derived
+                    )
+                else:
+                    self.assertEqual(derived, run.incomplete)
+
+    def test_the_bar_1_series_holds_the_published_count(self) -> None:
+        named = [
+            run
+            for run, _result in self.recorded()
+            if run.bar == EARLIER_BAR
+            and run.task_kind != KIND_REFUSAL
+            and run.let_through is not None
+        ]
+
+        self.assertEqual(len(named), BAR_1_UNFINISHED_ON_RECORD)
+        self.assertEqual(
+            sum(1 for run in named if run.cleared), BAR_1_UNFINISHED_AND_CLEARED
+        )
+
+
+class UnloadedFolders(unittest.TestCase):
+    """A run folder the views leave out is named, never dropped in silence."""
+
+    A_RESULT: ClassVar[dict[str, Any]] = {"status": "complete"}
+
+    def setUp(self) -> None:
+        self.runs_dir = patch_runs_dir(self)
+
+    def scan(self) -> tuple[list[Run], dict[str, str]]:
+        with redirect_stderr(io.StringIO()):
+            runs, unloaded = summarize.scan_runs()
+        return runs, {Path(u.folder).name: u.reason for u in unloaded}
+
+    def test_a_well_placed_folder_loads(self) -> None:
+        write_run_folder(self.runs_dir, a_placed_manifest(), self.A_RESULT)
+
+        runs, unloaded = self.scan()
+
+        self.assertEqual(len(runs), 1)
+        self.assertEqual(unloaded, {})
+
+    def test_an_unreadable_result_is_named(self) -> None:
+        folder = write_run_folder(self.runs_dir, a_placed_manifest(), self.A_RESULT)
+        (folder / "result.json").write_text("{", encoding="utf-8")
+
+        runs, unloaded = self.scan()
+
+        self.assertEqual(runs, [])
+        self.assertEqual(unloaded, {folder.name: "unreadable result.json"})
+
+    def test_a_missing_manifest_is_named(self) -> None:
+        folder = write_run_folder(self.runs_dir, a_placed_manifest(), self.A_RESULT)
+        (folder / "manifest.json").unlink()
+
+        _runs, unloaded = self.scan()
+
+        self.assertEqual(unloaded, {folder.name: "missing or unreadable manifest.json"})
+
+    def test_a_folder_without_a_result_is_named(self) -> None:
+        folder = write_run_folder(self.runs_dir, a_placed_manifest(), None)
+
+        _runs, unloaded = self.scan()
+
+        self.assertEqual(unloaded, {folder.name: "no result.json"})
+
+    def test_a_symlinked_run_folder_is_refused(self) -> None:
+        folder = write_run_folder(self.runs_dir, a_placed_manifest(), self.A_RESULT)
+        link = folder.with_name("2026-08-05-visit-edit-r1")
+        link.symlink_to(folder, target_is_directory=True)
+
+        runs, unloaded = self.scan()
+
+        self.assertEqual(len(runs), 1)
+        self.assertEqual(unloaded, {link.name: "symlinked run folder"})
+
+    def test_a_copied_run_folder_is_refused_as_a_duplicate(self) -> None:
+        folder = write_run_folder(self.runs_dir, a_placed_manifest(), self.A_RESULT)
+        copy = folder.with_name("2026-08-05-visit-edit-r1")
+        shutil.copytree(folder, copy)
+
+        runs, unloaded = self.scan()
+
+        self.assertEqual([Path(run.folder).name for run in runs], [folder.name])
+        self.assertIn(f"duplicate of {folder.name}", unloaded[copy.name])
+
+    def test_a_second_pin_of_the_same_rep_is_no_duplicate(self) -> None:
+        write_run_folder(self.runs_dir, a_placed_manifest(), self.A_RESULT)
+        write_run_folder(
+            self.runs_dir,
+            a_placed_manifest(model_requested="claude-sonnet-5"),
+            self.A_RESULT,
+            day="2026-08-05",
+        )
+
+        runs, unloaded = self.scan()
+
+        self.assertEqual(len(runs), 2)
+        self.assertEqual(unloaded, {})
+
+    def test_a_negative_spend_or_wall_is_refused(self) -> None:
+        figures: tuple[dict[str, Any], ...] = (
+            {"agent": {"total_cost_usd": -1.0}},
+            {"agent": {"accounted": {"cost": -0.01}}},
+            {"quality_judge": {"cost_usd": -2}},
+            {"wall_seconds": -5.0},
+        )
+        for rep, figure in enumerate(figures, start=1):
+            with self.subTest(figure=figure):
+                folder = write_run_folder(
+                    self.runs_dir,
+                    a_placed_manifest(rep=rep),
+                    {**self.A_RESULT, **figure},
+                )
+
+                _runs, unloaded = self.scan()
+
+                self.assertTrue(unloaded[folder.name].startswith("negative "))
+
+    def test_a_folder_named_for_another_rep_is_refused(self) -> None:
+        folder = write_run_folder(self.runs_dir, a_placed_manifest(), self.A_RESULT)
+        moved = folder.rename(folder.with_name("2026-08-04-visit-edit-r2"))
+
+        runs, unloaded = self.scan()
+
+        self.assertEqual(runs, [])
+        self.assertIn("folder name is not", unloaded[moved.name])
+
+    def test_a_folder_under_another_label_is_refused(self) -> None:
+        folder = write_run_folder(self.runs_dir, a_placed_manifest(), self.A_RESULT)
+        other = self.runs_dir / SOME_VERSION
+        other.mkdir()
+        moved = folder.rename(other / folder.name)
+
+        runs, unloaded = self.scan()
+
+        self.assertEqual(runs, [])
+        self.assertIn(f"under directory '{SOME_VERSION}'", unloaded[moved.name])
+
+    def test_a_dev_folder_relabeled_into_a_tag_directory_is_refused(self) -> None:
+        manifest = a_placed_manifest()
+        manifest["version"]["kind"] = "dev"
+        folder = write_run_folder(self.runs_dir, manifest, self.A_RESULT)
+
+        runs, unloaded = self.scan()
+
+        self.assertEqual(runs, [])
+        self.assertIn("version kind 'dev' in a tag directory", unloaded[folder.name])
+
+    def test_a_label_that_disagrees_with_the_installed_version_is_refused(self) -> None:
+        manifest = a_placed_manifest()
+        manifest["version"]["expected_version"] = "0.5.2"
+        folder = write_run_folder(self.runs_dir, manifest, self.A_RESULT)
+
+        _runs, unloaded = self.scan()
+
+        self.assertIn(
+            "disagrees with the manifest's expected version", unloaded[folder.name]
+        )
+
+    def test_a_dev_folder_in_its_dev_directory_loads(self) -> None:
+        manifest = a_placed_manifest(DEV_VERSION)
+        manifest["version"].update(kind="dev", expected_version="0.5.2")
+        write_run_folder(self.runs_dir, manifest, self.A_RESULT)
+
+        runs, unloaded = self.scan()
+
+        self.assertEqual([run.version for run in runs], [DEV_VERSION])
+        self.assertEqual(unloaded, {})
+
+
+class ViewsCheck(unittest.TestCase):
+    """The check fails on a tagged folder the views leave out, and names it."""
+
+    def setUp(self) -> None:
+        self.runs_dir = patch_runs_dir(self)
+        results = self.runs_dir.parent
+        patch_notes(self, None)
+        for name, path in (
+            ("EVALS", results.parent),
+            ("TREND", results / "TREND.md"),
+            ("TREND_DEV", results / "TREND-dev.md"),
+            ("TREND_DATA", results / "trend-data.json"),
+        ):
+            self.addCleanup(setattr, summarize, name, getattr(summarize, name))
+            setattr(summarize, name, path)
+        write_run_folder(self.runs_dir, a_placed_manifest(), {"status": "complete"})
+
+    def run_main(self, *flags: str) -> tuple[int, str]:
+        stderr = io.StringIO()
+        with redirect_stderr(stderr), redirect_stdout(io.StringIO()):
+            code = summarize.main(["summarize", *flags])
+        return code, stderr.getvalue()
+
+    def test_a_series_whose_views_are_written_passes_the_check(self) -> None:
+        self.run_main()
+
+        code, _stderr = self.run_main("--check")
+
+        self.assertEqual(code, 0)
+
+    def test_a_tagged_folder_that_does_not_load_fails_the_check_by_name(self) -> None:
+        self.run_main()
+        broken = write_run_folder(
+            self.runs_dir, a_placed_manifest(rep=2), {"status": "complete"}
+        )
+        (broken / "result.json").write_text("{", encoding="utf-8")
+
+        code, stderr = self.run_main("--check")
+
+        self.assertEqual(code, 1)
+        self.assertIn(f"runs/{UNMEASURED_VERSION}/{broken.name}", stderr)
+        self.assertIn("unreadable result.json", stderr)
+
+    def test_a_tagged_folder_without_a_result_fails_the_check(self) -> None:
+        self.run_main()
+        write_run_folder(self.runs_dir, a_placed_manifest(rep=2), None)
+
+        code, _stderr = self.run_main("--check")
+
+        self.assertEqual(code, 1)
+
+    def test_a_crashed_dev_cell_is_noted_and_does_not_fail_the_check(self) -> None:
+        manifest = a_placed_manifest(DEV_VERSION)
+        manifest["version"]["kind"] = "dev"
+        crashed = write_run_folder(self.runs_dir, manifest, None)
+        self.run_main()
+
+        code, stderr = self.run_main("--check")
+
+        self.assertEqual(code, 0)
+        self.assertIn(
+            "note: run folder without result.json, skipped:"
+            f" runs/{DEV_VERSION}/{crashed.name}",
+            stderr,
+        )
+
+    def test_a_plain_run_warns_and_still_writes_the_views(self) -> None:
+        broken = write_run_folder(
+            self.runs_dir, a_placed_manifest(rep=2), {"status": "complete"}
+        )
+        (broken / "manifest.json").unlink()
+
+        code, stderr = self.run_main()
+
+        self.assertEqual(code, 0)
+        self.assertIn("warning: run folder not loaded", stderr)
+        self.assertTrue(summarize.TREND.is_file())
+
+
+class CostSourceGap(unittest.TestCase):
+    """A rep whose two cost sources sit apart is marked, and its cell keeps the self-report."""
+
+    def test_a_rep_past_the_bound_is_marked_in_its_trend_row(self) -> None:
+        runs = [a_run(cost=10.0, accounted_cost=18.4)]
+
+        row = table_rows(table_section(runs), "Trend by task")[0]
+
+        self.assertIn(f"{run_link(SOME_FOLDER, 1)}{COST_GAP_MARK} | 1/1 |", row)
+
+    def test_the_cell_keeps_the_self_reported_figure(self) -> None:
+        self.assertEqual(cost_cell([a_run(cost=10.0, accounted_cost=18.4)]), "$10.00")
+
+    def test_a_rep_within_the_bound_carries_no_mark(self) -> None:
+        for accounted in (10.0, 10.99, 9.01, None):
+            with self.subTest(accounted=accounted):
+                rows = table_section([a_run(cost=10.0, accounted_cost=accounted)])
+
+                self.assertNotIn(
+                    COST_GAP_MARK, "\n".join(table_rows(rows, "Trend by task"))
+                )
+
+    def test_a_rep_without_a_self_report_carries_no_mark(self) -> None:
+        self.assertIsNone(a_run(cost=None, accounted_cost=5.0).cost_gap)
+
+    def test_the_legend_explains_the_mark_once(self) -> None:
+        text = render([a_run()])
+
+        self.assertEqual(text.count(f"- `{COST_GAP_MARK}` after a rep marks"), 1)
+
+    def test_the_run_page_states_both_sources_past_the_bound(self) -> None:
+        result = a_result()
+        result["agent"] = {"total_cost_usd": 10.0, "accounted": {"cost": 18.4}}
+
+        page = render_run_page(a_manifest(), result, [])
+
+        self.assertIn(
+            "The cost sources disagree by 84%: the tool's self-report is $10.00,"
+            " and the transcript accounting is $18.40.",
+            page,
+        )
+
+    def test_the_run_page_is_silent_within_the_bound(self) -> None:
+        result = a_result()
+        result["agent"] = {"total_cost_usd": 10.0, "accounted": {"cost": 10.5}}
+
+        self.assertNotIn("cost sources", render_run_page(a_manifest(), result, []))
 
 
 class FinishedPipelineRow(unittest.TestCase):
@@ -936,6 +1448,50 @@ class DeltaAndBurnCell(unittest.TestCase):
             delta_cell([a_run(cost=4.5)], [a_run(cost=3.0)], flagged=True), "+50% !"
         )
 
+    def test_a_move_across_sut_bases_carries_the_base_mark(self) -> None:
+        cell = delta_cell([a_run(cost=4.5, epoch=OTHER_BASE)], [a_run(cost=3.0)])
+
+        self.assertEqual(cell, "+50% (base)")
+
+    def test_a_cell_holding_a_base_the_other_lacks_carries_the_base_mark(self) -> None:
+        mixed = [a_run(cost=4.5), a_run(cost=4.5, rep=2, epoch=OTHER_BASE)]
+
+        self.assertEqual(delta_cell(mixed, [a_run(cost=3.0)]), "+50% (base)")
+
+    def test_a_move_across_bar_versions_carries_the_bar_mark(self) -> None:
+        cell = delta_cell([a_run(cost=4.5)], [a_run(cost=3.0, bar=EARLIER_BAR)])
+
+        self.assertEqual(cell, "+50% (bar)")
+
+    def test_a_refusal_move_across_bar_versions_carries_no_bar_mark(self) -> None:
+        cell = delta_cell(
+            [a_refusal_run(cost=4.5)], [a_refusal_run(cost=3.0, bar=EARLIER_BAR)]
+        )
+
+        self.assertEqual(cell, "+50%")
+
+    def test_the_condition_marks_follow_the_model_mark_and_the_note_flag(self) -> None:
+        later = [a_run(cost=4.5, epoch=OTHER_BASE)]
+        earlier = [a_run(cost=3.0, bar=EARLIER_BAR)]
+
+        self.assertEqual(
+            delta_cell(later, earlier, pin_change=True), "+50% (model) (base) (bar)"
+        )
+        self.assertEqual(
+            delta_cell(later, earlier, flagged=True), "+50% ! (base) (bar)"
+        )
+
+    def test_a_move_without_a_figure_carries_no_mark(self) -> None:
+        cell = delta_cell([a_run(oracle_ok=False, epoch=OTHER_BASE)], [a_run()])
+
+        self.assertEqual(cell, "—")
+
+    def test_the_legend_explains_each_condition_mark_once(self) -> None:
+        text = render([a_run()])
+
+        self.assertEqual(text.count("- `(base)` in the Δ cell"), 1)
+        self.assertEqual(text.count("- `(bar)` in the Δ cell"), 1)
+
     def test_burn_is_the_median_per_rep_rate_over_clearing_reps(self) -> None:
         # $3.00 over a 600s wall is $0.30/min; the failed rep is ignored.
         runs = [
@@ -1114,11 +1670,16 @@ class ParseBoundary(unittest.TestCase):
     def load_single(self, manifest: dict[str, Any], result: dict[str, Any]) -> Run:
         return load_folder(self, manifest, result)
 
-    def test_a_crafted_rep_reads_as_zero_never_a_link_label(self) -> None:
-        run = self.load_single(
-            {"rep": "1](https://other.example)"}, {"status": "complete"}
-        )
-        self.assertEqual(run.rep, 0)
+    def test_a_crafted_rep_never_loads_as_a_link_label(self) -> None:
+        runs_dir = patch_runs_dir(self)
+        folder = write_run_folder(runs_dir, a_placed_manifest(), {"status": "complete"})
+        crafted = a_placed_manifest(rep="1](https://other.example)")
+        (folder / "manifest.json").write_text(json.dumps(crafted), encoding="utf-8")
+
+        runs, unloaded = summarize.scan_runs()
+
+        self.assertEqual(runs, [])
+        self.assertEqual(len(unloaded), 1)
 
     def test_non_string_judge_provenance_reads_as_unknown(self) -> None:
         run = self.load_single(
@@ -3016,7 +3577,7 @@ class LedgerVerdict(unittest.TestCase):
         run_dir.mkdir(parents=True)
         self.addCleanup(shutil.rmtree, version_dir.parent, ignore_errors=True)
         (run_dir / "manifest.json").write_text(
-            json.dumps({"rep": 1, "task": {"id": SOME_TASK}}), encoding="utf-8"
+            json.dumps(a_placed_manifest()), encoding="utf-8"
         )
         self_report, accounted, grader = 4.0, 8.0, 2.0
         (run_dir / "result.json").write_text(

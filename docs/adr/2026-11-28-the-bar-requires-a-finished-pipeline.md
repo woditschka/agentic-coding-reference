@@ -6,14 +6,14 @@
 
 The [eval bench](2026-07-15-the-eval-bench.md) cleared an implementing run on three facts: the run completed, the hidden oracle passed, and the suite stayed green. The runner also records `result.pipeline.incomplete`, its completion rule: `built but never reviewed`, or `review cycle unconverged` with the reviewers' names. The bar ignored it.
 
-Of 452 tagged runs, 19 carry the label and 18 of those cleared. Each lowered its cell's cost per pass with a run whose pipeline never finished. On 2026-11-28 the v0.5.1 `vets-specialty-filter` r4 rep ended with the implementer's dispatch open: twelve records, no build record, no review, $4.04. It counted as a pass and was the cheapest of six.
+Of 452 tagged runs, 19 carry the label and 18 of those cleared. The rule over the committed ledgers names 19 more among the 125 results that predate the field, so the record holds 38 unfinished runs, of which 37 cleared. Each lowered its cell's cost per pass with a run whose pipeline never finished. On 2026-11-28 the v0.5.1 `vets-specialty-filter` r4 rep ended with the implementer's dispatch open: twelve records, no build record, no review, $4.04. It counted as a pass and was the cheapest of six.
 
 A bench that credits an unfinished run rewards any change that ends a pipeline early. The harness holds quality as an invariant, so its bench cannot price a saving that way.
 
 ## Options Considered
 
 1. **Add the condition as a bar version, applied forward.** Chosen.
-2. **Re-read the whole series under the stricter bar.** Rejected: 18 recorded verdicts and their cost cells would move, and every note and published figure that cites them.
+2. **Re-read the whole series under the stricter bar.** Rejected: 37 recorded verdicts and their cost cells would move, and every note and published figure that cites them.
 3. **Keep the label advisory.** Rejected: the headline metric keeps rewarding an unfinished pipeline.
 4. **Bump the `result.json` schema.** Rejected: the schema names the record's shape, and the bar version names how it is read.
 5. **Leave an unfinished run out of cost per pass.** Rejected: its spend bought no pass, which is how the bench already treats a failed rep.
@@ -23,7 +23,7 @@ A bench that credits an unfinished run rewards any change that ends a pipeline e
 **An implementing run clears bar 2 only when the bar-1 conditions hold and its pipeline finished.**
 
 - **The run records its bar.** The runner stamps `bar` into `result.json`. A folder without the stamp reads under bar 1. No recorded result is rewritten.
-- **Finished means the completion rule names nothing.** A build that was never reviewed, a review cycle that did not converge, and a run with no pipeline record each withhold the pass.
+- **Finished means the completion rule names nothing.** A build that was never reviewed, a review cycle that did not converge, and a run with no pipeline record each withhold the pass. So do a reviewer the latest plan names and who never reported, a build or an implementer start after the last review, and a router whose last decision still names a dispatch.
 - **An unfinished run is a below-bar rep.** Its spend stays in the cost-per-pass numerator and it adds no pass.
 - **The condition only withholds.** It reads the run's ledger, which agents write. Bar 2 clears no run bar 1 refuses, so a forged approval buys at most the bar-1 reading. Status, oracle and suite stay machine-verified.
 - **The refusal bar is unchanged.**
@@ -35,7 +35,7 @@ A bench that credits an unfinished run rewards any change that ends a pipeline e
 **Positive**
 
 - Cost per pass prices a finished pipeline. A version that stops early shows a lower bar and a higher cost per pass.
-- The 19 earlier runs are named in a derived section, and none is rewritten.
+- The 38 earlier runs are named in a derived section, and none is rewritten.
 - A later saving is judged on a bench that reads reliability.
 
 **Negative**

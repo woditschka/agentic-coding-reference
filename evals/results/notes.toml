@@ -565,12 +565,12 @@ proves ran."""
 [[note]]
 date = 2026-11-02
 text = """
-The v0.4.12 row is a stopped sweep on the 2026-10-30 base: 13 reps, two
+The v0.4.12 row is a stopped sweep on the 2026-10-30 base: 13 reps, one
 to four per task, taken 2026-10-30 and 31 and ended by the operator; the
 specialty-directory r2 folder is the rep the stop interrupted and renders
 as a lower bound. The bar held on every completed rep. Cost per pass rose
-against v0.4.10's old-base row on every feature task, a rep-set near $35
-against $18.90, with four ledger-visible mechanisms: a human-targeted
+against v0.4.10's old-base row on every feature task, a rep-set of at
+least $30.87 against $18.90, with four ledger-visible mechanisms: a human-targeted
 consultation that halted visit-edit, a wrong-shape-slice re-split on
 vets-specialty-filter whose second slice the root dispatched on its own
 judgment, a dispatch spent discovering an over-ten-cycle entry, and
@@ -642,10 +642,13 @@ date = 2026-11-28
 task = "visit-edit"
 version = "v0.5.1"
 text = """
-The v0.5.1 rise, $5.06 to $6.19 a pass over six reps, is review depth.
-Three of six reps rewrote the requirement in a fix round; no v0.4.13 rep
-did. Their whole runs cost $6.49, $6.96 and $9.63; the three without a
-rewrite cost $5.20, $5.26 and $6.30. Since v0.5.1 a
+Cost per pass reads $6.19 over six v0.5.1 reps against $5.06 over three
+v0.4.13 reps, a 22% rise with no cause established. Six reps against three
+do not separate a 22% move from the bench's spread on this task, and the
+two rows sit on different SUT bases. Three of six reps rewrote the
+requirement in a fix round; no v0.4.13 rep did. Their whole runs cost
+$6.49, $6.96 and $9.63, more than the three without a rewrite at $5.20,
+$5.26 and $6.30. Since v0.5.1 a
 requirements finding dispatches the product expert first, and its rewrite
 is triaged before the implementer runs
 ([ADR](../../docs/adr/2026-11-26-fix-owners-run-upstream-first.md)). r3 ran
@@ -670,7 +673,9 @@ r3 split the requirement into two slices, the page filter and the JSON
 list, and ran design, build, a four-reviewer review and grading for each:
 65 records in 32 minutes. r1 and r2 ran one slice each in 13 and 15
 minutes. No v0.4.13 rep split, and none of r4 to r6 did. Cost per pass
-falls, $7.10 to $5.81 over six reps. The split is the product expert's
+reads $5.81 over six reps against $7.10 over three, a move inside the
+task's spread. Counting the unfinished r4 as no pass reads $6.97. The two
+rows sit on different SUT bases. The split is the product expert's
 sizing call on its first entry, before any routing rule of this version
 applies; one rep of a dev arm on 2026-11-27 split the same way. r4 ended
 with the implementer's dispatch open: twelve records, no build record and
@@ -704,7 +709,11 @@ The bar is versioned from this date. Bar 2 clears an implementing run only
 when its pipeline finished: the runner's completion rule names nothing
 ([README](../README.md#bar-versions)). Every run on record reads under bar 1
 and keeps its recorded reading; `†` marks those rows. Of the 452 bar-1 runs,
-19 name an unfinished pipeline: 18 unconverged review cycles from v0.1.1 to
-v0.4.12, and one v0.5.1 rep built and never reviewed. 18 of the 19 count as
-cleared; the Bar versions section lists them. An unfinished bar-2 rep costs
+38 show an unfinished pipeline under the completion rule of this date. 19
+carry the label in their record, and the rule over the committed ledgers
+names 19 more among the 125 results that predate the field. 36 are
+unconverged review cycles from v0.1.1 to v0.4.12, and two were built and
+never reviewed, on v0.3.5 and v0.5.1. 37 of the 38 count as cleared. The
+rule's three order conditions name two more runs, both cleared, and the Bar
+versions section lists all 40. An unfinished bar-2 rep costs
 what any below-bar rep costs: its spend is charged, and it is no pass."""

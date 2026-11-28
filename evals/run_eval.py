@@ -30,7 +30,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
@@ -44,6 +44,7 @@ from summarize import (
     KIND_REFUSAL,
     MAX_LEDGER_BYTES,
     NO_PIPELINE_RECORD,
+    RECOST_MAX_GAP,
     RESULT_SCHEMA,
 )
 
@@ -87,7 +88,6 @@ PROBE_TAIL_CHARS = 200
 DETAIL_CHARS = 100
 LIVE_LINE_CHARS = 160
 MAX_REQ_NUMBER = 999
-RECOST_MAX_GAP = 0.10
 MIN_STAMPS_FOR_WALL = 2
 NUMSTAT_FIELDS = 3
 TERMINAL_ESCAPE_BYTES = ("\x1b", "\x90", "\x98", "\x9b", "\x9c", "\x9d", "\x9e", "\x9f")
@@ -1357,37 +1357,8 @@ def slice_abandoned(out_dir: Path, kind: str, status: str) -> bool:
     return last is not None and last.get("type") == "dispatch-start"
 
 
-@dataclass(frozen=True, slots=True)
-class ReviewState:
-    """What a ledger shows of a slice: its record count, a build pass, each reviewer's final verdict."""
-
-    records: int
-    built: bool
-    finals: dict[tuple[str, str], str]
-
-
-def _review_state(ledger: Path) -> ReviewState:
-    """Read the ledger's record count, whether it records a build pass, and the final verdicts."""
-    records = 0
-    built = False
-    finals: dict[tuple[str, str], str] = {}
-    for record in _ledger_records(ledger):
-        records += 1
-        if record.get("type") == "build-pass":
-            built = True
-        elif record.get("type") == "review-feedback":
-            key = (str(record.get("req_id")), str(record.get("author")))
-            finals[key] = str(record.get("verdict"))
-    return ReviewState(records, built, finals)
-
-
-# The label of a complete run whose ledger holds records and no build pass,
-# with no implementation evidence beside it.
-NO_BUILD_RECORD = "no build record"
-
-
 def pipeline_incomplete(
-    out_dir: Path, kind: str, status: str, *, implemented: bool = False
+    out_dir: Path, kind: str, result: Mapping[str, Any]
 ) -> str | None:
     """Name why a complete implementing run has not shown a finished pipeline, or None."""
     # A finished pipeline is shown, never assumed: a run without a ledger
@@ -1395,34 +1366,21 @@ def pipeline_incomplete(
     # never-engaged run is re-statused before this rule reads it, so the
     # status guard keeps it from a second label.
     # A rep can change src and pass its oracle without appending build-pass,
-    # so the caller passes that evidence and "built but never reviewed"
-    # still fires on it.
-    if kind == KIND_REFUSAL or status != "complete":
+    # so the result's evidence counts as built and "built but never reviewed"
+    # still fires on it. The rule itself lives in summarize, which reads it
+    # over the committed ledgers for the derived views.
+    if kind == KIND_REFUSAL or result.get("status") != "complete":
         return None
     ledger = out_dir / "handoff.jsonl"
     if not ledger.is_file():
         return NO_PIPELINE_RECORD
-    return _unfinished_label(_review_state(ledger), implemented=implemented)
-
-
-def _unfinished_label(state: ReviewState, *, implemented: bool) -> str | None:
-    """Name what a collected ledger leaves unshown of a finished slice, or None."""
-    if not state.records:
-        return NO_PIPELINE_RECORD
-    if not (state.built or implemented):
-        return NO_BUILD_RECORD
-    if not state.finals:
-        return "built but never reviewed"
-    unconverged = sorted(
-        {
-            author
-            for (_req, author), verdict in state.finals.items()
-            if verdict != "approved"
-        }
+    pipeline = result.get("pipeline")
+    route = pipeline.get("route_decision") if isinstance(pipeline, dict) else None
+    return summarize.unfinished_label(
+        summarize.review_state(_ledger_records(ledger)),
+        implemented=summarize.implementation_evidence(result),
+        route_decision=route if isinstance(route, str) else None,
     )
-    if unconverged:
-        return "review cycle unconverged: " + ", ".join(unconverged)
-    return None
 
 
 @dataclass(frozen=True, slots=True)
@@ -2297,6 +2255,10 @@ def restore_build_entrypoints(workdir: Path, baseline_sha: str, log: Path) -> No
 
 def run_oracle(task: Task, build: GradleBuild) -> dict[str, Any]:
     """Copy the held-out oracle in and run exactly its classes."""
+    # The suite run before this one leaves its reports in the same
+    # directory, so the verdict reads only what this build writes, and only
+    # when this build exits green.
+    shutil.rmtree(build.workdir / "build" / "test-results", ignore_errors=True)
     gradle_args = ["test"]
     for oracle in task.oracles:
         dest = build.workdir / oracle.dest
@@ -2317,7 +2279,7 @@ def run_oracle(task: Task, build: GradleBuild) -> dict[str, Any]:
         "passed": passed,
         "total": len(tests),
         "unexpected_cases": unexpected,
-        "oracle_passed": bool(tests) and passed == len(tests),
+        "oracle_passed": code == 0 and bool(tests) and passed == len(tests),
     }
 
 
@@ -2344,10 +2306,11 @@ def oracle_check(task: Task, workdir: Path, log: Path) -> tuple[bool, dict[str, 
 
 
 # Judged-hunk lines that name the producing workflow. The stamp and the
-# provenance block lines drop whole; the inline confirmed mark strips as a
+# provenance block lines drop whole, in the plain form and in the emphasized
+# form the SUT briefs carry; the inline confirmed mark strips as a
 # token, since a narrative brief carries a paragraph on one line and a
 # line-drop would hand the judge a fabricated deletion.
-_PROVENANCE_LINE = re.compile(r"<!-- harness|^\s*[+-]?\s*> Provenance:")
+_PROVENANCE_LINE = re.compile(r"<!-- harness|^\s*[+-]?\s*>\s*\**Provenance:")
 _CONFIRMED_MARK = re.compile(r"\s*\(confirmed \d{4}-\d{2}-\d{2}\)")
 
 
@@ -2618,13 +2581,28 @@ def _cli_version(cell: CellRun) -> str:
     return scrub(f"(probe failed: {probe.stderr.strip()[:PROBE_TAIL_CHARS]})")
 
 
+def eval_definitions_dirty(repo: Path = REPO) -> bool:
+    """Tell whether the eval definitions differ from the commit the manifest names."""
+    # The results tree is left out: a sweep's own run folders are untracked
+    # there, and would mark every cell after the first as dirty.
+    status = sh(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "status",
+            "--porcelain",
+            "--",
+            "evals",
+            ":(exclude)evals/results",
+        ]
+    )
+    return bool(status.stdout.strip())
+
+
 def _cell_manifest(cell: CellRun) -> dict[str, Any]:
     """Build the manifest of one cell before any step runs."""
-    eval_dirty = bool(
-        sh(
-            ["git", "-C", str(REPO), "status", "--porcelain", "--", "evals"]
-        ).stdout.strip()
-    )
+    eval_dirty = eval_definitions_dirty()
     version, task, cfg = cell.arm.version, cell.task, cell.sweep.cfg
     return {
         "schema": RESULT_SCHEMA,
@@ -2920,12 +2898,8 @@ def _measure(
     result["oracle"]["suite_green_base"] = suite_green_base
     # A recorded fact, never a discard: implementation evidence includes a
     # src change or a passing oracle.
-    implemented = (
-        bool((result.get("diff") or {}).get("src_files_changed"))
-        or (result.get("oracle") or {}).get("oracle_passed") is True
-    )
     result["pipeline"]["incomplete"] = pipeline_incomplete(
-        cell.out_dir, cell.task.kind, str(result["status"]), implemented=implemented
+        cell.out_dir, cell.task.kind, result
     )
 
 

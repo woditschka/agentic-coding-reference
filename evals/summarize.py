@@ -18,7 +18,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
@@ -54,6 +54,12 @@ INTRO = (
 # two re-runs the rule adds. A pair whose cells both reach this depth is
 # settled, however the reps landed.
 ESCALATION_CONFIRMED_REPS = 3
+
+# The share of the self-reported cost a transcript accounting may sit away
+# from it and still describe the same run. The recost verb matches a
+# transcript under it, and the views mark a rep whose two sources sit past it.
+RECOST_MAX_GAP = 0.10
+COST_GAP_MARK = "‡"
 
 # One table per task, versions newest first, each concern its own column.
 TREND_INTRO = (
@@ -102,6 +108,15 @@ _TREND_BULLETS = (
     " Models column names each row's models. A `!` marks a settled"
     " same-pin move past 30% with no explaining note (Settled moves without"
     " a note, below).",
+    "- `(base)` in the Δ cell marks a move between rows whose reps ran on"
+    " different SUT bases: it carries the SUT's drift beside the"
+    " version's (README § Epochs).",
+    "- `(bar)` in the Δ cell marks a move between rows whose reps read under"
+    " different bar versions: it carries the bar change beside the"
+    " version's.",
+    f"- `{COST_GAP_MARK}` after a rep marks two cost sources apart by more than"
+    f" {RECOST_MAX_GAP:.0%}: the tool's self-report and the transcript"
+    " accounting. The cell keeps the self-report; the run page states both.",
     "- Burn is the median spend per delivery minute over the clearing reps"
     " ($/min): cost of a clearing rep ≈ wall × burn, so a flat burn means"  # noqa: RUF001
     " the cost moved with the pipeline's length, not its price. A refusal"
@@ -152,8 +167,24 @@ BAR_VERSION = 2
 BAR_FINISHED_PIPELINE = 2
 # A folder without the stamp was recorded before the stamp existed.
 BAR_UNSTAMPED = 1
+# The date of the bar-2 change, the last day a run was recorded under bar 1.
+# A run started later holds a bar-1 reading only through a runner that
+# predates the stamp, so it reads under the current bar.
+BAR_1_LAST_DAY = "2026-11-28"
+_START_DAY = re.compile(r"^(\d{4}-\d{2}-\d{2})T")
 # The label of a bar-2 run that recorded no ledger, or no completion fact.
 NO_PIPELINE_RECORD = "no pipeline record"
+# The label of a complete run whose ledger holds records and no build pass,
+# with no implementation evidence beside it.
+NO_BUILD_RECORD = "no build record"
+NEVER_REVIEWED = "built but never reviewed"
+UNCONVERGED = "review cycle unconverged: "
+# The three order conditions of a ledger that holds a review plan.
+UNREPORTED_REVIEW = "planned review unreported: "
+LATE_IMPLEMENTATION = "implementation after the last review"
+ROUTER_OWES_DISPATCH = "router still names a dispatch"
+ROUTE_DISPATCH = "dispatch"
+IMPLEMENTER_ROLE = "feature-implementer"
 BAR_1_MARK = "†"
 # The completion label is derived from the agent-authored ledger, so its
 # rendered length is bounded like the other ledger-derived texts.
@@ -643,6 +674,26 @@ class Run:
     # The runner's completion-rule label (`result.pipeline.incomplete`); None
     # when the rule names nothing.
     incomplete: str | None = None
+    # The current completion rule over the folder's committed ledger, kept
+    # for a bar-1 run only. It feeds the Bar versions section and no bar.
+    ledger_incomplete: str | None = None
+
+    @property
+    def let_through(self) -> str | None:
+        """Name the unfinished pipeline of a bar-1 run: its recorded label, else the rule over its ledger."""
+        return (
+            self.incomplete if self.incomplete is not None else self.ledger_incomplete
+        )
+
+    @property
+    def cost_gap(self) -> float | None:
+        """Return the accounting's distance from the self-reported cost when it is past the bound, or None."""
+        # The cell keeps the self-report; the mark only says the two sources
+        # price the rep differently.
+        if self.cost is None or self.accounted_cost is None or self.cost <= 0:
+            return None
+        gap = abs(self.accounted_cost - self.cost) / self.cost
+        return gap if gap > RECOST_MAX_GAP else None
 
     @property
     def agent_spend(self) -> float:
@@ -716,18 +767,36 @@ class Run:
         return sum(1 for _name, hit in steps if hit), len(steps)
 
 
-def bar_version(result: dict[str, object]) -> int:
-    """Return the bar version a result records: 1 without a stamp, the current one for a malformed stamp."""
+def _after_bar_1(started: str | None) -> bool:
+    """Tell whether a manifest start time falls after the last bar-1 day."""
+    # None is a caller with no manifest to consult, which reads the stamp
+    # alone. A start time that names no day cannot show a bar-1 recording.
+    if started is None:
+        return False
+    day = _START_DAY.match(started)
+    return day is None or day.group(1) > BAR_1_LAST_DAY
+
+
+def bar_version(result: dict[str, object], started: str | None = None) -> int:
+    """Return the bar version a result reads under, from its stamp and its manifest start time."""
     # No recorded folder carries a malformed stamp, so one can only come from
     # a run written since the stamp exists, where the stricter bar is the
-    # safe reading.
-    if "bar" not in result:
+    # safe reading. A run started after the last bar-1 day reads under bar 1
+    # on no stamp it could carry.
+    stamped = "bar" in result
+    value = _int_or_none(result["bar"]) if stamped else None
+    if _after_bar_1(started):
+        if value is not None and value >= BAR_FINISHED_PIPELINE:
+            return value
+        return BAR_VERSION
+    if not stamped:
         return BAR_UNSTAMPED
-    value = _int_or_none(result["bar"])
     return value if value is not None and value >= 1 else BAR_VERSION
 
 
-def completion_label(result: dict[str, object], kind: str) -> str | None:
+def completion_label(
+    result: dict[str, object], kind: str, started: str | None = None
+) -> str | None:
     """Return the completion-rule label a result records, or None when it names nothing."""
     # Fail-closed: any recorded value but null names an unfinished pipeline,
     # and a value that is no usable text renders as `?`. A complete bar-2 run
@@ -738,7 +807,7 @@ def completion_label(result: dict[str, object], kind: str) -> str | None:
     pipeline = result.get("pipeline")
     if not isinstance(pipeline, dict) or "incomplete" not in pipeline:
         withheld = (
-            bar_version(result) >= BAR_FINISHED_PIPELINE
+            bar_version(result, started) >= BAR_FINISHED_PIPELINE
             and result.get("status") == "complete"
         )
         return NO_PIPELINE_RECORD if withheld else None
@@ -747,6 +816,132 @@ def completion_label(result: dict[str, object], kind: str) -> str | None:
         return None
     text = scrub(value)[:MAX_LABEL_CHARS] if isinstance(value, str) else ""
     return text or "?"
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewState:
+    """What a ledger shows of a slice: its records, its build, its verdicts, and their order."""
+
+    records: int
+    built: bool
+    finals: dict[tuple[str, str], str]
+    # Whether the ledger holds a review plan. Without one the order
+    # conditions say nothing.
+    planned: bool = False
+    # The (req_id, reviewer) pairs of the latest roster planned after the
+    # latest build pass; empty when no plan follows that build.
+    roster: tuple[tuple[str, str], ...] = ()
+    # Whether a build or an implementer dispatch follows the last review.
+    late_implementation: bool = False
+
+
+def _implementer_start(record: Mapping[str, object]) -> bool:
+    """Tell whether a record opens an implementer dispatch, the routine variant included."""
+    author = record.get("author")
+    return (
+        record.get("type") == "dispatch-start"
+        and isinstance(author, str)
+        and author.startswith(IMPLEMENTER_ROLE)
+    )
+
+
+def review_state(records: Iterable[Mapping[str, object]]) -> ReviewState:
+    """Read a ledger's records into the facts the completion rule judges."""
+    count = 0
+    built = planned = late = False
+    finals: dict[tuple[str, str], str] = {}
+    roster: tuple[tuple[str, str], ...] = ()
+    for record in records:
+        count += 1
+        kind = record.get("type")
+        if kind == "build-pass":
+            # A new build voids the roster planned for the one before it.
+            built = late = True
+            roster = ()
+        elif kind == "build-failure" or _implementer_start(record):
+            late = True
+        elif kind == "review-plan":
+            planned = True
+            named = record.get("roster")
+            # A plan that defers its roster to the planner names nobody.
+            if isinstance(named, list):
+                req = str(record.get("req_id"))
+                roster = tuple((req, a) for a in named if isinstance(a, str))
+        elif kind == "review-feedback":
+            key = (str(record.get("req_id")), str(record.get("author")))
+            finals[key] = str(record.get("verdict"))
+            late = False
+    return ReviewState(count, built, finals, planned, roster, late)
+
+
+def _review_label(state: ReviewState, *, implemented: bool) -> str | None:
+    """Name the missing record, build, review or approval of a ledger, or None."""
+    if not state.records:
+        return NO_PIPELINE_RECORD
+    if not (state.built or implemented):
+        return NO_BUILD_RECORD
+    if not state.finals:
+        return NEVER_REVIEWED
+    unconverged = sorted(
+        {
+            author
+            for (_req, author), verdict in state.finals.items()
+            if verdict != "approved"
+        }
+    )
+    return UNCONVERGED + ", ".join(unconverged) if unconverged else None
+
+
+def _order_label(state: ReviewState, route_decision: str | None) -> str | None:
+    """Name the order condition a ledger with a review plan fails, or None."""
+    # The conditions read the review plan, and only withhold. A ledger
+    # recorded before review plans keeps the reading of the labels above.
+    if not state.planned:
+        return None
+    unreported = sorted(
+        {author for req, author in state.roster if (req, author) not in state.finals}
+    )
+    if unreported:
+        return UNREPORTED_REVIEW + ", ".join(unreported)
+    if state.late_implementation:
+        return LATE_IMPLEMENTATION
+    return ROUTER_OWES_DISPATCH if route_decision == ROUTE_DISPATCH else None
+
+
+def unfinished_label(
+    state: ReviewState, *, implemented: bool, route_decision: str | None = None
+) -> str | None:
+    """Name what a collected ledger leaves unshown of a finished slice, or None."""
+    return _review_label(state, implemented=implemented) or _order_label(
+        state, route_decision
+    )
+
+
+def implementation_evidence(result: Mapping[str, object]) -> bool:
+    """Tell whether a result records a src change or a passing oracle."""
+    diff = result.get("diff")
+    oracle = result.get("oracle")
+    changed = diff.get("src_files_changed") if isinstance(diff, dict) else None
+    passed = oracle.get("oracle_passed") if isinstance(oracle, dict) else None
+    return bool(changed) or passed is True
+
+
+def ledger_completion_label(
+    folder: Path, result: dict[str, object], kind: str
+) -> str | None:
+    """Return the current completion rule's label over a folder's committed ledger."""
+    # The derived Bar versions section reads this for a bar-1 run. It changes
+    # no folder's bar reading.
+    if kind == KIND_REFUSAL or result.get("status") != "complete":
+        return None
+    if not (folder / "handoff.jsonl").is_file():
+        return NO_PIPELINE_RECORD
+    label = unfinished_label(
+        review_state(ledger_records(folder)),
+        implemented=implementation_evidence(result),
+        route_decision=_str_or_none(_table(result, "pipeline").get("route_decision")),
+    )
+    return scrub(label)[:MAX_LABEL_CHARS] if label else None
 
 
 def _str_or_none(value: object) -> str | None:
@@ -845,14 +1040,123 @@ def _warn(message: str, folder: Path) -> None:
     print(f"{message}: {rel}", file=sys.stderr)
 
 
+DEV_LABEL_PREFIX = "dev-"
+TAG_KIND = "tag"
+NO_RESULT = "no result.json"
+_RUN_DAY = r"\d{4}-\d{2}-\d{2}"
+# The recorded figures no run can hold below zero: both cost sources, the
+# judge's cost, and the wall.
+_SPEND_FIELDS: tuple[tuple[str, ...], ...] = (
+    ("agent", "total_cost_usd"),
+    ("agent", "accounted", "cost"),
+    ("quality_judge", "cost_usd"),
+    ("wall_seconds",),
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Unloaded:
+    """One run folder the views leave out, and why."""
+
+    folder: str  # run-folder path relative to results/
+    reason: str
+    # A dev folder is local and untracked: it is named and never fails the check.
+    dev: bool
+
+    @property
+    def message(self) -> str:
+        """Render the stderr line naming the folder."""
+        # A crashed cell leaves a manifest and no result, and reads as a note.
+        if self.reason == NO_RESULT:
+            return f"note: run folder without result.json, skipped: {self.folder}"
+        return f"warning: run folder not loaded ({self.reason}): {self.folder}"
+
+
+def _field(record: dict[str, object], path: tuple[str, ...]) -> object:
+    """Return the value under a key path, or None when a step is absent."""
+    value: object = record
+    for key in path:
+        if not isinstance(value, dict):
+            return None
+        value = value.get(key)
+    return value
+
+
+def _placement_refusal(folder: Path, manifest: dict[str, object]) -> str | None:
+    """Name why a folder's place disagrees with its manifest, or None."""
+    version = _table(manifest, "version")
+    label = version.get("label")
+    directory = folder.parent.name
+    if label != directory:
+        return f"manifest label {scrub(str(label))!r} under directory {directory!r}"
+    task = _table(manifest, "task").get("id")
+    rep = _int_or_none(manifest.get("rep"))
+    name = rf"{_RUN_DAY}-{re.escape(str(task))}-r{rep}"
+    if not isinstance(task, str) or rep is None or not re.fullmatch(name, folder.name):
+        return "folder name is not <date>-<task>-r<rep> of its manifest"
+    if directory.startswith(DEV_LABEL_PREFIX):
+        return None
+    # A dev folder copied beside the tagged rows keeps its manifest's kind
+    # and the version it installed, whatever its label was edited to.
+    if version.get("kind") != TAG_KIND:
+        return f"version kind {scrub(str(version.get('kind')))!r} in a tag directory"
+    if directory.lstrip("v") != version.get("expected_version"):
+        return (
+            f"label {directory!r} disagrees with the manifest's expected version"
+            f" {scrub(str(version.get('expected_version')))!r}"
+        )
+    return None
+
+
+def _folder_refusal(
+    folder: Path, result: dict[str, object] | None, manifest: dict[str, object] | None
+) -> str | None:
+    """Name why a run folder does not load, or None when it does."""
+    if folder.is_symlink() or folder.parent.is_symlink():
+        return "symlinked run folder"
+    if not (folder / "result.json").is_file():
+        return NO_RESULT
+    if result is None:
+        return "unreadable result.json"
+    if manifest is None:
+        return "missing or unreadable manifest.json"
+    return _placement_refusal(folder, manifest) or _figure_refusal(result)
+
+
+def _figure_refusal(result: dict[str, object]) -> str | None:
+    """Name the first recorded spend or wall below zero, or None."""
+    for path in _SPEND_FIELDS:
+        figure = finite(_field(result, path))
+        if figure is not None and figure < 0:
+            return f"negative {'.'.join(path)}"
+    return None
+
+
+def _warn_bar_reading(folder: Path, result: dict[str, object], started: str) -> None:
+    """Warn when a folder reads under another bar than its record names."""
+    read = bar_version(result, started)
+    late = f"on a run started after {BAR_1_LAST_DAY}"
+    if "bar" not in result:
+        cause = f"no bar stamp {late}" if read != BAR_UNSTAMPED else None
+    elif _int_or_none(result["bar"]) == read:
+        cause = None
+    elif bar_version(result) != read:
+        cause = f"bar stamp {result['bar']!r} {late}"
+    else:
+        cause = f"malformed bar stamp {result['bar']!r}"
+    if cause:
+        _warn(f"warning: {cause}, run reads under bar {read}", folder)
+
+
 def _run_from_folder(
     folder: Path, probes_by_task: dict[str, tuple[DefectProbe, ...]]
-) -> Run | None:
-    """Load one run folder's records into a Run, or None when they are unreadable."""
+) -> Run | str:
+    """Load one run folder's records into a Run, or name why it does not load."""
     result = _read_json(folder / "result.json")
     manifest = _read_json(folder / "manifest.json")
-    if result is None or manifest is None:
-        return None
+    refusal = _folder_refusal(folder, result, manifest)
+    if refusal or result is None or manifest is None:
+        return refusal or "unreadable records"
     stamp = result.get("schema")
     if stamp != RESULT_SCHEMA:
         _warn(
@@ -860,12 +1164,8 @@ def _run_from_folder(
             " fields this reader does not know may go unrendered",
             folder,
         )
-    if "bar" in result and _int_or_none(result["bar"]) != bar_version(result):
-        _warn(
-            f"warning: malformed bar stamp {result['bar']!r}, run reads under"
-            f" bar {BAR_VERSION}",
-            folder,
-        )
+    started = _str_or_none(manifest.get("started")) or ""
+    _warn_bar_reading(folder, result, started)
     oracle = _table(result, "oracle")
     agent = _table(result, "agent")
     judge = _table(result, "quality_judge")
@@ -895,6 +1195,7 @@ def _run_from_folder(
         oracle_ok=oracle.get("oracle_passed"),
         route=route,
     )
+    bar = bar_version(result, started)
     return Run(
         folder=folder.relative_to(RUNS_DIR.parent).as_posix(),
         rep=_int_or_none(manifest.get("rep")) or 0,
@@ -906,7 +1207,7 @@ def _run_from_folder(
         task=task_id,
         task_kind=outcome.kind,
         task_title=str(task.get("title", "")),
-        started=str(manifest.get("started", "")),
+        started=started,
         status=outcome.status,
         oracle_ok=_bool_or_none(oracle.get("oracle_passed")),
         oracle_tests=oracle_tests,
@@ -935,26 +1236,52 @@ def _run_from_folder(
         scope=_scope(folder),
         stalled=run_stalled(outcome, folder),
         gate_verbs=gate_verbs_run(ledger_records(folder)),
-        bar=bar_version(result),
-        incomplete=completion_label(result, outcome.kind),
+        bar=bar,
+        incomplete=completion_label(result, outcome.kind, started),
+        ledger_incomplete=ledger_completion_label(folder, result, outcome.kind)
+        if bar < BAR_FINISHED_PIPELINE
+        else None,
     )
 
 
-def load_runs() -> list[Run]:
-    """Load every measured run folder on record."""
+def scan_runs() -> tuple[list[Run], list[Unloaded]]:
+    """Load every run folder on record, and name each folder that does not load."""
+    # A folder that renders nowhere is named: a silent skip would contradict
+    # the every-run-persists rule. A second folder for one (version, pin,
+    # task, rep) is a copy, and would count the rep twice.
     if not RUNS_DIR.is_dir():
-        return []
+        return [], []
     probes_by_task = load_defect_probes()
-    # A folder without result.json renders nowhere; a silent skip would
-    # contradict the every-run-persists rule.
-    for manifest_path in sorted(RUNS_DIR.glob("*/*/manifest.json")):
-        if not (manifest_path.parent / "result.json").is_file():
-            _warn("note: run folder without result.json, skipped", manifest_path.parent)
-    runs = [
-        _run_from_folder(result_path.parent, probes_by_task)
-        for result_path in sorted(RUNS_DIR.glob("*/*/result.json"))
-    ]
-    return [run for run in runs if run is not None]
+    runs: list[Run] = []
+    unloaded: list[Unloaded] = []
+    first: dict[tuple[str, str, str, int], str] = {}
+    for folder in sorted(RUNS_DIR.glob("*/*")):
+        if not (folder.is_dir() or folder.is_symlink()):
+            continue
+        loaded = _run_from_folder(folder, probes_by_task)
+        if isinstance(loaded, Run):
+            key = (loaded.version, loaded.model_requested, loaded.task, loaded.rep)
+            if key not in first:
+                first[key] = folder.name
+                runs.append(loaded)
+                continue
+            loaded = f"duplicate of {first[key]}: same version, pin, task and rep"
+        unloaded.append(
+            Unloaded(
+                folder.relative_to(RUNS_DIR.parent).as_posix(),
+                loaded,
+                dev=folder.parent.name.startswith(DEV_LABEL_PREFIX),
+            )
+        )
+    return runs, unloaded
+
+
+def load_runs() -> list[Run]:
+    """Load every measured run folder on record, naming each unloaded folder on stderr."""
+    runs, unloaded = scan_runs()
+    for folder in unloaded:
+        print(folder.message, file=sys.stderr)
+    return runs
 
 
 @dataclass(frozen=True, slots=True)
@@ -1167,6 +1494,18 @@ def burn_cell(cell_runs: list[Run]) -> str:
     return f"${statistics.median(rates):.2f}" if rates else "—"
 
 
+def _condition_marks(cell_runs: list[Run], prev_runs: list[Run]) -> str:
+    """Name the conditions two cells differ on beside the version: the SUT base, the bar."""
+    marks = ""
+    if {r.epoch for r in cell_runs} != {r.epoch for r in prev_runs}:
+        marks += " (base)"
+    # The refusal bar is the same under every bar version.
+    implementing = [r for r in (*cell_runs, *prev_runs) if r.task_kind != KIND_REFUSAL]
+    if implementing and {r.bar for r in cell_runs} != {r.bar for r in prev_runs}:
+        marks += " (bar)"
+    return marks
+
+
 def delta_cell(
     cell_runs: list[Run],
     prev_runs: list[Run] | None,
@@ -1181,9 +1520,10 @@ def delta_cell(
     if cur is None or prev is None or prev == 0:
         return "—"
     move = f"{(cur - prev) / prev * 100:+.0f}%"
+    marks = _condition_marks(cell_runs, prev_runs)
     if pin_change:
-        return f"{move} (model)"
-    return f"{move} !" if flagged else move
+        return f"{move} (model){marks}"
+    return (f"{move} !" if flagged else move) + marks
 
 
 def waste_cell(cell_runs: list[Run]) -> str:
@@ -2365,6 +2705,7 @@ def _reps_cell(reps: list[Run], *, row_mark: bool) -> str:
     links = ", ".join(
         rep_link(r)
         + (BAR_1_MARK if mixed and _bar_1(r) else "")
+        + (COST_GAP_MARK if row_mark and r.cost_gap is not None else "")
         + (_rep_mark(r) if row_mark else "")
         for r in reps
     )
@@ -2388,18 +2729,21 @@ def bar_versions_section(runs: list[Run]) -> list[str]:
     if not earlier:
         return []
     named = [
-        r for r in earlier if r.task_kind != KIND_REFUSAL and r.incomplete is not None
+        r for r in earlier if r.task_kind != KIND_REFUSAL and r.let_through is not None
     ]
     lines = [
         "### Bar versions",
         "",
         "Each run records the bar version it ran under, and a folder without"
-        " the stamp reads under bar 1. Bar 2 clears an implementing run only"
+        f" the stamp, started no later than {BAR_1_LAST_DAY}, reads under bar 1."
+        " Bar 2 clears an implementing run only"
         " when its pipeline finished (README § Bar versions)."
         f" On record: {len(earlier)} run{'s' if len(earlier) != 1 else ''}"
         f" under bar 1, {len(runs) - len(earlier)} under bar 2."
         f" Of the bar-1 runs, {len(named)} name an unfinished pipeline and"
-        f" {sum(1 for r in named if r.cleared)} of those count as cleared.",
+        f" {sum(1 for r in named if r.cleared)} of those count as cleared."
+        " The label is the run's recorded one. Where the record carries no"
+        " label, the current completion rule reads the committed ledger.",
         "",
     ]
     if not named:
@@ -2414,7 +2758,7 @@ def bar_versions_section(runs: list[Run]) -> list[str]:
             key=lambda r: (r.task, r.rep, r.started),
         )
         reps = " · ".join(
-            f"{scrub(r.task)} {rep_link(r)}: {r.incomplete}" for r in listed
+            f"{scrub(r.task)} {rep_link(r)}: {r.let_through}" for r in listed
         )
         lines.append(
             f"| {scrub(version)}"
@@ -3139,8 +3483,9 @@ def _finished_row(folder: RunFolder, facts: _PageFacts) -> list[str]:
     # the bar.
     if facts.kind == KIND_REFUSAL:
         return []
-    label = completion_label(folder.result, facts.kind)
-    if bar_version(folder.result) >= BAR_FINISHED_PIPELINE:
+    started = _str_or_none(folder.manifest.get("started")) or ""
+    label = completion_label(folder.result, facts.kind, started)
+    if bar_version(folder.result, started) >= BAR_FINISHED_PIPELINE:
         verdict = _GREEN if label is None else f"{_RED} {label}"
         return [f"| pipeline finished (bar 2) | {verdict} |"]
     if label is None:
@@ -3314,6 +3659,23 @@ def _delivery(
     return delivery_spend, delivery_wall
 
 
+def _cost_gap_lines(facts: _PageFacts) -> list[str]:
+    """State both cost sources when they sit apart by more than the recost bound, else nothing."""
+    reported = finite(facts.agent.get("total_cost_usd"))
+    accounted = finite(facts.accounted.get("cost"))
+    if reported is None or accounted is None or reported <= 0:
+        return []
+    gap = abs(accounted - reported) / reported
+    if gap <= RECOST_MAX_GAP:
+        return []
+    return [
+        "",
+        f"{COST_GAP_MARK} The cost sources disagree by {gap:.0%}: the tool's"
+        f" self-report is ${reported:.2f}, and the transcript accounting is"
+        f" ${accounted:.2f}. The figures use the self-report.",
+    ]
+
+
 def _figure_lines(folder: RunFolder, facts: _PageFacts) -> list[str]:
     """Render the delivery figures and, when graded, the grader's own share."""
     grading = grading_figures(folder.costs) if folder.grade else None
@@ -3345,6 +3707,7 @@ def _figure_lines(folder: RunFolder, facts: _PageFacts) -> list[str]:
         )
         + " |",
     ]
+    lines += _cost_gap_lines(facts)
     if grading:
         lines += [
             "",
@@ -3665,7 +4028,9 @@ def _write_views(views: dict[Path, str]) -> None:
 def main(argv: list[str] | None = None) -> int:
     """Regenerate the derived views, or with --check report any drift from them."""
     flags = (argv if argv is not None else sys.argv)[1:]
-    runs = load_runs()
+    runs, unloaded = scan_runs()
+    for folder in unloaded:
+        print(folder.message, file=sys.stderr)
     try:
         views: dict[Path, str] = {
             **trend_views(runs, load_notes()),
@@ -3675,6 +4040,14 @@ def main(argv: list[str] | None = None) -> int:
         print(error, file=sys.stderr)
         return 1
     if "--check" in flags:
+        refused = [folder.folder for folder in unloaded if not folder.dev]
+        if refused:
+            print(
+                f"run folder(s) the views leave out: {', '.join(refused)}"
+                " — repair or remove each before the views can match",
+                file=sys.stderr,
+            )
+            return 1
         drifted = _drifted_views(views)
         if drifted:
             print(

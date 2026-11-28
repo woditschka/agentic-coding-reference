@@ -90,6 +90,11 @@ REFUSAL_TASK_ID = "visit-cancel"
 SOME_REQ_ID = "REQ-A-001"
 SOME_RECORD_COUNT = 19
 A_TERMINAL_ESCAPE = "\x1b[2J"
+A_COMPLETE_RESULT: dict[str, Any] = {"status": "complete"}
+AN_IMPLEMENTED_RESULT: dict[str, Any] = {
+    "status": "complete",
+    "diff": {"src_files_changed": 1},
+}
 DEEPLY_NESTED_JSON = "[" * 200_000
 
 
@@ -149,6 +154,22 @@ class SanitizePatch(unittest.TestCase):
         self.assertNotIn("provenance", clean)
         self.assertNotIn("Provenance:", clean)
         self.assertNotIn("confirmed 2026-08-01", clean)
+
+    def test_the_emphasized_provenance_line_the_sut_briefs_carry_is_stripped(
+        self,
+    ) -> None:
+        patch = (
+            "diff --git a/docs/prd.md b/docs/prd.md\n"
+            " > **Provenance: derived from code, unconfirmed.** This brief\n"
+            "-> **Provenance: derived from code, partly confirmed.**\n"
+            "+> **Provenance: derived from observed behavior, largely confirmed.**\n"
+            "+Visits are editable.\n"
+        )
+
+        clean, _dropped = sanitize_patch(patch)
+
+        self.assertNotIn("Provenance", clean)
+        self.assertIn("+Visits are editable.", clean)
 
     def test_the_inline_confirmed_mark_strips_as_a_token_not_a_line(self) -> None:
         # A narrative brief carries a full paragraph on one line; dropping
@@ -407,6 +428,93 @@ class OracleReport(unittest.TestCase):
         workdir = self.workdir_with_report("<testsuite><testcase")
         results, _unexpected = oracle_test_results(workdir, self.ORACLE)
         self.assertEqual(set(results.values()), {"missing"})
+
+
+GREEN_ORACLE_REPORT = (
+    "<testsuite>"
+    '<testcase name="wiringWorks()"/>'
+    '<testcase name="editUpdatesInPlace()"/>'
+    "</testsuite>"
+)
+GRADLE_FAILED = 1
+
+
+class RunOracle(unittest.TestCase):
+    """The oracle verdict reads only the report its own build wrote, and only after a green build."""
+
+    def setUp(self) -> None:
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        root = Path(holder.name)
+        self.workdir = root / "work"
+        self.workdir.mkdir()
+        source = root / "Oracle.java"
+        source.write_text("class Oracle {}", encoding="utf-8")
+        oracle = OracleSpec(
+            source=source,
+            dest="src/test/java/org/example/Oracle.java",
+            test_class="org.example.Oracle",
+            base_green=("wiringWorks",),
+            base_red=("editUpdatesInPlace",),
+        )
+        self.task = run_eval.Task(
+            id=FEATURE_TASK_ID,
+            kind="feature",
+            title="Edit a visit",
+            prompt=SOME_PROMPT,
+            oracles=(oracle,),
+            req_prefix="VIS",
+        )
+        self.build = run_eval.GradleBuild(
+            workdir=self.workdir, log=root / "run.log", gradle_home=root / "gradle"
+        )
+        self.report = (
+            self.workdir / "build/test-results/test/TEST-org.example.Oracle.xml"
+        )
+
+    def write_report(self) -> None:
+        self.report.parent.mkdir(parents=True, exist_ok=True)
+        self.report.write_text(GREEN_ORACLE_REPORT, encoding="utf-8")
+
+    def oracle_with_build(
+        self, exit_code: int, *, writes_report: bool
+    ) -> dict[str, Any]:
+        def build(*_args: object) -> int:
+            if writes_report:
+                self.write_report()
+            return exit_code
+
+        with mock.patch.object(run_eval, "run_gradle", side_effect=build):
+            return run_eval.run_oracle(self.task, self.build)
+
+    def test_a_green_build_with_every_test_passed_passes(self) -> None:
+        outcome = self.oracle_with_build(0, writes_report=True)
+
+        self.assertIs(outcome["oracle_passed"], True)
+        self.assertEqual(outcome["passed"], 2)
+
+    def test_a_stale_green_report_does_not_pass_a_failed_build(self) -> None:
+        self.write_report()
+
+        outcome = self.oracle_with_build(GRADLE_FAILED, writes_report=False)
+
+        self.assertIs(outcome["oracle_passed"], False)
+        self.assertEqual(outcome["gradle_exit"], GRADLE_FAILED)
+        self.assertEqual(set(outcome["tests"].values()), {"missing"})
+
+    def test_a_report_left_by_an_earlier_build_is_cleared_before_the_run(self) -> None:
+        self.write_report()
+
+        outcome = self.oracle_with_build(0, writes_report=False)
+
+        self.assertIs(outcome["oracle_passed"], False)
+        self.assertFalse(self.report.exists())
+
+    def test_a_failed_build_does_not_pass_on_its_own_green_report(self) -> None:
+        outcome = self.oracle_with_build(GRADLE_FAILED, writes_report=True)
+
+        self.assertIs(outcome["oracle_passed"], False)
+        self.assertEqual(outcome["passed"], 2)
 
 
 class DevSourceFilter(unittest.TestCase):
@@ -2452,7 +2560,7 @@ class PipelineIncomplete(unittest.TestCase):
                 Path(tmp), [{"type": "dispatch-start"}, {"type": "build-pass"}]
             )
             self.assertEqual(
-                pipeline_incomplete(out, "feature", "complete"),
+                pipeline_incomplete(out, "feature", A_COMPLETE_RESULT),
                 "built but never reviewed",
             )
 
@@ -2466,7 +2574,7 @@ class PipelineIncomplete(unittest.TestCase):
                     self._review("test-reviewer", "changes_requested"),
                 ],
             )
-            reason = pipeline_incomplete(out, "feature", "complete")
+            reason = pipeline_incomplete(out, "feature", A_COMPLETE_RESULT)
             self.assertEqual(reason, "review cycle unconverged: test-reviewer")
 
     def test_a_fix_round_that_converges_never_trips(self) -> None:
@@ -2480,7 +2588,7 @@ class PipelineIncomplete(unittest.TestCase):
                     self._review("test-reviewer", "approved"),
                 ],
             )
-            self.assertIsNone(pipeline_incomplete(out, "feature", "complete"))
+            self.assertIsNone(pipeline_incomplete(out, "feature", A_COMPLETE_RESULT))
 
     def test_a_ledger_that_never_reached_a_build_names_the_missing_build(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -2492,33 +2600,36 @@ class PipelineIncomplete(unittest.TestCase):
                 ],
             )
             self.assertEqual(
-                pipeline_incomplete(out, "feature", "complete"), "no build record"
+                pipeline_incomplete(out, "feature", A_COMPLETE_RESULT),
+                "no build record",
             )
 
     def test_a_run_folder_without_a_ledger_names_the_missing_record(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            reason = pipeline_incomplete(
-                Path(tmp), "feature", "complete", implemented=True
-            )
+            reason = pipeline_incomplete(Path(tmp), "feature", AN_IMPLEMENTED_RESULT)
 
         self.assertEqual(reason, "no pipeline record")
 
     def test_an_empty_ledger_names_the_missing_record(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = self._out_dir(Path(tmp), [])
-            reason = pipeline_incomplete(out, "feature", "complete", implemented=True)
+            reason = pipeline_incomplete(out, "feature", AN_IMPLEMENTED_RESULT)
 
         self.assertEqual(reason, "no pipeline record")
 
     def test_a_refusal_run_without_a_ledger_names_nothing(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertIsNone(pipeline_incomplete(Path(tmp), "refusal", "complete"))
+            self.assertIsNone(
+                pipeline_incomplete(Path(tmp), "refusal", A_COMPLETE_RESULT)
+            )
 
     def test_a_run_re_statused_by_the_engagement_gate_carries_no_second_label(
         self,
     ) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertIsNone(pipeline_incomplete(Path(tmp), "feature", "no-pipeline"))
+            self.assertIsNone(
+                pipeline_incomplete(Path(tmp), "feature", {"status": "no-pipeline"})
+            )
 
     def test_implementation_evidence_counts_as_built(self) -> None:
         # A rep can change src and pass its oracle without appending
@@ -2526,7 +2637,7 @@ class PipelineIncomplete(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = self._out_dir(Path(tmp), [{"type": "dispatch-start"}])
             self.assertEqual(
-                pipeline_incomplete(out, "feature", "complete", implemented=True),
+                pipeline_incomplete(out, "feature", AN_IMPLEMENTED_RESULT),
                 "built but never reviewed",
             )
 
@@ -2536,18 +2647,229 @@ class PipelineIncomplete(unittest.TestCase):
             ledger = out / "handoff.jsonl"
             ledger.write_text(ledger.read_text() + "123\n", encoding="utf-8")
             with self.assertRaisesRegex(TypeError, "handoff.jsonl: line 2") as raised:
-                pipeline_incomplete(out, "feature", "complete")
+                pipeline_incomplete(out, "feature", A_COMPLETE_RESULT)
         self.assertIn("not an object", str(raised.exception))
 
     def test_a_refusal_task_reviews_nothing(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = self._out_dir(Path(tmp), [{"type": "build-pass"}])
-            self.assertIsNone(pipeline_incomplete(out, "refusal", "complete"))
+            self.assertIsNone(pipeline_incomplete(out, "refusal", A_COMPLETE_RESULT))
 
     def test_a_non_complete_run_keeps_its_own_status(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = self._out_dir(Path(tmp), [{"type": "build-pass"}])
-            self.assertIsNone(pipeline_incomplete(out, "feature", "timeout"))
+            self.assertIsNone(
+                pipeline_incomplete(out, "feature", {"status": "timeout"})
+            )
+
+
+RECORDED_LEDGER = EVALS / "results/runs/v0.5.1/2026-11-28-visit-edit-r1/handoff.jsonl"
+FOUR_REVIEWERS = (
+    "code-quality-reviewer",
+    "test-reviewer",
+    "security-reviewer",
+    "doc-reviewer",
+)
+
+
+class FinishedPipelineOrder(unittest.TestCase):
+    """The completion rule reads the review roster, the record order, and the router's last decision."""
+
+    def _recorded(self) -> list[dict[str, Any]]:
+        lines = RECORDED_LEDGER.read_text(encoding="utf-8").splitlines()
+        return [json.loads(line) for line in lines]
+
+    def _label(
+        self, records: list[dict[str, Any]], route: str | None = "blocked"
+    ) -> str | None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            lines = [json.dumps(r) for r in records]
+            (out / "handoff.jsonl").write_text("\n".join(lines) + "\n", "utf-8")
+            result = {**AN_IMPLEMENTED_RESULT, "pipeline": {"route_decision": route}}
+            return pipeline_incomplete(out, "feature", result)
+
+    @staticmethod
+    def _plan(roster: tuple[str, ...] = FOUR_REVIEWERS) -> dict[str, Any]:
+        return {"type": "review-plan", "req_id": SOME_REQ_ID, "roster": list(roster)}
+
+    @staticmethod
+    def _approval(author: str) -> dict[str, Any]:
+        return {
+            "type": "review-feedback",
+            "req_id": SOME_REQ_ID,
+            "author": author,
+            "verdict": "approved",
+        }
+
+    def _converged(self) -> list[dict[str, Any]]:
+        return [
+            {"type": "build-pass", "req_id": SOME_REQ_ID},
+            self._plan(),
+            *(self._approval(author) for author in FOUR_REVIEWERS),
+        ]
+
+    def test_the_recorded_ledger_reads_finished(self) -> None:
+        self.assertIsNone(self._label(self._recorded()))
+
+    def test_one_approval_of_a_four_reviewer_roster_withholds(self) -> None:
+        records = self._recorded()
+        first_approval = next(
+            n
+            for n, record in enumerate(records)
+            if record.get("type") == "review-feedback"
+            and record.get("verdict") == "approved"
+        )
+
+        label = self._label(records[: first_approval + 1])
+
+        self.assertEqual(
+            label,
+            "planned review unreported: code-quality-reviewer,"
+            " security-reviewer, test-reviewer",
+        )
+
+    def test_a_build_after_the_last_approval_withholds(self) -> None:
+        records = [
+            *self._recorded(),
+            {
+                "type": "dispatch-start",
+                "req_id": "REQ-VIS-003",
+                "author": "feature-implementer",
+            },
+            {
+                "type": "build-pass",
+                "req_id": "REQ-VIS-003",
+                "author": "feature-implementer",
+            },
+        ]
+
+        self.assertEqual(self._label(records), "implementation after the last review")
+
+    def test_an_implementer_dispatch_after_the_last_review_withholds(self) -> None:
+        for late in (
+            {"type": "dispatch-start", "author": "feature-implementer-routine"},
+            {"type": "build-failure", "author": "feature-implementer"},
+        ):
+            with self.subTest(late=late["type"]):
+                label = self._label([*self._converged(), late])
+
+                self.assertEqual(label, "implementation after the last review")
+
+    def test_a_reviewer_dispatch_after_the_last_review_reads_finished(self) -> None:
+        late = {"type": "dispatch-start", "author": "change-grader"}
+
+        self.assertIsNone(self._label([*self._converged(), late]))
+
+    def test_a_router_that_still_names_a_dispatch_withholds(self) -> None:
+        label = self._label(self._converged(), route="dispatch")
+
+        self.assertEqual(label, "router still names a dispatch")
+
+    def test_an_unrecorded_route_decision_reads_finished(self) -> None:
+        self.assertIsNone(self._label(self._converged(), route=None))
+
+    def test_an_approval_standing_from_an_earlier_round_counts(self) -> None:
+        records = [
+            *self._converged(),
+            {"type": "build-pass", "req_id": SOME_REQ_ID},
+            self._plan(),
+            self._approval("test-reviewer"),
+        ]
+
+        self.assertIsNone(self._label(records))
+
+    def test_a_plan_older_than_the_latest_build_names_no_roster(self) -> None:
+        records = [
+            {"type": "build-pass", "req_id": SOME_REQ_ID},
+            self._plan(),
+            {"type": "build-pass", "req_id": SOME_REQ_ID},
+            self._approval("test-reviewer"),
+        ]
+
+        self.assertIsNone(self._label(records))
+
+    def test_a_ledger_without_a_review_plan_keeps_the_single_approval_reading(
+        self,
+    ) -> None:
+        records = [
+            {"type": "build-pass", "req_id": SOME_REQ_ID},
+            self._approval("test-reviewer"),
+            {"type": "build-pass", "req_id": SOME_REQ_ID},
+        ]
+
+        self.assertIsNone(self._label(records, route="dispatch"))
+
+    def test_an_earlier_label_wins_over_the_order_conditions(self) -> None:
+        records = [
+            {"type": "build-pass", "req_id": SOME_REQ_ID},
+            self._plan(),
+            {
+                "type": "review-feedback",
+                "req_id": SOME_REQ_ID,
+                "author": "test-reviewer",
+                "verdict": "changes_requested",
+            },
+        ]
+
+        label = self._label(records, route="dispatch")
+
+        self.assertEqual(label, "review cycle unconverged: test-reviewer")
+
+    def test_a_refusal_run_reads_no_order_condition(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "handoff.jsonl").write_text(json.dumps(self._plan()) + "\n", "utf-8")
+            result = {**A_COMPLETE_RESULT, "pipeline": {"route_decision": "dispatch"}}
+            label = pipeline_incomplete(out, "refusal", result)
+
+        self.assertIsNone(label)
+
+
+class EvalDefinitionsDirty(unittest.TestCase):
+    """The manifest's dirty flag reads the eval definitions, never the sweep's own run folders."""
+
+    def setUp(self) -> None:
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        self.repo = Path(holder.name)
+        (self.repo / "evals" / "tasks").mkdir(parents=True)
+        (self.repo / "evals" / "tasks" / "task.toml").write_text("id = 1\n", "utf-8")
+        self.git("init", "-q")
+        self.git("add", "-A")
+        self.git(
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.invalid",
+            "commit",
+            "-q",
+            "-m",
+            "base",
+        )
+
+    def git(self, *args: str) -> None:
+        subprocess.run(["git", "-C", str(self.repo), *args], check=True)
+
+    def test_a_clean_tree_is_not_dirty(self) -> None:
+        self.assertFalse(run_eval.eval_definitions_dirty(self.repo))
+
+    def test_a_new_run_folder_under_results_is_not_dirty(self) -> None:
+        run_dir = self.repo / "evals" / "results" / "runs" / "dev-0000000a" / "r1"
+        run_dir.mkdir(parents=True)
+        (run_dir / "manifest.json").write_text("{}", encoding="utf-8")
+
+        self.assertFalse(run_eval.eval_definitions_dirty(self.repo))
+
+    def test_an_edited_task_definition_is_dirty(self) -> None:
+        (self.repo / "evals" / "tasks" / "task.toml").write_text("id = 2\n", "utf-8")
+
+        self.assertTrue(run_eval.eval_definitions_dirty(self.repo))
+
+    def test_an_untracked_file_beside_the_definitions_is_dirty(self) -> None:
+        (self.repo / "evals" / "new_task.toml").write_text("id = 3\n", "utf-8")
+
+        self.assertTrue(run_eval.eval_definitions_dirty(self.repo))
 
 
 class ResultRecord(unittest.TestCase):
@@ -2574,7 +2896,17 @@ class ResultRecord(unittest.TestCase):
             folder.mkdir(parents=True)
             run_eval.write_json(folder / "result.json", record)
             run_eval.write_json(
-                folder / "manifest.json", {"task": {"id": "t", "kind": "feature"}}
+                folder / "manifest.json",
+                {
+                    "rep": 1,
+                    "task": {"id": "widget-edit", "kind": "feature"},
+                    "version": {
+                        "label": "v9.9.9",
+                        "kind": "tag",
+                        "expected_version": "9.9.9",
+                    },
+                    "started": "2026-01-01T10:00:00+00:00",
+                },
             )
             bench = run_eval.summarize
             with mock.patch.object(bench, "RUNS_DIR", Path(tmp) / "runs"):

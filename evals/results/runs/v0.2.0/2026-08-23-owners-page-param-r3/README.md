@@ -77,6 +77,8 @@ Delivery — the change grader's share below excluded from spend and wall:
 |---|---|---|---|---|
 | $6.02 | 17m | 22 | 91% | 3 file(s) +28/−7 |
 
+‡ The cost sources disagree by 12%: the tool's self-report is $6.66, and the transcript accounting is $5.87. The figures use the self-report.
+
 The change grader — optional support for the human merge decision, transcript-accounted like the Agents table:
 
 | spend | wall | cache hit |

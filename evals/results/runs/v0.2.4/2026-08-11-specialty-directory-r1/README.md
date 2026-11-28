@@ -111,6 +111,8 @@ Outside the triage:
 |---|---|---|---|---|
 | $12.64 | 34m | 29 | 93% | 19 file(s) +517/−2 |
 
+‡ The cost sources disagree by 10%: the tool's self-report is $12.64, and the transcript accounting is $11.37. The figures use the self-report.
+
 ## Change
 
 Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).

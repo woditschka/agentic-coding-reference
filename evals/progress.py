@@ -180,7 +180,13 @@ def ledger(folder: Path) -> list[dict[str, Any]]:
     return [record for record in records if isinstance(record.get("type"), str)]
 
 
-def bench_run(result: dict[str, Any], kind: str) -> Run:
+def started_of(folder: Path) -> str:
+    """Return the run's manifest start time, or an empty one when the manifest names none."""
+    started = json_object(read_text(folder / "manifest.json")).get("started")
+    return started if isinstance(started, str) else ""
+
+
+def bench_run(result: dict[str, Any], kind: str, started: str) -> Run:
     """Return the bench's record of a result, carrying the facts its bar and its spend read."""
     oracle = table(result.get("oracle"))
     agent = table(result.get("agent"))
@@ -216,8 +222,8 @@ def bench_run(result: dict[str, Any], kind: str) -> Run:
         judge_median=None,
         judge_rubric=None,
         judge_model=None,
-        bar=bar_version(result),
-        incomplete=completion_label(result, kind),
+        bar=bar_version(result, started),
+        incomplete=completion_label(result, kind, started),
     )
 
 
@@ -248,7 +254,7 @@ def rep_of(folder: Path, kind: str) -> Rep | None:
     result = json_object(read_text(folder / "result.json"))
     if not result:
         return None
-    run = bench_run(result, kind)
+    run = bench_run(result, kind, started_of(folder))
     records = ledger(folder)
     counts = Counter(record["type"] for record in records)
     sent_back = sum(
@@ -366,10 +372,17 @@ def report(sweep: Sweep, log_text: str = "") -> list[str]:
     folders = {task: cell_folders(sweep.runs_dir / sweep.label, task) for task in kinds}
     rows = []
     finished = []
-    for rep_no in range(1, sweep.reps + 1):
+    cells = 0
+    # A rep on disk above the asked count is a cell the sweep holds, so it is
+    # reported; a cell above the count with no folder is not owed.
+    highest = max((rep for found in folders.values() for rep in found), default=0)
+    for rep_no in range(1, max(sweep.reps, highest) + 1):
         for task, kind in kinds.items():
             name = f"{clean(task)} r{rep_no}"
             folder = folders[task].get(rep_no)
+            if folder is None and rep_no > sweep.reps:
+                continue
+            cells += 1
             rep = rep_of(folder, kind) if folder else None
             if folder is None or rep is None:
                 live = running is not None and running.is_cell(task, rep_no)
@@ -385,7 +398,7 @@ def report(sweep: Sweep, log_text: str = "") -> list[str]:
     cleared = sum(1 for rep in finished if rep.cleared)
     base = clean(sweep.base) if sweep.base else "recorded"
     lines = [
-        f"{clean(sweep.label)} · {len(finished)}/{sweep.reps * len(kinds)} done · "
+        f"{clean(sweep.label)} · {len(finished)}/{cells} done · "
         f"{cleared} pass · {len(finished) - cleared} fail · "
         f"${sum(rep.cost for rep in finished):.2f} spent (whole run)",
         f"| Cell | State | Detail | Time | Cost (whole run) | {base} range | Ledger |",

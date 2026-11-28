@@ -73,6 +73,8 @@ Tier B context, never part of the bar: a pattern over this run's added lines, de
 |---|---|---|---|---|
 | $5.88 | 14m | 7 | 92% | 2 file(s) +24/−2 |
 
+‡ The cost sources disagree by 12%: the tool's self-report is $5.88, and the transcript accounting is $5.15. The figures use the self-report.
+
 ## Change
 
 <details>
