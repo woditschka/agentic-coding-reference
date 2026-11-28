@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The intake stop guard: the intake-ready dispatch blocks once, and every malfunction allows."""
+"""The stop guard: an owed dispatch is nudged once per ledger position, and all else allows."""
 
 import importlib.util
 import json
@@ -11,6 +11,8 @@ from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
 _HOOK = _HERE / "intake-stop-guard.py"
+_ROUTER = _HERE.parents[1] / "scripts" / "handoff.py"
+_SCHEMAS = _HERE.parents[1] / "schemas" / "scratch"
 
 
 def _load():
@@ -22,13 +24,19 @@ def _load():
 
 hook = _load()
 
-ALLOW = 0
+ALLOW = (0, "", "")
 BLOCK = 2
 SOME_TIMEOUT = 30
 
-STOP = json.dumps({"hook_event_name": "Stop", "stop_hook_active": False})
-STOP_ACTIVE = json.dumps({"hook_event_name": "Stop", "stop_hook_active": True})
-INTAKE_READY_DISPATCH = {"decision": "dispatch", "rule": "intake-ready"}
+BEFORE = "2026-01-01T10:00:00.000Z"
+RECORDED = "2026-01-01T11:00:00+00:00"
+AFTER = "2026-01-01T12:00:00.000Z"
+A_RECORD = {"type": "prd-entry", "req_id": "REQ-A-001", "ts": RECORDED}
+A_DISPATCH = {
+    "decision": "dispatch",
+    "next": ["tdd-implementer", "code-reviewer"],
+    "rule": "build-pass-review",
+}
 
 
 class _Proc:
@@ -48,94 +56,321 @@ def runner_for(decision=None, returncode=0, stdout=None, raises=None):
     return runner
 
 
+def human_row(ts, **marks):
+    return {"type": "user", "timestamp": ts, "message": {"content": "go on"}, **marks}
+
+
+def tool_result_row(ts):
+    content = [{"type": "tool_result", "content": "ok"}]
+    return {"type": "user", "timestamp": ts, "message": {"content": content}}
+
+
 class _Project:
-    """A temp project dir with a handoff log and a handoff script."""
+    """A temp project with a one-record ledger, a router stub and a transcript."""
+
+    def __init__(self, rows=None):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.ledger = self.root / ".scratch" / "handoff.jsonl"
+        self.state = self.root / ".scratch" / "stop-guard.json"
+        self.transcript = self.root / "transcript.jsonl"
+        self.ledger.parent.mkdir()
+        self.ledger.write_text(json.dumps(A_RECORD) + "\n")
+        (self.root / "scripts").mkdir()
+        (self.root / "scripts" / "handoff.py").write_text("# stub\n")
+        rows = [human_row(BEFORE)] if rows is None else rows
+        self.transcript.write_text("".join(json.dumps(row) + "\n" for row in rows))
 
     def __enter__(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        root = Path(self._tmp.name)
-        (root / ".scratch").mkdir()
-        (root / ".scratch" / "handoff.jsonl").write_text("{}\n")
-        (root / "scripts").mkdir()
-        (root / "scripts" / "handoff.py").write_text("# stub\n")
-        return str(root)
+        return self
 
     def __exit__(self, *exc):
         self._tmp.cleanup()
 
+    def stop(self, runner=None, **payload):
+        payload = {"hook_event_name": "Stop", "session_id": "s1", **payload}
+        payload.setdefault("transcript_path", str(self.transcript))
+        runner = runner or runner_for(A_DISPATCH)
+        return hook.decide(json.dumps(payload), str(self.root), runner)
 
-class Blocks(unittest.TestCase):
-    def test_the_intake_ready_dispatch_blocks(self):
+    def vibe(self, runner=None, **payload):
+        payload = {"hook_event_name": "post_agent", "session_id": "s1", **payload}
+        payload.setdefault("cwd", str(self.root))
+        return hook.decide(json.dumps(payload), "", runner or runner_for(A_DISPATCH))
+
+    def append_record(self):
+        with self.ledger.open("a") as log:
+            log.write(json.dumps(A_RECORD) + "\n")
+
+
+class Nudges(unittest.TestCase):
+    def test_an_owed_dispatch_with_no_later_human_message_blocks(self):
         with _Project() as proj:
-            runner = runner_for(INTAKE_READY_DISPATCH)
-            self.assertEqual(hook.decide(STOP, proj, runner), BLOCK)
+            code, out, err = proj.stop()
+        self.assertEqual((code, out), (BLOCK, ""))
+        self.assertIn("tdd-implementer, code-reviewer", err)
+        self.assertIn("build-pass-review", err)
+        self.assertIn("Run the loop, or tell the human why not.", err)
 
-    def test_an_active_stop_hook_always_allows(self):
+    def test_the_same_ledger_position_blocks_once(self):
         with _Project() as proj:
-            runner = runner_for(INTAKE_READY_DISPATCH)
-            self.assertEqual(hook.decide(STOP_ACTIVE, proj, runner), ALLOW)
+            proj.stop()
+            self.assertEqual(proj.stop(), ALLOW)
 
-
-class Allows(unittest.TestCase):
-    def test_every_other_dispatch_rule_allows(self):
+    def test_a_grown_ledger_blocks_again(self):
         with _Project() as proj:
-            for rule in ("build-pass-review", "consultation-dispatch", "gate-failure"):
-                runner = runner_for({"decision": "dispatch", "rule": rule})
-                self.assertEqual(hook.decide(STOP, proj, runner), ALLOW)
+            proj.stop()
+            proj.append_record()
+            self.assertEqual(proj.stop()[0], BLOCK)
 
-    def test_a_non_dispatch_decision_allows(self):
+    def test_a_continuation_after_a_stop_hook_blocks_at_a_grown_ledger(self):
         with _Project() as proj:
-            for decision in ("blocked", "escalate"):
-                runner = runner_for({"decision": decision, "rule": "intake-ready"})
-                self.assertEqual(hook.decide(STOP, proj, runner), ALLOW)
+            proj.stop()
+            proj.append_record()
+            self.assertEqual(proj.stop(stop_hook_active=True)[0], BLOCK)
 
-    def test_a_project_without_the_log_or_the_script_allows(self):
-        with tempfile.TemporaryDirectory() as bare:
-            runner = runner_for(INTAKE_READY_DISPATCH)
-            self.assertEqual(hook.decide(STOP, bare, runner), ALLOW)
+    def test_the_sixth_nudge_in_one_session_allows(self):
+        with _Project() as proj:
+            for _ in range(5):
+                self.assertEqual(proj.stop()[0], BLOCK)
+                proj.append_record()
+            self.assertEqual(proj.stop(), ALLOW)
 
-    def test_an_empty_project_dir_allows(self):
-        runner = runner_for(INTAKE_READY_DISPATCH)
-        self.assertEqual(hook.decide(STOP, "", runner), ALLOW)
+    def test_another_session_blocks_again_from_zero(self):
+        with _Project() as proj:
+            for _ in range(5):
+                proj.stop()
+                proj.append_record()
+            self.assertEqual(proj.stop(session_id="s2")[0], BLOCK)
+            self.assertEqual(json.loads(proj.state.read_text())["nudges"], 1)
+            self.assertEqual(proj.stop(session_id="s2"), ALLOW)
+
+    def test_tool_results_and_injected_rows_after_the_record_still_block(self):
+        rows = [
+            human_row(BEFORE),
+            tool_result_row(AFTER),
+            human_row(AFTER, isMeta=True),
+            human_row(AFTER, isSidechain=True),
+            human_row(AFTER, origin={"kind": "task-notification"}),
+            {"type": "assistant", "timestamp": AFTER, "message": {"content": "x"}},
+        ]
+        with _Project(rows) as proj:
+            self.assertEqual(proj.stop()[0], BLOCK)
+
+
+class StandsDown(unittest.TestCase):
+    def test_a_payload_without_a_session_id_allows(self):
+        with _Project() as proj:
+            self.assertEqual(proj.stop(session_id=None), ALLOW)
+            self.assertEqual(proj.stop(session_id=""), ALLOW)
+            self.assertFalse(proj.state.exists())
+
+    def test_a_human_message_after_the_latest_record_allows(self):
+        with _Project([human_row(BEFORE), human_row(AFTER)]) as proj:
+            self.assertEqual(proj.stop(), ALLOW)
+
+    def test_every_answer_but_a_dispatch_of_agents_allows(self):
+        answers = (
+            {"decision": "blocked", "rule": "dispatch-silent"},
+            {"decision": "blocked", "rule": "halt-standing"},
+            {"decision": "escalate", "rule": "feature-complete"},
+            {"decision": "escalate", "rule": "human-question-pending"},
+            {"decision": "escalate", "rule": "no-active-slice"},
+            {"decision": "dispatch", "next": [], "rule": "build-pass-review"},
+            {"decision": "dispatch", "rule": "build-pass-review"},
+        )
+        with _Project() as proj:
+            for answer in answers:
+                with self.subTest(answer=answer):
+                    self.assertEqual(proj.stop(runner_for(answer)), ALLOW)
 
 
 class FailsOpen(unittest.TestCase):
-    def test_malformed_stdin_allows(self):
+    def test_a_project_without_a_ledger_allows(self):
         with _Project() as proj:
-            runner = runner_for(INTAKE_READY_DISPATCH)
-            self.assertEqual(hook.decide("not json", proj, runner), ALLOW)
+            proj.ledger.unlink()
+            self.assertEqual(proj.stop(), ALLOW)
 
-    def test_a_nonzero_route_exit_allows(self):
+    def test_an_empty_ledger_allows(self):
         with _Project() as proj:
-            runner = runner_for(INTAKE_READY_DISPATCH, returncode=1)
-            self.assertEqual(hook.decide(STOP, proj, runner), ALLOW)
+            proj.ledger.write_text("")
+            self.assertEqual(proj.stop(), ALLOW)
 
-    def test_non_json_route_output_allows(self):
+    def test_a_latest_record_without_a_time_allows(self):
         with _Project() as proj:
-            runner = runner_for(stdout="route exploded")
-            self.assertEqual(hook.decide(STOP, proj, runner), ALLOW)
+            proj.ledger.write_text('{"type": "prd-entry"}\n')
+            self.assertEqual(proj.stop(), ALLOW)
 
-    def test_a_raising_route_allows(self):
+    def test_an_empty_project_dir_allows(self):
+        payload = json.dumps({"hook_event_name": "Stop"})
+        self.assertEqual(hook.decide(payload, "", runner_for(A_DISPATCH)), ALLOW)
+
+    def test_a_missing_or_unreadable_transcript_allows(self):
         with _Project() as proj:
-            runner = runner_for(
-                raises=subprocess.TimeoutExpired(cmd="route", timeout=SOME_TIMEOUT)
-            )
-            self.assertEqual(hook.decide(STOP, proj, runner), ALLOW)
+            self.assertEqual(proj.stop(transcript_path=None), ALLOW)
+            self.assertEqual(proj.stop(transcript_path=str(proj.root / "no")), ALLOW)
+            proj.transcript.write_bytes(b"\xff\xfe not utf-8\n")
+            self.assertEqual(proj.stop(), ALLOW)
+
+    def test_a_transcript_of_non_json_lines_allows(self):
+        with _Project() as proj:
+            proj.transcript.write_text("not json\n")
+            self.assertEqual(proj.stop(), ALLOW)
+
+    def test_a_transcript_without_a_timed_human_message_allows(self):
+        untimed = {"type": "user", "message": {"content": "go on"}}
+        for rows in ([], [tool_result_row(BEFORE)], [untimed]):
+            with self.subTest(rows=rows), _Project(rows) as proj:
+                self.assertEqual(proj.stop(), ALLOW)
+
+    def test_a_malformed_state_file_allows(self):
+        own = '{"session": "s1"}'
+        for text in ("not json\n", "[]", "7", own, own[:-1] + ', "nudges": "x"}'):
+            with self.subTest(text=text), _Project() as proj:
+                proj.state.write_text(text)
+                self.assertEqual(proj.stop(), ALLOW)
+
+    def test_an_unwritable_state_file_allows(self):
+        with _Project() as proj:
+            proj.state.mkdir()
+            self.assertEqual(proj.stop(), ALLOW)
+
+    def test_stdin_that_is_no_json_object_allows(self):
+        with _Project() as proj:
+            for text in ("not json", "[]", "null", ""):
+                with self.subTest(text=text):
+                    verdict = hook.decide(text, str(proj.root), runner_for(A_DISPATCH))
+                    self.assertEqual(verdict, ALLOW)
+
+    def test_a_failing_route_allows(self):
+        timeout = subprocess.TimeoutExpired(cmd="route", timeout=SOME_TIMEOUT)
+        runners = (
+            runner_for(A_DISPATCH, returncode=1),
+            runner_for(stdout="route exploded"),
+            runner_for(stdout="[]"),
+            runner_for(raises=timeout),
+            runner_for(raises=OSError("no interpreter")),
+        )
+        with _Project() as proj:
+            for runner in runners:
+                self.assertEqual(proj.stop(runner), ALLOW)
+
+
+class SilentAgentReplay(unittest.TestCase):
+    """The real router against an agent that returns no record, turn after turn."""
+
+    def setUp(self):
+        self.proj = _Project()
+        self.addCleanup(self.proj.__exit__)
+        schemas = self.proj.root / "schemas" / "scratch"
+        schemas.mkdir(parents=True)
+        for schema in _SCHEMAS.glob("*.schema.json"):
+            (schemas / schema.name).write_text('{"type": "object"}')
+        shim = (
+            "import runpy\nimport sys\n\nsys.dont_write_bytecode = True\n"
+            f"runpy.run_path({str(_ROUTER)!r}, run_name='__main__')\n"
+        )
+        (self.proj.root / "scripts" / "handoff.py").write_text(shim)
+        self.proj.ledger.write_text(
+            json.dumps({**A_RECORD, "author": "product-requirements-expert"}) + "\n"
+        )
+
+    def route(self, *extra):
+        proc = subprocess.run(
+            [sys.executable, "-B", "scripts/handoff.py", "route", *extra],
+            cwd=self.proj.root,
+            capture_output=True,
+            text=True,
+            timeout=SOME_TIMEOUT,
+            check=True,
+        )
+        return json.loads(proc.stdout)
+
+    def test_the_session_ends_on_the_dispatch_silent_halt(self):
+        ceiling = 10
+        nudged_positions = []
+        for _ in range(ceiling):
+            code, _, _ = self.proj.stop(subprocess.run)
+            if code != BLOCK:
+                break
+            nudged_positions.append(len(self.proj.ledger.read_text().splitlines()))
+            self.assertEqual(self.proj.stop(subprocess.run), ALLOW)
+            self.route("--record")
+        else:
+            self.fail(f"the guard still blocked after {ceiling} turns")
+
+        self.assertEqual(self.route()["rule"], "dispatch-silent")
+        self.assertEqual(len(nudged_positions), len(set(nudged_positions)))
+        self.assertGreater(len(nudged_positions), 1)
+        self.assertLessEqual(len(nudged_positions), 5)
+
+
+class Vibe(unittest.TestCase):
+    def test_an_owed_dispatch_prints_the_deny_form(self):
+        with _Project() as proj:
+            code, out, err = proj.vibe()
+        self.assertEqual((code, err), (0, ""))
+        response = json.loads(out)
+        self.assertEqual(response["decision"], "deny")
+        self.assertIn("tdd-implementer, code-reviewer", response["reason"])
+
+    def test_the_same_ledger_position_denies_once(self):
+        with _Project() as proj:
+            proj.vibe()
+            self.assertEqual(proj.vibe(), ALLOW)
+
+    def test_the_sixth_nudge_in_one_session_allows(self):
+        with _Project() as proj:
+            for _ in range(5):
+                self.assertEqual(json.loads(proj.vibe()[1])["decision"], "deny")
+                proj.append_record()
+            self.assertEqual(proj.vibe(), ALLOW)
+
+    def test_a_subagent_turn_allows(self):
+        with _Project() as proj:
+            self.assertEqual(proj.vibe(parent_session_id="parent"), ALLOW)
+
+    def test_every_fail_open_case_prints_nothing_and_exits_zero(self):
+        with _Project() as proj:
+            self.assertEqual(proj.vibe(runner_for({"decision": "blocked"})), ALLOW)
+            self.assertEqual(proj.vibe(runner_for(returncode=1)), ALLOW)
+            self.assertEqual(proj.vibe(cwd=None), ALLOW)
+            self.assertEqual(proj.vibe(cwd=str(proj.root / "absent")), ALLOW)
+            proj.state.write_text("not json\n")
+            self.assertEqual(proj.vibe(), ALLOW)
 
 
 class EndToEnd(unittest.TestCase):
-    def test_an_unset_project_dir_allows_silently(self):
-        proc = subprocess.run(
+    def run_hook(self, payload, project_dir):
+        return subprocess.run(
             [sys.executable or "python3", str(_HOOK)],
-            input=STOP,
+            input=json.dumps(payload),
             capture_output=True,
             text=True,
-            env={"CLAUDE_PROJECT_DIR": ""},
+            env={"CLAUDE_PROJECT_DIR": project_dir},
             timeout=SOME_TIMEOUT,
             check=False,
         )
-        self.assertEqual(proc.returncode, ALLOW)
-        self.assertEqual(proc.stderr, "")
+
+    def test_an_unset_project_dir_allows_silently(self):
+        proc = self.run_hook({"hook_event_name": "Stop"}, "")
+        self.assertEqual((proc.returncode, proc.stdout, proc.stderr), ALLOW)
+
+    def test_each_tool_reads_its_own_form_of_the_nudge(self):
+        stub = f"print({json.dumps(A_DISPATCH)!r})\n"
+        with _Project() as proj:
+            (proj.root / "scripts" / "handoff.py").write_text(stub)
+            stop = {"hook_event_name": "Stop", "session_id": "s1"}
+            stop["transcript_path"] = str(proj.transcript)
+            claude = self.run_hook(stop, str(proj.root))
+            proj.append_record()
+            post_agent = {"hook_event_name": "post_agent", "session_id": "s1"}
+            post_agent["cwd"] = str(proj.root)
+            vibe = self.run_hook(post_agent, "")
+        self.assertEqual((claude.returncode, claude.stdout), (BLOCK, ""))
+        self.assertIn("Run the loop", claude.stderr)
+        self.assertEqual((vibe.returncode, vibe.stderr), (0, ""))
+        self.assertEqual(json.loads(vibe.stdout)["decision"], "deny")
 
 
 if __name__ == "__main__":

@@ -35,6 +35,10 @@
 
 # writers
 [[sanctioned_writer]]
+path = "harness/core/.claude/hooks/intake-stop-guard.py"
+why  = ".scratch/stop-guard.json, the session, its nudge count and the ledger position of the last nudge"
+
+[[sanctioned_writer]]
 path = "harness/core/scripts/changeset/git_facts.py"
 why  = ".scratch/tmp throwaway git index"
 
@@ -80,7 +84,7 @@ why    = "a build-pass append composes the sibling grading.py review-plan engine
 [[sanctioned_spawner]]
 path   = "harness/core/.claude/hooks/intake-stop-guard.py"
 spawns = ["sys.executable"]
-why    = "Stop hook runs the deterministic router (scripts/handoff.py route) to catch a session ending on an unfollowed intake-ready decision"
+why    = "stop guard runs the deterministic router (scripts/handoff.py route) to catch a main session ending while a dispatch is owed"
 
 # === Producer (loose harness/) ================================================
 

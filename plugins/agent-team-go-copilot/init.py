@@ -56,7 +56,7 @@ LEDGER_IGNORE = "\n# Handoff ledger (per-session, never committed)\n.scratch/\n"
 # Skeletons one tool alone reads, keyed by target path. Each lands only in a
 # project whose tools include its reader, outside the marketplace channel,
 # where no plugin serves that tool.
-TOOL_SKELETONS = {".vibe/config.toml": "vibe"}
+TOOL_SKELETONS = {".vibe/config.toml": "vibe", ".vibe/hooks.toml": "vibe"}
 
 INIT_SRC = HERE / "init"
 TEMPLATES_REL = Path(".claude") / "skills" / "doctor" / "templates"

@@ -107,7 +107,7 @@ The tier ladder ([ADR 2026-09-01](adr/2026-06-11-model-tiering.md)) runs on ever
 
 ### What Holds on Each Tool
 
-The pipeline's guarantees sit in two places. The engine is `scripts/handoff.py` with its router, append gates and the doctor: any root that runs the commands gets it. The hooks are Claude Code's. A guarantee the harness depends on belongs in the engine; a hook may add convenience on top.
+The pipeline's guarantees sit in two places. The engine is `scripts/handoff.py` with its router, append gates and the doctor: any root that runs the commands gets it. The hooks are Claude Code's, apart from one on Mistral Vibe. A guarantee the harness depends on belongs in the engine; a hook may add convenience on top.
 
 | Guarantee | Where it lives | Claude Code | Copilot CLI | OpenCode | Mistral Vibe |
 |---|---|---|---|---|---|
@@ -120,7 +120,7 @@ The pipeline's guarantees sit in two places. The engine is `scripts/handoff.py` 
 | A raw write to the ledger is denied | `PreToolUse` hook | Yes | No | No | No |
 | The `handoff.py` commands need no approval prompt | `PreToolUse` hook | Yes | by the tool's own pre-approval | by the tool's own pre-approval | Plain engine commands by the `[tools.bash] allowlist`; a heredoc `append` is judged by the classifier under `smart-approve` and asks under `ask` or `accept-edits` |
 | A session whose rules file was displaced is told | `SessionStart` hook | Yes | No | No | No; an untrusted folder loads no rules file |
-| The root is held at the intake decision | `Stop` hook | Yes | No | No | No |
+| The root is held while the router names a dispatch | `Stop` hook; `post_agent` hook on Vibe | Yes | No | No | Built from source, not run |
 | A truncated agent resumes in place | agent teams, `continue` filter | Yes | No; a fresh dispatch | No; a fresh dispatch | No; a fresh dispatch |
 | A turn cap per agent | frontmatter | `maxTurns` | none | `steps` | none |
 | An effort pin per agent | frontmatter | `effort` | none | none | none; `thinking` belongs to a `[[models]]` entry |
@@ -134,10 +134,12 @@ These statements bound the table.
 - The records carry a self-declared author. An agent with shell access can run `route-override` or append a `human-decision` as root would, and no tool prompts for either. The engine bounds what such a record does: an override never lifts a halt, an answer must name an unanswered one, and an order to grade counts only after the reviews reported. It cannot tell who ran the command.
 - The halt, the named start and the silent-dispatch count read recorded decisions. A slice whose root never ran `route --record` has none of the three.
 - The engine holds agents, not the human. A halt stops dispatches and leaves the conversation open, and it holds its own requirement only.
-- Mistral Vibe reads the project's `AGENTS.md`, `.vibe/agents/` and `.vibe/config.toml` from a trusted folder only. An interactive session asks once; a headless `vibe -p` run never asks and takes `--trust`.
+- Mistral Vibe reads the project's `AGENTS.md`, `.vibe/agents/`, `.vibe/config.toml` and `.vibe/hooks.toml` from a trusted folder only. An interactive session asks once; a headless `vibe -p` run never asks and takes `--trust`.
 - The scaffolded `.vibe/config.toml` starts a session on `smart-approve`: a classifier model judges each call, and it is no sandbox. How it treats the heredoc `append` is unobserved.
 - A headless Vibe run denies every call that still needs approval. An unattended pipeline on Vibe runs under `--approval-policy auto-approve` inside `vibe-dev`, where the container is the confinement.
-- Vibe's hooks fail open by default, and the harness ships none for it.
+- The stop guard nudges the root once per ledger position, at most five times per session, while `route` names agents to dispatch. A halt, a finished feature and every malfunction let the session end.
+- On Claude Code the stop guard stands down when a human message is later than the latest record. Vibe's transcript rows carry no time, so that rule is Claude Code's.
+- Vibe's hooks fail open by default. The harness ships one for it, the stop guard in the project-owned `.vibe/hooks.toml`: a convenience that carries no guarantee.
 - A Vibe agent has no tool-call budget and no turn cap. The Scoping Pre-Check's length estimate has nothing to compare against there, so only its scope check works.
 - Read from Vibe's source: the classifier gate exists only in the Unified Harness runtime (`vibe/core/experiments/active.py:55-57`, `vibe/core/agents/models.py:203-211`). Vibe 3.1.5 requires that runtime and refuses to start without it. On the legacy backend the policy carries no override, so every call would ask, as under `ask`.
 

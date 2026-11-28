@@ -34,6 +34,7 @@ REALIZATION_HEADING = "## Language Realization"
 REALIZATION_SLOT_COMMENT = "<!-- How this project implements"
 A_FILLED_CHAPTER_MIN_CHARS = 100
 VIBE_CONFIG = ".vibe/config.toml"
+VIBE_HOOKS = ".vibe/hooks.toml"
 VIBE_SKILLS_BRIDGE = 'skill_paths = [".claude/skills"]'
 HARNESS_TABLE_SPELLINGS = (
     '  [harness]\n  channel = "copy"\n',
@@ -196,6 +197,7 @@ class Scaffold(unittest.TestCase):
     def test_the_vibe_config_lands_only_for_a_project_that_carries_vibe(self):
         run_init(self.target, "generic", tools="claude, opencode")
         self.assertFalse((self.target / VIBE_CONFIG).exists())
+        self.assertFalse((self.target / VIBE_HOOKS).exists())
 
     def test_the_vibe_config_bridges_the_skills_tree_and_pre_approves_the_engine(self):
         run_init(self.target, "generic", tools="claude, vibe")
@@ -223,6 +225,14 @@ class Scaffold(unittest.TestCase):
         self.assertEqual(engines, ["handoff.py", "grading.py", "changeset.py"])
         for engine in engines:
             self.assertTrue((ROOT / "core/scripts" / engine).is_file(), engine)
+
+    def test_the_vibe_hooks_file_runs_a_shipped_hook_after_the_main_agent(self):
+        run_init(self.target, "generic", tools="claude, vibe")
+        (hook,) = tomllib.loads(self.read(VIBE_HOOKS))["hooks"]
+        self.assertEqual((hook["type"], hook["match"]), ("post_agent", "main"))
+        interpreter, script = hook["command"].split()
+        self.assertEqual(interpreter, "python3")
+        self.assertTrue((ROOT / "core" / script).is_file(), script)
 
     def test_an_omitted_tool_list_scaffolds_claude_alone(self):
         run_init(self.target, "generic")

@@ -297,6 +297,7 @@ VERBATIM_OWNED_FILES = frozenset(
         "scripts/stack.sh",
         "scripts/layout.toml",
         ".vibe/config.toml",
+        ".vibe/hooks.toml",
     }
 )
 
@@ -1633,6 +1634,7 @@ def _owned_file_problems(stack: str) -> list[str]:
         ("scripts/layout.toml", HERE / "init/stacks" / stack / "scripts/layout.toml"),
         ("scripts/backlog.sh", HERE / "init/core/scripts/backlog.sh"),
         (".vibe/config.toml", HERE / "init/core/.vibe/config.toml"),
+        (".vibe/hooks.toml", HERE / "init/core/.vibe/hooks.toml"),
         (".gitignore", HERE / "init/core/gitignore-runtime.txt"),
     ]
     stack_sh = HERE / "init/stacks" / stack / "scripts/stack.sh"

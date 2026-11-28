@@ -1,0 +1,15 @@
+# Mistral Vibe project hooks. Vibe reads this file from a trusted folder only.
+# Project-owned: /init writes it once and never overwrites it.
+# The Mistral Vibe target is built from Vibe's source and documentation; no
+# pipeline has run on Vibe.
+
+# After each turn of the main agent, the guard asks the router. While the router
+# names agents to dispatch, the guard denies the turn's end once per ledger
+# position, at most five times per session. Vibe sends the reason back as a
+# retry message, itself bounded at three retries per turn. A convenience
+# that fails open and carries no guarantee: deleting the entry removes it.
+[[hooks]]
+name = "stop-guard"
+type = "post_agent"
+match = "main"
+command = "python3 .claude/hooks/intake-stop-guard.py"
