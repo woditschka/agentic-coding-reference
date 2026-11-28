@@ -184,22 +184,25 @@ LABEL agent-dev.image=1 opencode-dev.image=1
 # ══ stage vibe: Mistral Vibe — LAST layer ══
 FROM base AS vibe
 
-# mistral-vibe from PyPI, TLS alone like Node and Go: resolved to latest at
-# build time, refreshed by `vibe-dev update`. The package pins every one of
-# its dependencies, and its wheel carries the client binary, so nothing is
-# downloaded when a session starts. It needs Python 3.12 or later; Debian 13
-# ships 3.13.
+# mistral-vibe from PyPI, TLS alone like Node and Go, at one pinned release.
+# The pin is deliberate: the launcher's settings for Vibe were read from that
+# release's source, and Vibe ignores a setting it does not know. Another
+# release: VIBE_DEV_VIBE_VERSION=<x.y.z> vibe-dev update (or `latest`).
+# Read from the 3.1.5 source, not from a build: the package pins every one of
+# its dependencies, its wheel carries the client binary, and it needs Python
+# 3.12 or later. Debian 13 ships 3.13.
 #
 # pip may run a dependency's build script, and the proxy container starts from
 # this same image. So the install runs as the unprivileged dev account, into a
 # venv only that account owns: a compromised package cannot replace squid or
 # any other root-owned file. The venv's bin directory joins PATH last, so
-# nothing in it can shadow a system command either. `vibe` starts
-# `vibe-app-server` from its own directory, and both scripts sit in that one.
+# nothing in it can shadow a system command either. Read from the same source:
+# `vibe` starts `vibe-app-server` from its own directory, and both scripts sit
+# in that one.
 RUN install -d -o dev -g dev /opt/vibe
 ENV PATH="${PATH}:/opt/vibe/bin"
 USER dev
-ARG VIBE_VERSION=latest
+ARG VIBE_VERSION=3.1.5
 ARG VIBE_CACHE_BUST=0
 RUN set -eux; \
     echo "vibe cache-bust: ${VIBE_CACHE_BUST}"; \

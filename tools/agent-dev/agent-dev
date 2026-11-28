@@ -118,7 +118,7 @@ config_py(){ python3 "$CONFIG_PY" --tool "$TOOL" "$@"; }
 PROTECTED=(); PERM_DEFAULT=(); PERM_OVERRIDE=(); PROXY_ENV=()
 ROOT_PATHS=(); ROOT_SHADOWS=(); ROOT_PROJECTS=(); ROOT_LIFETIMES=(); OTHER_COMMANDS=()
 SPEC_RW_DIR=(); SPEC_RW_FILE=(); SPEC_RO=(); SPEC_OVERLAY=()
-BINARY=""; IMAGE_TARGET=""; BUILD_ARG=""; CACHE_BUST_ARG=""; VERSION_ENV=""; REPLICA_NAME=""; REPLICA_SCRUBBER=""
+BINARY=""; IMAGE_TARGET=""; BUILD_ARG=""; CACHE_BUST_ARG=""; VERSION_ENV=""; DEFAULT_VERSION=""; REPLICA_NAME=""; REPLICA_SCRUBBER=""
 CREDENTIAL_ENV=""; CREDENTIAL_OW_PATH=""; CREDENTIAL_FILE=""; LOGIN_HINT=""; TELEMETRY_OFF=""; PREPARE=""
 SETTINGS_FLAG=""; SETTINGS_ENV=""; MANDATORY_HOST=""; INFERENCE_ALLOW=""; INFERENCE_SHORT=""
 CREDENTIAL_VENDOR=""; PROFILE_IDE=0
@@ -134,6 +134,7 @@ while IFS= read -r line; do
     BUILD_ARG)           BUILD_ARG="$v";;
     CACHE_BUST_ARG)      CACHE_BUST_ARG="$v";;
     VERSION_ENV)         VERSION_ENV="$v";;
+    DEFAULT_VERSION)     DEFAULT_VERSION="$v";;
     REPLICA)             REPLICA_NAME="$v";;
     REPLICA_SCRUBBER)    REPLICA_SCRUBBER="$v";;
     CREDENTIAL_ENV)      CREDENTIAL_ENV="$v";;
@@ -170,8 +171,10 @@ EOF
 # skipped and every list stays empty, which would drop every fence. Assert
 # that the profile arrived.
 { [ -n "$BINARY" ] && [ -n "$IMAGE_TARGET" ] && [ ${#ROOT_PATHS[@]} -gt 0 ]; } || die "the profile for '$TOOL' did not load"
-VERSION="latest"
-[ -n "$VERSION_ENV" ] && VERSION="${!VERSION_ENV:-latest}"
+# The profile names the version a build installs; the tool's version variable
+# overrides it for one build or update.
+VERSION="${DEFAULT_VERSION:-latest}"
+[ -n "$VERSION_ENV" ] && VERSION="${!VERSION_ENV:-$VERSION}"
 
 # ---- defaults, then the config file, then CLI flags (later wins) ----
 # Only the installed config is read — never a project file, so a repo cannot
@@ -335,7 +338,7 @@ update_tool(){
   _build --build-arg "$CACHE_BUST_ARG=$(date +%s)"
 }
 update_all(){
-  echo "$CMD: rebuilding ALL layers to latest (--no-cache --pull) ..." >&2
+  echo "$CMD: rebuilding ALL layers, $BINARY at '$VERSION' (--no-cache --pull) ..." >&2
   _build --no-cache --pull
 }
 

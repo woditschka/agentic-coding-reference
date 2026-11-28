@@ -194,3 +194,5 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-11-27** — Report an eval sweep while it runs: `evals/progress.py` and the `run-eval` skill set each cell beside its recorded range.
 - **2026-11-27** — State how the harness behaves: a funnel of loops staffed with agents, and four tests every change is held against.
 - **2026-11-28** — Add Mistral Vibe as a fourth tool target with rendered TOML agent files and a `vibe-dev` container, built from its source and held from release until a recorded run.
+- **2026-11-28** — Raise the eval bar: an implementing run clears only when its pipeline finished, as bar 2 applied forward with earlier rows marked.
+- **2026-11-28** — Keep the gate whole: the harness never skips part of it, the build tool skips unchanged work, and the doctor warns on a gate command that forces a full rebuild.

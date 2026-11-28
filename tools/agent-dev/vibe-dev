@@ -30,7 +30,7 @@
 #   -h, --help
 #
 # Any other flag goes to `vibe` inside: --setup, --continue, --resume, --agent,
-# --approval-policy, --auto-approve, -p. Use `-- <flag>` when a name collides
+# --approval-policy, --auto-approve, --trust, -p. Use `-- <flag>` when a name collides
 # with one above (e.g. `-- --help`). The project mounts at its own path.
 #
 # Permissions are Vibe's own: the launcher injects no approval policy, so
@@ -40,10 +40,13 @@
 # commands unsandboxed. The container and the proxy are the confinement, sized
 # to hold whatever the session is allowed to do.
 #
-# The launch directory is trusted inside the session, and no other folder. The
-# session's own trust file names it, so the project's .vibe/ config, agents,
-# skills, hooks and AGENTS.md load without a prompt. The host's trust file is
-# never read and never written.
+# The launcher trusts no folder. Vibe asks once before it loads a project's
+# .vibe/ config, agents, skills, hooks and AGENTS.md, and the answer persists
+# in that project's private ~/.vibe shadow. The host's trust file is never
+# read and never written. Read from the 3.1.5 source: a headless `-p` run
+# never asks and treats the folder as untrusted, and `--trust` trusts it for
+# that one run. A trusted project's hooks and MCP servers run inside with no
+# further prompt and can read the project's API key.
 #
 # Egress is default-deny: the session's only route out is a squid proxy that
 # allows CONNECT to :443 for the [egress] allow domains and refuses host, LAN
@@ -59,8 +62,8 @@
 # private shadow of ~/.vibe, separate under --ow and never in a host path. No
 # key is read from the host: neither MISTRAL_API_KEY nor ~/.vibe/.env crosses.
 #
-# Sessions stay inside: Vibe keeps one session store for every project, so the
-# launcher shares none of it. A session started here resumes here, and a
+# Sessions stay inside: read from the 3.1.5 source, Vibe keeps one session
+# store for every project, so the launcher shares none of it. A session started here resumes here, and a
 # session started on the host resumes on the host.
 #
 # Layout when installed:
@@ -73,7 +76,9 @@
 #   ~/.config/vibe-dev/last-egress.log   the proxy's access log, saved on exit
 #
 # Env: VIBE_DEV_HOME          data dir (default ~/.config/vibe-dev)
-#      VIBE_DEV_VIBE_VERSION  mistral-vibe version to build/update (default latest)
+#      VIBE_DEV_VIBE_VERSION  mistral-vibe version to build/update (default 3.1.5,
+#                             the release the launcher's settings were read from;
+#                             `latest` floats)
 # The engine also reads the data-dir variable of every other agent-dev tool,
 # only to keep that directory out of this session. VIBE_DEV_HOME relocates
 # the config, the Dockerfile and the engine and python modules this script runs

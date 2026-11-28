@@ -1698,13 +1698,6 @@ class TomlMirror(unittest.TestCase):
         )
         self.assertIn("`active_model` is not", self._vocabulary()[0])
 
-    def test_every_shipped_vibe_head_pins_the_one_model(self):
-        heads = sorted(ROOT.glob(f"*/**/{sync.VIBE_AGENTS}/*.toml"))
-        self.assertTrue(heads)
-        for head in heads:
-            with self.subTest(head=str(head.relative_to(ROOT))):
-                self.assertEqual(sync._mirror_model_pin(head), sync.VIBE_MODEL_PIN)
-
 
 class VariantRule(unittest.TestCase):
     """The tier variant pins the other tier, on the base and on every mirror."""

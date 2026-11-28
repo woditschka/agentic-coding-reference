@@ -30,6 +30,8 @@ The [confined-tools decision](2026-07-16-confined-agent-tools.md) gives each too
 8. **Ship only the engine entry on the allow-list.** Rejected: the list replaces the defaults, so every `cat` and `ls` would ask.
 9. **Share Vibe's session store with the container, as `claude-dev` shares its project's.** Rejected: the store holds every project's sessions.
 10. **Share the host's `config.toml` read-only.** Rejected: Vibe saves that file at startup when a migration applies, and a failed save stops the session.
+11. **Leave Vibe's default approval policy alone.** Rejected by the owner: under `accept-edits` every ledger append asks, and under `ask` every call does, which leaves a pipeline unusable. A flag on each start is forgotten.
+12. **Have the launcher trust the launch directory.** Built first and withdrawn after review: a hostile repository's startup hook then reads the project's key with no prompt.
 
 ## Decision
 
@@ -40,7 +42,8 @@ The [confined-tools decision](2026-07-16-confined-agent-tools.md) gives each too
 - **The battery holds the body byte for byte** through `tomllib`, the description to the base, and the head to a vocabulary: `agent_type = "subagent"`, a non-empty `enabled_tools` of known names, and Vibe's 65,536-character limit.
 - **One model, pinned in every agent file.** Each head pins `mistral-large-4-0`. Public coding-agent benchmarks of November 2026 place Mistral's strongest model at or below the harness's second Claude tier, so a weaker second tier has no place. The pin stays in the files, as on the other tools: an upgrade replaces them, where the project config is written once. The alias carries Vibe's built-in thinking level, `high`.
 - **The routine implementer stays a file on Vibe** and runs the same model as the plain one, so routing is the same on four tools.
-- **No turn cap, no effort pin and no `toolCallBudget` key.** Vibe has none of the first two and warns on an unknown key. The budget stands in the body's prose.
+- **No turn cap, no effort pin and no `toolCallBudget` key.** Vibe has none of the first two and warns on an unknown key. No budget reaches a Vibe agent: the bodies point at a key the head cannot carry.
+- **No head grants the `skill` tool,** as on the other mirrors. A Vibe agent reads its skills by path, and nothing is preloaded.
 
 **One project-owned file bridges skills and pre-approval.**
 
@@ -63,10 +66,11 @@ The [confined-tools decision](2026-07-16-confined-agent-tools.md) gives each too
 - **Shared read-write: nothing.** A session started inside resumes inside. This is the one difference from `claude-dev`.
 - **Never shared:** the key file, the trust list, the host's `config.toml`, history, caches and logs. `~/.vibe` and `~/.agents` are protected from writable mounts.
 - **The key is entered once inside, per project.** The launcher forwards no host environment.
-- **Trust is container-private.** A file written per launch trusts the launch directory alone.
+- **Vibe's own trust prompt stays.** It asks once per project and the answer persists in that project's private state. The launcher writes no trust file: a trusted project's hooks and MCP servers run at startup and can read the project's key.
+- **The image pins the version the facts were read from,** 3.1.5. Vibe drops an unknown setting name without a word, and telemetry shares the inference host, so a renamed switch would have no backstop.
 - **Update checks and experiments are off by setting. Telemetry is off by setting alone:** Vibe sends it to the host that serves inference, so the allow-list cannot hold it back.
 
-**A step is skipped only on proof.** On a weaker model a check matters more, so no saving may rest on a model's own confidence. The engine skips a step only when it can prove the step's input did not change.
+**A pipeline step is skipped only on proof.** On a weaker model a check matters more, so no saving may rest on a model's own confidence. The engine skips a step only when it can prove the step's input did not change. The approval policy is a different matter: it decides when the tool interrupts the human, and no pipeline check depends on it.
 
 **The target is stated as built and not run.** § What Holds on Each Tool, the adoption guide, the README and the launcher's README say so in plain words, until the acceptance below records a run.
 
@@ -99,7 +103,7 @@ One by-hand run on Vibe 3.1.5 or later, in a scratch copy of the generic sample,
 - the eleven agent types load with no warning that names an agent file, and the alias resolves;
 - Vibe leaves `.vibe/config.toml` unchanged, and accepts it under `VIBE_STRICT_CONFIG=1`;
 - a skill loads from `.claude/skills` at the project root;
-- `python3 scripts/handoff.py validate` runs without a prompt, and a heredoc `append` is denied under the default policy and runs under `auto-approve`;
+- `python3 scripts/handoff.py validate` runs without a prompt, and a headless heredoc `append` is denied under `accept-edits` and runs under `auto-approve`;
 - the root spawns `pipeline-coordinator` by name and the child runs `route`;
 - a reviewer agent is refused a tool outside its `enabled_tools`;
 - a session on the project's `smart-approve` default appends a record without a prompt;

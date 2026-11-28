@@ -58,6 +58,8 @@ DEFAULT_MANIFEST = Path(__file__).resolve().parent / "doctor-expectations.toml"
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 _ISO_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _BULLET_RE = re.compile(r"^\s*[-*+]\s")
+# A gate command splits into words at whitespace and the shell's separators.
+_COMMAND_WORD_BREAK = re.compile(r"[\s;&|()]+")
 _HOOK_MATCHER_RE = re.compile(r"\.claude/hooks/([\w.-]+)")
 # Any REQ-shaped token, so a near-miss id fails here rather than at the first
 # ledger append the record schemas reject.
@@ -313,6 +315,7 @@ class Manifest:
     prd: str
     handbook_denylist: tuple[str, ...]
     required_gate_verbs: tuple[str, ...]
+    full_rebuild_tokens: tuple[str, ...]
     files: tuple[FileSpec, ...]
 
 
@@ -352,6 +355,7 @@ def read_manifest(path: Path) -> Manifest:
         prd=cross_doc["defined_in"],
         handbook_denylist=tuple(raw["handbook"]["denylist"]),
         required_gate_verbs=_required_gate_verbs(raw.get("gate")),
+        full_rebuild_tokens=_full_rebuild_tokens(raw.get("gate")),
         files=tuple(_file_spec(entry) for entry in raw["file"]),
     )
 
@@ -385,6 +389,16 @@ def _required_gate_verbs(gate: object) -> tuple[str, ...]:
             f"[gate] required_verbs must be a list of non-empty strings (got {verbs!r})"
         )
     return tuple(verbs)
+
+
+def _full_rebuild_tokens(gate: object) -> tuple[str, ...]:
+    """Return the manifest's full-rebuild command tokens; absent means none."""
+    tokens = gate.get("full_rebuild_tokens", []) if isinstance(gate, dict) else []
+    if not (isinstance(tokens, list) and all(isinstance(t, str) for t in tokens)):
+        raise TypeError(
+            f"[gate] full_rebuild_tokens must be a list of strings (got {tokens!r})"
+        )
+    return tuple(tokens)
 
 
 def _file_spec(entry: Raw) -> FileSpec:
@@ -871,6 +885,15 @@ def _declared_tools(
     # An unknown name is a typo, and filtering it silently would let
     # materialize skip that tool while this check passes.
     value = lookup(project.layout, "harness.tools")
+    if value is not None and not _is_string_list(value):
+        # A malformed list is the project's typo, not an absent key: reading
+        # it as the surfaces on disk would pass a roster materialize refuses.
+        malformed = failed(
+            "reviewer-roster",
+            f"harness.tools must be a list of tool names (got {value!r}) — "
+            f"known: {sorted(spec.surfaces)}",
+        )
+        return _installed_tools(spec, project.root), [malformed]
     tools = value if _is_string_list(value) else _installed_tools(spec, project.root)
     results = [
         failed(
@@ -1704,6 +1727,33 @@ def check_layout_gate(project: Project) -> list[Result]:
     return [passed("layout-gate", "[gate] command and verbs validate")]
 
 
+def check_layout_gate_command(manifest: Manifest, project: Project) -> list[Result]:
+    """Warn when the gate command carries a token that forces a full rebuild."""
+    # Advisory only: the gate runs in full on every build, and the build tool
+    # skips work whose inputs are unchanged unless the command forbids it.
+    gate = project.layout.get("gate") if project.layout else None
+    if not isinstance(gate, dict):
+        return [skipped("layout-gate-command", "no [gate] table (optional)")]
+    command = gate.get("command")
+    if not isinstance(command, str):
+        return [
+            skipped("layout-gate-command", "[gate] command malformed; see layout-gate")
+        ]
+    words = set(_COMMAND_WORD_BREAK.split(command))
+    found = [token for token in manifest.full_rebuild_tokens if token in words]
+    if not found:
+        return [passed("layout-gate-command", "[gate] command forces no full rebuild")]
+    return [
+        warned(
+            "layout-gate-command",
+            f"[gate] command carries `{token}` — the gate still passes, and every "
+            "round rebuilds everything; remove the flag to let the build tool skip "
+            "unchanged work, or keep it on purpose",
+        )
+        for token in found
+    ]
+
+
 def check_layout_gate_verbs(manifest: Manifest, project: Project) -> list[Result]:
     """Fail when a present [gate] vocabulary lacks a verb the gate skill requires."""
     # The build-pass schema enumerates its verbs from this list, so a required
@@ -1833,7 +1883,13 @@ def check_req_acceptance(manifest: Manifest, root: Path) -> list[Result]:
 def check_vibe_config(manifest: Manifest, project: Project) -> list[Result]:
     """Check the project config Mistral Vibe needs to reach the skills and the handoff engine."""
     spec = manifest.reviewers
-    if spec is None or VIBE_TOOL not in _declared_tools(spec, project)[0]:
+    if spec is None:
+        return []
+    # A project that never chose Vibe carries no row: the tool counts only
+    # when the layout declares it or its agent directory is on disk.
+    declared = lookup(project.layout, "harness.tools")
+    chosen = _is_string_list(declared) and VIBE_TOOL in declared
+    if not chosen and not (project.root / spec.surfaces[VIBE_TOOL].directory).is_dir():
         return []
     if project.channel == "marketplace":
         return [
@@ -1845,8 +1901,6 @@ def check_vibe_config(manifest: Manifest, project: Project) -> list[Result]:
         ]
     path = project.root / VIBE_CONFIG
     if not path.is_file():
-        if not (project.root / spec.surfaces[VIBE_TOOL].directory).is_dir():
-            return [skipped("vibe-config", "no .vibe/agents/ in tree")]
         return [
             failed(
                 "vibe-config",
@@ -2008,6 +2062,7 @@ def run(
     results.extend(check_layout_defaults(project))
     results.extend(check_layout_gate(project))
     results.extend(check_layout_gate_verbs(manifest, project))
+    results.extend(check_layout_gate_command(manifest, project))
     results.extend(check_backlog_connector(root))
     results.extend(check_doc_budgets(manifest, project))
     results.extend(check_field_tables(manifest, root))

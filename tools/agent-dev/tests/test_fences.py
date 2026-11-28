@@ -346,12 +346,16 @@ class ProtectedPaths(CommandFixture):
 
     def setUp(self):
         super().setUp()
+        self.claude = self.home / ".claude"
+        self.opencode_config = self.home / ".config" / "opencode"
+        self.vibe = self.home / ".vibe"
+        self.agents = self.home / ".agents"
         self.paths = [
-            self.home / ".claude",
-            self.home / ".config" / "opencode",
+            self.claude,
+            self.opencode_config,
             self.home / ".local" / "share" / "opencode",
-            self.home / ".vibe",
-            self.home / ".agents",
+            self.vibe,
+            self.agents,
         ]
         for path in self.paths:
             path.mkdir(parents=True)
@@ -379,14 +383,14 @@ class ProtectedPaths(CommandFixture):
                     )
 
     def test_the_refusal_names_the_tool_whose_config_it_is(self):
-        result = self.access("claude-dev", "--rw", str(self.paths[1]))
+        result = self.access("claude-dev", "--rw", str(self.opencode_config))
         self.assert_refused(result, "~/.config/opencode decides how opencode runs")
-        result = self.access("opencode-dev", "--rw", str(self.paths[0]))
+        result = self.access("opencode-dev", "--rw", str(self.claude))
         self.assert_refused(result, "~/.claude decides how opencode runs")
-        result = self.access("claude-dev", "--rw", str(self.paths[3]))
+        result = self.access("claude-dev", "--rw", str(self.vibe))
         self.assert_refused(result, "~/.vibe decides how vibe runs")
         # ~/.agents is no tool's own directory: vibe reads its skills from it.
-        result = self.access("opencode-dev", "--rw", str(self.paths[4]))
+        result = self.access("opencode-dev", "--rw", str(self.agents))
         self.assert_refused(result, "~/.agents decides how vibe runs")
 
 

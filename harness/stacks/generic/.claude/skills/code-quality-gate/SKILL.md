@@ -21,6 +21,8 @@ metadata:
 
 Before invoking reviewers, all checks must pass. The same gate runs once per dispatch of two or more cycles, at the planned checkpoint (`tdd-workflow` § Partial-Artifact Contract). Green there appends no `build-pass`. A red check there appends the partial `build-failure`, unless its procedure prescribes its own record. At the final gate a red check appends the ordinary `build-failure`. Run `scripts/gate.sh verify` to execute the full gate. It runs every lifecycle verb in order through the project's bindings in `scripts/stack.sh`. The pipeline speaks only in these verbs, never in tool names.
 
+**The gate runs in full on every build.** The build tool bound in `scripts/stack.sh` skips work whose inputs are unchanged, where it can. Neither the bound verbs nor an invocation of them carries that tool's clean target or its flag for a forced full run. Force one only to diagnose a failure that looks stale, and say so in the final message; no record field carries it.
+
 ### Required Checks
 
 | Check | Verb | Invocation | What It Verifies |

@@ -50,9 +50,9 @@ USAGE = (
 MATERIALIZE_ARGS = 3
 RECORD_EXTENSION_ARGS = 4
 RECORD_TOOLS_ARGS = (3, 4)
-HARNESS_HEADER = re.compile(r"^\[harness\][ \t]*(#.*)?$")
+HARNESS_HEADER = re.compile(r"^[ \t]*\[[ \t]*harness[ \t]*\][ \t]*(#.*)?$")
 TABLE_HEADER = re.compile(r"^[ \t]*\[")
-HARNESS_ANCHOR_KEY = re.compile(r"^(channel|spec_version)[ \t]*=")
+HARNESS_ANCHOR_KEY = re.compile(r"^[ \t]*(channel|spec_version)[ \t]*=")
 VERB_ARGS = 2
 DIAGNOSTIC_LINES = 5
 RETIRED_NOTE = "  [retired — harness/retired-paths.txt]"
@@ -515,18 +515,30 @@ def record_tools(target: Path, *, show: bool) -> int:
             f"record-tools: tools already declared ({', '.join(declared)}) — unchanged"
         )
         return 0
-    text = layout.read_text(encoding="utf-8")
-    lines = text.splitlines()
-    position = _tools_line_position(lines)
-    if position is None:
+    # Read without newline translation, so the file keeps its line ending.
+    text = layout.read_bytes().decode("utf-8")
+    if not isinstance(tomllib.loads(text).get("harness"), dict):
         print("record-tools: no [harness] table in layout.toml — left for /init")
         return 0
     tools = resolve_tools(target, None)
     line = "tools = [" + ", ".join(f'"{tool}"' for tool in tools) + "]"
+    by_hand = f"add `{line}` to its [harness] table by hand"
+    lines = text.splitlines(keepends=True)
+    position = _tools_line_position(lines)
+    if position is None:
+        raise MaterializeError(
+            FAILURE_EXIT,
+            f"materialize: {layout} declares the harness table in a form "
+            f"record-tools cannot place a line in — {by_hand}",
+        )
     if show:
-        print(f"record-tools would add to {layout} [harness]: {line}")
+        print(
+            f"record-tools would add to {layout} [harness]: {line}\n"
+            "  detected from the agent directories present; a directory another "
+            "tool created counts too, so correct the list before accepting it"
+        )
         return 0
-    new_text = "\n".join([*lines[:position], line, *lines[position:]]) + "\n"
+    new_text = _with_line(lines, position, line, "\r\n" if "\r\n" in text else "\n")
     # The edited text is parsed before it lands, so a layout the insertion
     # would break stays as the project wrote it.
     try:
@@ -534,33 +546,39 @@ def record_tools(target: Path, *, show: bool) -> int:
     except tomllib.TOMLDecodeError as exc:
         raise MaterializeError(
             FAILURE_EXIT,
-            f"materialize: adding the tools line would break {layout}: {exc} — "
-            f"add `{line}` to its [harness] table by hand",
+            f"materialize: adding the tools line would break {layout}: {exc} — {by_hand}",
         ) from None
     if written != tools:
         raise MaterializeError(
             FAILURE_EXIT,
-            f"materialize: {layout} [harness] did not take the tools line — "
-            f"add `{line}` by hand",
+            f"materialize: {layout} [harness] did not take the tools line — {by_hand}",
         )
     write_guard.write_text(layout, new_text, encoding="utf-8")
     print(f"record-tools: added {line}")
     return 0
 
 
+def _with_line(lines: list[str], position: int, line: str, newline: str) -> str:
+    before = lines[:position]
+    if before and not before[-1].endswith("\n"):
+        before[-1] += newline
+    return "".join([*before, line + newline, *lines[position:]])
+
+
 def _tools_line_position(lines: list[str]) -> int | None:
     # The line lands after the table's channel and spec_version lines, or
     # under the header when it has neither; nothing else in the file moves.
+    bare = [text.rstrip("\r\n") for text in lines]
     header = next(
-        (i for i, text in enumerate(lines) if HARNESS_HEADER.match(text)), None
+        (i for i, text in enumerate(bare) if HARNESS_HEADER.match(text)), None
     )
     if header is None:
         return None
     position = header + 1
-    for index in range(header + 1, len(lines)):
-        if TABLE_HEADER.match(lines[index]):
+    for index in range(header + 1, len(bare)):
+        if TABLE_HEADER.match(bare[index]):
             break
-        if HARNESS_ANCHOR_KEY.match(lines[index]):
+        if HARNESS_ANCHOR_KEY.match(bare[index]):
             position = index + 1
     return position
 

@@ -56,11 +56,13 @@ mode = "allow-list"
 # To see what a session asked for and was refused:
 #   grep TCP_DENIED ~/.config/vibe-dev/last-egress.log
 allow = [
-  # mandatory — Mistral's API: inference, the model catalog and connectors.
-  # Vibe's usage telemetry posts to this same host, so the allow-list cannot
-  # separate it: telemetry.enabled below is the only switch.
+  # mandatory — Mistral's API. Read from the 3.1.5 source, not observed: it
+  # carries inference, the model catalog and connectors, and Vibe's usage
+  # telemetry posts to this same host. The allow-list therefore cannot
+  # separate telemetry: telemetry.enabled below is the only switch.
   "api.mistral.ai",
-  # optional — each soft-fails when refused. Uncomment only what a session uses:
+  # optional — read from the 3.1.5 source: each soft-fails when refused.
+  # Uncomment only what a session uses:
   # "chat.mistral.ai",              # organization-managed config for a Vibe plan key
   # "console.mistral.ai",           # account lookup; browser sign-in, which cannot complete here
   # "experiments.mistral.services", # feature-flag fetch; the launcher declares it off
@@ -87,9 +89,9 @@ allow = [
 [telemetry]
 # false declares Vibe's usage telemetry off inside the session
 #       (VIBE_ENABLE_TELEMETRY=false). The default.
-# true  stops declaring it off. Vibe then follows its own setting, which is on
-#       unless the session's config.toml says otherwise, and posts events to
-#       api.mistral.ai, the mandatory host above.
+# true  stops declaring it off. Read from the 3.1.5 source: Vibe then follows
+#       its own setting, which is on unless the session's config.toml says
+#       otherwise, and posts events to api.mistral.ai, the mandatory host above.
 #
 # Unlike a tool with separate intake hosts, no allow-list entry stands between
 # this key and the events: the key decides alone.
@@ -129,8 +131,8 @@ enabled = false
 # `access --ow` say which kind is mapped.
 #
 # The peer need not be Ollama. Any server that answers the request shape above
-# in plain HTTP with no key works, provided it reports token usage in streamed
-# replies. The preflight reads Ollama's listing and falls back to the OpenAI
+# in plain HTTP with no key works. Read from the 3.1.5 source, not observed:
+# Vibe expects token usage in streamed replies. The preflight reads Ollama's listing and falls back to the OpenAI
 # one (/v1/models).
 [open-weight]
 # "host"       this machine (the engine's host.docker.internal). A daemon

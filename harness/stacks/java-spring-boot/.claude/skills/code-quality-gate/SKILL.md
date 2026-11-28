@@ -21,6 +21,8 @@ metadata:
 
 Before invoking reviewers, all checks must pass. The same gate runs once per dispatch of two or more cycles, at the planned checkpoint (`tdd-workflow` § Partial-Artifact Contract). Green there appends no `build-pass`. A red check there appends the partial `build-failure`, unless its procedure prescribes its own record. At the final gate a red check appends the ordinary `build-failure`.
 
+**The gate runs in full on every build.** Gradle's up-to-date checks skip work whose inputs are unchanged. Neither the gate command nor an invocation of its checks carries `clean`, `--rerun-tasks`, `--rerun` or `--no-build-cache`. Force one only to diagnose a failure that looks stale, and say so in the final message; no record field carries it.
+
 ### Required Checks
 
 | Check | Verb | Command | What It Verifies |

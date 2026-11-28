@@ -83,7 +83,7 @@ The stack is detected from the target's build marker — the same detection `/in
    ```bash
    harness/materialize.py record-tools <target> --show
    ```
-   It prints the line it would add: the surfaces present on disk, `claude` first. Show it to the user and ask. On a yes, run the same command without `--show`. The line lands inside the `[harness]` table; comments, order and every other line stay as the project wrote them. On a no, continue: the install and the doctor both fall back to the surfaces on disk. A declared list is never rewritten, and a layout with no `[harness]` table is step 2's.
+   It prints the line it would add: the surfaces present on disk, `claude` first. The list is detected from the agent directories present, so a `.github/agents/` another tool created reads as the Copilot surface. Show the line to the user, say how it was detected, and ask; the user corrects it by editing the line after the write, or by answering no and adding the right one by hand. On a yes, run the same command without `--show`. The line lands inside the `[harness]` table; comments, order and every other line stay as the project wrote them. On a no, continue: the install and the doctor both fall back to the surfaces on disk. A declared list is never rewritten, and a layout with no `[harness]` table is step 2's.
 
 4. **Replace the runtime.** Preview first when the overwrite matters: `harness/materialize.py <stack> <target> --dry-run` prints the plan — files to create or overwrite, surfaces excluded, extras kept, the rules-file migration, the managed-chapter refresh — and writes nothing. On a gitignored-runtime channel it is the only preview of the overwrite, since no `git diff` exists. Then run the install:
    ```bash
@@ -199,7 +199,7 @@ Beyond wholesale **replacement** of the **runtime**, materialize keeps harness-o
 - **Delete extensions.** A skill, agent, or `scripts/` file the project added and the harness never owned is preserved (and recorded in `[harness] extensions`); at most it is surfaced for a decision.
 - **Add a tool surface on upgrade.** It installs only the project's declared (or already-present) tools; opting into a new tool is an explicit `[harness] tools` edit, then a re-run.
 - **Pre-select an optional tool.** A project with no harness yet answers the tool question before scaffolding, and a bare target gets `claude` alone.
-- **Rewrite a declared `tools` list, or write a missing one unasked.** `record-tools` adds the line only to a `[harness]` table that lacks it, only after the user's yes, and names the surfaces already on disk.
+- **Rewrite a declared `tools` list, or write a missing one unasked.** `record-tools` adds the line only to a `[harness]` table that lacks it, and only after the user's yes. The line names the surfaces already on disk.
 - **Build files.** `go.mod`, `Makefile`, `build.gradle`, `pom.xml`, wrappers — the target brings its own (they are how the stack is detected).
 - **Change the distribution channel.** It respects whatever `[harness] channel` declares and never flips it. Switching copy↔manifest is a manual, documented step (see `/init`'s "Channel: detect, never prompt"). On the copy channel it stages orphan deletions with a scoped `git rm` (orphan paths only), leaving the commit to the user; it never untracks the whole runtime.
 

@@ -589,7 +589,7 @@ GOLDEN_RECORDS = (
         {
             "type": "review-plan",
             "req_id": SOME_REQ_ID,
-            "author": "review-plan-engine",
+            "author": "review-planner",
             "risk": "low",
             "roster": ["code-quality-reviewer", "test-reviewer"],
             "scope": "full-diff",
@@ -597,7 +597,7 @@ GOLDEN_RECORDS = (
             "rationale": "Small surface-matched change.",
         },
         b'{"type": "review-plan", "req_id": "REQ-DEMO-001", "ts": '
-        b'"2026-06-11T10:00:00Z", "author": "review-plan-engine", "risk": "low", '
+        b'"2026-06-11T10:00:00Z", "author": "review-planner", "risk": "low", '
         b'"roster": ["code-quality-reviewer", "test-reviewer"], "scope": '
         b'"full-diff", "basis": {"tree_sha": '
         b'"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "pass": "first"}, '

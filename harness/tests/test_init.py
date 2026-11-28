@@ -35,6 +35,12 @@ REALIZATION_SLOT_COMMENT = "<!-- How this project implements"
 A_FILLED_CHAPTER_MIN_CHARS = 100
 VIBE_CONFIG = ".vibe/config.toml"
 VIBE_SKILLS_BRIDGE = 'skill_paths = [".claude/skills"]'
+HARNESS_TABLE_SPELLINGS = (
+    '  [harness]\n  channel = "copy"\n',
+    '[ harness ]\nchannel = "copy"\n',
+    'harness = { channel = "copy" }\n',
+    'harness.channel = "copy"\n',
+)
 ENGINE_PREFIX = "python3 scripts/"
 A_PROJECT_EDIT = "# kept by the project\n"
 SCAFFOLDED_FILES = (
@@ -218,11 +224,6 @@ class Scaffold(unittest.TestCase):
         for engine in engines:
             self.assertTrue((ROOT / "core/scripts" / engine).is_file(), engine)
 
-    def test_the_vibe_config_starts_a_session_on_the_classifier_policy(self):
-        run_init(self.target, "generic", tools="claude, vibe")
-        config = tomllib.loads(self.read(VIBE_CONFIG))
-        self.assertEqual(config["default_approval_policy"], "smart-approve")
-
     def test_an_omitted_tool_list_scaffolds_claude_alone(self):
         run_init(self.target, "generic")
         self.assertIn('tools = ["claude"]', self.read("scripts/layout.toml"))
@@ -258,6 +259,41 @@ class Scaffold(unittest.TestCase):
     def test_the_marketplace_channel_scaffolds_no_vibe_config(self):
         run_init(self.target, "generic", channel="marketplace")
         self.assertFalse((self.target / VIBE_CONFIG).exists())
+
+    def test_a_named_list_a_declared_list_overrides_fails_before_any_write(self):
+        self.write_layout(
+            '[harness]\nchannel = "copy"\ntools = ["claude", "opencode"]\n'
+        )
+        result = init_result(self.target, "generic", tools="claude,vibe")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("already declares tools = [claude, opencode]", result.stderr)
+        self.assertIn("[claude, vibe]", result.stderr)
+        self.assertFalse((self.target / "AGENTS.md").exists())
+
+    def test_a_named_list_the_surfaces_on_disk_override_fails_the_same_way(self):
+        self.write_layout('[harness]\nchannel = "copy"\n')
+        result = init_result(self.target, "generic", tools="claude,vibe")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("without a tools list", result.stderr)
+        self.assertFalse((self.target / "AGENTS.md").exists())
+
+    def test_the_summary_prints_the_tools_in_force_not_the_default(self):
+        self.write_layout(
+            '[harness]\nchannel = "copy"\ntools = ["claude", "opencode"]\n'
+        )
+        result = run_init(self.target, "generic")
+        self.assertIn('tools=["claude", "opencode"]', result.stdout)
+
+    def test_a_harness_table_in_any_spelling_never_gains_a_second_one(self):
+        for spelling in HARNESS_TABLE_SPELLINGS:
+            with self.subTest(spelling=spelling), tempfile.TemporaryDirectory() as td:
+                target = Path(td)
+                (target / "scripts").mkdir()
+                layout = target / "scripts/layout.toml"
+                layout.write_text(spelling, encoding="utf-8")
+                result = run_init(target, "generic")
+                self.assertIn("harness-table-injected=0", result.stdout)
+                self.assertEqual(layout.read_text(encoding="utf-8"), spelling)
 
     def test_claude_is_forced_on(self):
         run_init(self.target, "generic", tools="opencode", channel="copy")

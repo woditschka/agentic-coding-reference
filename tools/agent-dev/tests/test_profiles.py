@@ -5,6 +5,7 @@ import dataclasses
 import json
 import pathlib
 import re
+import subprocess
 import tomllib
 import typing
 import unittest
@@ -370,33 +371,28 @@ class VibeStateShape(unittest.TestCase):
                 self.assertEqual(root.share_rw_files, ())
                 self.assertEqual(root.project_dir, "")
 
-    def test_the_key_the_trust_file_the_config_and_the_sessions_are_not_shared(self):
-        # config.toml: Vibe saves it by a rename onto the file at startup, which
-        # a single-file mount refuses, and the session then does not start.
-        shared = set(self.root(".vibe").share_ro)
-        for name in (
-            ".env",
-            "trusted_folders.toml",
-            "config.toml",
-            "logs",
-            "vibehistory",
-            "worktrees",
-            "tools",
-        ):
-            with self.subTest(name=name):
-                self.assertNotIn(name, shared)
+    def test_exactly_eight_names_cross_from_the_vibe_home(self):
+        # Everything else stays private: the key, the trust file, the sessions
+        # and config.toml, which Vibe saves by a rename a single-file mount
+        # refuses.
+        self.assertEqual(
+            self.root(".vibe").share_ro,
+            (
+                "AGENTS.md",
+                "agents",
+                "hooks",
+                "hooks.toml",
+                "plugins",
+                "prompts",
+                "skills",
+                "skills.toml",
+            ),
+        )
 
     def test_the_vibe_home_is_per_project_and_the_agents_home_per_run(self):
         self.assertEqual(self.root(".vibe").lifetime, "project")
         self.assertEqual(self.root(".agents").lifetime, "run")
         self.assertEqual(self.root(".agents").share_ro, ("skills",))
-
-    def test_the_hook_scripts_cross_with_the_file_that_names_them(self):
-        # A shared hooks.toml whose scripts stayed on the host would name
-        # commands that do not exist inside.
-        shared = self.root(".vibe").share_ro
-        self.assertIn("hooks.toml", shared)
-        self.assertIn("hooks", shared)
 
     def test_both_homes_the_hosts_vibe_loads_from_are_protected(self):
         self.assertEqual(set(p.VIBE.protected), {".vibe", ".agents"})
@@ -411,10 +407,6 @@ class VibeStateShape(unittest.TestCase):
         self.assertEqual(p.VIBE.settings_env, p.VIBE_SETTINGS_ENV)
         self.assertIn(f"for line in ${p.VIBE_SETTINGS_ENV};", p.VIBE.prepare)
         self.assertTrue(p.VIBE.prepare.rstrip().endswith('exec "$@"'))
-
-    def test_the_prepare_step_evaluates_nothing(self):
-        self.assertNotIn("eval", p.VIBE.prepare)
-        self.assertIn('export "$line"', p.VIBE.prepare)
 
 
 class PinnedNameRank(unittest.TestCase):
@@ -585,11 +577,34 @@ class VibeImageStage(unittest.TestCase):
         ]
         self.assertEqual(paths, ['ENV PATH="${PATH}:/opt/vibe/bin"'])
 
-    def test_a_named_version_is_pinned_exactly_and_latest_is_unpinned(self):
-        stage = self.stage()
-        self.assertIn('spec="mistral-vibe==${VIBE_VERSION}"', stage)
-        self.assertIn('then spec="mistral-vibe"; else', stage)
-        self.assertIn('pip install --no-cache-dir "$spec"', stage)
+    def package_spec(self, version: str) -> str:
+        """Run the stage's own statement that picks the pip requirement, for one version."""
+        joined = self.stage().replace("\\\n", " ")
+        chooser = re.search(r"if \[[^;]*\]; then [^;]*spec=.*?; fi\b", joined)
+        assert chooser is not None
+        result = subprocess.run(
+            ["sh", "-c", chooser.group(0) + '; printf %s "$spec"'],
+            env={"PATH": "/usr/bin:/bin", "VIBE_VERSION": version},
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=True,
+        )
+        return result.stdout
+
+    def test_a_named_version_installs_exactly_that_release(self):
+        self.assertEqual(self.package_spec("9.8.7"), "mistral-vibe==9.8.7")
+
+    def test_the_word_latest_installs_the_newest_release(self):
+        self.assertEqual(self.package_spec("latest"), "mistral-vibe")
+
+    def test_the_shipped_default_is_one_release_in_the_stage_and_the_profile(self):
+        # Vibe's variable names and config order were read from one release,
+        # and Vibe ignores a variable it does not know.
+        default = re.search(r"(?m)^ARG VIBE_VERSION=(\S+)$", self.stage())
+        assert default is not None
+        self.assertRegex(default.group(1), r"^[0-9]+\.[0-9]+\.[0-9]+$")
+        self.assertEqual(default.group(1), p.VIBE.default_version)
 
     def test_the_stage_ends_as_the_unprivileged_account(self):
         users = [
@@ -598,9 +613,6 @@ class VibeImageStage(unittest.TestCase):
             if line.startswith("USER ")
         ]
         self.assertEqual(users[-1:], ["dev"])
-
-    def test_the_prepare_step_runs_the_system_python_isolated(self):
-        self.assertIn("python3 -I -c", p.VIBE.prepare)
 
 
 def pinned_models(tool_dir: str) -> set[str]:
@@ -746,6 +758,16 @@ class ImageAndInstaller(unittest.TestCase):
         for name, profile in p.PROFILES.items():
             with self.subTest(profile=name):
                 self.assertEqual(toolchain_hosts(profile.command), shared)
+
+    def test_a_stage_default_is_the_version_its_profile_names(self):
+        # The engine always passes the build argument, so a stage default that
+        # differed from the profile's would describe a build nobody runs.
+        text = DOCKERFILE.read_text()
+        for name, profile in p.PROFILES.items():
+            with self.subTest(profile=name):
+                self.assertIn(
+                    f"ARG {profile.build_arg}={profile.default_version}\n", text
+                )
 
     def test_the_version_variable_is_named_for_the_command_and_the_tool(self):
         for name, profile in p.PROFILES.items():

@@ -14,6 +14,7 @@ whose base is gone is pruned, never on a layer with failures. Stdlib only.
 
 import re
 import sys
+import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -35,8 +36,10 @@ FENCE = re.compile(r"^---[ \t]*$")
 TOML_SUFFIX = ".toml"
 TOML_DELIMITER = "'''"
 TOML_BODY_OPEN = re.compile(r"^instructions[ \t]*=[ \t]*'''[ \t]*$")
-TOML_TABLE = re.compile(r"^[ \t]*\[")
-TOML_ARRAY_OPEN = re.compile(r"=[ \t]*\[[^\]]*$")
+TOML_BODY_KEY = "instructions"
+TOML_FIRST_PRINTABLE = 0x20
+# DEL, and the separators splitlines() breaks on beyond the C0 range.
+TOML_REFUSED = "\x7f\x85\u2028\u2029"
 VARIANT_OF = re.compile(r"^variant-of:[ \t]*([A-Za-z0-9_-]+)[ \t]*$")
 
 
@@ -212,31 +215,49 @@ def _render_mirrors(layer: Path, agents_dir: Path, tally: Tally) -> int:
             tally.errors.append(error or f"FAIL: {base} is unusable")
             continue
         rendered_body = mirror_links(body)
+        refused = toml_body_refusal(read_raw(base))
         for mirror_dir, suffix in MIRROR_SURFACES:
-            _render_mirror(
-                layer / mirror_dir / f"{base.stem}{suffix}", rendered_body, tally
-            )
+            mirror = layer / mirror_dir / f"{base.stem}{suffix}"
+            if refused and suffix == TOML_SUFFIX:
+                tally.errors.append(
+                    f"FAIL: {mirror} cannot hold its base — {base} contains "
+                    f"{refused}, which a TOML literal string cannot carry unchanged"
+                )
+                continue
+            _render_mirror(mirror, rendered_body, tally)
     return bases
+
+
+def toml_body_refusal(base_raw: str) -> str | None:
+    """Name the character in a base that a TOML literal string cannot carry unchanged, or None."""
+    # A literal string takes no control character but tab and newline. The
+    # line separators beyond the newline are split by splitlines(), so a body
+    # holding one would come back with a line break in its place.
+    for char in base_raw:
+        code = ord(char)
+        if (code < TOML_FIRST_PRINTABLE and char not in "\t\n") or char in TOML_REFUSED:
+            return f"U+{code:04X}"
+    return None
 
 
 def toml_head(text: str) -> tuple[list[str] | None, str | None]:
     """Return a TOML mirror's head lines through the `instructions` opener, or the error refusing it."""
-    # A table header before the opener would move `instructions` into that
-    # table, so per-tool settings in a head use dotted keys.
-    in_array = False
-    for i, line in enumerate(text.splitlines()):
-        if TOML_BODY_OPEN.match(line):
-            return text.splitlines()[: i + 1], None
-        if in_array:
-            in_array = "]" not in line
-        elif TOML_TABLE.match(line):
-            return None, (
-                f"opens a table ({line.strip()}) before the instructions key — "
-                "use dotted keys in the head"
-            )
-        else:
-            in_array = TOML_ARRAY_OPEN.search(line) is not None
-    return None, "has no `instructions = '''` line closing its head"
+    lines = text.split("\n")
+    opener = next(
+        (i for i, line in enumerate(lines) if TOML_BODY_OPEN.match(line)), None
+    )
+    if opener is None:
+        return None, "has no `instructions = '''` line closing its head"
+    # Whatever follows the closing delimiter is hand-owned and the render
+    # would drop it, so the mirror is refused before anything is written.
+    rest = "\n".join(lines[opener + 1 :])
+    closed = rest.find(TOML_DELIMITER)
+    if closed != -1 and rest[closed:].strip("'").strip():
+        return None, (
+            "carries content after the closing delimiter — the render would "
+            "drop it; move those keys into the head as dotted keys"
+        )
+    return lines[: opener + 1], None
 
 
 def _toml_mirror_text(
@@ -252,7 +273,35 @@ def _toml_mirror_text(
     head, error = toml_head(mirror_raw)
     if head is None:
         return None, f"FAIL: {mirror} {error}"
-    return "\n".join(head + rendered_body + [TOML_DELIMITER]) + "\n", None
+    new_text = "\n".join(head + rendered_body + [TOML_DELIMITER]) + "\n"
+    error = _toml_result_error(head, rendered_body, new_text)
+    if error:
+        return None, f"FAIL: {mirror} {error}"
+    return new_text, None
+
+
+def _toml_result_error(
+    head: list[str], rendered_body: list[str], new_text: str
+) -> str | None:
+    # The composed file is judged by what a TOML parser reads from it: the
+    # body whole under a top-level `instructions`, and every head key kept.
+    try:
+        head_keys = tomllib.loads("\n".join(head[:-1]) + "\n")
+    except tomllib.TOMLDecodeError as exc:
+        return f"has a head that does not parse as TOML on its own: {exc}"
+    try:
+        result = tomllib.loads(new_text)
+    except tomllib.TOMLDecodeError as exc:
+        return f"would not parse as TOML once rendered: {exc}"
+    if result.get(TOML_BODY_KEY) != "\n".join(rendered_body) + "\n":
+        return (
+            "would not hold the body as a top-level `instructions` string — a "
+            "table header in the head moves the key; use dotted keys"
+        )
+    del result[TOML_BODY_KEY]
+    if result != head_keys:
+        return "would lose or change a head key once rendered"
+    return None
 
 
 def _markdown_mirror_text(

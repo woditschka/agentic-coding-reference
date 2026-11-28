@@ -17,6 +17,7 @@ import json
 import re
 import subprocess
 import sys
+import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -56,7 +57,6 @@ LEDGER_IGNORE = "\n# Handoff ledger (per-session, never committed)\n.scratch/\n"
 # project whose tools include its reader, outside the marketplace channel,
 # where no plugin serves that tool.
 TOOL_SKELETONS = {".vibe/config.toml": "vibe"}
-HARNESS_TABLE = re.compile(r"^\[harness\]", re.MULTILINE)
 
 INIT_SRC = HERE / "init"
 TEMPLATES_REL = Path(".claude") / "skills" / "doctor" / "templates"
@@ -181,8 +181,9 @@ def parse_request(argv: list[str]) -> Request:
         )
     optional = [*argv[REQUIRED_ARGS:], "", "", ""]
     harness_version, tools_arg, channel_arg = optional[:3]
-    # No optional tool is pre-selected: an omitted list scaffolds claude alone.
-    tools_csv = tools_arg or DEFAULT_TOOLS_CSV
+    # The request keeps the argument as given: an omitted list scaffolds
+    # claude alone, and only a named list can conflict with a declared one.
+    tools_csv = tools_arg
     # A typo'd tool name written into layout.toml would make every later
     # materialize silently drop that tool's surfaces.
     unknown = sorted(set(norm_tools(tools_csv)) - set(ALL_TOOLS))
@@ -224,6 +225,7 @@ def resolve_plan(request: Request) -> Plan:
     harness_date = read_stamp(HERE / "VERSION-DATE", "init")
     layout = target / "scripts" / "layout.toml"
     layout_preexisting = layout.exists()
+    tools = _tools_in_force(request, target, layout, preexisting=layout_preexisting)
     return Plan(
         request=request,
         target=target,
@@ -232,8 +234,8 @@ def resolve_plan(request: Request) -> Plan:
         ),
         templates=_templates(),
         stack_templates=HERE / "stacks" / request.stack / TEMPLATES_REL,
-        toml_array=tools_toml(request.tools_csv),
-        tools=_tools_in_force(request, target, layout, preexisting=layout_preexisting),
+        toml_array=tools_toml(",".join(tools)),
+        tools=tools,
         replacements={
             "PROJECT_NAME": request.project_name,
             "PROJECT_DESCRIPTION": request.project_description,
@@ -313,7 +315,8 @@ def _tools_in_force(
     # means the surfaces on disk, as materialize reads it, so a re-run never
     # scaffolds for a tool the project does not carry. Everywhere else the
     # request is what lands in the layout.
-    requested = tuple(dict.fromkeys(["claude", *norm_tools(request.tools_csv)]))
+    named = norm_tools(request.tools_csv)
+    requested = tuple(dict.fromkeys(["claude", *(named or [DEFAULT_TOOLS_CSV])]))
     if not preexisting:
         return requested
     try:
@@ -321,14 +324,39 @@ def _tools_in_force(
     except LayoutError as exc:
         raise InitError(FAILURE_EXIT, f"init: {exc}") from exc
     if declared:
-        return tuple(declared)
-    if not HARNESS_TABLE.search(layout.read_text(encoding="utf-8")):
+        in_force, source = tuple(declared), "already declares"
+    elif not has_harness_table(layout):
         return requested
-    return tuple(
-        tool
-        for tool, row in TOOLS.items()
-        if tool == "claude" or (target / row["agents_dir"]).is_dir()
-    )
+    else:
+        in_force = tuple(
+            tool
+            for tool, row in TOOLS.items()
+            if tool == "claude" or (target / row["agents_dir"]).is_dir()
+        )
+        source = (
+            "has a [harness] table without a tools list, so the surfaces on disk are"
+        )
+    # A named list that the kept layout overrides fails before any file is
+    # written, as a conflicting channel argument does.
+    if named and set(requested) != set(in_force):
+        raise InitError(
+            FAILURE_EXIT,
+            f"init: {layout} {source} tools = [{', '.join(in_force)}] — init "
+            f"never rewrites the list, and the request names "
+            f"[{', '.join(requested)}]; edit [harness] tools to change the set",
+        )
+    return in_force
+
+
+def has_harness_table(layout: Path) -> bool:
+    """Report whether the layout declares a harness table, in any TOML spelling."""
+    # Parsed, not matched by text: an indented header, an inline table and
+    # dotted keys all declare the table, and a second header would break it.
+    try:
+        data = tomllib.loads(layout.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+        raise InitError(FAILURE_EXIT, f"init: {layout} unreadable: {exc}") from None
+    return "harness" in data
 
 
 def _tool_skeleton_applies(plan: Plan, rel: str) -> bool:
@@ -437,9 +465,9 @@ def _inject_harness_table(plan: Plan, tally: Tally) -> None:
     # doctor requires, added without touching the project's own rules.
     if not plan.layout.is_file():
         return
-    layout_text = plan.layout.read_text(encoding="utf-8")
-    if HARNESS_TABLE.search(layout_text):
+    if has_harness_table(plan.layout):
         return
+    layout_text = plan.layout.read_text(encoding="utf-8")
     layout_text += (
         "\n# Harness identity (added by init): distribution channel + "
         "harness-project API revision.\n"

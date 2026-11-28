@@ -43,7 +43,7 @@ Entry order is the priority: the first entry is the one to take up next. An entr
 The repository is public and the list is not. Three rules hold on every verb.
 
 1. **Check first.** Run `git ls-files --error-unmatch ideas.md`. It must fail. When it succeeds, the file is tracked: stop and tell the owner.
-2. **Nothing leaves the file.** Never copy an entry, its heading or its evidence into a tracked file, a commit message, a decision record, a trend note or a prompt to a subagent that writes tracked files.
+2. **Nothing leaves the file.** Never copy an entry, its heading or its evidence into a tracked file, a commit message, a decision record or a trend note. The same holds for a prompt to a subagent that writes tracked files.
 3. **Public text is written fresh.** Work that grows out of an idea states its own case, from evidence that is fit to publish, and the owner reads it before it is committed.
 
 ## add
@@ -54,7 +54,7 @@ One step, then back to the work in hand.
 2. Confirm in one line: the heading, and that it is on the list.
 3. Ask nothing. A missing "Why" is written as what prompted the thought.
 
-Add without being asked when the owner mentions, in passing, something that is not the current task, and when a review, an eval or the session's own work turns up something worth keeping. Say so in one line.
+Add without being asked in two cases. The owner mentions, in passing, something that is not the current task. A review, an eval or the session's own work turns up something worth keeping. Say so in one line.
 
 A subagent never writes the list. Its recommendations and notes reach the main session, which adds the ones worth keeping and names their source.
 
@@ -65,7 +65,7 @@ A conversation, not a sort.
 1. Read the list. Read what is already decided and measured: `docs/adr/README.md` and the records it points to, `docs/project-history.md`, `evals/results/TREND.md`, and `docs/agentic-harness.md` § How the Harness Behaves.
 2. For each entry, say one of: already decided, with the record; contradicted by a decision, with the record; open.
 3. Size each open entry: a text change, an engine change, or a design that needs its own decision. Name what would measure it.
-4. Propose an order with one reason per entry. Weigh what the four tests weigh: does it keep the top of the funnel open, does it add a loop, does it stop trusting an agent's word, does it save time or money that is measured.
+4. Propose an order with one reason per entry. Weigh what the four tests weigh. Does it keep the top of the funnel open? Does it add a loop? Does it stop trusting an agent's word? Does it save time or money that is measured?
 5. Argue it with the owner. Hold a position where the evidence is clear; the owner decides.
 6. Rewrite the file in the agreed order. Remove an entry only on the owner's word.
 

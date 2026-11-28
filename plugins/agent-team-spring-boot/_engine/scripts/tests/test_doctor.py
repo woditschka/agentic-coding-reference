@@ -106,6 +106,7 @@ EXTRA_REVIEWER = "perf-reviewer"
 UNDECLARED_REVIEWER = "payment-reviewer"
 MISNAMED_EXTRA = "perf"
 UNKNOWN_TOOL = "cursor"
+MALFORMED_TOOLS_VALUES = ('"claude"', "[1]")
 
 HOOK = "handoff-allow.py"
 HOOK_SUBSTRING = "allow.py"
@@ -592,6 +593,34 @@ class LayoutTables(DoctorCase):
             'verbs = ["build", "handoff-log", "autofix-audit", "contracts-sync"]\n'
         )
         self.assert_failure_mentions("[gate] verbs lacks conventions-map")
+
+    def gate_command(self, command):
+        self.append_layout(f'\n[gate]\ncommand = "{command}"\nverbs = ["build"]\n')
+        return self.rows("layout-gate-command")
+
+    def test_a_gate_command_forcing_a_full_rebuild_warns_naming_the_token(self):
+        rows = self.gate_command("make clean build && make test --rerun-tasks")
+        self.assertEqual([r.status for r in rows], [doctor.WARN, doctor.WARN])
+        self.assertIn("`clean`", rows[0].detail)
+        self.assertIn("`--rerun-tasks`", rows[1].detail)
+        self.assertIn("the gate still passes", rows[0].detail)
+
+    def test_a_full_rebuild_warning_never_fails_the_doctor(self):
+        self.gate_command("go test -count=1 ./...")
+        self.assertEqual(
+            [f for f in self.failures() if f.check == "layout-gate-command"], []
+        )
+
+    def test_a_gate_command_without_such_a_token_passes(self):
+        rows = self.gate_command("make ci")
+        self.assertEqual([r.status for r in rows], [doctor.PASS])
+
+    def test_a_token_inside_another_word_does_not_warn(self):
+        rows = self.gate_command("make cleanup-check && ./run --rerun-tasks-later")
+        self.assertEqual([r.status for r in rows], [doctor.PASS])
+
+    def test_an_absent_gate_table_skips_the_command_check(self):
+        self.assertEqual(self.statuses("layout-gate-command"), [doctor.SKIP])
 
     def test_an_absent_gate_table_skips_the_vocabulary_check(self):
         self.assertEqual(self.statuses("layout-gate-verbs"), [doctor.SKIP])
@@ -1271,6 +1300,27 @@ class UndeclaredTools(DoctorCase):
         self.install(())
         self.assertEqual(self.failures(), [])
         self.assertIn(doctor.SKIP, self.statuses("reviewer-roster"))
+
+    def test_a_project_that_never_chose_vibe_carries_no_vibe_row(self):
+        self.install(())
+        self.assertEqual(self.rows("vibe-config"), [])
+
+    def test_a_vibe_directory_on_disk_counts_as_the_choice(self):
+        self.install(DEFAULT_TOOLS)
+        self.assert_failure_mentions(f"{VIBE_CONFIG} missing")
+
+    def test_a_malformed_list_fails_by_name_and_is_not_read_as_absent(self):
+        for malformed in MALFORMED_TOOLS_VALUES:
+            with self.subTest(malformed=malformed):
+                self.append_layout(f"tools = {malformed}\n")
+                self.assert_failure_mentions(
+                    "harness.tools must be a list of tool names"
+                )
+                layout = self.root / "scripts/layout.toml"
+                text = layout.read_text(encoding="utf-8")
+                layout.write_text(
+                    text.replace(f"tools = {malformed}\n", ""), encoding="utf-8"
+                )
 
 
 class VibeConfig(DoctorCase):

@@ -47,6 +47,13 @@ VIBE_HEAD = (
 )
 VIBE = VIBE_HEAD + "Stale vibe body.\n'''\n"
 TOML_DELIMITER = "'''"
+UNCARRIABLE_CHARACTERS = {
+    "form feed": "\x0c",
+    "start of heading": "\x01",
+    "delete": "\x7f",
+    "bare carriage return": "\r",
+    "line separator": "\u2028",
+}
 A_TABLE_HEADER = "[tools.bash]"
 
 MARKDOWN_MIRRORS = (
@@ -162,8 +169,60 @@ class MirrorRender(unittest.TestCase):
         self.write(VIBE_MIRROR, with_table)
         result = self.run_render()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("opens a table", result.stderr)
+        self.assertIn("top-level `instructions` string", result.stderr)
         self.assertEqual(self.read(VIBE_MIRROR), with_table)
+
+    def assert_refused_unchanged(self, mirror_text, fragment):
+        self.write(VIBE_MIRROR, mirror_text)
+        result = self.run_render()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(fragment, result.stderr)
+        self.assertEqual(self.read(VIBE_MIRROR), mirror_text)
+
+    def test_keys_after_the_closing_delimiter_are_refused_not_dropped(self):
+        self.assert_refused_unchanged(
+            VIBE + 'tools.bash.permission = "ask"\n',
+            "content after the closing delimiter",
+        )
+
+    def test_a_string_value_that_looks_like_an_array_does_not_hide_a_table(self):
+        head = (
+            'description = "x = [a"\n[tools]\ninstructions = ' + TOML_DELIMITER + "\n"
+        )
+        self.assert_refused_unchanged(head, "top-level `instructions` string")
+
+    def test_an_opener_line_inside_a_multi_line_string_is_refused(self):
+        head = (
+            'description = """\n'
+            "instructions = " + TOML_DELIMITER + "\n"
+            '"""\n'
+            "instructions = " + TOML_DELIMITER + "\n"
+        )
+        self.assert_refused_unchanged(head, "does not parse as TOML on its own")
+
+    def test_a_nested_array_in_the_head_renders(self):
+        nested = VIBE_HEAD.replace(
+            "instructions = ",
+            'allowed_models = [\n  [\n    "a",\n  ],\n]\ninstructions = ',
+        )
+        self.write(VIBE_MIRROR, nested)
+        self.assertEqual(self.run_render().returncode, 0)
+        rendered = tomllib.loads(self.read(VIBE_MIRROR))
+        self.assertEqual(rendered["allowed_models"], [["a"]])
+        self.assertIn(IN_BODY_RULE_LINE, rendered["instructions"])
+
+    def test_a_base_character_a_literal_string_cannot_carry_is_refused(self):
+        for name, char in UNCARRIABLE_CHARACTERS.items():
+            with self.subTest(character=name):
+                self.write(VIBE_MIRROR, VIBE)
+                self.write(
+                    ".claude/agents/sample.md",
+                    f"---\nname: sample\n---\nBefore{char}after.\n",
+                )
+                result = self.run_render()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(f"U+{ord(char):04X}", result.stderr)
+                self.assertEqual(self.read(VIBE_MIRROR), VIBE)
 
     def test_a_toml_mirror_without_the_instructions_line_is_refused(self):
         self.write(VIBE_MIRROR, 'description = "Sample"\n')

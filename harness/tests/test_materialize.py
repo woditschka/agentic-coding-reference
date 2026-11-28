@@ -2,6 +2,7 @@
 """Pin the materialize contract: roster parity, extras, layout gating, channel slivers, verify, and the plan."""
 
 import contextlib
+import importlib
 import io
 import os
 import re
@@ -44,6 +45,10 @@ KEYLESS_LAYOUT = (
     'command = "make ci"\n'
 )
 A_DECLARED_LAYOUT = COPY_LAYOUT + 'tools = ["claude", "opencode"]\n'
+UNPLACEABLE_HARNESS_TABLES = (
+    'harness = { channel = "copy" }\n',
+    'harness.channel = "copy"\n',
+)
 NO_HARNESS_LAYOUT = 'test_name_pattern = "^Test"\n'
 DUPLICATE_KEY_LAYOUT = '[harness]\nchannel = "marketplace"\nchannel = "copy"\n'
 NON_TABLE_LAYOUT = 'harness = "copy"\n'
@@ -197,10 +202,11 @@ class RosterParity(unittest.TestCase):
             self.assertIn(row["agents_dir"], doctor.MARKETPLACE_PLUGIN_PATHS, tool)
 
     def test_the_grading_planner_treats_every_tool_root_as_runtime(self):
-        planner = (ROOT / "core/scripts/grading/planner.py").read_text(encoding="utf-8")
+        with mock.patch.object(sys, "path", [str(ROOT / "core/scripts"), *sys.path]):
+            planner = importlib.import_module("grading.planner")
         for tool, row in registry.TOOLS.items():
             tool_root = row["agents_dir"].split("/", 1)[0] + "/"
-            self.assertIn(f'"{tool_root}"', planner, tool)
+            self.assertIn(tool_root, planner.RUNTIME_PREFIXES, tool)
 
     def test_doctor_required_chapters_match_managed_chapters_headings(self):
         source = (ROOT / "rules-file/managed-chapters.md").read_text(encoding="utf-8")
@@ -356,6 +362,44 @@ class UndeclaredTools(unittest.TestCase):
         self.assertIn("would add", result.stdout)
         self.assertIn('tools = ["claude"]', result.stdout)
         self.assertEqual(self.layout(target), KEYLESS_LAYOUT)
+
+    def test_a_crlf_layout_keeps_its_line_endings_byte_for_byte(self):
+        crlf = KEYLESS_LAYOUT.replace("\n", "\r\n").encode()
+        target = a_target(self)
+        (target / "scripts").mkdir()
+        (target / "scripts/layout.toml").write_bytes(crlf)
+        result = run_script("record-tools", str(target))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        anchor = b'spec_version = "0.2.0"\r\n'
+        self.assertEqual(
+            (target / "scripts/layout.toml").read_bytes(),
+            crlf.replace(anchor, anchor + b'tools = ["claude"]\r\n'),
+        )
+
+    def test_an_indented_or_spaced_header_takes_the_line(self):
+        for header in ("  [harness]", "[ harness ]"):
+            with self.subTest(header=header):
+                target = a_target(self, f'{header}\nchannel = "copy"\n')
+                result = run_script("record-tools", str(target))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(registry.read_harness_layout(target).tools, ["claude"])
+
+    def test_a_table_with_no_header_line_fails_naming_the_line_to_add(self):
+        for layout in UNPLACEABLE_HARNESS_TABLES:
+            with self.subTest(layout=layout):
+                target = a_target(self, layout)
+                result = run_script("record-tools", str(target))
+                self.assertEqual(result.returncode, 1)
+                self.assertIn('add `tools = ["claude"]`', result.stderr)
+                self.assertIn("by hand", result.stderr)
+                self.assertEqual(self.layout(target), layout)
+
+    def test_show_says_the_list_is_detected_from_directories(self):
+        target = a_target(self, KEYLESS_LAYOUT)
+        (target / ".github/agents").mkdir(parents=True)
+        result = run_script("record-tools", str(target), "--show")
+        self.assertIn('tools = ["claude", "copilot"]', result.stdout)
+        self.assertIn("detected from the agent directories present", result.stdout)
 
     def test_a_declared_list_is_never_rewritten(self):
         target = a_target(self, A_DECLARED_LAYOUT)

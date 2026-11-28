@@ -69,6 +69,9 @@ class Profile:
     build_arg: str
     cache_bust_arg: str
     version_env: str
+    # The version a build installs when that env var is unset: "latest", or a
+    # release number for a tool whose facts here were read from one release.
+    default_version: str
     roots: tuple[StateRoot, ...]
     # Home-relative paths that decide how the tool runs on the host. Every
     # tool's session refuses each of them as a writable mount, as a path
@@ -241,31 +244,19 @@ VIBE_SETTINGS_ENV = "VIBE_DEV_ENV"
 VIBE_OW_PROVIDER = "open-weight"
 # Vibe counts its request timeout in seconds.
 VIBE_OW_TIMEOUT_S = OW_TIMEOUT_MS // 1000
+# The mistral-vibe release every Vibe fact in this module was read from: the
+# variable names, the telemetry switch and the config layer order. Vibe ignores
+# a variable it does not know, so a later release could drop one unnoticed.
+VIBE_VERSION = "3.1.5"
 # Runs inside the session before vibe starts, as one line: the profile record
-# carries no newline.
-# Step 1 exports each line of the settings document. The lines are split on
-# newlines with globbing off and exported as literal text: nothing is evaluated.
-# Step 2 writes a trust file that names the launch directory alone. Vibe loads
-# a project's .vibe/ config, agents, skills, hooks and AGENTS.md only from a
-# trusted folder, and the host's trust file is never shared. The project mounts
-# at its own path, so the entry equals the host path.
-# Python writes the entry because a path may carry a quote, a backslash or a
-# newline: json.dumps escapes each as a TOML basic string accepts it, and DEL
-# is the one control character JSON leaves raw. -I keeps the project directory
-# off sys.path, so a json.py in the project is never imported.
-# A failed write leaves no trust file: vibe then asks, and nothing stale stays.
+# carries no newline. It exports each line of the settings document. The lines
+# are split on newlines with globbing off and exported as literal text: nothing
+# is evaluated. It writes no trust file: Vibe's own trust prompt decides
+# whether the project's .vibe/ content loads.
 VIBE_PREPARE = (
     "nl=$(printf '\\nx'); nl=${nl%x}; set -f; IFS=$nl; "
     f'for line in ${VIBE_SETTINGS_ENV}; do export "$line"; done; '
     f"unset IFS; set +f; unset {VIBE_SETTINGS_ENV} line nl; "
-    'd="$HOME/.vibe"; f="$d/trusted_folders.toml"; mkdir -p "$d"; rm -f "$f"; '
-    "python3 -I -c '"
-    "import json, os, sys; "
-    'entry = json.dumps(os.getcwd(), ensure_ascii=False).replace("\\x7f", "\\\\u007f"); '
-    'data = ("trusted = [" + entry + "]\\nuntrusted = []\\n").encode(); '
-    'open(sys.argv[1], "wb").write(data)'
-    '\' "$f" || { rm -f "$f"; '
-    "echo 'vibe-dev: could not write the trust file; vibe asks before it loads this project' >&2; }; "
     'exec "$@"'
 )
 
@@ -283,10 +274,12 @@ def vibe_session_settings(config: Config, *, open_weight: bool) -> str:
     if open_weight:
         if config.open_weight is None:
             raise ConfigError("--ow needs an [open-weight] table in the config")
-        # The environment layer outranks the project's config file, so a
-        # project's own provider entry cannot redirect the session past the
-        # proxy. The catalog is off: it lists Mistral's models, and the peer
-        # serves the mapped ones only.
+        # Defaults for a cooperative session, not guarantees. The environment
+        # layer outranks the project's config file, but a project agent
+        # profile outranks it, and the session can write its own .env. A
+        # project that repoints the provider gains no route: the proxy decides
+        # every one. The catalog is off: it lists Mistral's models, and the
+        # peer serves the mapped ones only.
         env["VIBE_ENABLE_MODEL_CATALOG"] = "false"
         # No api_key_env_var: Vibe sends no key to a provider that names none.
         env["VIBE_PROVIDERS"] = json.dumps(
@@ -327,6 +320,7 @@ CLAUDE = Profile(
     build_arg="CLAUDE_VERSION",
     cache_bust_arg="CLAUDE_CACHE_BUST",
     version_env="CLAUDE_DEV_CLAUDE_VERSION",
+    default_version="latest",
     roots=(
         # Claude Code loads rules, settings and per-project memory from this
         # root, so the shadow is per project and separate under --ow: a file
@@ -401,6 +395,7 @@ OPENCODE = Profile(
     build_arg="OPENCODE_VERSION",
     cache_bust_arg="OPENCODE_CACHE_BUST",
     version_env="OPENCODE_DEV_OPENCODE_VERSION",
+    default_version="latest",
     roots=(
         # OpenCode loads plugins, agents, commands and MCP servers from its
         # config directory and runs provider SDKs from its cache. Those roots
@@ -478,10 +473,13 @@ VIBE = Profile(
     build_arg="VIBE_VERSION",
     cache_bust_arg="VIBE_CACHE_BUST",
     version_env="VIBE_DEV_VIBE_VERSION",
+    default_version=VIBE_VERSION,
     roots=(
         # Vibe keeps everything per user under ~/.vibe: config, hooks, agents,
         # skills, plugins, the API key, the trust file and one session store
-        # for every project. The shadow is per project and separate under --ow.
+        # for every project. The trust file stays private, so the answer to
+        # Vibe's trust prompt persists for this project and never reaches the
+        # host. The shadow is per project and separate under --ow.
         # Behavior config shares read-only. Nothing shares read-write: the
         # session store is global, so sharing it would expose every project's
         # sessions.
@@ -594,6 +592,7 @@ def shell_profile(profile: Profile) -> str:
         f"BUILD_ARG={profile.build_arg}",
         f"CACHE_BUST_ARG={profile.cache_bust_arg}",
         f"VERSION_ENV={profile.version_env}",
+        f"DEFAULT_VERSION={profile.default_version}",
         f"REPLICA={profile.replica}",
         f"REPLICA_SCRUBBER={profile.replica_scrubber}",
         f"CREDENTIAL_ENV={profile.credential_env}",

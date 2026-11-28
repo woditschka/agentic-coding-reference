@@ -585,9 +585,10 @@ def _variant_mirror_problems(
 ) -> list[str]:
     """Hold each mirror of a variant to the pin its tier's plain agents carry there."""
     # The mirror frontmatter is hand-owned, so the saving the model pin
-    # carries to Copilot and OpenCode rests on this comparison alone. A
-    # surface whose plain agents all pin one value runs one model: the tier's
-    # pin is that value, and the variant runs what its base runs there.
+    # carries to Copilot and OpenCode rests on this comparison alone. Vibe is
+    # the fourth mirror surface and saves nothing: a surface whose plain
+    # agents all pin one value runs one model, the tier's pin is that value,
+    # and the variant runs what its base runs there.
     tier = [
         agent for agent in plain if agent.scalar("model") == variant.scalar("model")
     ]

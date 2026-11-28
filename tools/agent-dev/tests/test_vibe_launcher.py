@@ -5,11 +5,11 @@ import http.server
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import threading
-import tomllib
 import unittest
 
 import agent_dev_profiles as p
@@ -49,6 +49,11 @@ ENV_PROBE = (
 )
 
 
+# Prints the working directory and the two arguments after $0.
+ECHO_ARGS = 'pwd -P; echo "$1|$2"'
+ARGS = ("x", "a b", "*")
+
+
 def project_key(path: pathlib.Path) -> str:
     """Return the per-project shadow key the launcher derives from the physical path."""
     return project_shadow_key(str(path))
@@ -69,15 +74,33 @@ def argv_stub() -> str:
     )
 
 
+def prepare_shells() -> list[str]:
+    """Name the shells the prepare step is driven with: the host's sh, and dash when present."""
+    # The session's sh is dash (Debian); the host's may be another shell.
+    return ["sh", *(["dash"] if shutil.which("dash") else [])]
+
+
+def mktemp_stub() -> str:
+    """Create an untemplated directory under TMPDIR; pass every other call through."""
+    # The build verb asks for `mktemp -d` with no template. macOS then picks
+    # the per-user temp directory whatever TMPDIR says, outside the fixture.
+    return (
+        "#!/bin/sh\n"
+        'PATH="${PATH#*:}"\n'
+        'if [ "$#" = 1 ] && [ "$1" = -d ]; then exec mktemp -d "$TMPDIR/ctx.XXXXXX"; fi\n'
+        'exec mktemp "$@"\n'
+    )
+
+
 def run_prepare(
-    home: pathlib.Path, cwd: pathlib.Path, document: str | None
+    home: pathlib.Path, cwd: pathlib.Path, document: str | None, shell: str = "sh"
 ) -> subprocess.CompletedProcess[str]:
     """Run the profile's prepare step as the session does, ending in an environment probe."""
     env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(home)}
     if document is not None:
         env[p.VIBE_SETTINGS_ENV] = document
     return subprocess.run(
-        ["sh", "-c", p.VIBE.prepare, "sh", sys.executable, "-I", "-c", ENV_PROBE],
+        [shell, "-c", p.VIBE.prepare, "sh", sys.executable, "-I", "-c", ENV_PROBE],
         cwd=str(cwd),
         env=env,
         capture_output=True,
@@ -93,12 +116,6 @@ def probed_environment(result: subprocess.CompletedProcess[str]) -> dict[str, st
     return dict(record.split("=", 1) for record in records)
 
 
-def trusted_folders(home: pathlib.Path) -> dict[str, list[str]]:
-    """Parse the trust file the prepare step wrote, as Vibe's own reader does."""
-    with (home / ".vibe" / "trusted_folders.toml").open("rb") as handle:
-        return tomllib.load(handle)
-
-
 class VibeLauncher(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -110,9 +127,15 @@ class VibeLauncher(unittest.TestCase):
         for d in (self.home, self.data, self.project):
             d.mkdir(parents=True)
         vibe = self.home / ".vibe"
-        for name in ("agents", "hooks", "skills", "logs/session"):
+        for name in ("agents", "hooks", "plugins", "prompts", "skills", "logs/session"):
             (vibe / name).mkdir(parents=True)
-        for name in ("AGENTS.md", "hooks.toml", "config.toml", "vibehistory"):
+        for name in (
+            "AGENTS.md",
+            "hooks.toml",
+            "skills.toml",
+            "config.toml",
+            "vibehistory",
+        ):
             (vibe / name).write_text("")
         (vibe / ".env").write_text(f"MISTRAL_API_KEY={SOME_HOST_KEY}\n")
         (vibe / "trusted_folders.toml").write_text(
@@ -133,6 +156,7 @@ class VibeLauncher(unittest.TestCase):
             "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
             "HOME": str(self.home),
             "VIBE_DEV_HOME": str(self.data),
+            "TMPDIR": str(self.tmp),
             # The sibling tools' data dirs are fenced too; keep them outside
             # every path a test mounts.
             "CLAUDE_DEV_HOME": str(self.tmp / "claude-data"),
@@ -180,19 +204,20 @@ class Plan(VibeLauncher):
     def test_the_agents_home_is_discarded_with_the_session(self):
         self.assertEqual(self.rows(self.access())["~/.agents"], DISCARDED)
 
-    def test_host_config_is_shared_read_only_and_only_what_exists(self):
+    def test_every_named_share_the_host_has_crosses_read_only(self):
         rows = self.rows(self.access())
-        for path in (
-            "~/.vibe/AGENTS.md",
-            "~/.vibe/agents",
-            "~/.vibe/hooks",
-            "~/.vibe/hooks.toml",
-            "~/.vibe/skills",
-            "~/.agents/skills",
-        ):
+        shared = [f"~/.vibe/{name}" for name in p.VIBE.roots[0].share_ro]
+        self.assertEqual(len(shared), 8)
+        for path in (*shared, "~/.agents/skills"):
             with self.subTest(path=path):
                 self.assertEqual(rows[path], READ_ONLY)
+
+    def test_a_share_the_host_lacks_is_not_mounted(self):
+        shutil.rmtree(self.home / ".vibe" / "plugins")
+        (self.home / ".vibe" / "skills.toml").unlink()
+        rows = self.rows(self.access())
         self.assertNotIn("~/.vibe/plugins", rows)
+        self.assertNotIn("~/.vibe/skills.toml", rows)
 
     def test_nothing_under_either_root_is_shared_read_write(self):
         # The session store holds every project's sessions, so no part of it
@@ -255,12 +280,6 @@ class FirstRun(VibeLauncher):
         self.assertIn("first run in this project", result.stderr)
         self.assertIn("vibe-dev --setup", result.stderr)
         self.assertIn("no key is read from the host", result.stderr)
-
-    def test_a_project_with_state_prints_no_hint(self):
-        self.access()
-        shadow = self.data / "state" / "vibe-state" / project_key(self.project)
-        (shadow / ".env").write_text("")
-        self.assertNotIn("first run", self.access().stderr)
 
     def test_a_session_on_a_peer_prints_no_setup_hint(self):
         self.assertNotIn("first run", self.access("--ow").stderr)
@@ -343,9 +362,14 @@ class Help(VibeLauncher):
         self.assertNotIn("--ide", result.stdout)
 
     def test_help_says_the_classifier_is_no_sandbox(self):
-        out = self.run_command("help").stdout
-        self.assertIn("smart-approve` is a\nclassifier, not a sandbox", out)
+        out = " ".join(self.run_command("help").stdout.split())
+        self.assertIn("smart-approve` is a classifier, not a sandbox", out)
         self.assertIn("The container and the proxy are the confinement", out)
+
+    def test_help_says_trust_is_vibes_own_prompt_and_names_the_headless_flag(self):
+        out = " ".join(self.run_command("help").stdout.split())
+        self.assertIn("The launcher trusts no folder", out)
+        self.assertIn("--trust", out)
 
 
 class Launch(VibeLauncher):
@@ -359,6 +383,7 @@ class Launch(VibeLauncher):
         self.log = self.tmp / "docker.log"
         write_executable(self.bin_dir / "ps", ps_stub())
         write_executable(self.bin_dir / "docker", argv_stub())
+        write_executable(self.bin_dir / "mktemp", mktemp_stub())
         server = http.server.HTTPServer(("127.0.0.1", 0), _Listing)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
@@ -541,7 +566,31 @@ class Launch(VibeLauncher):
         seen = probed_environment(result)
         exported = {k: v for k, v in seen.items() if k.startswith("VIBE_")}
         self.assertEqual(exported, self.document(calls))
-        self.assertEqual(trusted_folders(scratch)["trusted"], [str(self.project)])
+        self.assertFalse((scratch / ".vibe").exists())
+
+    def test_the_launch_writes_no_trust_file_into_the_project_shadow(self):
+        # Vibe's own prompt decides; a launcher-written file would let a
+        # repository's hooks run before anyone answered.
+        self.launch()
+        shadow = self.data / "state" / "vibe-state" / project_key(self.project)
+        self.assertFalse((shadow / "trusted_folders.toml").exists())
+
+    def test_a_passed_trust_flag_reaches_vibe_and_none_is_injected(self):
+        _, calls = self.launch()
+        self.assertNotIn("--trust", self.session_exec(calls))
+        _, calls = self.launch("-p", "hi", "--trust")
+        self.assertEqual(self.session_exec(calls)[-4:], ["vibe", "-p", "hi", "--trust"])
+
+    def test_a_build_installs_the_pinned_release_unless_the_variable_names_another(
+        self,
+    ):
+        _, calls = self.launch("build")
+        build = next(c for c in calls if c[0] == "build")
+        self.assertIn(f"VIBE_VERSION={p.VIBE_VERSION}", build)
+        _, calls = self.launch("build", VIBE_DEV_VIBE_VERSION="9.8.7")
+        build = next(c for c in calls if c[0] == "build")
+        self.assertIn("VIBE_VERSION=9.8.7", build)
+        self.assertNotIn(f"VIBE_VERSION={p.VIBE_VERSION}", build)
 
     def test_the_run_directory_is_removed_after_the_launch(self):
         self.launch()
@@ -550,7 +599,7 @@ class Launch(VibeLauncher):
 
 
 class PrepareStep(unittest.TestCase):
-    """The snippet the session runs before vibe, driven with the host's own sh and python3."""
+    """The snippet the session runs before vibe, driven with the host's sh and with dash when present."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -561,117 +610,67 @@ class PrepareStep(unittest.TestCase):
         self.home.mkdir()
         self.project.mkdir()
 
-    def prepared(self, cwd: pathlib.Path, document: str | None = "A=1"):
-        result = run_prepare(self.home, cwd, document)
+    def prepared(self, document: str | None, shell: str):
+        result = run_prepare(self.home, self.project, document, shell)
         self.assertEqual(result.returncode, 0, result.stderr)
         return result
-
-    def test_the_trust_file_names_the_launch_directory_and_nothing_else(self):
-        self.prepared(self.project)
-        self.assertEqual(
-            trusted_folders(self.home),
-            {"trusted": [str(self.project)], "untrusted": []},
-        )
-
-    def test_a_trust_file_naming_other_folders_is_replaced(self):
-        vibe = self.home / ".vibe"
-        vibe.mkdir()
-        (vibe / "trusted_folders.toml").write_text(
-            'trusted = ["/", "/somewhere/else"]\nuntrusted = []\n'
-        )
-        self.prepared(self.project)
-        self.assertEqual(trusted_folders(self.home)["trusted"], [str(self.project)])
-
-    def test_a_trust_file_that_is_a_symlink_is_replaced_not_written_through(self):
-        vibe = self.home / ".vibe"
-        vibe.mkdir()
-        elsewhere = self.tmp / "elsewhere.toml"
-        elsewhere.write_text("untouched")
-        (vibe / "trusted_folders.toml").symlink_to(elsewhere)
-        self.prepared(self.project)
-        self.assertEqual(elsewhere.read_text(), "untouched")
-        self.assertFalse((vibe / "trusted_folders.toml").is_symlink())
-
-    def test_a_directory_name_with_a_quote_a_backslash_and_a_line_feed(self):
-        cwd = self.tmp / 'a"b\\c\nd'
-        cwd.mkdir()
-        self.prepared(cwd)
-        self.assertEqual(trusted_folders(self.home)["trusted"], [str(cwd)])
-
-    def test_a_directory_name_with_a_delete_byte_and_a_tab(self):
-        # TOML refuses a raw delete byte in a basic string, and JSON leaves it raw.
-        cwd = self.tmp / "a\x7fb\tc"
-        cwd.mkdir()
-        self.prepared(cwd)
-        self.assertEqual(trusted_folders(self.home)["trusted"], [str(cwd)])
-
-    def test_a_directory_name_with_a_closing_bracket_and_a_second_entry(self):
-        cwd = self.tmp / 'x", "'
-        cwd.mkdir()
-        (cwd / "]").mkdir()
-        self.prepared(cwd / "]")
-        self.assertEqual(trusted_folders(self.home)["trusted"], [str(cwd / "]")])
-
-    def test_a_json_module_in_the_project_is_not_imported(self):
-        (self.project / "json.py").write_text("raise SystemExit(7)\n")
-        self.prepared(self.project)
-        self.assertEqual(trusted_folders(self.home)["trusted"], [str(self.project)])
 
     def test_each_line_is_exported_as_literal_text(self):
         # Spaces, quotes, a glob, a dollar sign, a command substitution and a
         # semicolon: none is expanded, split or run.
         value = '[{"a b":"*"}] $HOME $(touch pwned) `touch pwned`; touch pwned'
-        result = self.prepared(self.project, f"VIBE_A={value}\nVIBE_B=second=value")
-        seen = probed_environment(result)
-        self.assertEqual(seen["VIBE_A"], value)
-        self.assertEqual(seen["VIBE_B"], "second=value")
-        self.assertFalse((self.project / "pwned").exists())
+        for shell in prepare_shells():
+            with self.subTest(interpreter=shell):
+                result = self.prepared(f"VIBE_A={value}\nVIBE_B=second=value", shell)
+                seen = probed_environment(result)
+                self.assertEqual(seen["VIBE_A"], value)
+                self.assertEqual(seen["VIBE_B"], "second=value")
+                self.assertFalse((self.project / "pwned").exists())
 
     def test_a_line_that_is_a_glob_matching_a_project_file_is_not_expanded(self):
         (self.project / "VIBE_A=from-a-file-name").write_text("")
-        seen = probed_environment(self.prepared(self.project, "VIBE_A=*"))
-        self.assertEqual(seen["VIBE_A"], "*")
+        for shell in prepare_shells():
+            with self.subTest(interpreter=shell):
+                seen = probed_environment(self.prepared("VIBE_A=*", shell))
+                self.assertEqual(seen["VIBE_A"], "*")
 
     def test_the_settings_variable_itself_does_not_reach_vibe(self):
-        seen = probed_environment(self.prepared(self.project, "VIBE_A=1"))
-        self.assertNotIn(p.VIBE_SETTINGS_ENV, seen)
+        for shell in prepare_shells():
+            with self.subTest(interpreter=shell):
+                seen = probed_environment(self.prepared("VIBE_A=1", shell))
+                self.assertNotIn(p.VIBE_SETTINGS_ENV, seen)
 
     def test_an_absent_document_still_starts_the_tool(self):
-        seen = probed_environment(self.prepared(self.project, None))
-        self.assertEqual(seen["HOME"], str(self.home))
+        for shell in prepare_shells():
+            with self.subTest(interpreter=shell):
+                seen = probed_environment(self.prepared(None, shell))
+                self.assertEqual(seen["HOME"], str(self.home))
+
+    def test_the_step_writes_nothing_under_the_home_directory(self):
+        # No trust file, and no ~/.vibe created on Vibe's behalf.
+        for shell in prepare_shells():
+            with self.subTest(interpreter=shell):
+                self.prepared("VIBE_A=1", shell)
+                self.assertEqual(list(self.home.iterdir()), [])
 
     def test_the_tool_starts_in_the_launch_directory_with_its_arguments(self):
-        result = subprocess.run(
-            [
-                "sh",
-                "-c",
-                p.VIBE.prepare,
-                "sh",
-                "sh",
-                "-c",
-                'pwd -P; echo "$1|$2"',
-                "x",
-                "a b",
-                "*",
-            ],
-            cwd=str(self.project),
-            env={
-                "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-                "HOME": str(self.home),
-            },
-            capture_output=True,
-            text=True,
-            timeout=LAUNCH_TIMEOUT_S,
-            check=False,
-        )
-        self.assertEqual(result.stdout.splitlines(), [str(self.project), "a b|*"])
-
-    def test_a_trust_file_that_cannot_be_written_warns_and_still_starts_the_tool(self):
-        # A directory where the file belongs: the write fails.
-        (self.home / ".vibe" / "trusted_folders.toml" / "x").mkdir(parents=True)
-        result = self.prepared(self.project)
-        self.assertIn("could not write the trust file", result.stderr)
-        self.assertEqual(probed_environment(result)["HOME"], str(self.home))
+        for shell in prepare_shells():
+            with self.subTest(interpreter=shell):
+                result = subprocess.run(
+                    [shell, "-c", p.VIBE.prepare, "sh", "sh", "-c", ECHO_ARGS, *ARGS],
+                    cwd=str(self.project),
+                    env={
+                        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                        "HOME": str(self.home),
+                    },
+                    capture_output=True,
+                    text=True,
+                    timeout=LAUNCH_TIMEOUT_S,
+                    check=False,
+                )
+                self.assertEqual(
+                    result.stdout.splitlines(), [str(self.project), "a b|*"]
+                )
 
 
 if __name__ == "__main__":

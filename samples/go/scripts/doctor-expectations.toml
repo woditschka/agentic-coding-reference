@@ -38,6 +38,11 @@ vibe = ".vibe/agents/{name}.toml"
 # check drops out of the ledger unseen. The doctor fails a [gate] table that
 # lacks one of these; the stack's build verbs stay the project's to name.
 required_verbs = ["handoff-log", "autofix-audit", "contracts-sync", "conventions-map"]
+# Command words that make a build tool redo work whose inputs are unchanged: a
+# clean target, a rerun flag, a cache switch. They are plain tokens of a gate
+# command, matched as whole words, and name no stack. The doctor warns on one
+# in [gate] command and never fails: a project may keep the flag on purpose.
+full_rebuild_tokens = ["clean", "--rerun-tasks", "--no-build-cache", "--rerun", "-count=1", "-testcache", "-cache"]
 
 [cross_doc]
 # Every REQ-ID cited in `source` must be defined in `defined_in`. These two roles
