@@ -23,3 +23,6 @@ evals/results/TREND-dev.md
 
 # macOS Finder metadata; never committed, never published by Pages.
 .DS_Store
+
+# The owner's private ideas list (the ideas skill); never committed.
+/ideas.md
