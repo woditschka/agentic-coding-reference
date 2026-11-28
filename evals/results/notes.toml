@@ -636,3 +636,52 @@ system-design consultation (r1, $3.92) has no v0.4.13 counterpart. The bar
 holds 3/3; the judge's test-quality median reads 4, the reading the
 owner-reach acceptance arm held
 ([ADR](../../docs/adr/2026-11-02-the-owner-is-a-recorded-fact.md))."""
+
+[[note]]
+date = 2026-11-28
+task = "visit-edit"
+version = "v0.5.1"
+text = """
+The v0.5.1 rise, $5.06 to $6.79 a pass, is review depth. Two of three reps
+rewrote the requirement in a fix round; no v0.4.13 rep did. Since v0.5.1 a
+requirements finding dispatches the product expert first, and its rewrite
+is triaged before the implementer runs
+([ADR](../../docs/adr/2026-11-26-fix-owners-run-upstream-first.md)). r3 ran
+three builds, twelve reviews and one design consultation over 61 records
+in 27 minutes; r1, with no rewrite, ran two builds over 37 records in 16.
+The v0.4.13 reps span 23 to 32 records and 15 to 21 minutes. Burn moves
+from $0.31 to $0.35 a minute. Two three-rep dev arms on the same runtime
+read 16% and 2% above v0.4.13 on this task
+([ADR](../../docs/adr/2026-11-26-a-halt-stands-until-a-human-answers.md)).
+The bar holds 3/3. The judge reads design-fit 4, 5 and 3: all three samples
+score r3 at 3 for a validator the request did not ask for, whose rule
+differs from visit creation. The dearest rep bought no quality."""
+
+[[note]]
+date = 2026-11-28
+task = "vets-specialty-filter"
+version = "v0.5.1"
+text = """
+r3 split the requirement into two slices, the page filter and the JSON
+list, and ran design, build, a four-reviewer review and grading for each:
+65 records in 32 minutes. r1 and r2 ran one slice each in 13 and 15
+minutes. No v0.4.13 rep split. Cost per pass still falls, $7.10 to $6.35,
+on the two unsplit reps. The split is the product expert's sizing call on
+its first entry, before any routing rule of this version applies; one rep
+of a dev arm on 2026-11-27 split the same way. The bar holds 3/3."""
+
+[[note]]
+date = 2026-11-28
+text = """
+The v0.5.1 row is the first on a router that records each decision
+([ADR](../../docs/adr/2026-11-26-the-routing-decision-is-a-record.md)). Its
+fifteen ledgers hold 118 routing decisions and 152 agent starts; the
+decision before each start names its agent, and no override was recorded.
+Agent spend reads $20.97 against v0.4.13's $20.68. The row reached no
+ceiling and no standing halt but the refusal task's own, so those rest on
+the suites and the model check its ADRs cite. The judge ran after the
+sweep, from the committed patches, on its unchanged pin. Facet means over
+the twelve feature reps read design-fit 4.17, maintainability 4.17,
+test-quality 3.92 and doc-fit 4.92, against 4.33, 4.08, 4.00 and 4.92 on
+v0.4.13. One task median moves: maintainability on owners-page-param, 4
+to 5."""

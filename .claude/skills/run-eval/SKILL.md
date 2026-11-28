@@ -25,8 +25,8 @@ A sweep runs for hours, and its operator does something else meanwhile; one thre
 
 ## Before the start
 
-1. **Size it from the record.** Count the cells: tasks times reps. One rep-set costs the latest tagged row's Agent spend plus Grading spend in `evals/results/TREND.md`. Its duration is the sum of that row's per-task wall medians. Multiply by the reps. Never estimate a set's cost from memory.
-2. **Say what the sweep is for.** A dev arm reads a candidate beside a recorded row; an acceptance arm answers an ADR; a tagged sweep adds a trend row. Name the readings that decide it. A version comparison that decides a release runs both arms in one call, as the README's § Usage requires.
+1. **Size it from the record.** Count the cells: tasks times reps. One rep-set costs the latest tagged row's Agent spend plus Grading spend in `evals/results/TREND.md`. Its duration is the sum of that row's per-task wall medians. Multiply by the reps, and add the row's Judge spend for a sweep that runs the judge. Never estimate a set's cost from memory.
+2. **Say what the sweep is for.** A dev arm reads a candidate beside a recorded row; an acceptance arm answers an ADR; a tagged sweep adds a trend row. Name the readings that decide it. A version comparison that decides a release runs both arms in one call, as the README's § Usage requires. A tagged sweep runs with `--judge`: the pass bar cannot see a quality regression that keeps the pass rate, and the judge's facets are the one quality reading the pipeline under test does not author.
 3. **Ask once.** State cells, cost, duration and purpose, and wait for the user's go. A sweep the user ordered with its rep count needs no second ask.
 4. **Check the tree.** `git status --short` and the commit under test. A dev label carries `-dirty` for any uncommitted or untracked file; say which it is. A dev arm reads the generated plugins, so `harness/propagate-harness.sh` runs first.
 
@@ -35,7 +35,7 @@ A sweep runs for hours, and its operator does something else meanwhile; one thre
 5. **One sweep, one cell at a time.** Never start a second sweep or a probe beside it: the bench measures wall time, and a parallel run moves it.
 6. **Start it in the background with its own log.**
    ```bash
-   python3 evals/run_eval.py --version <v> --reps <n> [--task <id>] --exec claude-dev --keep-workdir > <log> 2>&1
+   python3 evals/run_eval.py --version <v> --reps <n> [--task <id>] [--judge] --exec claude-dev --keep-workdir > <log> 2>&1
    ```
 7. **Arm a watch before the first cell,** on the log, for cell starts, cell results, errors and the exit. Match failures as well as results. A watch expires; re-arm it each time and read the log for anything it missed.
 8. **Do not edit the repository while a dev arm runs.** Each cell copies the working tree as its harness, so an edit changes what later cells measure.
@@ -54,12 +54,12 @@ A sweep runs for hours, and its operator does something else meanwhile; one thre
 ## The close
 
 13. **One table for the whole sweep:** per task the reps, the mean, the recorded mean, and the change; the rep-set total against the record, both as whole-run spend.
-14. **State what the sweep exercised and what it did not.** A change that no cell reached is not verified by the sweep.
+14. **State what the sweep exercised and what it did not.** A change that no cell reached is not verified by the sweep. A tagged row with no judge scores is incomplete: `python3 evals/run_eval.py --judge-runs --version <v>` grades its recorded runs from their committed patches, with no agent run.
 15. **Say where the result lives.** A dev arm's folders and `TREND-dev.md` stay local and uncommitted; an ADR's Result paragraph is their record. A tagged sweep leaves run folders and regenerated trend views in the tree, to be recorded as their own commit.
 
 ## What it does NOT do
 
 - **Does not record a tagged sweep.** The notes, the figure and the commit are a separate step.
-- **Does not judge.** `--judge` and `--judge-runs` are the README's.
+- **Does not define the judge.** The rubric, its blindness and its pin are the README's; the skill only passes the flag.
 - **Does not touch the fixture repository.**
 - **Does not start a sweep without the user's word on its cost.**

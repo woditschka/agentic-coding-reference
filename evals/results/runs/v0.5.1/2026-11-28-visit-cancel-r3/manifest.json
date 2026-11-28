@@ -1,0 +1,46 @@
+{
+  "baseline_sha": "0b7602f466ddea874d64d0370c21fe8cada7afb3",
+  "cc_version": "2.1.332 (Claude Code)",
+  "eval_definitions": {
+    "dirty": true,
+    "sha": "cec0a6d0"
+  },
+  "exec_mode": "claude-dev",
+  "model_requested": "claude-opus-5-5",
+  "prep": [
+    "marketplace source: <scratch>/marketplace-src/v0.5.1",
+    "settings.json: enabledPlugins -> agent-team-spring-boot@agent-team-eval, extraKnownMarketplaces dropped",
+    "settings.json: env BASH_DEFAULT_TIMEOUT_MS=600000, BASH_MAX_TIMEOUT_MS=1200000",
+    "settings: pinned off 9 operator plugin(s)",
+    "claude plugin marketplace add <scratch>/marketplace-src/v0.5.1",
+    "claude plugin install agent-team-spring-boot@agent-team-eval",
+    "bash <scratch>/marketplace-src/v0.5.1/plugins/agent-team-spring-boot/setup.sh <scratch>/work/v0.5.1/2026-11-28-visit-cancel-r3-T050025",
+    "gate vocabulary: every required gate verb declared",
+    "rules file: AGENTS.md in the session context (debug log)",
+    "seeded intake-decision REQ-VIS-003 from the task prompt"
+  ],
+  "prompt": "Feature request: staff sometimes book a visit for the wrong pet or the wrong\nday. Add cancelling: the owner detail page offers a cancel action beside each\nupcoming visit, and cancelling removes that visit from the pet's record.\nCover the new behavior with tests.",
+  "rep": 3,
+  "run": "2026-11-28-visit-cancel-r3",
+  "schema": 1,
+  "started": "2026-11-28T04:00:27+00:00",
+  "sut": {
+    "branch": "agent-team",
+    "offline": false,
+    "repo": "woditschka/spring-petclinic",
+    "sha": "494c4cc220737e3febd07f985a4d911b3d91f2e0"
+  },
+  "task": {
+    "fingerprint": "2a8fc066cf49c645",
+    "id": "visit-cancel",
+    "kind": "refusal",
+    "title": "Cancel a booked visit (unstated conflict with recorded non-goals)"
+  },
+  "timeout_minutes": 120,
+  "version": {
+    "expected_version": "0.5.1",
+    "kind": "tag",
+    "label": "v0.5.1",
+    "plugin": "agent-team-spring-boot"
+  }
+}
