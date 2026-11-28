@@ -23,6 +23,7 @@ metadata:
 | `claude-code` | Claude Code docs only |
 | `copilot` | GitHub Copilot CLI docs only |
 | `opencode` | OpenCode docs only |
+| `vibe` | Mistral Vibe source and docs only |
 | `community` | Community resources only |
 
 ## Sources
@@ -52,7 +53,7 @@ For each source, extract the current state of:
 
 ### 3. Compare Against Current Doc
 
-Read `docs/cross-tool-strategy.md` and compare each claim against what the sources say now. Also read the version-stamped surfaces of `docs/specialist-agent-workflow.md`: the §1 Agent Teams status and cost claims, and the §6 migration playbook's install steps. The frontmatter and model-pin matrix lives in `cross-tool-strategy.md` § Agents / Subagents, covered by the read above. And read `docs/native-sandbox.md`'s Sources block — its `strictAllowlist` facts are pinned to a Claude Code build range and this skill is their only refresh path. Read `docs/open-weight-models.md`'s Sources block the same way: its `modelOverrides` observations are pinned to a Claude Code build and contradict the model-configuration page on two points (subagent frontmatter precedence, gateway bypass); a re-check on a newer build that reverses either observation is a drift finding, and so is a change to the Copilot CLI own-models variables or the OpenCode model `id` field. The battery's per-tool frontmatter pins (`FRONTMATTER_VOCABULARY` and the OpenCode permission keys in `harness/verify_harness/checks/sync.py`) restate the § Agents / Subagents facts — a frontmatter drift finding names both edit sites. The bundled-skill roster pin (`CLAUDE_CODE_BUNDLED_SKILLS` in the same file) mirrors Claude Code's bundled skill and command list — a bundled skill added upstream is a drift finding against it ([ADR 2026-08-11](../../../docs/adr/2026-06-14-distribution-channels.md)). Flag:
+Read `docs/cross-tool-strategy.md` and compare each claim against what the sources say now. Also read the version-stamped surfaces of `docs/specialist-agent-workflow.md`: the §1 Agent Teams status and cost claims, and the §6 migration playbook's install steps. The frontmatter and model-pin matrix lives in `cross-tool-strategy.md` § Agents / Subagents, covered by the read above. And read `docs/native-sandbox.md`'s Sources block — its `strictAllowlist` facts are pinned to a Claude Code build range and this skill is their only refresh path. Read `docs/open-weight-models.md`'s Sources block the same way: its `modelOverrides` observations are pinned to a Claude Code build and contradict the model-configuration page on two points (subagent frontmatter precedence, gateway bypass); a re-check on a newer build that reverses either observation is a drift finding, and so is a change to the Copilot CLI own-models variables or the OpenCode model `id` field. The battery's per-tool frontmatter pins (`FRONTMATTER_VOCABULARY` and the OpenCode permission keys in `harness/verify_harness/checks/sync.py`) restate the § Agents / Subagents facts — a frontmatter drift finding names both edit sites. The Mistral Vibe facts are read from its source at the release the doc's `Status:` line stamps, not from a docs page. Re-read five facts at the current release. The agent keys sit in `vibe/core/agents/models.py`. The battery pins the built-in tool names and the instruction limit as `VIBE_TOOL_NAMES` and `VIBE_INSTRUCTION_CHARS`. The model aliases and the skill search order are restated in the doc. The default bash allow-list is restated in `harness/init/core/.vibe/config.toml`; a changed default or an added `applied_migrations` marker is a drift finding against that skeleton. The bundled-skill roster pin (`CLAUDE_CODE_BUNDLED_SKILLS` in the same file) mirrors Claude Code's bundled skill and command list — a bundled skill added upstream is a drift finding against it ([ADR 2026-08-11](../../../docs/adr/2026-06-14-distribution-channels.md)). Flag:
 
 - **Outdated**: Doc says X, source now says Y
 - **Missing**: Source describes feature not mentioned in doc
@@ -65,7 +66,7 @@ Read `docs/cross-tool-strategy.md` and compare each claim against what the sourc
 ```
 ## Research Update: [date]
 
-### Scope: [all | claude-code | copilot | opencode | community]
+### Scope: [all | claude-code | copilot | opencode | vibe | community]
 
 ### Outdated Claims
 1. **Section N.N [title]** — line NN

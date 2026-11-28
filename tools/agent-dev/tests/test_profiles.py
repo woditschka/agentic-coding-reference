@@ -5,6 +5,7 @@ import dataclasses
 import json
 import pathlib
 import re
+import tomllib
 import typing
 import unittest
 
@@ -251,6 +252,171 @@ class OpenCodeSettings(unittest.TestCase):
             p.opencode_session_settings(a_config(), open_weight=True)
 
 
+class VibeSettings(unittest.TestCase):
+    def variables(self, config: c.Config, *, open_weight: bool) -> dict[str, str]:
+        text = p.vibe_session_settings(config, open_weight=open_weight)
+        return dict(line.split("=", 1) for line in text.split("\n"))
+
+    def ow_variables(self, *models: tuple[str, str]) -> dict[str, str]:
+        cfg = a_config(open_weight=an_ow_config(*models))
+        return self.variables(cfg, open_weight=True)
+
+    def test_without_ow_the_update_check_and_the_flag_fetch_are_off(self):
+        self.assertEqual(
+            self.variables(a_config(), open_weight=False),
+            {"VIBE_ENABLE_UPDATE_CHECKS": "false", "VIBE_EXPERIMENTS__ENABLE": "false"},
+        )
+
+    def test_every_line_is_one_vibe_variable_assignment(self):
+        cfg = a_config(open_weight=an_ow_config())
+        for open_weight in (False, True):
+            text = p.vibe_session_settings(cfg, open_weight=open_weight)
+            for line in text.split("\n"):
+                with self.subTest(open_weight=open_weight, line=line):
+                    self.assertRegex(line, r"^VIBE_[A-Z_]+=\S")
+
+    def test_the_document_never_declares_telemetry(self):
+        # The engine declares telemetry off from the profile, and the policy's
+        # [telemetry] table lifts that; a copy here could not be lifted.
+        cfg = a_config(open_weight=an_ow_config())
+        for open_weight in (False, True):
+            with self.subTest(open_weight=open_weight):
+                self.assertNotIn(
+                    "VIBE_ENABLE_TELEMETRY",
+                    self.variables(cfg, open_weight=open_weight),
+                )
+        self.assertEqual(p.VIBE.telemetry_off, "VIBE_ENABLE_TELEMETRY=false")
+
+    def test_with_ow_one_keyless_generic_provider_points_at_the_reverse_port(self):
+        providers = json.loads(self.ow_variables()["VIBE_PROVIDERS"])
+        self.assertEqual(
+            providers,
+            [
+                {
+                    "name": p.VIBE_OW_PROVIDER,
+                    "api_base": f"http://proxy:{c.OW_PROXY_PORT}/v1",
+                    "api_key_env_var": "",
+                    "backend": "generic",
+                }
+            ],
+        )
+
+    def test_the_reverse_port_address_is_the_one_opencode_is_given(self):
+        cfg = a_config(open_weight=an_ow_config())
+        opencode = json.loads(p.opencode_session_settings(cfg, open_weight=True))
+        base_url = opencode["provider"][p.OPENCODE_PROVIDER]["options"]["baseURL"]
+        providers = json.loads(self.variables(cfg, open_weight=True)["VIBE_PROVIDERS"])
+        self.assertEqual(providers[0]["api_base"], base_url)
+
+    def test_each_mapped_alias_is_served_by_the_peer_under_its_tag(self):
+        models = json.loads(self.ow_variables()["VIBE_MODELS"])
+        self.assertEqual(
+            models,
+            {
+                SOME_OPUS_PIN: {
+                    "name": SOME_OPUS_TAG,
+                    "provider": p.VIBE_OW_PROVIDER,
+                    "alias": SOME_OPUS_PIN,
+                },
+                SOME_SONNET_PIN: {
+                    "name": SOME_SONNET_TAG,
+                    "provider": p.VIBE_OW_PROVIDER,
+                    "alias": SOME_SONNET_PIN,
+                },
+            },
+        )
+
+    def test_the_active_model_is_the_mapped_root_model(self):
+        variables = self.ow_variables(
+            (SOME_SONNET_PIN, SOME_SONNET_TAG), (SOME_OPUS_PIN, SOME_OPUS_TAG)
+        )
+        self.assertEqual(variables["VIBE_ACTIVE_MODEL"], SOME_SONNET_PIN)
+
+    def test_with_ow_the_catalog_is_off_and_the_timeout_is_the_shared_one(self):
+        variables = self.ow_variables()
+        self.assertEqual(variables["VIBE_ENABLE_MODEL_CATALOG"], "false")
+        self.assertEqual(
+            float(variables["VIBE_API_TIMEOUT"]) * 1000, float(c.OW_TIMEOUT_MS)
+        )
+
+    def test_ow_without_a_table_is_refused(self):
+        with self.assertRaises(c.ConfigError):
+            p.vibe_session_settings(a_config(), open_weight=True)
+
+    def test_a_root_model_name_with_a_line_feed_is_refused(self):
+        # The prepare step splits the document on line feeds, so the second
+        # half would be exported as a variable of its own.
+        cfg = a_config(open_weight=an_ow_config(("a\nVIBE_ENABLE_TELEMETRY=true", "t")))
+        with self.assertRaises(c.ConfigError):
+            p.vibe_session_settings(cfg, open_weight=True)
+
+    def test_a_tag_with_a_line_feed_stays_inside_its_json_value(self):
+        variables = self.ow_variables((SOME_OPUS_PIN, "t\nVIBE_X=1"))
+        self.assertNotIn("VIBE_X", variables)
+        models = json.loads(variables["VIBE_MODELS"])
+        self.assertEqual(models[SOME_OPUS_PIN]["name"], "t\nVIBE_X=1")
+
+
+class VibeStateShape(unittest.TestCase):
+    """What crosses from the host's ~/.vibe is named, read-only, and holds no secret or session."""
+
+    def root(self, path: str) -> p.StateRoot:
+        return next(root for root in p.VIBE.roots if root.path == path)
+
+    def test_nothing_is_shared_read_write(self):
+        for root in p.VIBE.roots:
+            with self.subTest(root=root.path):
+                self.assertEqual(root.share_rw_dirs, ())
+                self.assertEqual(root.share_rw_files, ())
+                self.assertEqual(root.project_dir, "")
+
+    def test_the_key_the_trust_file_the_config_and_the_sessions_are_not_shared(self):
+        # config.toml: Vibe saves it by a rename onto the file at startup, which
+        # a single-file mount refuses, and the session then does not start.
+        shared = set(self.root(".vibe").share_ro)
+        for name in (
+            ".env",
+            "trusted_folders.toml",
+            "config.toml",
+            "logs",
+            "vibehistory",
+            "worktrees",
+            "tools",
+        ):
+            with self.subTest(name=name):
+                self.assertNotIn(name, shared)
+
+    def test_the_vibe_home_is_per_project_and_the_agents_home_per_run(self):
+        self.assertEqual(self.root(".vibe").lifetime, "project")
+        self.assertEqual(self.root(".agents").lifetime, "run")
+        self.assertEqual(self.root(".agents").share_ro, ("skills",))
+
+    def test_the_hook_scripts_cross_with_the_file_that_names_them(self):
+        # A shared hooks.toml whose scripts stayed on the host would name
+        # commands that do not exist inside.
+        shared = self.root(".vibe").share_ro
+        self.assertIn("hooks.toml", shared)
+        self.assertIn("hooks", shared)
+
+    def test_both_homes_the_hosts_vibe_loads_from_are_protected(self):
+        self.assertEqual(set(p.VIBE.protected), {".vibe", ".agents"})
+
+    def test_the_key_lives_in_the_shadow_so_no_store_is_relocated(self):
+        self.assertEqual(
+            (p.VIBE.credential_env, p.VIBE.credential_ow_path, p.VIBE.credential_file),
+            ("", "", ""),
+        )
+
+    def test_the_settings_variable_is_the_one_the_prepare_step_reads(self):
+        self.assertEqual(p.VIBE.settings_env, p.VIBE_SETTINGS_ENV)
+        self.assertIn(f"for line in ${p.VIBE_SETTINGS_ENV};", p.VIBE.prepare)
+        self.assertTrue(p.VIBE.prepare.rstrip().endswith('exec "$@"'))
+
+    def test_the_prepare_step_evaluates_nothing(self):
+        self.assertNotIn("eval", p.VIBE.prepare)
+        self.assertIn('export "$line"', p.VIBE.prepare)
+
+
 class PinnedNameRank(unittest.TestCase):
     def test_names_sort_by_family_tier_and_a_name_outside_the_family_sorts_last(self):
         unordered = [
@@ -286,6 +452,16 @@ class InferencePath(unittest.TestCase):
 
     def test_the_opencode_shape_is_the_chat_endpoint_only(self):
         pattern = re.compile(p.OPENCODE.inference_path_regex)
+        for admitted in OPENCODE_ADMITTED_PATHS:
+            with self.subTest(path=admitted):
+                self.assertIsNotNone(pattern.search(admitted))
+        for refused in OPENCODE_REFUSED_PATHS:
+            with self.subTest(path=refused):
+                self.assertIsNone(pattern.search(refused))
+
+    def test_the_vibe_shape_is_the_chat_endpoint_only(self):
+        # Vibe's generic backend posts the same OpenAI-style request.
+        pattern = re.compile(p.VIBE.inference_path_regex)
         for admitted in OPENCODE_ADMITTED_PATHS:
             with self.subTest(path=admitted):
                 self.assertIsNotNone(pattern.search(admitted))
@@ -383,6 +559,50 @@ class OpenCodeImageStage(unittest.TestCase):
         self.assertTrue(p.OPENCODE.prepare.rstrip().endswith('exec "$@"'))
 
 
+class VibeImageStage(unittest.TestCase):
+    """The vibe stage may run package build scripts, and the proxy starts from the same image."""
+
+    def stage(self) -> str:
+        text = DOCKERFILE.read_text().split("FROM base AS vibe\n", 1)[1]
+        return re.split(r"(?m)^FROM ", text, maxsplit=1)[0]
+
+    def test_no_pip_install_runs_as_root(self):
+        user = "root"
+        installs = 0
+        for line in self.stage().splitlines():
+            if line.startswith("USER "):
+                user = line.split()[1]
+            if "pip install" in line and not line.lstrip().startswith("#"):
+                installs += 1
+                self.assertEqual(user, "dev", line)
+        self.assertEqual(installs, 1)
+
+    def test_the_venv_directory_joins_path_last(self):
+        # First on PATH, a package's script could shadow squid in the proxy
+        # container, and the venv's python3 would shadow the system one.
+        paths = [
+            line for line in self.stage().splitlines() if line.startswith("ENV PATH=")
+        ]
+        self.assertEqual(paths, ['ENV PATH="${PATH}:/opt/vibe/bin"'])
+
+    def test_a_named_version_is_pinned_exactly_and_latest_is_unpinned(self):
+        stage = self.stage()
+        self.assertIn('spec="mistral-vibe==${VIBE_VERSION}"', stage)
+        self.assertIn('then spec="mistral-vibe"; else', stage)
+        self.assertIn('pip install --no-cache-dir "$spec"', stage)
+
+    def test_the_stage_ends_as_the_unprivileged_account(self):
+        users = [
+            line.split()[1]
+            for line in self.stage().splitlines()
+            if line.startswith("USER ")
+        ]
+        self.assertEqual(users[-1:], ["dev"])
+
+    def test_the_prepare_step_runs_the_system_python_isolated(self):
+        self.assertIn("python3 -I -c", p.VIBE.prepare)
+
+
 def pinned_models(tool_dir: str) -> set[str]:
     """Collect the model every harness agent pins for one tool."""
     pins = set()
@@ -393,8 +613,21 @@ def pinned_models(tool_dir: str) -> set[str]:
     return pins
 
 
+def vibe_pinned_models() -> set[str]:
+    """Collect the model alias every harness Vibe agent pins as its active model."""
+    pins = set()
+    agents = [
+        *HARNESS.glob("core/.vibe/agents/*.toml"),
+        *HARNESS.glob("stacks/*/.vibe/agents/*.toml"),
+    ]
+    for agent in agents:
+        with agent.open("rb") as handle:
+            pins.add(tomllib.load(handle)["active_model"])
+    return pins
+
+
 class ShippedOpenWeightDefault(unittest.TestCase):
-    """Both shipped policies enable --ow, so their maps must cover what the agents pin."""
+    """Every shipped policy enables --ow, so each map must cover what its agents pin."""
 
     def table(self, command: str) -> c.OpenWeightConfig:
         table = c.load(TOOLS_DIR / f"{command}.toml", "/home/u").open_weight
@@ -402,7 +635,7 @@ class ShippedOpenWeightDefault(unittest.TestCase):
         return table
 
     def test_the_default_peer_is_the_daemon_on_this_machine(self):
-        for command in ("claude-dev", "opencode-dev"):
+        for command in ("claude-dev", "opencode-dev", "vibe-dev"):
             with self.subTest(command=command):
                 self.assertEqual(self.table(command).peer, c.OW_PEER_HOST)
                 self.assertEqual(self.table(command).port, c.OW_DEFAULT_PORT)
@@ -430,6 +663,37 @@ class ShippedOpenWeightDefault(unittest.TestCase):
             }
 
         self.assertEqual(by_tier("claude-dev"), by_tier("opencode-dev"))
+
+    def test_the_vibe_map_keys_are_exactly_the_pins_of_the_vibe_agents(self):
+        # A pin with no key still names Mistral's API, where the --ow session
+        # holds no key, so every dispatch on it fails.
+        pins = vibe_pinned_models()
+        self.assertTrue(pins)
+        self.assertEqual({name for name, _ in self.table("vibe-dev").models}, pins)
+
+    def test_the_vibe_agents_pin_one_alias(self):
+        self.assertEqual(len(vibe_pinned_models()), 1)
+
+    def test_the_vibe_map_serves_its_one_alias_on_the_top_tiers_tag(self):
+        # Vibe's alias is outside the Claude family, so parity is held on the
+        # tag: the one alias is the root's, on the tag claude-dev maps its
+        # top tier to. A tag bumped in two policies and not the third drifts.
+        vibe = self.table("vibe-dev")
+        top_tag = min(self.table("claude-dev").models, key=lambda m: p.name_rank(m[0]))[
+            1
+        ]
+        self.assertEqual(vibe.models, ((vibe.model, top_tag),))
+
+    def test_the_shipped_vibe_map_renders_every_pinned_alias_for_the_session(self):
+        config = c.load(TOOLS_DIR / "vibe-dev.toml", "/home/u")
+        text = p.vibe_session_settings(config, open_weight=True)
+        variables = dict(line.split("=", 1) for line in text.split("\n"))
+        models = json.loads(variables["VIBE_MODELS"])
+        self.assertEqual(set(models), vibe_pinned_models())
+        self.assertEqual(
+            {alias: entry["name"] for alias, entry in models.items()},
+            dict(self.table("vibe-dev").models),
+        )
 
     def test_the_root_session_runs_on_the_top_tier(self):
         for command in ("claude-dev", "opencode-dev"):

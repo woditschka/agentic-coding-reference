@@ -9,6 +9,7 @@ compatibility:
   - claude-code
   - github-copilot
   - opencode
+  - mistral-vibe
 metadata:
   version: "2.1"
   author: team

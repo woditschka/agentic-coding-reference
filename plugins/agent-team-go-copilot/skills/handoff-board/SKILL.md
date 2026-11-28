@@ -11,6 +11,7 @@ compatibility:
   - claude-code
   - github-copilot
   - opencode
+  - mistral-vibe
 metadata:
   version: "1.0"
   author: team

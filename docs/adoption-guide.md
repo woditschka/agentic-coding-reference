@@ -40,7 +40,7 @@ Step 1 runs in the shell; every later step is a skill, run inside Claude Code fr
 1. **Check out the latest release.** In a clone of this reference: `git fetch --tags && git checkout $(git describe --tags --abbrev=0 origin/main)`. `main` may carry unreleased work stamped with the previous release date.
 2. **Provide a build skeleton.** The target must already hold a recognized build marker (the [`init` skill](../.claude/skills/init/SKILL.md)'s marker table); `/materialize` detects the stack from it and never generates build files. Create one with `go mod init`, `gradle init`, or Spring Initializr, or copy a `samples/` implementation as a starting template. A target with no recognized marker falls back to the **generic** stack: run `/materialize`, then bind the build in `scripts/stack.sh`.
 3. **Run `/materialize <project-path>`** from the reference root. On a new target it answers two prompts, project name and description, and asks which tool surfaces to install. The channel is **not** prompted: it is detected, defaulting a greenfield target to **copy** (see [Distribution channels](#distribution-channels)).
-4. **It scaffolds, installs, and validates.** A new target gets its project-owned files first (via `/init`): `AGENTS.md`, `.claude/settings.json`, `scripts/layout.toml`, `scripts/backlog.sh` (the `/next` tracker connector, unbound until a team binds it), the seven `docs/` briefs, and the `.gitignore` block. The runtime install then runs per the command table above, ending with the doctor. On an upgrade, a `layout-gate-verbs` failure means the project's `[gate].verbs` predates a verb the gate now requires; `/materialize` proposes the one-line insertion.
+4. **It scaffolds, installs, and validates.** A new target gets its project-owned files first (via `/init`): `AGENTS.md`, `.claude/settings.json`, `scripts/layout.toml`, `scripts/backlog.sh` (the `/next` tracker connector, unbound until a team binds it), the seven `docs/` briefs, and the `.gitignore` block. A project whose tools include `vibe` also gets `.vibe/config.toml`. The runtime install then runs per the command table above, ending with the doctor. On an upgrade, a `layout-gate-verbs` failure means the project's `[gate].verbs` predates a verb the gate now requires; `/materialize` proposes the one-line insertion.
 5. **Commit.** Under the copy channel the runtime is committed with the project; under manifest it stays gitignored.
 
 ```bash
@@ -86,7 +86,7 @@ Seven knobs live in the target's `scripts/layout.toml` `[harness]` table. `/init
 | Option | Values | Effect |
 |---|---|---|
 | `channel` | `copy` *(default)* · `manifest` · `marketplace` | Whether the runtime is committed, gitignored, or shipped as a plugin. Detected on onboarding (marketplace is declaration-only); switching is manual ([Distribution channels](#distribution-channels)). |
-| `tools` | `claude` (always on) + any of `copilot`, `opencode` | Which AI-tool agent surfaces are installed. `/materialize` installs only these and never adds one on upgrade. |
+| `tools` | `claude` (always on) + any of `copilot`, `opencode`, `vibe` | Which AI-tool agent surfaces are installed. No optional tool is pre-selected: `/init` asks, and an omitted list means `claude` alone. `/materialize` installs only these and never adds one on upgrade. With `vibe`, `/init` also scaffolds the project-owned `.vibe/config.toml` ([Mistral Vibe](#mistral-vibe-one-time-setup)). |
 | `extensions` | runtime-relative paths | Skills, agents, or `scripts/` files the project added under the runtime tree (materialize records kept project scripts here too). `/materialize` keeps them, never prunes them, and the doctor leaves them tracked. |
 | `extra_reviewers` | reviewer names (`*-reviewer`) | Reviewers added to the parallel review gate, on top of the mandatory four-reviewer floor. Naming, body, and extension constraints: [the API spec](harness-project-api.md#briefs-feed-agents-data-files-feed-engines). |
 | `auto_grade` | `true` *(default)* · `false` | Whether the pipeline auto-dispatches the terminal, advisory change-grader after the roster approves. Semantics and the fail-open rule: [the API spec](harness-project-api.md#briefs-feed-agents-data-files-feed-engines). |
@@ -104,7 +104,7 @@ The scaffolded files are the project's to fill; `/materialize` never rewrites th
 4. **Seed § Scale and Load** in `docs/system-design.md` where a figure is already known — the design owner adds a row per scaling path at triage, so an empty section costs nothing; a figure nobody knows is written as "unrecorded, treated as bounded".
 5. **Adjust `scripts/layout.toml`** — set the module-derivation rules and `prod_roots` to the project's package layout. Classify generated sources deliberately: exclude code generated from external API models (OpenAPI, protobuf) from `prod_roots`, or give it its own module rule. An unclassified path flows to the grader's cautious default.
 6. **Run `/audit-docs`** once the briefs have content. It runs the doctor (structure) then the judgment review, auditing each doc on its own and against the others.
-7. **Start the first slice.** Open the project in the chosen tool, `cd <project>` then `claude` (or `copilot`, `opencode`), and describe the feature. To run on an open-weight provider instead of the pinned Anthropic models, map the pins first ([open-weight models](open-weight-models.md#the-mapping)). The pipeline takes it from there; `/next` recommends the next requirement from PRD coverage.
+7. **Start the first slice.** Open the project in the chosen tool, `cd <project>` then `claude` (or `copilot`, `opencode`, `vibe`), and describe the feature. To run on an open-weight provider instead of the pinned Anthropic models, map the pins first ([open-weight models](open-weight-models.md#the-mapping)). The pipeline takes it from there; `/next` recommends the next requirement from PRD coverage.
 
 Improvements discovered while shipping real features flow back into the template via `/harvest`. Template improvements flow out to every downstream project via `/materialize`. Neither direction overwrites domain work.
 
@@ -226,8 +226,21 @@ All three samples are consumers of their own harness on the copy channel and pas
 - **Claude Code** — pre-approved by a committed `PreToolUse` hook (`.claude/hooks/handoff-allow.py`, registered in `.claude/settings.json`). It auto-allows `python3 scripts/handoff.py` invocations and defers everything else; a prefix allow-rule cannot cover the heredoc form, so the hook is required. A companion guard (`.claude/hooks/handoff-log-guard.py`) denies raw writes to the log: `Write`/`Edit` tool calls on it and shell redirection onto it.
 - **OpenCode** — pipeline agents already declare `bash: allow`, which runs the command without a prompt. The root session needs the same allowance for `route --record` and `route-override`.
 - **Copilot CLI** — launch with `--allow-tool 'shell(python3:*)'`, or add a `preToolUse` hook to its user `config.json`.
+- **Mistral Vibe** — the project's `.vibe/config.toml` lists `python3 scripts/handoff.py` in its `[tools.bash] allowlist`, which covers `route`, `validate` and the other plain commands. A heredoc never passes on the list. Under the scaffolded `smart-approve` policy the classifier judges each `append`; under `ask` or `accept-edits` each one asks. A headless run without a classifier's approval or `--approval-policy auto-approve` denies it.
 
 Only Claude Code supports a committed deny on raw writes; the other tools shape the path by pre-approving the sanctioned form alone. The cross-tool backstop is deterministic detection: the quality gate runs `python3 scripts/handoff.py validate`, so a raw write that corrupts the log fails the gate before review on every tool.
+
+## Mistral Vibe (One-Time Setup)
+
+The Mistral Vibe target is built from Vibe's source and documentation, read at Vibe 3.1.5, and passes the battery. No pipeline has run on Vibe. A team adopting it verifies the steps below on its own machine first.
+
+1. **Trust the folder.** Vibe reads the project's `AGENTS.md`, `.vibe/agents/` and `.vibe/config.toml` from a trusted folder only. An interactive `vibe` asks on first start in the project. A headless `vibe -p` never asks and takes `--trust` for that run. Nothing in the harness depends on a file under `~/.vibe`.
+2. **Keep `.vibe/config.toml`.** `/init` scaffolds it for a project whose tools include `vibe` and never overwrites it. Its `skill_paths` entry names `.claude/skills`, the one tree the harness ships skills in. Its bash allow-list restates Vibe's defaults and adds the three harness engines: `handoff.py`, `grading.py` and `changeset.py`. No build or test command is on it. The doctor's `vibe-config` check requires the skills entry and the handoff engine alone.
+3. **Know the approval policy.** The file sets `default_approval_policy = "smart-approve"`, so a regular session asks about as often as Claude Code in auto mode. A classifier model judges each call, runs what it rates safe and asks for the rest. It is a judgment, not a sandbox. The line outranks the same key in the user's `~/.vibe/config.toml`; an organization's exclusion of the policy still wins, and Vibe then starts on `accept-edits`. Set `ask` or `accept-edits` in the file to change it, or pass `--approval-policy NAME` for one session. An unattended run uses `--approval-policy auto-approve` inside `vibe-dev`, where the container is the confinement.
+4. **Start at the project root.** The `skill_paths` entry and the agents directory resolve against the working directory.
+5. **Use Vibe's built-in model alias, or define it.** Every agent file pins `mistral-large-4-0`. Vibe rejects an agent file whose alias the session does not define.
+
+How the classifier treats a heredoc `append` is unobserved: Vibe's source shows only that such a call cannot pass on the allow-list. The limits Vibe's source shows are in [`cross-tool-strategy.md` § What Holds on Each Tool](cross-tool-strategy.md#what-holds-on-each-tool) and its gotchas 7 to 9. No marketplace plugin serves Vibe; it runs on the copy and manifest channels.
 
 ## Pipeline Maintenance
 
@@ -271,16 +284,25 @@ tools/agent-dev/install.sh claude   # command -> ~/.local/bin/claude-dev
 claude-dev                    # from a project directory: builds the image once, then runs confined
 ```
 
-`opencode-dev` confines OpenCode the same way, with its own installer arm, data directory and image. `--ow` on either command runs the session on an open-weight model server. [Confined Runs](open-weight-models.md#confined-runs---ow) covers the shipped default, the prerequisites and how to change the map.
+`opencode-dev` confines OpenCode the same way, with its own installer arm, data directory and image. `--ow` on any of the three commands runs the session on an open-weight model server. [Confined Runs](open-weight-models.md#confined-runs---ow) covers the shipped default, the prerequisites and how to change the map.
 
 ```bash
 tools/agent-dev/install.sh opencode # command -> ~/.local/bin/opencode-dev
 opencode-dev                  # OpenCode confined; /connect once per project
 ```
 
+`vibe-dev` confines Mistral Vibe the same way. Its sessions stay inside the container: Vibe keeps one session store for every project, so the launcher shares none of it.
+
+```bash
+tools/agent-dev/install.sh vibe     # command -> ~/.local/bin/vibe-dev
+vibe-dev --setup              # store a Mistral API key for this project, once
+vibe-dev                      # Vibe confined, its own approval policy
+```
+
 | Skill | Purpose |
 |-------|---------|
 | `install-claude-dev` | Install or update the tooling. Runs the installer's check mode, shows drift, applies on approval; never overwrites an existing `claude-dev.toml`. |
 | `install-opencode-dev` | The same for `opencode-dev`: its own check, apply and policy file, and no change to `claude-dev`. |
+| `install-vibe-dev` | The same for `vibe-dev`: its own check, apply and policy file, and no change to the other two commands. |
 
 **Consider it if** the pipeline should run with few or no permission prompts, without handing an autonomous agent the host. See [`tools/agent-dev/README.md`](../tools/agent-dev/README.md) for the security model, the egress policy, mount flags, and platform support. For trusted repos on macOS without a container engine, [`docs/native-sandbox.md`](native-sandbox.md) configures Claude Code's built-in sandbox, the container-free counterpart, and compares the two boundaries.

@@ -1,6 +1,6 @@
 # Go Reference Implementation
 
-Agentic coding patterns applied to Go. 11 specialist agents, 26 skills (24 shared across stacks, two for the GoLand oracle), and a Makefile-based toolchain, configured for Claude Code, GitHub Copilot CLI, and OpenCode.
+Agentic coding patterns applied to Go. 11 specialist agents, 26 skills (24 shared across stacks, two for the GoLand oracle), and a Makefile-based toolchain, configured for Claude Code, GitHub Copilot CLI, OpenCode, and Mistral Vibe. The Mistral Vibe target is built from Vibe's source and documentation and passes the battery; no pipeline has run on Vibe.
 
 ## Build and Test
 
@@ -25,6 +25,7 @@ Open this directory in an agent tool. Configuration loads automatically.
 claude          # Claude Code
 copilot         # Copilot CLI
 opencode        # OpenCode
+vibe            # Mistral Vibe; trust the folder on first start
 ```
 
 Start a feature: *"Add a health check HTTP endpoint."* The pipeline coordinator reads `.scratch/` state and routes to the correct specialist.
@@ -70,7 +71,7 @@ This implementation doubles as a project template. Materializing and harvesting 
 
 ```
 .
-├── AGENTS.md                       # Project rules (all three tools read this)
+├── AGENTS.md                       # Project rules (all four tools read this)
 ├── Makefile                        # Build, test, lint, ci targets
 ├── main.go                         # Entry point
 ├── internal/                       # Application packages
@@ -82,6 +83,7 @@ This implementation doubles as a project template. Materializing and harvesting 
 │   └── templates/                  # Scratch file templates
 ├── .github/agents/                 # 11 Copilot agents
 ├── .opencode/agents/               # 11 OpenCode agents
+├── .vibe/                          # 11 Mistral Vibe agents, and the project config naming .claude/skills
 ├── docs/                           # Project-owned briefs: PRD, system design, ADRs, vocabulary, testing + architecture principles
 ├── deploy/                         # Dockerfile
 └── .scratch/                       # Agent workspace (git-ignored)

@@ -119,9 +119,9 @@ class Profile:
     session_settings: SessionSettings
 
 
-# The capability tiers of the Claude family, top first. Every tool's agents
-# pin names of this family, so the tiers order the names that share a target
-# and pick the small model.
+# The capability tiers of the Claude family, top first. The harness agents pin
+# names of this family, so the tiers order the names that share a target and
+# pick the small model. A name outside the family sorts after all four tiers.
 PIN_FAMILY_RANK = ("fable", "opus", "sonnet", "haiku")
 # The query string an admitted request may carry: plain key=value characters.
 # squid's urlpath_regex sees the query, and Claude Code posts to
@@ -230,6 +230,93 @@ def opencode_session_settings(config: Config, *, open_weight: bool) -> str:
         settings["model"] = f"{prefix}{config.open_weight.model}"
         settings["small_model"] = f"{prefix}{small}"
     return json.dumps(settings, separators=(",", ":"))
+
+
+# Vibe reads every VIBE_* variable as one config layer above the project's
+# .vibe/config.toml, so the settings document is a list of such variables. The
+# prepare step exports them, since the engine delivers one variable.
+VIBE_SETTINGS_ENV = "VIBE_DEV_ENV"
+# The provider entry the --ow map points at. Vibe merges providers by name, so
+# a name of its own leaves the built-in Mistral entry unchanged.
+VIBE_OW_PROVIDER = "open-weight"
+# Vibe counts its request timeout in seconds.
+VIBE_OW_TIMEOUT_S = OW_TIMEOUT_MS // 1000
+# Runs inside the session before vibe starts, as one line: the profile record
+# carries no newline.
+# Step 1 exports each line of the settings document. The lines are split on
+# newlines with globbing off and exported as literal text: nothing is evaluated.
+# Step 2 writes a trust file that names the launch directory alone. Vibe loads
+# a project's .vibe/ config, agents, skills, hooks and AGENTS.md only from a
+# trusted folder, and the host's trust file is never shared. The project mounts
+# at its own path, so the entry equals the host path.
+# Python writes the entry because a path may carry a quote, a backslash or a
+# newline: json.dumps escapes each as a TOML basic string accepts it, and DEL
+# is the one control character JSON leaves raw. -I keeps the project directory
+# off sys.path, so a json.py in the project is never imported.
+# A failed write leaves no trust file: vibe then asks, and nothing stale stays.
+VIBE_PREPARE = (
+    "nl=$(printf '\\nx'); nl=${nl%x}; set -f; IFS=$nl; "
+    f'for line in ${VIBE_SETTINGS_ENV}; do export "$line"; done; '
+    f"unset IFS; set +f; unset {VIBE_SETTINGS_ENV} line nl; "
+    'd="$HOME/.vibe"; f="$d/trusted_folders.toml"; mkdir -p "$d"; rm -f "$f"; '
+    "python3 -I -c '"
+    "import json, os, sys; "
+    'entry = json.dumps(os.getcwd(), ensure_ascii=False).replace("\\x7f", "\\\\u007f"); '
+    'data = ("trusted = [" + entry + "]\\nuntrusted = []\\n").encode(); '
+    'open(sys.argv[1], "wb").write(data)'
+    '\' "$f" || { rm -f "$f"; '
+    "echo 'vibe-dev: could not write the trust file; vibe asks before it loads this project' >&2; }; "
+    'exec "$@"'
+)
+
+
+def vibe_session_settings(config: Config, *, open_weight: bool) -> str:
+    """Render the VIBE_* variables the session exports, one NAME=value per line."""
+    # The image's baked version is authoritative, so the update check is off.
+    # The experiments host is off the allow-list, so the flag fetch is off too.
+    # Telemetry has its own declaration, which the policy's [telemetry] table
+    # lifts.
+    env = {
+        "VIBE_ENABLE_UPDATE_CHECKS": "false",
+        "VIBE_EXPERIMENTS__ENABLE": "false",
+    }
+    if open_weight:
+        if config.open_weight is None:
+            raise ConfigError("--ow needs an [open-weight] table in the config")
+        # The environment layer outranks the project's config file, so a
+        # project's own provider entry cannot redirect the session past the
+        # proxy. The catalog is off: it lists Mistral's models, and the peer
+        # serves the mapped ones only.
+        env["VIBE_ENABLE_MODEL_CATALOG"] = "false"
+        # No api_key_env_var: Vibe sends no key to a provider that names none.
+        env["VIBE_PROVIDERS"] = json.dumps(
+            [
+                {
+                    "name": VIBE_OW_PROVIDER,
+                    "api_base": f"http://proxy:{OW_PROXY_PORT}/v1",
+                    "api_key_env_var": "",
+                    "backend": "generic",
+                }
+            ],
+            separators=(",", ":"),
+        )
+        # Keyed by alias, the shape of Vibe's own `models` field. Each entry
+        # merges over the built-in model of the same alias and replaces its
+        # served name and provider.
+        env["VIBE_MODELS"] = json.dumps(
+            {
+                name: {"name": tag, "provider": VIBE_OW_PROVIDER, "alias": name}
+                for name, tag in config.open_weight.models
+            },
+            separators=(",", ":"),
+        )
+        env["VIBE_ACTIVE_MODEL"] = config.open_weight.model
+        env["VIBE_API_TIMEOUT"] = str(VIBE_OW_TIMEOUT_S)
+    for name, value in env.items():
+        # The prepare step splits the document on newlines.
+        if "\n" in value or "\r" in value:
+            raise ConfigError(f"session variable {name} contains a line break")
+    return "\n".join(f"{name}={value}" for name, value in env.items())
 
 
 CLAUDE = Profile(
@@ -383,7 +470,91 @@ OPENCODE = Profile(
     session_settings=opencode_session_settings,
 )
 
-PROFILES: dict[str, Profile] = {CLAUDE.name: CLAUDE, OPENCODE.name: OPENCODE}
+VIBE = Profile(
+    name="vibe",
+    command="vibe-dev",
+    binary="vibe",
+    image_target="vibe",
+    build_arg="VIBE_VERSION",
+    cache_bust_arg="VIBE_CACHE_BUST",
+    version_env="VIBE_DEV_VIBE_VERSION",
+    roots=(
+        # Vibe keeps everything per user under ~/.vibe: config, hooks, agents,
+        # skills, plugins, the API key, the trust file and one session store
+        # for every project. The shadow is per project and separate under --ow.
+        # Behavior config shares read-only. Nothing shares read-write: the
+        # session store is global, so sharing it would expose every project's
+        # sessions.
+        # config.toml stays private. Vibe migrates it at every start and saves
+        # with a rename onto the file; over a single-file mount the rename
+        # fails and the session does not start.
+        StateRoot(
+            path=".vibe",
+            shadow="vibe-state",
+            lifetime="project",
+            share_ro=(
+                "AGENTS.md",
+                "agents",
+                # The scripts a shared hooks.toml names, by Vibe's own
+                # convention of ~/.vibe/hooks/<script>.
+                "hooks",
+                "hooks.toml",
+                "plugins",
+                "prompts",
+                "skills",
+                "skills.toml",
+            ),
+        ),
+        # Vibe also loads the user's Agent Skills directory. Only that one
+        # path of ~/.agents is shared, read-only.
+        StateRoot(
+            path=".agents",
+            shadow="vibe-agents",
+            lifetime="run",
+            share_ro=("skills",),
+        ),
+    ),
+    # The host's vibe loads skills from ~/.agents, so a writable mount of it
+    # would let a session plant one there.
+    protected=(".vibe", ".agents"),
+    replica="",
+    replica_scrubber="",
+    # The key lives in ~/.vibe/.env, inside the project shadow: one per
+    # project, and none in the separate shadow --ow uses.
+    credential_env="",
+    credential_ow_path="",
+    credential_file="",
+    login_hint=(
+        "run 'vibe-dev --setup' once (it runs 'vibe --setup' inside) and enter a "
+        "Mistral API key; each project keeps its own, and no key is read from "
+        "the host"
+    ),
+    telemetry_off="VIBE_ENABLE_TELEMETRY=false",
+    # Vibe's HTTP client reads HTTP_PROXY for a plain-HTTP request, and the
+    # --ow endpoint is plain HTTP, so only the HTTPS names are set.
+    proxy_env=("HTTPS_PROXY", "https_proxy"),
+    prepare=VIBE_PREPARE,
+    # Vibe's own default (accept-edits) applies; --approval-policy and
+    # --auto-approve pass through.
+    permission_default=(),
+    permission_overrides=(),
+    settings_flag="",
+    settings_env=VIBE_SETTINGS_ENV,
+    mandatory_host="api.mistral.ai",
+    # The same OpenAI-style chat path OpenCode sends.
+    inference_path_regex=OPENCODE_INFERENCE_PATH,
+    inference_allow="POST /v1/chat/completions, plain query string only",
+    inference_short="POST /v1/chat/completions",
+    credential_vendor="Mistral",
+    ide=False,
+    session_settings=vibe_session_settings,
+)
+
+PROFILES: dict[str, Profile] = {
+    CLAUDE.name: CLAUDE,
+    OPENCODE.name: OPENCODE,
+    VIBE.name: VIBE,
+}
 
 
 def profile_for(name: str) -> Profile:

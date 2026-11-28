@@ -54,7 +54,7 @@ them on a new project, and /materialize respects them on an upgrade:
     Resolved by /init (detected, not asked); /materialize never flips it.
     Marketplace is declaration-only — never inferred (its tree mirrors manifest).
   • tools = ["claude", ...]   surfaces installed; claude always on, copilot,
-            opencode optional — never added on upgrade
+            opencode, vibe optional — never added on upgrade
   • extensions = [paths]      project-owned skills/agents/scripts kept, never pruned
 
 Preview only: add --dry-run (or --show-plan) to print the plan — files to
@@ -75,9 +75,15 @@ The stack is detected from the target's build marker — the same detection `/in
 
 1. **Read the target** from `$ARGUMENTS`. **If no path is given, print the Usage block above verbatim and stop** — never guess a target or operate on the current directory. Otherwise verify the path exists and detect the stack (table above).
 
-2. **Scaffold if needed.** Three states mean the project-owned files are missing or predate the `[harness]` table. The target has neither `AGENTS.md` nor a legacy `CLAUDE.md`. Its `scripts/layout.toml` is absent or has no `[harness]` table. It has no `scripts/backlog.sh`. Run **`/init <target>`** first. `/init` scaffolds the committed files and asks which **tool surfaces** to install (claude always on; copilot, opencode optional). It also **resolves the channel** without prompting — detected from the project's git state, defaulting a greenfield target to **copy** (runtime committed). Both are written to the `[harness]` table. A fully set-up project skips this step. A target that still carries `CLAUDE.md` gets no second rules file from `/init`; step 4 renames the one it has.
+2. **Scaffold if needed.** Three states mean the project-owned files are missing or predate the `[harness]` table. The target has neither `AGENTS.md` nor a legacy `CLAUDE.md`. Its `scripts/layout.toml` is absent or has no `[harness]` table. It has no `scripts/backlog.sh`. Run **`/init <target>`** first. `/init` scaffolds the committed files and asks which **tool surfaces** to install (claude always on; copilot, opencode, vibe optional). No optional tool is pre-selected: on a project with no harness yet the question is asked and answered before anything is scaffolded, and the chosen set is passed explicitly. It also **resolves the channel** without prompting — detected from the project's git state, defaulting a greenfield target to **copy** (runtime committed). Both are written to the `[harness]` table. A fully set-up project skips this step. A target that still carries `CLAUDE.md` gets no second rules file from `/init`; step 4 renames the one it has.
 
 3. **Read the channel and tools** from `scripts/layout.toml` `[harness]`. `channel` (`copy`, `manifest`, or `marketplace`) governs orphan removal (step 6); marketplace behaves like manifest (runtime gitignored, not committed). `tools` is the surface set; on an upgrade `materialize.py` installs only these (or auto-detects the present surfaces when the key is absent) and **never adds a tool the project lacks**. To add or drop a tool, edit `[harness] tools` and re-run.
+
+   **A `[harness]` table without `tools` gets the list written, after a yes.** Show the line first:
+   ```bash
+   harness/materialize.py record-tools <target> --show
+   ```
+   It prints the line it would add: the surfaces present on disk, `claude` first. Show it to the user and ask. On a yes, run the same command without `--show`. The line lands inside the `[harness]` table; comments, order and every other line stay as the project wrote them. On a no, continue: the install and the doctor both fall back to the surfaces on disk. A declared list is never rewritten, and a layout with no `[harness]` table is step 2's.
 
 4. **Replace the runtime.** Preview first when the overwrite matters: `harness/materialize.py <stack> <target> --dry-run` prints the plan — files to create or overwrite, surfaces excluded, extras kept, the rules-file migration, the managed-chapter refresh — and writes nothing. On a gitignored-runtime channel it is the only preview of the overwrite, since no `git diff` exists. Then run the install:
    ```bash
@@ -192,6 +198,8 @@ Beyond wholesale **replacement** of the **runtime**, materialize keeps harness-o
 - **Inject markers into project files.** The reconciliation of steps 8–9 is marker-free: no `BEGIN/END` sentinels are written into `.gitignore`, `settings.json`, or any other file. Harness-owned content is identified by diffing against the shipped template, not by fenced regions — the files stay clean.
 - **Delete extensions.** A skill, agent, or `scripts/` file the project added and the harness never owned is preserved (and recorded in `[harness] extensions`); at most it is surfaced for a decision.
 - **Add a tool surface on upgrade.** It installs only the project's declared (or already-present) tools; opting into a new tool is an explicit `[harness] tools` edit, then a re-run.
+- **Pre-select an optional tool.** A project with no harness yet answers the tool question before scaffolding, and a bare target gets `claude` alone.
+- **Rewrite a declared `tools` list, or write a missing one unasked.** `record-tools` adds the line only to a `[harness]` table that lacks it, only after the user's yes, and names the surfaces already on disk.
 - **Build files.** `go.mod`, `Makefile`, `build.gradle`, `pom.xml`, wrappers — the target brings its own (they are how the stack is detected).
 - **Change the distribution channel.** It respects whatever `[harness] channel` declares and never flips it. Switching copy↔manifest is a manual, documented step (see `/init`'s "Channel: detect, never prompt"). On the copy channel it stages orphan deletions with a scoped `git rm` (orphan paths only), leaving the commit to the user; it never untracks the whole runtime.
 

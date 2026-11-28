@@ -53,7 +53,7 @@ A change to the harness holds this, or names what it trades. The four tests are 
 │   └── *.py, *.sh                 # Maintainer scripts — see harness/README.md
 ├── tools/                         # Repo-level tooling shared across samples
 │   ├── harness-stats/             # Statusline + cache-report scripts (user-level install)
-│   ├── agent-dev/                 # Container-confined agent tools for reduced-approval runs; installs the claude-dev and opencode-dev commands (user-level install)
+│   ├── agent-dev/                 # Container-confined agent tools for reduced-approval runs; installs the claude-dev, opencode-dev and vibe-dev commands (user-level install)
 │   └── deck/                      # Deck generator: ledger-replay casts and the casts bundle
 ├── evals/                         # Harness eval bench: frozen tasks vs. the spring-petclinic SUT, per version (evals/README.md)
 ├── samples/                       # Materialized instances of the harness (copy channel)
@@ -76,7 +76,7 @@ The `samples/go/`, `samples/java-spring-boot/`, and `samples/generic/` directori
 
 - Follow that project's `AGENTS.md` — it is the authoritative source for build commands, conventions, and agent workflow.
 - Do not apply Go conventions to Java or vice versa.
-- The per-tool runtime (`.claude/agents/`, `.claude/skills/`, `.github/agents/`, `.opencode/agents/`) is materialized from `/harness` and committed on the copy channel. Edit the source in `/harness` and re-materialize; never hand-edit a sample's runtime copy.
+- The per-tool runtime (`.claude/agents/`, `.claude/skills/`, `.github/agents/`, `.opencode/agents/`, `.vibe/agents/`) is materialized from `/harness` and committed on the copy channel. Edit the source in `/harness` and re-materialize; never hand-edit a sample's runtime copy.
 
 `samples/product-workspace/` is the bookstore, the product-workspace ADR's worked example: an umbrella and three sibling Spring Boot members over gRPC. The umbrella is a generic-stack consumer on the copy channel, materialized with the stack samples; its `scripts/layout.toml` declares the members and its `.claude/settings.json` carries the directory grants. The members carry no runtime and are ordinary Gradle projects. In this tree the four directories are one repository's subdirectories, so a harness run needs `materialize-workspace.sh`, which places them beside one another as four repositories in a scratch location. `bookstore/bookstore.sh` builds and runs the members from either place.
 
@@ -112,6 +112,7 @@ The root carries the canonical harness *source* (`harness/`) but never *runs* th
 | `install-harness-statusline` | Install or update the user-level statusline and cache-report tooling into `~/.claude/` (front-end for `tools/harness-stats/install.sh`) |
 | `install-claude-dev` | Install or update the user-level claude-dev tooling into `~/.local/bin` and `~/.config/claude-dev` (front-end for `tools/agent-dev/install.sh`) |
 | `install-opencode-dev` | Install or update the user-level opencode-dev tooling into `~/.local/bin` and `~/.config/opencode-dev` (front-end for `tools/agent-dev/install.sh`); never touches claude-dev |
+| `install-vibe-dev` | Install or update the user-level vibe-dev tooling into `~/.local/bin` and `~/.config/vibe-dev` (front-end for `tools/agent-dev/install.sh`); never touches claude-dev or opencode-dev |
 | `init` | Scaffold the project-owned files a consumer commits (AGENTS.md, settings.json, layout.toml, backlog.sh, docs/ briefs, .gitignore block) from `/harness`; detects the stack from the target's build marker; never installs the runtime |
 | `materialize` | Install or upgrade a consumer by completely replacing its harness-owned runtime: detect stack, scaffold via `init` when missing, replace the runtime, remove stale orphans, preserve project extensions (ask when unsure), fold a legacy `CLAUDE.md` into `AGENTS.md`, respect the declared channel, verify the installed suites, validate with the doctor |
 | `harvest` | Pull generalizable improvements from a downstream project back into the `/harness` source; routes language-agnostic changes to `core/`, stack-specific ones to `stacks/<stack>/`, and a brief's realization rules to the stack's fragment |
@@ -130,11 +131,11 @@ The pipeline runs as four concentric loops — inner (TDD cycle), middle (PRD + 
 
 ## Cross-Tool Compatibility
 
-The root project is maintained with **Claude Code only**. The sample projects under `samples/` support three AI coding tools, and the compatibility rules from [`docs/cross-tool-strategy.md`](docs/cross-tool-strategy.md) apply there:
+The root project is maintained with **Claude Code only**. The sample projects under `samples/` support four AI coding tools, and the compatibility rules from [`docs/cross-tool-strategy.md`](docs/cross-tool-strategy.md) apply there. The Mistral Vibe target is built from Vibe's source and documentation and passes the battery; no pipeline has run on Vibe.
 
 1. **`AGENTS.md` is the single rules file.** Do not create `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` beside it, here or in the samples: Claude Code then reads that file and skips `AGENTS.md`. The battery's layout step fails on one at the root, in a sample, or in a workspace member.
-2. **Skills live in `.claude/skills/` only.** All three tools (Claude Code, Copilot CLI, OpenCode) discover skills there.
-3. **Agent definitions are tool-specific.** Claude Code uses `.claude/agents/`, Copilot uses `.github/agents/`, OpenCode uses `.opencode/agents/`. Bodies stay identical across tools; only frontmatter differs. In `/harness`, edit only the `.claude` copy — `harness/render-agent-mirrors.py` renders the mirror bodies and prunes mirrors whose base is gone; the battery gates a forgotten render. One exception: a `.claude` base carrying `variant-of:` has its own body rendered from its target — edit the target, never the variant's body.
+2. **Skills live in `.claude/skills/` only.** Claude Code, Copilot CLI and OpenCode discover skills there. Mistral Vibe reads the same tree through the `skill_paths` entry of the project-owned `.vibe/config.toml`; the battery fails a `.vibe/skills/` directory in a sample.
+3. **Agent definitions are tool-specific.** Claude Code uses `.claude/agents/`, Copilot uses `.github/agents/`, OpenCode uses `.opencode/agents/`, Mistral Vibe uses `.vibe/agents/`. Bodies stay identical across tools; only frontmatter differs. A Vibe mirror is TOML: a hand-owned head of top-level keys, then the rendered body as its `instructions` string. In `/harness`, edit only the `.claude` copy — `harness/render-agent-mirrors.py` renders the mirror bodies and prunes mirrors whose base is gone; the battery gates a forgotten render. One exception: a `.claude` base carrying `variant-of:` has its own body rendered from its target — edit the target, never the variant's body.
 
 ## Writing Standards
 

@@ -61,6 +61,16 @@ TOOLS: dict[str, ToolSpec] = {
         "label": "OpenCode",
         "compat": "opencode",
     },
+    # The .toml suffix selects the TOML mirror format in the renderer and the
+    # battery. The project's .vibe/config.toml is project-owned, never a surface.
+    "vibe": {
+        "agents_dir": ".vibe/agents",
+        "suffix": ".toml",
+        "surfaces": (".vibe/agents/",),
+        "plugin": False,
+        "label": "Mistral Vibe",
+        "compat": "mistral-vibe",
+    },
 }
 
 ALL_TOOLS = tuple(TOOLS)

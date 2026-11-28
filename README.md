@@ -30,7 +30,7 @@ The tools change constantly; what holds underneath changes slowly, and that is w
 
 ### Try a reference implementation
 
-Needed once: one agent tool installed ([Claude Code](https://code.claude.com/docs/en/overview), [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli), or [OpenCode](https://opencode.ai/docs/)) and a clone of this repository. Two self-contained samples follow, explicit Go versus convention-driven Spring Boot; each sample's `AGENTS.md` is its authoritative guide.
+Needed once: one agent tool installed ([Claude Code](https://code.claude.com/docs/en/overview), [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli), [OpenCode](https://opencode.ai/docs/), or [Mistral Vibe](https://docs.mistral.ai/mistral-vibe/)) and a clone of this repository. Two self-contained samples follow, explicit Go versus convention-driven Spring Boot; each sample's `AGENTS.md` is its authoritative guide.
 
 ```bash
 git clone https://github.com/woditschka/agentic-coding-reference.git
@@ -49,11 +49,11 @@ Two more samples: [`samples/generic/`](samples/generic/) carries no build toolch
 
 ### Use with an agent tool
 
-Open any sample directory. Configuration loads automatically; one `AGENTS.md` and one `.claude/skills/` tree serve all three tools.
+Open any sample directory. Configuration loads automatically; one `AGENTS.md` and one `.claude/skills/` tree serve all four tools. The Mistral Vibe target is built from Vibe's source and documentation and passes the battery; no pipeline has run on Vibe.
 
 ```bash
 cd samples/go/                     # or samples/java-spring-boot/, samples/generic/
-claude                             # or copilot, opencode
+claude                             # or copilot, opencode, vibe
 > Let's discuss the feature for rate-limiting the public API
 ```
 
@@ -90,7 +90,7 @@ Then work from the project itself.
 
 ```bash
 cd ../my-service
-claude                             # or copilot, opencode
+claude                             # or copilot, opencode, vibe
 > Let's discuss the feature for rate-limiting the public API
 ```
 

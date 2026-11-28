@@ -5,7 +5,9 @@
 
 The producer-side scaffold over harness/init/ (core overlaid with the stack)
 and the doctor's brief templates: the rules file, the settings, the layout
-with its channel declaration, the brief roster, and the .gitignore block. A
+with its channel declaration, the brief roster, and the .gitignore block. An
+omitted tools-csv means claude alone; every optional tool is named. A
+skeleton one tool alone reads lands only when the project carries that tool. A
 stack's <brief>.realization.md fragment fills the brief's Language Realization
 section. The runtime itself is materialize.py's. Stdlib only.
 """
@@ -28,6 +30,7 @@ from registry import (  # noqa: E402
     LEGACY_RULES_FILES,
     RULES_FILE,
     STACKS,
+    TOOLS,
     USAGE_EXIT,
     LayoutError,
     logical_abspath,
@@ -42,12 +45,18 @@ USAGE = (
 REQUIRED_ARGS = 5
 MAX_ARGS = 8
 DEFAULT_CHANNEL = "copy"
+DEFAULT_TOOLS_CSV = "claude"
 DEFAULT_SPEC_VERSION = "0.2.0"
 GITIGNORE_BLOCK = "gitignore-runtime.txt"
 # The token init and refresh-gitignore share, so whichever runs first, the
 # other recognizes the block and never appends it twice.
 GITIGNORE_SENTINEL = "harness runtime"
 LEDGER_IGNORE = "\n# Handoff ledger (per-session, never committed)\n.scratch/\n"
+# Skeletons one tool alone reads, keyed by target path. Each lands only in a
+# project whose tools include its reader, outside the marketplace channel,
+# where no plugin serves that tool.
+TOOL_SKELETONS = {".vibe/config.toml": "vibe"}
+HARNESS_TABLE = re.compile(r"^\[harness\]", re.MULTILINE)
 
 INIT_SRC = HERE / "init"
 TEMPLATES_REL = Path(".claude") / "skills" / "doctor" / "templates"
@@ -104,6 +113,7 @@ class Plan:
     templates: Path
     stack_templates: Path
     toml_array: str
+    tools: tuple[str, ...]
     replacements: dict[str, str]
     layout: Path
     layout_preexisting: bool
@@ -171,7 +181,8 @@ def parse_request(argv: list[str]) -> Request:
         )
     optional = [*argv[REQUIRED_ARGS:], "", "", ""]
     harness_version, tools_arg, channel_arg = optional[:3]
-    tools_csv = tools_arg or ",".join(ALL_TOOLS)
+    # No optional tool is pre-selected: an omitted list scaffolds claude alone.
+    tools_csv = tools_arg or DEFAULT_TOOLS_CSV
     # A typo'd tool name written into layout.toml would make every later
     # materialize silently drop that tool's surfaces.
     unknown = sorted(set(norm_tools(tools_csv)) - set(ALL_TOOLS))
@@ -222,6 +233,7 @@ def resolve_plan(request: Request) -> Plan:
         templates=_templates(),
         stack_templates=HERE / "stacks" / request.stack / TEMPLATES_REL,
         toml_array=tools_toml(request.tools_csv),
+        tools=_tools_in_force(request, target, layout, preexisting=layout_preexisting),
         replacements={
             "PROJECT_NAME": request.project_name,
             "PROJECT_DESCRIPTION": request.project_description,
@@ -294,6 +306,36 @@ def _channel_in_force(
     return declared.channel
 
 
+def _tools_in_force(
+    request: Request, target: Path, layout: Path, *, preexisting: bool
+) -> tuple[str, ...]:
+    # A declared list is authoritative. A kept [harness] table without one
+    # means the surfaces on disk, as materialize reads it, so a re-run never
+    # scaffolds for a tool the project does not carry. Everywhere else the
+    # request is what lands in the layout.
+    requested = tuple(dict.fromkeys(["claude", *norm_tools(request.tools_csv)]))
+    if not preexisting:
+        return requested
+    try:
+        declared = read_harness_layout(target).tools
+    except LayoutError as exc:
+        raise InitError(FAILURE_EXIT, f"init: {exc}") from exc
+    if declared:
+        return tuple(declared)
+    if not HARNESS_TABLE.search(layout.read_text(encoding="utf-8")):
+        return requested
+    return tuple(
+        tool
+        for tool, row in TOOLS.items()
+        if tool == "claude" or (target / row["agents_dir"]).is_dir()
+    )
+
+
+def _tool_skeleton_applies(plan: Plan, rel: str) -> bool:
+    tool = TOOL_SKELETONS.get(rel)
+    return tool is None or (tool in plan.tools and plan.channel != "marketplace")
+
+
 def scaffold(plan: Plan) -> Tally:
     """Write every project-owned file the target lacks and return the tally."""
     tally = Tally()
@@ -314,7 +356,7 @@ def _overlay_skeletons(plan: Plan, tally: Tally) -> None:
             continue
         for path in sorted(p for p in src.rglob("*") if p.is_file()):
             rel = path.relative_to(src).as_posix()
-            if rel == GITIGNORE_BLOCK:
+            if rel == GITIGNORE_BLOCK or not _tool_skeleton_applies(plan, rel):
                 continue
             dest = plan.target / rel
             if dest.exists() or _legacy_rules_file_stands_in(plan.target, rel):
@@ -396,7 +438,7 @@ def _inject_harness_table(plan: Plan, tally: Tally) -> None:
     if not plan.layout.is_file():
         return
     layout_text = plan.layout.read_text(encoding="utf-8")
-    if re.search(r"^\[harness\]", layout_text, re.MULTILINE):
+    if HARNESS_TABLE.search(layout_text):
         return
     layout_text += (
         "\n# Harness identity (added by init): distribution channel + "

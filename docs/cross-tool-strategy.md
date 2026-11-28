@@ -1,9 +1,9 @@
 # Cross-Tool Strategy: Compatibility, IDE Paths, and Tool Choice
 
-**Status:** Version-stamped snapshot — model names, GA dates, provider counts, and version pins reflect each tool's state as of mid-2026. `update-research` refreshes this document; the durable architecture lives in [`specialist-agent-workflow.md`](specialist-agent-workflow.md).
-**Primary Tool:** Claude Code · **Secondary:** GitHub Copilot CLI, OpenCode
+**Status:** Version-stamped snapshot — model names, GA dates, provider counts, and version pins reflect each tool's state as of mid-2026. `update-research` refreshes this document; the durable architecture lives in [`specialist-agent-workflow.md`](specialist-agent-workflow.md). The Mistral Vibe columns are read from Vibe's source at Mistral Vibe 3.1.5 (2026-11-24).
+**Primary Tool:** Claude Code · **Secondary:** GitHub Copilot CLI, OpenCode, Mistral Vibe
 
-> **Scope note:** This guide describes cross-tool support for the sample projects (`samples/go/`, `samples/java-spring-boot/`, and `samples/generic/`). The root of this reference monorepo is itself maintained with Claude Code only. The multi-tool layout (`.github/agents/`, `.opencode/`) lives inside each sample, not at the root.
+> **Scope note:** This guide describes cross-tool support for the sample projects (`samples/go/`, `samples/java-spring-boot/`, and `samples/generic/`). The root of this reference monorepo is itself maintained with Claude Code only. The multi-tool layout (`.github/agents/`, `.opencode/`, `.vibe/`) lives inside each sample, not at the root.
 
 This document makes three decisions and carries the evidence behind them. They are one rules file (`AGENTS.md`, never a `CLAUDE.md` beside it), one skills tree (`.claude/skills/`), and thin per-tool agent definitions with rendered bodies. § 1 holds the matrices that justify the decisions and the gotchas that enforce them. § 2 covers the IDE paths; § 3 the tool-choice framework.
 
@@ -13,19 +13,19 @@ This document makes three decisions and carries the evidence behind them. They a
 
 ### Rules Files
 
-| Feature | Claude Code | GitHub Copilot CLI | OpenCode |
-|---|---|---|---|
-| **Primary rules file** | `AGENTS.md` (project root); a `CLAUDE.md` variant takes its place | `AGENTS.md`, `CLAUDE.md`, or `.github/copilot-instructions.md` | `AGENTS.md` (project root) |
-| **Reads `AGENTS.md`?** | Yes, when no `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` sits in the working directory and no `CLAUDE.md` sits above it (v2.1.277+) | Yes (always-on, additive) | Yes (native, takes precedence) |
-| **Reads `CLAUDE.md`?** | Yes (native, in place of `AGENTS.md`) | Yes (always-on, additive) | Yes (fallback if no `AGENTS.md`) |
-| **Global rules** | `~/.claude/CLAUDE.md` | `COPILOT_CUSTOM_INSTRUCTIONS_DIRS` env var | `~/.config/opencode/AGENTS.md` |
-| **Nested/directory rules** | `AGENTS.md` or `CLAUDE.md` in subdirs, loaded when a file there is read | `*.instructions.md` files in `.github/instructions/` (with `applyTo` frontmatter) | Glob patterns in `opencode.json` |
+| Feature | Claude Code | GitHub Copilot CLI | OpenCode | Mistral Vibe |
+|---|---|---|---|---|
+| **Primary rules file** | `AGENTS.md` (project root); a `CLAUDE.md` variant takes its place | `AGENTS.md`, `CLAUDE.md`, or `.github/copilot-instructions.md` | `AGENTS.md` (project root) | `AGENTS.md` (project root, trusted folder only) |
+| **Reads `AGENTS.md`?** | Yes, when no `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` sits in the working directory and no `CLAUDE.md` sits above it (v2.1.277+) | Yes (always-on, additive) | Yes (native, takes precedence) | Yes, from a trusted folder: the working directory up through the trust chain |
+| **Reads `CLAUDE.md`?** | Yes (native, in place of `AGENTS.md`) | Yes (always-on, additive) | Yes (fallback if no `AGENTS.md`) | No |
+| **Global rules** | `~/.claude/CLAUDE.md` | `COPILOT_CUSTOM_INSTRUCTIONS_DIRS` env var | `~/.config/opencode/AGENTS.md` | `~/.vibe/AGENTS.md` |
+| **Nested/directory rules** | `AGENTS.md` or `CLAUDE.md` in subdirs, loaded when a file there is read | `*.instructions.md` files in `.github/instructions/` (with `applyTo` frontmatter) | Glob patterns in `opencode.json` | `AGENTS.md` in subdirs, loaded when `read_file` reads a file below it |
 
 **Decision: Use `AGENTS.md` only. Do not create `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`, or `copilot-instructions.md`.**
 
-All three tools read `AGENTS.md` at the project root natively. OpenCode reads it as its primary rules file. Copilot CLI reads it as always-on instructions. Claude Code reads it when no `CLAUDE.md` variant exists in the working directory or above it ([ADR 2026-11-24](adr/2026-11-24-agents-md-as-the-rules-file.md)).
+All four tools read `AGENTS.md` at the project root natively. OpenCode reads it as its primary rules file. Copilot CLI reads it as always-on instructions. Mistral Vibe reads it from a trusted folder and reads no other rules filename. Claude Code reads it when no `CLAUDE.md` variant exists in the working directory or above it ([ADR 2026-11-24](adr/2026-11-24-agents-md-as-the-rules-file.md)).
 
-A second rules file breaks this. Claude Code reads `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` in place of `AGENTS.md` and gives no error: the session starts without the project rules. Copilot CLI merges `CLAUDE.md` and `.github/copilot-instructions.md` with `AGENTS.md` additively, which duplicates or conflicts. OpenCode ignores `CLAUDE.md` once `AGENTS.md` exists. One file. Three tools. Zero duplication.
+A second rules file breaks this. Claude Code reads `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` in place of `AGENTS.md` and gives no error: the session starts without the project rules. Copilot CLI merges `CLAUDE.md` and `.github/copilot-instructions.md` with `AGENTS.md` additively, which duplicates or conflicts. OpenCode ignores `CLAUDE.md` once `AGENTS.md` exists. Mistral Vibe never reads one. One file. Four tools. Zero duplication.
 
 Claude Code behavior, measured on 2.1.331 with headless runs and the debug log's list of loaded files (2026-11-24):
 
@@ -62,91 +62,97 @@ All authentication code must use parameterized queries. Never concatenate user i
 
 ### Skills
 
-| Feature | Claude Code | GitHub Copilot CLI | OpenCode |
-|---|---|---|---|
-| **Skill format** | `SKILL.md` + YAML frontmatter | `SKILL.md` + YAML frontmatter | `SKILL.md` + YAML frontmatter |
-| **Project path** | `.claude/skills/*/SKILL.md` | `.claude/skills/*/SKILL.md`, `.github/skills/*/SKILL.md` | `.claude/skills/*/SKILL.md` (fallback), `.opencode/skills/*/SKILL.md`, `.agents/skills/*/SKILL.md` |
-| **Global path** | `~/.claude/skills/*/SKILL.md` | `~/.claude/skills/*/SKILL.md`, `~/.copilot/skills/*/SKILL.md` | `~/.claude/skills/*/SKILL.md` (fallback), `~/.config/opencode/skills/*/SKILL.md` |
-| **Auto-invocation** | Yes (by description match) | Yes (by description match) | Yes (by description match) |
-| **Slash command** | `/skill-name` | `/skill-name` | `/skill-name` |
-| **Supporting files** | Scripts, templates, references in skill dir | Scripts, examples in skill dir | Scripts, templates in skill dir |
+| Feature | Claude Code | GitHub Copilot CLI | OpenCode | Mistral Vibe |
+|---|---|---|---|---|
+| **Skill format** | `SKILL.md` + YAML frontmatter | `SKILL.md` + YAML frontmatter | `SKILL.md` + YAML frontmatter | `SKILL.md` + YAML frontmatter |
+| **Project path** | `.claude/skills/*/SKILL.md` | `.claude/skills/*/SKILL.md`, `.github/skills/*/SKILL.md` | `.claude/skills/*/SKILL.md` (fallback), `.opencode/skills/*/SKILL.md`, `.agents/skills/*/SKILL.md` | `.vibe/skills/*/SKILL.md`, `.agents/skills/*/SKILL.md`; `.claude/skills/` only through `skill_paths` |
+| **Global path** | `~/.claude/skills/*/SKILL.md` | `~/.claude/skills/*/SKILL.md`, `~/.copilot/skills/*/SKILL.md` | `~/.claude/skills/*/SKILL.md` (fallback), `~/.config/opencode/skills/*/SKILL.md` | `~/.vibe/skills/*/SKILL.md`, `~/.agents/skills/*/SKILL.md` |
+| **Auto-invocation** | Yes (by description match) | Yes (by description match) | Yes (by description match) | Yes (the model loads a skill through the `skill` tool) |
+| **Slash command** | `/skill-name` | `/skill-name` | `/skill-name` | `/skill-name` for a `user-invocable` skill |
+| **Supporting files** | Scripts, templates, references in skill dir | Scripts, examples in skill dir | Scripts, templates in skill dir | Files in skill dir |
 
 **Decision: Use `.claude/skills/` as the single canonical location.**
 
-All three tools discover skills at `.claude/skills/*/SKILL.md`. OpenCode also checks `.opencode/skills/` and `.agents/skills/`, but `.claude/skills/` works everywhere. Do not duplicate. The Agent Skills open standard means the same `SKILL.md` file with the same YAML frontmatter is portable across all three tools.
+Claude Code, Copilot CLI and OpenCode discover skills at `.claude/skills/*/SKILL.md` natively. OpenCode also checks `.opencode/skills/` and `.agents/skills/`. Mistral Vibe searches `.vibe/skills/` and `.agents/skills/` alone. The project-owned `.vibe/config.toml` adds the shared tree with `skill_paths = [".claude/skills"]`, and the doctor fails a Vibe project without that entry. The path resolves against the working directory, so a Vibe session starts at the project root. Do not duplicate: the battery fails a `.vibe/skills/` directory in a sample. The Agent Skills open standard means the same `SKILL.md` file with the same YAML frontmatter is portable across all four tools.
 
 ### Agents / Subagents
 
-| Feature | Claude Code | GitHub Copilot CLI | OpenCode |
-|---|---|---|---|
-| **Agent format** | `.md` with YAML frontmatter | `.agent.md` with YAML frontmatter | `.md` with YAML frontmatter or JSON in `opencode.json` |
-| **Project path** | `.claude/agents/*.md` | `.github/agents/*.agent.md` | `.opencode/agents/*.md` |
-| **Global path** | `~/.claude/agents/*.md` | `~/.copilot/agents/*.agent.md` | `~/.config/opencode/agents/*.md` |
-| **Key frontmatter** | `name`, `description`, `tools`, `disallowedTools`, `model`, `effort`, `maxTurns`, `hooks`, `skills`, `isolation`, `background` | `name`, `description`, `tools`, `model` (supports fallback chains), `hooks`, `mcp-servers`, `handoffs` | `description`, `mode`, `model`, `temperature`, `permission`, `steps`, `hidden`, `top_p`, `color`, `prompt`, `disable` |
-| **Subagent spawning** | Automatic (by description) or explicit | Automatic or explicit | Automatic or `@mention` |
-| **Multi-agent coord** | Agent Teams (experimental) | `/fleet` (parallel subagents) | Not built-in |
-| **Background delegation** | `background` frontmatter field | `&` prefix delegates to cloud agent | Not built-in |
-| **Built-in subagents** | Explore, Plan, General-purpose, Bash | Explore, Task, Code Review, Plan | Build, Plan, General, Explore |
+| Feature | Claude Code | GitHub Copilot CLI | OpenCode | Mistral Vibe |
+|---|---|---|---|---|
+| **Agent format** | `.md` with YAML frontmatter | `.agent.md` with YAML frontmatter | `.md` with YAML frontmatter or JSON in `opencode.json` | `.toml`, one file per agent; the file name is the agent name |
+| **Project path** | `.claude/agents/*.md` | `.github/agents/*.agent.md` | `.opencode/agents/*.md` | `.vibe/agents/*.toml` |
+| **Global path** | `~/.claude/agents/*.md` | `~/.copilot/agents/*.agent.md` | `~/.config/opencode/agents/*.md` | `~/.vibe/agents/*.toml` |
+| **Key frontmatter** | `name`, `description`, `tools`, `disallowedTools`, `model`, `effort`, `maxTurns`, `hooks`, `skills`, `isolation`, `background` | `name`, `description`, `tools`, `model` (supports fallback chains), `hooks`, `mcp-servers`, `handoffs` | `description`, `mode`, `model`, `temperature`, `permission`, `steps`, `hidden`, `top_p`, `color`, `prompt`, `disable` | Top-level TOML keys: `description`, `display_name`, `instructions`, `agent_type`, `safety`, `active_model`, `models`, `providers`, `allowed_models`, `compaction_model`, `vision_model`, `auto_compact_threshold`, `enabled_tools`, `disabled_tools`, `enabled_skills`, `disabled_skills`, `skill_paths`, `system_prompt_id`, `system_prompt_behavior`, `tools` |
+| **Subagent spawning** | Automatic (by description) or explicit | Automatic or explicit | Automatic or `@mention` | The model calls `agents.spawn` with the agent's file name as `config_name` |
+| **Multi-agent coord** | Agent Teams (experimental) | `/fleet` (parallel subagents) | Not built-in | Up to 32 live subagents, one level deep; `agents.send_message` reaches an idle child |
+| **Background delegation** | `background` frontmatter field | `&` prefix delegates to cloud agent | Not built-in | `agents.spawn` returns at once; the `wait` tool collects child results |
+| **Built-in subagents** | Explore, Plan, General-purpose, Bash | Explore, Task, Code Review, Plan | Build, Plan, General, Explore | Explore |
 
-Besides each tool's own keys, the harness adds two of its own on shipped agent files: `toolCallBudget` (every surface) and `variant-of` (`.claude/agents` only). The latter is the render key marking a tier variant ([ADR 2026-09-01](adr/2026-06-11-model-tiering.md)). Both ride as unknown keys the tools tolerate; a table refresh from upstream docs never carries them.
+Besides each tool's own keys, the harness adds two of its own on shipped agent files: `toolCallBudget` (every frontmatter surface) and `variant-of` (`.claude/agents` only). The latter is the render key marking a tier variant ([ADR 2026-09-01](adr/2026-06-11-model-tiering.md)). Both ride as unknown keys the tools tolerate; a table refresh from upstream docs never carries them. The Vibe heads carry neither: Vibe reports a key outside its schema as a config issue and refuses it under `strict_config`. The budget reaches a Vibe agent through the body's prose alone.
 
 **Decision: Thin agents, portable skills — define agents per-tool.**
 
-Agent definitions are tool-specific. The YAML frontmatter fields differ. The tool permissions differ. The model selection syntax differs. Do not try to make one file work everywhere. Instead, keep the workflow intelligence in skills (portable) and keep agent definitions thin: persona, tool restrictions, and model choice. This is the **thin agents, portable skills** principle, and it makes per-tool duplication cheap: each agent file is hand-owned frontmatter plus a body rendered from the `.claude` copy.
+Agent definitions are tool-specific. The YAML frontmatter fields differ. The tool permissions differ. The model selection syntax differs. Do not try to make one file work everywhere. Instead, keep the workflow intelligence in skills (portable) and keep agent definitions thin: persona, tool restrictions, and model choice. This is the **thin agents, portable skills** principle, and it makes per-tool duplication cheap: each agent file is hand-owned frontmatter plus a body rendered from the `.claude` copy. A Vibe agent file is TOML: a hand-owned head of top-level keys, then the rendered body as the literal string under `instructions`. The battery parses each one and holds that string to the base body byte for byte.
 
-The model pins, per tool, name the same release in each tool's syntax; the specialists' tier split is [ADR 2026-06-11](adr/2026-06-11-model-tiering.md):
+The model pins name the same release in each tool's syntax on three tools. Mistral Vibe runs one model: every agent file pins the built-in alias `mistral-large-4-0` in `active_model`. Mistral Large 4 is Mistral's strongest model in Vibe 3.1.5, and public coding-agent benchmarks place it at or below the harness's second Claude tier, so a weaker second tier has no place. A model change is one replace over the agent files. The specialists' tier split is [ADR 2026-06-11](adr/2026-06-11-model-tiering.md):
 
-| Pin | Claude Code | OpenCode | GitHub Copilot |
-|---|---|---|---|
-| Sonnet | `claude-sonnet-5-5` | `openrouter/anthropic/claude-sonnet-5.5` | `['Claude Sonnet 5.5 (copilot)', 'Claude Sonnet 5 (copilot)']` |
-| Opus | `claude-opus-5-5` | `openrouter/anthropic/claude-opus-5.5` | `['Claude Opus 5.5 (copilot)', 'Claude Opus 5 (copilot)']` |
+| Pin | Claude Code | OpenCode | GitHub Copilot | Mistral Vibe |
+|---|---|---|---|---|
+| Sonnet | `claude-sonnet-5-5` | `openrouter/anthropic/claude-sonnet-5.5` | `['Claude Sonnet 5.5 (copilot)', 'Claude Sonnet 5 (copilot)']` | `mistral-large-4-0` |
+| Opus | `claude-opus-5-5` | `openrouter/anthropic/claude-opus-5.5` | `['Claude Opus 5.5 (copilot)', 'Claude Opus 5 (copilot)']` | `mistral-large-4-0` |
 
-The Copilot pin is a two-entry fallback chain: Copilot silently substitutes its session default for an unavailable model, so the chain pins the fallback to the prior same-tier release. Running the pins on another provider is an operator-side mapping per tool with the pins untouched; [`open-weight-models.md`](open-weight-models.md#the-mapping) carries it, Copilot CLI's session-level own-provider variables included. Invocation differs per tool. Claude Code invokes skills with `/<skill>` and delegates via the Agent tool. OpenCode references `.claude/skills/<skill>/SKILL.md` and delegates with `@mention`. Copilot CLI uses `/fleet` for parallel review.
+The Copilot pin is a two-entry fallback chain: Copilot silently substitutes its session default for an unavailable model, so the chain pins the fallback to the prior same-tier release. Running the pins on another provider is an operator-side mapping per tool with the pins untouched; [`open-weight-models.md`](open-weight-models.md#the-mapping) carries it, Copilot CLI's session-level own-provider variables included. Invocation differs per tool. Claude Code invokes skills with `/<skill>` and delegates via the Agent tool. OpenCode references `.claude/skills/<skill>/SKILL.md` and delegates with `@mention`. Copilot CLI uses `/fleet` for parallel review. Mistral Vibe loads a `user-invocable` skill with `/<skill>` and delegates through `agents.spawn`. Vibe rejects an agent file whose `active_model` names an alias the session does not define, and never falls back to the session's model.
 
-The tier ladder ([ADR 2026-09-01](adr/2026-06-11-model-tiering.md)) runs on every tool: the deterministic router names `feature-implementer-routine` for `routine`-rated initial implementations and all-autofix fix rounds, and all three tools dispatch what the router names. The variant pins the checklist tier's model, so the saving lands on every tool. The Claude Code copy also pins the tier's `effort`; the Copilot and OpenCode mirrors carry no effort control. Adherence is prompt-discipline like every dispatch. `handoff.py tier` re-derives the tier the ledger prescribes; which agent file a tool loaded is not recorded, so adherence shows in cost, never in the ledger.
+The tier ladder ([ADR 2026-09-01](adr/2026-06-11-model-tiering.md)) runs on every tool: the deterministic router names `feature-implementer-routine` for `routine`-rated initial implementations and all-autofix fix rounds, and all four tools dispatch what the router names. The variant pins the checklist tier's model, so the saving lands on Claude Code, Copilot CLI and OpenCode. On Mistral Vibe the variant stays as a file, so routing is the same on all four tools, and it runs the same model as the plain implementer. The Claude Code copy also pins the tier's `effort`; the Copilot, OpenCode and Vibe mirrors carry no effort control. The battery fails a Vibe head on any other alias. Adherence is prompt-discipline like every dispatch. `handoff.py tier` re-derives the tier the ledger prescribes; which agent file a tool loaded is not recorded, so adherence shows in cost, never in the ledger.
 
 ### What Holds on Each Tool
 
 The pipeline's guarantees sit in two places. The engine is `scripts/handoff.py` with its router, append gates and the doctor: any root that runs the commands gets it. The hooks are Claude Code's. A guarantee the harness depends on belongs in the engine; a hook may add convenience on top.
 
-| Guarantee | Where it lives | Claude Code | Copilot CLI | OpenCode |
-|---|---|---|---|---|
-| Routing decision, gates, ceilings, currency of a review's inputs | router | Yes | Yes | Yes |
-| The decision is recorded, and the `dispatch-start` of an agent it does not name is refused | `route --record`, append gate | Yes | Yes | Yes |
-| A recorded halt stands until a `human-decision` names it; no other record and no override lifts it | router, `route-override`, append gate | Yes | Yes | Yes |
-| An agent that started and appended nothing is recovered: an implementer continues and then re-triages, an expert or reviewer is retried once and then halted | router, from the ledger | Yes | Yes | Yes |
-| A dispatch that returns no record three times halts | router, from the recorded decisions | Yes | Yes | Yes |
-| A record that fails its schema is refused | `append` | Yes | Yes | Yes |
-| A raw write to the ledger is denied | `PreToolUse` hook | Yes | No | No |
-| The `handoff.py` commands need no approval prompt | `PreToolUse` hook | Yes | by the tool's own pre-approval | by the tool's own pre-approval |
-| A session whose rules file was displaced is told | `SessionStart` hook | Yes | No | No |
-| The root is held at the intake decision | `Stop` hook | Yes | No | No |
-| A truncated agent resumes in place | agent teams, `continue` filter | Yes | No; a fresh dispatch | No; a fresh dispatch |
-| A turn cap per agent | frontmatter | `maxTurns` | none | `steps` |
-| An effort pin per agent | frontmatter | `effort` | none | none |
+| Guarantee | Where it lives | Claude Code | Copilot CLI | OpenCode | Mistral Vibe |
+|---|---|---|---|---|---|
+| Routing decision, gates, ceilings, currency of a review's inputs | router | Yes | Yes | Yes | Yes |
+| The decision is recorded, and the `dispatch-start` of an agent it does not name is refused | `route --record`, append gate | Yes | Yes | Yes | Yes |
+| A recorded halt stands until a `human-decision` names it; no other record and no override lifts it | router, `route-override`, append gate | Yes | Yes | Yes | Yes |
+| An agent that started and appended nothing is recovered: an implementer continues and then re-triages, an expert or reviewer is retried once and then halted | router, from the ledger | Yes | Yes | Yes | Yes |
+| A dispatch that returns no record three times halts | router, from the recorded decisions | Yes | Yes | Yes | Yes |
+| A record that fails its schema is refused | `append` | Yes | Yes | Yes | Yes |
+| A raw write to the ledger is denied | `PreToolUse` hook | Yes | No | No | No |
+| The `handoff.py` commands need no approval prompt | `PreToolUse` hook | Yes | by the tool's own pre-approval | by the tool's own pre-approval | Plain engine commands by the `[tools.bash] allowlist`; a heredoc `append` is judged by the classifier under `smart-approve` and asks under `ask` or `accept-edits` |
+| A session whose rules file was displaced is told | `SessionStart` hook | Yes | No | No | No; an untrusted folder loads no rules file |
+| The root is held at the intake decision | `Stop` hook | Yes | No | No | No |
+| A truncated agent resumes in place | agent teams, `continue` filter | Yes | No; a fresh dispatch | No; a fresh dispatch | No; a fresh dispatch |
+| A turn cap per agent | frontmatter | `maxTurns` | none | `steps` | none |
+| An effort pin per agent | frontmatter | `effort` | none | none | none; `thinking` belongs to a `[[models]]` entry |
+| A tool-call budget in the agent file | frontmatter | `toolCallBudget` | `toolCallBudget` | `toolCallBudget` | none; the body's prose alone |
 
 These statements bound the table.
 
 - The engine rows hold only for a root that runs `route --record` and dispatches what it names. The rules chapter tells every tool to; nothing forces a root that does not.
-- Without the write guard, `handoff.py validate` still catches a corrupting write. A well-formed rewrite or a deleted line goes unseen on Copilot CLI and OpenCode.
+- Without the write guard, `handoff.py validate` still catches a corrupting write. A well-formed rewrite or a deleted line goes unseen on Copilot CLI, OpenCode and Mistral Vibe.
 - The router assumes nothing about parallel dispatch. Fix owners run one at a time, and a reviewer roster dispatched one by one costs time, not correctness.
 - The records carry a self-declared author. An agent with shell access can run `route-override` or append a `human-decision` as root would, and no tool prompts for either. The engine bounds what such a record does: an override never lifts a halt, an answer must name an unanswered one, and an order to grade counts only after the reviews reported. It cannot tell who ran the command.
 - The halt, the named start and the silent-dispatch count read recorded decisions. A slice whose root never ran `route --record` has none of the three.
 - The engine holds agents, not the human. A halt stops dispatches and leaves the conversation open, and it holds its own requirement only.
+- Mistral Vibe reads the project's `AGENTS.md`, `.vibe/agents/` and `.vibe/config.toml` from a trusted folder only. An interactive session asks once; a headless `vibe -p` run never asks and takes `--trust`.
+- The scaffolded `.vibe/config.toml` starts a session on `smart-approve`: a classifier model judges each call, and it is no sandbox. How it treats the heredoc `append` is unobserved.
+- A headless Vibe run denies every call that still needs approval. An unattended pipeline on Vibe runs under `--approval-policy auto-approve` inside `vibe-dev`, where the container is the confinement.
+- Vibe's hooks fail open by default, and the harness ships none for it.
 
-Every recorded eval run executed on Claude Code. The Copilot CLI and OpenCode columns state what the engine does and what each tool's documentation says; no run has measured either.
+Every recorded eval run executed on Claude Code. The Copilot CLI and OpenCode columns state what the engine does and what each tool's documentation says; no run has measured either. The Mistral Vibe target is built from Vibe's source and documentation and passes the battery. No pipeline has run on Vibe.
 
 ### Reaching a Second Root
 
-A product workspace ([`product-workspace.md`](product-workspace.md)) starts every session in the umbrella and reaches each member repository beside it through the tool's own grant. The three grants live in different places, so an umbrella carries two of them and the operator the third.
+A product workspace ([`product-workspace.md`](product-workspace.md)) starts every session in the umbrella and reaches each member repository beside it through the tool's own grant. The four grants live in different places, so an umbrella carries two of them and the operator the other two.
 
 | Tool | Grant | Where it lives |
 |---|---|---|
 | Claude Code | `permissions.additionalDirectories`, plus the native sandbox's `sandbox.filesystem.allowWrite` | `.claude/settings.json`, committed |
 | OpenCode | `permission.external_directory` allow rules, one glob per member | `opencode.json`, committed; the rule has no read and write split |
 | GitHub Copilot CLI | `allowed_directories` per project location, or `/add-dir` in a session | The user's `permissions-config.json`; no launch flag replaces it |
+| Mistral Vibe | `--add-dir <member>`, once per member | The launch command; no config key replaces it |
 
-A member repository carries no rules file beyond one deferring line and no agents or skills. Every harness session starts in the umbrella, and the line redirects a session started inside the member. Claude Code loads no rules file from a granted directory. Copilot CLI loads a granted directory's `.github/agents` and `.github/skills` as trusted configuration.
+A member repository carries no rules file beyond one deferring line and no agents or skills. Every harness session starts in the umbrella, and the line redirects a session started inside the member. Claude Code loads no rules file from a granted directory. Copilot CLI loads a granted directory's `.github/agents` and `.github/skills` as trusted configuration. Mistral Vibe treats an `--add-dir` directory as trusted and loads its `AGENTS.md`, `.vibe/agents` and `.vibe/skills`. Without the flag, a call outside the working directory asks for approval.
 
 ### The Gotchas
 
@@ -162,11 +168,17 @@ A member repository carries no rules file beyond one deferring line and no agent
 
 6. **One registration route per marketplace name.** A project must not both declare a marketplace in `extraKnownMarketplaces` and CLI-register the same name. The collision breaks plugin resolution. Inside a container, a marketplace added from a local clone must be reachable from the container: mount the clone read-only or use the GitHub source. An unreachable source loads as `cache-miss` and the session silently runs harness-less. Both were measured in the eval bench's marketplace installs.
 
+7. **Mistral Vibe loads project configuration from a trusted folder only.** `AGENTS.md`, `.vibe/agents/` and `.vibe/config.toml` are ignored until the folder is trusted. An interactive session asks on first start. A headless `vibe -p` run never asks and takes `--trust` for that run. Nothing in the harness depends on a file under `~/.vibe`.
+
+8. **A Vibe subagent holds five built-in tools and nothing else.** `enabled_tools` narrows `read_file`, `write_file`, `edit`, `bash` and `skill`; search runs through `bash`. A retired name such as `grep` matches no tool. Vibe starts a project subagent without the session's MCP servers, connectors and question tool, and a subagent spawns none of its own. The web grant of the `code-quality-reviewer` therefore has no Vibe counterpart. The system prompt lists each agent's description cut at 200 characters. Instructions above 65,536 characters reject the agent file. The battery pins the key set, the tool names, `agent_type = "subagent"` and the length. The pins transcribe Vibe's source at 3.1.5, not a verified runtime load.
+
+9. **A Vibe allow-list replaces the built-in list, and a heredoc always asks.** A `[tools.bash] allowlist` in `.vibe/config.toml` replaces Vibe's default list, so the skeleton restates the 3.1.5 defaults before the handoff engine. Vibe rewrites a config whose list lacks the `bash_read_only_defaults_v1` entry in `applied_migrations`; the skeleton carries it. Vibe's shell analysis marks a heredoc as syntax that needs approval, whatever the list holds. Each `handoff.py append` therefore goes to the approval policy. The skeleton sets `default_approval_policy = "smart-approve"`, which a trusted project config may set and which outranks the user's own default. Under it a classifier judges the call; under `ask` or `accept-edits` it asks; a headless run denies what still asks. The list also carries `grading.py` and `changeset.py`, and no build or test command.
+
 ---
 
 ## 2. IDE Compatibility
 
-**This project targets CLI use.** The committed agent definitions target Claude Code, GitHub Copilot CLI, and OpenCode. This section serves users extending the same filesystem-based pipeline into an IDE workflow. The IDE path is not a maintained first-class target.
+**This project targets CLI use.** The committed agent definitions target Claude Code, GitHub Copilot CLI, OpenCode, and Mistral Vibe. This section serves users extending the same filesystem-based pipeline into an IDE workflow. The IDE path is not a maintained first-class target.
 
 The pipeline runs unchanged in IDE plugins that delegate to the same CLIs: filesystem layout, skills, and `.scratch/` state are tool-agnostic. Plugin ecosystems diverge on where they look for skills and agents, and not every CLI feature (parallel subagents, `/fleet`, Agent Teams) has an IDE equivalent today.
 
@@ -213,7 +225,7 @@ Each tool's capabilities below are a snapshot; the `Status:` line at the top of 
 - The primary workflow is terminal-based coding
 - Review fan-out needs parallel subagent execution
 - The team standardizes on Anthropic models
-- The workflow leans on the skill and agent features listed below, and the other two tools lack an equivalent for the larger part of them
+- The workflow leans on the skill and agent features listed below, and the other three tools lack an equivalent for the larger part of them
 - A confined run is wanted: `claude-dev` runs Claude Code in a container behind a filtering proxy ([tools/agent-dev](../tools/agent-dev/README.md))
 
 **Where it is strongest:**
@@ -254,6 +266,28 @@ Each tool's capabilities below are a snapshot; the `Status:` line at the top of 
 - Skills ecosystem is smaller; skill frontmatter only recognizes `name`, `description`, `license`, `compatibility`, `metadata` (no `allowed-tools`, `context: fork`, or `agent:` delegation like Claude Code)
 - Hooks exist only via JavaScript/TypeScript plugin system: no declarative frontmatter or JSON-config hooks like Claude Code; requires writing JS/TS code in `.opencode/plugins/`
 
+### When to Use Mistral Vibe
+
+This section states what Vibe's source at 3.1.5 shows. No pipeline has run on Vibe.
+
+**Use it when:**
+- The team standardizes on Mistral models
+- A headless run needs a hard bound: `--max-turns`, `--max-price` and `--max-tokens` stop a `vibe -p` run, subagents included
+- The approval rules must stay out of the repository's reach
+
+**Where it is strongest:**
+- The approval policy is chosen apart from the agent: `ask`, `accept-edits`, `smart-approve` or `auto-approve`. A project's agent file cannot redefine a policy
+- A subagent's tool grants only narrow the session's: a profile refuses or prompts, and never allows what the session refuses
+- Programmatic mode prints `text`, `json` or `streaming` output and lists each denied call
+- Custom models and providers are config entries (`[[models]]`, `[[providers]]`), with a per-agent `active_model`; the harness pins one alias for every agent
+
+**Where it falls short:**
+- It reads no skill from `.claude/skills/` without the `skill_paths` entry
+- A project subagent gets no MCP tool, no web tool and no question tool, so the IDE oracle stays unwired
+- An agent file has no turn-cap key, and the thinking level belongs to a `[[models]]` entry, not to the agent
+- A heredoc never passes on the allow-list, so each ledger append rests on the approval policy
+- Hooks fail open unless a hook sets `strict = true`
+
 ### When to Use GitHub Copilot CLI
 
 **Use it when:**
@@ -264,7 +298,7 @@ Each tool's capabilities below are a snapshot; the `Status:` line at the top of 
 - One tool must offer multi-model choice (Claude Opus 5, GPT-5.3-Codex, Gemini 3 Pro)
 
 **Where it is strongest:**
-- Reads `AGENTS.md` natively: no redirect file needed, shares rules with Claude Code and OpenCode
+- Reads `AGENTS.md` natively: no redirect file needed, shares rules with Claude Code, OpenCode and Mistral Vibe
 - Full terminal-native coding agent (GA Feb 2026) with autopilot mode, `/fleet` for parallel subagent execution, built-in specialized agents (Explore, Task, Code Review, Plan), and cloud delegation with `&` prefix
 - Multi-model support with model fallback chains in agent profiles: `model: ['Claude Opus 5 (copilot)', 'GPT-5.3-Codex']`
 - Path-specific `.instructions.md` files with `applyTo` for granular rules per file type
@@ -290,7 +324,7 @@ Each tool's capabilities below are a snapshot; the `Status:` line at the top of 
 | Cost-sensitive exploration | OpenCode | Route to Haiku/Gemini Flash for read-only tasks |
 | Terminal-native autonomous work | Copilot CLI or Claude Code | CLI autopilot + `/fleet` for GitHub-integrated flow; CC for Anthropic-native flow |
 | Async PR creation from issues | Copilot CLI | `&` delegates to cloud coding agent; `/resume` pulls results back |
-| Cross-model quality comparison | Any of the three | OpenCode has 75+ providers with a per-agent model; Claude Code remaps the pins per tier and Copilot CLI per session ([open-weight models](open-weight-models.md#the-mapping)) |
+| Cross-model quality comparison | Any of the four | OpenCode has 75+ providers with a per-agent model; Claude Code remaps the pins per tier and Copilot CLI per session; Mistral Vibe redefines an alias under `[[models]]` ([open-weight models](open-weight-models.md#the-mapping)) |
 | Enterprise-wide standards | Copilot CLI | Organization agents via `.github-private`, instruction inheritance, policy controls |
 | Cloud-delegated background tasks | Copilot CLI | `&` prefix delegates to cloud agent, freeing terminal; `/resume` to check progress |
 
@@ -314,6 +348,10 @@ Each tool's capabilities below are a snapshot; the `Status:` line at the top of 
 - [Rules documentation](https://opencode.ai/docs/rules/) — AGENTS.md format, CLAUDE.md fallback behavior, precedence rules
 - [Agents documentation](https://opencode.ai/docs/agents/) — agent types, markdown/JSON formats, the permission model
 - [Agent Skills](https://opencode.ai/docs/skills/) — skill discovery paths, frontmatter fields, Claude Code compatibility
+
+### Mistral Vibe
+- [mistral-vibe source](https://github.com/mistralai/mistral-vibe) — read at v3.1.5: the agent loader, the tool and permission resolvers, the config schema, the built-in self-reference skill
+- [Mistral Vibe documentation](https://docs.mistral.ai/mistral-vibe/) — installation, configuration, agents, skills
 
 ### GitHub Copilot CLI
 - [Copilot CLI overview](https://docs.github.com/en/copilot/how-tos/copilot-cli/use-copilot-cli-agents/overview) — terminal-native agents, subagents, autopilot mode

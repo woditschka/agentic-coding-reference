@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# agent-dev — the engine behind the claude-dev and opencode-dev commands: an
-# agent tool with approvals heavily reduced, confined in a Linux container
+# agent-dev — the engine behind the claude-dev, opencode-dev and vibe-dev
+# commands: an agent tool with approvals heavily reduced, confined in a Linux container
 # whose only path to the internet is a proxy it cannot reconfigure.
 #
 # Each command is a thin script that names its tool (AGENT_DEV_TOOL,
@@ -21,7 +21,7 @@ physical_dir(){ (cd "$1" && /bin/pwd -P); }
 
 SELF_DIR="$(physical_dir "$(dirname "$0")")"
 # The command names itself; the engine runs only through one.
-TOOL="${AGENT_DEV_TOOL:?run through a command (claude-dev, opencode-dev), not agent-dev directly}"
+TOOL="${AGENT_DEV_TOOL:?run through a command (claude-dev, opencode-dev, vibe-dev), not agent-dev directly}"
 CMD="${AGENT_DEV_CMD:?AGENT_DEV_CMD is unset}"
 SHIM="${AGENT_DEV_SHIM:?AGENT_DEV_SHIM is unset}"
 AGENT_HOME="${AGENT_DEV_HOME:?AGENT_DEV_HOME is unset}"

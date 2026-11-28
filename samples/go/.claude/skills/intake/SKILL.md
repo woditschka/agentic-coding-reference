@@ -9,6 +9,7 @@ compatibility:
   - claude-code
   - github-copilot
   - opencode
+  - mistral-vibe
 reads:
   - docs/prd.md
 metadata:

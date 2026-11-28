@@ -90,7 +90,16 @@ MARKETPLACE_PLUGIN_PATHS = (
     ".claude/hooks",
     ".github/agents",
     ".opencode/agents",
+    ".vibe/agents",
 )
+
+# Mistral Vibe reads skills from its own directories and asks before a shell
+# command outside its allow-list. The project-owned config file bridges both:
+# it names the skills tree and pre-approves the handoff engine.
+VIBE_TOOL = "vibe"
+VIBE_CONFIG = ".vibe/config.toml"
+VIBE_SKILLS_PATH = ".claude/skills"
+VIBE_ENGINE_COMMAND = "python3 scripts/handoff.py"
 
 # The marketplace name before the agent-team rename; a settings key still on
 # it silently stops matching updates.
@@ -105,6 +114,7 @@ RUNTIME_PATHS = [
     ".claude/templates",
     ".github/agents",
     ".opencode/agents",
+    ".vibe/agents",
     "schemas/scratch",
     "scripts/gate.sh",
     "scripts/layout-defaults.toml",
@@ -803,7 +813,7 @@ def check_reviewer_roster(manifest: Manifest, project: Project) -> list[Result]:
             )
         ]
     extras, results = _declared_extras(spec, names)
-    tools, tool_results = _declared_tools(spec, lookup(project.layout, "harness.tools"))
+    tools, tool_results = _declared_tools(spec, project)
     results.extend(tool_results)
     if not tools:
         # With no surface the body loops run zero times, and a declared,
@@ -856,12 +866,12 @@ def _declared_extras(
 
 
 def _declared_tools(
-    spec: ReviewerSpec, value: object
+    spec: ReviewerSpec, project: Project
 ) -> tuple[list[str], list[Result]]:
-    # An absent or malformed list means every known surface; an unknown name
-    # is a typo, and filtering it silently would let materialize skip that
-    # tool while this check passes.
-    tools = value if _is_string_list(value) else list(spec.surfaces)
+    # An unknown name is a typo, and filtering it silently would let
+    # materialize skip that tool while this check passes.
+    value = lookup(project.layout, "harness.tools")
+    tools = value if _is_string_list(value) else _installed_tools(spec, project.root)
     results = [
         failed(
             "reviewer-roster",
@@ -871,6 +881,19 @@ def _declared_tools(
         if tool not in spec.surfaces
     ]
     return [tool for tool in tools if tool in spec.surfaces], results
+
+
+def _installed_tools(spec: ReviewerSpec, root: Path) -> list[str]:
+    # An absent or malformed list means the surfaces on disk, as materialize
+    # reads it: an upgrade never adds a surface, so a tool the harness learned
+    # since the install is not expected here. With no directory at all the
+    # full roster stands, and the roster check skips.
+    present = [
+        tool
+        for tool, surface in spec.surfaces.items()
+        if (root / surface.directory).is_dir()
+    ]
+    return present or list(spec.surfaces)
 
 
 def _floor_body_results(
@@ -1807,6 +1830,66 @@ def check_req_acceptance(manifest: Manifest, root: Path) -> list[Result]:
     ]
 
 
+def check_vibe_config(manifest: Manifest, project: Project) -> list[Result]:
+    """Check the project config Mistral Vibe needs to reach the skills and the handoff engine."""
+    spec = manifest.reviewers
+    if spec is None or VIBE_TOOL not in _declared_tools(spec, project)[0]:
+        return []
+    if project.channel == "marketplace":
+        return [
+            skipped(
+                "vibe-config",
+                "marketplace channel: no plugin serves Mistral Vibe, so no "
+                "skills tree sits in the project to bridge",
+            )
+        ]
+    path = project.root / VIBE_CONFIG
+    if not path.is_file():
+        if not (project.root / spec.surfaces[VIBE_TOOL].directory).is_dir():
+            return [skipped("vibe-config", "no .vibe/agents/ in tree")]
+        return [
+            failed(
+                "vibe-config",
+                f"{VIBE_CONFIG} missing — Mistral Vibe finds no skill under "
+                f"{VIBE_SKILLS_PATH}/ without it; run /init, which scaffolds the file",
+            )
+        ]
+    try:
+        config = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+        return [failed("vibe-config", f"{VIBE_CONFIG} unreadable: {exc}")]
+    return [_vibe_skill_paths_result(config), _vibe_allowlist_result(config)]
+
+
+def _vibe_skill_paths_result(config: Table) -> Result:
+    paths = lookup(config, "skill_paths")
+    names = paths if _is_string_list(paths) else []
+    if any(name.removeprefix("./").rstrip("/") == VIBE_SKILLS_PATH for name in names):
+        return passed("vibe-config", f"skill_paths names {VIBE_SKILLS_PATH}")
+    return failed(
+        "vibe-config",
+        f"{VIBE_CONFIG} skill_paths lacks {VIBE_SKILLS_PATH!r} — Mistral Vibe "
+        f'finds no harness skill; add skill_paths = ["{VIBE_SKILLS_PATH}"]',
+    )
+
+
+def _vibe_allowlist_result(config: Table) -> Result:
+    # Vibe allows a command equal to an entry or starting with the entry and a space.
+    allowlist = lookup(config, "tools.bash.allowlist")
+    entries = allowlist if _is_string_list(allowlist) else []
+    if any(
+        entry == VIBE_ENGINE_COMMAND or VIBE_ENGINE_COMMAND.startswith(entry + " ")
+        for entry in entries
+    ):
+        return passed("vibe-config", f"bash allowlist covers {VIBE_ENGINE_COMMAND}")
+    return failed(
+        "vibe-config",
+        f"{VIBE_CONFIG} [tools.bash] allowlist lacks {VIBE_ENGINE_COMMAND!r} — "
+        "every engine command asks for approval, and a headless run denies it; "
+        "add the entry",
+    )
+
+
 def check_legacy_plugin_keys(root: Path) -> list[Result]:
     """Warn when a settings file still registers the plugin under the retired marketplace name."""
     findings = [
@@ -1936,6 +2019,7 @@ def run(
     results.extend(check_reviewer_roster(manifest, project))
     results.extend(check_reviewer_fresh_eyes(manifest, root))
     results.extend(check_hook_registration(root, project.channel))
+    results.extend(check_vibe_config(manifest, project))
     results.extend(check_legacy_plugin_keys(root))
     results.extend(check_required_chapters(root))
     results.extend(check_harness_stamp(root))

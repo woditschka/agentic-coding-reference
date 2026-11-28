@@ -3,6 +3,7 @@
 
     harness/materialize.py <stack> <target-dir> [--no-verify] [--dry-run | --show-plan]
     harness/materialize.py record-extension <target-dir> <runtime-path>
+    harness/materialize.py record-tools <target-dir> [--show]
 
 The producer-side installer: a byte-identical copy of harness/core/ then
 harness/stacks/<stack>/, limited to the tool surfaces and the channel the
@@ -27,7 +28,6 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import write_guard  # noqa: E402
 from registry import (  # noqa: E402
-    ALL_TOOLS,
     FAILURE_EXIT,
     RULES_FILE,
     STACKS,
@@ -44,10 +44,15 @@ from retired_paths import covered, read_manifest  # noqa: E402
 
 USAGE = (
     "usage: materialize.py <stack> <target-dir> [--no-verify] [--dry-run | --show-plan]\n"
-    "       materialize.py record-extension <target-dir> <runtime-path>"
+    "       materialize.py record-extension <target-dir> <runtime-path>\n"
+    "       materialize.py record-tools <target-dir> [--show]"
 )
 MATERIALIZE_ARGS = 3
 RECORD_EXTENSION_ARGS = 4
+RECORD_TOOLS_ARGS = (3, 4)
+HARNESS_HEADER = re.compile(r"^\[harness\][ \t]*(#.*)?$")
+TABLE_HEADER = re.compile(r"^[ \t]*\[")
+HARNESS_ANCHOR_KEY = re.compile(r"^(channel|spec_version)[ \t]*=")
 VERB_ARGS = 2
 DIAGNOSTIC_LINES = 5
 RETIRED_NOTE = "  [retired — harness/retired-paths.txt]"
@@ -122,19 +127,18 @@ def read_layout(target: Path) -> tuple[list[str] | None, str]:
 
 
 def resolve_tools(target: Path, declared: list[str] | None) -> list[str]:
-    """Return the tool surfaces to install: the declared set, else the present ones, else all."""
+    """Return the tool surfaces to install: the declared set, else claude and the present ones."""
     # An existing install keeps its surfaces and never gains one on upgrade.
+    # No optional tool is pre-selected, so a bare target gets claude alone.
     if declared:
         return declared
-    if (target / ".claude/skills").is_dir() or (target / ".claude/agents").is_dir():
-        tools = ["claude"]
-        tools.extend(
-            tool
-            for tool, row in TOOLS.items()
-            if tool != "claude" and (target / row["agents_dir"]).is_dir()
-        )
-        return tools
-    return list(ALL_TOOLS)
+    tools = ["claude"]
+    tools.extend(
+        tool
+        for tool, row in TOOLS.items()
+        if tool != "claude" and (target / row["agents_dir"]).is_dir()
+    )
+    return tools
 
 
 def excluded_prefixes(tools: list[str], channel: str) -> list[str]:
@@ -499,6 +503,68 @@ def record_extension(target: Path, ext_path: str) -> int:
     return 0
 
 
+def record_tools(target: Path, *, show: bool) -> int:
+    """Write the missing `tools` list of a [harness] table from the surfaces on disk; show prints the line only."""
+    layout = target / "scripts" / "layout.toml"
+    if not layout.is_file():
+        report(f"materialize: no {layout} — run /init first")
+        return FAILURE_EXIT
+    declared, _ = read_layout(target)
+    if declared:
+        print(
+            f"record-tools: tools already declared ({', '.join(declared)}) — unchanged"
+        )
+        return 0
+    text = layout.read_text(encoding="utf-8")
+    lines = text.splitlines()
+    position = _tools_line_position(lines)
+    if position is None:
+        print("record-tools: no [harness] table in layout.toml — left for /init")
+        return 0
+    tools = resolve_tools(target, None)
+    line = "tools = [" + ", ".join(f'"{tool}"' for tool in tools) + "]"
+    if show:
+        print(f"record-tools would add to {layout} [harness]: {line}")
+        return 0
+    new_text = "\n".join([*lines[:position], line, *lines[position:]]) + "\n"
+    # The edited text is parsed before it lands, so a layout the insertion
+    # would break stays as the project wrote it.
+    try:
+        written = tomllib.loads(new_text).get("harness", {}).get("tools")
+    except tomllib.TOMLDecodeError as exc:
+        raise MaterializeError(
+            FAILURE_EXIT,
+            f"materialize: adding the tools line would break {layout}: {exc} — "
+            f"add `{line}` to its [harness] table by hand",
+        ) from None
+    if written != tools:
+        raise MaterializeError(
+            FAILURE_EXIT,
+            f"materialize: {layout} [harness] did not take the tools line — "
+            f"add `{line}` by hand",
+        )
+    write_guard.write_text(layout, new_text, encoding="utf-8")
+    print(f"record-tools: added {line}")
+    return 0
+
+
+def _tools_line_position(lines: list[str]) -> int | None:
+    # The line lands after the table's channel and spec_version lines, or
+    # under the header when it has neither; nothing else in the file moves.
+    header = next(
+        (i for i, text in enumerate(lines) if HARNESS_HEADER.match(text)), None
+    )
+    if header is None:
+        return None
+    position = header + 1
+    for index in range(header + 1, len(lines)):
+        if TABLE_HEADER.match(lines[index]):
+            break
+        if HARNESS_ANCHOR_KEY.match(lines[index]):
+            position = index + 1
+    return position
+
+
 def _declare_extension(layout: Path, ext_path: str) -> list[str]:
     text = layout.read_text(encoding="utf-8")
     match = re.search(r"^extensions = \[(.*)\]$", text, re.MULTILINE)
@@ -726,11 +792,27 @@ def record_extension_command(argv: list[str]) -> int:
         return record_extension(target, argv[3])
 
 
+def record_tools_command(argv: list[str]) -> int:
+    """Run the record-tools verb from the command line."""
+    show = "--show" in argv[3:]
+    if len(argv) not in RECORD_TOOLS_ARGS or (len(argv) > VERB_ARGS + 1 and not show):
+        raise MaterializeError(USAGE_EXIT, USAGE)
+    target = logical_abspath(argv[2])
+    if not target.is_dir():
+        raise MaterializeError(
+            FAILURE_EXIT, f"materialize: no such target directory {argv[2]}"
+        )
+    with write_guard.write_scope(target):
+        return record_tools(target, show=show)
+
+
 def main(argv: list[str]) -> int:
     """Run materialize from the command line and return the exit code."""
     try:
         if len(argv) >= VERB_ARGS and argv[1] == "record-extension":
             return record_extension_command(argv)
+        if len(argv) >= VERB_ARGS and argv[1] == "record-tools":
+            return record_tools_command(argv)
         return materialize(parse_request(argv))
     except MaterializeError as exc:
         if exc.verbatim:

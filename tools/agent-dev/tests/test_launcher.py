@@ -687,7 +687,7 @@ class CleanupVerb(unittest.TestCase):
         # An image without the shared label is not spared by label!=, so the
         # verb refuses rather than prune a tool's current image: its own, or
         # the other tool's, which the same engine-wide prune would take.
-        for tool in ("claude-dev", "opencode-dev"):
+        for tool in ("claude-dev", "opencode-dev", "vibe-dev"):
             with self.subTest(tool=tool):
                 self.log.unlink(missing_ok=True)
                 result, calls = self._run_cleanup(

@@ -24,6 +24,7 @@ samples/*/.claude/hooks/** linguist-generated=true
 samples/*/.claude/templates/** linguist-generated=true
 samples/*/.github/agents/** linguist-generated=true
 samples/*/.opencode/agents/** linguist-generated=true
+samples/*/.vibe/agents/** linguist-generated=true
 samples/*/schemas/** linguist-generated=true
 samples/*/scripts/*.py linguist-generated=true
 samples/*/scripts/gate.sh linguist-generated=true

@@ -11,6 +11,7 @@ compatibility:
   - claude-code
   - github-copilot
   - opencode
+  - mistral-vibe
 metadata:
   version: "1.0"
   author: team
@@ -64,6 +65,7 @@ Exit 0: all checks pass. Exit 1: at least one failure, each printed as `FAIL <ch
 18. **Harness stamp** — `AGENTS.md` carries a single, well-formed `<!-- harness: YYYY-MM-DD -->` stamp (the harness release date) on line 1. Present in every session's context, it lets downstream analysis attribute a session to the harness that produced it. Fails if the stamp is missing, duplicated, or malformed.
 19. **Gate vocabulary** — `scripts/layout.toml` `[gate].verbs` carries every verb the manifest's `[gate] required_verbs` names: the engine-provided checks every stack's `code-quality-gate` skill runs. The build-pass schema enumerates its verbs from the project's list, so a required check the project never declared cannot be recorded and drops out of the ledger unseen. The project's build verbs stay its own. Skipped when the optional `[gate]` table is absent.
 20. **Rules-file shadow** — no `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` stands beside `AGENTS.md`. Claude Code reads such a file in place of `AGENTS.md` and gives no error, so the session starts without the project rules. A root `CLAUDE.md` whose only content is the import line `@AGENTS.md` passes; one that adds content after the import warns, because Copilot CLI reads both files. The import is no exemption in `CLAUDE.local.md` or under `.claude/`. A symlink onto `AGENTS.md` fails as a double read. A `CLAUDE.md` in a directory above the project warns, whatever it holds: it displaces `AGENTS.md` for a session started on this machine and sits outside the project's tree. A root import stub in the project clears the warning. A declared workspace member that carries `CLAUDE.md` and no `AGENTS.md` warns by name; nothing writes to a member. A project settings file that sets `cc-plugin-agents-md@builtin` to `false` under `enabledPlugins` fails too: it switches off the plugin Claude Code reads `AGENTS.md` with. `settings.local.json` outranks `settings.json`, so an entry there decides. The id before Claude Code v2.1.285, `agents-md@builtin`, is read too; the current id decides when both are set. A root `CLAUDE.md` holding `@AGENTS.md` excuses it, since the import loads the rules without the plugin.
+21. **Vibe config** — a project whose `[harness] tools` include `vibe` carries `.vibe/config.toml` with `.claude/skills` in `skill_paths` and `python3 scripts/handoff.py` covered by the `[tools.bash] allowlist`. Mistral Vibe searches `.vibe/skills/` and `.agents/skills/` alone, so without the first entry it finds no harness skill. Without the second, every routing and validation call asks for approval. The file is project-owned: `/init` scaffolds it and nothing overwrites it. Skipped on the marketplace channel, where no plugin serves Vibe. No row appears for a project without `vibe`.
 
 ## Remedies
 

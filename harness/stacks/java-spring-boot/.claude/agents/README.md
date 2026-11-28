@@ -32,7 +32,7 @@ When interpreting evaluation findings, fix in this order: (1) gaps that let code
 
 **Agents own behavior.** Each agent is a thin wrapper: persona, tool permissions, model selection. Domain mechanics live in the skills the agent references.
 
-**Skills own knowledge.** Portable workflow logic lives in the harness's skills, under `.claude/skills/` in the project or in the plugin cache on the marketplace channel. Claude Code and GitHub Copilot read either form; OpenCode reads the project form.
+**Skills own knowledge.** Portable workflow logic lives in the harness's skills, under `.claude/skills/` in the project or in the plugin cache on the marketplace channel. Claude Code and GitHub Copilot read either form; OpenCode and Mistral Vibe read the project form.
 
 **Project docs own truth.** Requirements (`docs/prd.md`), architecture (`docs/system-design.md`), and decisions (`docs/adr/`) are the authoritative sources.
 
@@ -51,6 +51,8 @@ When interpreting evaluation findings, fix in this order: (1) gaps that let code
 | **security-reviewer** | OWASP, vulnerabilities | Opus | `.scratch/handoff.jsonl` (`review-feedback` record, `author: "security-reviewer"`) |
 | **doc-reviewer** | Doc coherence, structure, writing | Sonnet | `.scratch/handoff.jsonl` (`review-feedback` record, `author: "doc-reviewer"`) |
 | **change-grader** | Grade passing changes for how much human attention they deserve before merge (terminal, advisory) | Opus | `.scratch/handoff.jsonl` (`grader-features`, `grader-verdict` records) |
+
+The Model column names the tier on Claude Code, GitHub Copilot and OpenCode. On Mistral Vibe every agent pins one model, so `feature-implementer-routine` runs the plain implementer's model there.
 
 ## Skills
 
@@ -107,7 +109,7 @@ For the full routing table, see the `handoff-routing` skill.
 
 ## MCP Tools (IntelliJ oracle)
 
-Agents call IntelliJ IDEA's MCP server as a read-only oracle where their client is wired for it. Tool names below are bare — each client prepends its own prefix (`mcp__idea__` in Claude Code, `idea/` in Copilot). OpenCode ships without the oracle wiring; its agents skip it. Per-client wiring status lives in `.claude/skills/intellij-idea/intellij-mcp-integration.md` (the single home); the `intellij-idea` skill covers operation.
+Agents call IntelliJ IDEA's MCP server as a read-only oracle where their client is wired for it. Tool names below are bare — each client prepends its own prefix (`mcp__idea__` in Claude Code, `idea/` in Copilot). OpenCode and Mistral Vibe ship without the oracle wiring; their agents skip it. Per-client wiring status lives in `.claude/skills/intellij-idea/intellij-mcp-integration.md` (the single home); the `intellij-idea` skill covers operation.
 
 | Agent | MCP tools |
 |-------|-----------|

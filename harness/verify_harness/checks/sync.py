@@ -150,6 +150,10 @@ GATE_VERBS_KEY = "gate.verbs"
 CLAUDE_AGENTS = TOOLS["claude"]["agents_dir"]
 COPILOT_AGENTS = TOOLS["copilot"]["agents_dir"]
 OPENCODE_AGENTS = TOOLS["opencode"]["agents_dir"]
+VIBE_AGENTS = TOOLS["vibe"]["agents_dir"]
+# A mirror surface with this suffix holds TOML: a head of top-level keys and
+# the body as the `instructions` string, where the others hold frontmatter.
+TOML_MIRROR_SUFFIX = ".toml"
 # The checker parses the mirror surfaces on its own so one parsing bug
 # cannot pass both it and the renderer.
 MIRROR_SURFACES = registry.mirror_surfaces()
@@ -185,8 +189,9 @@ CLAUDE_CODE_BUNDLED_SKILLS = frozenset(
 
 # Per-surface frontmatter vocabularies, pinned from each tool's agent
 # documentation and restated in docs/cross-tool-strategy.md. toolCallBudget is
-# the harness's own cross-tool key and is valid on every surface; variant-of
-# is its render key on the .claude surface only.
+# the harness's own cross-tool key and is valid on every frontmatter surface;
+# variant-of is its render key on the .claude surface only. A TOML surface
+# takes neither: Vibe reports a key outside its schema as a config issue.
 HARNESS_FRONTMATTER_KEYS = frozenset({"toolCallBudget"})
 FRONTMATTER_VOCABULARY: dict[str, frozenset[str]] = {
     CLAUDE_AGENTS: frozenset(
@@ -223,6 +228,32 @@ FRONTMATTER_VOCABULARY: dict[str, frozenset[str]] = {
             "disable",
         }
     ),
+    # Vibe 3.1.5, vibe/core/agents/models.py: the keys AgentProfile.from_toml
+    # reads, then the settings an agent file may carry (_AGENT_KEYS).
+    VIBE_AGENTS: frozenset(
+        {
+            "description",
+            "display_name",
+            "instructions",
+            "agent_type",
+            "safety",
+            "active_model",
+            "models",
+            "providers",
+            "allowed_models",
+            "compaction_model",
+            "vision_model",
+            "auto_compact_threshold",
+            "enabled_tools",
+            "disabled_tools",
+            "enabled_skills",
+            "disabled_skills",
+            "skill_paths",
+            "system_prompt_id",
+            "system_prompt_behavior",
+            "tools",
+        }
+    ),
 }
 OPENCODE_PERMISSION_KEYS = frozenset(
     {
@@ -245,11 +276,28 @@ OPENCODE_PERMISSION_VALUES = frozenset({"allow", "ask", "deny"})
 # Denials every shipped OpenCode agent states: a dispatched agent never
 # converses, and a subagent does not inherit the parent session's denials.
 OPENCODE_REQUIRED_DENIALS = frozenset({"question"})
+# The built-in tools a Vibe profile's `enabled_tools` narrows
+# (vibe/app_server/_unified_permissions.py RUST_BUILTIN_TOOL_SOURCES). Search
+# runs through `bash`; a retired name such as `grep` matches no tool.
+VIBE_TOOL_NAMES = frozenset({"read_file", "write_file", "edit", "bash", "skill"})
+VIBE_AGENT_TYPE = "subagent"
+# Vibe runs one model: every head pins this built-in alias, the tier variants
+# included, so a model change is one replace over the agent files.
+VIBE_MODEL_PIN = "mistral-large-4-0"
+# Vibe rejects a subagent whose instructions run longer
+# (mistralai_vibe_local_harness/vibe/_subagents/_models.py
+# MAX_DECLARED_INSTRUCTION_CHARS).
+VIBE_INSTRUCTION_CHARS = 64 * 1024
 
 ADOPTION_TRIO = ("init", "materialize", "harvest")
 ADOPTION_CHAPTER = "## Adopt in a Project"
 VERBATIM_OWNED_FILES = frozenset(
-    {"scripts/backlog.sh", "scripts/stack.sh", "scripts/layout.toml"}
+    {
+        "scripts/backlog.sh",
+        "scripts/stack.sh",
+        "scripts/layout.toml",
+        ".vibe/config.toml",
+    }
 )
 
 # The hand-owned parallel file pairs, gated on rosters and vocabulary, never
@@ -537,7 +585,9 @@ def _variant_mirror_problems(
 ) -> list[str]:
     """Hold each mirror of a variant to the pin its tier's plain agents carry there."""
     # The mirror frontmatter is hand-owned, so the saving the model pin
-    # carries to Copilot and OpenCode rests on this comparison alone.
+    # carries to Copilot and OpenCode rests on this comparison alone. A
+    # surface whose plain agents all pin one value runs one model: the tier's
+    # pin is that value, and the variant runs what its base runs there.
     tier = [
         agent for agent in plain if agent.scalar("model") == variant.scalar("model")
     ]
@@ -546,15 +596,16 @@ def _variant_mirror_problems(
         mirror_path = layer / mirror_dir / f"{variant.path.stem}{suffix}"
         if not mirror_path.is_file():
             continue  # the mirror check reports the missing copy
-        tier_pins = {
-            _AgentFile.load(layer / mirror_dir / f"{agent.path.stem}{suffix}").scalar(
-                "model"
+        surface_pins = _surface_pins(layer, mirror_dir, suffix, plain)
+        tier_pins = _surface_pins(layer, mirror_dir, suffix, tier)
+        pin = _mirror_model_pin(mirror_path)
+        if len(surface_pins) == 1 and pin not in surface_pins:
+            problems.append(
+                f"variant mirror pin drift: {rel(mirror_path)} pins {pin or 'nothing'}; "
+                f"this surface runs one model, {next(iter(surface_pins)) or 'nothing'}, "
+                "and every agent pins it"
             )
-            for agent in tier
-            if (layer / mirror_dir / f"{agent.path.stem}{suffix}").is_file()
-        }
-        pin = _AgentFile.load(mirror_path).scalar("model")
-        if pin not in tier_pins:
+        elif len(surface_pins) != 1 and pin not in tier_pins:
             problems.append(
                 f"variant mirror pin drift: {rel(mirror_path)} pins {pin or 'nothing'}; "
                 f"the layer's {variant.scalar('model')} agents pin "
@@ -563,26 +614,83 @@ def _variant_mirror_problems(
     return problems
 
 
-def _description_drift(base: _AgentFile, mirror: _AgentFile) -> list[str]:
-    """Compare the whitespace-folded frontmatter descriptions of a base and a mirror."""
+def _surface_pins(
+    layer: Path, mirror_dir: str, suffix: str, agents: list[_AgentFile]
+) -> set[str]:
+    """Return the model pins the given agents' mirrors carry on one surface."""
+    paths = (layer / mirror_dir / f"{agent.path.stem}{suffix}" for agent in agents)
+    return {_mirror_model_pin(path) for path in paths if path.is_file()}
+
+
+def _toml_mirror(path: Path) -> dict[str, Any] | None:
+    """Parse a TOML mirror, or return None when it does not parse."""
+    try:
+        return tomllib.loads(read_text(path))
+    except tomllib.TOMLDecodeError:
+        return None
+
+
+def _mirror_model_pin(path: Path) -> str:
+    """Return the model a mirror pins: `active_model` in a TOML head, `model` in frontmatter."""
+    if not path.name.endswith(TOML_MIRROR_SUFFIX):
+        return _AgentFile.load(path).scalar("model")
+    pin = (_toml_mirror(path) or {}).get("active_model")
+    return pin if isinstance(pin, str) else ""
+
+
+def _description_drift(
+    base: _AgentFile, mirror_path: Path, mirror_description: str | None
+) -> list[str]:
+    """Compare the whitespace-folded descriptions of a base and a mirror."""
     base_description = _frontmatter_description(base.text)
-    mirror_description = _frontmatter_description(mirror.text)
     if base_description is None:
         return [f"no frontmatter description parsed in {rel(base.path)}"]
     if mirror_description is None:
-        return [f"no frontmatter description parsed in {rel(mirror.path)}"]
+        return [f"no frontmatter description parsed in {rel(mirror_path)}"]
     if " ".join(base_description.split()) != " ".join(mirror_description.split()):
         return [
-            f"agent description drift: {rel(mirror.path)} != {rel(base.path)} "
+            f"agent description drift: {rel(mirror_path)} != {rel(base.path)} "
             "— mirror descriptions restate the base verbatim"
         ]
     return []
+
+
+def _toml_mirror_problems(base: _AgentFile, mirror_path: Path) -> list[str]:
+    """Compare one TOML mirror's `instructions` and `description` against its base."""
+    data = _toml_mirror(mirror_path)
+    if data is None:
+        return [f"{rel(mirror_path)} does not parse as TOML"]
+    instructions = data.get("instructions")
+    if not isinstance(instructions, str):
+        return [f"no `instructions` string in {rel(mirror_path)}"]
+    problems = []
+    if LOCAL_SKILL_LINK in instructions.replace(SIBLING_SKILL_LINK, ""):
+        problems.append(
+            f"un-rewritten skill link ({LOCAL_SKILL_LINK}) in {rel(mirror_path)} "
+            "— broken from this directory"
+        )
+    # TOML drops the newline right after the opening delimiter, so the value
+    # is the rendered body and the newline before the closing delimiter.
+    expected = "\n".join(base.body) + "\n"
+    if instructions.replace(SIBLING_SKILL_LINK, LOCAL_SKILL_LINK) != expected:
+        problems.append(
+            f"agent body drift (head aside): {rel(mirror_path)} != {rel(base.path)}"
+        )
+    description = data.get("description")
+    problems.extend(
+        _description_drift(
+            base, mirror_path, description if isinstance(description, str) else None
+        )
+    )
+    return problems
 
 
 def _mirror_problems(base: _AgentFile, mirror_path: Path) -> list[str]:
     """Compare one rendered mirror against its base body and description."""
     if not mirror_path.is_file():
         return [f"missing per-tool agent copy {rel(mirror_path)}"]
+    if mirror_path.name.endswith(TOML_MIRROR_SUFFIX):
+        return _toml_mirror_problems(base, mirror_path)
     mirror = _AgentFile.load(mirror_path)
     problems = []
     # Each link form is asserted, not just normalized: a sibling whose link
@@ -599,7 +707,9 @@ def _mirror_problems(base: _AgentFile, mirror_path: Path) -> list[str]:
         problems.append(
             f"agent body drift (frontmatter aside): {rel(mirror_path)} != {rel(base.path)}"
         )
-    problems.extend(_description_drift(base, mirror))
+    problems.extend(
+        _description_drift(base, mirror_path, _frontmatter_description(mirror.text))
+    )
     return problems
 
 
@@ -637,7 +747,7 @@ def _stray_mirror_problem(
         kind = (
             "copilot agents must be <name>.agent.md"
             if mirror_dir == COPILOT_AGENTS
-            else "unexpected non-.md file in a tool agents dir"
+            else f"unexpected non-{suffix} file in a tool agents dir"
         )
         return f"{rel(file)} — {kind}"
     name = file.name[: -len(suffix)]
@@ -730,8 +840,64 @@ def _opencode_permission_problems(file: Path, content: str) -> list[str]:
     return problems
 
 
+def _vibe_head_problems(file: Path, data: dict[str, Any]) -> list[str]:
+    """Check the values of a Vibe head the pipeline depends on."""
+    problems = []
+    if data.get("agent_type") != VIBE_AGENT_TYPE:
+        problems.append(
+            f'`agent_type` is not "{VIBE_AGENT_TYPE}" in {rel(file)} — any other '
+            "type is a user-selected agent the root session cannot dispatch"
+        )
+    if data.get("active_model") != VIBE_MODEL_PIN:
+        problems.append(
+            f'`active_model` is not "{VIBE_MODEL_PIN}" in {rel(file)} — this '
+            "surface runs one model, and every head pins it"
+        )
+    tools = data.get("enabled_tools")
+    if not (isinstance(tools, list) and tools):
+        problems.append(
+            f"no `enabled_tools` list in {rel(file)} — without one the agent "
+            "keeps every tool of the session"
+        )
+    else:
+        problems.extend(
+            f"unknown Vibe tool `{name}` in {rel(file)} `enabled_tools` — it "
+            f"matches no tool; the pin holds {', '.join(sorted(VIBE_TOOL_NAMES))}"
+            for name in tools
+            if name not in VIBE_TOOL_NAMES
+        )
+    instructions = data.get("instructions")
+    if isinstance(instructions, str) and len(instructions) > VIBE_INSTRUCTION_CHARS:
+        problems.append(
+            f"`instructions` in {rel(file)} is {len(instructions)} characters — "
+            f"Vibe rejects a subagent above {VIBE_INSTRUCTION_CHARS}"
+        )
+    return problems
+
+
+def _toml_head_problems(file: Path, agents_dir: str) -> list[str]:
+    """Check one TOML agent file's top-level keys against its surface's pin."""
+    data = _toml_mirror(file)
+    if data is None:
+        return [f"{rel(file)} does not parse as TOML"]
+    if not data:
+        return [f"no head keys parsed in {rel(file)}"]
+    vocabulary = FRONTMATTER_VOCABULARY[agents_dir]
+    problems = [
+        f"out-of-vocabulary head key `{key}` in {rel(file)} — not in "
+        f"the {agents_dir} pin (docs/cross-tool-strategy.md § Agents / Subagents)"
+        for key in data
+        if key not in vocabulary
+    ]
+    if agents_dir == VIBE_AGENTS:
+        problems.extend(_vibe_head_problems(file, data))
+    return problems
+
+
 def _frontmatter_problems(file: Path, agents_dir: str) -> list[str]:
     """Check one agent file's top-level keys against its surface's pin."""
+    if file.name.endswith(TOML_MIRROR_SUFFIX):
+        return _toml_head_problems(file, agents_dir)
     content = read_text(file)
     keys = frontmatter_top_keys(content)
     if not keys:
@@ -1465,6 +1631,7 @@ def _owned_file_problems(stack: str) -> list[str]:
         (".claude/settings.json", HERE / "init/core/.claude/settings.json"),
         ("scripts/layout.toml", HERE / "init/stacks" / stack / "scripts/layout.toml"),
         ("scripts/backlog.sh", HERE / "init/core/scripts/backlog.sh"),
+        (".vibe/config.toml", HERE / "init/core/.vibe/config.toml"),
         (".gitignore", HERE / "init/core/gitignore-runtime.txt"),
     ]
     stack_sh = HERE / "init/stacks" / stack / "scripts/stack.sh"

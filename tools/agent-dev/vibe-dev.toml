@@ -1,0 +1,159 @@
+# vibe-dev.toml — the operator's confinement policy.
+# Location: ~/.config/vibe-dev/vibe-dev.toml
+#
+# This file is DATA. It is read with tomllib and never executed, so nothing
+# here can run code on the host, and a file that will not parse is refused by
+# name rather than read as an absent policy. CLI flags override it for one run;
+# the tool never rewrites it.
+
+# What is NOT here is deliberate. The engine, the network and the bridge
+# hardening each have one sensible value. None is settable. A second way to
+# reach one answer costs maintenance and gives a reviewer a second thing to
+# check:
+#   engine   rancher-desktop when that context exists, else the ambient one —
+#            which is where docker's own DOCKER_HOST/DOCKER_CONTEXT still
+#            apply. Choosing another engine is a considered edit to the
+#            launcher, not a flag: it is a different security posture.
+#   network  always on: the session cannot reach its model provider without it.
+#   bridge   the session network's engine-side interface always gets no
+#            address. An engine too old for that warns and names what stays
+#            reachable — the fix is the engine, not a key here.
+#
+# Unknown tables and keys are refused by name: a typo cannot read as policy.
+
+[mounts]
+# The current working directory is always writable. Everything below is extra.
+# Files as well as directories; "$HOME" expands, nothing else does.
+rw = []
+
+# Read-only paths mounted in. Anything in the host's ~/.vibe, ~/.agents or
+# elsewhere beyond the enumerated shared paths stays private by default —
+# share it here. A hook script that ~/.vibe/hooks.toml names is one such path.
+ro = []
+
+[egress]
+# "allow-list"  default-deny; only the list below (plus --allow) is reachable
+# "open"        any public destination, still proxied and still logged, with
+#               the host, LAN and cloud metadata still refused
+# Either way the session container has no route out: the proxy is the only
+# path, and nothing inside the session can reconfigure it.
+mode = "allow-list"
+
+# THE hosts the session may reach — the whole policy, nothing implied
+# elsewhere. Everything not named here is refused by the proxy and logged.
+#
+# Syntax: "example.com" matches that host exactly; ".example.com" matches the
+# domain and its subdomains. Entries are domains, not URLs: no scheme, no
+# port, no path, no CIDR — a malformed entry is refused at launch by name.
+# The proxy permits CONNECT to port 443 only, so an allowed name buys HTTPS
+# and nothing else; git over SSH and alternate ports stay denied.
+#
+# An allowed domain is an allowed CHANNEL. ".github.com" here means gists and
+# pushes are an exfiltration path; the list's tightness IS the policy. Source
+# control is otherwise absent; github.com below rides in for the gradle
+# wrapper's distribution chain — drop it if sessions never bootstrap gradle.
+#
+# To see what a session asked for and was refused:
+#   grep TCP_DENIED ~/.config/vibe-dev/last-egress.log
+allow = [
+  # mandatory — Mistral's API: inference, the model catalog and connectors.
+  # Vibe's usage telemetry posts to this same host, so the allow-list cannot
+  # separate it: telemetry.enabled below is the only switch.
+  "api.mistral.ai",
+  # optional — each soft-fails when refused. Uncomment only what a session uses:
+  # "chat.mistral.ai",              # organization-managed config for a Vibe plan key
+  # "console.mistral.ai",           # account lookup; browser sign-in, which cannot complete here
+  # "experiments.mistral.services", # feature-flag fetch; the launcher declares it off
+  # the image's toolchains: package registries. Remove unused ecosystems —
+  # every line here is an open channel.
+  "files.pythonhosted.org",
+  "plugins-artifacts.gradle.org", # the portal 303s plugin jars here
+  "plugins.gradle.org",
+  "proxy.golang.org",
+  "pypi.org",
+  "registry.npmjs.org",
+  "repo.maven.apache.org",
+  "repo1.maven.org",
+  "services.gradle.org",
+  "sum.golang.org",
+  # the gradle wrapper's distribution chain: services.gradle.org 307-redirects
+  # to a github.com release asset, served from a githubusercontent host that
+  # has renamed before — the wildcard absorbs the next rename. github.com is
+  # thereby also source control: weigh the channel note above.
+  "github.com",
+  ".githubusercontent.com",
+]
+
+[telemetry]
+# false declares Vibe's usage telemetry off inside the session
+#       (VIBE_ENABLE_TELEMETRY=false). The default.
+# true  stops declaring it off. Vibe then follows its own setting, which is on
+#       unless the session's config.toml says otherwise, and posts events to
+#       api.mistral.ai, the mandatory host above.
+#
+# Unlike a tool with separate intake hosts, no allow-list entry stands between
+# this key and the events: the key decides alone.
+enabled = false
+
+# [open-weight] — an open-weight model server the session may use instead of
+# Mistral's API, on `vibe-dev --ow` only. The table is the whole policy.
+# The flag has no arguments, so a session can never be pointed at a peer
+# nobody wrote down here. Absent table: --ow refuses to launch. A present
+# table is validated on every launch, flag or not.
+#
+# How it reaches the peer: the proxy gains a second listener, a reverse port
+# with this peer as its one fixed origin. The session sends it ordinary
+# requests (a provider whose api_base is http://proxy:3129/v1), so the proxy
+# reads method and path instead of tunnelling bytes. It admits
+# POST /v1/chat/completions only, with a plain query string, and logs each
+# request. A model pull, delete or push, a listing, any other method is
+# refused on that port. The session uses a ~/.vibe shadow apart from the one
+# that holds the project's API key.
+#
+# What the proxy cannot read is the request body, where the model name
+# travels. A peer signed in to a cloud registry serves cloud tags on demand;
+# whether it is signed in is the operator's call, not a rule here.
+#
+# Before a launch the model map is checked against the peer's listing. A
+# peer that does not answer, or a local tag it does not list, ends the launch;
+# an unlisted cloud tag warns.
+#
+# Enabled by default: an Ollama daemon on this machine, with the harness's two
+# pins mapped to GLM tags. Without --ow the table changes nothing; it is
+# validated on every launch. Delete it to turn the flag off.
+#
+# The default tags are CLOUD tags: Ollama runs them on its own servers, so
+# prompts and code leave this machine through the daemon, outside this proxy's
+# log, and the daemon must be signed in (`ollama signin`). Map a local tag
+# (`ollama pull <tag>`) to keep a session on the machine. The launch and
+# `access --ow` say which kind is mapped.
+#
+# The peer need not be Ollama. Any server that answers the request shape above
+# in plain HTTP with no key works, provided it reports token usage in streamed
+# replies. The preflight reads Ollama's listing and falls back to the OpenAI
+# one (/v1/models).
+[open-weight]
+# "host"       this machine (the engine's host.docker.internal). A daemon
+#              bound to 127.0.0.1 is reached without rebinding on Docker
+#              Desktop and Rancher Desktop. Plain Docker Engine on Linux has
+#              no such name — name the host's bridge address instead.
+# an address   a LAN machine, e.g. "192.168.1.123". Its daemon must listen
+#              beyond loopback (OLLAMA_HOST=0.0.0.0). Prompts and code then
+#              cross the LAN in plain HTTP; `access --ow` says so.
+# A host name or IPv4 address only: no scheme, no port, no path.
+peer = "host"
+# Never 443: the forward port tunnels CONNECT there for any allowed name.
+port = 11434
+#
+# The root session's model: a key of [open-weight.models], the first one when
+# absent. It becomes the session's active model.
+model = "mistral-large-4-0"
+#
+# Vibe model alias -> the tag the peer serves. The key is the one alias the
+# harness's Vibe agents pin as active_model, a built-in model of Vibe 3.1.5,
+# on the tag claude-dev maps its top tier to. Each mapped alias keeps its built-in settings and gets the
+# peer as provider and the tag as served name. A pin with no key still names
+# Mistral's API, where the --ow session holds no key, so its dispatch fails.
+# A key Vibe does not know becomes a model of its own.
+[open-weight.models]
+"mistral-large-4-0" = "glm-5.3:cloud"

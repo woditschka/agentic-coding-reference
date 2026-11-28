@@ -45,6 +45,7 @@ Init overlays `harness/init/core/` then `harness/init/stacks/<stack>/` (stack wi
 | `harness/init/stacks/<stack>/AGENTS.md` | `AGENTS.md` | `{{PROJECT_NAME}}`, `{{PROJECT_DESCRIPTION}}` |
 | `harness/init/stacks/<stack>/scripts/layout.toml` | `scripts/layout.toml` | — (carries `[harness] channel = "copy"` by default; module rules are the project's to adjust) |
 | `harness/init/core/scripts/backlog.sh` | `scripts/backlog.sh` | — (the `/next` tracker connector; ships unbound, a team defines `backlog_items` and `backlog_claim`) |
+| `harness/init/core/.vibe/config.toml` | `.vibe/config.toml` | — (only when the tools include `vibe`, outside the marketplace channel: the `.claude/skills` search path and the bash allow-list Mistral Vibe reads) |
 | `harness/core/.claude/skills/doctor/templates/*` | `docs/` roster (see below) | `{{PROJECT_NAME}}`, `{{HARNESS_DATE}}` |
 | `harness/stacks/<stack>/.claude/skills/doctor/templates/<brief>.realization.md` | the brief's `## Language Realization` section | — (the stack's realization of the brief; a stack without one leaves the section to the owner) |
 | `harness/init/core/gitignore-runtime.txt` | appended to `.gitignore` | — (manifest: the runtime paths + `.scratch/`; copy: only `.scratch/`) |
@@ -85,10 +86,10 @@ Init passes the resolved channel to `init.py`, which injects the `[harness]` tab
 3. **Gather identity.** Infer where possible, ask only on a miss:
    - Project name: Go `go.mod` `module <path>` (last segment); Java `settings.gradle` `rootProject.name`, `pom.xml` `<artifactId>`, or the target directory name. Confirm with the user.
    - Project description: ask the user (one sentence).
-   - Tool surfaces: ask which AI tools to install — **claude** is always on; **copilot**, **opencode** are optional. Default offered: all three. The chosen set goes to `[harness] tools`; `materialize` installs only these and never adds one on upgrade.
+   - Tool surfaces: ask which AI tools to install — **claude** is always on; **copilot**, **opencode**, **vibe** are optional, in any combination. List the three and offer no default: none is pre-selected. The answer is required before the scaffolder runs; "none" is an answer and means **claude** alone. The chosen set goes to `[harness] tools`; `materialize` installs only these and never adds one on upgrade. With **vibe** in the set, outside the marketplace channel, the scaffolder also writes the project-owned `.vibe/config.toml`. Say that no pipeline has run on Mistral Vibe when offering it.
    - Channel: **resolve, do not ask** — apply the resolution order under § Channel: detect, never prompt. The resolved value goes to `[harness] channel`.
 4. **Harness date** stamps the briefs' provenance comments (`<!-- harness: <date> -->`). Leave it to `init.py`, which reads `harness/VERSION-DATE` — the release date written by `release-version`. The artifact version itself stays a plugin/marketplace concern; the optional harness-version argument remains only for back-compat.
-5. **Run the scaffolder** (harness-version omitted; tools-csv omitted = all three; channel omitted = copy):
+5. **Run the scaffolder** (harness-version omitted; channel omitted = copy). Always pass the chosen tools as the tools-csv, `claude` included, never an empty argument; the script reads an omitted list as `claude` alone:
    ```bash
    harness/init.py <stack> <target-path> "<project-name>" "<project-description>" "" "<tools-csv>" "<channel>"
    ```

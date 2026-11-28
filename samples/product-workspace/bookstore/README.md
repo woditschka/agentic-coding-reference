@@ -25,4 +25,4 @@ backend = { path = "../bookstore-backend", stack = "java-spring-boot", depends_o
 web     = { path = "../bookstore-web",     stack = "java-spring-boot", depends_on = ["api"] }
 ```
 
-The harness runtime and the product-tier briefs are in place under `docs/`; each member's `docs/` holds its module tier. The grants that let a session reach the members sit in `.claude/settings.json` (Claude Code and the native sandbox) and `opencode.json` (OpenCode); Copilot CLI's grant is per machine.
+The harness runtime and the product-tier briefs are in place under `docs/`; each member's `docs/` holds its module tier. The grants that let a session reach the members sit in `.claude/settings.json` (Claude Code and the native sandbox) and `opencode.json` (OpenCode); Copilot CLI's grant is per machine, and Mistral Vibe takes `--add-dir` per member at launch.

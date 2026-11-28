@@ -193,3 +193,4 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-11-26** — Route from the record: fix owners run upstream first, reviews count only for current inputs, and a recorded halt holds until a human answers.
 - **2026-11-27** — Report an eval sweep while it runs: `evals/progress.py` and the `run-eval` skill set each cell beside its recorded range.
 - **2026-11-27** — State how the harness behaves: a funnel of loops staffed with agents, and four tests every change is held against.
+- **2026-11-28** — Add Mistral Vibe as a fourth tool target with rendered TOML agent files and a `vibe-dev` container, built from its source and held from release until a recorded run.

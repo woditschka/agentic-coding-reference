@@ -74,6 +74,7 @@ Reading a sibling needs no grant in Claude Code; the grants gate writes. The ses
 | Claude Code | `permissions.additionalDirectories` plus the native sandbox's write allow-list | The umbrella's `.claude/settings.json`, committed; `init` writes it from the member list |
 | OpenCode | The `external_directory` allow rule | The umbrella's project config, committed; `init` writes it |
 | Copilot CLI | The per-location `allowed_directories` list | The user's config directory; no launch flag replaces it |
+| Mistral Vibe | `--add-dir <member>`, once per member | The launch command; no config key replaces it |
 | claude-dev | A read-write mount | The operator's launch policy |
 
 The doctor's check of the two committed grants against the member list is pending (§ Implementation Status). Nesting a member inside the umbrella is rejected for three reasons. The member enters the umbrella's snapshot as an embedded-repository link. Ignoring it hides it from the file tools' search. Its rules file loads on access.

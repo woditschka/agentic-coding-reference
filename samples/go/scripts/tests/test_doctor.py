@@ -79,7 +79,8 @@ TEMPLATE_TARGETS = {
     "adr-README.md": "docs/adr/README.md",
 }
 
-DEFAULT_TOOLS = ("claude", "copilot", "opencode")
+DEFAULT_TOOLS = ("claude", "copilot", "opencode", "vibe")
+TOOLS_BEFORE_VIBE = ("claude", "copilot", "opencode")
 FLOOR_REVIEWERS = (
     "code-quality-reviewer",
     "test-reviewer",
@@ -90,7 +91,16 @@ REVIEWER_TOOL_DIRS = {
     "claude": ".claude/agents/{name}.md",
     "copilot": ".github/agents/{name}.agent.md",
     "opencode": ".opencode/agents/{name}.md",
+    "vibe": ".vibe/agents/{name}.toml",
 }
+VIBE_CONFIG = ".vibe/config.toml"
+VIBE_SKILLS_ENTRY = 'skill_paths = [".claude/skills"]\n'
+VIBE_ALLOWLIST = '[tools.bash]\nallowlist = ["cat", "python3 scripts/handoff.py"]\n'
+A_CONFORMING_VIBE_CONFIG = VIBE_SKILLS_ENTRY + VIBE_ALLOWLIST
+A_BROADER_ALLOWLIST = '[tools.bash]\nallowlist = ["python3"]\n'
+A_NARROWER_ALLOWLIST = (
+    '[tools.bash]\nallowlist = ["python3 scripts/handoff.py append"]\n'
+)
 A_FLOOR_REVIEWER = "security-reviewer"
 EXTRA_REVIEWER = "perf-reviewer"
 UNDECLARED_REVIEWER = "payment-reviewer"
@@ -150,13 +160,14 @@ class HarnessTable:
 
     channel: str = "copy"
     spec_version: str = SPEC_VERSION
-    tools: tuple = DEFAULT_TOOLS
+    tools: tuple | None = DEFAULT_TOOLS
     extensions: tuple | None = None
     extra_reviewers: tuple | None = None
 
     def render(self):
         text = f'[harness]\nchannel = "{self.channel}"\nspec_version = "{self.spec_version}"\n'
-        text += "tools = [" + ", ".join(f'"{t}"' for t in self.tools) + "]\n"
+        if self.tools is not None:
+            text += "tools = [" + ", ".join(f'"{t}"' for t in self.tools) + "]\n"
         if self.extensions is not None:
             items = ", ".join(f'"{e}"' for e in self.extensions)
             text += f"extensions = [{items}]\n"
@@ -188,7 +199,11 @@ def materialize(root, harness=A_COPY_PROJECT, *, write_bodies=True):
     )
     # Marketplace ships the floor bodies in the plugin, never the tree.
     if write_bodies and harness.channel != "marketplace":
-        write_reviewer_bodies(root, FLOOR_REVIEWERS, harness.tools)
+        write_reviewer_bodies(root, FLOOR_REVIEWERS, harness.tools or DEFAULT_TOOLS)
+    if "vibe" in (harness.tools or ()) and harness.channel != "marketplace":
+        config = root / VIBE_CONFIG
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(A_CONFORMING_VIBE_CONFIG, encoding="utf-8")
 
 
 class DoctorCase(unittest.TestCase):
@@ -1023,7 +1038,12 @@ class ChannelInvariants(DoctorCase):
         )
         # The manifest channel gitignores the runtime; clear what the copy
         # fixture wrote.
-        for surface in (".claude/agents", ".github/agents", ".opencode/agents"):
+        for surface in (
+            ".claude/agents",
+            ".github/agents",
+            ".opencode/agents",
+            ".vibe/agents",
+        ):
             shutil.rmtree(self.root / surface, ignore_errors=True)
         extension = self.root / SOME_EXTENSION_SKILL / "SKILL.md"
         extension.parent.mkdir(parents=True)
@@ -1225,6 +1245,80 @@ class ReviewerRoster(DoctorCase):
             encoding="utf-8",
         )
         self.assert_failure_mentions("fresh-eyes invariant")
+
+
+class UndeclaredTools(DoctorCase):
+    """A layout without a tools list is held to the surfaces on disk."""
+
+    HARNESS = HarnessTable(tools=None)
+
+    def install(self, tools):
+        for surface in REVIEWER_TOOL_DIRS.values():
+            shutil.rmtree(self.root / Path(surface).parent, ignore_errors=True)
+        write_reviewer_bodies(self.root, FLOOR_REVIEWERS, tools)
+
+    def test_an_install_that_predates_a_tool_is_not_failed_for_its_surface(self):
+        self.install(TOOLS_BEFORE_VIBE)
+        self.assertEqual(self.failures(), [])
+        self.assertEqual(self.rows("vibe-config"), [])
+
+    def test_a_missing_body_on_a_surface_on_disk_still_fails(self):
+        self.install(TOOLS_BEFORE_VIBE)
+        (self.root / reviewer_paths(A_FLOOR_REVIEWER, ("opencode",))[0]).unlink()
+        self.assert_failure_mentions("floor reviewer body missing")
+
+    def test_a_tree_with_no_agent_directory_skips_the_roster(self):
+        self.install(())
+        self.assertEqual(self.failures(), [])
+        self.assertIn(doctor.SKIP, self.statuses("reviewer-roster"))
+
+
+class VibeConfig(DoctorCase):
+    """A project that carries Vibe bridges the skills tree and pre-approves the engine."""
+
+    def write_config(self, text):
+        (self.root / VIBE_CONFIG).write_text(text, encoding="utf-8")
+
+    def test_the_scaffolded_shape_passes_both_rows(self):
+        self.assertEqual(self.statuses("vibe-config"), [doctor.PASS, doctor.PASS])
+
+    def test_a_missing_config_fails_naming_init(self):
+        (self.root / VIBE_CONFIG).unlink()
+        self.assert_failure_mentions(f"{VIBE_CONFIG} missing")
+        self.assert_failure_mentions("run /init")
+
+    def test_a_config_without_the_skills_tree_fails_naming_the_entry(self):
+        self.write_config(VIBE_ALLOWLIST)
+        self.assert_failure_mentions("skill_paths lacks '.claude/skills'")
+
+    def test_a_config_without_the_engine_on_the_allowlist_fails(self):
+        self.write_config(VIBE_SKILLS_ENTRY)
+        self.assert_failure_mentions("allowlist lacks 'python3 scripts/handoff.py'")
+
+    def test_a_broader_prefix_covers_the_engine(self):
+        self.write_config(VIBE_SKILLS_ENTRY + A_BROADER_ALLOWLIST)
+        self.assertEqual(self.statuses("vibe-config"), [doctor.PASS, doctor.PASS])
+
+    def test_a_narrower_prefix_does_not_cover_the_engine(self):
+        self.write_config(VIBE_SKILLS_ENTRY + A_NARROWER_ALLOWLIST)
+        self.assert_failure_mentions("allowlist lacks 'python3 scripts/handoff.py'")
+
+    def test_an_unparseable_config_fails_without_a_crash(self):
+        self.write_config("skill_paths = [\n")
+        self.assert_failure_mentions(f"{VIBE_CONFIG} unreadable")
+
+    def test_a_project_without_vibe_carries_no_row(self):
+        shutil.rmtree(self.root)
+        self.root.mkdir()
+        materialize(self.root, HarnessTable(tools=TOOLS_BEFORE_VIBE))
+        self.assertEqual(self.rows("vibe-config"), [])
+        self.assertEqual(self.failures(), [])
+
+    def test_the_marketplace_channel_skips(self):
+        shutil.rmtree(self.root)
+        self.root.mkdir()
+        materialize(self.root, HarnessTable(channel="marketplace"))
+        self.assertEqual(self.statuses("vibe-config"), [doctor.SKIP])
 
 
 class LegacyPluginKeys(unittest.TestCase):

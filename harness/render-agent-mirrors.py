@@ -5,7 +5,9 @@
 
 Each agent's body below the frontmatter is shared doctrine held once in the
 .claude base; the mirrors keep their hand-owned frontmatter and receive the
-body, with skill links rewritten to the mirror-relative form. A missing
+body, with skill links rewritten to the mirror-relative form. A mirror whose
+suffix is .toml keeps a hand-owned head of top-level keys instead, and takes
+the body as the literal string under its closing `instructions` key. A missing
 mirror fails loud, since its frontmatter is a per-tool decision; a mirror
 whose base is gone is pruned, never on a layer with failures. Stdlib only.
 """
@@ -27,6 +29,14 @@ MIRROR_LINK_FORM = "../../.claude/skills/"
 VARIANT_SUFFIX = "-routine"
 
 FENCE = re.compile(r"^---[ \t]*$")
+
+# The TOML mirror format: the head ends on the line opening the literal
+# string, the body follows raw, and one delimiter line closes the file.
+TOML_SUFFIX = ".toml"
+TOML_DELIMITER = "'''"
+TOML_BODY_OPEN = re.compile(r"^instructions[ \t]*=[ \t]*'''[ \t]*$")
+TOML_TABLE = re.compile(r"^[ \t]*\[")
+TOML_ARRAY_OPEN = re.compile(r"=[ \t]*\[[^\]]*$")
 VARIANT_OF = re.compile(r"^variant-of:[ \t]*([A-Za-z0-9_-]+)[ \t]*$")
 
 
@@ -209,6 +219,52 @@ def _render_mirrors(layer: Path, agents_dir: Path, tally: Tally) -> int:
     return bases
 
 
+def toml_head(text: str) -> tuple[list[str] | None, str | None]:
+    """Return a TOML mirror's head lines through the `instructions` opener, or the error refusing it."""
+    # A table header before the opener would move `instructions` into that
+    # table, so per-tool settings in a head use dotted keys.
+    in_array = False
+    for i, line in enumerate(text.splitlines()):
+        if TOML_BODY_OPEN.match(line):
+            return text.splitlines()[: i + 1], None
+        if in_array:
+            in_array = "]" not in line
+        elif TOML_TABLE.match(line):
+            return None, (
+                f"opens a table ({line.strip()}) before the instructions key — "
+                "use dotted keys in the head"
+            )
+        else:
+            in_array = TOML_ARRAY_OPEN.search(line) is not None
+    return None, "has no `instructions = '''` line closing its head"
+
+
+def _toml_mirror_text(
+    mirror: Path, mirror_raw: str, rendered_body: list[str]
+) -> tuple[str | None, str | None]:
+    # A TOML literal string ends at the first delimiter, so a body holding one
+    # would close the string early and leave the rest as broken keys.
+    if any(TOML_DELIMITER in line for line in rendered_body):
+        return None, (
+            f"FAIL: {mirror} cannot hold its base body — the body contains "
+            f"{TOML_DELIMITER}, which a TOML literal string cannot carry"
+        )
+    head, error = toml_head(mirror_raw)
+    if head is None:
+        return None, f"FAIL: {mirror} {error}"
+    return "\n".join(head + rendered_body + [TOML_DELIMITER]) + "\n", None
+
+
+def _markdown_mirror_text(
+    mirror: Path, mirror_raw: str, rendered_body: list[str]
+) -> tuple[str | None, str | None]:
+    parts = split_agent_file(mirror_raw)
+    if parts is None:
+        return None, f"FAIL: {mirror} has no frontmatter fence pair"
+    frontmatter, _ = parts
+    return "\n".join(frontmatter + rendered_body) + "\n", None
+
+
 def _render_mirror(mirror: Path, rendered_body: list[str], tally: Tally) -> None:
     if not mirror.is_file():
         tally.errors.append(
@@ -216,12 +272,15 @@ def _render_mirror(mirror: Path, rendered_body: list[str], tally: Tally) -> None
         )
         return
     mirror_raw = read_raw(mirror)
-    parts = split_agent_file(mirror_raw)
-    if parts is None:
-        tally.errors.append(f"FAIL: {mirror} has no frontmatter fence pair")
+    compose = (
+        _toml_mirror_text
+        if mirror.name.endswith(TOML_SUFFIX)
+        else _markdown_mirror_text
+    )
+    new_text, error = compose(mirror, mirror_raw, rendered_body)
+    if new_text is None:
+        tally.errors.append(error or f"FAIL: {mirror} is unusable")
         return
-    frontmatter, _ = parts
-    new_text = "\n".join(frontmatter + rendered_body) + "\n"
     if mirror_raw == new_text:
         tally.current += 1
         return

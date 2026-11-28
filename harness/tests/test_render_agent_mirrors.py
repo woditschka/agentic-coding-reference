@@ -4,6 +4,7 @@
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -35,10 +36,25 @@ COPILOT = (
     "---\nname: Sample\nmodel: Claude Opus 4.7 (copilot)\n---\nStale copilot body.\n"
 )
 
-MIRRORS = (
+VIBE_MIRROR = ".vibe/agents/sample.toml"
+VIBE_HEAD = (
+    'description = "Sample"\n'
+    'agent_type = "subagent"\n'
+    "enabled_tools = [\n"
+    '  "read_file",\n'
+    "]\n"
+    "instructions = '''\n"
+)
+VIBE = VIBE_HEAD + "Stale vibe body.\n'''\n"
+TOML_DELIMITER = "'''"
+A_TABLE_HEADER = "[tools.bash]"
+
+MARKDOWN_MIRRORS = (
     ".opencode/agents/sample.md",
     ".github/agents/sample.agent.md",
 )
+MIRRORS = (*MARKDOWN_MIRRORS, VIBE_MIRROR)
+MIRROR_DIRS = (".opencode/agents", ".github/agents", ".vibe/agents")
 
 VARIANT = """---
 name: sample-routine
@@ -72,16 +88,13 @@ class MirrorRender(unittest.TestCase):
         self.addCleanup(td.cleanup)
         self.root = Path(td.name)
         self.layer = self.root / "layer"
-        for d in (
-            ".claude/agents",
-            ".opencode/agents",
-            ".github/agents",
-        ):
+        for d in (".claude/agents", *MIRROR_DIRS):
             (self.layer / d).mkdir(parents=True)
         self.write(".claude/agents/sample.md", BASE)
         self.write(".claude/agents/README.md", SOME_README)
         self.write(".opencode/agents/sample.md", OPENCODE)
         self.write(".github/agents/sample.agent.md", COPILOT)
+        self.write(VIBE_MIRROR, VIBE)
 
     def write(self, relpath, text):
         (self.layer / relpath).write_text(text, encoding="utf-8")
@@ -107,7 +120,7 @@ class MirrorRender(unittest.TestCase):
         expected_body = [
             line.replace(BASE_LINK_PREFIX, MIRROR_LINK_PREFIX) for line in body_of(BASE)
         ]
-        for mirror in MIRRORS:
+        for mirror in MARKDOWN_MIRRORS:
             text = self.read(mirror)
             self.assertEqual(body_of(text), expected_body, mirror)
             self.assertIn(f"{MIRROR_LINK_PREFIX}handoff-routing", text)
@@ -115,6 +128,55 @@ class MirrorRender(unittest.TestCase):
         self.assertTrue(
             self.read(".opencode/agents/sample.md").startswith(OPENCODE_FRONTMATTER)
         )
+
+    def test_a_toml_mirror_takes_the_base_body_as_its_instructions_string(self):
+        self.run_render()
+        text = self.read(VIBE_MIRROR)
+        self.assertTrue(text.startswith(VIBE_HEAD))
+        expected = "\n".join(body_of(BASE)).replace(
+            BASE_LINK_PREFIX, MIRROR_LINK_PREFIX
+        )
+        self.assertEqual(tomllib.loads(text)["instructions"], expected + "\n")
+
+    def test_a_toml_head_authored_without_a_body_is_filled(self):
+        self.write(VIBE_MIRROR, VIBE_HEAD)
+        self.assertEqual(self.run_render().returncode, 0)
+        self.assertIn(
+            IN_BODY_RULE_LINE, tomllib.loads(self.read(VIBE_MIRROR))["instructions"]
+        )
+
+    def test_a_body_holding_the_toml_delimiter_is_refused_and_the_mirror_kept(self):
+        self.write(
+            ".claude/agents/sample.md",
+            f"---\nname: sample\n---\nQuote {TOML_DELIMITER}this{TOML_DELIMITER}.\n",
+        )
+        result = self.run_render()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("a TOML literal string cannot carry", result.stderr)
+        self.assertEqual(self.read(VIBE_MIRROR), VIBE)
+
+    def test_a_toml_head_opening_a_table_before_instructions_is_refused(self):
+        with_table = VIBE.replace(
+            "instructions = ", f"{A_TABLE_HEADER}\ninstructions = "
+        )
+        self.write(VIBE_MIRROR, with_table)
+        result = self.run_render()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("opens a table", result.stderr)
+        self.assertEqual(self.read(VIBE_MIRROR), with_table)
+
+    def test_a_toml_mirror_without_the_instructions_line_is_refused(self):
+        self.write(VIBE_MIRROR, 'description = "Sample"\n')
+        result = self.run_render()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("has no `instructions = ", result.stderr)
+
+    def test_a_missing_toml_mirror_is_reported_and_never_created(self):
+        (self.layer / VIBE_MIRROR).unlink()
+        result = self.run_render()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(f"missing mirror {self.layer / VIBE_MIRROR}", result.stderr)
+        self.assertFalse((self.layer / VIBE_MIRROR).exists())
 
     def test_second_render_is_a_byte_stable_noop(self):
         self.run_render()
@@ -163,11 +225,13 @@ class MirrorRender(unittest.TestCase):
         orphans = (
             ".opencode/agents/retired.md",
             ".github/agents/retired.agent.md",
+            ".vibe/agents/retired.toml",
         )
         kept = (
             ".github/agents/README.md",
             ".opencode/agents/README.md",
             ".opencode/agents/notes.txt",
+            ".vibe/agents/notes.md",
         )
         for orphan in orphans:
             self.write(orphan, an_agent_file("retired"))
@@ -195,11 +259,7 @@ class MirrorRender(unittest.TestCase):
 
     def test_empty_roster_fails_and_prunes_nothing(self):
         empty = self.root / "empty-layer"
-        for d in (
-            ".claude/agents",
-            ".opencode/agents",
-            ".github/agents",
-        ):
+        for d in (".claude/agents", *MIRROR_DIRS):
             (empty / d).mkdir(parents=True)
         (empty / ".claude/agents/README.md").write_text(SOME_README, encoding="utf-8")
         keeper = empty / ".opencode/agents/keeper.md"
@@ -218,6 +278,7 @@ class MirrorRender(unittest.TestCase):
         self.write(f".claude/agents/{name}.md", frontmatter)
         self.write(f".opencode/agents/{name}.md", OPENCODE)
         self.write(f".github/agents/{name}.agent.md", COPILOT)
+        self.write(f".vibe/agents/{name}.toml", VIBE)
 
     def test_variant_body_renders_from_base_and_keeps_its_frontmatter(self):
         self.add_variant_with_mirrors()

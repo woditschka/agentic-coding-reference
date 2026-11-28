@@ -24,7 +24,14 @@ SURFACE_KINDS = frozenset({"docs", "test", "config"})
 # The harness's own runtime tree is trust surface whatever its file
 # extension: agent instructions render as prompts, schemas and layout config
 # drive the gates. A fix-round escape into it takes the cold full read.
-RUNTIME_PREFIXES = (".claude/", ".github/", ".opencode/", "schemas/", "scripts/")
+RUNTIME_PREFIXES = (
+    ".claude/",
+    ".github/",
+    ".opencode/",
+    ".vibe/",
+    "schemas/",
+    "scripts/",
+)
 # An open finding's quality-bar clause implicates one reviewer's dimension, so
 # a fix cycle re-runs that reviewer even when its own verdict was approved.
 BAR_CLAUSE_REVIEWER = {

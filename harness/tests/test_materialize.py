@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -28,6 +29,22 @@ MARKETPLACE_LAYOUT = (
     '[harness]\nchannel = "marketplace"\nspec_version = "0.1.0"\n'
     'tools = ["claude", "copilot"]\nextensions = []\n'
 )
+COPILOT_LAYOUT = COPY_LAYOUT + 'tools = ["claude", "copilot"]\n'
+KEYLESS_LAYOUT = (
+    "# project rules\n"
+    'test_name_pattern = "^Test"\n'
+    "\n"
+    "[harness]\n"
+    "# which channel\n"
+    'channel = "copy"\n'
+    'spec_version = "0.2.0"\n'
+    "extensions = []\n"
+    "\n"
+    "[gate]\n"
+    'command = "make ci"\n'
+)
+A_DECLARED_LAYOUT = COPY_LAYOUT + 'tools = ["claude", "opencode"]\n'
+NO_HARNESS_LAYOUT = 'test_name_pattern = "^Test"\n'
 DUPLICATE_KEY_LAYOUT = '[harness]\nchannel = "marketplace"\nchannel = "copy"\n'
 NON_TABLE_LAYOUT = 'harness = "copy"\n'
 TYPO_CHANNEL = "marketplce"
@@ -46,6 +63,7 @@ TOOL_SURFACES = (
     ".claude/hooks",
     ".github/agents",
     ".opencode/agents",
+    ".vibe/agents",
 )
 ENGINE_SLIVER = (
     "scripts/handoff.py",
@@ -163,6 +181,27 @@ class RosterParity(unittest.TestCase):
                     f"{tool}: {surface}",
                 )
 
+    def test_the_doctor_tool_roster_matches_the_registry(self):
+        # The doctor ships to consumers and cannot import the registry.
+        manifest = tomllib.loads(
+            (ROOT / "core/scripts/doctor-expectations.toml").read_text(encoding="utf-8")
+        )
+        expected = {
+            tool: f"{row['agents_dir']}/{{name}}{row['suffix']}"
+            for tool, row in registry.TOOLS.items()
+        }
+        self.assertEqual(manifest["reviewers"]["tool_dirs"], expected)
+
+    def test_the_marketplace_double_load_scan_covers_every_agents_dir(self):
+        for tool, row in registry.TOOLS.items():
+            self.assertIn(row["agents_dir"], doctor.MARKETPLACE_PLUGIN_PATHS, tool)
+
+    def test_the_grading_planner_treats_every_tool_root_as_runtime(self):
+        planner = (ROOT / "core/scripts/grading/planner.py").read_text(encoding="utf-8")
+        for tool, row in registry.TOOLS.items():
+            tool_root = row["agents_dir"].split("/", 1)[0] + "/"
+            self.assertIn(f'"{tool_root}"', planner, tool)
+
     def test_doctor_required_chapters_match_managed_chapters_headings(self):
         source = (ROOT / "rules-file/managed-chapters.md").read_text(encoding="utf-8")
         headings = refresh_chapters.chapter_titles(source.splitlines())
@@ -278,6 +317,86 @@ class LayoutParsing(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(UNKNOWN_TOOL, result.stderr)
         self.assertFalse((target / ".claude/skills").exists())
+
+
+class UndeclaredTools(unittest.TestCase):
+    """No optional tool is pre-selected, and a missing tools list is written only on request."""
+
+    def layout(self, target):
+        return (target / "scripts/layout.toml").read_text(encoding="utf-8")
+
+    def test_a_bare_target_gets_the_claude_surface_alone(self):
+        target = a_target(self)
+        self.assertIn("tools=claude:", run_materialize("go", target))
+        self.assertTrue((target / ".claude/agents").is_dir())
+        for surface in (".github/agents", ".opencode/agents", ".vibe/agents"):
+            self.assertFalse((target / surface).exists(), surface)
+
+    def test_a_missing_list_gets_the_surfaces_on_disk_claude_first(self):
+        target = a_target(self, KEYLESS_LAYOUT)
+        (target / ".vibe/agents").mkdir(parents=True)
+        (target / ".github/agents").mkdir(parents=True)
+        result = run_script("record-tools", str(target))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        added = 'tools = ["claude", "copilot", "vibe"]\n'
+        self.assertEqual(
+            self.layout(target),
+            KEYLESS_LAYOUT.replace(
+                'spec_version = "0.2.0"\n', 'spec_version = "0.2.0"\n' + added
+            ),
+        )
+        self.assertEqual(
+            registry.read_harness_layout(target).tools, ["claude", "copilot", "vibe"]
+        )
+
+    def test_show_prints_the_line_and_writes_nothing(self):
+        target = a_target(self, KEYLESS_LAYOUT)
+        result = run_script("record-tools", str(target), "--show")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("would add", result.stdout)
+        self.assertIn('tools = ["claude"]', result.stdout)
+        self.assertEqual(self.layout(target), KEYLESS_LAYOUT)
+
+    def test_a_declared_list_is_never_rewritten(self):
+        target = a_target(self, A_DECLARED_LAYOUT)
+        (target / ".vibe/agents").mkdir(parents=True)
+        result = run_script("record-tools", str(target))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("already declared", result.stdout)
+        self.assertEqual(self.layout(target), A_DECLARED_LAYOUT)
+
+    def test_a_layout_without_a_harness_table_is_left_for_init(self):
+        target = a_target(self, NO_HARNESS_LAYOUT)
+        result = run_script("record-tools", str(target))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("left for /init", result.stdout)
+        self.assertEqual(self.layout(target), NO_HARNESS_LAYOUT)
+
+    def test_a_second_run_is_a_no_op(self):
+        target = a_target(self, KEYLESS_LAYOUT)
+        run_script("record-tools", str(target))
+        written = self.layout(target)
+        again = run_script("record-tools", str(target))
+        self.assertIn("already declared", again.stdout)
+        self.assertEqual(self.layout(target), written)
+
+    def test_a_table_without_anchor_keys_takes_the_line_under_its_header(self):
+        target = a_target(self, "[harness]\nextensions = []\n")
+        run_script("record-tools", str(target))
+        self.assertEqual(
+            self.layout(target), '[harness]\ntools = ["claude"]\nextensions = []\n'
+        )
+
+    def test_a_missing_layout_fails_naming_init(self):
+        result = run_script("record-tools", str(a_target(self)))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("run /init first", result.stderr)
+
+    def test_an_unknown_flag_is_a_usage_error(self):
+        result = run_script(
+            "record-tools", str(a_target(self, KEYLESS_LAYOUT)), "--now"
+        )
+        self.assertEqual(result.returncode, 2)
 
 
 class MarketplaceChannel(unittest.TestCase):
@@ -722,7 +841,7 @@ class RulesFileMigration(unittest.TestCase):
             ".claude/hooks/handoff-allow.py",
         ):
             with self.subTest(rel=rel):
-                target = a_target(self)
+                target = a_target(self, COPILOT_LAYOUT)
                 outside = target.parent / f"{target.name}-outside"
                 outside.mkdir()
                 self.addCleanup(shutil.rmtree, outside)
@@ -733,7 +852,7 @@ class RulesFileMigration(unittest.TestCase):
                 self.assertIn("nothing was installed", result.stderr)
                 self.assertNotIn("Traceback", result.stderr)
                 self.assertEqual(list(outside.iterdir()), [])
-                self.assertFalse((target / "scripts").exists())
+                self.assertFalse((target / "scripts/handoff.py").exists())
 
     def test_a_self_referential_project_file_is_refused_without_a_traceback(self):
         target = a_target(self)
@@ -745,13 +864,13 @@ class RulesFileMigration(unittest.TestCase):
         self.assertFalse((target / "scripts").exists())
 
     def test_a_self_referential_runtime_directory_is_refused_before_any_copy(self):
-        target = a_target(self)
+        target = a_target(self, COPILOT_LAYOUT)
         (target / ".github").symlink_to(".github")
         result = run_script("go", str(target), "--no-verify")
         self.assertEqual(result.returncode, 1)
         self.assertIn("nothing was installed", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
-        self.assertFalse((target / "scripts").exists())
+        self.assertFalse((target / "scripts/handoff.py").exists())
 
     def test_a_project_without_a_legacy_file_reports_no_migration(self):
         target = a_target(self, COPY_LAYOUT)

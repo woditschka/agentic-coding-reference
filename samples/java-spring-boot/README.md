@@ -1,6 +1,6 @@
 # Java Spring Boot Reference Implementation
 
-Agentic coding patterns applied to Spring Boot. 11 specialist agents, 26 skills (24 shared across stacks, two for the IntelliJ IDEA oracle), and a Gradle-based toolchain, configured for Claude Code, GitHub Copilot CLI, and OpenCode.
+Agentic coding patterns applied to Spring Boot. 11 specialist agents, 26 skills (24 shared across stacks, two for the IntelliJ IDEA oracle), and a Gradle-based toolchain, configured for Claude Code, GitHub Copilot CLI, OpenCode, and Mistral Vibe. The Mistral Vibe target is built from Vibe's source and documentation and passes the battery; no pipeline has run on Vibe.
 
 ## Build and Test
 
@@ -27,6 +27,7 @@ Open this directory in an agent tool. Configuration loads automatically.
 claude          # Claude Code
 copilot         # Copilot CLI
 opencode        # OpenCode
+vibe            # Mistral Vibe; trust the folder on first start
 ```
 
 Start a feature: *"Add a health check endpoint."* The pipeline coordinator reads `.scratch/` state and routes to the correct specialist.
@@ -72,7 +73,7 @@ This implementation doubles as a project template. Materializing and harvesting 
 
 ```
 .
-├── AGENTS.md                       # Project rules (all three tools read this)
+├── AGENTS.md                       # Project rules (all four tools read this)
 ├── build.gradle                    # Gradle build with Spring Boot plugin
 ├── src/main/                       # Production code
 ├── src/test/                       # Test code
@@ -84,6 +85,7 @@ This implementation doubles as a project template. Materializing and harvesting 
 │   └── templates/                  # Scratch file templates
 ├── .github/agents/                 # 11 Copilot agents
 ├── .opencode/agents/               # 11 OpenCode agents
+├── .vibe/                          # 11 Mistral Vibe agents, and the project config naming .claude/skills
 ├── docs/                           # Project-owned briefs: PRD, system design, ADRs, vocabulary, testing + architecture principles
 └── .scratch/                       # Agent workspace (git-ignored)
 ```

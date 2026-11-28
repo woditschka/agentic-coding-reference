@@ -26,6 +26,7 @@ TOOLS = {
         ("claude_dev_config.py",),
     ),
     "opencode-dev": ("opencode", (), ()),
+    "vibe-dev": ("vibe", (), ()),
 }
 
 

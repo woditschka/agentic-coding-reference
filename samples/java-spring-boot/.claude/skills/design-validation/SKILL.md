@@ -7,6 +7,7 @@ compatibility:
   - claude-code
   - github-copilot
   - opencode
+  - mistral-vibe
 reads:
   - docs/architecture-principles.md
   - docs/security-principles.md

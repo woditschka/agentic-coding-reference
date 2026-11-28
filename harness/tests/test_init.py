@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from _loader import ROOT, load
 _INIT = ROOT / "init.py"
 
 init_mod = load("init_mod", "init.py")
+doctor = load("doctor", "core/scripts/doctor.py")
 
 SOME_PROJECT_NAME = "Widget"
 SOME_DESCRIPTION = "A demo service"
@@ -31,6 +33,10 @@ MANAGED_CHAPTER = "## Agent Usage (Mandatory)"
 REALIZATION_HEADING = "## Language Realization"
 REALIZATION_SLOT_COMMENT = "<!-- How this project implements"
 A_FILLED_CHAPTER_MIN_CHARS = 100
+VIBE_CONFIG = ".vibe/config.toml"
+VIBE_SKILLS_BRIDGE = 'skill_paths = [".claude/skills"]'
+ENGINE_PREFIX = "python3 scripts/"
+A_PROJECT_EDIT = "# kept by the project\n"
 SCAFFOLDED_FILES = (
     "AGENTS.md",
     "docs/prd.md",
@@ -180,6 +186,78 @@ class Scaffold(unittest.TestCase):
         layout = self.read("scripts/layout.toml")
         self.assertIn('channel = "manifest"', layout)
         self.assertIn('tools = ["claude", "opencode"]', layout)
+
+    def test_the_vibe_config_lands_only_for_a_project_that_carries_vibe(self):
+        run_init(self.target, "generic", tools="claude, opencode")
+        self.assertFalse((self.target / VIBE_CONFIG).exists())
+
+    def test_the_vibe_config_bridges_the_skills_tree_and_pre_approves_the_engine(self):
+        run_init(self.target, "generic", tools="claude, vibe")
+        config = self.read(VIBE_CONFIG)
+        self.assertIn(VIBE_SKILLS_BRIDGE, config)
+        self.assertIn('"python3 scripts/handoff.py"', config)
+
+    def test_the_scaffolded_vibe_config_satisfies_the_doctor(self):
+        run_init(self.target, "generic", tools="claude, vibe")
+        config = tomllib.loads(self.read(VIBE_CONFIG))
+        rows = [
+            doctor._vibe_skill_paths_result(config),
+            doctor._vibe_allowlist_result(config),
+        ]
+        self.assertEqual([row.status for row in rows], [doctor.PASS, doctor.PASS])
+
+    def test_the_vibe_config_pre_approves_only_engines_the_harness_ships(self):
+        run_init(self.target, "generic", tools="claude, vibe")
+        allowlist = tomllib.loads(self.read(VIBE_CONFIG))["tools"]["bash"]["allowlist"]
+        engines = [
+            e.removeprefix(ENGINE_PREFIX)
+            for e in allowlist
+            if e.startswith(ENGINE_PREFIX)
+        ]
+        self.assertEqual(engines, ["handoff.py", "grading.py", "changeset.py"])
+        for engine in engines:
+            self.assertTrue((ROOT / "core/scripts" / engine).is_file(), engine)
+
+    def test_the_vibe_config_starts_a_session_on_the_classifier_policy(self):
+        run_init(self.target, "generic", tools="claude, vibe")
+        config = tomllib.loads(self.read(VIBE_CONFIG))
+        self.assertEqual(config["default_approval_policy"], "smart-approve")
+
+    def test_an_omitted_tool_list_scaffolds_claude_alone(self):
+        run_init(self.target, "generic")
+        self.assertIn('tools = ["claude"]', self.read("scripts/layout.toml"))
+        self.assertFalse((self.target / VIBE_CONFIG).exists())
+
+    def test_an_explicit_list_lands_whole_in_any_combination(self):
+        run_init(self.target, "generic", tools="claude,vibe,copilot")
+        self.assertIn(
+            'tools = ["claude", "vibe", "copilot"]', self.read("scripts/layout.toml")
+        )
+        self.assertTrue((self.target / VIBE_CONFIG).is_file())
+
+    def test_a_project_edited_vibe_config_is_never_overwritten(self):
+        run_init(self.target, "generic", tools="claude, vibe")
+        (self.target / VIBE_CONFIG).write_text(A_PROJECT_EDIT, encoding="utf-8")
+        run_init(self.target, "generic", tools="claude, vibe")
+        self.assertEqual(self.read(VIBE_CONFIG), A_PROJECT_EDIT)
+
+    def test_a_declared_tool_list_without_vibe_keeps_the_config_out_on_a_rerun(self):
+        run_init(self.target, "generic", tools="claude")
+        run_init(self.target, "generic")
+        self.assertFalse((self.target / VIBE_CONFIG).exists())
+
+    def test_a_kept_harness_table_without_tools_follows_the_surfaces_on_disk(self):
+        self.write_layout('[harness]\nchannel = "copy"\n')
+        (self.target / ".opencode/agents").mkdir(parents=True)
+        run_init(self.target, "generic")
+        self.assertFalse((self.target / VIBE_CONFIG).exists())
+        (self.target / ".vibe/agents").mkdir(parents=True)
+        run_init(self.target, "generic")
+        self.assertTrue((self.target / VIBE_CONFIG).is_file())
+
+    def test_the_marketplace_channel_scaffolds_no_vibe_config(self):
+        run_init(self.target, "generic", channel="marketplace")
+        self.assertFalse((self.target / VIBE_CONFIG).exists())
 
     def test_claude_is_forced_on(self):
         run_init(self.target, "generic", tools="opencode", channel="copy")
@@ -371,6 +449,7 @@ class Scaffold(unittest.TestCase):
             templates=templates,
             stack_templates=stack_templates,
             toml_array='["claude"]',
+            tools=("claude",),
             replacements={},
             layout=self.target / "scripts/layout.toml",
             layout_preexisting=False,

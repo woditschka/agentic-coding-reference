@@ -47,6 +47,7 @@ Each client exposes the same server tools under its own prefix. The agent skills
 | Claude Code | `mcp__idea__<tool>` | Wired and working — the IDE auto-configures the server. |
 | Copilot CLI | `idea/<tool>` | Wired in `.github/agents/*`; gated by [copilot-cli#2630](https://github.com/github/copilot-cli/issues/2630) until the sub-agent MCP bug is fixed (see above). |
 | OpenCode | `idea_<tool>` | Not wired — next target. |
+| Mistral Vibe | `mcp_idea.<tool>` | Not wired. Vibe 3.1.5 starts a project subagent without the session's MCP servers, so no agent file can grant the oracle. |
 
 **OpenCode (next target).** Add the `idea` server to `opencode.json` under the top-level `mcp` key (`type: "remote"`, `url:` the same SSE endpoint as above), then grant `idea_*` per role under each agent's singular `permission` block (`allow`/`ask`/`deny` by tool-name glob — OpenCode has no `mcp` permission key). The server config commits to the repo and the partition maps directly onto per-agent permission globs.
 

@@ -30,6 +30,24 @@ class ProjectFences(CommandFixture):
         result = self.access("claude-dev", cwd=config)
         self.assert_refused(result, "not inside ~/.config/opencode")
 
+    def test_a_project_inside_the_vibe_home_is_refused_by_every_tool(self):
+        inside = self.home / ".vibe" / "skills"
+        inside.mkdir(parents=True)
+        for command in COMMANDS:
+            with self.subTest(command=command):
+                self.assert_refused(
+                    self.access(command, cwd=inside), "not inside ~/.vibe"
+                )
+
+    def test_a_project_inside_the_agents_home_is_refused_by_every_tool(self):
+        inside = self.home / ".agents" / "skills"
+        inside.mkdir(parents=True)
+        for command in COMMANDS:
+            with self.subTest(command=command):
+                self.assert_refused(
+                    self.access(command, cwd=inside), "not inside ~/.agents"
+                )
+
     def test_a_project_that_is_or_contains_the_installed_commands_is_refused(self):
         bin_dir = self.home / ".local" / "bin"
         bin_dir.mkdir(parents=True)
@@ -105,6 +123,15 @@ class DataDirFences(CommandFixture):
         del env["CLAUDE_DEV_HOME"]
         result = self.access("opencode-dev", "--ro", str(default), env=env)
         self.assert_refused(result, "the data directory of claude-dev")
+
+    def test_every_other_tools_data_dir_is_refused_not_only_the_first(self):
+        for command in COMMANDS:
+            for other in (c for c in COMMANDS if c != command):
+                with self.subTest(command=command, other=other):
+                    self.assert_refused(
+                        self.access(command, "--ro", str(self.data[other])),
+                        f"the data directory of {other}",
+                    )
 
 
 class ResolvedMounts(CommandFixture):
@@ -282,7 +309,7 @@ class SymlinkedConfigDirectory(CommandFixture):
     def setUp(self):
         super().setUp()
         self.real = self.tmp / "real-config"
-        for name in ("claude-dev", "opencode-dev", "opencode"):
+        for name in ("claude-dev", "opencode-dev", "vibe-dev", "opencode"):
             (self.real / name).mkdir(parents=True)
         (self.home / ".config").symlink_to(self.real)
 
@@ -323,6 +350,8 @@ class ProtectedPaths(CommandFixture):
             self.home / ".claude",
             self.home / ".config" / "opencode",
             self.home / ".local" / "share" / "opencode",
+            self.home / ".vibe",
+            self.home / ".agents",
         ]
         for path in self.paths:
             path.mkdir(parents=True)
@@ -354,6 +383,11 @@ class ProtectedPaths(CommandFixture):
         self.assert_refused(result, "~/.config/opencode decides how opencode runs")
         result = self.access("opencode-dev", "--rw", str(self.paths[0]))
         self.assert_refused(result, "~/.claude decides how opencode runs")
+        result = self.access("claude-dev", "--rw", str(self.paths[3]))
+        self.assert_refused(result, "~/.vibe decides how vibe runs")
+        # ~/.agents is no tool's own directory: vibe reads its skills from it.
+        result = self.access("opencode-dev", "--rw", str(self.paths[4]))
+        self.assert_refused(result, "~/.agents decides how vibe runs")
 
 
 class HostRunCode(CommandFixture):

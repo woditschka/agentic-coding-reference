@@ -23,6 +23,8 @@ from verify_harness.checks import lint, suites, sync
 
 STACKS = registry.STACKS
 SOME_TAG = "v9.9.9\n"
+THE_ONE_MODEL = "mistral-large-4-0"
+ANOTHER_VIBE_ALIAS = "another-alias"
 GIT_DESCRIBE_NO_TAG = 128
 PENDING_TOOLS_CHANGE = "?? tools/x.py\n"
 CLEAN_TREE = ""
@@ -1588,6 +1590,122 @@ class ShippedProseGates(unittest.TestCase):
             self.assertFalse(b.failed, check.__name__)
 
 
+class TomlMirror(unittest.TestCase):
+    """A TOML mirror holds the base body as its `instructions` string, under a pinned head."""
+
+    DESCRIPTION = "Reviews a sample."
+    BODY = "\n# Sample\n\nRead [the rules](../skills/handoff-routing/SKILL.md).\n"
+    MIRROR_BODY = BODY.replace(text.LOCAL_SKILL_LINK, text.SIBLING_SKILL_LINK)
+    HEAD = (
+        f'description = "{DESCRIPTION}"\n'
+        'agent_type = "subagent"\n'
+        f'active_model = "{sync.VIBE_MODEL_PIN}"\n'
+        'enabled_tools = ["read_file", "bash"]\n'
+    )
+
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        base_path = Path(td.name) / "sample.md"
+        base_path.write_text(
+            f"---\nname: sample\ndescription: {self.DESCRIPTION}\n---{self.BODY}",
+            encoding="utf-8",
+        )
+        self.base = sync._AgentFile.load(base_path)
+        self.mirror = Path(td.name) / "sample.toml"
+
+    def _write(self, head=HEAD, body=MIRROR_BODY):
+        self.mirror.write_text(f"{head}instructions = '''{body}'''\n", encoding="utf-8")
+
+    def _parity(self):
+        return sync._mirror_problems(self.base, self.mirror)
+
+    def _vocabulary(self):
+        return sync._frontmatter_problems(self.mirror, sync.VIBE_AGENTS)
+
+    def test_a_rendered_mirror_matches_its_base(self):
+        self._write()
+        self.assertEqual(self._parity(), [])
+        self.assertEqual(self._vocabulary(), [])
+
+    def test_instructions_one_byte_off_the_base_fail_parity(self):
+        self._write(body=self.MIRROR_BODY.replace("Sample", "Sampl"))
+        problems = self._parity()
+        self.assertEqual(len(problems), 1)
+        self.assertIn("agent body drift", problems[0])
+
+    def test_a_dropped_trailing_newline_fails_parity(self):
+        self._write(body=self.MIRROR_BODY.removesuffix("\n"))
+        self.assertIn("agent body drift", self._parity()[0])
+
+    def test_an_unrewritten_skill_link_fails_parity(self):
+        self._write(body=self.BODY)
+        self.assertIn("un-rewritten skill link", self._parity()[0])
+
+    def test_a_reworded_description_fails_parity(self):
+        self._write(head=self.HEAD.replace(self.DESCRIPTION, "Reviews."))
+        problems = self._parity()
+        self.assertEqual(len(problems), 1)
+        self.assertIn("agent description drift", problems[0])
+
+    def test_a_mirror_that_does_not_parse_fails_parity_and_vocabulary(self):
+        self.mirror.write_text("description = \n", encoding="utf-8")
+        self.assertIn("does not parse as TOML", self._parity()[0])
+        self.assertIn("does not parse as TOML", self._vocabulary()[0])
+
+    def test_an_unknown_head_key_is_out_of_vocabulary(self):
+        self._write(head=self.HEAD + "toolCallBudget = 27\n")
+        problems = self._vocabulary()
+        self.assertEqual(len(problems), 1)
+        self.assertIn("out-of-vocabulary head key `toolCallBudget`", problems[0])
+
+    def test_a_head_that_is_not_a_subagent_fails(self):
+        self._write(head=self.HEAD.replace('"subagent"', '"agent"'))
+        self.assertIn("`agent_type` is not", self._vocabulary()[0])
+
+    def test_a_head_without_a_tool_list_fails(self):
+        self._write(
+            head=self.HEAD.replace('enabled_tools = ["read_file", "bash"]\n', "")
+        )
+        self.assertIn("no `enabled_tools` list", self._vocabulary()[0])
+
+    def test_a_tool_name_vibe_does_not_have_fails(self):
+        self._write(head=self.HEAD.replace('"bash"', '"grep"'))
+        self.assertIn("unknown Vibe tool `grep`", self._vocabulary()[0])
+
+    def test_instructions_over_the_vibe_limit_fail(self):
+        self._write(body="x" * (sync.VIBE_INSTRUCTION_CHARS + 1))
+        self.assertIn("Vibe rejects a subagent above", self._vocabulary()[0])
+
+    def test_every_mirror_surface_has_a_vocabulary_pin(self):
+        for agents_dir, _ in sync.AGENT_SURFACES:
+            with self.subTest(agents_dir=agents_dir):
+                self.assertIn(agents_dir, sync.FRONTMATTER_VOCABULARY)
+
+    def test_the_variant_gate_reads_the_toml_model_key(self):
+        self._write()
+        self.assertEqual(sync._mirror_model_pin(self.mirror), sync.VIBE_MODEL_PIN)
+
+    def test_a_head_on_another_alias_fails(self):
+        self._write(head=self.HEAD.replace(sync.VIBE_MODEL_PIN, ANOTHER_VIBE_ALIAS))
+        problems = self._vocabulary()
+        self.assertEqual(len(problems), 1)
+        self.assertIn("this surface runs one model", problems[0])
+
+    def test_a_head_without_a_model_pin_fails(self):
+        self._write(
+            head=self.HEAD.replace(f'active_model = "{sync.VIBE_MODEL_PIN}"\n', "")
+        )
+        self.assertIn("`active_model` is not", self._vocabulary()[0])
+
+    def test_every_shipped_vibe_head_pins_the_one_model(self):
+        heads = sorted(ROOT.glob(f"*/**/{sync.VIBE_AGENTS}/*.toml"))
+        self.assertTrue(heads)
+        for head in heads:
+            with self.subTest(head=str(head.relative_to(ROOT))):
+                self.assertEqual(sync._mirror_model_pin(head), sync.VIBE_MODEL_PIN)
+
+
 class VariantRule(unittest.TestCase):
     """The tier variant pins the other tier, on the base and on every mirror."""
 
@@ -1595,6 +1713,13 @@ class VariantRule(unittest.TestCase):
 
     def _agent(self, path, **keys):
         path.parent.mkdir(parents=True, exist_ok=True)
+        if path.name.endswith(sync.TOML_MIRROR_SUFFIX):
+            path.write_text(
+                f'active_model = "{keys["model"]}"\n'
+                f"instructions = '''{self.BODY}'''\n",
+                encoding="utf-8",
+            )
+            return
         front = "\n".join(f"{k}: {v}" for k, v in keys.items())
         path.write_text(f"---\n{front}\n---{self.BODY}", encoding="utf-8")
 
@@ -1641,9 +1766,32 @@ class VariantRule(unittest.TestCase):
         base = sync._AgentFile.load(agents / "feature-implementer-routine.md")
         return layer, base
 
+    def _one_model_layer(self, td, variant_pin):
+        """Build the layer, then put one surface on a single model."""
+        layer, base = self._layer(td)
+        suffix = dict(sync.MIRROR_SURFACES)[sync.VIBE_AGENTS]
+        surface = layer / sync.VIBE_AGENTS
+        for name in ("feature-implementer", "code-quality-reviewer"):
+            self._agent(surface / f"{name}{suffix}", model=THE_ONE_MODEL)
+        self._agent(surface / f"feature-implementer-routine{suffix}", model=variant_pin)
+        return layer, base
+
     def test_a_variant_on_the_other_tier_passes(self):
         with tempfile.TemporaryDirectory() as td:
             self.assertEqual(sync._variant_problems(*self._layer(td)), [])
+
+    def test_a_variant_on_a_one_model_surface_pins_that_model(self):
+        with tempfile.TemporaryDirectory() as td:
+            layer = self._one_model_layer(td, THE_ONE_MODEL)
+            self.assertEqual(sync._variant_problems(*layer), [])
+
+    def test_a_variant_off_the_one_model_fails_on_that_surface_alone(self):
+        with tempfile.TemporaryDirectory() as td:
+            layer = self._one_model_layer(td, ANOTHER_VIBE_ALIAS)
+            problems = sync._variant_problems(*layer)
+            self.assertEqual(len(problems), 1)
+            self.assertIn("this surface runs one model", problems[0])
+            self.assertIn(sync.VIBE_AGENTS, problems[0])
 
     def test_a_variant_on_its_bases_model_is_a_no_op(self):
         with tempfile.TemporaryDirectory() as td:

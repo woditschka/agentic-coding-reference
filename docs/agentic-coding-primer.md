@@ -4,7 +4,7 @@ The vocabulary a reader needs before the rest of this reference makes sense. It 
 
 ## The Tool
 
-An **agent tool** (Claude Code, GitHub Copilot CLI, OpenCode) is a program that runs a language model in a loop against a repository. The model reads files, runs commands, edits code, and decides its own next step until the task is done or it needs a person. The person types goals; the tool does the legwork. This reference supports all three; the [cross-tool strategy](cross-tool-strategy.md) compares them.
+An **agent tool** (Claude Code, GitHub Copilot CLI, OpenCode, Mistral Vibe) is a program that runs a language model in a loop against a repository. The model reads files, runs commands, edits code, and decides its own next step until the task is done or it needs a person. The person types goals; the tool does the legwork. The Mistral Vibe target is built from Vibe's source and documentation and passes the battery; no pipeline has run on Vibe. This reference supports all four; the [cross-tool strategy](cross-tool-strategy.md) compares them.
 
 A **model** is the language model behind the tool. Models differ in capability and in price per token, and a tool can run different models for different roles. The harness pins two tiers. The judgment tier carries requirements, design, involved implementation, security review, and grading; the standard tier carries routine implementation, checklist review, and routing. [ADR 2026-06-11](adr/2026-06-11-model-tiering.md) holds the split and the cost math; [`open-weight-models.md`](open-weight-models.md) maps the tiers to a provider that serves open-weight models.
 
@@ -16,13 +16,13 @@ A **token** is the unit the model reads and writes, roughly three quarters of an
 
 ## The Pieces a Tool Is Configured From
 
-A **rules file** is the markdown file the tool reads at the start of every session: build commands, conventions, what to do and not do. Claude Code, Copilot CLI, and OpenCode all read `AGENTS.md` natively. One file serves all three. In the harness, `AGENTS.md` is project-owned with harness-managed chapters inside it ([`harness-project-api.md` § The AGENTS.md Managed Chapters](harness-project-api.md#the-agentsmd-managed-chapters)).
+A **rules file** is the markdown file the tool reads at the start of every session: build commands, conventions, what to do and not do. Claude Code, Copilot CLI, OpenCode, and Mistral Vibe all read `AGENTS.md` natively. One file serves all four. In the harness, `AGENTS.md` is project-owned with harness-managed chapters inside it ([`harness-project-api.md` § The AGENTS.md Managed Chapters](harness-project-api.md#the-agentsmd-managed-chapters)).
 
-A **skill** is a folder holding a markdown instruction file plus any scripts it needs, loaded on demand when its description matches the task. Skills are portable: all three tools discover them in `.claude/skills/`. The harness ships its methods as skills: the TDD workflow, handoff routing, document writing, and the review checklists ([`specialist-agent-workflow.md` § Reference Implementations](specialist-agent-workflow.md#4-reference-implementations)).
+A **skill** is a folder holding a markdown instruction file plus any scripts it needs, loaded on demand when its description matches the task. Skills are portable: three tools discover them in `.claude/skills/`, and Mistral Vibe reads the same tree through one search-path entry. The harness ships its methods as skills: the TDD workflow, handoff routing, document writing, and the review checklists ([`specialist-agent-workflow.md` § Reference Implementations](specialist-agent-workflow.md#4-reference-implementations)).
 
-An **agent** (also **subagent**) is a named role with its own instructions, its own tool permissions, and its own model, which the tool runs in a fresh context window. The parent session hands it a task and gets a report back; the subagent's reading never crowds the parent's window. The harness keeps its agents **thin** and its skills **thick**: an agent is the personality, its write scope, its model, and the skills it loads. The method lives in the skills. A method change then edits one skill, and the same agent body serves all three tools. Agent definitions are per-tool (`.claude/agents/`, `.github/agents/`, `.opencode/agents/`), identical apart from the frontmatter. The principle is in [`cross-tool-strategy.md` § Agents / Subagents](cross-tool-strategy.md#agents--subagents); the specialist roster is in [`agentic-harness.md` § Specialist Agents](agentic-harness.md#specialist-agents).
+An **agent** (also **subagent**) is a named role with its own instructions, its own tool permissions, and its own model, which the tool runs in a fresh context window. The parent session hands it a task and gets a report back; the subagent's reading never crowds the parent's window. The harness keeps its agents **thin** and its skills **thick**: an agent is the personality, its write scope, its model, and the skills it loads. The method lives in the skills. A method change then edits one skill, and the same agent body serves all four tools. Agent definitions are per-tool (`.claude/agents/`, `.github/agents/`, `.opencode/agents/`, `.vibe/agents/`), identical apart from the frontmatter. The principle is in [`cross-tool-strategy.md` § Agents / Subagents](cross-tool-strategy.md#agents--subagents); the specialist roster is in [`agentic-harness.md` § Specialist Agents](agentic-harness.md#specialist-agents).
 
-A **hook** is a script the tool runs at a fixed point in a session, such as before a tool call or when the agent tries to stop. Hooks execute outside the model, so they enforce what instructions can only request. Hooks are a Claude Code feature, registered in `.claude/settings.json`; the other two tools carry no equivalent. The harness ships four. Two guard the handoff log: one pre-approves its append command, one refuses a raw write to it. One holds the intake conversation open until its exit is confirmed. One limits teammate messaging to a single word ([Adoption Guide § Handoff Append Pre-Approval](adoption-guide.md#handoff-append-pre-approval-one-time-per-tool)).
+A **hook** is a script the tool runs at a fixed point in a session, such as before a tool call or when the agent tries to stop. Hooks execute outside the model, so they enforce what instructions can only request. The harness ships hooks for Claude Code alone, registered in `.claude/settings.json`; it ships none for the other three tools. The harness ships four. Two guard the handoff log: one pre-approves its append command, one refuses a raw write to it. One holds the intake conversation open until its exit is confirmed. One limits teammate messaging to a single word ([Adoption Guide § Handoff Append Pre-Approval](adoption-guide.md#handoff-append-pre-approval-one-time-per-tool)).
 
 An **MCP server** speaks the Model Context Protocol: a standard by which a tool calls an external program's functions, such as querying a database or a running IDE. The harness optionally consults a JetBrains IDE's MCP server as a read-only semantic oracle for type-aware questions ([Adoption Guide § JetBrains Semantic Oracle](adoption-guide.md#jetbrains-semantic-oracle)).
 
@@ -48,14 +48,15 @@ Where each piece lives in a project that runs the harness:
 
 ```text
 my-service/
-├── AGENTS.md              # the rules file; all three tools read it
+├── AGENTS.md              # the rules file; all four tools read it
 ├── .claude/
-│   ├── skills/            # the skills; all three tools read this one tree
+│   ├── skills/            # the skills; all four tools read this one tree
 │   ├── agents/            # the agents, Claude Code form
 │   ├── hooks/             # the hooks; Claude Code only
 │   └── settings.json      # Claude Code settings: hook registration, permissions
 ├── .github/agents/        # the same agents, Copilot CLI form
 ├── .opencode/agents/      # the same agents, OpenCode form
+├── .vibe/                 # the same agents, Mistral Vibe form, and its project config
 ├── docs/                  # the durable specs: long-term memory (prd, system design, adr/, briefs)
 ├── .scratch/              # the handoff log: working memory, gitignored
 ├── schemas/               # one schema per handoff record type

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # install.sh — install one agent-dev command centrally. Each tool installs on
-# its own: installing claude-dev never touches opencode-dev, and the reverse.
+# its own: installing one command never touches another.
 #   install.sh <tool> check         show drift between the repo copies and the installed targets
 #   install.sh <tool> apply         install/update the targets (default when no mode is given)
 #   install.sh <tool> reset-config  restore the shipped policy file (keeps the old one as .bak)
-# <tool> is claude (the claude-dev command) or opencode (the opencode-dev command).
+# <tool> is claude (the claude-dev command), opencode (the opencode-dev command)
+# or vibe (the vibe-dev command).
 #   command -> ~/.local/bin/<command>             (override: BIN=/usr/local/bin, may need sudo)
 #   data    -> ~/.config/<command>/{agent-dev, agent_dev.py, agent_dev_config.py,
 #                                   agent_dev_profiles.py, Dockerfile, open_weight_preflight.py,
@@ -16,7 +17,7 @@
 # rules; open_weight_preflight.py checks the [open-weight] model map against the peer
 # before a --ow launch. claude-dev adds claude_dev_scrub.py, which builds the
 # container-private ~/.claude.json replica, and ide_preflight.py, the IDE-oracle
-# preflight. opencode-dev adds no helper of its own.
+# preflight. opencode-dev and vibe-dev add no helper of their own.
 #
 # Everything installed here runs on the host, and check mode runs this checkout's
 # agent_dev.py to read the installed policy. Install from a checkout whose
@@ -45,7 +46,11 @@ case "$TOOL" in
     CMD=opencode-dev
     tool_files=()
     retired_files=();;
-  *) echo "usage: install.sh <claude|opencode> [check|apply|reset-config]" >&2; exit 2;;
+  vibe)
+    CMD=vibe-dev
+    tool_files=()
+    retired_files=();;
+  *) echo "usage: install.sh <claude|opencode|vibe> [check|apply|reset-config]" >&2; exit 2;;
 esac
 # The data dir's override variable is the command's name, upper-cased with
 # underscores and _HOME appended (claude-dev -> CLAUDE_DEV_HOME).
@@ -155,5 +160,5 @@ case "$MODE" in
     write_config "$DATA/$POLICY"
     echo "restored: $DATA/$POLICY"
     ;;
-  *) echo "usage: install.sh <claude|opencode> [check|apply|reset-config]" >&2; exit 2;;
+  *) echo "usage: install.sh <claude|opencode|vibe> [check|apply|reset-config]" >&2; exit 2;;
 esac

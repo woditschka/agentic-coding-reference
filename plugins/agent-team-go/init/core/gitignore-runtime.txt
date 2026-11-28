@@ -16,6 +16,7 @@
 .claude/templates/*
 .github/agents/*
 .opencode/agents/*
+.vibe/agents/*
 schemas/scratch/*
 scripts/gate.sh
 scripts/layout-defaults.toml

@@ -7,6 +7,7 @@ compatibility:
   - claude-code
   - github-copilot
   - opencode
+  - mistral-vibe
 reads:
   - docs/system-design.md
   - docs/ubiquitous-language.md

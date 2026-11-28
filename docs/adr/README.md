@@ -74,3 +74,4 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-11-26 | [A Review Counts Only for Current Inputs, and Recovery Is Bounded](2026-11-26-review-reads-current-inputs.md) | Accepted |
 | 2026-11-26 | [The Routing Decision Is a Record](2026-11-26-the-routing-decision-is-a-record.md) | Accepted |
 | 2026-11-27 | [How the Harness Behaves Is Stated Once](2026-11-27-how-the-harness-behaves.md) | Accepted |
+| 2026-11-28 | [Mistral Vibe Is a Fourth Tool, Built Before It Is Run](2026-11-28-mistral-vibe-as-a-fourth-tool.md) | Accepted |

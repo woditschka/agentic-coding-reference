@@ -1,7 +1,7 @@
 # agent-dev image — Debian 13 slim + Amazon Corretto 25 + Node 24 + current Go,
-# then one stage per agent tool: `claude` is Claude Code and `opencode` is
-# OpenCode. Each command builds its own stage with --target, so the toolchain
-# layers are cached once.
+# then one stage per agent tool: `claude` is Claude Code, `opencode` is
+# OpenCode and `vibe` is Mistral Vibe. Each command builds its own stage with
+# --target, so the toolchain layers are cached once.
 #
 # Layer order: the `base` stage (system tools, egress runtime, non-root
 # account, dev toolchains), then the tool's stage LAST. `claude-dev update`
@@ -180,3 +180,38 @@ RUN set -eux; \
 # Attribution labels, LAST, as in the claude stage: the per-tool label scopes
 # `opencode-dev cleanup`, and the shared label is what `cleanup --all` spares.
 LABEL agent-dev.image=1 opencode-dev.image=1
+
+# ══ stage vibe: Mistral Vibe — LAST layer ══
+FROM base AS vibe
+
+# mistral-vibe from PyPI, TLS alone like Node and Go: resolved to latest at
+# build time, refreshed by `vibe-dev update`. The package pins every one of
+# its dependencies, and its wheel carries the client binary, so nothing is
+# downloaded when a session starts. It needs Python 3.12 or later; Debian 13
+# ships 3.13.
+#
+# pip may run a dependency's build script, and the proxy container starts from
+# this same image. So the install runs as the unprivileged dev account, into a
+# venv only that account owns: a compromised package cannot replace squid or
+# any other root-owned file. The venv's bin directory joins PATH last, so
+# nothing in it can shadow a system command either. `vibe` starts
+# `vibe-app-server` from its own directory, and both scripts sit in that one.
+RUN install -d -o dev -g dev /opt/vibe
+ENV PATH="${PATH}:/opt/vibe/bin"
+USER dev
+ARG VIBE_VERSION=latest
+ARG VIBE_CACHE_BUST=0
+RUN set -eux; \
+    echo "vibe cache-bust: ${VIBE_CACHE_BUST}"; \
+    python3 -m venv /opt/vibe; \
+    if [ "${VIBE_VERSION}" = latest ]; then spec="mistral-vibe"; else spec="mistral-vibe==${VIBE_VERSION}"; fi; \
+    /opt/vibe/bin/pip install --no-cache-dir "$spec"; \
+    chmod -R a+rX /opt/vibe; \
+    smoke="$(mktemp -d)"; HOME="$smoke" vibe --version; rm -rf "$smoke"
+
+# The stage already runs as dev: a direct `docker run` of this image never
+# lands on root, as in the claude stage.
+
+# Attribution labels, LAST, as in the claude stage: the per-tool label scopes
+# `vibe-dev cleanup`, and the shared label is what `cleanup --all` spares.
+LABEL agent-dev.image=1 vibe-dev.image=1

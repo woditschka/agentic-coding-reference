@@ -1,6 +1,6 @@
 # Agent Dev
 
-User-level tooling for running coding agents with approvals heavily reduced. `claude-dev` runs Claude Code and `opencode-dev` runs OpenCode. Unless a heading names `opencode-dev`, the sections below describe Claude Code's session.
+User-level tooling for running coding agents with approvals heavily reduced. `claude-dev` runs Claude Code, `opencode-dev` runs OpenCode and `vibe-dev` runs Mistral Vibe. Unless a heading names `opencode-dev` or `vibe-dev`, the sections below describe Claude Code's session.
 
 A claude-dev session defaults to `--permission-mode auto`: a classifier approves routine actions and prompts only on the ones it flags. `--dangerously-skip-permissions` passes through for fully unattended runs. Either posture is confined in a disposable Linux container whose only path to the internet is a proxy it cannot reconfigure. The agent sees the project directory and a named slice of the host `~/.claude`, and reaches only the allow-listed domains. The [Security Model](#security-model) states the exact boundary; read it before running an untrusted repo.
 
@@ -8,15 +8,17 @@ A claude-dev session defaults to `--permission-mode auto`: a classifier approves
 
 Every command runs one engine, `agent-dev`, which holds the confinement. A further tool adds a profile, a command script, a policy file, an installer arm and an image stage.
 
-A command script names its tool, carries its usage text as its header, and execs the engine. The engine prints that header as `help` and checks where the script may run from. The tool's profile supplies every fact that differs between tools. These are the image stage, the shadowed directories, the credential store, the permission posture and the one inference path the reverse port admits. A command's data directory, image tag and labels carry its name, so two installed tools share no state, and neither session can mount the other's ([Fences Between Tools](#fences-between-tools)). Every code file sits beside the engine, so an engine never runs another version's modules. `install.sh <tool>` installs one command and leaves the others untouched.
+A command script names its tool, carries its usage text as its header, and execs the engine. The engine prints that header as `help` and checks where the script may run from. The tool's profile supplies every fact that differs between tools. These are the image stage, the shadowed directories, the credential store, the permission posture and the one inference path the reverse port admits. A command's data directory, image tag and labels carry its name, so installed tools share no state, and no session can mount another tool's ([Fences Between Tools](#fences-between-tools)). Every code file sits beside the engine, so an engine never runs another version's modules. `install.sh <tool>` installs one command and leaves the others untouched.
 
 | Artifact | Purpose | Where it lives once installed |
 |---|---|---|
 | `claude-dev` | The command: names its tool, holds its usage text, and execs the shared `agent-dev` engine. A first run builds the image. | `~/.local/bin/claude-dev` |
-| `Dockerfile` | The image, one `base` stage for the toolchains and one stage per tool, built with `--target`: Debian 13 slim, JDK 25 (Corretto), Node 24, current Go. The `claude` stage adds Claude Code from Anthropic's signed apt repo as the last (cheap-to-rebuild) layer, and the `opencode` stage adds `opencode-ai` and a plugin seed. The base carries squid and socat, which carry the egress boundary and the IDE tunnel, and bubblewrap, which ships unused (see the sandbox note). | `~/.config/<command>/Dockerfile` |
+| `Dockerfile` | The image, one `base` stage for the toolchains and one stage per tool, built with `--target`: Debian 13 slim, JDK 25 (Corretto), Node 24, current Go. The `claude` stage adds Claude Code from Anthropic's signed apt repo as the last (cheap-to-rebuild) layer, the `opencode` stage adds `opencode-ai` and a plugin seed, and the `vibe` stage adds `mistral-vibe` in a venv. The base carries squid and socat, which carry the egress boundary and the IDE tunnel, and bubblewrap, which ships unused (see the sandbox note). | `~/.config/<command>/Dockerfile` |
 | `claude-dev.toml` | The whole confinement policy, as data. Extra mounts sit under `[mounts]`, the mode and egress allow-list under `[egress]`, the open-weight peer and model map under `[open-weight]`, and Claude Code's telemetry declaration under `[telemetry]`. That is every key. The engine, the network and the bridge hardening have one sensible value each, so none of them is settable at all. Parsed with `tomllib` and never executed; unknown tables and keys are refused by name, so a typo cannot read as policy. Edited by hand, and the tool only ever reads it. | `~/.config/claude-dev/claude-dev.toml` |
 | `opencode-dev` | The same shape for OpenCode. | `~/.local/bin/opencode-dev` |
 | `opencode-dev.toml` | OpenCode's confinement policy: the tables `[mounts]`, `[egress]` and `[open-weight]`, with no `[telemetry]`, which the reader refuses for this tool. It names no model provider: the operator adds the hosts the chosen provider needs. | `~/.config/opencode-dev/opencode-dev.toml` |
+| `vibe-dev` | The same shape for Mistral Vibe. | `~/.local/bin/vibe-dev` |
+| `vibe-dev.toml` | Vibe's confinement policy: all four tables. `api.mistral.ai` is the one vendor host on the list, and Vibe's telemetry declaration sits under `[telemetry]`. | `~/.config/vibe-dev/vibe-dev.toml` |
 | `agent-dev` | The engine every command runs. It owns the confinement: networks, proxy, mounts, fences, hardening, `access`, `cleanup` and `help`. It runs only through a command and reads the tool's facts from the profile as data. | `~/.config/<command>/agent-dev` |
 | `agent_dev.py` | Runs one verb for one tool: reads the policy and the profile, writes one document to stdout. Emits the proxy's rules, the settings the launcher reads, and the session's settings document. | `~/.config/<command>/agent_dev.py` |
 | `agent_dev_config.py` | The engine library: the policy file's reader and validators and the proxy's rules. The rule order is the security property, so it lives here where the suite pins it. It knows no agent tool. | `~/.config/<command>/agent_dev_config.py` |
@@ -34,15 +36,15 @@ The default auto permission mode adds a behavioral layer above those boundaries,
 ### Egress: the session has no route out
 
 <p align="center">
-  <img src="../../docs/images/claude-dev-egress.drawio.png" width="720" alt="The session container sits on a per-run internal Docker network with no route out. A squid proxy straddles that network and its own egress network as the only exit, allowing CONNECT to port 443 for allow-listed domains and refusing host, LAN and metadata addresses. Every verdict is saved to last-egress.log on the host, and with --ide one preflighted port bridges back to a JetBrains IDE on the host machine. (The figure shows a claude-dev session without --ow; the reverse port to an open-weight peer is described below, and opencode-dev has the same topology.)">
+  <img src="../../docs/images/claude-dev-egress.drawio.png" width="720" alt="The session container sits on a per-run internal Docker network with no route out. A squid proxy straddles that network and its own egress network as the only exit, allowing CONNECT to port 443 for allow-listed domains and refusing host, LAN and metadata addresses. Every verdict is saved to last-egress.log on the host, and with --ide one preflighted port bridges back to a JetBrains IDE on the host machine. (The figure shows a claude-dev session without --ow; the reverse port to an open-weight peer is described below, and opencode-dev and vibe-dev have the same topology.)">
 </p>
 
-The session container is attached to **one per-run internal Docker network**. An internal network carries no default route and no NAT, so the internet, the LAN, and the host are not *routable* from it. That is the engine's doing, not a rule inside the container that something could remove. The only other member of that network is a squid proxy, which is separately attached to a second per-run network for its own way out. Every packet the session sends leaves through the proxy or not at all. The tool's proxy variables are set so proxy-aware tools use it: `HTTP_PROXY` and `HTTPS_PROXY` for claude-dev, `HTTPS_PROXY` alone for opencode-dev. Anything that ignores them finds no route, so the failure direction is denied, never bypassed. JVMs ignore those variables, so `JAVA_TOOL_OPTIONS` carries the same route as Java proxy system properties.
+The session container is attached to **one per-run internal Docker network**. An internal network carries no default route and no NAT, so the internet, the LAN, and the host are not *routable* from it. That is the engine's doing, not a rule inside the container that something could remove. The only other member of that network is a squid proxy, which is separately attached to a second per-run network for its own way out. Every packet the session sends leaves through the proxy or not at all. The tool's proxy variables are set so proxy-aware tools use it: `HTTP_PROXY` and `HTTPS_PROXY` for claude-dev, `HTTPS_PROXY` alone for opencode-dev and vibe-dev. Anything that ignores them finds no route, so the failure direction is denied, never bypassed. JVMs ignore those variables, so `JAVA_TOOL_OPTIONS` carries the same route as Java proxy system properties.
 
 The proxy's policy is generated per launch and is first-match-wins, top to bottom:
 
 1. **Only the session may ask** — the client ACL is the internal network's subnet, read back after creation rather than assumed.
-2. **The open-weight reverse port**, `--ow` only: the tool's one inference path on the proxy's second listener is admitted (`POST /v1/messages` for claude-dev, `POST /v1/chat/completions` for opencode-dev). Everything else on that listener is refused before any other rule can see it. The section below has the whole mechanism.
+2. **The open-weight reverse port**, `--ow` only: the tool's one inference path on the proxy's second listener is admitted (`POST /v1/messages` for claude-dev, `POST /v1/chat/completions` for opencode-dev and vibe-dev). Everything else on that listener is refused before any other rule can see it. The section below has the whole mechanism.
 3. **CONNECT only** — HTTPS tunnels; no plaintext HTTP and nothing to cache (`cache deny all`).
 4. **The IDE pinhole**, `--ide` only: exactly one preflighted port toward the host machine, placed *above* the private-range deny because the host is at a private address by definition.
 5. **Every other private destination is refused** — loopback, RFC1918, carrier NAT, link-local (which covers cloud instance metadata at `169.254.169.254`), and the v6 equivalents. This matches the *resolved* address, so an allow-listed name that points or rebinds into the host or LAN does not connect.
@@ -151,21 +153,22 @@ The topology and the reasoning behind it are recorded in the [confined-agent-too
 
 ## opencode-dev
 
-`opencode-dev` runs OpenCode in the same confinement. The proxy, the networks, the hardening, the fences, `access` and `cleanup` are the engine's. The sections above describe Claude Code's session; this section states what differs for OpenCode. The [one-engine ADR](../../docs/adr/2026-07-16-confined-agent-tools.md) records the decision.
+`opencode-dev` runs OpenCode in the same confinement. The proxy, the networks, the hardening, the fences, `access` and `cleanup` are the engine's. The sections above describe Claude Code's session; this section states what differs for OpenCode. The table's third column belongs to [vibe-dev](#vibe-dev). The [one-engine ADR](../../docs/adr/2026-07-16-confined-agent-tools.md) records the decision.
 
-| | claude-dev | opencode-dev |
-|---|---|---|
-| Image stage | `claude`, Claude Code from the signed apt repo | `opencode`, `opencode-ai` from the npm registry, installed by the unprivileged account |
-| Private shadows | `~/.claude`, one per project and a separate one under `--ow` | config, data, state, cache and `~/.claude`, each with a lifetime (below) |
-| Shared read-only from the host | `CLAUDE.md`, `agents`, `commands`, `hooks`, `output-styles`, `plugins`, `rules`, `settings.json`, `settings.local.json`, `skills`, `workflows` | `AGENTS.md`, `agents`, `commands`, `opencode.json`, `plugins`, `skills`, `tui.json` under `~/.config/opencode`; `CLAUDE.md` and `skills` under `~/.claude` |
-| Shared read-write | session state for this project | none |
-| Credential | `~/.config/claude-dev/auth`, relocated by `CLAUDE_SECURESTORAGE_CONFIG_DIR` | `auth.json` in the per-project data shadow; `/connect` once in each project |
-| Under `--ow` | the credential directory is not mounted, the replica drops stored keys, and the `~/.claude` shadow is a separate one | a separate data shadow, apart from the one a provider login uses |
-| Settings document | `--settings`, argv | `OPENCODE_CONFIG_CONTENT`, environment |
-| Proxy variables | `HTTP_PROXY`, `HTTPS_PROXY` and their lowercase forms | `HTTPS_PROXY` and `https_proxy` |
-| Reverse port admits | `POST /v1/messages` and `count_tokens` | `POST /v1/chat/completions` |
-| Permission posture | `--permission-mode auto` unless overridden | OpenCode's own; the launcher injects none |
-| IDE bridge | `--ide` | not offered |
+| | claude-dev | opencode-dev | vibe-dev |
+|---|---|---|---|
+| Image stage | `claude`, Claude Code from the signed apt repo | `opencode`, `opencode-ai` from the npm registry, installed by the unprivileged account | `vibe`, `mistral-vibe` from PyPI in a venv, installed by the unprivileged account |
+| Private shadows | `~/.claude`, one per project and a separate one under `--ow` | config, data, state, cache and `~/.claude`, each with a lifetime (below) | `~/.vibe`, one per project and a separate one under `--ow`; `~/.agents`, discarded on exit |
+| Shared read-only from the host | `CLAUDE.md`, `agents`, `commands`, `hooks`, `output-styles`, `plugins`, `rules`, `settings.json`, `settings.local.json`, `skills`, `workflows` | `AGENTS.md`, `agents`, `commands`, `opencode.json`, `plugins`, `skills`, `tui.json` under `~/.config/opencode`; `CLAUDE.md` and `skills` under `~/.claude` | `AGENTS.md`, `agents`, `hooks`, `hooks.toml`, `plugins`, `prompts`, `skills`, `skills.toml` under `~/.vibe`; `skills` under `~/.agents` |
+| Shared read-write | session state for this project | none | none |
+| Credential | `~/.config/claude-dev/auth`, relocated by `CLAUDE_SECURESTORAGE_CONFIG_DIR` | `auth.json` in the per-project data shadow; `/connect` once in each project | `.env` in the per-project `~/.vibe` shadow; `vibe-dev --setup` once in each project |
+| Under `--ow` | the credential directory is not mounted, the replica drops stored keys, and the `~/.claude` shadow is a separate one | a separate data shadow, apart from the one a provider login uses | a separate `~/.vibe` shadow, apart from the one that holds the API key |
+| Settings document | `--settings`, argv | `OPENCODE_CONFIG_CONTENT`, environment | `VIBE_DEV_ENV`, environment: one `VIBE_*` variable per line, exported by a step inside the session |
+| Proxy variables | `HTTP_PROXY`, `HTTPS_PROXY` and their lowercase forms | `HTTPS_PROXY` and `https_proxy` | `HTTPS_PROXY` and `https_proxy` |
+| Reverse port admits | `POST /v1/messages` and `count_tokens` | `POST /v1/chat/completions` | `POST /v1/chat/completions` |
+| Permission posture | `--permission-mode auto` unless overridden | OpenCode's own; the launcher injects none | Vibe's own (`accept-edits`); the launcher injects none |
+| Telemetry | declared off (`DISABLE_TELEMETRY=1`) unless `[telemetry]` lifts it | no declaration; `[telemetry]` is refused | declared off (`VIBE_ENABLE_TELEMETRY=false`) unless `[telemetry]` lifts it |
+| IDE bridge | `--ide` | not offered | not offered |
 
 **State lifetimes.** OpenCode loads plugins, agents, commands and MCP servers from `~/.config/opencode`, and it runs provider packages from `~/.cache/opencode`. A directory shared across projects would carry one hostile project's plant into every later session. So the config, state, cache and `~/.claude` shadows are created for each launch and discarded on exit. The data shadow holds `auth.json`, the session database and logs. It is keyed by a hash of the project's physical path, and a launch with `--ow` uses a separate one. A plant in one project reaches that project's later sessions only. The state directory is owner-only.
 
@@ -187,9 +190,57 @@ The lifetimes carry costs. Each project needs its own `/connect`, and a first ru
 
 **What the session can read.** The session reads the host's `opencode.json`, as claude-dev's session reads `settings.json`. A provider key written there in the clear is visible to it.
 
-**Verified by hand.** A maintainer run on 2026-10-06 built both images, started a session in each, ran `--ow` against the host's Ollama daemon and ran `cleanup --all`. That run covers the unprivileged image stage, the parent tmpfs mounts, the shared image label and the per-project shadows of both tools. No test repeats it: the suites drive a stub engine.
+**Verified by hand.** A maintainer run on 2026-10-06 built the claude-dev and opencode-dev images, started a session in each, ran `--ow` against the host's Ollama daemon and ran `cleanup --all`. That run covers the unprivileged image stage, the parent tmpfs mounts, the shared image label and the per-project shadows of those two tools. No test repeats it: the suites drive a stub engine.
 
 **Unverified.** The OpenCode measurements used a stub peer and one OpenCode version. No HTTPS inference to a real provider has crossed the proxy. The `timeout` provider option and the `share` and `autoupdate` keys are checked against OpenCode's published config schema, not against a runtime.
+
+## vibe-dev
+
+`vibe-dev` runs Mistral Vibe in the same confinement. The proxy, the networks, the hardening, the fences, `access` and `cleanup` are the engine's. The table under [opencode-dev](#opencode-dev) carries the vibe-dev column; this section states what that column means. The facts about Vibe below are read from the source of `mistral-vibe` 3.1.5.
+
+**Shared and isolated, as claude-dev.** Vibe keeps everything per user under `~/.vibe`. Inside, that directory is a private shadow at `~/.config/vibe-dev/state/vibe-state/<key>`, one per project, and `<key>.ow` under `--ow`. Eight names share read-only from the host when the host has them: `AGENTS.md`, `agents`, `hooks`, `hooks.toml`, `plugins`, `prompts`, `skills` and `skills.toml`. `hooks` is the directory Vibe's own examples keep hook scripts in, so the scripts cross with the `hooks.toml` that names them. Vibe also loads `~/.agents/skills`, so that one directory shares read-only into a per-run `~/.agents` shadow. Everything else stays private: `.env`, `trusted_folders.toml`, `config.toml`, `vibehistory`, the caches, logs, locks and worktrees. The host's Vibe install never crosses; the image carries its own.
+
+**`config.toml` is not shared.** Vibe migrates its user config at every start. When a migration applies, it saves the file by writing a temporary file and renaming it onto `config.toml`. A rename onto a single-file bind mount fails, the failure is not caught at startup, and the session reports that it cannot load its config. A host file written by an older Vibe would therefore stop every session. The session keeps its own `config.toml` in the project shadow, so `/config` edits made inside persist for that project and never reach the host. Host settings worth carrying are set again inside.
+
+**Sessions stay inside: the one difference from claude-dev.** Claude Code keys its transcripts by project, so claude-dev shares this project's directory read-write. Vibe keeps one session store for every project, `~/.vibe/logs/session`, and records the working directory inside each session. Sharing that store would expose every project's sessions to one session. vibe-dev therefore shares nothing read-write: a session started inside resumes inside, and a session started on the host resumes on the host. An operator who needs to switch sides can configure it by hand, and the launcher does not: set `[session_logging] save_dir` to one directory for this project in the host's `config.toml` and in the session's. That directory must be mounted, inside the project or through `--rw`. A session file written inside is then read by the host's Vibe, which is the exposure the default avoids.
+
+**The credential is an API key, one per project.** A container has no OS keyring, and browser sign-in cannot complete inside. `vibe-dev --setup` runs Vibe's setup, which stores the key in `~/.vibe/.env`, inside the project shadow. A first run in a project says so. The launcher forwards no variable from the host environment, so a host `MISTRAL_API_KEY` never reaches the session, and the host's `~/.vibe/.env` is never mounted. Under `--ow` the shadow is the `.ow` one, which holds no key unless one is entered there.
+
+**The settings document is a list of variables.** Vibe reads every `VIBE_*` variable as one config layer above the user's and the project's files. The launcher's document rides in `VIBE_DEV_ENV`, one `NAME=value` per line. A step inside the session exports each line as literal text and removes the carrier variable; nothing is evaluated. Every launch declares `VIBE_ENABLE_UPDATE_CHECKS=false`, since the baked version is authoritative, and `VIBE_EXPERIMENTS__ENABLE=false`, since the experiments host is off the allow-list.
+
+**The launch directory is trusted, and nothing else.** Vibe loads a project's `.vibe/` config, agents, skills, hooks and `AGENTS.md` only from a trusted folder. The same step writes a `trusted_folders.toml` in the session's `~/.vibe` that names the launch directory alone, replacing whatever an earlier session left. The path is written by Python's JSON encoder, so a quote, a backslash or a line feed in a directory name stays inside the string. The host's trust file is neither read nor written. A project's hooks therefore run inside without a prompt, and the container is what holds them.
+
+**Under `--ow`** the document adds five variables. `VIBE_PROVIDERS` declares one provider, `open-weight`, with `backend = "generic"`, the reverse port as `api_base` (`http://proxy:3129/v1`) and no key variable. `VIBE_MODELS` gives each `[open-weight.models]` alias that provider and the peer's tag as its served name. `VIBE_ACTIVE_MODEL` names the root alias, `VIBE_ENABLE_MODEL_CATALOG=false` stops the catalog fetch, and `VIBE_API_TIMEOUT` is 1800 seconds. The environment layer outranks a project's `.vibe/config.toml`, so a project cannot repoint the provider. A mapped alias keeps the other settings of the built-in model it overrides, the context window among them, whatever the peer model's own window is. The shipped map carries the one alias the harness's Vibe agents pin, `mistral-large-4-0`, on the tag the other two policies map their top tier to. A test holds the key equal to that pin. An alias with no key still names Mistral's API, where the `.ow` shadow holds no key.
+
+**Why `HTTPS_PROXY` alone.** Vibe's HTTP client takes its proxies from the standard variables, one per scheme, and the reverse port is plain HTTP. With `HTTP_PROXY` unset, a plain-HTTP request has no proxy and reaches the reverse port directly. `NO_PROXY` also carries the proxy host under `--ow`, and Vibe's client matches that rule by host name before it picks a proxy. Both facts are read from `vibe/utils/http.py`, not measured.
+
+**Permission posture.** The launcher injects no approval policy. A harness project's `.vibe/config.toml` sets `default_approval_policy = "smart-approve"`, which applies once the folder is trusted; elsewhere Vibe's default, `accept-edits`, applies. `--smart-approve`, `--approval-policy NAME` and `--auto-approve` pass through. `smart-approve` is a classifier, not a sandbox, and Vibe runs shell commands unsandboxed. The container and the proxy are the confinement, sized to hold a session under `--auto-approve`.
+
+**The image stage installs unprivileged.** pip may run a dependency's build script, and the proxy container starts from the same image. The vibe stage therefore creates a venv in `/opt/vibe` and runs `pip install` as the unprivileged `dev` account. `VIBE_DEV_VIBE_VERSION` pins `mistral-vibe==<version>`; unset, the build resolves the latest release. The package pins all of its dependencies and needs Python 3.12 or later, and Debian 13 ships 3.13. The venv's `bin` directory joins `PATH` last. `vibe` starts `vibe-app-server` from its own directory, and both scripts sit in that one. The trust in PyPI is TLS alone, as for Node and Go.
+
+**The policy file.** `vibe-dev.toml` lists `api.mistral.ai`, which carries inference, the model catalog and connectors. Three optional Mistral hosts sit in the file as commented lines with their reasons. Vibe posts its usage telemetry to `api.mistral.ai` too, so no allow-list entry separates it: `[telemetry] enabled` is the only switch, and the default declares it off.
+
+**What the session can read.** The session reads the host's shared `hooks.toml`, `hooks`, `agents`, `skills` and `plugins`. A secret written there in the clear is visible to it. A hook in `hooks.toml` that names a script outside `~/.vibe/hooks` finds no script inside; an `ro` entry in `[mounts]` shares it.
+
+**Known, and left as they are.** Two engine behaviours fit Vibe imperfectly. `vibe-dev access --ow` prints `session: placeholder credential`, the engine's line for every tool without a relocated credential store, while a Vibe session on a peer sends no credential. The first-run hint prints when the project's `~/.vibe` shadow is empty. A `vibe-dev access` run creates the mount points of the read-only shares in that shadow, so on a host with `~/.vibe` content it uses the hint up before the first session. Vibe's own setup prompt still appears in that session.
+
+**Verified by hand: NOT YET RUN.** No maintainer run has built the `vibe` stage or started a Vibe session in the container. The suites drive a stub engine and run the session's prepare step with the host's own `sh` and `python3`. An operator's first run performs these checks, in order:
+
+1. `vibe-dev build` completes, and its last layer prints a version from `vibe --version`.
+2. `vibe-dev -- --version` prints the same version from inside a session container.
+3. `vibe-dev --setup` stores a key, and `vibe-dev` starts a session that answers one prompt. `vibe-dev access` then shows `api.mistral.ai` under `allow` and no `deny` row that a working session needs.
+4. Inside that session, `/config` shows update checks and experiments off with origin `env`, and the project's `.vibe/` content loads without a trust prompt.
+5. `vibe-dev --ow` answers one prompt from the local peer, and `last-egress.log` holds a `TCP_MISS` row for `/v1/chat/completions`.
+6. `vibe-dev cleanup --all` leaves `vibe-dev:latest` and the other tools' images in place.
+
+Four behaviours are open until that run, each read from Vibe's source and none observed:
+
+- **The rendered JSON.** pydantic-settings must accept `VIBE_PROVIDERS` and `VIBE_MODELS` as rendered. Vibe ignores a variable it cannot parse and logs a warning, so a refusal shows as an `--ow` session that calls Mistral's API. Step 5 settles it.
+- **The keyless provider.** A provider with no key variable should send no `Authorization` header. The peer's request log shows whether one arrives.
+- **Token usage.** The peer must report token usage in streamed replies. Vibe's handling of a reply without it is unread.
+- **The context window.** A mapped alias keeps its built-in window, 1,048,576 tokens for `mistral-large-4-0`. A local model with a smaller window may overflow before Vibe compacts. A long `--ow` session on a local tag settles it.
+
+**Unverified.** Every statement about Vibe in this section comes from reading its source, not from a run. The list above names four open behaviours. A fifth is whether Vibe starts cleanly with the eight read-only shares in place.
 
 ## Fences Between Tools
 
@@ -198,7 +249,7 @@ The fences hold for every command and judge the path a mount resolves to.
 - **Resolution.** A symlink or a trailing `..` is resolved before any comparison, and the comparison uses the directory entry's own spelling. A path typed in another letter case on a case-insensitive filesystem therefore resolves to the same protected path and is refused. A launch from a directory reached through a link or another spelling names the physical path it mounts.
 - **A symlink to a file.** A `--rw`, `--ro` or `[mounts]` entry of this kind mounts the resolved target at the path as typed: its physical parent plus its own name. A `statusLine` or hook path therefore keeps working inside the session, and the fences judge the resolved target.
 - **Data directories.** No session mounts any agent-dev tool's data directory, read-write or read-only. It holds that tool's host-run engine, its login and its state. The directory is fenced where it lives by default and where its `<COMMAND>_HOME` variable points. A path that contains one is refused the same way.
-- **Protected host paths.** Each tool's host configuration (`~/.claude`, `~/.claude.json`, `~/.config/opencode`, `~/.local/share/opencode`) is refused as a writable mount by every command, and so is a path that contains one. Read-only they are shareable: that is the operator's explicit choice, and it exposes whatever the path holds.
+- **Protected host paths.** Each tool's host configuration (`~/.claude`, `~/.claude.json`, `~/.config/opencode`, `~/.local/share/opencode`, `~/.vibe`, `~/.agents`) is refused as a writable mount by every command, and so is a path that contains one. Read-only they are shareable: that is the operator's explicit choice, and it exposes whatever the path holds.
 - **Host-run code.** `~/.local/bin` and a checkout the engine runs from are refused as writable mounts.
 - **The project.** The project mounts read-write, so a project that is, or contains, a data directory, a protected path or `~/.local/bin` is refused. So are `$HOME` and the filesystem root.
 - **The command itself.** A command or engine that sits inside the project is refused: the session could rewrite it, and it runs on the host. `help` answers first, since the usage text must work everywhere.
@@ -216,6 +267,7 @@ Inside this repo, run the project skill:
 ```
 /install-claude-dev
 /install-opencode-dev
+/install-vibe-dev
 ```
 
 Each skill runs the installer's check mode for its own command, shows what would change, and applies on approval. An existing policy file is never overwritten: that file is the operator's policy. `install.sh <tool> reset-config` restores the shipped version, keeping the old one as `.bak`.
@@ -236,6 +288,18 @@ tools/agent-dev/install.sh opencode # command -> ~/.local/bin/opencode-dev, data
 opencode-dev build            # one-time image build
 opencode-dev                  # from a project directory: OpenCode confined; /connect once per project
 opencode-dev --ow             # run on the open-weight peer in [open-weight], in a separate data shadow
+```
+
+Mistral Vibe installs the same way:
+
+```bash
+tools/agent-dev/install.sh vibe     # command -> ~/.local/bin/vibe-dev, data -> ~/.config/vibe-dev
+vibe-dev build                # one-time image build
+vibe-dev --setup              # from a project directory: store a Mistral API key for this project
+vibe-dev                      # Vibe confined, the project's approval policy (accept-edits without one)
+vibe-dev --smart-approve      # same, a classifier judges each call (passes through)
+vibe-dev --auto-approve       # same, every approval skipped (passes through)
+vibe-dev --ow                 # run on the open-weight peer in [open-weight], in a separate ~/.vibe shadow
 ```
 
 Then, from any project directory:
@@ -264,11 +328,11 @@ Claude's own flags pass straight through, so a session started on the host resum
 
 ### Run on an open-weight model: `--ow`
 
-Both shipped policy files enable an `[open-weight]` table for the Ollama daemon on this machine, with the harness's two pins mapped to GLM tags. `--ow`, or `--open-weight`, opts in per launch:
+Every shipped policy file enables an `[open-weight]` table for the Ollama daemon on this machine. `claude-dev.toml` and `opencode-dev.toml` map the harness's two pins to GLM tags, and `vibe-dev.toml` maps the one alias the harness's Vibe agents pin to the top tier's tag. `--ow`, or `--open-weight`, opts in per launch:
 
 ```bash
 ollama signin                 # once, for the cloud tags in the default map
-claude-dev --ow               # or: opencode-dev --ow
+claude-dev --ow               # or: opencode-dev --ow, vibe-dev --ow
 claude-dev access --ow        # the plan: reverse port, admitted path, one row per served tag
 ```
 

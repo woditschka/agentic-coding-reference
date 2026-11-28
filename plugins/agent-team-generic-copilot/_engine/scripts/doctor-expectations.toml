@@ -29,6 +29,7 @@ name_pattern = '^[a-z][a-z0-9]*(-[a-z0-9]+)*-reviewer\Z'
 claude = ".claude/agents/{name}.md"
 copilot = ".github/agents/{name}.agent.md"
 opencode = ".opencode/agents/{name}.md"
+vibe = ".vibe/agents/{name}.toml"
 
 [gate]
 # The engine-provided checks every stack's code-quality-gate skill runs. The
