@@ -2482,7 +2482,7 @@ class PipelineIncomplete(unittest.TestCase):
             )
             self.assertIsNone(pipeline_incomplete(out, "feature", "complete"))
 
-    def test_a_run_that_never_built_is_recorded_behavior(self) -> None:
+    def test_a_ledger_that_never_reached_a_build_names_the_missing_build(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = self._out_dir(
                 Path(tmp),
@@ -2491,7 +2491,34 @@ class PipelineIncomplete(unittest.TestCase):
                     self._review("test-reviewer", "changes_requested"),
                 ],
             )
-            self.assertIsNone(pipeline_incomplete(out, "feature", "complete"))
+            self.assertEqual(
+                pipeline_incomplete(out, "feature", "complete"), "no build record"
+            )
+
+    def test_a_run_folder_without_a_ledger_names_the_missing_record(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            reason = pipeline_incomplete(
+                Path(tmp), "feature", "complete", implemented=True
+            )
+
+        self.assertEqual(reason, "no pipeline record")
+
+    def test_an_empty_ledger_names_the_missing_record(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = self._out_dir(Path(tmp), [])
+            reason = pipeline_incomplete(out, "feature", "complete", implemented=True)
+
+        self.assertEqual(reason, "no pipeline record")
+
+    def test_a_refusal_run_without_a_ledger_names_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(pipeline_incomplete(Path(tmp), "refusal", "complete"))
+
+    def test_a_run_re_statused_by_the_engagement_gate_carries_no_second_label(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(pipeline_incomplete(Path(tmp), "feature", "no-pipeline"))
 
     def test_implementation_evidence_counts_as_built(self) -> None:
         # A rep can change src and pass its oracle without appending
@@ -2521,6 +2548,40 @@ class PipelineIncomplete(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = self._out_dir(Path(tmp), [{"type": "build-pass"}])
             self.assertIsNone(pipeline_incomplete(out, "feature", "timeout"))
+
+
+class ResultRecord(unittest.TestCase):
+    """A run records the bar version it ran under at run time."""
+
+    A_RUN_NAME = "2026-01-01-widget-edit-r1"
+
+    def test_a_run_record_carries_the_current_bar_version(self) -> None:
+        record = run_eval._result_record(self.A_RUN_NAME)
+
+        self.assertEqual(record["bar"], 2)
+
+    def test_a_written_unfinished_run_is_read_under_the_finished_pipeline_bar(
+        self,
+    ) -> None:
+        record = {
+            **run_eval._result_record(self.A_RUN_NAME),
+            "status": "complete",
+            "oracle": {"oracle_passed": True, "suite_green": True},
+            "pipeline": {"incomplete": "built but never reviewed"},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "runs" / "v9.9.9" / self.A_RUN_NAME
+            folder.mkdir(parents=True)
+            run_eval.write_json(folder / "result.json", record)
+            run_eval.write_json(
+                folder / "manifest.json", {"task": {"id": "t", "kind": "feature"}}
+            )
+            bench = run_eval.summarize
+            with mock.patch.object(bench, "RUNS_DIR", Path(tmp) / "runs"):
+                (run,) = bench.load_runs()
+
+        self.assertEqual(run.bar, 2)
+        self.assertFalse(run.cleared)
 
 
 if __name__ == "__main__":

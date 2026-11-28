@@ -39,6 +39,7 @@ Edit a booked visit (feature) · started 2026-08-31T18:31:09+00:00 · exec `clau
 | oracle | ✔ 4/4 passed |
 | suite (post-agent) | ✔ |
 | suite (pristine baseline) | ✔ |
+| pipeline finished (outside bar 1) | ✘ review cycle unconverged: test-reviewer |
 | checkpoints | 7/7 |
 | reading depth (pipeline grade) | — |
 

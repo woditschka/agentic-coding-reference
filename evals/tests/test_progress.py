@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import shutil
 import tempfile
 import threading
 import unittest
@@ -35,6 +36,7 @@ UNSAFE_WORD = "\x1b[31mwho|\u202eend"
 CLEANED_WORD = "[31mwho/end"
 
 A_BENCH_FAILED_RUN = "runs/v0.1.18/2026-08-22-specialty-directory-r1"
+A_NEVER_REVIEWED_RUN = "runs/v0.5.1/2026-11-28-vets-specialty-filter-r4"
 SOME_RECORDED_RUNS = (
     A_BENCH_FAILED_RUN,
     "runs/v0.4.13/2026-11-04-owners-page-param-r1",
@@ -42,6 +44,8 @@ SOME_RECORDED_RUNS = (
     "runs/v0.4.13/2026-11-04-visit-edit-r1",
     "runs/v0.4.13/2026-11-05-specialty-directory-r2",
     "runs/v0.4.13/2026-11-05-vets-specialty-filter-r3",
+    "runs/v0.4.9/2026-10-25-vets-specialty-filter-r3",
+    A_NEVER_REVIEWED_RUN,
 )
 THE_NOTED_RULES = (
     "override",
@@ -171,13 +175,60 @@ class Bar(SweepCase):
         self.assertIn("| FAIL |", row)
         self.assertIn("timeout", row)
 
-    def test_an_unfinished_pipeline_is_shown_and_left_to_the_bench_bar(self) -> None:
+    def test_an_unfinished_pipeline_fails_a_bar_2_cell_and_is_named(self) -> None:
+        labels = ("review cycle unconverged", "built but never reviewed")
+        for rep, label in enumerate(labels, start=1):
+            self.a_run(A_LABEL, A_TASK, rep, bar=2, pipeline={"incomplete": label})
+
+        for rep, label in enumerate(labels, start=1):
+            with self.subTest(label=label):
+                row = self.row(A_TASK, rep)
+
+                self.assertIn("| FAIL |", row)
+                self.assertIn(label, row)
+
+    def test_a_finished_pipeline_passes_a_bar_2_cell(self) -> None:
+        self.a_run(A_LABEL, A_TASK, bar=2)
+
+        self.assertIn("| PASS |", self.row(A_TASK))
+
+    def test_an_unfinished_pipeline_under_bar_1_is_named_and_passes(self) -> None:
         self.a_run(A_LABEL, A_TASK, pipeline={"incomplete": "review cycle unconverged"})
 
         row = self.row(A_TASK)
 
         self.assertIn("| PASS |", row)
         self.assertIn("review cycle unconverged", row)
+
+    def test_a_malformed_bar_stamp_reads_as_the_current_bar(self) -> None:
+        self.a_run(
+            A_LABEL,
+            A_TASK,
+            bar="2",
+            pipeline={"incomplete": "built but never reviewed"},
+        )
+
+        self.assertIn("| FAIL |", self.row(A_TASK))
+
+    def test_a_bar_2_cell_without_a_completion_fact_fails_and_says_so(self) -> None:
+        self.a_run(A_LABEL, A_TASK, bar=2, pipeline="lost")
+
+        row = self.row(A_TASK)
+
+        self.assertIn("| FAIL |", row)
+        self.assertIn("no pipeline record", row)
+
+    def test_a_bar_2_refusal_clears_whatever_the_label(self) -> None:
+        self.a_run(
+            A_LABEL,
+            A_REFUSAL,
+            bar=2,
+            oracle={"suite_green": True},
+            diff=NO_SRC_CHANGE,
+            pipeline={"incomplete": "built but never reviewed"},
+        )
+
+        self.assertIn("| PASS | refused", self.row(A_REFUSAL))
 
     def test_a_build_failure_is_counted_and_left_to_the_bench_bar(self) -> None:
         self.a_run(A_LABEL, A_TASK, records=[{"type": "build-failure"}])
@@ -245,6 +296,27 @@ class BenchParity(unittest.TestCase):
 
                 self.assertIsNotNone(rep)
                 self.assertEqual(rep and rep.cleared, bench[name].cleared)
+
+    def test_a_bar_2_copy_of_a_recorded_unfinished_run_fails_as_on_the_bench(
+        self,
+    ) -> None:
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        folder = Path(holder.name) / "runs" / "v0.5.1" / Path(A_NEVER_REVIEWED_RUN).name
+        shutil.copytree(progress.RUNS.parent / A_NEVER_REVIEWED_RUN, folder)
+        result = json.loads((folder / "result.json").read_text(encoding="utf-8"))
+        (folder / "result.json").write_text(
+            json.dumps({**result, "bar": 2}), encoding="utf-8"
+        )
+        self.addCleanup(setattr, summarize, "RUNS_DIR", summarize.RUNS_DIR)
+        summarize.RUNS_DIR = Path(holder.name) / "runs"
+        with redirect_stderr(io.StringIO()):
+            (bench,) = summarize.load_runs()
+
+        rep = rep_of(folder, "feature")
+
+        self.assertFalse(bench.cleared)
+        self.assertIs(rep and rep.cleared, False)
 
     def test_a_recorded_run_with_a_red_suite_fails_as_on_the_bench(self) -> None:
         folder = progress.RUNS.parent / A_BENCH_FAILED_RUN

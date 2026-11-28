@@ -696,3 +696,15 @@ the eighteen feature reps read design-fit 4.11, maintainability 4.11,
 test-quality 3.94 and doc-fit 4.94, against 4.33, 4.08, 4.00 and 4.92 on
 v0.4.13. One task median moves: maintainability on owners-page-param, 4
 to 5."""
+
+[[note]]
+date = 2026-11-28
+text = """
+The bar is versioned from this date. Bar 2 clears an implementing run only
+when its pipeline finished: the runner's completion rule names nothing
+([README](../README.md#bar-versions)). Every run on record reads under bar 1
+and keeps its recorded reading; `†` marks those rows. Of the 452 bar-1 runs,
+19 name an unfinished pipeline: 18 unconverged review cycles from v0.1.1 to
+v0.4.12, and one v0.5.1 rep built and never reviewed. 18 of the 19 count as
+cleared; the Bar versions section lists them. An unfinished bar-2 rep costs
+what any below-bar rep costs: its spend is charged, and it is no pass."""

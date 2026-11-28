@@ -39,6 +39,7 @@ Specialty directory page (feature) · started 2026-10-24T22:31:46+00:00 · exec 
 | oracle | ✘ 3/4 passed |
 | suite (post-agent) | ✔ |
 | suite (pristine baseline) | ✔ |
+| pipeline finished (outside bar 1) | ✘ review cycle unconverged: code-quality-reviewer |
 | checkpoints | 6/7 |
 | reading depth (pipeline grade) | — |
 

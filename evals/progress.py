@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from summarize import KIND_REFUSAL, Run, finite
+from summarize import KIND_REFUSAL, Run, bar_version, completion_label, finite
 
 EVALS = Path(__file__).resolve().parent
 RUNS = EVALS / "results" / "runs"
@@ -216,6 +216,8 @@ def bench_run(result: dict[str, Any], kind: str) -> Run:
         judge_median=None,
         judge_rubric=None,
         judge_model=None,
+        bar=bar_version(result),
+        incomplete=completion_label(result, kind),
     )
 
 
@@ -234,9 +236,8 @@ def shortfalls(result: dict[str, Any], run: Run, build_failures: int) -> list[st
         flags.append(clean(result.get("error") or run.status))
     elif run.suite_green is not True:
         flags.append("suite not green")
-    incomplete = table(result.get("pipeline")).get("incomplete")
-    if incomplete:
-        flags.append(clean(incomplete))
+    if run.incomplete is not None:
+        flags.append(clean(run.incomplete))
     if build_failures:
         flags.append(f"{build_failures} build failure")
     return flags

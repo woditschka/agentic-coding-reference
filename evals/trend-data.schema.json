@@ -33,6 +33,7 @@
      "model_pin",
      "rep",
      "cleared",
+     "bar",
      "agent_spend_usd",
      "spend_known",
      "wall_seconds",
@@ -68,7 +69,12 @@
      },
      "cleared": {
       "type": "boolean",
-      "description": "Whether the rep cleared the machine-verified bar \u2014 complete, held-out oracle all-pass, suite green (inverted for refusal tasks). A false rep's spend is waste: charged, contributing nothing."
+      "description": "Whether the rep cleared the bar, read under the bar version it recorded (inverted for refusal tasks). The bar field states each version's conditions. A false rep's spend is waste: charged, contributing nothing."
+     },
+     "bar": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The bar version the rep recorded at run time and is read under. 1: complete, oracle all-pass, suite green; a run folder without the stamp reads as 1. 2: bar 1 plus a finished pipeline, the runner's completion rule recorded and naming nothing. The bar-1 conditions are machine-verified; the finished-pipeline condition reads the run's ledger and can only withhold a pass. The refusal bar is the same under both."
      },
      "agent_spend_usd": {
       "type": "number",

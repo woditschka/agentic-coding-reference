@@ -42,9 +42,11 @@ DEV_NOTE = (
 INTRO = (
     "The bench measures harness versions, not models: each row installs one"
     " version in a fresh SUT clone, runs the pipeline on every task prompt, and"
-    " grades the result. The grade is machine-verified — a held-out oracle plus"
-    " the project's full test suite; a refusal task grades by its recorded diff"
-    " and the suite. Method, quality bar, and measurement tiers:"
+    " grades the result. Status, oracle and suite are machine-verified — a"
+    " held-out oracle plus the project's full test suite; a refusal task"
+    " grades by its recorded diff and the suite. Bar 2 adds a finished"
+    " pipeline, read from the run's ledger, which can only withhold a pass."
+    " Method, quality bar, and measurement tiers:"
     " [README](../README.md)."
 )
 
@@ -67,9 +69,16 @@ TREND_INTRO = (
 )
 
 _TREND_BULLETS = (
-    "- Bar reads `cleared/reps`: how many reps cleared the machine-verified"
-    " bar — complete, held-out oracle all-pass, suite green. A refusal"
-    " task's section states its own inverted bar.",
+    "- Bar reads `cleared/reps`: how many reps cleared the bar — complete,"
+    " held-out oracle all-pass, suite green, pipeline finished. The first"
+    " three are machine-verified. The last reads the run's ledger and can"
+    " only withhold a pass. A refusal task's section states its own inverted"
+    " bar.",
+    "- `†` closing a Reps cell marks a row whose reps all read under bar 1,"
+    " which clears without a finished pipeline. In a row that mixes bars,"
+    " `†` follows each bar-1 rep. An unmarked rep reads under bar 2 (Bar"
+    " versions, below). `(unfinished)` names a bar-2 rep the"
+    " finished-pipeline condition refuses.",
     "- Outcome, in a refusal section only, names each rep's fate in Reps"
     " order: `refused` is the inverted bar's pass, `refused*` one without"
     " the advisory consultation record, `implemented` means the diff"
@@ -134,6 +143,21 @@ KIND_REFUSAL = "refusal"
 
 # The result.json schema stamp the runner writes and this reader expects.
 RESULT_SCHEMA = 1
+
+# The bar version the runner stamps into result.json as `bar`. Bar 1 clears an
+# implementing run on status, oracle, and suite. Bar 2 adds a finished
+# pipeline: the runner's completion rule names nothing. A run is read under
+# the version it recorded, so a row keeps the reading it was recorded under.
+BAR_VERSION = 2
+BAR_FINISHED_PIPELINE = 2
+# A folder without the stamp was recorded before the stamp existed.
+BAR_UNSTAMPED = 1
+# The label of a bar-2 run that recorded no ledger, or no completion fact.
+NO_PIPELINE_RECORD = "no pipeline record"
+BAR_1_MARK = "†"
+# The completion label is derived from the agent-authored ledger, so its
+# rendered length is bounded like the other ledger-derived texts.
+MAX_LABEL_CHARS = 160
 
 
 @dataclass(frozen=True, slots=True)
@@ -613,6 +637,12 @@ class Run:
     # reading of which checks a version ran stays answerable from the series
     # without a page column.
     gate_verbs: tuple[str, ...] = ()
+    # The bar version the run recorded (`bar_version`); a folder without the
+    # stamp reads under bar 1.
+    bar: int = BAR_UNSTAMPED
+    # The runner's completion-rule label (`result.pipeline.incomplete`); None
+    # when the rule names nothing.
+    incomplete: str | None = None
 
     @property
     def agent_spend(self) -> float:
@@ -640,7 +670,7 @@ class Run:
 
     @property
     def cleared(self) -> bool:
-        """Judge the machine-verified bar, fail-closed on any missing fact."""
+        """Judge the bar under the run's own bar version, fail-closed on any missing fact."""
         # A red pristine baseline gets no waiver: it makes the bar unreachable
         # and the sweep loudly worthless until the SUT base is fixed. A refusal
         # task's bar reads the recorded diff instead of an oracle.
@@ -654,6 +684,20 @@ class Run:
             self.status == "complete"
             and self.oracle_ok is True
             and self.suite_green is True
+            and not self.unfinished
+        )
+
+    @property
+    def unfinished(self) -> bool:
+        """Tell whether the run's own bar version refuses it for an unfinished pipeline."""
+        # Status, oracle and suite are machine-verified. The label reads the
+        # agent-authored ledger, so it only ever withholds a pass those facts
+        # grant. A bar-1 run keeps its recorded reading, and the refusal bar
+        # never reads the label.
+        return (
+            self.task_kind != KIND_REFUSAL
+            and self.bar >= BAR_FINISHED_PIPELINE
+            and self.incomplete is not None
         )
 
     def checkpoints(self) -> tuple[int, int]:
@@ -670,6 +714,39 @@ class Run:
             )
         )
         return sum(1 for _name, hit in steps if hit), len(steps)
+
+
+def bar_version(result: dict[str, object]) -> int:
+    """Return the bar version a result records: 1 without a stamp, the current one for a malformed stamp."""
+    # No recorded folder carries a malformed stamp, so one can only come from
+    # a run written since the stamp exists, where the stricter bar is the
+    # safe reading.
+    if "bar" not in result:
+        return BAR_UNSTAMPED
+    value = _int_or_none(result["bar"])
+    return value if value is not None and value >= 1 else BAR_VERSION
+
+
+def completion_label(result: dict[str, object], kind: str) -> str | None:
+    """Return the completion-rule label a result records, or None when it names nothing."""
+    # Fail-closed: any recorded value but null names an unfinished pipeline,
+    # and a value that is no usable text renders as `?`. A complete bar-2 run
+    # that recorded no completion fact has not shown a finished pipeline.
+    # The refusal bar reads no label.
+    if kind == KIND_REFUSAL:
+        return None
+    pipeline = result.get("pipeline")
+    if not isinstance(pipeline, dict) or "incomplete" not in pipeline:
+        withheld = (
+            bar_version(result) >= BAR_FINISHED_PIPELINE
+            and result.get("status") == "complete"
+        )
+        return NO_PIPELINE_RECORD if withheld else None
+    value = pipeline["incomplete"]
+    if value is None:
+        return None
+    text = scrub(value)[:MAX_LABEL_CHARS] if isinstance(value, str) else ""
+    return text or "?"
 
 
 def _str_or_none(value: object) -> str | None:
@@ -783,6 +860,12 @@ def _run_from_folder(
             " fields this reader does not know may go unrendered",
             folder,
         )
+    if "bar" in result and _int_or_none(result["bar"]) != bar_version(result):
+        _warn(
+            f"warning: malformed bar stamp {result['bar']!r}, run reads under"
+            f" bar {BAR_VERSION}",
+            folder,
+        )
     oracle = _table(result, "oracle")
     agent = _table(result, "agent")
     judge = _table(result, "quality_judge")
@@ -852,6 +935,8 @@ def _run_from_folder(
         scope=_scope(folder),
         stalled=run_stalled(outcome, folder),
         gate_verbs=gate_verbs_run(ledger_records(folder)),
+        bar=bar_version(result),
+        incomplete=completion_label(result, outcome.kind),
     )
 
 
@@ -1036,8 +1121,15 @@ def version_key(label: str) -> tuple[int, tuple[int, ...] | str]:
     return (1, label)
 
 
+def _bar_1(r: Run) -> bool:
+    """Tell whether the run reads under bar 1."""
+    return r.bar < BAR_FINISHED_PIPELINE
+
+
 def bar_cell(cell_runs: list[Run], *, provisional: bool = False) -> str:
     """Render the Bar cell: reps cleared over reps run."""
+    # The battery's published-figures check reads this cell as two bare
+    # counts, so the bar-version mark sits in the Reps cell (`_reps_cell`).
     n = len(cell_runs)
     cleared = sum(1 for r in cell_runs if r.cleared)
     mark = "~" if provisional else ""
@@ -1821,9 +1913,7 @@ def _trend_lines(
             pin_change = n + 1 < len(rows) and rows[n + 1][1] != pin
             row = [
                 _arm_label(version, pin, ambiguous),
-                ", ".join(
-                    rep_link(r) + (" (stalled)" if r.stalled else "") for r in cell_runs
-                ),
+                _reps_cell(cell_runs, row_mark=True),
                 bar_cell(cell_runs, provisional=provisional),
                 *([outcome_cell(cell_runs)] if refusal else []),
                 ckpt_cell(cell_runs),
@@ -1842,6 +1932,13 @@ def _trend_lines(
         lines.append("")
         lines += task_note_lines(notes, task)
     return lines
+
+
+def _rep_mark(r: Run) -> str:
+    """Name a rep the trend row lists as stalled or unfinished, or nothing."""
+    if r.stalled:
+        return " (stalled)"
+    return " (unfinished)" if r.unfinished else ""
 
 
 def _arm_agent_spend(arm_runs: list[Run], tasks: list[str]) -> tuple[str, int]:
@@ -2184,7 +2281,7 @@ def grader_concordance_section(runs: list[Run]) -> list[str]:
         "Tier B context, never a claim: the change grader's verdict is the"
         " system under test's self-assessment of its own change. The table"
         " asks one question — does a `scrutinize` verdict track the"
-        " machine-verified bar or the advisory judge? Judge quality is a"
+        " bar or the advisory judge? Judge quality is a"
         " run's mean over its facet medians; the cell holds the median of"
         " those means across the group's judged runs, `—` when the judge"
         " ran on none.",
@@ -2259,6 +2356,75 @@ def rep_link(r: Run) -> str:
     return label
 
 
+def _reps_cell(reps: list[Run], *, row_mark: bool) -> str:
+    """Render a row's rep links, marking the reps read under bar 1."""
+    # A row that mixes bars marks each bar-1 rep. A row of bar-1 reps only
+    # carries one closing mark where the caller asks for a row mark.
+    earlier = sum(1 for r in reps if _bar_1(r))
+    mixed = 0 < earlier < len(reps)
+    links = ", ".join(
+        rep_link(r)
+        + (BAR_1_MARK if mixed and _bar_1(r) else "")
+        + (_rep_mark(r) if row_mark else "")
+        for r in reps
+    )
+    closing = row_mark and earlier == len(reps)
+    return f"{links} {BAR_1_MARK}" if closing else links
+
+
+def _roster_verdict(r: Run) -> str:
+    """Render one rep's bar verdict for the roster."""
+    if r.cleared:
+        return "cleared"
+    if r.stalled:
+        return "wasted (stalled)"
+    fate = "unfinished" if r.unfinished else html_safe(r.status)
+    return f"wasted ({fate})"
+
+
+def bar_versions_section(runs: list[Run]) -> list[str]:
+    """Render what bar 1 let through: per version, the bar-1 runs naming an unfinished pipeline."""
+    earlier = [r for r in runs if _bar_1(r)]
+    if not earlier:
+        return []
+    named = [
+        r for r in earlier if r.task_kind != KIND_REFUSAL and r.incomplete is not None
+    ]
+    lines = [
+        "### Bar versions",
+        "",
+        "Each run records the bar version it ran under, and a folder without"
+        " the stamp reads under bar 1. Bar 2 clears an implementing run only"
+        " when its pipeline finished (README § Bar versions)."
+        f" On record: {len(earlier)} run{'s' if len(earlier) != 1 else ''}"
+        f" under bar 1, {len(runs) - len(earlier)} under bar 2."
+        f" Of the bar-1 runs, {len(named)} name an unfinished pipeline and"
+        f" {sum(1 for r in named if r.cleared)} of those count as cleared.",
+        "",
+    ]
+    if not named:
+        return lines
+    lines += [
+        "| Version | Bar-1 runs | Unfinished | Cleared | Reps |",
+        "|---|---|---|---|---|",
+    ]
+    for version in sorted({r.version for r in named}, key=version_key, reverse=True):
+        listed = sorted(
+            (r for r in named if r.version == version),
+            key=lambda r: (r.task, r.rep, r.started),
+        )
+        reps = " · ".join(
+            f"{scrub(r.task)} {rep_link(r)}: {r.incomplete}" for r in listed
+        )
+        lines.append(
+            f"| {scrub(version)}"
+            f" | {sum(1 for r in earlier if r.version == version)}"
+            f" | {len(listed)} | {sum(1 for r in listed if r.cleared)} | {reps} |"
+        )
+    lines.append("")
+    return lines
+
+
 def roster_section(runs: list[Run]) -> list[str]:
     """Render the collapsed per-rep table behind every trend cell."""
     plural = "s" if len(runs) != 1 else ""
@@ -2286,12 +2452,7 @@ def roster_section(runs: list[Run]) -> list[str]:
         )
         # html_safe, not scrub: these cells sit inside the details
         # block, where a literal `</details>` in a record would close it.
-        bars = " · ".join(
-            "cleared"
-            if r.cleared
-            else f"wasted ({'stalled' if r.stalled else html_safe(r.status)})"
-            for r in reps
-        )
+        bars = " · ".join(_roster_verdict(r) for r in reps)
         spends = " · ".join(
             f"${r.agent_spend:.2f}" if r.spend_known else "$?" for r in reps
         )
@@ -2299,7 +2460,7 @@ def roster_section(runs: list[Run]) -> list[str]:
             f"{r.delivery_wall / 60:.0f}m" if r.delivery_wall is not None else "?m"
             for r in reps
         )
-        rep_cell = ", ".join(rep_link(r) for r in reps)
+        rep_cell = _reps_cell(reps, row_mark=False)
         lines.append(
             f"| {html_safe(version)} | {html_safe(task)} | {rep_cell}"
             f" | {bars} | {spends} | {walls} |"
@@ -2362,6 +2523,7 @@ def render(
     lines += grader_concordance_section(runs)
     lines += escalation_section(runs)
     lines += settled_moves_section(runs, operator_notes)
+    lines += bar_versions_section(runs)
     lines += roster_section(runs)
     return "\n".join(lines)
 
@@ -2970,6 +3132,22 @@ def _oracle_row(facts: _PageFacts) -> str:
     )
 
 
+def _finished_row(folder: RunFolder, facts: _PageFacts) -> list[str]:
+    """Render the verdict table's finished-pipeline row, absent where the page has nothing to say."""
+    # The row renders on an implementing run read under bar 2, and on a bar-1
+    # run whose record names an unfinished pipeline, where it sits outside
+    # the bar.
+    if facts.kind == KIND_REFUSAL:
+        return []
+    label = completion_label(folder.result, facts.kind)
+    if bar_version(folder.result) >= BAR_FINISHED_PIPELINE:
+        verdict = _GREEN if label is None else f"{_RED} {label}"
+        return [f"| pipeline finished (bar 2) | {verdict} |"]
+    if label is None:
+        return []
+    return [f"| pipeline finished (outside bar 1) | {_RED} {label} |"]
+
+
 def _verdict_lines(folder: RunFolder, facts: _PageFacts) -> list[str]:
     """Render the verdict table with its grade note, test list, and suite failures."""
     oracle, grade = facts.oracle, folder.grade
@@ -2981,6 +3159,7 @@ def _verdict_lines(folder: RunFolder, facts: _PageFacts) -> list[str]:
         _oracle_row(facts),
         f"| suite (post-agent) | {_mark(oracle.get('suite_green'))} |",
         f"| suite (pristine baseline) | {_mark(oracle.get('suite_green_base'))} |",
+        *_finished_row(folder, facts),
         f"| checkpoints | {sum(1 for _name, hit in facts.ladder if hit)}/{len(facts.ladder)} |",
         f"| reading depth (pipeline grade) | {scrub(grade) if grade else '—'} |",
     ]
@@ -3378,7 +3557,7 @@ def trend_data_json(tagged: list[Run]) -> str:
         tagged, key=lambda r: (r.task, order[r.version], r.model_requested, r.rep)
     )
     payload = {
-        "spec_version": "0.3.0",
+        "spec_version": "0.4.0",
         "versions": versions,
         "reps": [
             {
@@ -3390,6 +3569,7 @@ def trend_data_json(tagged: list[Run]) -> str:
                 "gate_verbs": list(r.gate_verbs),
                 "rep": r.rep,
                 "cleared": r.cleared,
+                "bar": r.bar,
                 "agent_spend_usd": round(r.agent_spend, 4),
                 "spend_known": r.spend_known,
                 "wall_seconds": None if r.wall is None else round(r.wall, 1),

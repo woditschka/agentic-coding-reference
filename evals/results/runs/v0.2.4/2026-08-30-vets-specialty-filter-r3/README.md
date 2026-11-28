@@ -42,6 +42,7 @@ Filter the vet list by specialty (feature) · started 2026-08-30T19:01:23+00:00 
 | oracle | ✔ 5/5 passed |
 | suite (post-agent) | ✔ |
 | suite (pristine baseline) | ✔ |
+| pipeline finished (outside bar 1) | ✘ review cycle unconverged: test-reviewer |
 | checkpoints | 8/8 |
 | reading depth (pipeline grade) | — |
 

@@ -38,7 +38,14 @@ from typing import Any, NamedTuple, ParamSpec, Protocol, TypeVar
 from xml.parsers import expat
 
 import summarize
-from summarize import JUDGE_FACETS, KIND_REFUSAL, MAX_LEDGER_BYTES, RESULT_SCHEMA
+from summarize import (
+    BAR_VERSION,
+    JUDGE_FACETS,
+    KIND_REFUSAL,
+    MAX_LEDGER_BYTES,
+    NO_PIPELINE_RECORD,
+    RESULT_SCHEMA,
+)
 
 EVALS = Path(__file__).resolve().parent
 REPO = EVALS.parent
@@ -1350,23 +1357,43 @@ def slice_abandoned(out_dir: Path, kind: str, status: str) -> bool:
     return last is not None and last.get("type") == "dispatch-start"
 
 
-def _review_state(ledger: Path) -> tuple[bool, dict[tuple[str, str], str]]:
-    """Return whether the ledger records a build pass and each reviewer's final verdict."""
+@dataclass(frozen=True, slots=True)
+class ReviewState:
+    """What a ledger shows of a slice: its record count, a build pass, each reviewer's final verdict."""
+
+    records: int
+    built: bool
+    finals: dict[tuple[str, str], str]
+
+
+def _review_state(ledger: Path) -> ReviewState:
+    """Read the ledger's record count, whether it records a build pass, and the final verdicts."""
+    records = 0
     built = False
     finals: dict[tuple[str, str], str] = {}
     for record in _ledger_records(ledger):
+        records += 1
         if record.get("type") == "build-pass":
             built = True
         elif record.get("type") == "review-feedback":
             key = (str(record.get("req_id")), str(record.get("author")))
             finals[key] = str(record.get("verdict"))
-    return built, finals
+    return ReviewState(records, built, finals)
+
+
+# The label of a complete run whose ledger holds records and no build pass,
+# with no implementation evidence beside it.
+NO_BUILD_RECORD = "no build record"
 
 
 def pipeline_incomplete(
     out_dir: Path, kind: str, status: str, *, implemented: bool = False
 ) -> str | None:
-    """Name why a complete implementing run breaks the era's completion rule, or None."""
+    """Name why a complete implementing run has not shown a finished pipeline, or None."""
+    # A finished pipeline is shown, never assumed: a run without a ledger
+    # record, or without a build, names its own label. An era arm's
+    # never-engaged run is re-statused before this rule reads it, so the
+    # status guard keeps it from a second label.
     # A rep can change src and pass its oracle without appending build-pass,
     # so the caller passes that evidence and "built but never reviewed"
     # still fires on it.
@@ -1374,13 +1401,25 @@ def pipeline_incomplete(
         return None
     ledger = out_dir / "handoff.jsonl"
     if not ledger.is_file():
-        return None
-    built, finals = _review_state(ledger)
-    if not (built or implemented):
-        return None
-    if not finals:
+        return NO_PIPELINE_RECORD
+    return _unfinished_label(_review_state(ledger), implemented=implemented)
+
+
+def _unfinished_label(state: ReviewState, *, implemented: bool) -> str | None:
+    """Name what a collected ledger leaves unshown of a finished slice, or None."""
+    if not state.records:
+        return NO_PIPELINE_RECORD
+    if not (state.built or implemented):
+        return NO_BUILD_RECORD
+    if not state.finals:
         return "built but never reviewed"
-    unconverged = sorted({a for (_req, a), v in finals.items() if v != "approved"})
+    unconverged = sorted(
+        {
+            author
+            for (_req, author), verdict in state.finals.items()
+            if verdict != "approved"
+        }
+    )
     if unconverged:
         return "review cycle unconverged: " + ", ".join(unconverged)
     return None
@@ -2970,6 +3009,18 @@ def _print_grade(task: Task, result: dict[str, Any]) -> None:
     )
 
 
+def _result_record(run_name: str) -> dict[str, Any]:
+    """Build the result record of one cell before any step runs."""
+    return {
+        "schema": RESULT_SCHEMA,
+        # The bar version the run is read under, stamped at run time: a
+        # recorded run keeps its reading when the bar moves.
+        "bar": BAR_VERSION,
+        "run": run_name,
+        "status": "error",
+    }
+
+
 def run_cell(sweep: Sweep, arm: Arm, task: Task, progress: str) -> dict[str, Any]:
     """Run one cell end to end and return its result record."""
     cell = _cell_run(sweep, arm, task)
@@ -2979,11 +3030,7 @@ def run_cell(sweep: Sweep, arm: Arm, task: Task, progress: str) -> dict[str, Any
     )
     manifest = _cell_manifest(cell)
     write_json(cell.out_dir / "manifest.json", manifest)
-    result: dict[str, Any] = {
-        "schema": RESULT_SCHEMA,
-        "run": cell.run_name,
-        "status": "error",
-    }
+    result = _result_record(cell.run_name)
     sut_stamps: frozenset[str] = frozenset()
     try:
         make_workspace(sweep.cfg, sweep.base_sha, cell.workdir)

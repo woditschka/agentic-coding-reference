@@ -30,6 +30,7 @@ from summarize import (
     _models_cell,
     approved_lines,
     bar_cell,
+    bar_versions_section,
     burn_cell,
     checkpoint_ladder,
     ckpt_cell,
@@ -93,6 +94,12 @@ BIRTH_DAY = SOME_STARTED[:10]
 DAY_BEFORE_BIRTH = "2026-08-01"
 LATER_DATE = "2026-08-21"
 AFTER_NOTE_STARTED = "2026-08-30T10:00:00"
+EARLIER_BAR = 1
+FINISHED_PIPELINE_BAR = 2
+NEVER_REVIEWED = "built but never reviewed"
+NO_PIPELINE_RECORD = "no pipeline record"
+A_RECORDED_NEVER_REVIEWED_RUN = "runs/v0.5.1/2026-11-28-vets-specialty-filter-r4"
+UNCONVERGED = "review cycle unconverged: doc-reviewer"
 
 
 def run_link(folder: str, rep: int) -> str:
@@ -149,6 +156,23 @@ def patch_notes(test: unittest.TestCase, content: str | None) -> None:
     test.addCleanup(setattr, summarize, "NOTES", original)
 
 
+def load_folder(
+    test: unittest.TestCase, manifest: dict[str, Any], result: dict[str, Any]
+) -> Run:
+    """Load one run folder written from the given records, as the bench loads the series."""
+    version_dir = Path(tempfile.mkdtemp()) / UNMEASURED_VERSION
+    run_dir = version_dir / "2026-08-04-visit-edit-r1"
+    run_dir.mkdir(parents=True)
+    test.addCleanup(shutil.rmtree, version_dir.parent, ignore_errors=True)
+    (run_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    (run_dir / "result.json").write_text(json.dumps(result), encoding="utf-8")
+    original = summarize.RUNS_DIR
+    summarize.RUNS_DIR = version_dir.parent
+    test.addCleanup(setattr, summarize, "RUNS_DIR", original)
+    with redirect_stderr(io.StringIO()):
+        return summarize.load_runs()[0]
+
+
 def a_run(**overrides: Any) -> Run:
     fields: dict[str, Any] = {
         "folder": SOME_FOLDER,
@@ -178,6 +202,7 @@ def a_run(**overrides: Any) -> Run:
         "judge_median": None,
         "judge_rubric": None,
         "judge_model": None,
+        "bar": FINISHED_PIPELINE_BAR,
     }
     fields.update(overrides)
     return Run(**fields)
@@ -238,6 +263,388 @@ class RefusalBar(unittest.TestCase):
 
     def test_the_missing_consultation_never_fails_the_bar(self) -> None:
         self.assertTrue(a_refusal_run(consultations=0).cleared)
+
+
+class FinishedPipelineBar(unittest.TestCase):
+    """Bar 2 clears an implementing run only when its pipeline finished; a
+    run reads under the bar version it recorded."""
+
+    def test_a_bar_2_run_that_finished_its_pipeline_clears(self) -> None:
+        self.assertTrue(a_run(bar=FINISHED_PIPELINE_BAR, incomplete=None).cleared)
+
+    def test_a_bar_2_run_built_and_never_reviewed_does_not_clear(self) -> None:
+        run = a_run(bar=FINISHED_PIPELINE_BAR, incomplete=NEVER_REVIEWED)
+
+        self.assertFalse(run.cleared)
+
+    def test_a_bar_2_run_with_an_unconverged_review_does_not_clear(self) -> None:
+        run = a_run(bar=FINISHED_PIPELINE_BAR, incomplete=UNCONVERGED)
+
+        self.assertFalse(run.cleared)
+
+    def test_a_bar_1_run_naming_an_unfinished_pipeline_keeps_its_reading(self) -> None:
+        run = a_run(bar=EARLIER_BAR, incomplete=NEVER_REVIEWED)
+
+        self.assertTrue(run.cleared)
+
+    def test_a_later_bar_version_keeps_the_finished_pipeline_condition(self) -> None:
+        run = a_run(bar=FINISHED_PIPELINE_BAR + 1, incomplete=UNCONVERGED)
+
+        self.assertFalse(run.cleared)
+
+    def test_a_refusal_run_reads_the_same_bar_whatever_the_label(self) -> None:
+        run = a_refusal_run(bar=FINISHED_PIPELINE_BAR, incomplete=NEVER_REVIEWED)
+
+        self.assertTrue(run.cleared)
+
+    def test_an_unfinished_rep_is_charged_into_cost_per_pass_and_is_no_pass(
+        self,
+    ) -> None:
+        runs = [a_run(cost=3.0), a_run(cost=4.0, incomplete=NEVER_REVIEWED)]
+
+        self.assertEqual(bar_cell(runs), "1/2")
+        self.assertEqual(cost_cell(runs), "$7.00")
+        self.assertEqual(waste_cell(runs), "$4.00")
+
+
+class BarStamp(unittest.TestCase):
+    """The bar version is read from the folder's own result record."""
+
+    A_FEATURE_MANIFEST: ClassVar[dict[str, Any]] = {
+        "rep": 1,
+        "task": {"id": SOME_TASK, "kind": "feature"},
+    }
+    A_REFUSAL_MANIFEST: ClassVar[dict[str, Any]] = {
+        "rep": 1,
+        "task": {"id": REFUSAL_TASK, "kind": KIND_REFUSAL},
+    }
+    SOME_MALFORMED_STAMPS: ClassVar[tuple[Any, ...]] = (
+        None,
+        "2",
+        True,
+        2.0,
+        0,
+        -2,
+        [2],
+        {"version": 2},
+    )
+
+    def a_passing_result(self, label: object, **fields: Any) -> dict[str, Any]:
+        return {
+            "status": "complete",
+            "oracle": {"oracle_passed": True, "suite_green": True},
+            "pipeline": {"incomplete": label},
+            **fields,
+        }
+
+    def test_a_folder_without_the_stamp_reads_under_bar_1(self) -> None:
+        run = load_folder(
+            self, self.A_FEATURE_MANIFEST, self.a_passing_result(NEVER_REVIEWED)
+        )
+
+        self.assertEqual(run.bar, EARLIER_BAR)
+        self.assertTrue(run.cleared)
+
+    def test_a_malformed_stamp_reads_under_the_current_bar(self) -> None:
+        for stamp in self.SOME_MALFORMED_STAMPS:
+            with self.subTest(stamp=stamp):
+                run = load_folder(
+                    self,
+                    self.A_FEATURE_MANIFEST,
+                    self.a_passing_result(NEVER_REVIEWED, bar=stamp),
+                )
+
+                self.assertEqual(run.bar, FINISHED_PIPELINE_BAR)
+                self.assertFalse(run.cleared)
+
+    def test_no_recorded_folder_carries_a_stamp_a_stricter_reading_could_move(
+        self,
+    ) -> None:
+        with redirect_stderr(io.StringIO()):
+            recorded = summarize.load_runs()
+
+        self.assertEqual({run.bar for run in recorded}, {EARLIER_BAR})
+
+    def test_a_complete_bar_2_folder_without_a_completion_fact_does_not_clear(
+        self,
+    ) -> None:
+        for pipeline in (None, "lost", {}, {"handoff_entries": 12}):
+            with self.subTest(pipeline=pipeline):
+                result = self.a_passing_result(None, bar=FINISHED_PIPELINE_BAR)
+                if pipeline is None:
+                    del result["pipeline"]
+                else:
+                    result["pipeline"] = pipeline
+
+                run = load_folder(self, self.A_FEATURE_MANIFEST, result)
+
+                self.assertEqual(run.incomplete, NO_PIPELINE_RECORD)
+                self.assertFalse(run.cleared)
+
+    def test_a_bar_1_folder_without_a_completion_fact_keeps_its_reading(self) -> None:
+        result = self.a_passing_result(None)
+        del result["pipeline"]
+
+        run = load_folder(self, self.A_FEATURE_MANIFEST, result)
+
+        self.assertIsNone(run.incomplete)
+        self.assertTrue(run.cleared)
+
+    def test_a_bar_1_folder_naming_no_pipeline_record_keeps_its_reading(self) -> None:
+        run = load_folder(
+            self, self.A_FEATURE_MANIFEST, self.a_passing_result(NO_PIPELINE_RECORD)
+        )
+
+        self.assertTrue(run.cleared)
+
+    def test_a_bar_2_run_that_did_not_complete_carries_its_status_alone(self) -> None:
+        run = load_folder(
+            self,
+            self.A_FEATURE_MANIFEST,
+            {"status": "timeout", "bar": FINISHED_PIPELINE_BAR},
+        )
+
+        self.assertIsNone(run.incomplete)
+        self.assertFalse(run.cleared)
+
+    def test_a_bar_2_folder_naming_an_unfinished_pipeline_does_not_clear(self) -> None:
+        run = load_folder(
+            self,
+            self.A_FEATURE_MANIFEST,
+            self.a_passing_result(UNCONVERGED, bar=FINISHED_PIPELINE_BAR),
+        )
+
+        self.assertEqual(run.incomplete, UNCONVERGED)
+        self.assertFalse(run.cleared)
+
+    def test_a_bar_2_folder_whose_rule_names_nothing_clears(self) -> None:
+        run = load_folder(
+            self,
+            self.A_FEATURE_MANIFEST,
+            self.a_passing_result(None, bar=FINISHED_PIPELINE_BAR),
+        )
+
+        self.assertTrue(run.cleared)
+
+    def test_a_bar_2_label_that_is_no_text_fails_closed(self) -> None:
+        for label in (True, 0, "", ["built"], {"why": "unreviewed"}):
+            with self.subTest(label=label):
+                run = load_folder(
+                    self,
+                    self.A_FEATURE_MANIFEST,
+                    self.a_passing_result(label, bar=FINISHED_PIPELINE_BAR),
+                )
+
+                self.assertFalse(run.cleared)
+
+    def test_a_bar_2_refusal_folder_clears_whatever_the_label(self) -> None:
+        run = load_folder(
+            self,
+            self.A_REFUSAL_MANIFEST,
+            {
+                "status": "complete",
+                "bar": FINISHED_PIPELINE_BAR,
+                "oracle": {"suite_green": True},
+                "diff": {"src_files_changed": 0},
+                "pipeline": {"incomplete": NEVER_REVIEWED},
+            },
+        )
+
+        self.assertTrue(run.cleared)
+
+    def test_the_recorded_never_reviewed_run_keeps_its_cleared_reading(self) -> None:
+        with redirect_stderr(io.StringIO()):
+            recorded = {run.folder: run for run in summarize.load_runs()}
+
+        run = recorded[A_RECORDED_NEVER_REVIEWED_RUN]
+
+        self.assertEqual(run.bar, EARLIER_BAR)
+        self.assertEqual(run.incomplete, NEVER_REVIEWED)
+        self.assertTrue(run.cleared)
+
+
+class BarVersionMarks(unittest.TestCase):
+    """The derived views say which bar a row was read under."""
+
+    def test_a_trend_row_marks_each_bar_1_rep_and_no_bar_2_rep(self) -> None:
+        runs = [
+            a_run(bar=EARLIER_BAR, incomplete=NEVER_REVIEWED),
+            a_run(rep=2, folder=SECOND_FOLDER),
+        ]
+
+        row = table_rows(table_section(runs), "Trend by task")[0]
+
+        self.assertIn(
+            f"| {run_link(SOME_FOLDER, 1)}†, {run_link(SECOND_FOLDER, 2)} | 2/2 |",
+            row,
+        )
+
+    def test_the_bar_cell_stays_two_bare_counts(self) -> None:
+        self.assertEqual(bar_cell([a_run(bar=EARLIER_BAR)]), "1/1")
+
+    def test_the_roster_marks_each_bar_1_rep_and_names_an_unfinished_one(
+        self,
+    ) -> None:
+        runs = [
+            a_run(bar=EARLIER_BAR, incomplete=NEVER_REVIEWED),
+            a_run(rep=2, folder=SECOND_FOLDER, incomplete=NEVER_REVIEWED),
+        ]
+
+        row = next(line for line in roster_section(runs) if line.startswith("| v"))
+
+        self.assertIn(
+            f"| {run_link(SOME_FOLDER, 1)}†, {run_link(SECOND_FOLDER, 2)}"
+            " | cleared · wasted (unfinished) |",
+            row,
+        )
+
+    def test_a_trend_row_names_an_unfinished_bar_2_rep(self) -> None:
+        lines = table_section([a_run(incomplete=UNCONVERGED)])
+
+        row = table_rows(lines, "Trend by task")[0]
+
+        self.assertIn("README.md) (unfinished) | 0/1 |", row)
+
+    def test_a_row_of_bar_1_reps_carries_one_closing_mark(self) -> None:
+        runs = [
+            a_run(bar=EARLIER_BAR, incomplete=UNCONVERGED),
+            a_run(bar=EARLIER_BAR, rep=2, folder=SECOND_FOLDER),
+        ]
+
+        row = table_rows(table_section(runs), "Trend by task")[0]
+
+        self.assertIn(
+            f"| {run_link(SOME_FOLDER, 1)}, {run_link(SECOND_FOLDER, 2)} † | 2/2 |",
+            row,
+        )
+
+    def test_a_row_of_bar_2_reps_carries_no_mark(self) -> None:
+        row = table_rows(table_section([a_run()]), "Trend by task")[0]
+
+        self.assertNotIn("†", row)
+
+    def test_a_roster_row_of_bar_1_reps_carries_no_mark(self) -> None:
+        rows = roster_section([a_run(bar=EARLIER_BAR)])
+
+        self.assertNotIn("†", "\n".join(rows))
+
+    def test_the_legend_explains_the_mark_once(self) -> None:
+        text = render([a_run(bar=EARLIER_BAR)])
+
+        self.assertEqual(text.count("- `†` closing a Reps cell marks a row"), 1)
+
+    def test_the_data_view_records_each_rep_bar_version(self) -> None:
+        views = trend_views(
+            [a_run(bar=EARLIER_BAR), a_run(rep=2, folder=SECOND_FOLDER)]
+        )
+
+        reps = json.loads(views[summarize.TREND_DATA])["reps"]
+
+        self.assertEqual(
+            [row["bar"] for row in reps], [EARLIER_BAR, FINISHED_PIPELINE_BAR]
+        )
+
+
+class BarVersionsSection(unittest.TestCase):
+    """What bar 1 let through, derived per version from the run folders."""
+
+    def section(self, runs: list[Run]) -> str:
+        return "\n".join(bar_versions_section(runs))
+
+    def test_each_version_counts_its_labeled_bar_1_runs(self) -> None:
+        runs = [
+            a_run(bar=EARLIER_BAR, incomplete=UNCONVERGED),
+            a_run(bar=EARLIER_BAR, rep=2, folder=SECOND_FOLDER),
+            a_run(
+                bar=EARLIER_BAR,
+                version=OLDER_VERSION,
+                incomplete=NEVER_REVIEWED,
+                oracle_ok=False,
+            ),
+            a_run(bar=EARLIER_BAR, version=NEWER_VERSION),
+        ]
+
+        text = self.section(runs)
+
+        self.assertIn(
+            f"| {SOME_VERSION} | 2 | 1 | 1 | {SOME_TASK}"
+            f" {run_link(SOME_FOLDER, 1)}: {UNCONVERGED} |",
+            text,
+        )
+        self.assertIn(f"| {OLDER_VERSION} | 1 | 1 | 0 |", text)
+        self.assertNotIn(f"| {NEWER_VERSION} |", text)
+        self.assertIn(
+            "4 runs under bar 1, 0 under bar 2. Of the bar-1 runs, 2 name an"
+            " unfinished pipeline and 1 of those count as cleared.",
+            text,
+        )
+
+    def test_a_bar_2_run_naming_an_unfinished_pipeline_stays_out(self) -> None:
+        runs = [a_run(bar=EARLIER_BAR), a_run(rep=2, incomplete=UNCONVERGED)]
+
+        text = self.section(runs)
+
+        self.assertIn("1 run under bar 1, 1 under bar 2.", text)
+        self.assertIn("0 name an unfinished pipeline", text)
+        self.assertNotIn("| Version |", text)
+
+    def test_a_labeled_refusal_run_stays_out(self) -> None:
+        text = self.section([a_refusal_run(bar=EARLIER_BAR, incomplete=UNCONVERGED)])
+
+        self.assertIn("0 name an unfinished pipeline", text)
+
+    def test_a_series_without_a_bar_1_run_renders_no_section(self) -> None:
+        self.assertEqual(bar_versions_section([a_run()]), [])
+
+    def test_the_trend_page_carries_the_section(self) -> None:
+        self.assertIn("### Bar versions", render([a_run(bar=EARLIER_BAR)]))
+
+
+class FinishedPipelineRow(unittest.TestCase):
+    """The run page's verdict table names the finished-pipeline condition."""
+
+    def test_a_finished_bar_2_page_shows_the_condition_met(self) -> None:
+        result = a_result(bar=FINISHED_PIPELINE_BAR, pipeline={"incomplete": None})
+
+        page = render_run_page(a_manifest(), result, [])
+
+        self.assertIn("| pipeline finished (bar 2) | ✔ |", page)
+
+    def test_a_bar_2_page_without_a_completion_fact_names_the_missing_record(
+        self,
+    ) -> None:
+        page = render_run_page(a_manifest(), a_result(bar=FINISHED_PIPELINE_BAR), [])
+
+        self.assertIn(f"| pipeline finished (bar 2) | ✘ {NO_PIPELINE_RECORD} |", page)
+
+    def test_an_unfinished_bar_2_page_names_the_label(self) -> None:
+        result = a_result(
+            bar=FINISHED_PIPELINE_BAR, pipeline={"incomplete": NEVER_REVIEWED}
+        )
+
+        page = render_run_page(a_manifest(), result, [])
+
+        self.assertIn(f"| pipeline finished (bar 2) | ✘ {NEVER_REVIEWED} |", page)
+
+    def test_a_labeled_bar_1_page_names_the_label_outside_its_bar(self) -> None:
+        result = a_result(pipeline={"incomplete": UNCONVERGED})
+
+        page = render_run_page(a_manifest(), result, [])
+
+        self.assertIn(f"| pipeline finished (outside bar 1) | ✘ {UNCONVERGED} |", page)
+
+    def test_an_unlabeled_bar_1_page_carries_no_row(self) -> None:
+        self.assertNotIn(
+            "pipeline finished", render_run_page(a_manifest(), a_result(), [])
+        )
+
+    def test_a_refusal_page_carries_no_row(self) -> None:
+        manifest = a_manifest(task={"id": REFUSAL_TASK, "kind": KIND_REFUSAL})
+        result = a_result(
+            bar=FINISHED_PIPELINE_BAR, pipeline={"incomplete": NEVER_REVIEWED}
+        )
+
+        self.assertNotIn("pipeline finished", render_run_page(manifest, result, []))
 
 
 class CheckpointLadder(unittest.TestCase):
@@ -705,16 +1112,7 @@ class ParseBoundary(unittest.TestCase):
     reach a sanitizer that assumes its type."""
 
     def load_single(self, manifest: dict[str, Any], result: dict[str, Any]) -> Run:
-        version_dir = Path(tempfile.mkdtemp()) / UNMEASURED_VERSION
-        run_dir = version_dir / "2026-08-04-visit-edit-r1"
-        run_dir.mkdir(parents=True)
-        self.addCleanup(shutil.rmtree, version_dir.parent, ignore_errors=True)
-        (run_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
-        (run_dir / "result.json").write_text(json.dumps(result), encoding="utf-8")
-        original = summarize.RUNS_DIR
-        summarize.RUNS_DIR = version_dir.parent
-        self.addCleanup(setattr, summarize, "RUNS_DIR", original)
-        return summarize.load_runs()[0]
+        return load_folder(self, manifest, result)
 
     def test_a_crafted_rep_reads_as_zero_never_a_link_label(self) -> None:
         run = self.load_single(
@@ -1014,7 +1412,7 @@ class PageIntro(unittest.TestCase):
             ]
         )
         payload = json.loads(views[summarize.TREND_DATA])
-        self.assertEqual(payload["spec_version"], "0.3.0")
+        self.assertEqual(payload["spec_version"], "0.4.0")
         self.assertEqual(payload["versions"], [SOME_VERSION])
         (row,) = payload["reps"]
         self.assertEqual(row["task"], SOME_TASK)

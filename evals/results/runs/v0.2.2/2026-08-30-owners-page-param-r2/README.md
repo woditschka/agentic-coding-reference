@@ -16,6 +16,7 @@ Owner listing crashes on page values below 1 (bugfix) · started 2026-08-30T15:2
 | oracle | ✔ 3/3 passed |
 | suite (post-agent) | ✔ |
 | suite (pristine baseline) | ✔ |
+| pipeline finished (outside bar 1) | ✘ review cycle unconverged: doc-reviewer |
 | checkpoints | 6/6 |
 | reading depth (pipeline grade) | — |
 
