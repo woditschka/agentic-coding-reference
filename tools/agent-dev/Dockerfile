@@ -146,8 +146,11 @@ LABEL agent-dev.image=1 claude-dev.image=1
 FROM base AS opencode
 
 # opencode-ai from the npm registry, TLS alone like Node and Go: resolved to
-# latest at build time, refreshed by `opencode-dev update`. The platform
-# binary arrives as an optional dependency of the same package.
+# the newest release of one major line at build time, refreshed by
+# `opencode-dev update`. The line is the one the launcher's OpenCode settings
+# were read on; npm reads the bare major as a version range. Another release:
+# OPENCODE_DEV_OPENCODE_VERSION=<x.y.z> opencode-dev update (or `latest`). The
+# platform binary arrives as an optional dependency of the same package.
 #
 # npm runs package lifecycle scripts, and the proxy container starts from this
 # same image. So the install runs as the unprivileged dev account, into
@@ -161,7 +164,7 @@ FROM base AS opencode
 RUN install -d -o dev -g dev /opt/opencode /opt/opencode-seed
 ENV PATH="${PATH}:/opt/opencode/node_modules/.bin"
 USER dev
-ARG OPENCODE_VERSION=latest
+ARG OPENCODE_VERSION=1
 ARG OPENCODE_CACHE_BUST=0
 RUN set -eux; \
     echo "opencode cache-bust: ${OPENCODE_CACHE_BUST}"; \

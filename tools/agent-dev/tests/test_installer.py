@@ -3,6 +3,7 @@
 
 import os
 import pathlib
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -37,14 +38,14 @@ class InstallerTests(unittest.TestCase):
         self.home = pathlib.Path(tmp.name).resolve()
         self.bin = self.home / "bin"
 
-    def run_installer(self, *args: str):
+    def run_installer(self, *args: str, installer: pathlib.Path = INSTALLER):
         env = {
             "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
             "HOME": str(self.home),
             "BIN": str(self.bin),
         }
         return subprocess.run(
-            [str(INSTALLER), *args],
+            [str(installer), *args],
             env=env,
             capture_output=True,
             text=True,
@@ -54,6 +55,16 @@ class InstallerTests(unittest.TestCase):
 
     def data(self, command: str) -> pathlib.Path:
         return self.home / ".config" / command
+
+    def checkout(self) -> pathlib.Path:
+        """Copy the shipped files to a checkout that holds no bytecode yet."""
+        checkout = self.home / "checkout"
+        shutil.copytree(
+            TOOLS_DIR,
+            checkout,
+            ignore=shutil.ignore_patterns("__pycache__", ".*_cache", "tests"),
+        )
+        return checkout
 
 
 class Apply(InstallerTests):
@@ -131,13 +142,20 @@ class Check(InstallerTests):
         self.assertNotIn("missing", out)
 
     def test_check_changes_nothing_and_reports_a_retired_file(self):
+        # An installed policy makes check run the checkout's policy reader.
+        checkout = self.checkout()
         self.data("claude-dev").mkdir(parents=True)
         stale = self.data("claude-dev") / "claude_dev_config.py"
         stale.write_text("old")
-        out = self.run_installer("claude", "check").stdout
-        self.assertIn("retired (removed on apply)", out)
-        self.assertTrue(stale.exists())
-        self.assertFalse(self.bin.exists())
+        shutil.copy(TOOLS_DIR / "claude-dev.toml", self.data("claude-dev"))
+        before = sorted(self.home.rglob("*"))
+        result = self.run_installer(
+            "claude", "check", installer=checkout / "install.sh"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("retired (removed on apply)", result.stdout)
+        self.assertNotIn("REFUSED", result.stdout)
+        self.assertEqual(sorted(self.home.rglob("*")), before)
 
     def test_a_policy_this_version_refuses_is_reported_before_apply(self):
         self.run_installer("claude", "apply")

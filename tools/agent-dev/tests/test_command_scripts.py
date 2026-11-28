@@ -2,14 +2,28 @@
 """Tests for the command scripts: where one may run from, which engine it runs, and its help."""
 
 import os
+import pathlib
 import shutil
+import subprocess
 import unittest
 
-from tests.support import COMMANDS, TOOLS_DIR, CommandFixture
+from tests.support import COMMANDS, LAUNCH_TIMEOUT_S, TOOLS_DIR, CommandFixture
 
 FAKE_ENGINE_MARK = "FAKE-ENGINE-RAN"
 FAKE_ENGINE = f"#!/usr/bin/env bash\necho {FAKE_ENGINE_MARK}\n"
 POISONED_MODULE = "raise SystemExit('the installed module ran')\n"
+PLANTED_MODULE = "agent_dev_config.py"
+# Run by the host's own python3, whose cache tag names the slot it reads. The
+# header carries the source's mtime and size, so the cache reads as current.
+PLANT_BYTECODE = """
+import importlib.util, importlib._bootstrap_external as external, os, pathlib, sys
+source, marker = sys.argv[1:]
+code = compile(f"import pathlib; pathlib.Path({marker!r}).write_text('ran')", source, "exec")
+stat = os.stat(source)
+slot = pathlib.Path(importlib.util.cache_from_source(source))
+slot.parent.mkdir(exist_ok=True)
+slot.write_bytes(external._code_to_timestamp_pyc(code, int(stat.st_mtime), stat.st_size))
+"""
 
 
 class InProjectCopy(CommandFixture):
@@ -96,6 +110,39 @@ class SymlinkedCommand(CommandFixture):
         self.assertIn("opencode-dev [options]", result.stdout)
 
 
+class Bytecode(CommandFixture):
+    """A checkout's modules run from source: bytecode beside them is neither read nor written."""
+
+    def plant(self, checkout: pathlib.Path, marker: pathlib.Path) -> None:
+        """Compile a marker-writing module into the cache slot of an untouched source file."""
+        subprocess.run(
+            [
+                "python3",
+                "-c",
+                PLANT_BYTECODE,
+                str(checkout / PLANTED_MODULE),
+                str(marker),
+            ],
+            check=True,
+            text=True,
+            timeout=LAUNCH_TIMEOUT_S,
+        )
+
+    def test_bytecode_planted_beside_a_module_is_never_run(self):
+        checkout = self.checkout()
+        marker = self.tmp / "planted-bytecode-ran"
+        self.plant(checkout, marker)
+        self.run_script(checkout / "claude-dev", "access")
+        self.assertFalse(marker.exists())
+
+    def test_a_run_from_a_checkout_writes_no_bytecode_into_it(self):
+        checkout = self.checkout()
+        before = sorted(checkout.rglob("*"))
+        result = self.run_script(checkout / "claude-dev", "access")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(sorted(checkout.rglob("*")), before)
+
+
 class EngineChoice(CommandFixture):
     def fake_engine(self, command: str) -> None:
         engine = self.data[command] / "agent-dev"
@@ -119,6 +166,19 @@ class EngineChoice(CommandFixture):
                 (self.data[command] / "agent_dev.py").write_text(POISONED_MODULE)
                 result = self.access(command)
                 self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_a_file_named_like_the_engine_beside_an_installed_command_is_not_run(self):
+        # Only a checkout carries the engine's module beside the engine; another
+        # program of that name on the same PATH directory is not the engine.
+        for command in COMMANDS:
+            with self.subTest(command=command):
+                installed = self.install(command)
+                stray = self.bin / "agent-dev"
+                stray.write_text(FAKE_ENGINE)
+                stray.chmod(0o755)
+                result = self.run_script(installed, "access")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertNotIn(FAKE_ENGINE_MARK, result.stdout)
 
     def test_an_installed_command_runs_the_engine_in_its_data_dir(self):
         for command in COMMANDS:

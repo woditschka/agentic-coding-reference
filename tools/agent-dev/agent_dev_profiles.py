@@ -183,6 +183,11 @@ def claude_session_settings(config: Config, *, open_weight: bool) -> str:
 OPENCODE_PROVIDER = "openrouter"
 OPENCODE_MODEL_PREFIX = "anthropic/"
 OPENCODE_INFERENCE_PATH = rf"^/v1/chat/completions{PLAIN_QUERY}$"
+# The opencode-ai major line every OpenCode fact in this module was read on:
+# the settings variable, the seeded plugin, the state directories and the
+# proxy variables. npm reads a bare major as a range and installs its newest
+# release, so a build follows the line and never crosses to the next major.
+OPENCODE_MAJOR = "1"
 # The provider's apiKey under --ow: a placeholder the peer ignores.
 OPENCODE_PLACEHOLDER_KEY = "opencode-dev"
 # Runs inside the session before opencode starts. The image carries the plugin
@@ -395,7 +400,7 @@ OPENCODE = Profile(
     build_arg="OPENCODE_VERSION",
     cache_bust_arg="OPENCODE_CACHE_BUST",
     version_env="OPENCODE_DEV_OPENCODE_VERSION",
-    default_version="latest",
+    default_version=OPENCODE_MAJOR,
     roots=(
         # OpenCode loads plugins, agents, commands and MCP servers from its
         # config directory and runs provider SDKs from its cache. Those roots
@@ -439,7 +444,15 @@ OPENCODE = Profile(
             share_ro=("CLAUDE.md", "skills"),
         ),
     ),
-    protected=(".config/opencode", ".local/share/opencode", ".claude"),
+    # The host's opencode runs provider packages from its cache and keeps
+    # state beside its data, so all four of its directories are fenced.
+    protected=(
+        ".config/opencode",
+        ".local/share/opencode",
+        ".local/state/opencode",
+        ".cache/opencode",
+        ".claude",
+    ),
     replica="",
     replica_scrubber="",
     credential_env="",

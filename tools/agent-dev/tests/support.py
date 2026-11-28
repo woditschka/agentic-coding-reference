@@ -9,6 +9,8 @@ import unittest
 
 from agent_dev_profiles import PROFILES
 
+from tests.test_launcher import engine_stub, ps_stub, write_executable
+
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent.parent
 LAUNCH_TIMEOUT_S = 60
 COMMANDS = tuple(profile.command for profile in PROFILES.values())
@@ -97,3 +99,46 @@ class CommandFixture(unittest.TestCase):
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(self.data[command]), str(target))
             self.data[command] = target
+
+    def checkout(self) -> pathlib.Path:
+        """Lay out a source checkout outside the project: every command beside the engine."""
+        checkout = self.tmp / "checkout"
+        checkout.mkdir()
+        names = [*ENGINE_FILES, "install.sh"]
+        for command in COMMANDS:
+            names += [command, f"{command}.toml"]
+        for name in names:
+            shutil.copy(TOOLS_DIR / name, checkout / name)
+        return checkout
+
+
+class StubLaunchCase(CommandFixture):
+    """A launch driven to the session exec against a stub engine that records every call."""
+
+    def setUp(self):
+        super().setUp()
+        self.stubs = self.tmp / "stubs"
+        self.stubs.mkdir()
+        self.log = self.tmp / "docker.log"
+        write_executable(self.stubs / "ps", ps_stub())
+        write_executable(self.stubs / "docker", engine_stub())
+
+    def launch(self, command: str, *flags: str, script: pathlib.Path | None = None):
+        """Run one launch and return its result with the engine calls it made."""
+        env = self.env(
+            PATH=f"{self.stubs}:{os.environ.get('PATH', '/usr/bin:/bin')}",
+            DOCKER_LOG=str(self.log),
+        )
+        self.log.unlink(missing_ok=True)
+        result = subprocess.run(
+            [str(script or TOOLS_DIR / command), *flags],
+            cwd=str(self.project),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=LAUNCH_TIMEOUT_S,
+            check=False,
+            stdin=subprocess.DEVNULL,
+        )
+        calls = self.log.read_text().splitlines() if self.log.exists() else []
+        return result, calls

@@ -6,6 +6,7 @@ import json
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -22,6 +23,12 @@ LIVE_PID = 4242
 DEAD_PID = 99999
 LIVE_CONTAINER = "claude-dev-live"
 STALE_CONTAINER = "claude-dev-stale"
+GIT_CONFIG_NAMES = ("config", "ignore", "attributes")
+GIT_CREDENTIAL_STORE = "credentials"
+SOME_HOST_CONTENT = "the operator's own"
+# Every python file a --ow launch of Claude Code runs on the host.
+HOST_HELPERS = ("agent_dev.py", "claude_dev_scrub.py", "open_weight_preflight.py")
+NEUTRAL_DIRECTORY = "/"
 IMAGE_LABEL = "label=claude-dev.image"
 LAUNCHER_LABEL = "label=claude-dev.launcher"
 
@@ -176,6 +183,19 @@ class MountFence(unittest.TestCase):
         self.assertEqual((outside / project_key).read_text(), "a host file")
         self.assertFalse((shadow / "projects").is_symlink())
 
+    def test_a_regular_file_planted_as_a_shadow_parent_is_replaced_by_a_directory(
+        self,
+    ):
+        # Left in place, the file would stop every later launch of the project.
+        shadow = (
+            self.data / "state" / "claude-state" / project_shadow_key(str(self.project))
+        )
+        shadow.mkdir(parents=True)
+        (shadow / "projects").write_text("not a directory")
+        result = self.access()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((shadow / "projects").is_dir())
+
     def test_the_filesystem_root_is_refused_as_a_rw_source(self):
         self.assert_refused(self.access("--rw", "/"), "filesystem root")
 
@@ -203,13 +223,12 @@ class MountFence(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("plugins/data", result.stdout)
 
-    def test_a_missing_host_plugins_data_dir_is_created(self):
-        # The overlay's mountpoint lives beneath the read-only plugins share,
-        # where the engine cannot create it; an absent dir would abort the launch.
+    def test_a_missing_host_plugins_data_dir_is_planned_and_not_created(self):
         (self.home / ".claude" / "plugins").mkdir(parents=True)
         result = self.access()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue((self.home / ".claude" / "plugins" / "data").is_dir())
+        self.assertIn("plugins/data", result.stdout)
+        self.assertFalse((self.home / ".claude" / "plugins" / "data").exists())
 
 
 class OwFlag(unittest.TestCase):
@@ -535,6 +554,154 @@ class Replica(OwLaunch):
         replica = self.replica()
         self.assertEqual(replica["primaryApiKey"], "a-stored-key")
         self.assertIn("mcpServers", replica["projects"][str(self.project)])
+
+
+class GitConfiguration(OwLaunch):
+    """Git's own configuration crosses read-only; a credential store beside it never does."""
+
+    def test_the_three_named_files_cross_and_a_credential_store_stays_on_the_host(
+        self,
+    ):
+        git_dir = self.home / ".config" / "git"
+        git_dir.mkdir(parents=True)
+        for name in (*GIT_CONFIG_NAMES, GIT_CREDENTIAL_STORE):
+            (git_dir / name).write_text("")
+        result, calls = self.launch()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        run = next(c for c in calls if c.startswith("run --rm"))
+        for name in GIT_CONFIG_NAMES:
+            with self.subTest(name=name):
+                self.assertIn(f"-v {git_dir / name}:{git_dir / name}:ro ", run)
+        self.assertNotIn(str(git_dir / GIT_CREDENTIAL_STORE), run)
+        self.assertNotIn(f"-v {git_dir}:", run)
+
+    def test_a_host_without_the_directory_gets_no_such_mount(self):
+        result, calls = self.launch()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        run = next(c for c in calls if c.startswith("run --rm"))
+        self.assertNotIn(".config/git", run)
+
+
+class OperatorHome(OwLaunch):
+    """The host home is the operator's: a shared path is created when absent and never replaced."""
+
+    def setUp(self):
+        super().setUp()
+        self.claude = self.home / ".claude"
+        self.claude.mkdir()
+        self.elsewhere = self.tmp / "dotfiles"
+        self.elsewhere.mkdir()
+
+    def access(self):
+        env = {
+            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+            "HOME": str(self.home),
+            "CLAUDE_DEV_HOME": str(self.data),
+        }
+        return subprocess.run(
+            [str(LAUNCHER), "access"],
+            cwd=str(self.project),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=LAUNCH_TIMEOUT_S,
+            check=False,
+        )
+
+    def test_a_linked_shared_file_stays_a_link_to_its_content(self):
+        target = self.elsewhere / "history.jsonl"
+        target.write_text(SOME_HOST_CONTENT)
+        link = self.claude / "history.jsonl"
+        link.symlink_to(target)
+        for result in (self.access(), self.launch()[0]):
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(link.is_symlink())
+            self.assertEqual(target.read_text(), SOME_HOST_CONTENT)
+
+    def test_a_linked_shared_directory_stays_a_link_to_its_content(self):
+        target = self.elsewhere / "todos"
+        target.mkdir()
+        (target / "kept").write_text(SOME_HOST_CONTENT)
+        link = self.claude / "todos"
+        link.symlink_to(target)
+        for result in (self.access(), self.launch()[0]):
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(link.is_symlink())
+            self.assertEqual((target / "kept").read_text(), SOME_HOST_CONTENT)
+
+    def test_a_link_that_leads_nowhere_is_kept_and_named(self):
+        link = self.claude / "todos"
+        link.symlink_to(self.elsewhere / "absent")
+        for result in (self.access(), self.launch()[0]):
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(str(link), result.stderr)
+            self.assertTrue(link.is_symlink())
+            self.assertFalse((self.elsewhere / "absent").exists())
+
+    def test_a_file_where_a_directory_is_shared_is_kept_and_named(self):
+        plans = self.claude / "plans"
+        plans.write_text(SOME_HOST_CONTENT)
+        for result in (self.access(), self.launch()[0]):
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(str(plans), result.stderr)
+            self.assertEqual(plans.read_text(), SOME_HOST_CONTENT)
+
+    def test_a_directory_where_a_file_is_shared_is_kept_and_named(self):
+        history = self.claude / "history.jsonl"
+        history.mkdir()
+        (history / "kept").write_text(SOME_HOST_CONTENT)
+        for result in (self.access(), self.launch()[0]):
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(str(history), result.stderr)
+            self.assertEqual((history / "kept").read_text(), SOME_HOST_CONTENT)
+
+    def test_a_refused_launch_starts_no_container(self):
+        (self.claude / "plans").write_text(SOME_HOST_CONTENT)
+        _, calls = self.launch()
+        self.assertEqual([c for c in calls if c.startswith("run ")], [])
+
+    def test_access_creates_nothing_in_the_home_directory(self):
+        self.claude.rmdir()
+        result = self.access()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(list(self.home.iterdir()), [])
+
+    def test_a_launch_creates_the_shared_paths_the_host_lacks(self):
+        (self.claude / "plugins").mkdir()
+        result, _ = self.launch()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.claude / "todos").is_dir())
+        self.assertTrue((self.claude / "history.jsonl").is_file())
+        # The overlay's mountpoint lives beneath the read-only plugins share,
+        # where the engine cannot create it.
+        self.assertTrue((self.claude / "plugins" / "data").is_dir())
+
+
+def python_recorder(real_python: str) -> str:
+    """Record the working directory of every host helper, then run it."""
+    return (
+        "#!/usr/bin/env bash\n"
+        'printf \'%s\\t%s\\n\' "$(/bin/pwd -P)" "$*" >> "$PYTHON_LOG"\n'
+        f'exec "{real_python}" "$@"\n'
+    )
+
+
+class HostHelpers(OwLaunch):
+    """The host-side helpers run with the hostile project out of reach."""
+
+    def test_every_helper_runs_from_the_filesystem_root(self):
+        python_log = self.tmp / "python.log"
+        write_executable(
+            self.bin_dir / "python3", python_recorder(shutil.which("python3"))
+        )
+        (self.home / ".claude.json").write_text("{}")
+        result, _ = self.launch("--ow", PYTHON_LOG=str(python_log))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        runs = [line.split("\t", 1) for line in python_log.read_text().splitlines()]
+        for helper in HOST_HELPERS:
+            with self.subTest(helper=helper):
+                self.assertTrue(any(f"/{helper} " in argv for _, argv in runs), runs)
+        self.assertEqual({cwd for cwd, _ in runs}, {NEUTRAL_DIRECTORY})
 
 
 class LinkedPaths(OwLaunch):

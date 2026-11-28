@@ -129,7 +129,9 @@ case "$MODE" in
     # An installed config apply would KEEP but the launcher refuses (an unknown
     # table, a typo) ends every launch, and apply's smoke test cannot see it:
     # `help` answers before the policy is read. Say so here.
-    if [ -f "$DATA/$POLICY" ] && ! err="$(python3 "$SRC/agent_dev.py" --tool "$TOOL" settings "$DATA/$POLICY" 2>&1 >/dev/null)"; then
+    # Check changes nothing: the reader runs from the filesystem root, writes
+    # no bytecode, and reads none from beside the checkout's modules.
+    if [ -f "$DATA/$POLICY" ] && ! err="$(cd / && python3 -E -s -B -X pycache_prefix="$DATA/pycache" "$SRC/agent_dev.py" --tool "$TOOL" settings "$DATA/$POLICY" 2>&1 >/dev/null)"; then
       printf '%-46s %s\n' "$DATA/$POLICY" "REFUSED by this version — fix it before apply, or reset-config"
       printf '%-46s %s\n' "" "${err#"$CMD": }"
     fi

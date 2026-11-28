@@ -61,7 +61,9 @@
 #   ~/.config/opencode-dev/last-egress.log   the proxy's access log, saved on exit
 #
 # Env: OPENCODE_DEV_HOME             data dir (default ~/.config/opencode-dev)
-#      OPENCODE_DEV_OPENCODE_VERSION opencode version to build/update (default latest)
+#      OPENCODE_DEV_OPENCODE_VERSION opencode version to build/update: a release,
+#                                    a major line or `latest` (default 1, the
+#                                    newest 1.x release)
 # The engine also reads the data-dir variable of every other agent-dev tool,
 # only to keep that directory out of this session. OPENCODE_DEV_HOME relocates
 # the config, the Dockerfile and the engine and python modules this script runs
@@ -73,11 +75,12 @@ set -euo pipefail
 # This file is the opencode-dev command: it names the tool and hands everything
 # else to the shared agent-dev engine. The engine holds the confinement, prints
 # this header as the help text, and decides where this file may run from. The
-# engine beside this file runs when there is one (a source checkout), the
-# installed one otherwise.
+# engine beside this file runs when its module sits there too (a source
+# checkout), the installed one otherwise: a file that only shares the engine's
+# name is some other program.
 AGENT_DEV_HOME="${OPENCODE_DEV_HOME:-$HOME/.config/opencode-dev}"
 ENGINE="$(dirname "$0")/agent-dev"
-[ -f "$ENGINE" ] || ENGINE="$AGENT_DEV_HOME/agent-dev"
+{ [ -f "$ENGINE" ] && [ -f "$(dirname "$0")/agent_dev.py" ]; } || ENGINE="$AGENT_DEV_HOME/agent-dev"
 [ -f "$ENGINE" ] || { printf 'opencode-dev: missing agent-dev (looked beside %s and in %s) — run install.sh\n' "$0" "$AGENT_DEV_HOME" >&2; exit 1; }
 export AGENT_DEV_TOOL=opencode AGENT_DEV_CMD=opencode-dev AGENT_DEV_HOME AGENT_DEV_SHIM="$0"
 exec "$ENGINE" "$@"

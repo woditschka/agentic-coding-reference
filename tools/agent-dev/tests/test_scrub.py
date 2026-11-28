@@ -19,6 +19,8 @@ SOME_PROJECT_STATE = {"trust": True}
 SOME_IDE_ENDPOINT = {"type": "sse", "url": "http://127.0.0.1:64342/sse"}
 # Written without whitespace: the replica of a projects-free file is its bytes.
 SOME_COMPACT_JSON = '{"a":1,"b":[1,2]}'
+# Deeper than any interpreter's recursion limit lets the decoder descend.
+NESTING_DEPTH = 200_000
 
 
 class Overlaps(unittest.TestCase):
@@ -73,6 +75,29 @@ class ScrubReplica(unittest.TestCase):
             {"mcpServers": {"ide": SOME_IDE_ENDPOINT}},
         )
 
+    def test_a_session_on_a_peer_loses_the_cached_key_approvals_and_the_account(self):
+        data = {
+            **SOME_SETTINGS,
+            "customApiKeyResponses": {"approved": ["a-key-suffix"]},
+            "oauthAccount": {"emailAddress": "someone@example.com"},
+        }
+        self.assertEqual(
+            s.scrub_replica(data, SOME_CWD, open_weight=True), SOME_SETTINGS
+        )
+
+    def test_a_loopback_endpoint_on_any_other_path_is_not_bare(self):
+        for path in ("/a-token/sse", "/sse/a-token", "/mcp", "/sse/"):
+            with self.subTest(path=path):
+                server = {"type": "sse", "url": f"http://127.0.0.1:64342{path}"}
+                self.assertFalse(s.is_bare_loopback_endpoint(server))
+
+    def test_a_loopback_endpoint_without_a_path_is_bare(self):
+        for url in ("http://127.0.0.1:64342", "http://localhost:64342/"):
+            with self.subTest(url=url):
+                self.assertTrue(
+                    s.is_bare_loopback_endpoint({"type": "http", "url": url})
+                )
+
     def test_only_a_type_and_a_plain_loopback_url_count_as_bare(self):
         for server in (
             {"type": "sse", "url": "http://example.com:64342/sse"},
@@ -89,7 +114,12 @@ class ScrubReplica(unittest.TestCase):
                 self.assertFalse(s.is_bare_loopback_endpoint(server))
 
     def test_a_credentialed_session_keeps_them(self):
-        data = {"primaryApiKey": "a-stored-key", "mcpServers": {"x": {}}}
+        data = {
+            "primaryApiKey": "a-stored-key",
+            "mcpServers": {"x": {}},
+            "customApiKeyResponses": {"approved": ["a-key-suffix"]},
+            "oauthAccount": {"emailAddress": "someone@example.com"},
+        }
         self.assertEqual(s.scrub_replica(data, SOME_CWD), data)
 
     def test_a_project_entry_that_is_no_table_survives_the_peer_scrub(self):
@@ -128,6 +158,15 @@ class ReplicaText(unittest.TestCase):
         missing = self.dir / "absent.json"
         for src in (missing, self._write("not json"), self._write("[1,2]")):
             self.assertEqual(s.replica_text(src, SOME_CWD), "{}")
+
+    def test_deeply_nested_json_degrades_to_empty(self):
+        nested = "[" * NESTING_DEPTH + "]" * NESTING_DEPTH
+        src = self._write(f'{{"theme":{nested}}}')
+        for open_weight in (False, True):
+            with self.subTest(open_weight=open_weight):
+                self.assertEqual(
+                    s.replica_text(src, SOME_CWD, open_weight=open_weight), "{}"
+                )
 
 
 if __name__ == "__main__":

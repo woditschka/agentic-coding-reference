@@ -545,6 +545,20 @@ class OpenCodeImageStage(unittest.TestCase):
         paths = [line for line in self.instructions() if line.startswith("ENV PATH=")]
         self.assertEqual(paths, ['ENV PATH="${PATH}:/opt/opencode/node_modules/.bin"'])
 
+    def test_the_shipped_default_is_the_major_line_the_profile_was_read_on(self):
+        # A new major could drop the settings variable, the seed or the state
+        # directories unnoticed, so a build never floats across one.
+        self.assertEqual(p.OPENCODE.default_version, p.OPENCODE_MAJOR)
+        self.assertRegex(p.OPENCODE_MAJOR, r"^[0-9]+$")
+
+    def test_the_stage_hands_the_version_to_npm_as_a_range_and_seeds_the_resolved_release(
+        self,
+    ):
+        # npm reads a bare major as a range and installs its newest release;
+        # the seed then takes the exact version that was installed.
+        self.assertIn('"opencode-ai@${OPENCODE_VERSION}"', self.stage())
+        self.assertIn('"@opencode-ai/plugin@${v}"', self.stage())
+
     def test_the_seed_the_prepare_step_copies_is_the_one_the_stage_builds(self):
         self.assertIn("cp -R /opt/opencode-seed/.", p.OPENCODE.prepare)
         self.assertIn("npm install --prefix /opt/opencode-seed", self.stage())
@@ -828,6 +842,20 @@ class ProfileShape(unittest.TestCase):
                         or any(
                             protected == r or protected.startswith(r + "/")
                             for r in roots
+                        )
+                    )
+
+    def test_every_root_is_a_protected_path_or_inside_one(self):
+        # The host's tool loads code or state from each of its roots, so a
+        # root no fence names could be mounted writable by another session.
+        for name, profile in p.PROFILES.items():
+            for root in profile.roots:
+                with self.subTest(profile=name, root=root.path):
+                    self.assertTrue(
+                        any(
+                            root.path == protected
+                            or root.path.startswith(protected + "/")
+                            for protected in profile.protected
                         )
                     )
 

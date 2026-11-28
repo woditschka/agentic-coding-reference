@@ -13,16 +13,18 @@ def overlaps(a: str, b: str) -> bool:
 
 
 # What a session on an open-weight peer must not receive from ~/.claude.json:
-# the stored API key, and every MCP server entry that can hold a token in its
-# headers, env, arguments or URL. A bare loopback endpoint holds none, and it
-# is the entry an IDE writes for its own MCP server, so it stays.
-STORED_KEY = "primaryApiKey"
+# the stored API key, the record of approved keys, the signed-in account, and
+# every MCP server entry that can hold a token in its headers, env, arguments
+# or URL. A bare loopback endpoint holds none, and it is the entry an IDE
+# writes for its own MCP server, so it stays.
+CREDENTIAL_KEYS = frozenset({"primaryApiKey", "customApiKeyResponses", "oauthAccount"})
 MCP_SERVERS = "mcpServers"
 BARE_ENDPOINT_KEYS = frozenset({"type", "url"})
-# Plain http to a loopback host, an optional port and a path: no user, no
-# query string and no fragment, since each of those can carry a token.
+# Plain http to a loopback host and an optional port, with no path or the one
+# path an IDE publishes its server on. A user, a query string, a fragment and
+# any other path can each carry a token.
 BARE_LOOPBACK_URL = re.compile(
-    r"http://(127\.0\.0\.1|localhost)(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?"
+    r"http://(127\.0\.0\.1|localhost)(:[0-9]{1,5})?(/|/sse)?"
 )
 
 
@@ -35,8 +37,8 @@ def is_bare_loopback_endpoint(server: object) -> bool:
 
 
 def without_credentials(table: dict[str, object]) -> dict[str, object]:
-    """Drop the stored key and every credential-capable MCP entry of one table."""
-    kept = {key: value for key, value in table.items() if key != STORED_KEY}
+    """Drop the credential keys and every credential-capable MCP entry of one table."""
+    kept = {key: value for key, value in table.items() if key not in CREDENTIAL_KEYS}
     servers = kept.pop(MCP_SERVERS, None)
     if isinstance(servers, dict):
         bare = {
@@ -75,15 +77,16 @@ def replica_text(source: Path, cwd: str, *, open_weight: bool = False) -> str:
     # The failure direction is state loss, never exposure: a host file Claude
     # Code could not have read replicates as empty. Compact separators keep
     # a projects-free file byte-identical to the host copy.
+    # Deeply nested JSON exhausts the decoder's recursion; it is a defect too.
     try:
         data = json.loads(source.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        if not isinstance(data, dict):
+            return "{}"
+        return json.dumps(
+            scrub_replica(data, cwd, open_weight=open_weight), separators=(",", ":")
+        )
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, RecursionError):
         return "{}"
-    if not isinstance(data, dict):
-        return "{}"
-    return json.dumps(
-        scrub_replica(data, cwd, open_weight=open_weight), separators=(",", ":")
-    )
 
 
 def main(argv: list[str] | None = None) -> int:

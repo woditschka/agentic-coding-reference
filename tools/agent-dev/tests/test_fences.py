@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests for the host fences: what a project or a mount may be, read through links and `..`."""
 
+import os
 import pathlib
 import subprocess
 import unittest
@@ -8,6 +9,8 @@ import unittest
 from tests.support import COMMANDS, TOOLS_DIR, CommandFixture
 
 HOLDS_COMMANDS = "holds the commands that run on the host"
+# ".claude.json" with a long s (U+017F), which some filesystems open as "s".
+FOLDED_CONFIG_NAME = ".claude.j\u017fon"
 
 
 class ProjectFences(CommandFixture):
@@ -287,6 +290,40 @@ class ConfigFile(CommandFixture):
                 self.assert_refused(result, "may not mount", "~/.claude.json")
 
 
+class SameFile(CommandFixture):
+    """A fence compares the file itself, since a spelling is not the only name a file has."""
+
+    def setUp(self):
+        super().setUp()
+        self.config_file = self.home / ".claude.json"
+        self.config_file.write_text("{}")
+
+    def test_a_hard_link_to_the_protected_file_is_refused_writable(self):
+        alias = self.tmp / "alias.json"
+        os.link(self.config_file, alias)
+        for command in COMMANDS:
+            with self.subTest(command=command):
+                result = self.access(command, "--rw", str(alias))
+                self.assert_refused(result, "may not mount", "~/.claude.json")
+
+    def test_a_hard_link_to_the_protected_file_is_shareable_read_only(self):
+        alias = self.tmp / "alias.json"
+        os.link(self.config_file, alias)
+        result = self.access("claude-dev", "--ro", str(alias))
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_a_spelling_the_filesystem_folds_beyond_letter_case_is_refused_writable(
+        self,
+    ):
+        folded = self.home / FOLDED_CONFIG_NAME
+        if not folded.exists():
+            self.skipTest("this filesystem does not fold the long s onto s")
+        for command in COMMANDS:
+            with self.subTest(command=command):
+                result = self.access(command, "--rw", str(folded))
+                self.assert_refused(result, "may not mount", "~/.claude.json")
+
+
 class StateRootParents(CommandFixture):
     """A state root's parent directory is the session's own tmpfs; no mount lands on it."""
 
@@ -354,6 +391,8 @@ class ProtectedPaths(CommandFixture):
             self.claude,
             self.opencode_config,
             self.home / ".local" / "share" / "opencode",
+            self.home / ".local" / "state" / "opencode",
+            self.home / ".cache" / "opencode",
             self.vibe,
             self.agents,
         ]
