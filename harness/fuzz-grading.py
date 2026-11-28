@@ -33,7 +33,25 @@ ROOT = HERE.parent
 Raw = dict[str, Any]
 Option = TypeVar("Option")
 DEFAULT_COUNT = 25
+# The share of ledgers whose slice recorded the commits it started from; the
+# rest take the engine's fallback baseline and its full roster.
+RECORDED_START = 0.8
+BASE_COMMIT = "BASE_COMMIT"
+MEMBER_COMMITS = "MEMBER_COMMITS"
 REQ_ID = "REQ-A-001"
+# The slice's first routing decision as the engine records it, its commits
+# filled in once the fixture repositories exist.
+SLICE_START_DECISION: Raw = {
+    "type": "route-decision",
+    "req_id": REQ_ID,
+    "ts": "2026-07-06T10:00:00Z",
+    "author": "route-engine",
+    "decision": "dispatch",
+    "rule": "intake-ready",
+    "next": ["product-requirements-expert"],
+    "basis": 0,
+    "start": {"commit": BASE_COMMIT, "members": MEMBER_COMMITS},
+}
 OTHER_REQ_ID = "REQ-B-002"
 SOME_AUTHOR = ("t", "t@example.com")
 STACKS = ("java-spring-boot", "go", "generic")
@@ -383,6 +401,10 @@ class Generator:
         ]
         if self.rng.random() < GARBAGE_LINE:
             lines.append("not json")
+        if self.rng.random() < RECORDED_START:
+            # Last, so no generated line pointer moves: the engine reads the
+            # slice's first routing decision wherever it sits.
+            lines.append(json.dumps(SLICE_START_DECISION))
         return "".join(line + "\n" for line in lines)
 
     def record(self, line_no: int) -> Raw:
@@ -527,20 +549,26 @@ def build_repository(project: Project, repo: Path) -> Fixture:
         project.changed_files,
         committed=project.committed,
     )
-    (repo / ".scratch").mkdir()
-    ledger = project.ledger.replace("BASE_TREE", base_tree)
-    (repo / ".scratch" / "handoff.jsonl").write_text(ledger, encoding="utf-8")
     member_trees = {}
+    member_bases = {}
     for member in project.members:
         if not member.present:
             continue
-        _base, tree = _build_change(
+        member_base, tree = _build_change(
             member_directory(repo, member),
             member.base_files,
             member.changed_files,
             committed=project.committed,
         )
         member_trees[member.name] = tree
+        member_bases[member.name] = member_base
+    (repo / ".scratch").mkdir()
+    ledger = (
+        project.ledger.replace("BASE_TREE", base_tree)
+        .replace(f'"{MEMBER_COMMITS}"', json.dumps(member_bases))
+        .replace(BASE_COMMIT, base)
+    )
+    (repo / ".scratch" / "handoff.jsonl").write_text(ledger, encoding="utf-8")
     return Fixture(repo, base, base_tree, member_trees)
 
 

@@ -43,6 +43,25 @@ SURFACE_REVIEWERS: Mapping[str, tuple[str, ...]] = {
     "config": ("code-quality-reviewer", "security-reviewer"),
 }
 
+# The file types a docs glob may classify as documentation: prose formats and
+# the figure formats docs embed. Any other file under a docs glob is code or
+# data wherever it sits, and takes its other classification.
+DOC_SUFFIXES = frozenset(
+    {
+        ".md",
+        ".markdown",
+        ".txt",
+        ".adoc",
+        ".rst",
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".gif",
+        ".svg",
+        ".drawio",
+    }
+)
+
 # fnmatch's `*` crosses `/`, so the bare `*.md` variant already matches any
 # depth; the `**/` variants document intent. Config is data-file extensions
 # only, never a `config/**` directory that would misclassify code under it.

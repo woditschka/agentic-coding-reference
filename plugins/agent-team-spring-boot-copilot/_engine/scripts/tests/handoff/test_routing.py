@@ -3890,22 +3890,22 @@ class SliceContinuation(unittest.TestCase):
         self.assertEqual(decision.rule, "next-slice")
         self.assertEqual(decision.context["slice_index"], 1)
 
-    def test_a_widened_count_is_not_accepted_and_the_feature_closes(self):
+    def test_a_widened_count_bounces_at_its_gate_even_behind_a_graded_build(self):
         decision = self.graded(a_planned_entry(1, 2), a_planned_entry(2, 9))
 
-        self.assertEqual(decision.rule, "feature-complete")
+        self.assertEqual(decision.rule, "prd-gate-failed")
 
-    def test_a_plan_not_starting_at_one_is_not_accepted(self):
+    def test_a_plan_not_starting_at_one_bounces_at_its_gate(self):
         decision = self.graded(a_planned_entry(2, 3))
 
-        self.assertEqual(decision.rule, "feature-complete")
+        self.assertEqual(decision.rule, "prd-gate-failed")
 
     def test_a_plan_from_another_author_is_not_accepted(self):
         decision = self.graded(a_planned_entry(1, 2, author=DESIGNER))
 
         self.assertEqual(decision.rule, "feature-complete")
 
-    def test_a_malformed_split_is_not_accepted(self):
+    def test_a_malformed_split_bounces_at_its_gate(self):
         for slice_of in (
             {"index": 0, "of": 2},
             {"index": "1", "of": 2},
@@ -3917,7 +3917,7 @@ class SliceContinuation(unittest.TestCase):
                     a_slice_record("prd-entry", author=PRODUCT, slice_of=slice_of)
                 )
 
-                self.assertEqual(decision.rule, "feature-complete")
+                self.assertEqual(decision.rule, "prd-gate-failed")
 
     def test_a_verdict_with_no_build_pass_behind_it_never_continues(self):
         # A verdict the review never earned decides nothing: the slice
@@ -4548,7 +4548,7 @@ class HumanSteers(unittest.TestCase):
                 (),
             )
             ctx = route_context(request, gate)
-            plain = dataclasses.replace(ctx, memo=Forgetful())
+            plain = dataclasses.replace(ctx, memo=Forgetful(), split_walk=None)
 
             with self.subTest(shape=shape):
                 self.assertEqual(route_slice(ctx).rule, route_slice(plain).rule)

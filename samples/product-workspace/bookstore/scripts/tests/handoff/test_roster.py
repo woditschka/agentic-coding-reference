@@ -118,6 +118,56 @@ class PassRosterFromPlan(unittest.TestCase):
             roster_after(a_plan(roster=(SECOND, FIRST))), PassRoster((FIRST, SECOND))
         )
 
+    def test_a_later_engine_plan_never_subtracts_from_an_earlier_one(self):
+        self.assertEqual(
+            roster_after(a_plan(risk="high", roster=FLOOR), a_plan(roster=(FIRST,))),
+            PassRoster(FLOOR),
+        )
+
+    def test_the_engine_plans_of_one_pass_add_up_in_roster_order(self):
+        self.assertEqual(
+            roster_after(a_plan(roster=(SECOND,)), a_plan(roster=(FIRST,))),
+            PassRoster((FIRST, SECOND)),
+        )
+
+    def test_an_engine_plan_of_an_earlier_pass_adds_nothing(self):
+        log = entries(a_plan(risk="high", roster=FLOOR), a_build_pass(), a_plan())
+
+        self.assertEqual(
+            pass_roster(log, BUILD_PASS_LINE + 1, FLOOR), PassRoster((FIRST,))
+        )
+
+    def test_a_planner_plan_keeps_what_an_engine_plan_of_the_pass_named(self):
+        roster = roster_after(
+            a_plan(roster=(SECOND,)),
+            a_gray_plan(),
+            a_planner_start(),
+            a_plan(author=PLANNER, roster=(FIRST,)),
+        )
+
+        self.assertEqual(roster, PassRoster((FIRST, SECOND)))
+
+    def test_always_full_mode_takes_the_whole_roster_whatever_the_plan_says(self):
+        always_full = {"review": {"mode": "always-full"}}
+        for plan in (a_plan(roster=(FIRST,)), a_gray_plan()):
+            with self.subTest(risk=plan["risk"]):
+                log = entries(a_build_pass(), plan)
+
+                self.assertEqual(
+                    pass_roster(log, BUILD_PASS_LINE, FLOOR, always_full),
+                    PassRoster(FLOOR),
+                )
+
+    def test_risk_mode_and_an_absent_review_table_keep_the_plan(self):
+        for layout_table in ({}, {"review": {"mode": "risk"}}, {"review": "broken"}):
+            with self.subTest(layout=layout_table):
+                log = entries(a_build_pass(), a_plan(roster=(FIRST,)))
+
+                self.assertEqual(
+                    pass_roster(log, BUILD_PASS_LINE, FLOOR, layout_table),
+                    PassRoster((FIRST,)),
+                )
+
     def test_a_plan_naming_an_outsider_fails_closed(self):
         self.assertEqual(
             roster_after(a_plan(roster=(FIRST, OUTSIDER))),

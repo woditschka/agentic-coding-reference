@@ -47,6 +47,7 @@ scripts/changeset/__init__.py
 scripts/changeset/config.py
 scripts/changeset/workspace.py
 scripts/changeset/git_facts.py
+scripts/changeset/baseline.py
 scripts/changeset/emit.py
 scripts/grading.py
 scripts/grading/__init__.py
@@ -67,6 +68,8 @@ scripts/tests/test_accounting.py
 scripts/tests/test_backlog.py
 scripts/tests/test_grading.py
 scripts/tests/test_changeset.py
+scripts/tests/test_review_baseline.py
+scripts/tests/test_append_hardening.py
 scripts/tests/changeset/__init__.py
 scripts/tests/changeset/test_config.py
 scripts/tests/changeset/test_workspace.py
@@ -86,6 +89,7 @@ scripts/tests/handoff/__init__.py
 scripts/tests/handoff/test_schema.py
 scripts/tests/handoff/test_records.py
 scripts/tests/handoff/test_ledger.py
+scripts/tests/handoff/test_routing_guarantees.py
 scripts/tests/handoff/test_text.py
 scripts/tests/handoff/test_timestamps.py
 scripts/tests/handoff/test_cost.py

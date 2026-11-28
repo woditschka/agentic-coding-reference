@@ -156,6 +156,19 @@ class ChangesPrd(unittest.TestCase):
     def test_an_anchor_into_the_prd_counts(self):
         self.assertTrue(self.changes("docs/prd.md#non-goals"))
 
+    def test_another_spelling_of_the_prd_path_counts(self):
+        for spelled in (
+            "docs//prd.md",
+            "docs/./prd.md",
+            "docs/prd.md ",
+            "Docs/PRD.md",
+            "docs/x/../prd.md",
+            "docs\\prd.md",
+            "./docs//prd.md#non-goals",
+        ):
+            with self.subTest(path=spelled):
+                self.assertTrue(self.changes(spelled))
+
     def test_a_sibling_file_does_not_count(self):
         self.assertFalse(self.changes("docs/prd.md.bak"))
 

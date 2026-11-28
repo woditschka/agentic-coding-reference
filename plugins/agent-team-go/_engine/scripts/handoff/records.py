@@ -325,6 +325,14 @@ class ReviewPlan:
 
 
 @dataclass(frozen=True, slots=True)
+class SliceStart:
+    """The commits a slice started from: the project's, and each workspace member's by key."""
+
+    commit: str | None = None
+    members: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class RouteDecision:
     """The `route-decision` record: a decision the engine printed, or an override root recorded."""
 
@@ -337,6 +345,7 @@ class RouteDecision:
     next: tuple[str, ...] = ()
     then: tuple[str, ...] = ()
     basis: int | None = None
+    start: SliceStart | None = None
     reason: str | None = None
 
 
@@ -613,7 +622,16 @@ def _route_decision(raw: dict[str, Any]) -> RouteDecision:
         next=_str_tuple(raw.get("next")),
         then=_str_tuple(raw.get("then")),
         basis=_int_or_none(raw.get("basis")),
+        start=_opt_object(raw.get("start"), _slice_start),
         reason=raw.get("reason"),
+    )
+
+
+def _slice_start(raw: dict[str, Any]) -> SliceStart:
+    members = raw.get("members")
+    return SliceStart(
+        commit=_str_or_none(raw.get("commit")),
+        members=members if isinstance(members, dict) else None,
     )
 
 

@@ -15,13 +15,15 @@ from changeset.git_facts import (
     ChangeSet,
     exclude_pathspecs,
     globs_for,
+    numstat as git_numstat,
     prefix_listing,
     prefix_numstat,
     resolve_tree,
+    run_diff,
     run_git,
 )
 
-from .config import NAMED_MODULE_LAYOUTS, Layout, Raw, ReviewConfig
+from .config import DOC_SUFFIXES, NAMED_MODULE_LAYOUTS, Layout, Raw, ReviewConfig
 from .conventions import changed_lines
 
 Kind = Literal["test", "prod", "unknown"]
@@ -93,8 +95,12 @@ def _module_by(strategy: str, path: str) -> str | None:
 
 
 def review_kind(path: str, layout: Layout, review: ReviewConfig) -> ReviewKind:
-    """Return the review surface a changed file presents; docs > test > config > prod > unknown."""
-    if _matches_any(path, review.docs):
+    """Return the review surface a changed file presents; docs > test > config > prod > unknown.
+
+    A docs glob classifies documentation file types only: a script or a
+    source file under a docs directory takes its other classification.
+    """
+    if _matches_any(path, review.docs) and _is_doc_type(path):
         return "docs"
     if _matches_any(path, layout.test_globs):
         return "test"
@@ -103,6 +109,10 @@ def review_kind(path: str, layout: Layout, review: ReviewConfig) -> ReviewKind:
     if _under_prod_root(path, layout):
         return "prod"
     return "unknown"
+
+
+def _is_doc_type(path: str) -> bool:
+    return Path(path).suffix.lower() in DOC_SUFFIXES
 
 
 def _matches_any(path: str, globs: Sequence[str]) -> bool:
@@ -150,6 +160,10 @@ def diff_features(
     numstat = "".join(_numstat_of(c) for c in changesets)
     unified = "".join(_unified_of(c) for c in changesets)
     files = sorted(_file_rows(numstat, layout), key=lambda row: row["path"])
+    if hunkless_text_paths(files, unified):
+        # The listing counts changed lines the diff does not show: what a
+        # reviewer would read is not the change, so no fact is trusted.
+        return dict(_NULL_ROW)
     counted = [
         row for row in files if row["added"] is not None and row["deleted"] is not None
     ]
@@ -177,24 +191,28 @@ def diff_features(
     }
 
 
+def hunkless_text_paths(files: Sequence[Raw], unified: str) -> list[str]:
+    """Return the text files whose listing counts changed lines while the unified diff shows none of them."""
+    shown = changed_lines(unified)
+    return [
+        row["path"]
+        for row in files
+        if (row["added"] or 0) + (row["deleted"] or 0) > 0
+        and not shown.get(row["path"])
+    ]
+
+
 def _numstat_of(changeset: ChangeSet) -> str:
     """Return one set's numstat, its paths spelled from the project."""
-    out = run_git(
-        "diff",
-        "--numstat",
-        "--find-renames",
-        str(changeset.base),
-        str(changeset.head),
-        *changeset.pathspecs,
-        root=changeset.root,
+    out = git_numstat(
+        str(changeset.base), str(changeset.head), changeset.pathspecs, changeset.root
     )
     return prefix_numstat(out, changeset.prefix)
 
 
 def _unified_of(changeset: ChangeSet) -> str:
     """Return one set's zero-context diff, its header paths spelled from the project."""
-    return run_git(
-        "diff",
+    return run_diff(
         "--unified=0",
         "--find-renames",
         *changeset.diff_options,
@@ -300,7 +318,7 @@ def delta_numstat(
     agent-authored value never smuggles an option into the diff.
     """
     tree_range = _tree_diff(prev_tree, cur_tree, exclude_globs, member_path)
-    listing = None if tree_range is None else tree_range.listing("--numstat")
+    listing = None if tree_range is None else tree_range.numstat()
     if listing is None:
         return None
     return prefix_numstat(listing, _prefix(member_path))
@@ -314,7 +332,7 @@ def tree_files(
 ) -> list[str] | None:
     """Return every path changed between the slice base and a prior pass's tree of one repository; None on failure."""
     tree_range = _tree_diff(base, tree, exclude_globs, member_path)
-    listing = None if tree_range is None else tree_range.listing("--name-only")
+    listing = None if tree_range is None else tree_range.names()
     if listing is None:
         return None
     spelled = prefix_listing(listing, _prefix(member_path))
@@ -333,13 +351,20 @@ class _TreeRange(NamedTuple):
     root: Path | None
     pathspecs: list[str]
 
-    def listing(self, form: str) -> str | None:
-        """Return the diff in the given listing form; None when git fails or a path did not decode."""
+    def numstat(self) -> str | None:
+        """Return the numstat, both sides of a rename listed; None when git fails or a path did not decode."""
         try:
-            out = run_git(
-                "diff",
-                form,
-                "--find-renames",
+            out = git_numstat(self.left, self.right, self.pathspecs, self.root)
+        except RuntimeError:
+            return None
+        return _intact(out)
+
+    def names(self) -> str | None:
+        """Return the changed paths, a renamed file under both its names; None when git fails or a path did not decode."""
+        try:
+            out = run_diff(
+                "--name-only",
+                "--no-renames",
                 self.left,
                 self.right,
                 *self.pathspecs,

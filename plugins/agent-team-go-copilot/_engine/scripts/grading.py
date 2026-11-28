@@ -31,11 +31,11 @@ from changeset.emit import changesets_for
 from changeset.git_facts import (
     WORKTREE,
     ChangeSet,
-    run_git,
+    run_diff,
 )
 from changeset.workspace import Member, WorkspaceError, load_members
 from grading.config import Layout, LayoutError, Raw, ReviewConfig, load_layout
-from grading.contracts import check_contracts_sync
+from grading.contracts import check_contracts_sync, design_doc_absent
 from grading.conventions import conventions_map, render as render_conventions
 from grading.coverage import coverage_map, render
 from grading.features import (
@@ -140,6 +140,9 @@ def cmd_contracts_sync(args: argparse.Namespace) -> int:
         report("contracts-sync", failure)
     if failures:
         return 1
+    if design_doc_absent(Path.cwd()):
+        print("contracts-sync: vacuous: design doc absent")
+        return 0
     print(f"contracts-sync: {args.feature} recorded in the PRD and design doc")
     return 0
 
@@ -176,8 +179,7 @@ def cmd_conventions_map(args: argparse.Namespace) -> int:
 
 def _unified_diff(changeset: ChangeSet) -> str:
     """Return one set's zero-context diff with its paths spelled from the project."""
-    return run_git(
-        "diff",
+    return run_diff(
         "--unified=0",
         "--find-renames",
         *changeset.diff_options,
@@ -209,6 +211,8 @@ def cmd_review_plan(args: argparse.Namespace) -> int:
         changesets[0].head,
         changesets[0].base,
         members_basis(install.members, changesets, context.prev_members),
+        forced=tuple(dict.fromkeys(r for c in changesets for r in c.forced)),
+        ledger_present=HANDOFF.exists(),
     )
     plan = derive_plan(inputs, _git_readers(install, changesets, context.prev_members))
     record: Raw = {
@@ -353,7 +357,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
     base_help = (
-        "base ref to diff against (default: HEAD for the live worktree; "
+        "base ref to diff against (default: the slice's recorded start for the live worktree; "
         "required when --head names a committed range)"
     )
     head_help = "head to diff: the default WORKTREE snapshot, or a commit ref"

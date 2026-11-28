@@ -9,17 +9,25 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from changeset.git_facts import (
+    changed_names,
     diff_prefix_options,
     exclude_pathspecs,
+    git_environment,
     globs_for,
+    local_overrides,
+    numstat,
     prefix_listing,
     prefix_numstat,
+    resolve_commit,
     resolve_ref,
     resolve_tree,
+    run_diff,
     run_git,
     snapshot_worktree,
 )
 
+# An external diff driver or text converter that hides every change it is asked to show.
+A_COMMAND_THAT_PRINTS_NOTHING = shutil.which("true") or "/usr/bin/true"
 SOME_GLOBS = ("vendor/**", "gen/*.generated")
 A_MEMBER_PATH = "../product-api"
 A_MEMBER_PREFIX = f"{A_MEMBER_PATH}/"
@@ -27,6 +35,21 @@ A_MEMBER_GLOB = f"{A_MEMBER_PREFIX}gen/**"
 LATIN1_BYTES = b"caf\xe9\n"
 SHA_LENGTH = 40
 A_NON_STRING = 1234
+
+
+class GitEnvironment(unittest.TestCase):
+    def test_the_variables_that_redirect_a_diff_are_dropped(self):
+        environment = git_environment(
+            {
+                "GIT_EXTERNAL_DIFF": A_COMMAND_THAT_PRINTS_NOTHING,
+                "GIT_DIFF_OPTS": "-u9",
+                "HOME": "/h",
+            }
+        )
+
+        self.assertNotIn("GIT_EXTERNAL_DIFF", environment)
+        self.assertNotIn("GIT_DIFF_OPTS", environment)
+        self.assertEqual(environment["HOME"], "/h")
 
 
 class ExcludePathspecs(unittest.TestCase):
@@ -77,6 +100,80 @@ class Repository(unittest.TestCase):
         )
         return out.split()
 
+    def test_a_configured_diff_driver_prefix_or_converter_never_changes_the_diff(self):
+        plain = run_diff(*diff_prefix_options(""), "HEAD~1", "HEAD", "--", "keep.txt")
+        self.assertIn("\n+++ b/keep.txt\n", plain)
+        self.assertIn("\n+b\n", plain)
+        (self.repo / ".git" / "info" / "attributes").write_text("*.txt diff=hide\n")
+        for key, value in (
+            ("diff.external", A_COMMAND_THAT_PRINTS_NOTHING),
+            ("diff.hide.textconv", A_COMMAND_THAT_PRINTS_NOTHING),
+            ("diff.dstPrefix", "zz/"),
+            ("diff.noprefix", "true"),
+            ("diff.mnemonicPrefix", "true"),
+        ):
+            with self.subTest(key=key):
+                self.git("config", key, value)
+                self.addCleanup(self.git, "config", "--unset", key)
+
+                out = run_diff(
+                    *diff_prefix_options(""), "HEAD~1", "HEAD", "--", "keep.txt"
+                )
+
+                self.assertEqual(out, plain)
+
+    def test_a_rename_lists_both_sides_and_keeps_the_counts_on_the_new_one(self):
+        self.git("mv", "keep.txt", "moved.txt")
+        self.git("commit", "-qm", "move")
+
+        self.assertEqual(
+            numstat("HEAD~1", "HEAD", ()), "0\t0\tmoved.txt\n0\t0\tkeep.txt\n"
+        )
+
+    def test_a_nested_repository_reads_as_binary(self):
+        nested = self.repo / "nested"
+        nested.mkdir()
+        for args in (
+            ("init", "-q"),
+            ("config", "user.email", "t@example.com"),
+            ("config", "user.name", "t"),
+            ("commit", "-q", "--allow-empty", "-m", "inner"),
+        ):
+            subprocess.run(["git", "-C", str(nested), *args], check=True)
+        tree = snapshot_worktree()
+
+        self.assertIn("-\t-\tnested\n", numstat("HEAD", str(tree), ()))
+
+    def test_a_path_with_a_tab_stays_in_one_quoted_column(self):
+        (self.repo / "a\tb.txt").write_text("x\n")
+        tree = snapshot_worktree()
+
+        self.assertIn('1\t0\t"a\\tb.txt"\n', numstat("HEAD", str(tree), ()))
+
+    def test_changed_names_ignore_no_path(self):
+        self.assertEqual(
+            changed_names("HEAD~1", "HEAD"),
+            ["keep.txt", "latin1.txt", "vendor/lib.txt"],
+        )
+
+    def test_a_clone_local_rule_file_is_named_and_a_comment_only_one_is_not(self):
+        info = self.repo / ".git" / "info"
+        info.mkdir(exist_ok=True)
+        (info / "exclude").write_text("# a comment\n\n")
+        self.assertEqual(local_overrides(), ())
+
+        (info / "exclude").write_text("# a comment\nsecret.txt\n")
+        (info / "attributes").write_text("*.txt filter=hide\n")
+
+        self.assertEqual(local_overrides(), ("info/exclude", "info/attributes"))
+
+    def test_a_commit_name_with_a_trailing_newline_is_refused(self):
+        head = run_git("rev-parse", "HEAD").strip()
+
+        self.assertEqual(resolve_commit(head), head)
+        self.assertIsNone(resolve_commit(head + "\n"))
+        self.assertIsNone(resolve_tree(head + "\n"))
+
     def test_no_globs_show_every_changed_path(self):
         self.assertEqual(
             self.changed_names(()), ["keep.txt", "latin1.txt", "vendor/lib.txt"]
@@ -115,8 +212,10 @@ class PathSpelling(unittest.TestCase):
     def test_a_glob_naming_only_the_member_applies_to_nothing_inside_it(self):
         self.assertEqual(globs_for(("../product-api",), A_MEMBER_PREFIX), ())
 
-    def test_the_project_adds_no_diff_options(self):
-        self.assertEqual(diff_prefix_options(""), [])
+    def test_the_project_pins_the_plain_header_prefixes(self):
+        self.assertEqual(
+            diff_prefix_options(""), ["--src-prefix=a/", "--dst-prefix=b/"]
+        )
 
     def test_a_member_spells_both_header_sides_under_its_path(self):
         self.assertEqual(

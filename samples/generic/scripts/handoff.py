@@ -28,7 +28,7 @@ if importlib.util.find_spec("tomllib") is None:  # pragma: no cover
 if (_HERE := str(Path(__file__).resolve().parent)) not in sys.path:
     sys.path.insert(0, _HERE)
 
-from handoff.autofix import audit_log
+from handoff.autofix import audit_log, static_errors
 from handoff.board import BoardOptions
 from handoff.cost import build_cost_lookup
 from handoff.gates import (
@@ -54,19 +54,22 @@ from handoff.records import (
     HUMAN,
     IMPLEMENTER,
     OVERRIDE_RULE,
+    PLAN_ENGINE,
     ROOT,
     ROSTER_FLOOR,
     ROUTE_ENGINE,
     ROUTINE_IMPLEMENTER,
     BuildPass,
     DesignBlock,
+    DesignDocAutofix,
     DispatchStart,
     HumanDecision,
+    PrdAutofix,
     ReviewFeedback,
     RouteDecision,
     parse_record,
 )
-from handoff.repository import GitRepository
+from handoff.repository import GitRepository, head_commit
 from handoff.roster import auto_grade, reviewer_roster
 from handoff.routing import (
     AGENT_NAME,
@@ -80,8 +83,10 @@ from handoff.schema import (
     LogEntry,
     SchemaError,
     canonicalize,
+    crlf_errors,
     decode_error,
     dumps_canonical,
+    layout_lookup,
     load_schema,
     loads_strict,
     log_schema_errors,
@@ -112,6 +117,9 @@ Subcommands: TypeAlias = "argparse._SubParsersAction[argparse.ArgumentParser]"
 
 
 ROUTE_DECISION = "route-decision"
+GRADER_FEATURES = "grader-features"
+REFACTOR_RESUME = "refactor-resume"
+REVIEW_PLAN = "review-plan"
 # Decisions about the ledger or the call, not about a slice's state: a
 # record of one would open a slice that has no agent record.
 UNRECORDED_RULES = frozenset({STANDING_RULE, "unknown-req-id", "dirty-log"})
@@ -172,6 +180,12 @@ def _append_gates(args: argparse.Namespace, raw: dict[str, Any]) -> None:
     path = Path(args.file)
     record = parse_record(raw)
     refusal: str | None = None
+    if isinstance(record, (DesignDocAutofix, PrdAutofix)):
+        # The audit re-runs these checks at the gate; a record that fails
+        # them here would land and keep that audit red.
+        errors = static_errors(record)
+        if errors:
+            raise AppendRefusedError(*(sanitize(error) for error in errors))
     if isinstance(record, ReviewFeedback) and path.exists():
         refusal = review_anchor_missing(typed_log(parse_log_lenient(args.file)), record)
     elif isinstance(record, BuildPass) and path.exists():
@@ -196,6 +210,8 @@ def _validated_record(
     """Read the record from stdin, stamp its time, and validate it against its schema."""
     try:
         record = loads_strict(sys.stdin.read())
+    except UnicodeDecodeError as exc:
+        raise AppendRefusedError(f"stdin is not valid UTF-8: {exc.reason}") from exc
     except ValueError as exc:
         raise AppendRefusedError(
             f"stdin is not valid JSON: {decode_error(exc)}"
@@ -210,6 +226,17 @@ def _validated_record(
         raise AppendRefusedError(
             "route-decision is the engine's record: `route --record` and "
             "`route-override` write it, and no agent appends one"
+        )
+    if args.type == GRADER_FEATURES:
+        raise AppendRefusedError(
+            "grader-features is the engine's record: `grading.py extract` "
+            "writes it, and no agent appends one"
+        )
+    if args.type == REVIEW_PLAN and record.get("author") == PLAN_ENGINE:
+        raise AppendRefusedError(
+            "a review-plan authored review-plan-engine is the engine's record: "
+            "`grading.py review-plan` writes it; the review-planner appends its "
+            "own plan under its own name"
         )
     record["ts"] = ts_now()
     try:
@@ -272,12 +299,26 @@ def _after_build_pass(args: argparse.Namespace, record: dict[str, Any]) -> None:
         )
 
 
+def _canonical_line(record: dict[str, Any], schema: dict[str, Any]) -> str:
+    """Return the record's canonical line, refusing one that cannot be written as UTF-8 or walked."""
+    try:
+        line = dumps_canonical(canonicalize(record, schema, schema))
+        line.encode("utf-8")
+    except RecursionError:
+        raise AppendRefusedError("record nests too deep to write") from None
+    except UnicodeEncodeError as exc:
+        raise AppendRefusedError(
+            f"record carries a character UTF-8 cannot encode ({exc.reason})"
+        ) from None
+    return line
+
+
 def cmd_append(args: argparse.Namespace) -> int:
     """Validate a record from stdin and append it in canonical form."""
     try:
         record, schema = _validated_record(args)
         _append_gates(args, record)
-        line = dumps_canonical(canonicalize(record, schema, schema))
+        line = _canonical_line(record, schema)
         line_no = _append_line(Path(args.file), line)
     except AppendRefusedError as refused:
         for message in refused.messages:
@@ -381,6 +422,7 @@ def _dispatch_start_warnings(entries: list[LogEntry]) -> list[str]:
 def cmd_validate(args: argparse.Namespace) -> int:
     """Parse and schema-check every record in the log."""
     entries, errors = parse_log(args.file)
+    errors += crlf_errors(args.file)
     errors += _schema_errors(entries, args)
     if errors:
         for error in errors:
@@ -416,6 +458,21 @@ def cmd_audit_autofix(args: argparse.Namespace) -> int:
 # --- queries -----------------------------------------------------------------
 
 
+def _terminal_json(record: dict[str, Any], indent: int | None = None) -> str:
+    """Serialize a record for a terminal: the same JSON value, every non-ASCII and control character escaped.
+
+    The canonical ledger form keeps its characters; only what is printed is
+    escaped. ASCII escaping leaves DEL raw, so it is escaped here.
+    """
+    text = json.dumps(
+        record,
+        ensure_ascii=True,
+        indent=indent,
+        separators=None if indent else (", ", ": "),
+    )
+    return text.replace("\x7f", "\\u007f")
+
+
 def cmd_latest(args: argparse.Namespace) -> int:
     """Print the latest record matching the type and, when given, the slice."""
     entries = require_clean_log(args.file)
@@ -435,10 +492,10 @@ def cmd_latest(args: argparse.Namespace) -> int:
     no, record = match
     if args.pretty:
         print(f"line {no}:")
-        print(json.dumps(record, ensure_ascii=False, indent=2))
+        print(_terminal_json(record, indent=2))
     else:
         prefix = f"{no}\t" if args.with_line else ""
-        print(prefix + dumps_canonical(record))
+        print(prefix + _terminal_json(record))
     return 0
 
 
@@ -550,7 +607,80 @@ def _record_decision(args: argparse.Namespace, decision: Decision) -> int | None
     # agent that returns nothing.
     if decision.kind != "dispatch" and _repeats_latest_decision(log, record):
         return None
-    return _append_engine_record(args, record)
+    start = _slice_start(args, log, decision.req_id)
+    if start is not None:
+        record["start"] = start
+    line = _append_engine_record(args, record)
+    if line is not None:
+        _record_resume_for_original(args, decision, record)
+    return line
+
+
+def _record_resume_for_original(
+    args: argparse.Namespace, decision: Decision, record: dict[str, Any]
+) -> None:
+    """Record a refactor-resume under the original requirement too, where the designer works.
+
+    The sibling's completion decides the dispatch; the designer appends
+    under the requirement it re-triages, and the named-start gate reads
+    that requirement's own latest decision. Nothing else crosses.
+    """
+    original = decision.context.get("original_req_id")
+    if (
+        decision.rule != REFACTOR_RESUME
+        or not isinstance(original, str)
+        or not _REQ_ID_ARGV.fullmatch(original)
+        or original == decision.req_id
+    ):
+        return
+    resumed = {k: v for k, v in record.items() if k != "start"}
+    resumed["req_id"] = original
+    resumed["basis"] = _line_count(Path(args.file))
+    _append_engine_record(args, resumed)
+
+
+def _slice_start(
+    args: argparse.Namespace, log: Sequence[Entry], req_id: str
+) -> dict[str, Any] | None:
+    """Return the commits a slice starts from, for its first decision alone; None for any later one.
+
+    The review of the whole slice compares against these commits. A slice
+    that already holds a decision or a dispatch-start has started: its HEAD
+    may hold the slice's own commits, so no start is written and the review
+    fails closed to the full roster.
+    """
+    started = any(
+        entry.req_id == req_id
+        and isinstance(entry.record, (RouteDecision, DispatchStart))
+        for entry in log
+    )
+    if started or not _targets_default_log(args.file):
+        return None
+    commit = head_commit()
+    if commit is None:
+        return None
+    start: dict[str, Any] = {"commit": commit}
+    members = _member_starts(args.layout)
+    if members:
+        start["members"] = members
+    return start
+
+
+def _member_starts(layout_arg: str) -> dict[str, str]:
+    """Return the HEAD commit of every declared workspace member that has one, by member key."""
+    try:
+        declared = layout_lookup(read_layout(layout_arg), "workspace.members")
+    except SchemaError:
+        return {}
+    starts: dict[str, str] = {}
+    if not isinstance(declared, dict):
+        return starts
+    for key, entry in declared.items():
+        path = entry.get("path") if isinstance(entry, dict) else None
+        commit = head_commit(path) if isinstance(path, str) and path else None
+        if commit is not None:
+            starts[key] = commit
+    return starts
 
 
 def _repeats_latest_decision(log: Sequence[Entry], record: dict[str, Any]) -> bool:
@@ -684,7 +814,7 @@ def _print_row(no: int, record: dict[str, Any] | None, line: str) -> None:
         if record.get(k) is not None
     )
     print(f"-- line {no}: {header}")
-    print(json.dumps(record, ensure_ascii=False, indent=2))
+    print(_terminal_json(record, indent=2))
 
 
 def cmd_show(args: argparse.Namespace) -> int:

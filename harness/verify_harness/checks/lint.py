@@ -290,7 +290,9 @@ IMPORT_ALLOWED: dict[str, set[str]] = {
     "changeset/config.py": set(),
     "changeset/workspace.py": {"changeset.config"},
     "changeset/git_facts.py": set(),
+    "changeset/baseline.py": {"changeset.git_facts"},
     "changeset/emit.py": {
+        "changeset.baseline",
         "changeset.config",
         "changeset.git_facts",
         "changeset.workspace",

@@ -492,15 +492,20 @@ class LayoutSourcing(unittest.TestCase):
             sourced["properties"]["verbs"]["items"]["enum"], ["build", "test"]
         )
 
-    def test_enum_from_ignores_a_non_string_list(self):
-        sourced = with_layout_sources(ENUMFROM_SCHEMA, {"gate": {"verbs": [1, 2]}})
+    def test_enum_from_refuses_a_declared_key_that_is_no_list_of_strings(self):
+        for verbs in ([], "test", [1, 2], ["build", 3], {"a": 1}):
+            with self.subTest(verbs=verbs):
+                with self.assertRaises(SchemaError) as raised:
+                    with_layout_sources(ENUMFROM_SCHEMA, {"gate": {"verbs": verbs}})
 
-        self.assertNotIn("enum", sourced["properties"]["verbs"]["items"])
+                self.assertIn("gate.verbs", str(raised.exception))
 
-    def test_enum_from_ignores_an_empty_list(self):
-        sourced = with_layout_sources(ENUMFROM_SCHEMA, {"gate": {"verbs": []}})
+    def test_enum_from_skips_an_absent_table_or_key(self):
+        for layout in ({}, {"gate": {}}, {"other": {"verbs": ["x"]}}):
+            with self.subTest(layout=layout):
+                sourced = with_layout_sources(ENUMFROM_SCHEMA, layout)
 
-        self.assertNotIn("enum", sourced["properties"]["verbs"]["items"])
+                self.assertNotIn("enum", sourced["properties"]["verbs"]["items"])
 
     def test_sourcing_leaves_the_schema_untouched(self):
         schema = {"patternFrom": "k", "properties": {"a": {"enumFrom": "e"}}}

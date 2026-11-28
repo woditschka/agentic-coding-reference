@@ -13,6 +13,7 @@ from grading.config import NAMED_MODULE_LAYOUTS, Layout, ModuleRule, validate_re
 from grading.features import (
     delta_numstat,
     diff_features,
+    hunkless_text_paths,
     module_of,
     parse_numstat,
     review_kind,
@@ -20,6 +21,8 @@ from grading.features import (
     tree_files,
 )
 
+# An external diff driver or text converter that hides every change it is asked to show.
+A_COMMAND_THAT_PRINTS_NOTHING = shutil.which("true") or "/usr/bin/true"
 A_PROBE = r"@\w+Mapping\("
 A_SOURCE_FILE = "app/src/main/code/pkg/file.ext"
 ITS_TEST = "app/src/test/code/pkg/file_test.ext"
@@ -86,6 +89,56 @@ class ReviewKind(unittest.TestCase):
         for path, kind in cases:
             with self.subTest(path=path):
                 self.assertEqual(review_kind(path, a_layout(), a_review_config()), kind)
+
+
+class DocsClassification(unittest.TestCase):
+    """A docs glob over a whole directory, as the default layout declares it."""
+
+    def setUp(self):
+        self.review = validate_review({"docs": ["docs/**", "*.md"]}, ())
+
+    def kind(self, path):
+        return review_kind(path, a_layout(), self.review)
+
+    def test_a_documentation_file_type_under_the_glob_is_docs(self):
+        for path in ("docs/guide.md", "docs/notes.TXT", "docs/images/flow.drawio"):
+            with self.subTest(path=path):
+                self.assertEqual(self.kind(path), "docs")
+
+    def test_a_script_or_source_file_under_the_glob_is_not_docs(self):
+        for path in ("docs/install.sh", "docs/tools/gen.ext", "docs/Makefile"):
+            with self.subTest(path=path):
+                self.assertEqual(self.kind(path), "unknown")
+
+    def test_a_data_file_under_the_glob_takes_its_other_classification(self):
+        review = validate_review({"docs": ["docs/**"], "config": ["*.toml"]}, ())
+
+        self.assertEqual(review_kind("docs/site.toml", a_layout(), review), "config")
+
+
+class HunklessTextPaths(unittest.TestCase):
+    DIFF = "--- a/src/a.txt\n+++ b/src/a.txt\n@@ -1,0 +2 @@\n+two\n"
+
+    def test_a_counted_file_the_diff_shows_is_not_named(self):
+        rows = [{"path": "src/a.txt", "added": 1, "deleted": 0}]
+
+        self.assertEqual(hunkless_text_paths(rows, self.DIFF), [])
+
+    def test_a_counted_file_with_no_hunk_is_named(self):
+        rows = [
+            {"path": "src/a.txt", "added": 1, "deleted": 0},
+            {"path": "src/hidden.txt", "added": 4, "deleted": 2},
+        ]
+
+        self.assertEqual(hunkless_text_paths(rows, self.DIFF), ["src/hidden.txt"])
+
+    def test_a_binary_file_and_an_unchanged_rename_side_are_not_named(self):
+        rows = [
+            {"path": "src/blob.bin", "added": None, "deleted": None},
+            {"path": "src/old.txt", "added": 0, "deleted": 0},
+        ]
+
+        self.assertEqual(hunkless_text_paths(rows, ""), [])
 
 
 class NamedModuleLayouts(unittest.TestCase):
@@ -222,6 +275,87 @@ class DiffFeatures(unittest.TestCase):
         self.assertEqual(row["unknown_paths"], ["docs/x.md"])
         self.assertEqual((row["modules"], row["module_count"]), ([], 0))
         self.assertEqual(row["churn"], {"commits": 1, "authors": 1})
+
+    def features_of_the_worktree(self, review=None):
+        self.git("add", "-A")
+        tree = self.git("write-tree")
+        return diff_features(
+            a_layout(),
+            review or a_review_config(),
+            [a_changeset(self.base, tree)],
+            churn=False,
+        )
+
+    def test_an_external_diff_driver_hides_no_hunk_from_the_probe(self):
+        review = validate_review({"security_surface": ["exec\\("]}, ())
+        (self.repo / "src" / "a.txt").write_text("one\ntwo\nexec(cmd)\n")
+        self.git("config", "diff.external", A_COMMAND_THAT_PRINTS_NOTHING)
+
+        row = self.features_of_the_worktree(review)
+
+        self.assertEqual(row["hunks"], 1)
+        self.assertEqual(row["security_surface_paths"], ["src/a.txt"])
+
+    def test_a_listing_the_diff_does_not_back_yields_the_null_row(self):
+        (self.repo / "src" / "a.txt").write_text("one\ntwo\nthree\n")
+        self.git("add", "-A")
+        tree = self.git("write-tree")
+        from grading import features as module
+
+        self.addCleanup(setattr, module, "_unified_of", module._unified_of)
+        module._unified_of = lambda _changeset: ""
+
+        row = diff_features(
+            a_layout(), a_review_config(), [a_changeset(self.base, tree)], churn=False
+        )
+
+        self.assertEqual(set(row.values()), {None})
+
+    def test_a_move_out_of_a_sensitive_directory_keeps_the_flag(self):
+        (self.repo / "src" / "auth").mkdir()
+        (self.repo / "src" / "auth" / "k.txt").write_text("a\nb\nc\nd\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "sensitive")
+        self.base = self.git("rev-parse", "HEAD")
+        (self.repo / "src" / "plain").mkdir()
+        self.git("mv", "src/auth/k.txt", "src/plain/k.txt")
+
+        row = self.features_of_the_worktree()
+
+        self.assertEqual(row["sensitive_paths"], ["src/auth/k.txt"])
+        self.assertIn("src/plain/k.txt", [f["path"] for f in row["files"]])
+
+    def test_a_move_from_docs_into_production_reads_as_production(self):
+        review = validate_review({"docs": ["docs/**"]}, ())
+        (self.repo / "docs").mkdir()
+        (self.repo / "docs" / "a.txt").write_text("a\nb\nc\nd\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "doc")
+        self.base = self.git("rev-parse", "HEAD")
+        self.git("mv", "docs/a.txt", "src/b.txt")
+        self.git("add", "-A")
+        tree = self.git("write-tree")
+
+        delta = parse_numstat(delta_numstat(self.base, tree, ()), a_layout(), review)
+
+        self.assertEqual(delta["paths"], ["src/b.txt", "docs/a.txt"])
+        self.assertEqual(delta["kinds"], ["prod", "docs"])
+        self.assertEqual(tree_files(self.base, tree, ()), ["docs/a.txt", "src/b.txt"])
+
+    def test_a_nested_repository_counts_as_a_binary_file(self):
+        nested = self.repo / "src" / "nested"
+        nested.mkdir()
+        for args in (
+            ("init", "-q"),
+            ("config", "user.email", "t@example.com"),
+            ("config", "user.name", "t"),
+            ("commit", "-q", "--allow-empty", "-m", "inner"),
+        ):
+            subprocess.run(["git", "-C", str(nested), *args], check=True)
+
+        row = self.features_of_the_worktree()
+
+        self.assertEqual(row["binary_files"], 1)
 
     def test_no_churn_tip_leaves_churn_null(self):
         row = diff_features(

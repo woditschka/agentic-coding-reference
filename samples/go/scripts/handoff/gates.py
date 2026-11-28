@@ -4,6 +4,7 @@ A leaf over handoff.ledger, handoff.records, handoff.autofix, and handoff.reposi
 returns the refusal naming the fix, or None when the record may land.
 """
 
+import posixpath
 from collections.abc import Sequence
 
 from .autofix import uncovered_design_doc_paths
@@ -77,13 +78,19 @@ def design_sync_missing(log: Sequence[Entry], record: BuildPass) -> str | None:
 def changes_prd(response: ConsultationResponse) -> bool:
     """Return whether a consultation-response's memory updates name the PRD."""
     return any(
-        isinstance(update.path, str)
-        and (
-            update.path.removeprefix("./") == PRD_PATH
-            or update.path.removeprefix("./").startswith(f"{PRD_PATH}#")
-        )
+        isinstance(update.path, str) and _names_prd(update.path)
         for update in response.memory_updates
     )
+
+
+def _names_prd(path: str) -> bool:
+    """Return whether a memory-update path names the PRD, however it is spelled.
+
+    The anchor is dropped, the separators and dot segments are folded, and
+    the case is ignored: a file system that folds case opens the same file.
+    """
+    file = path.split("#", 1)[0].strip().replace("\\", "/")
+    return posixpath.normpath(file).casefold() == PRD_PATH.casefold()
 
 
 def start_unnamed(log: Sequence[Entry], record: DispatchStart) -> str | None:

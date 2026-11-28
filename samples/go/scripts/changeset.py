@@ -6,9 +6,10 @@
   python3 scripts/changeset.py --base <ref>       post-hoc: diff against a committed ref
   python3 scripts/changeset.py --base-tree <sha>  fix-delta: diff against a plan's tree_sha
 
-By default the change set is the uncommitted working tree against HEAD,
-narrowed by the layout's exclude globs; --head diffs a committed range
-instead. The composition root over the changeset package; stdlib only.
+By default the change set is the working tree against the commit the slice
+started from, narrowed by the layout's exclude globs; a slice with no usable
+recorded start diffs against the merge base with the default branch. --head
+diffs a committed range instead. The composition root over the changeset package; stdlib only.
 """
 
 import argparse
@@ -35,7 +36,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--base",
         default=None,
-        help="base ref to diff against (default: HEAD for the live worktree; "
+        help="base ref to diff against (default: the slice's recorded start for the live worktree; "
         "required when --head names a committed range)",
     )
     parser.add_argument(
@@ -52,6 +53,12 @@ def main(argv: list[str] | None = None) -> int:
         help="diff against a raw tree object (a review-plan's tree_sha) instead "
         "of a commit ref — the fix-delta scope a re-review reads; repeat with "
         "<member>=<sha> for each present workspace member",
+    )
+    parser.add_argument(
+        "--feature",
+        default=None,
+        help="req_id of the slice whose recorded start is the default base "
+        "(default: the slice the ledger's latest record names)",
     )
     parser.add_argument(
         "--name-only",

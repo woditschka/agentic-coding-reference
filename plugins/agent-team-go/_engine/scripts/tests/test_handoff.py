@@ -169,6 +169,39 @@ class AppendValidation(HandoffCase):
         self.assertIn("JSON object", err)
 
 
+class EngineOnlyRecords(RouteCase):
+    """The records only an engine command writes, offered on the agent-facing append path."""
+
+    def test_a_review_plan_authored_as_the_engine_is_refused(self):
+        forged = a_slice_record(
+            "review-plan", author="review-plan-engine", risk="low", roster=FLOOR[:1]
+        )
+
+        code, _, err = self.append(forged)
+
+        self.assertEqual(code, 1)
+        self.assertIn("review-plan-engine", err)
+        self.assertFalse(self.log.exists())
+
+    def test_the_planners_own_review_plan_is_accepted(self):
+        plan = a_slice_record(
+            "review-plan", author="review-planner", risk="low", roster=FLOOR[:1]
+        )
+
+        code, _, err = self.append(plan)
+
+        self.assertEqual(code, 0, err)
+
+    def test_a_grader_features_record_is_refused(self):
+        forged = a_slice_record("grader-features", author="change-grader", features={})
+
+        code, _, err = self.append(forged)
+
+        self.assertEqual(code, 1)
+        self.assertIn("grading.py extract", err)
+        self.assertFalse(self.log.exists())
+
+
 class AppendHardening(HandoffCase):
     def test_nan_on_stdin_is_rejected_before_any_write(self):
         code, _, err = self.run_cli(
@@ -346,6 +379,9 @@ class ShowCommand(HandoffCase):
         self.assertIn("UNPARSEABLE", out)
 
 
+ENGINE_WRITTEN = frozenset({"grader-features"})
+
+
 class GoldenCanonicalBytes(unittest.TestCase):
     """The append path writes each golden record's exact bytes."""
 
@@ -388,10 +424,19 @@ class GoldenCanonicalBytes(unittest.TestCase):
         }
         self.assertTrue(covered <= on_disk, covered - on_disk)
 
+    def _engine_bytes(self, rtype, record):
+        """Return the line an engine command writes: the append path refuses the type."""
+        schema = entry.load_schema(str(_REPO_SCHEMAS), rtype)
+        stamped = {**record, "ts": SOME_TS}
+        self.assertEqual(entry.validate_record(stamped, schema), [])
+        line = entry.dumps_canonical(entry.canonicalize(stamped, schema, schema))
+        return (line + "\n").encode("utf-8")
+
     def test_canonical_bytes_are_frozen(self):
         for rtype, record, expected in GOLDEN_RECORDS:
             with self.subTest(schema=rtype):
-                self.assertEqual(self._append(rtype, record), expected)
+                write = self._engine_bytes if rtype in ENGINE_WRITTEN else self._append
+                self.assertEqual(write(rtype, record), expected)
 
 
 class AuditAutofixCommand(HandoffCase):
@@ -2285,3 +2330,107 @@ class ScopeLockDelta(RouteCase):
             f"cannot read the {A_PRD} scope-lock baseline",
             " ".join(decision["context"]["errors"]),
         )
+
+
+class RefactorResumeRecorded(RouteCase):
+    """A refactor sibling that completes hands the designer back to the original requirement, in a run that records its decisions."""
+
+    ORIGINAL = "REQ-AA-001"
+    SIBLING = "REQ-BB-001"
+    DESIGNER = "system-design-expert"
+    PRODUCT = "product-requirements-expert"
+    GRADER = "change-grader"
+
+    def record(self, record_type, req_id, **fields):
+        raw = {"type": record_type, "req_id": req_id, "author": "tester", **fields}
+        code, _, err = self.append(raw)
+        self.assertEqual(code, 0, err)
+
+    def decide(self, req_id):
+        return self.route("--record", "--req-id", req_id)
+
+    def start(self, author, req_id):
+        return self.append(
+            {
+                "type": "dispatch-start",
+                "req_id": req_id,
+                "author": author,
+                "responding_to": [1],
+            }
+        )
+
+    def a_completed_sibling(self):
+        original, sibling = self.ORIGINAL, self.SIBLING
+        self.record("intake-decision", original, author="human")
+        self.record("prd-entry", original, author=self.PRODUCT)
+        self.decide(original)
+        self.assertEqual(self.start(self.DESIGNER, original)[0], 0)
+        self.record(
+            "design-block", original, author=self.DESIGNER, verdict="refactor-first"
+        )
+        self.record("prd-entry", sibling, author=self.DESIGNER)
+        self.decide(original)
+        self.decide(sibling)
+        code, _, err = self.run_cli(
+            "route-override",
+            "--req-id",
+            sibling,
+            "--next",
+            IMPLEMENTER,
+            "--reason",
+            "the coordinator orders the refactor slice first",
+            "--file",
+            str(self.log),
+            "--schemas",
+            str(self.schemas),
+        )
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.start(IMPLEMENTER, sibling)[0], 0)
+        self.record("build-pass", sibling, author=IMPLEMENTER)
+        self.decide(sibling)
+        for reviewer in FLOOR:
+            self.assertEqual(self.start(reviewer, sibling)[0], 0)
+            self.record(
+                "review-feedback",
+                sibling,
+                author=reviewer,
+                verdict="approved",
+                findings=[],
+            )
+        self.decide(sibling)
+        self.assertEqual(self.start(self.GRADER, sibling)[0], 0)
+        self.record("grader-verdict", sibling, author=self.GRADER, verdict="skim")
+
+    def test_the_designer_may_start_under_the_original_requirement(self):
+        self.a_completed_sibling()
+
+        resume = self.decide(self.SIBLING)
+        code, _, err = self.start(self.DESIGNER, self.ORIGINAL)
+
+        self.assertEqual(resume["rule"], "refactor-resume")
+        self.assertEqual(resume["context"]["original_req_id"], self.ORIGINAL)
+        self.assertEqual(code, 0, err)
+
+    def test_the_sibling_closes_once_the_original_is_re_triaged(self):
+        self.a_completed_sibling()
+        self.decide(self.SIBLING)
+        self.start(self.DESIGNER, self.ORIGINAL)
+        self.record(
+            "design-block", self.ORIGINAL, author=self.DESIGNER, verdict="covered"
+        )
+
+        closed = self.decide(self.SIBLING)
+        original = self.decide(self.ORIGINAL)
+
+        self.assertEqual(closed["rule"], "feature-complete")
+        self.assertEqual(original["rule"], "design-approved")
+
+    def test_the_resume_names_the_designer_under_no_other_requirement(self):
+        self.a_completed_sibling()
+        self.record("intake-decision", "REQ-CC-001", author="human")
+        self.route("--record", "--req-id", "REQ-CC-001")
+
+        self.decide(self.SIBLING)
+        code, _, _ = self.start(self.DESIGNER, "REQ-CC-001")
+
+        self.assertEqual(code, 1)

@@ -46,8 +46,19 @@ BAR_CLAUSE_REVIEWER = {
     "human-maintainable": "doc-reviewer",
 }
 SECURITY_TRIGGERS = frozenset(
-    {"unknown-surface", "sensitive", "binary", "security-surface", "prior-critical"}
+    {
+        "unknown-surface",
+        "sensitive",
+        "binary",
+        "security-surface",
+        "prior-critical",
+        "runtime-tree",
+        "null-history",
+    }
 )
+# A production fix delta is new code no approval covers: both code dimensions read it.
+PROD_DELTA_REVIEWERS = ("code-quality-reviewer", "test-reviewer")
+PARENT_STEP = "../"
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,6 +151,10 @@ class PlanInputs:
     tree_sha: str | None
     base_sha: str | None = None
     members: Raw | None = None
+    # What the entry could not prove about the review's input: a moved
+    # baseline, a changed layout, a clone-local git rule. Any forces the full roster.
+    forced: tuple[str, ...] = ()
+    ledger_present: bool = True
 
     @property
     def roster(self) -> tuple[str, ...]:
@@ -206,15 +221,10 @@ def derive_plan(inputs: PlanInputs, readers: GitReaders) -> Plan:
             "review.mode = always-full; full battery",
             ("mode-always-full",),
         )
-    files = inputs.features.get("files")
-    if files is None or inputs.tree_sha is None:
-        return Plan(
-            "high",
-            tuple(inputs.roster),
-            "full-diff",
-            "diff features unavailable; full battery (fail-closed)",
-            ("null-features",),
-        )
+    unprovable = _unprovable_plan(inputs)
+    if unprovable is not None:
+        return unprovable
+    files = inputs.features["files"]
     if inputs.context.fix_with_dissent:
         return fix_plan(inputs, readers)
     kinds = [inputs.review_kind_of(f["path"]) for f in files]
@@ -232,12 +242,66 @@ def derive_plan(inputs: PlanInputs, readers: GitReaders) -> Plan:
     )
 
 
-def slice_triggers(inputs: PlanInputs, kinds: Sequence[str]) -> list[str]:
-    """Name the slice-level risks of a pass judged over the accumulated features."""
-    features, history, context = inputs.features, inputs.history, inputs.context
+def _member_gone(inputs: PlanInputs) -> bool:
+    """Return whether a workspace member the governing plan read is absent from this one."""
+    current = inputs.members or {}
+    for key, earlier in (inputs.context.prev_members or {}).items():
+        if not isinstance(earlier, dict) or not earlier.get("present"):
+            continue
+        now = current.get(key)
+        if not isinstance(now, dict) or not now.get("present"):
+            return True
+    return False
+
+
+def in_runtime_tree(path: str) -> bool:
+    """Return whether the path sits in the harness runtime tree of the project or of a workspace member."""
+    if path.startswith(PARENT_STEP):
+        _member, _separator, path = path[len(PARENT_STEP) :].partition("/")
+    return path.startswith(RUNTIME_PREFIXES)
+
+
+def _unprovable_plan(inputs: PlanInputs) -> Plan | None:
+    """Return the full battery when the review's input cannot be proven, read, or found; None otherwise."""
+    forced = (*inputs.forced, *(("member-absent",) if _member_gone(inputs) else ()))
+    files = inputs.features.get("files")
+    if forced:
+        rationale = f"review input not provable ({', '.join(forced)})"
+        triggers: tuple[str, ...] = forced
+    elif files is None or inputs.tree_sha is None:
+        rationale, triggers = "diff features unavailable", ("null-features",)
+    elif not files:
+        rationale, triggers = "empty change set", ("empty-change-set",)
+    else:
+        return None
+    return Plan(
+        "high",
+        tuple(inputs.roster),
+        "full-diff",
+        f"{rationale}; full battery (fail-closed)",
+        triggers,
+    )
+
+
+def _surface_triggers(inputs: PlanInputs, kinds: Sequence[str]) -> list[str]:
+    """Name what the ladder cannot place: an unclassified file, a runtime-tree path, an unread history."""
     triggers: list[str] = []
     if any(k == "unknown" for k in kinds):
         triggers.append("unknown-surface")
+    if any(in_runtime_tree(f["path"]) for f in inputs.features.get("files") or ()):
+        triggers.append("runtime-tree")
+    history = inputs.history
+    counts = (history.get("build_retries"), history.get("design_revisions"))
+    if inputs.ledger_present and any(count is None for count in counts):
+        # An unread history is not a clean one.
+        triggers.append("null-history")
+    return triggers
+
+
+def slice_triggers(inputs: PlanInputs, kinds: Sequence[str]) -> list[str]:
+    """Name the slice-level risks of a pass judged over the accumulated features."""
+    features, history, context = inputs.features, inputs.history, inputs.context
+    triggers = _surface_triggers(inputs, kinds)
     if features.get("sensitive_paths"):
         triggers.append("sensitive")
     if features.get("binary_files"):
@@ -332,7 +396,7 @@ def fix_plan(inputs: PlanInputs, readers: GitReaders) -> Plan:
             tuple(triggers),
             context.open_findings,
         )
-    if not reviewers:
+    if not dissenters:
         return Plan(
             "high",
             tuple(roster),
@@ -368,6 +432,12 @@ def _widening(inputs: PlanInputs, dissenters: list[str], reads: _FixReads) -> li
                 widened.append(reviewer)
 
     widen([f.implicated_reviewer for f in context.open_findings])
+    if delta is not None:
+        # The delta is content no reviewer has read: its own surface names
+        # who reads it, beside the dissenters.
+        if "prod" in delta.kinds:
+            widen(PROD_DELTA_REVIEWERS)
+        widen(surface_roster(delta.kinds, roster, inputs.review))
     if features.get("sensitive_paths"):
         # A fix in a non-sensitive file can still break behavior the
         # sensitive surface depends on.

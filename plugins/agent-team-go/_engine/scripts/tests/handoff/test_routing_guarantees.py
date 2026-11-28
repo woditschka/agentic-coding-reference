@@ -1,0 +1,301 @@
+"""The router's stated guarantees against ledgers that slipped past them: stale inputs, the human pause, malformed authors, and split plans at scale."""
+
+import time
+import unittest
+import unittest.mock
+
+from handoff import DESIGNER, GRADER, HUMAN, IMPLEMENTER, PLAN_ENGINE, PRODUCT, routing
+
+from tests.handoff.test_routing import (
+    AUTOFIX,
+    ESCALATE,
+    FULL_ROSTER,
+    OTHER_REVIEWERS,
+    TRUNCATION,
+    a_planned_entry,
+    a_request,
+    a_response,
+    a_start,
+    an_escalate_round,
+    an_intake,
+    an_override,
+    approvals,
+    approved,
+    dissent,
+)
+from tests.support import a_slice_record, route
+
+SOME_ERRORS = ["acceptance_criteria: fewer than minItems 1"]
+SPLIT_PAIRS = 1000
+SPLIT_SECONDS = 60.0
+JUDGEMENTS_PER_ENTRY = 4
+A_LIST_AUTHOR = ["x"]
+
+
+class LineGate:
+    """A gate that fails the records on the given lines and passes every other."""
+
+    def __init__(self, *lines):
+        self._lines = set(lines)
+
+    def errors(self, entry, _record_type):
+        return list(SOME_ERRORS) if entry.no in self._lines else []
+
+
+def a_prd(**fields):
+    return a_slice_record("prd-entry", author=PRODUCT, **fields)
+
+
+def a_design(**fields):
+    return a_slice_record("design-block", author=DESIGNER, verdict="minor", **fields)
+
+
+def a_build():
+    return a_slice_record("build-pass", author=IMPLEMENTER)
+
+
+def a_full_plan():
+    return a_slice_record(
+        "review-plan",
+        author=PLAN_ENGINE,
+        risk="high",
+        scope="full-diff",
+        roster=list(FULL_ROSTER),
+        basis={"tree_sha": "t1", "pass": "first"},
+        rationale="x",
+    )
+
+
+def a_verdict():
+    return a_slice_record("grader-verdict", author=GRADER, verdict="skim")
+
+
+def a_reviewed_build():
+    return [a_start(IMPLEMENTER), a_build(), a_full_plan(), *approvals()]
+
+
+class RequirementGateAfterTheDesign(unittest.TestCase):
+    """Gate 1 holds for the entry the build implements, wherever later records put it."""
+
+    def test_an_entry_that_fails_its_gate_never_completes_behind_a_design(self):
+        ledger = [an_intake(), a_prd(), a_design(), *a_reviewed_build(), a_verdict()]
+        its_line = 2
+
+        decision = route(*ledger, gate=LineGate(its_line))
+
+        self.assertEqual(decision.rule, "prd-gate-failed")
+        self.assertEqual(decision.next, (PRODUCT,))
+
+    def test_the_same_entry_as_the_latest_record_bounces_the_same_way(self):
+        decision = route(an_intake(), a_prd(), gate=LineGate(2))
+
+        self.assertEqual(decision.rule, "prd-gate-failed")
+
+    def test_an_entry_rewritten_inside_a_consultation_is_gated_before_review(self):
+        ledger = [
+            an_intake(),
+            a_prd(),
+            a_start(DESIGNER),
+            a_request(author=DESIGNER, target=PRODUCT),
+            a_start(PRODUCT),
+            a_prd(),
+            a_response(author=PRODUCT, in_response_to=4),
+            a_design(),
+            *a_reviewed_build(),
+        ]
+        the_rewrite = 6
+
+        decision = route(*ledger, gate=LineGate(the_rewrite))
+
+        self.assertEqual(decision.rule, "prd-gate-failed")
+
+    def test_a_passing_entry_behind_a_design_changes_nothing(self):
+        ledger = [an_intake(), a_prd(), a_design(), *a_reviewed_build()]
+
+        self.assertEqual(route(*ledger).rule, "grade")
+
+    def test_a_superseded_failing_entry_is_not_gated_again(self):
+        ledger = [an_intake(), a_prd(), a_prd(), a_design(), *a_reviewed_build()]
+
+        self.assertEqual(route(*ledger, gate=LineGate(2)).rule, "grade")
+
+
+class ReintakeDuringReview(unittest.TestCase):
+    """A human intake recorded after the entry the build implements is a new instruction, whatever lands after it."""
+
+    def ledger(self, *tail):
+        return [
+            an_intake(),
+            a_prd(),
+            a_design(),
+            a_start(IMPLEMENTER),
+            a_build(),
+            a_full_plan(),
+            *approvals(FULL_ROSTER[:3]),
+            *tail,
+        ]
+
+    def a_reintake(self):
+        return an_intake(request="STOP: do y instead")
+
+    def test_a_late_reviewer_record_does_not_drop_the_reintake(self):
+        decision = route(*self.ledger(self.a_reintake(), approved(FULL_ROSTER[3])))
+
+        self.assertEqual(decision.rule, "intake-ready")
+
+    def test_the_reintake_as_the_latest_record_routes_the_same_way(self):
+        decision = route(*self.ledger(approved(FULL_ROSTER[3]), self.a_reintake()))
+
+        self.assertEqual(decision.rule, "intake-ready")
+
+    def test_a_grader_verdict_after_the_reintake_closes_nothing(self):
+        ledger = self.ledger(self.a_reintake(), approved(FULL_ROSTER[3]), a_verdict())
+
+        self.assertEqual(route(*ledger).rule, "intake-ready")
+
+
+class StickyHumanPause(unittest.TestCase):
+    """A human-targeted request waits for the response that names it."""
+
+    def ledger(self, *tail):
+        return [
+            an_intake(),
+            a_prd(),
+            a_design(),
+            a_start(IMPLEMENTER),
+            a_request(target=DESIGNER),
+            a_request(target=HUMAN),
+            *tail,
+        ]
+
+    def test_an_agents_response_to_an_earlier_request_does_not_lift_it(self):
+        ledger = self.ledger(a_start(DESIGNER), a_response(in_response_to=5))
+
+        self.assertEqual(route(*ledger).rule, "human-consultation")
+
+    def test_a_response_naming_a_line_that_is_no_request_does_not_lift_it(self):
+        for named in (1, 99, None, "6", True):
+            with self.subTest(in_response_to=named):
+                ledger = self.ledger(a_response(author=HUMAN, in_response_to=named))
+
+                self.assertEqual(route(*ledger).rule, "human-consultation")
+
+    def test_the_response_naming_the_human_request_lifts_it(self):
+        ledger = self.ledger(a_response(author=HUMAN, in_response_to=6))
+
+        self.assertNotEqual(route(*ledger).rule, "human-consultation")
+
+
+class MalformedAuthor(unittest.TestCase):
+    def test_a_list_author_beside_an_open_escalate_finding_never_raises(self):
+        ledger = [
+            a_prd(),
+            a_design(),
+            *an_escalate_round(),
+            a_slice_record(
+                "review-feedback", author=A_LIST_AUTHOR, verdict="approved", findings=[]
+            ),
+        ]
+
+        self.assertEqual(route(*ledger).rule, "escalate-finding-halt")
+
+    def test_a_list_author_on_the_escalating_record_never_raises(self):
+        ledger = [
+            a_prd(),
+            a_design(),
+            a_build(),
+            *approvals(OTHER_REVIEWERS),
+            a_slice_record(
+                "review-feedback",
+                author=A_LIST_AUTHOR,
+                verdict="changes_requested",
+                findings=[ESCALATE],
+            ),
+        ]
+
+        self.assertIsNotNone(route(*ledger).rule)
+
+
+class TruncationOnAnApproval(unittest.TestCase):
+    def test_an_approved_verdict_carrying_a_truncation_finding_bounces(self):
+        ledger = [
+            a_prd(),
+            a_design(),
+            a_build(),
+            *approvals(OTHER_REVIEWERS),
+            dissent(findings=[TRUNCATION], verdict="approved"),
+        ]
+
+        decision = route(*ledger)
+
+        self.assertEqual(decision.rule, "review-record-invalid")
+
+    def test_an_approved_verdict_carrying_a_fix_finding_still_bounces(self):
+        ledger = [
+            a_prd(),
+            a_design(),
+            a_build(),
+            *approvals(OTHER_REVIEWERS),
+            dissent(findings=[AUTOFIX], verdict="approved"),
+        ]
+
+        self.assertEqual(route(*ledger).rule, "review-record-invalid")
+
+
+class SplitPlanAtScale(unittest.TestCase):
+    """A thousand repeats of one split entry, each followed by a build."""
+
+    def setUp(self):
+        self.ledger = [an_intake()]
+        for _ in range(SPLIT_PAIRS):
+            self.ledger += [a_planned_entry(1, 2), a_build()]
+
+    def test_each_split_entry_is_judged_once(self):
+        # The walk is counted, not timed: the count does not move with the
+        # machine's load, and re-deriving the sequence per prefix squares it.
+        judge = routing._slice_sequence_defect
+        with unittest.mock.patch.object(
+            routing, "_slice_sequence_defect", side_effect=judge
+        ) as judged:
+            route(*self.ledger)
+
+        self.assertLessEqual(judged.call_count, JUDGEMENTS_PER_ENTRY * SPLIT_PAIRS)
+
+    def test_the_ledger_routes_within_the_bound(self):
+        started = time.monotonic()
+
+        decision = route(*self.ledger)
+
+        self.assertLess(time.monotonic() - started, SPLIT_SECONDS)
+        self.assertIsNotNone(decision.rule)
+
+
+class OrderedGradingAndStaleVerdicts(unittest.TestCase):
+    def test_a_requirement_rewritten_after_the_order_to_grade_voids_it(self):
+        decision = route(
+            a_build(),
+            *approvals(OTHER_REVIEWERS),
+            dissent(findings=[AUTOFIX]),
+            an_override(GRADER),
+            a_start(GRADER),
+            a_prd(),
+            a_verdict(),
+        )
+
+        self.assertEqual(decision.rule, "prd-approved")
+
+    def test_a_verdict_on_an_earlier_build_does_not_close_a_later_one(self):
+        decision = route(
+            a_prd(),
+            a_design(),
+            *a_reviewed_build(),
+            a_verdict(),
+            *a_reviewed_build(),
+        )
+
+        self.assertEqual(decision.rule, "grade")
+        self.assertEqual(decision.next, (GRADER,))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -6,12 +6,13 @@ narrows to the merge-base so a diff is the delta and never a superset.
 """
 
 import fnmatch
+import json
 import os
 import re
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -24,9 +25,30 @@ HeadKind = Literal["worktree", "commit"]
 # so an agent-authored value can neither smuggle an option nor name a symbolic
 # revision.
 _TREE_SHA = re.compile(r"^[0-9a-f]{40,64}$")
-_GIT_ENV = {**os.environ, "LC_ALL": "C", "TZ": "UTC", "GIT_PAGER": "cat"}
+_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+# A diff driver or diff option taken from the caller's environment would
+# rewrite what every reader of the change set sees.
+_DROPPED_ENV = ("GIT_EXTERNAL_DIFF", "GIT_DIFF_OPTS")
+
+
+def git_environment(environ: Mapping[str, str]) -> dict[str, str]:
+    """Return the canonical git environment over the given one, without the variables that redirect a diff."""
+    kept = {k: v for k, v in environ.items() if k not in _DROPPED_ENV}
+    return {**kept, "LC_ALL": "C", "TZ": "UTC", "GIT_PAGER": "cat"}
+
+
+_GIT_ENV = git_environment(os.environ)
 _SNAPSHOT_DIR = Path(".scratch") / "tmp"
 _NUMSTAT_COLUMNS = 3
+# Every diff the engine runs reads the stored content under fixed header
+# prefixes, whatever driver, converter, or prefix the user's configuration names.
+_DIFF = ("diff", "--no-ext-diff", "--no-textconv")
+_GITLINK_MODE = "160000"
+_RAW_MODES = 2
+_RENAME_STATUSES = ("R", "C")
+# The two files that hide or rewrite paths for one clone only; no commit carries them.
+LOCAL_OVERRIDE_FILES = ("info/exclude", "info/attributes")
+LAYOUT_FILES = ("scripts/layout.toml", "scripts/layout-defaults.toml")
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,6 +69,8 @@ class ChangeSet:
     # A member's set names the member's directory relative to the project;
     # the project's own set names none.
     member_path: str | None = None
+    # Why the set fails closed to the full roster; empty when nothing forces it.
+    forced: tuple[str, ...] = ()
 
     @property
     def resolved(self) -> bool:
@@ -96,9 +120,7 @@ def globs_for(globs: Sequence[str], prefix: str) -> tuple[str, ...]:
 
 
 def diff_prefix_options(prefix: str) -> list[str]:
-    """Return the git diff options spelling every header path under the prefix; none for the project itself."""
-    if not prefix:
-        return []
+    """Return the git diff options spelling every header path under a/ and b/, then the prefix."""
     return [f"--src-prefix=a/{prefix}", f"--dst-prefix=b/{prefix}"]
 
 
@@ -155,6 +177,96 @@ def run_git(
     return result.stdout
 
 
+def run_diff(*args: str, root: Path | None = None) -> str:
+    """Run one git diff over stored content: no external driver, no text conversion."""
+    return run_git(*_DIFF, *args, root=root)
+
+
+def numstat(
+    left: str, right: str, pathspecs: Sequence[str], root: Path | None = None
+) -> str:
+    """Return the numstat between two objects, one path per line, both sides of a rename listed.
+
+    A renamed file yields its new path with the counts and its old path with
+    none, so a classifier sees both. A gitlink reads as binary: its one-line
+    diff says nothing about the repository behind it. A path carrying a
+    control character is quoted, so it never shifts a column.
+    """
+    out = run_diff(
+        "--raw", "--numstat", "-z", "--find-renames", left, right, *pathspecs, root=root
+    )
+    tokens = out.split("\0")
+    gitlinks, position = _raw_gitlinks(tokens)
+    rows: list[str] = []
+    while position < len(tokens) and tokens[position]:
+        added, _, rest = tokens[position].partition("\t")
+        deleted, _, path = rest.partition("\t")
+        position += 1
+        old: str | None = None
+        if not path and position + 1 < len(tokens):
+            old, path = tokens[position], tokens[position + 1]
+            position += 2
+        if path in gitlinks:
+            added = deleted = "-"
+        rows.append(f"{added}\t{deleted}\t{_column_safe(path)}\n")
+        if old is not None:
+            rows.append(f"0\t0\t{_column_safe(old)}\n")
+    return "".join(rows)
+
+
+def _raw_gitlinks(tokens: Sequence[str]) -> tuple[set[str], int]:
+    """Return the gitlink paths the raw entries name, and the index of the first numstat token."""
+    gitlinks: set[str] = set()
+    position = 0
+    while position < len(tokens) and tokens[position].startswith(":"):
+        fields = tokens[position].split(" ")
+        renamed = fields[-1].startswith(_RENAME_STATUSES)
+        paths = tokens[position + 1 : position + (3 if renamed else 2)]
+        if _GITLINK_MODE in (f.lstrip(":") for f in fields[:_RAW_MODES]):
+            gitlinks.update(paths)
+        position += 1 + len(paths)
+    return gitlinks, position
+
+
+def _column_safe(path: str) -> str:
+    """Return the path, quoted when a control character in it would break the line form."""
+    return json.dumps(path) if _CONTROL.search(path) else path
+
+
+def changed_names(left: str, right: str, root: Path | None = None) -> list[str]:
+    """Return every path changed between two objects, with no exclude filter and no rename pairing."""
+    out = run_diff("--name-only", "-z", "--no-renames", left, right, root=root)
+    return [name for name in out.split("\0") if name]
+
+
+def local_overrides(root: Path | None = None) -> tuple[str, ...]:
+    """Return the clone-local exclude and attribute files that carry a rule; each hides or rewrites paths no commit shows."""
+    found: list[str] = []
+    for name in LOCAL_OVERRIDE_FILES:
+        located = run_git("rev-parse", "--git-path", name, check=False, root=root)
+        path = Path(located.strip())
+        if not located.strip():
+            continue
+        if root is not None and not path.is_absolute():
+            path = root / path
+        if _carries_a_rule(path):
+            found.append(name)
+    return tuple(found)
+
+
+def _carries_a_rule(path: Path) -> bool:
+    """Return whether the file holds a line that is neither blank nor a comment; an unreadable file counts as one."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+    return any(
+        line.strip() and not line.lstrip().startswith("#") for line in text.splitlines()
+    )
+
+
 def resolve_ref(ref: str | None, root: Path | None = None) -> str | None:
     """Return the commit a ref names, or None; a dash-prefixed value is refused before git sees it."""
     if not ref or ref.startswith("-"):
@@ -165,9 +277,28 @@ def resolve_ref(ref: str | None, root: Path | None = None) -> str | None:
     return out.strip() or None
 
 
+def resolve_commit(sha: object, root: Path | None = None) -> str | None:
+    """Return the commit a bare hexadecimal object name resolves to, or None for any other shape."""
+    if not isinstance(sha, str) or not _TREE_SHA.fullmatch(sha):
+        return None
+    out = run_git(
+        "rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}", check=False, root=root
+    )
+    return out.strip() or None
+
+
+def git_succeeds(*args: str, root: Path | None = None) -> bool:
+    """Return whether one git command exits zero under the canonical environment."""
+    location = [] if root is None else ["-C", str(root)]
+    done = subprocess.run(
+        ["git", *location, *args], capture_output=True, env=_GIT_ENV, check=False
+    )
+    return done.returncode == 0
+
+
 def resolve_tree(sha: object, root: Path | None = None) -> str | None:
     """Return the tree a bare hexadecimal object name resolves to, or None for any other shape."""
-    if not isinstance(sha, str) or not _TREE_SHA.match(sha):
+    if not isinstance(sha, str) or not _TREE_SHA.fullmatch(sha):
         return None
     out = run_git(
         "rev-parse", "--verify", "--quiet", f"{sha}^{{tree}}", check=False, root=root

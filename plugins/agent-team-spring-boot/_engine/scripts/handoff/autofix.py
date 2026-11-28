@@ -79,7 +79,7 @@ def bound_errors(record: AutofixRecord) -> list[str]:
     if isinstance(record, PrdAutofix):
         if file != PRD_PATH:
             errors.append("file is not the autofix-eligible PRD path (docs/prd.md)")
-    elif not DESIGN_DOC_PATH_RE.match(file):
+    elif not DESIGN_DOC_PATH_RE.fullmatch(file):
         errors.append("file is not an autofix-eligible design-doc path")
     if record.category not in AUTOFIX_CATEGORIES:
         errors.append("category is not autofix-eligible")
@@ -219,6 +219,6 @@ def record_covers(record: HandoffRecord, path: str) -> bool:
         case PrdEntry(scope_overrides=overrides):
             # The non-goal ADR recording the owner's decision rides the
             # prd-entry that carries the scope override.
-            return bool(overrides) and _NON_GOAL_ADR.match(path) is not None
+            return bool(overrides) and _NON_GOAL_ADR.fullmatch(path) is not None
         case _:
             return False

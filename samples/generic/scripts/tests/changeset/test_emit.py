@@ -65,8 +65,8 @@ class BaseTrees(unittest.TestCase):
 
 
 class DefaultBase(unittest.TestCase):
-    def test_a_working_tree_head_defaults_to_head(self):
-        self.assertEqual(default_base(arguments()), "HEAD")
+    def test_a_working_tree_head_leaves_the_base_to_the_slice_baseline(self):
+        self.assertIsNone(default_base(arguments()))
 
     def test_an_explicit_base_is_kept(self):
         self.assertEqual(default_base(arguments(base="main")), "main")

@@ -5,6 +5,7 @@ The lowest layer of the handoff package; imports nothing project-local.
 
 import datetime
 import json
+import math
 import re
 import tomllib
 from collections.abc import Callable, Sequence
@@ -46,6 +47,7 @@ SUPPORTED = {
 SUPPORTED_FORMATS = {"date-time"}
 DEFINITIONS_PREFIX = "#/definitions/"
 MAX_REF_HOPS = 10
+MAX_SHOWN_LITERAL = 40
 
 DATE_TIME_RE = re.compile(
     r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$"
@@ -141,6 +143,18 @@ def _read_log(path: str) -> tuple[str | None, list[str]]:
         return None, [f"cannot read {path}: {exc}"]
 
 
+def crlf_errors(path: str) -> list[str]:
+    """Name every line of the log that ends in a carriage return; the ledger's line ending is the newline alone."""
+    text, _errors = _read_log(path)
+    if text is None:
+        return []
+    return [
+        f"line {no}: CRLF line ending"
+        for no, line in enumerate(_lines(text), 1)
+        if line.endswith("\r")
+    ]
+
+
 def _lines(text: str) -> list[str]:
     """Split on the newline only: splitlines() also breaks on separators json.dumps leaves unescaped."""
     lines = text.split("\n")
@@ -165,10 +179,26 @@ def _parse_line(no: int, line: str) -> LogEntry | str:
 
 
 def loads_strict(text: str) -> Any:  # noqa: ANN401 — the parse boundary yields any JSON value
-    """Parse JSON, rejecting NaN, Infinity, and duplicate object keys."""
-    return json.loads(
-        text, parse_constant=_reject_constant, object_pairs_hook=_reject_duplicate_keys
-    )
+    """Parse JSON, rejecting NaN, Infinity, a number too large for a float, duplicate object keys, and nesting too deep to walk."""
+    try:
+        return json.loads(
+            text,
+            parse_constant=_reject_constant,
+            parse_float=_finite_float,
+            object_pairs_hook=_reject_duplicate_keys,
+        )
+    except RecursionError:
+        raise ValueError("nesting too deep") from None
+
+
+def _finite_float(literal: str) -> float:
+    """Parse a float literal, refusing one that overflows to infinity."""
+    value = float(literal)
+    if not math.isfinite(value):
+        raise ValueError(
+            f"number {sanitize(literal[:MAX_SHOWN_LITERAL])} is not finite"
+        )
+    return value
 
 
 def _reject_constant(name: str) -> object:
@@ -276,17 +306,26 @@ def layout_pattern(layout: dict[str, Any], key: object) -> str | None:
 
 
 def layout_enum(layout: dict[str, Any], key: object) -> list[str] | None:
-    """Return the layout list an enumFrom key names when it is a non-empty list of strings, or None."""
+    """Return the layout list an enumFrom key names, or None when the layout does not declare it.
+
+    A declared key that is not a non-empty list of strings raises: skipping
+    the check there would accept any value under a vocabulary the project wrote.
+    """
     if not isinstance(key, str):
         return None
     members = layout_lookup(layout, key)
+    if members is None:
+        return None
     if (
         isinstance(members, list)
         and members
         and all(isinstance(m, str) for m in members)
     ):
         return members
-    return None
+    raise SchemaError(
+        f"scripts/layout.toml {key} must be a non-empty list of strings "
+        f"(got {sanitize(repr(members)[:MAX_SHOWN_LITERAL])})"
+    )
 
 
 def layout_lookup(data: dict[str, Any], dotted: str) -> object:
@@ -353,6 +392,8 @@ def validate_record(record: object, schema: dict[str, Any]) -> list[str]:
         _validate_value(record, schema, "$", run)
     except SchemaError as exc:
         run.errors.append(f"schema: {exc}")
+    except RecursionError:
+        run.errors.append("$: nesting too deep to validate")
     return run.errors
 
 
@@ -416,7 +457,7 @@ def _check_string(
         errors.append(f"{path}: longer than maxLength {schema['maxLength']}")
     if "pattern" in schema:
         _check_pattern(value, schema["pattern"], path, errors)
-    if schema.get("format") == "date-time" and not DATE_TIME_RE.match(value):
+    if schema.get("format") == "date-time" and not DATE_TIME_RE.fullmatch(value):
         errors.append(f"{path}: {json.dumps(value)} is not an ISO 8601 date-time")
 
 
@@ -428,10 +469,19 @@ def _check_pattern(value: str, pattern: object, path: str, errors: list[str]) ->
             "is not a valid regex (check its patternFrom source in "
             "scripts/layout.toml)"
         )
-    elif re.search(pattern, value) is None:
+    elif re.search(_end_anchored(pattern), value) is None:
         errors.append(
             f"{path}: {json.dumps(value)} does not match pattern {sanitize(pattern)}"
         )
+
+
+def _end_anchored(pattern: str) -> str:
+    """Return the pattern with a closing `$` read as the end of the string: `$` alone also matches before a final newline."""
+    body = pattern[:-1]
+    escaped = (len(body) - len(body.rstrip("\\"))) % 2 == 1
+    if pattern.endswith("$") and not escaped:
+        return body + r"\Z"
+    return pattern
 
 
 def _is_valid_pattern(pattern: object) -> TypeGuard[str]:

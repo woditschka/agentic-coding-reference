@@ -185,15 +185,8 @@ class SurfaceRoster(unittest.TestCase):
 
 
 class SliceTriggers(unittest.TestCase):
-    def triggers(self, features, kinds=("prod",), history=None, context=None):
-        inputs = PlanInputs(
-            features,
-            history or a_history(),
-            context or PlanContext("first"),
-            a_layout(),
-            a_review_config(),
-            SOME_TREE,
-        )
+    def triggers(self, features, kinds=("prod",), **over):
+        inputs = plan_inputs(features, **over)
         return slice_triggers(inputs, list(kinds))
 
     def test_a_clean_small_change_has_none(self):
@@ -263,7 +256,7 @@ class SliceTriggers(unittest.TestCase):
 
         self.assertEqual(self.triggers(features), ["security-surface"])
 
-    def test_null_counts_read_as_zero(self):
+    def test_null_size_counts_alone_are_no_trigger(self):
         features = features_of(
             [A_PROD_FILE],
             prod_lines=None,
@@ -271,9 +264,38 @@ class SliceTriggers(unittest.TestCase):
             module_count=None,
             binary_files=None,
         )
+
+        self.assertEqual(self.triggers(features), [])
+
+    def test_a_null_history_count_of_an_existing_ledger_is_a_trigger(self):
+        for count in ("build_retries", "design_revisions"):
+            with self.subTest(count=count):
+                history = {**a_history(), count: None}
+
+                self.assertEqual(
+                    self.triggers(features_of([A_PROD_FILE]), history=history),
+                    ["null-history"],
+                )
+
+    def test_a_null_history_without_a_ledger_is_no_trigger(self):
         history = {**a_history(), "build_retries": None}
 
-        self.assertEqual(self.triggers(features, history=history), [])
+        triggers = self.triggers(
+            features_of([A_PROD_FILE]), history=history, ledger_present=False
+        )
+
+        self.assertEqual(triggers, [])
+
+    def test_a_path_in_the_runtime_tree_is_a_trigger(self):
+        for path in (
+            ".claude/agents/security-reviewer.md",
+            ".claude/settings.json",
+            ".github/workflows/ci.yml",
+            "scripts/layout.toml",
+            "../product-api/.github/workflows/ci.yml",
+        ):
+            with self.subTest(path=path):
+                self.assertIn("runtime-tree", self.triggers(features_of([path])))
 
 
 class FirstPassLadder(unittest.TestCase):
@@ -367,6 +389,56 @@ class FirstPassLadder(unittest.TestCase):
 
         self.assertEqual((plan.risk, plan.triggers), ("high", ("null-features",)))
 
+    def test_an_empty_change_set_takes_the_full_battery_despite_a_declared_extra(self):
+        layout = replace(a_layout(), extra_reviewers=(EXTRA_REVIEWER,))
+
+        plan = derive(features_of([]), layout=layout)
+
+        self.assertEqual(
+            (plan.risk, plan.roster, plan.triggers),
+            ("high", (*FLOOR, EXTRA_REVIEWER), ("empty-change-set",)),
+        )
+
+    def test_an_unprovable_input_takes_the_full_battery_before_the_surface_path(self):
+        plan = derive(features_of([A_DOC]), forced=("layout-changed",))
+
+        self.assertEqual(
+            (plan.risk, plan.roster, plan.scope, plan.triggers),
+            ("high", FLOOR, "full-diff", ("layout-changed",)),
+        )
+
+    def test_a_runtime_tree_change_keeps_the_whole_roster(self):
+        plan = derive(features_of([A_RUNTIME_FILE]))
+
+        self.assertEqual((plan.risk, plan.roster), ("high", FLOOR))
+        self.assertIn("runtime-tree", plan.triggers)
+
+    def test_a_member_the_governing_plan_read_and_this_one_lacks_is_a_trigger(self):
+        earlier = {"api": {"present": True, "tree_sha": SOME_PREV_TREE}}
+        for now in (None, {}, {"api": {"present": False, "tree_sha": None}}):
+            with self.subTest(members=now):
+                plan = derive(
+                    features_of([A_DOC]),
+                    context=replace(PlanContext("fix"), prev_members=earlier),
+                    members=now,
+                )
+
+                self.assertEqual(
+                    (plan.risk, plan.roster, plan.triggers),
+                    ("high", FLOOR, ("member-absent",)),
+                )
+
+    def test_a_member_absent_in_both_plans_is_no_trigger(self):
+        absent = {"api": {"present": False, "tree_sha": None}}
+
+        plan = derive(
+            features_of([A_DOC]),
+            context=replace(PlanContext("fix"), prev_members=absent),
+            members=absent,
+        )
+
+        self.assertEqual(plan.risk, "low")
+
     def test_a_surface_no_reviewer_maps_to_fails_closed(self):
         review = a_review_config(
             surface_reviewers={"docs": (), "test": (), "config": ()}
@@ -425,15 +497,55 @@ class SecurityReviewerFollowsTheSurface(unittest.TestCase):
 class FixCycle(unittest.TestCase):
     def test_a_contained_fix_reruns_the_dissenters_only(self):
         plan = derive(
-            features_of([A_CONFIG_FILE]),
-            context=a_fix_context(),
-            delta=a_delta([A_CONFIG_FILE], ["config"]),
+            features_of([A_TEST_FILE]),
+            context=replace(
+                a_fix_context(),
+                reviewed_files=(A_TEST_FILE,),
+                dissenters=(CODE_REVIEWER, TEST_REVIEWER),
+            ),
+            delta=a_delta([A_TEST_FILE], ["test"]),
         )
 
         self.assertEqual(
-            (plan.risk, plan.scope, plan.roster), ("low", "fix-delta", (CODE_REVIEWER,))
+            (plan.risk, plan.scope, plan.roster),
+            ("low", "fix-delta", (CODE_REVIEWER, TEST_REVIEWER)),
         )
         self.assertIn("fix contained to reviewed surface", plan.rationale)
+
+    def test_a_contained_production_delta_brings_both_code_dimensions(self):
+        context = replace(
+            a_fix_context(),
+            reviewed_files=(A_PROD_FILE, A_DOC),
+            dissenters=(DOC_REVIEWER,),
+            open_findings=(),
+        )
+
+        plan = derive(
+            features_of([A_PROD_FILE, A_DOC], prod_lines=SOME_LINES),
+            context=context,
+            delta=a_delta([A_PROD_FILE, A_DOC], ["prod", "docs"]),
+        )
+
+        self.assertEqual(
+            (plan.risk, plan.scope, plan.roster),
+            ("low", "fix-delta", (CODE_REVIEWER, TEST_REVIEWER, DOC_REVIEWER)),
+        )
+
+    def test_a_contained_test_delta_brings_the_test_reviewer(self):
+        context = replace(
+            a_fix_context(),
+            reviewed_files=(A_TEST_FILE, A_DOC),
+            dissenters=(DOC_REVIEWER,),
+            open_findings=(),
+        )
+
+        plan = derive(
+            features_of([A_TEST_FILE, A_DOC]),
+            context=context,
+            delta=a_delta([A_TEST_FILE], ["test"]),
+        )
+
+        self.assertIn(TEST_REVIEWER, plan.roster)
 
     def test_a_delta_at_the_size_threshold_stays_low(self):
         plan = derive(
@@ -457,7 +569,9 @@ class FixCycle(unittest.TestCase):
             delta=a_delta([A_DOC], ["docs"]),
         )
 
-        self.assertEqual((plan.risk, plan.roster), ("low", (CODE_REVIEWER,)))
+        self.assertEqual(
+            (plan.risk, plan.roster), ("low", (CODE_REVIEWER, DOC_REVIEWER))
+        )
         self.assertIn("fix contained to reviewed surface", plan.rationale)
 
     def test_an_escape_into_production_reads_cold_with_the_full_roster(self):
@@ -491,7 +605,7 @@ class FixCycle(unittest.TestCase):
         )
 
         self.assertEqual((plan.risk, plan.scope), ("low", "fix-delta"))
-        self.assertEqual(plan.roster, (TEST_REVIEWER, DOC_REVIEWER))
+        self.assertEqual(plan.roster, (CODE_REVIEWER, TEST_REVIEWER, DOC_REVIEWER))
         self.assertIn("unreviewed docs surface", plan.rationale)
 
     def test_an_escape_reaching_production_beside_docs_reads_cold(self):
@@ -587,7 +701,8 @@ class FixCycle(unittest.TestCase):
         )
 
         self.assertEqual(
-            (plan.risk, plan.scope, plan.roster), ("low", "fix-delta", (CODE_REVIEWER,))
+            (plan.risk, plan.scope, plan.roster),
+            ("low", "fix-delta", (CODE_REVIEWER, TEST_REVIEWER)),
         )
 
     def test_an_oversize_delta_takes_the_full_roster_over_the_delta(self):
@@ -819,7 +934,7 @@ class FixCycle(unittest.TestCase):
         plan = derive(features, context=context, delta=a_delta([A_PROD_FILE], ["prod"]))
 
         self.assertEqual((plan.risk, plan.scope), ("low", "fix-delta"))
-        self.assertEqual(plan.roster, (CODE_REVIEWER, SECURITY_REVIEWER))
+        self.assertEqual(plan.roster, (CODE_REVIEWER, TEST_REVIEWER, SECURITY_REVIEWER))
 
     def test_a_delta_on_a_probe_hit_retains_the_security_reviewer(self):
         context = replace(
@@ -838,7 +953,7 @@ class FixCycle(unittest.TestCase):
         )
 
         self.assertEqual((plan.risk, plan.scope), ("low", "fix-delta"))
-        self.assertEqual(plan.roster, (CODE_REVIEWER, SECURITY_REVIEWER))
+        self.assertEqual(plan.roster, (CODE_REVIEWER, TEST_REVIEWER, SECURITY_REVIEWER))
 
     def test_a_delta_off_the_probe_hits_leaves_the_security_reviewer_out(self):
         context = replace(
@@ -855,7 +970,8 @@ class FixCycle(unittest.TestCase):
         plan = derive(features, context=context, delta=a_delta([A_PROD_FILE], ["prod"]))
 
         self.assertEqual(
-            (plan.risk, plan.scope, plan.roster), ("low", "fix-delta", (CODE_REVIEWER,))
+            (plan.risk, plan.scope, plan.roster),
+            ("low", "fix-delta", (CODE_REVIEWER, TEST_REVIEWER)),
         )
 
     def test_a_dissenter_outside_the_roster_fails_closed(self):
@@ -887,7 +1003,8 @@ class FixCycle(unittest.TestCase):
         )
 
         self.assertEqual(
-            (plan.risk, plan.scope, plan.roster), ("low", "fix-delta", (CODE_REVIEWER,))
+            (plan.risk, plan.scope, plan.roster),
+            ("low", "fix-delta", (CODE_REVIEWER, TEST_REVIEWER)),
         )
 
     def test_a_capped_basis_that_cannot_be_recomputed_fails_closed(self):

@@ -64,6 +64,28 @@
       "type": "integer",
       "minimum": 0
     },
+    "start": {
+      "description": "The commits the slice started from, written by the engine on the slice's first decision alone, before any dispatch-start. The review plan, the change set every reviewer reads, and the fix-delta baseline compare against them for the rest of the slice, whatever is committed since. Absent on every later decision, on an override, and on a slice that had already started; a slice without it reviews with the full roster.",
+      "type": "object",
+      "required": [
+        "commit"
+      ],
+      "properties": {
+        "commit": {
+          "description": "The project's HEAD commit. A bare hex object name: the consumer resolves it through git before any diff.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{40,64}$"
+        },
+        "members": {
+          "description": "The HEAD commit of each declared workspace member that was checked out, by member key. Absent for a single repository.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40,64}$"
+          }
+        }
+      }
+    },
     "reason": {
       "description": "Why an override was ordered. Required on rule 'override'.",
       "type": "string",

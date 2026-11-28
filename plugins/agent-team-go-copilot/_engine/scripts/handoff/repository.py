@@ -145,5 +145,16 @@ def _git_lines(*argv: str) -> list[str] | None:
     return proc.stdout.splitlines()
 
 
+def head_commit(directory: str | None = None) -> str | None:
+    """Return the commit HEAD names in the directory's repository; None when there is none or git cannot run."""
+    location = [] if directory is None else ["-C", directory]
+    try:
+        proc = _git(*location, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+    except OSError:
+        return None
+    commit = proc.stdout.strip()
+    return commit if proc.returncode == 0 and commit else None
+
+
 def _git(*argv: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["git", *argv], capture_output=True, text=True, check=False)

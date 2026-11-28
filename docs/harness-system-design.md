@@ -45,7 +45,8 @@ The Python lives in five trees with one direction of flow. The shipped runtime u
 | `changeset/config.py` | anti-corruption layer | The exclude-glob section of the layout, only |
 | `changeset/workspace.py` | anti-corruption layer | The `[workspace]` section of the layout: the members, their sibling paths, stacks, contract globs, and dependencies; empty for a single repository |
 | `changeset/git_facts.py` | gateway | Every git invocation, under one canonical environment, with untrusted-ref hardening; the `ChangeSet` record and its resolution |
-| `changeset/emit.py` | verb | The base-ref rule, the tree override a fix-delta review reads, and the emit verb |
+| `changeset/baseline.py` | gateway | The commit a slice's review compares against: the start its first routing decision records, or the merge base with the default branch and the reason |
+| `changeset/emit.py` | verb | The base-ref rule, the tree override a fix-delta review reads, the unfiltered layout check, and the emit verb |
 | `backlog.py` | application | The outer loop's candidate set through the project-owned connector |
 | `doctor.py` | application | The blocking validator of a project's briefs against the expectations manifest |
 | `accounting.py` | vendored module | Transcript usage to tokens and list-price cost; the byte-identical copy of the tools module |
@@ -72,7 +73,7 @@ Execution model, as it exists:
 | Repository gateway | `handoff/repository.py`, `handoff/non_goals.py` | the timestamps leaf; the Non-Goals delta reads through the gateway's protocol |
 | Append gates and the audit | `handoff/autofix.py`, `handoff/gates.py` | the ledger, the leaves, and the repository gateway; the gates add the audit |
 | Middle | `handoff/routing.py`, `handoff/cost.py`, `handoff/board.py`, `handoff/view.py` | the ledger and the leaves; the routing core adds the routing leaves, the cost overlay adds the vendored `accounting`, the board adds the overlay, the view adds the board and the overlay's figures record |
-| Gateways and models | `changeset/git_facts.py`, `changeset/emit.py`, `grading/features.py`, `grading/handoff_facts.py`, `grading/planner.py` | their own package's leaves, the layout layer, and the change-set gateway |
+| Gateways and models | `changeset/git_facts.py`, `changeset/baseline.py`, `changeset/emit.py`, `grading/features.py`, `grading/handoff_facts.py`, `grading/planner.py` | their own package's leaves, the layout layer, and the change-set gateway |
 | Composition roots | `handoff.py`, `grading.py`, `changeset.py`, `doctor.py` | the packages they compose |
 
 Every import edge under `core/scripts` is declared in the battery's allow table ([ADR: runtime package layout](adr/2026-07-06-the-python-core.md)). An undeclared edge, a declared edge with no file, or a bare entry import fails step 1g. One dynamic edge exists outside the static gate: the grading gateway imports `handoff` through `importlib`, both on the read that parses each ledger line and on the plan-record append. Because that edge is dynamic, the grading context re-derives over raw records the one ledger rule it shares with the router: which design-block validly supersedes another. The typed original is `handoff/ledger.py`'s; `grading/planner.py` and `grading/handoff_facts.py` each carry the same rule, and their suites pin it. Sanitization lives in the lowest layer, `handoff/schema.py`, so agent bytes never reach a terminal from any layer above it.
@@ -178,7 +179,7 @@ Values live in source; this table names the constants with cross-module meaning 
 | `STANDING_HALTS`, `STANDING_RULE` | The halts only a human answer lifts, and the decision returned while one has none | `handoff/ledger.py` |
 | Role names | `IMPLEMENTER`, `ROUTINE_IMPLEMENTER`, `DESIGNER`, `PRODUCT`, `PLANNER`, `PLAN_ENGINE`, `GRADER`, `HUMAN` | `handoff/records.py` |
 | `SURFACE_REVIEWERS`, `STACK_DEFAULT_KEYS`, the size threshold | The surface-to-reviewer map, the two defaultable layout tables, the oversize trigger | `grading/config.py` |
-| `_GIT_ENV`, the tree-sha pattern | Deterministic git environment; the only accepted tree name shape | `changeset/git_facts.py` |
+| `_GIT_ENV`, the tree-sha pattern, `run_diff` | Deterministic git environment without the variables that redirect a diff; the only accepted tree name shape; every diff with no external driver, no text conversion, and fixed header prefixes | `changeset/git_facts.py` |
 | Engine timeout, route re-read delay, route hook timeout | Child-process bounds around the plan engine and the stop hook | `handoff.py`, `intake-stop-guard.py` |
 | `STACKS`, `TOOLS`, `CHANNELS`, `ENGINE_SLIVER`, `PLUGIN_NAMESPACE` | The producer rosters | `registry.py` |
 | `RUFF_TARGETS`, `ENTRY_MODULES`, the suite floors | The lint scope, the solo mypy entries, the minimum suite counts | `verify_harness/checks/lint.py`, `suites.py`, `sync.py` |
@@ -205,7 +206,7 @@ Every input the harness's Python reads is bounded, and no path is hot: the cost 
 | One slice's handoff ledger (`.scratch/handoff.jsonl`) | Tens of records; the largest recorded eval ledger holds 62 lines | Per dispatch, bounded by the slice's retry and review caps | One appending process at a time; every reader loads the whole file | Read whole into a list of records; routing scans it once per call |
 | The recorded eval corpus (`evals/results/runs/`) | 307 committed ledgers, 7,338 lines in total | Per committed run | Read-only by the replay and summarize scripts | Loaded folder by folder; never indexed |
 | A fuzz run (`fuzz-handoff.py`, `fuzz-grading.py`) | 250 ledgers of up to 14 lines, and 25 projects of up to 10 records, by default | Per invocation, by flag | Generated and discarded in one process | Plain lists; the differential comparison is a per-ledger equality |
-| A change set (`scripts/changeset.py`) | The working tree's diff against `HEAD`: tens of files | Per slice | One reader | Read once through the git gateway; classified by a single pass over the paths |
+| A change set (`scripts/changeset.py`) | The working tree's diff against the slice's starting commit: tens of files | Per slice | One reader | Read once through the git gateway; classified by a single pass over the paths |
 
 - **Hot paths:** none. Every script runs once per hook or dispatch over the bounded inputs above.
 - **Limits:** none imposed by the deployment beyond the sandbox's file allow-list. A hand-written structure appears nowhere in the tree; every collection is a standard-library type.
@@ -307,6 +308,8 @@ Invariants the machine holds:
 - A `routine`-rated initial and an all-autofix fix round run the routine implementer; one miss retires it for the slice; recovery paths run the base pin ([ADR: evidence-gated dynamic tiering](adr/2026-06-11-model-tiering.md)).
 - A build pass is refused while a PRD-changing consultation has no design response ([ADR: design-sync gate](adr/2026-07-18-design-truth-mid-slice.md)).
 - A recorded halt of a standing rule holds until a `human-decision` with outcome `continue` names its line; no agent record, later decision or override lifts it, and the append refuses an answer that names none ([ADR: a halt stands](adr/2026-11-26-a-halt-stands-until-a-human-answers.md)).
+- A slice's first `route-decision` records the commits it starts from, before any `dispatch-start`. The review plan and the change set compare against them; a slice without a usable start reviews with the full roster.
+- The append command refuses the engine's own records: a `route-decision`, a `grader-features`, and a `review-plan` authored `review-plan-engine`.
 - Once a slice holds a `route-decision`, a `dispatch-start` whose author the latest one does not name is refused at append ([ADR: the routing decision is a record](adr/2026-11-26-the-routing-decision-is-a-record.md)).
 - A review, a grading and a completion count only for a build newer than the latest entry, design block and failure; a grader record decides only an earned or an ordered grading ([ADR: current inputs](adr/2026-11-26-review-reads-current-inputs.md)).
 - Fix owners run one at a time, the most upstream first; an escalate finding halts before any of them ([ADR: upstream first](adr/2026-11-26-fix-owners-run-upstream-first.md)).

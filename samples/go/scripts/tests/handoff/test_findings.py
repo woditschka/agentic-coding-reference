@@ -234,11 +234,26 @@ class FindingShapeErrors(unittest.TestCase):
             ],
         )
 
-    def test_channel_findings_stay_valid_on_an_approved_verdict(self):
-        findings = [a_finding(tag="escalate"), a_finding(tag="truncation")]
+    def test_escalate_and_clarify_stay_valid_on_an_approved_verdict(self):
+        findings = [
+            a_finding(tag="escalate"),
+            a_finding(tag="clarify", clarify_target="system-design-expert"),
+        ]
         entry = feedback_entry(verdict="approved", findings=findings)
 
         self.assertEqual(finding_shape_errors(entry, findings), [])
+
+    def test_a_truncation_finding_on_an_approved_verdict_is_an_error(self):
+        findings = [a_finding(tag="truncation")]
+        entry = feedback_entry(verdict="approved", findings=findings)
+
+        self.assertEqual(
+            finding_shape_errors(entry, findings),
+            [
+                "finding 1 is tag 'truncation' on an approved verdict; "
+                "record changes_requested or drop the finding"
+            ],
+        )
 
     def test_indexes_count_every_raw_item_and_skip_non_objects(self):
         findings = ["junk", a_finding(tag="clarify")]

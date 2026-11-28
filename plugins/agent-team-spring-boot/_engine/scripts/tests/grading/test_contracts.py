@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from grading.contracts import check_contracts_sync
+from grading.contracts import check_contracts_sync, design_doc_absent
 
 SOME_REQ_ID = "REQ-VET-003"
 ANOTHER_REQ_ID = "REQ-VET-001"
@@ -47,9 +47,43 @@ class ContractsSync(unittest.TestCase):
         self._write("prd.md", "anything")
         self.assertEqual(check_contracts_sync(SOME_REQ_ID, self.root), [])
 
-    def test_absent_prd_checks_only_the_design_doc(self):
+        self.assertTrue(design_doc_absent(self.root))
+
+    def test_a_present_design_doc_is_not_vacuous(self):
         self._write("system-design.md", SOME_REQ_ID)
+        self.assertFalse(design_doc_absent(self.root))
+
+    def test_an_absent_prd_beside_a_design_doc_fails(self):
+        self._write("system-design.md", SOME_REQ_ID)
+        failures = check_contracts_sync(SOME_REQ_ID, self.root)
+        self.assertEqual(len(failures), 1)
+        self.assertIn("docs/prd.md is absent", failures[0])
+
+    def test_an_id_inside_an_html_comment_is_not_presence(self):
+        self._write("prd.md", f"<!-- {SOME_REQ_ID} -->")
+        self._write("system-design.md", f"<!--\nretired: {SOME_REQ_ID}\n-->\n")
+        failures = check_contracts_sync(SOME_REQ_ID, self.root)
+        self.assertEqual(len(failures), 2)
+
+    def test_an_id_after_a_closed_comment_is_presence(self):
+        self._write("prd.md", f"<!-- note --> {SOME_REQ_ID}")
+        self._write("system-design.md", f"<!-- a -->{SOME_REQ_ID}<!-- b -->")
         self.assertEqual(check_contracts_sync(SOME_REQ_ID, self.root), [])
+
+    def test_an_unclosed_comment_hides_everything_after_it(self):
+        self._write("prd.md", SOME_REQ_ID)
+        self._write("system-design.md", f"<!-- never closed\n{SOME_REQ_ID}\n")
+        failures = check_contracts_sync(SOME_REQ_ID, self.root)
+        self.assertEqual(len(failures), 1)
+
+    def test_a_design_doc_that_is_not_utf8_fails_with_its_name(self):
+        self._write("prd.md", SOME_REQ_ID)
+        (self.root / "docs" / "system-design.md").write_bytes(
+            b"caf\xe9 " + SOME_REQ_ID.encode()
+        )
+        failures = check_contracts_sync(SOME_REQ_ID, self.root)
+        self.assertEqual(len(failures), 1)
+        self.assertIn("docs/system-design.md is not valid UTF-8", failures[0])
 
     def test_a_malformed_req_id_fails_loud(self):
         self._write("system-design.md", "whatever")

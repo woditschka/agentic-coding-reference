@@ -17,6 +17,9 @@ ESCALATE_TAG = "escalate"
 TRUNCATION_TAG = "truncation"
 FIX_ROUTABLE_TAGS = frozenset({AUTOFIX_TAG, BLOCKED_TAG})
 CHANNEL_TAGS = frozenset({TRUNCATION_TAG, CLARIFY_TAG, ESCALATE_TAG})
+# An approval carries no work left to do: a fix would be dropped, and a
+# truncation says the review did not finish. Escalate and clarify stay legal.
+NOT_ON_APPROVAL_TAGS = FIX_ROUTABLE_TAGS | {TRUNCATION_TAG}
 # Findings dispatch to their owners in this order, however the records list them.
 OWNER_ORDER = (IMPLEMENTER, PRODUCT, DESIGNER)
 
@@ -123,7 +126,7 @@ def finding_shape_errors(entry: Entry, findings: list[Any]) -> list[str]:
         f"finding {i} is tag '{raw_tag(f)}' on an approved verdict; "
         "record changes_requested or drop the finding"
         for i, f in objects
-        if approved and raw_tag(f) in FIX_ROUTABLE_TAGS
+        if approved and raw_tag(f) in NOT_ON_APPROVAL_TAGS
     )
     return errors
 

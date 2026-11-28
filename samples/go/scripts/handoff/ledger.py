@@ -343,13 +343,15 @@ def pending_human_request(log: Sequence[Entry]) -> Entry | None:
 def pending_human_requests(log: Sequence[Entry]) -> list[Entry]:
     """Return every unanswered human-targeted consultation-request, earliest first.
 
-    A request is answered by a later consultation-response on its slice. It
-    is superseded by a later request from the same author that targets a
+    A request is answered by a later consultation-response on its slice that
+    names it or a later request; a response naming an earlier request, or no
+    request at all, leaves it pending. It is superseded by a later request from the same author that targets a
     specialist: that author moved on. Another agent's request supersedes
     nothing, and a later human-targeted request supersedes nothing, since
     both wait on the same human.
     """
     pending: dict[str, list[Entry]] = {}
+    by_line = {entry.no: entry for entry in log}
     for entry in log:
         req_id = entry.req_id
         if not isinstance(req_id, str):
@@ -366,11 +368,33 @@ def pending_human_requests(log: Sequence[Entry]) -> list[Entry]:
                     if held.record.author != record.author  # type: ignore[union-attr]
                 ]
         elif isinstance(record, ConsultationResponse):
-            pending[req_id] = []
+            # A response answers the request it names: it closes the human
+            # requests up to that line, and nothing when it names no request.
+            named = _named_request_line(by_line, entry)
+            if named is not None:
+                pending[req_id] = [
+                    held for held in pending.get(req_id, []) if held.no > named
+                ]
     return sorted(
         (entry for entries in pending.values() for entry in entries),
         key=lambda entry: entry.no,
     )
+
+
+def _named_request_line(by_line: dict[int, Entry], response: Entry) -> int | None:
+    """Return the line of the earlier request of its slice a response names, or None when it names none."""
+    record = response.record
+    named = record.in_response_to if isinstance(record, ConsultationResponse) else None
+    if not isinstance(named, int) or isinstance(named, bool) or named >= response.no:
+        return None
+    target = by_line.get(named)
+    if (
+        target is None
+        or target.req_id != response.req_id
+        or not isinstance(target.record, ConsultationRequest)
+    ):
+        return None
+    return named
 
 
 def unstarted_substantive(log: Sequence[Entry]) -> list[Entry]:

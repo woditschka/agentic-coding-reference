@@ -203,6 +203,14 @@ class SchemaGate:
         return validate_record(entry.raw, schema)
 
 
+@dataclass(slots=True)
+class SplitWalk:
+    """The split entries Gate 1 accepted so far, and the first line the walk has not judged."""
+
+    accepted: list[tuple[Entry, PrdEntry]] = field(default_factory=list)
+    scanned: int = 0
+
+
 @dataclass(frozen=True, slots=True)
 class RouteContext:
     """The parsed log narrowed to one slice, with the gate and the decision forms."""
@@ -218,6 +226,7 @@ class RouteContext:
     # Results that depend only on a ledger prefix, shared by every truncated
     # reading of this slice so the split walk stays linear.
     memo: dict[tuple[str, int, int], bool] = field(default_factory=dict, compare=False)
+    split_walk: SplitWalk | None = field(default_factory=SplitWalk, compare=False)
 
     def latest(self, cls: type[_RecordT]) -> tuple[Entry, _RecordT] | None:
         """Return the slice's latest entry whose record is a `cls`."""
@@ -710,16 +719,24 @@ def _accepted_entries(ctx: RouteContext, before: int) -> list[tuple[Entry, PrdEn
     the accepted sequence, so a correction after a bounce is judged against
     the entries that stood, not against the mistake.
     """
-    accepted: list[tuple[Entry, PrdEntry]] = []
+    # The accepted sequence before a line depends on the records before that
+    # line alone, so every context cut from this ledger shares one walk. A
+    # context without a walk re-derives the sequence on every call.
+    walk = ctx.split_walk if ctx.split_walk is not None else SplitWalk()
     for entry in ctx.records:
         if entry.no >= before:
             break
+        if entry.no < walk.scanned:
+            continue
+        # Marked before the entry is judged: judging it routes a prefix of
+        # the ledger, which reads the entries already walked.
+        walk.scanned = entry.no + 1
         record = entry.record
         if not isinstance(record, PrdEntry) or record.slice_of is None:
             continue
-        if _slice_sequence_defect(ctx, [*accepted, (entry, record)]) is None:
-            accepted.append((entry, record))
-    return accepted
+        if _slice_sequence_defect(ctx, [*walk.accepted, (entry, record)]) is None:
+            walk.accepted.append((entry, record))
+    return [pair for pair in walk.accepted if pair[0].no < before]
 
 
 def _slice_sequence_defect(
@@ -994,7 +1011,7 @@ def _review_state(ctx: RouteContext) -> Decision:
     )
     if unfit is not None:
         return unfit
-    roster = pass_roster(ctx.records, build_pass_line, ctx.roster)
+    roster = pass_roster(ctx.records, build_pass_line, ctx.roster, ctx.layout)
     if isinstance(roster, PlannerStep):
         return _planner_decision(ctx, roster)
     review = _review_pass(ctx, build_pass_line, roster)
@@ -1038,10 +1055,20 @@ def _stale_inputs(ctx: RouteContext, build_pass_line: int) -> Decision | None:
     prd = ctx.latest(PrdEntry)
     design = ctx.latest(DesignBlock)
     design_line = design[0].no if design is not None else 0
+    # A human intake after the latest entry is an instruction no entry has
+    # taken up: it routes as the intake it is, whatever landed after it.
+    intake = ctx.latest(IntakeDecision)
+    if intake is not None and intake[0].no > (prd[0].no if prd is not None else 0):
+        return _intake_row(ctx, intake[0])
     # A designer-authored entry opens a refactor sibling, which has no
     # triage of its own to wait for.
     if prd is not None and prd[0].no > design_line and prd[1].author != DESIGNER:
         return _prd_entry_row(ctx, prd[0], prd[1])
+    # Gate 1 holds wherever the entry sits: a design, a build, or a
+    # consultation recorded after it never carries it past its gate.
+    stood = _product_entry_gate(ctx)
+    if stood is not None:
+        return stood
     if design is not None:
         gated = _design_block_row(ctx, design[0], design[1])
         # Gate 2 sends every design-block to the implementer, so a block
@@ -1052,6 +1079,34 @@ def _stale_inputs(ctx: RouteContext, build_pass_line: int) -> Decision | None:
     if failure is not None and failure[0].no > build_pass_line:
         return _build_failure_state(ctx)
     return None
+
+
+def _product_entry_gate(ctx: RouteContext) -> Decision | None:
+    """Return the Gate 1 bounce of the latest product-authored prd-entry, or None when it passes or none exists."""
+    latest = next(
+        (
+            entry
+            for entry in reversed(ctx.records)
+            if isinstance(entry.record, PrdEntry) and entry.record.author != DESIGNER
+        ),
+        None,
+    )
+    if latest is None or not isinstance(latest.record, PrdEntry):
+        return None
+    # The scope lock compares the working tree with the last commit, so it
+    # holds only while the entry is the latest record: once the change is
+    # committed, a re-run would bounce a slice that passed.
+    errors = ctx.gate_errors(latest, "prd-entry") or _slice_continuity_errors(
+        ctx, latest, latest.record
+    )
+    if not errors:
+        return None
+    return _bounce_cap(ctx, latest, "prd-gate-failed", errors) or ctx.bounce(
+        PRODUCT,
+        "prd-gate-failed",
+        f"prd-entry at line {latest.no} failed its gate; re-dispatch upstream",
+        errors,
+    )
 
 
 def _bounce_cap(
@@ -1373,7 +1428,7 @@ def _escalate_carriers(ctx: RouteContext, build_pass_line: int) -> dict[str, Ent
     # re-recorded one halts: the human is asked once, about the one that
     # stands. Gate 4 never reads a reviewer the plan dropped, so that
     # reviewer's finding halts as recorded.
-    roster = pass_roster(ctx.records, build_pass_line, ctx.roster)
+    roster = pass_roster(ctx.records, build_pass_line, ctx.roster, ctx.layout)
     gated = ctx.roster if isinstance(roster, PlannerStep) else roster.reviewers
     return {
         reviewer: entry
@@ -1426,12 +1481,14 @@ def _escalate_row(ctx: RouteContext) -> Decision | None:
         for finding in entry.record.findings
         if finding.tag == ESCALATE_TAG
     )
-    roster = pass_roster(ctx.records, line, ctx.roster)
+    roster = pass_roster(ctx.records, line, ctx.roster, ctx.layout)
     reviewers = ctx.roster if isinstance(roster, PlannerStep) else roster.reviewers
     reported = {
         entry.author: entry.record
         for entry in ctx.records
-        if entry.no > line and isinstance(entry.record, ReviewFeedback)
+        if entry.no > line
+        and isinstance(entry.record, ReviewFeedback)
+        and isinstance(entry.author, str)
     }
     approved = all(
         isinstance(verdict := reported.get(reviewer), ReviewFeedback)

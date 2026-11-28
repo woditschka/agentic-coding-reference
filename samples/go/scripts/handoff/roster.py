@@ -20,6 +20,7 @@ PlannerStepKind: TypeAlias = Literal[
     "plan-roster-invalid",
 ]
 GRAY = "gray"
+ALWAYS_FULL = "always-full"
 # A second silent dispatch-start after the one stall retry means stalled.
 SILENT_STARTS_BEFORE_STALL = 2
 
@@ -69,10 +70,32 @@ def auto_grade(layout: dict[str, Any]) -> bool:
     return layout_lookup(layout, "harness.auto_grade") is not False
 
 
+def always_full(layout: dict[str, Any] | None) -> bool:
+    """Return whether the project's review mode sends every pass to the whole roster."""
+    return layout is not None and layout_lookup(layout, "review.mode") == ALWAYS_FULL
+
+
 def pass_roster(
+    records: Sequence[Entry],
+    build_pass_line: int,
+    roster: Sequence[str],
+    layout: dict[str, Any] | None = None,
+) -> PassRoster | PlannerStep:
+    """Resolve this pass's roster from the plans since the build-pass, or name the planner step that obtains one.
+
+    The governing plan is the latest; every engine plan of the pass adds its
+    reviewers to it, so a later plan never subtracts. A project in
+    always-full mode takes the whole roster whatever a plan says.
+    """
+    if always_full(layout):
+        return PassRoster(tuple(roster))
+    return _planned_roster(records, build_pass_line, roster)
+
+
+def _planned_roster(
     records: Sequence[Entry], build_pass_line: int, roster: Sequence[str]
 ) -> PassRoster | PlannerStep:
-    """Resolve this pass's roster from the active plan, or name the planner step that obtains one."""
+    """Resolve the roster the plans of this pass name, failing closed to the whole one."""
     plan = active_plan(records, build_pass_line)
     if plan is None:
         return PassRoster(tuple(roster), "no-plan")
@@ -91,7 +114,21 @@ def pass_roster(
     plan_roster = plan_record.roster
     if not plan_roster or any(r not in roster for r in plan_roster):
         return PassRoster(tuple(roster), "invalid-plan")
-    return PassRoster(tuple(r for r in roster if r in plan_roster))
+    named = {*plan_roster, *_engine_named(records, build_pass_line)}
+    return PassRoster(tuple(r for r in roster if r in named))
+
+
+def _engine_named(records: Sequence[Entry], build_pass_line: int) -> set[str]:
+    """Return every reviewer an engine plan since the build-pass names."""
+    return {
+        reviewer
+        for entry in records
+        if entry.no > build_pass_line
+        and isinstance(entry.record, ReviewPlan)
+        and entry.record.author == PLAN_ENGINE
+        for reviewer in entry.record.roster
+        if isinstance(reviewer, str)
+    }
 
 
 def active_plan(
