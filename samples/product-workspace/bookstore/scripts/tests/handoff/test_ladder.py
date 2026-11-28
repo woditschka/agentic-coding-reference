@@ -13,7 +13,6 @@ from handoff import (
     churned_reviewers,
     dissent_ceiling,
     dissents_below_bar,
-    escalate_precedes_pass,
     outstanding_dissent,
     prior_below_bar_dissent,
     reviewer_ladder,
@@ -224,51 +223,6 @@ class Ladder(unittest.TestCase):
         )
 
         self.assertEqual(ladder, ReviewerLadder({}, (), (), (FIRST,)))
-
-
-class EscalateHalt(unittest.TestCase):
-    def test_an_escalate_finding_in_the_previous_pass_halts_the_next(self):
-        records = (
-            a_build_pass(),
-            a_dissent(FIRST, findings=(AN_ESCALATION,)),
-            a_build_pass(),
-        )
-
-        self.assertTrue(
-            escalate_precedes_pass(entries(*records), last_build_pass_line(records))
-        )
-
-    def test_feedback_after_the_build_pass_lifts_the_halt(self):
-        records = (
-            a_build_pass(),
-            a_dissent(FIRST, findings=(AN_ESCALATION,)),
-            a_build_pass(),
-            an_approval(FIRST),
-        )
-
-        self.assertFalse(
-            escalate_precedes_pass(entries(*records), last_build_pass_line(records))
-        )
-
-    def test_an_escalate_finding_two_passes_back_does_not_halt(self):
-        records = (
-            a_build_pass(),
-            a_dissent(FIRST, findings=(AN_ESCALATION,)),
-            a_build_pass(),
-            an_approval(FIRST),
-            a_build_pass(),
-        )
-
-        self.assertFalse(
-            escalate_precedes_pass(entries(*records), last_build_pass_line(records))
-        )
-
-    def test_a_previous_pass_without_an_escalate_does_not_halt(self):
-        records = (a_build_pass(), a_dissent(FIRST), a_build_pass())
-
-        self.assertFalse(
-            escalate_precedes_pass(entries(*records), last_build_pass_line(records))
-        )
 
 
 class DissentCeiling(unittest.TestCase):

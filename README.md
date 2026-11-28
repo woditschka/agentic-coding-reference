@@ -6,6 +6,8 @@
 
 Describe a feature. Specialist agents carry it through requirements, design, TDD implementation, review, and grading, working from durable specs that remember what agents forget. You make the merge decision. This repository, the **Agentic Coding Reference**, builds, proves, and ships that team.
 
+**The idea:** this is the funnel good teams have always used, staffed with agents. It starts wide, with an open conversation between you and the experts, and narrows through loops at every scale: test-first inside, review around it, design and requirements around that. Each loop catches what the one inside it cannot, which is how non-deterministic workers, human or model, arrive at a result that holds. It runs frugally in time and in money: work in parallel where it is independent, do only what earns its place, and give each job the expert and the model it needs.
+
 **Seen, not claimed:** [a real recorded run](docs/feature-walkthrough.md) takes a bug report to a reviewed, graded, merge-ready change in 10 minutes for $3.90, catching a paging regression the green test suite missed.
 
 > **TL;DR** — Coding agents forget and drift. Better prompts do not fix that; engineering discipline does. This reference turns TDD, DDD, ADRs, ubiquitous language, and durable specs into the memory and feedback substrate an agentic coding workflow runs on. Decisions survive across sessions. Nested feedback loops catch drift before it compounds. The pipeline is not the point; the disciplines are. Adopt it with `/materialize` or the `agent-team` marketplace plugins, and run it with Claude Code, Copilot CLI, or OpenCode.
@@ -169,7 +171,7 @@ Claims about agent harnesses are cheap; measurements are not. **The series is pu
 
 ## Under the Hood
 
-- **Understand the machinery in depth.** [`agentic-harness.md`](docs/agentic-harness.md): the four-loop model, slice definition, agent roster, handoff contract, grading, recovery.
+- **Understand the machinery in depth.** [`agentic-harness.md`](docs/agentic-harness.md): how the harness behaves, the four-loop model, slice definition, agent roster, handoff contract, grading, recovery.
 - **Study the architecture or migrate stepwise.** [`specialist-agent-workflow.md`](docs/specialist-agent-workflow.md): design principles, capability progression, canonical layout, migration playbook.
 - **Look up a harness term.** The [glossary](docs/glossary.md) holds the working vocabulary, each entry linking its canonical home.
 - **Measure a harness version.** [`evals/README.md`](evals/README.md) prices cost per pass against a fixed SUT; the results are in [`TREND.md`](evals/results/TREND.md).

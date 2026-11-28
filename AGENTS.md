@@ -8,6 +8,12 @@ Agentic Coding Reference: a living reference for agentic coding principles, demo
 
 This is a **documentation and reference** project, not an application. The primary output is guidance, patterns, and working agent configurations that others can learn from and adapt.
 
+## Guiding Principle
+
+The harness is the funnel good teams have always used, staffed with agents. It starts wide, with an open conversation between the human and the experts, and narrows through loops at every scale: test-first inside, review around it, design and requirements around that. Each loop catches what the one inside it cannot, which is how non-deterministic workers, human or model, arrive at a result that holds. It runs frugally in time and in money: work in parallel where it is independent, do only what earns its place, and give each job the expert and the model it needs.
+
+A change to the harness holds this, or names what it trades. The four tests are in [`docs/agentic-harness.md` § How the Harness Behaves](docs/agentic-harness.md#how-the-harness-behaves): wide at the top, narrowed by loops, non-determinism as the input, frugal on both axes.
+
 ## Repository Structure
 
 ```

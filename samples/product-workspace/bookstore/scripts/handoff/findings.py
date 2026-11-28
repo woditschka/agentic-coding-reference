@@ -30,6 +30,10 @@ class OwnerSplit(NamedTuple):
 
 def finding_owner(finding: Finding) -> str | None:
     """Name the agent that owns a finding's artifact; None marks a root-applied doc autofix."""
+    # A checkpoint is no edit to the artifact it points at: the implementer
+    # processes it, wherever the review surface lies.
+    if finding.tag == TRUNCATION_TAG:
+        return IMPLEMENTER
     location = finding.location if isinstance(finding.location, str) else ""
     path = location.split(":", 1)[0]
     if path.startswith("docs/prd.md"):
@@ -108,20 +112,26 @@ def finding_shape_errors(entry: Entry, findings: list[Any]) -> list[str]:
     errors = [
         f"finding {i} has tag 'clarify' but no clarify_target"
         for i, f in objects
-        if f.get("tag") == CLARIFY_TAG and not f.get("clarify_target")
+        if raw_tag(f) == CLARIFY_TAG and not f.get("clarify_target")
     ]
     errors.extend(
-        f"finding {i} has tag '{f.get('tag')}' but no severity"
+        f"finding {i} has tag '{raw_tag(f)}' but no severity"
         for i, f in objects
-        if f.get("tag") in FIX_ROUTABLE_TAGS and not f.get("severity")
+        if raw_tag(f) in FIX_ROUTABLE_TAGS and not f.get("severity")
     )
     errors.extend(
-        f"finding {i} is tag '{f.get('tag')}' on an approved verdict; "
+        f"finding {i} is tag '{raw_tag(f)}' on an approved verdict; "
         "record changes_requested or drop the finding"
         for i, f in objects
-        if approved and f.get("tag") in FIX_ROUTABLE_TAGS
+        if approved and raw_tag(f) in FIX_ROUTABLE_TAGS
     )
     return errors
+
+
+def raw_tag(finding: dict[str, Any]) -> str | None:
+    """Return a raw finding's tag when it is a string; a list or an object is no tag."""
+    tag = finding.get("tag")
+    return tag if isinstance(tag, str) else None
 
 
 def carries_capped_dissent(findings: list[Any]) -> bool:
@@ -129,8 +139,8 @@ def carries_capped_dissent(findings: list[Any]) -> bool:
     return any(
         isinstance(f, dict)
         and (
-            (f.get("tag") in FIX_ROUTABLE_TAGS and f.get("severity") == CRITICAL)
-            or f.get("tag") in CHANNEL_TAGS
+            (raw_tag(f) in FIX_ROUTABLE_TAGS and f.get("severity") == CRITICAL)
+            or raw_tag(f) in CHANNEL_TAGS
         )
         for f in findings
     )

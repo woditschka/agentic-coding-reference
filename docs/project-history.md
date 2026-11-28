@@ -189,3 +189,7 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-11-05** — Record the v0.4.13 sweep: 15 of 15 on the bar at a rep-set of $20.68, reversing the v0.4.12 rise on its own base.
 - **2026-11-24** — Make `AGENTS.md` the single rules file and retire `CLAUDE.md`: materialize migrates consumers, the doctor and a session-start hook catch a displacing file.
 - **2026-11-25** — Accept the `AGENTS.md` decision on its measured arm: 10 of 10 with the rules file loaded in every session; the bench probes for it, and a test upgrades past releases.
+- **2026-11-26** — Release v0.5.0 and migrate the eval fixture to `AGENTS.md`.
+- **2026-11-26** — Route from the record: fix owners run upstream first, reviews count only for current inputs, and a recorded halt holds until a human answers.
+- **2026-11-27** — Report an eval sweep while it runs: `evals/progress.py` and the `run-eval` skill set each cell beside its recorded range.
+- **2026-11-27** — State how the harness behaves: a funnel of loops staffed with agents, and four tests every change is held against.

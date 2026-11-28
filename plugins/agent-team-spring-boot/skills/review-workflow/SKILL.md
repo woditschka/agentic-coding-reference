@@ -117,7 +117,7 @@ Your sole deliverable is the appended `review-feedback` record. The pipeline can
 |---|---|---|
 | `autofix` | Clear fix, no decision needed | Route to artifact owner |
 | `blocked` | Defect that must not merge unfixed; `severity` rates it | Route to artifact owner; escalate if unclear |
-| `escalate` | Needs human decision | Append to `.scratch/escalations.md` |
+| `escalate` | Needs human decision | `route` halts before any fix; root appends it to `.scratch/escalations.md` |
 | `clarify` (with `clarify_target`) | Requirement, design, or review question | Route to the named agent |
 | `truncation` | Reviewer reached its planned checkpoint mid-review | Nothing to fix — the record's `blocked` verdict routes the partial findings to the implementer; the re-run cycle re-invokes the reviewer for the unreviewed surface |
 

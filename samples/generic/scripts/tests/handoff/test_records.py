@@ -509,6 +509,68 @@ class ParseRecordTotality(unittest.TestCase):
                 self.assertIsInstance(handoff.parse_record(raw), handoff.HandoffRecord)
 
 
+class RecordedDecisionLift(unittest.TestCase):
+    """The fields the router compares lift to strings or to nothing, whatever a raw line carries."""
+
+    def lifted(self, **fields):
+        return handoff.parse_record({"type": "route-decision", **fields})
+
+    def test_a_well_formed_decision_lifts_every_field(self):
+        parsed = self.lifted(
+            decision="dispatch",
+            rule="process-findings",
+            next=["product-requirements-expert"],
+            then=["feature-implementer"],
+            basis=4,
+            reason="r",
+        )
+
+        self.assertEqual(
+            (parsed.decision, parsed.rule, parsed.next, parsed.then, parsed.basis),
+            (
+                "dispatch",
+                "process-findings",
+                ("product-requirements-expert",),
+                ("feature-implementer",),
+                4,
+            ),
+        )
+
+    def test_a_rule_that_is_a_list_reads_as_unset(self):
+        self.assertIsNone(self.lifted(rule=["design-conflict"]).rule)
+
+    def test_a_decision_that_is_a_number_reads_as_unset(self):
+        self.assertIsNone(self.lifted(decision=7).decision)
+
+    def test_a_list_inside_next_is_dropped(self):
+        parsed = self.lifted(next=[["system-design-expert"], "feature-implementer"])
+
+        self.assertEqual(parsed.next, ("feature-implementer",))
+
+    def test_a_next_that_is_no_list_reads_as_empty(self):
+        self.assertEqual(self.lifted(next="feature-implementer").next, ())
+
+    def test_a_non_string_inside_then_is_dropped(self):
+        self.assertEqual(self.lifted(then=[3, None, {"a": 1}]).then, ())
+
+    def test_a_human_decision_lifts_its_outcome(self):
+        parsed = handoff.parse_record(
+            {"type": "human-decision", "halt_line": 6, "outcome": "continue"}
+        )
+
+        self.assertEqual((parsed.halt_line, parsed.outcome), (6, "continue"))
+
+    def test_an_outcome_that_is_a_list_reads_as_unset(self):
+        parsed = handoff.parse_record({"type": "human-decision", "outcome": ["stop"]})
+
+        self.assertIsNone(parsed.outcome)
+
+    def test_a_boolean_halt_line_reads_as_unset(self):
+        parsed = handoff.parse_record({"type": "human-decision", "halt_line": True})
+
+        self.assertIsNone(parsed.halt_line)
+
+
 class RecordsAreFrozen(unittest.TestCase):
     def test_assigning_to_a_record_field_raises(self):
         parsed = handoff.parse_record(golden_record("dispatch-start"))

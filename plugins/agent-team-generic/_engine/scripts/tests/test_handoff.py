@@ -16,6 +16,7 @@ import unittest.mock
 from pathlib import Path
 
 import accounting
+from handoff import validate_record
 from handoff.autofix import AUTOFIX_LINE_CAP
 
 from tests.support import (
@@ -23,6 +24,7 @@ from tests.support import (
     _REPO_SCHEMAS,
     A_DESIGN_DOC,
     A_SLICE,
+    FLOOR,
     GOLDEN_RECORDS,
     SOME_REQ_ID,
     SOME_TS,
@@ -1176,6 +1178,882 @@ class RouteCommand(RouteCase):
         decision = self.route()
         self.assertEqual(decision["rule"], "prd-gate-failed")
         self.assertIn("title", " ".join(decision["context"]["errors"]))
+
+
+class RecordedDecisions(RouteCase):
+    """route --record writes what it decided; the plain form writes nothing."""
+
+    def decisions(self):
+        return [
+            json.loads(line)
+            for line in self.log_lines()
+            if json.loads(line)["type"] == "route-decision"
+        ]
+
+    def test_the_plain_form_appends_nothing(self):
+        self.write_log(
+            a_slice_record("prd-entry", author="product-requirements-expert")
+        )
+
+        self.route()
+
+        self.assertEqual(self.decisions(), [])
+
+    def test_the_recording_form_appends_the_decision_it_prints(self):
+        self.write_log(
+            a_slice_record("prd-entry", author="product-requirements-expert")
+        )
+
+        printed = self.route("--record")
+
+        (recorded,) = self.decisions()
+        self.assertEqual(recorded["rule"], printed["rule"])
+        self.assertEqual(recorded["next"], printed["next"])
+        self.assertEqual(recorded["author"], "route-engine")
+        self.assertEqual(recorded["basis"], 1)
+
+    def test_a_repeated_dispatch_is_recorded_every_time(self):
+        self.write_log(
+            a_slice_record("prd-entry", author="product-requirements-expert")
+        )
+
+        self.route("--record")
+        self.route("--record")
+
+        self.assertEqual(
+            [d["rule"] for d in self.decisions()], ["prd-approved", "prd-approved"]
+        )
+
+    def test_a_dispatch_repeated_with_no_record_between_halts_on_the_fourth_call(self):
+        self.write_log(
+            a_slice_record("prd-entry", author="product-requirements-expert")
+        )
+        for _ in range(3):
+            self.route("--record")
+
+        fourth = self.route("--record")
+        after_the_halt = self.log_lines()
+        fifth = self.route("--record")
+
+        self.assertEqual(fourth["decision"], "blocked")
+        self.assertEqual(fourth["rule"], "dispatch-silent")
+        self.assertEqual(fourth["context"]["silent"], ["system-design-expert"])
+        self.assertEqual(fourth["context"]["repeated_rule"], "prd-approved")
+        self.assertEqual(fourth["context"]["halt_line"], len(after_the_halt))
+        self.assertEqual(
+            [d["decision"] for d in self.decisions()],
+            ["dispatch", "dispatch", "dispatch", "blocked"],
+        )
+        self.assertEqual(fifth["rule"], "halt-standing")
+        self.assertEqual(self.log_lines(), after_the_halt)
+
+    def test_the_answered_silent_halt_lets_the_dispatch_be_recorded_again(self):
+        self.write_log(
+            a_slice_record("prd-entry", author="product-requirements-expert")
+        )
+        for _ in range(3):
+            self.route("--record")
+        halt_line = self.route("--record")["context"]["halt_line"]
+        landed, _, err = self.append(an_answer(halt_line))
+
+        decision = self.route("--record")
+
+        self.assertEqual(landed, 0, err)
+        self.assertEqual(decision["rule"], "prd-approved")
+        self.assertEqual(self.decisions()[-1]["rule"], "prd-approved")
+
+    def test_a_repeated_halt_that_does_not_stand_is_recorded_once(self):
+        self.write_log(
+            a_slice_record("build-pass"),
+            *[
+                a_slice_record(
+                    "review-feedback", author=r, verdict="approved", findings=[]
+                )
+                for r in FLOOR
+            ],
+            a_slice_record("grader-verdict", author="change-grader", verdict="skim"),
+        )
+
+        first = self.route("--record")
+        second = self.route("--record")
+
+        self.assertEqual(first["rule"], "feature-complete")
+        self.assertEqual(second["rule"], "feature-complete")
+        self.assertEqual([d["rule"] for d in self.decisions()], ["feature-complete"])
+
+    def test_a_repeated_judgment_is_recorded_once(self):
+        self.write_log(a_slice_record("design-block", verdict="refactor-first"))
+
+        self.route("--record")
+        self.route("--record")
+
+        self.assertEqual(
+            [(d["decision"], d["rule"]) for d in self.decisions()],
+            [("escalate", "refactor-first")],
+        )
+
+    def test_a_halt_of_another_rule_after_a_recorded_one_is_recorded(self):
+        self.write_log(
+            a_slice_record("prd-entry", author="product-requirements-expert"),
+            a_slice_record("design-block", verdict="conflicting", escalations=["e"]),
+        )
+        self.layout.write_text('[harness]\nextra_reviewers = "perf-reviewer"\n')
+        self.route("--record", "--layout", str(self.layout))
+        self.layout.write_text("")
+
+        halt = self.route("--record", "--layout", str(self.layout))
+
+        self.assertEqual(
+            [d["rule"] for d in self.decisions()], ["layout-invalid", "design-conflict"]
+        )
+        self.assertEqual(halt["context"]["halt_line"], len(self.log_lines()))
+
+    def test_the_owners_that_follow_are_recorded_beside_the_first(self):
+        prd_finding = {
+            "tag": "clarify",
+            "location": "docs/prd.md:9",
+            "description": "d",
+            "clarify_target": "product-requirements-expert",
+        }
+        code_finding = {
+            "tag": "blocked",
+            "location": "src/widget:1",
+            "description": "d",
+            "severity": "critical",
+        }
+        self.write_log(
+            a_slice_record("build-pass"),
+            *[
+                a_slice_record(
+                    "review-feedback", author=r, verdict="approved", findings=[]
+                )
+                for r in FLOOR[1:]
+            ],
+            a_slice_record(
+                "review-feedback",
+                author=FLOOR[0],
+                verdict="changes_requested",
+                findings=[prd_finding, code_finding],
+            ),
+        )
+
+        printed = self.route("--record")
+
+        (recorded,) = self.decisions()
+        self.assertEqual(printed["rule"], "process-findings")
+        self.assertEqual(recorded["next"], ["product-requirements-expert"])
+        self.assertEqual(recorded["then"], ["feature-implementer"])
+
+    def test_a_decision_with_no_owner_to_follow_records_no_then(self):
+        self.write_log(
+            a_slice_record("prd-entry", author="product-requirements-expert")
+        )
+
+        self.route("--record")
+
+        self.assertNotIn("then", self.decisions()[0])
+
+    def test_a_decision_for_a_req_id_the_ledger_does_not_hold_is_not_recorded(self):
+        self.write_log(
+            a_slice_record("prd-entry", author="product-requirements-expert")
+        )
+        before = self.log_lines()
+
+        decision = self.route("--record", "--req-id", "REQ-Z-999")
+
+        self.assertEqual(decision["rule"], "unknown-req-id")
+        self.assertEqual(self.log_lines(), before)
+
+    def test_a_dirty_log_decision_is_not_recorded(self):
+        self.log.write_text(json.dumps(a_slice_record("prd-entry")) + "\ngarbage\n")
+        before = self.log.read_text()
+
+        decision = self.route("--record")
+
+        self.assertEqual(decision["rule"], "dirty-log")
+        self.assertEqual(self.log.read_text(), before)
+
+    def test_a_recorded_decision_does_not_change_the_next_one(self):
+        self.write_log(
+            a_slice_record("prd-entry", author="product-requirements-expert")
+        )
+        before = self.route()
+
+        self.route("--record")
+
+        self.assertEqual(self.route(), before)
+
+    def test_a_halt_is_recorded_without_agents(self):
+        self.write_log(
+            a_slice_record("prd-entry", author="product-requirements-expert"),
+            a_slice_record("design-block", verdict="conflicting", escalations=["e"]),
+        )
+
+        self.route("--record")
+
+        (recorded,) = self.decisions()
+        self.assertEqual(recorded["decision"], "blocked")
+        self.assertNotIn("next", recorded)
+
+    def test_an_agent_cannot_append_the_record(self):
+        code, _, err = self.append(
+            a_slice_record("route-decision", decision="dispatch", rule="override")
+        )
+
+        self.assertEqual(code, 1)
+        self.assertIn("the engine's record", err)
+
+    def test_an_unnamed_start_is_refused_and_a_named_one_lands(self):
+        self.write_log(
+            a_slice_record("prd-entry", author="product-requirements-expert")
+        )
+        self.route("--record")
+
+        refused, _, err = self.append(
+            a_slice_record(
+                "dispatch-start", author="feature-implementer", responding_to=[1]
+            )
+        )
+        landed, _, _ = self.append(
+            a_slice_record(
+                "dispatch-start", author="system-design-expert", responding_to=[1]
+            )
+        )
+
+        self.assertEqual(refused, 1)
+        self.assertIn("is not named by the routing decision", err)
+        self.assertEqual(landed, 0)
+
+    def test_an_override_is_recorded_and_lets_its_agent_start(self):
+        self.write_log(
+            a_slice_record("prd-entry", author="product-requirements-expert")
+        )
+        self.route("--record")
+
+        code, out, _ = self.run_cli(
+            "route-override",
+            "--file",
+            str(self.log),
+            "--schemas",
+            str(self.schemas),
+            "--req-id",
+            A_SLICE,
+            "--next",
+            "feature-implementer",
+            "--reason",
+            "the owner ordered a direct fix",
+        )
+        landed, _, _ = self.append(
+            a_slice_record(
+                "dispatch-start", author="feature-implementer", responding_to=[1]
+            )
+        )
+
+        self.assertEqual(code, 0)
+        self.assertIn("recorded override", out)
+        self.assertEqual(self.decisions()[-1]["author"], "root")
+        self.assertEqual(landed, 0)
+
+
+def an_answer(halt_line, outcome="continue", **fields):
+    base = {
+        "author": "human",
+        "halt_line": halt_line,
+        "outcome": outcome,
+        "decision": "go on",
+    }
+    return a_slice_record("human-decision", **{**base, **fields})
+
+
+class StandingHaltCommand(RouteCase):
+    """A recorded halt prints the line its answer names, is recorded once, and takes one answer."""
+
+    HALT_LINE = 3
+
+    def setUp(self):
+        super().setUp()
+        self.write_log(
+            a_slice_record("prd-entry", author="product-requirements-expert"),
+            a_slice_record("design-block", verdict="conflicting", escalations=["e"]),
+        )
+
+    def test_the_printed_halt_carries_the_line_just_written(self):
+        halt = self.route("--record")
+
+        self.assertEqual(halt["rule"], "design-conflict")
+        self.assertEqual(halt["context"]["halt_line"], self.HALT_LINE)
+        self.assertEqual(len(self.log_lines()), self.HALT_LINE)
+
+    def test_the_plain_form_prints_no_halt_line(self):
+        halt = self.route()
+
+        self.assertNotIn("halt_line", halt["context"])
+
+    def test_a_standing_halt_is_not_recorded_a_second_time(self):
+        self.route("--record")
+        before = self.log_lines()
+
+        standing = self.route("--record")
+
+        self.assertEqual(standing["rule"], "halt-standing")
+        self.assertEqual(standing["context"]["halt_line"], self.HALT_LINE)
+        self.assertEqual(self.log_lines(), before)
+
+    def test_an_answer_naming_the_halt_lands_and_is_then_named_by_the_router(self):
+        self.route("--record")
+
+        landed, _, err = self.append(an_answer(self.HALT_LINE))
+        answered = self.route("--record")
+
+        self.assertEqual(landed, 0, err)
+        self.assertEqual(answered["rule"], "halt-answered")
+        self.assertEqual(answered["context"]["answer_line"], self.HALT_LINE + 1)
+        self.assertNotIn("halt_line", answered["context"])
+
+    def test_an_answer_naming_no_halt_is_refused(self):
+        self.route("--record")
+        before = self.log_lines()
+
+        code, _, err = self.append(an_answer(self.HALT_LINE - 1))
+
+        self.assertEqual(code, 1)
+        self.assertIn("halt_line 2 names no recorded halt of REQ-A-001", err)
+        self.assertEqual(self.log_lines(), before)
+
+    def test_an_answer_before_any_halt_is_recorded_is_refused(self):
+        code, _, err = self.append(an_answer(self.HALT_LINE))
+
+        self.assertEqual(code, 1)
+        self.assertIn("names no recorded halt", err)
+
+    def test_a_second_answer_to_an_answered_halt_is_refused(self):
+        self.route("--record")
+        self.append(an_answer(self.HALT_LINE))
+        before = self.log_lines()
+
+        code, _, err = self.append(an_answer(self.HALT_LINE))
+
+        self.assertEqual(code, 1)
+        self.assertIn("already has its answer", err)
+        self.assertEqual(self.log_lines(), before)
+
+    def test_an_answer_that_stops_lands_and_leaves_the_halt_standing(self):
+        self.route("--record")
+
+        landed, _, err = self.append(an_answer(self.HALT_LINE, outcome="stop"))
+        standing = self.route("--record")
+
+        self.assertEqual(landed, 0, err)
+        self.assertEqual(standing["rule"], "halt-standing")
+        self.assertEqual(standing["context"]["halt_line"], self.HALT_LINE)
+
+    def test_no_agent_starts_while_the_halt_stands(self):
+        self.route("--record")
+
+        code, _, err = self.append(
+            a_slice_record(
+                "dispatch-start", author="system-design-expert", responding_to=[1]
+            )
+        )
+
+        self.assertEqual(code, 1)
+        self.assertIn("This dispatch ends here", err)
+        self.assertIn("report this refusal to root", err)
+
+
+class UnwritableLedger(RouteCase):
+    """The recording form prints its decision even when the record cannot be written."""
+
+    def setUp(self):
+        super().setUp()
+        self.write_log(
+            a_slice_record("prd-entry", author="product-requirements-expert")
+        )
+
+    def record(self):
+        code, out, err = self.run_cli(
+            "route",
+            "--record",
+            "--file",
+            str(self.log),
+            "--schemas",
+            str(self.schemas),
+        )
+        return code, json.loads(out), err
+
+    def test_a_read_only_ledger_still_prints_the_decision(self):
+        before = self.log.read_text()
+        self.log.chmod(0o444)
+        self.addCleanup(self.log.chmod, 0o644)
+
+        code, decision, err = self.record()
+
+        self.assertEqual(code, 0)
+        self.assertEqual(decision["rule"], "prd-approved")
+        self.assertIn("route-decision not recorded: cannot append to", err)
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(self.log.read_text(), before)
+
+    def test_a_symlinked_ledger_still_prints_the_decision(self):
+        real = self.log.with_name("real.jsonl")
+        self.log.rename(real)
+        self.log.symlink_to(real)
+        before = real.read_text()
+
+        code, decision, err = self.record()
+
+        self.assertEqual(code, 0)
+        self.assertEqual(decision["rule"], "prd-approved")
+        self.assertIn("route-decision not recorded: cannot append to", err)
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(real.read_text(), before)
+
+    def test_a_halt_that_could_not_be_recorded_prints_no_halt_line(self):
+        self.write_log(
+            a_slice_record("design-block", verdict="conflicting", escalations=["e"])
+        )
+        self.log.chmod(0o444)
+        self.addCleanup(self.log.chmod, 0o644)
+
+        code, decision, _ = self.record()
+
+        self.assertEqual(code, 0)
+        self.assertEqual(decision["rule"], "design-conflict")
+        self.assertNotIn("halt_line", decision["context"])
+
+    def test_a_missing_decision_schema_still_prints_the_decision(self):
+        (self.schemas / "route-decision.schema.json").unlink()
+        before = self.log.read_text()
+
+        code, decision, err = self.record()
+
+        self.assertEqual(code, 0)
+        self.assertEqual(decision["rule"], "prd-approved")
+        self.assertIn("route-decision not recorded", err)
+        self.assertEqual(self.log.read_text(), before)
+
+
+class OverrideRefusals(RouteCase):
+    """route-override records only a named agent for a known slice with no unanswered halt, and says why."""
+
+    def setUp(self):
+        super().setUp()
+        self.write_log(
+            a_slice_record("prd-entry", author="product-requirements-expert")
+        )
+
+    def override(self, req_id=A_SLICE, agents=("feature-implementer",), reason="why"):
+        return self.run_cli(
+            "route-override",
+            "--file",
+            str(self.log),
+            "--schemas",
+            str(self.schemas),
+            "--req-id",
+            req_id,
+            "--next",
+            *agents,
+            "--reason",
+            reason,
+        )
+
+    def assert_refused(self, result, because):
+        code, out, err = result
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "")
+        self.assertIn(f"override not recorded: {because}", err)
+        self.assertEqual(len(self.log_lines()), self.lines_before)
+
+    def refused(self, because, **arguments):
+        self.lines_before = len(self.log_lines())
+        self.assert_refused(self.override(**arguments), because)
+
+    def test_an_unanswered_halt_refuses_the_override(self):
+        self.write_log(
+            a_slice_record("design-block", verdict="conflicting", escalations=["e"])
+        )
+        self.route("--record")
+
+        self.refused("the halt recorded at line 2 has no answer")
+
+    def test_a_halt_the_human_stopped_on_refuses_the_override(self):
+        self.write_log(
+            a_slice_record("design-block", verdict="conflicting", escalations=["e"])
+        )
+        self.route("--record")
+        self.append(an_answer(2, outcome="stop"))
+
+        self.refused("the halt recorded at line 2 has no answer")
+
+    def test_an_answered_halt_lets_the_override_land(self):
+        self.write_log(
+            a_slice_record("design-block", verdict="conflicting", escalations=["e"])
+        )
+        self.route("--record")
+        self.append(an_answer(2))
+
+        code, out, err = self.override(agents=("system-design-expert",))
+
+        self.assertEqual(code, 0, err)
+        self.assertIn("recorded override: dispatch system-design-expert", out)
+
+    def test_another_slices_halt_does_not_refuse_the_override(self):
+        self.write_log(
+            a_slice_record("prd-entry", author="product-requirements-expert"),
+            a_slice_record(
+                "design-block",
+                verdict="conflicting",
+                escalations=["e"],
+                req_id=ANOTHER_SLICE,
+            ),
+        )
+        self.route("--record")
+
+        code, _, err = self.override()
+
+        self.assertEqual(code, 0, err)
+
+    def test_the_human_is_no_agent_to_dispatch(self):
+        self.refused("--next names no agent: human", agents=("human",))
+
+    def test_a_next_that_is_no_agent_name_is_refused(self):
+        for name in (
+            "Feature Implementer",
+            "feature implementer",
+            "Feature-Implementer",
+            "feature_implementer",
+            "feature-implementer\n",
+            "9-implementer",
+            "",
+        ):
+            with self.subTest(name=name):
+                self.refused("--next names no agent", agents=(name,))
+
+    def test_one_bad_name_among_good_ones_refuses_the_whole_override(self):
+        self.refused(
+            "--next names no agent: Some Agent",
+            agents=("feature-implementer", "Some Agent"),
+        )
+
+    def test_a_malformed_req_id_is_refused_even_when_the_ledger_holds_it(self):
+        for req_id in ("REQ-a-001", "REQ-A-1", "REQ-A-001\n", "req"):
+            with self.subTest(req_id=req_id):
+                self.write_log(a_slice_record("prd-entry", req_id=req_id))
+
+                self.refused("--req-id is not a requirement id", req_id=req_id)
+
+    def test_a_req_id_with_no_records_is_refused(self):
+        self.refused("no records for REQ-Z-999", req_id="REQ-Z-999")
+
+    def test_a_blank_reason_is_refused(self):
+        for reason in ("", "   ", "\t\n"):
+            with self.subTest(reason=reason):
+                self.refused("--reason is empty", reason=reason)
+
+    def test_an_override_the_ledger_cannot_take_exits_one(self):
+        self.log.chmod(0o444)
+        self.addCleanup(self.log.chmod, 0o644)
+
+        code, out, err = self.override()
+
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "")
+        self.assertIn("route-decision not recorded: cannot append to", err)
+        self.assertNotIn("Traceback", err)
+
+
+class MalformedDecisionLines(RouteCase):
+    """A route-decision line whose strings are lists or numbers never crashes a command that reads the ledger."""
+
+    SHAPES = (
+        {"decision": "blocked", "rule": ["design-conflict"]},
+        {"decision": "dispatch", "rule": "prd-approved", "next": [["x"], {"a": 1}]},
+        {"decision": 7, "rule": "prd-approved", "next": ["system-design-expert"]},
+    )
+
+    def ledger_with(self, shape):
+        self.write_log(
+            a_slice_record("prd-entry", author="product-requirements-expert"),
+            a_slice_record("route-decision", author="route-engine", **shape),
+        )
+
+    def test_route_decides_past_the_line(self):
+        for shape in self.SHAPES:
+            with self.subTest(shape=shape):
+                self.ledger_with(shape)
+
+                decision = self.route("--record")
+
+                self.assertEqual(decision["rule"], "prd-approved")
+                self.assertEqual(decision["next"], ["system-design-expert"])
+
+    def test_a_dispatch_start_is_refused_as_unnamed_and_nothing_crashes(self):
+        for shape in self.SHAPES:
+            with self.subTest(shape=shape):
+                self.ledger_with(shape)
+
+                code, _, err = self.append(
+                    a_slice_record(
+                        "dispatch-start",
+                        author="system-design-expert",
+                        responding_to=[1],
+                    )
+                )
+
+                self.assertEqual(code, 1)
+                self.assertIn("is not named by the routing decision at line 2", err)
+                self.assertNotIn("Traceback", err)
+
+    def test_an_answer_naming_the_line_is_refused_and_nothing_crashes(self):
+        for shape in self.SHAPES:
+            with self.subTest(shape=shape):
+                self.ledger_with(shape)
+
+                code, _, err = self.append(an_answer(2))
+
+                self.assertEqual(code, 1)
+                self.assertIn("names no recorded halt", err)
+
+    def test_an_override_lands_past_the_line(self):
+        for shape in self.SHAPES:
+            with self.subTest(shape=shape):
+                self.ledger_with(shape)
+
+                code, _, err = self.run_cli(
+                    "route-override",
+                    "--file",
+                    str(self.log),
+                    "--schemas",
+                    str(self.schemas),
+                    "--req-id",
+                    A_SLICE,
+                    "--next",
+                    "system-design-expert",
+                    "--reason",
+                    "why",
+                )
+
+                self.assertEqual(code, 0, err)
+
+
+def real_schema(record_type):
+    return json.loads((_REPO_SCHEMAS / f"{record_type}.schema.json").read_text())
+
+
+class RealDecisionSchemas(RouteCase):
+    """The records the route commands write, and the human's answer, hold against the shipped schemas."""
+
+    SHIPPED = ("route-decision", "human-decision")
+    LONGEST_REASON = 500
+
+    def setUp(self):
+        super().setUp()
+        for name in self.SHIPPED:
+            shutil.copy(_REPO_SCHEMAS / f"{name}.schema.json", self.schemas)
+
+    def written(self, record_type):
+        records = [json.loads(line) for line in self.log_lines()]
+        return [record for record in records if record["type"] == record_type]
+
+    def assert_valid(self, record):
+        self.assertEqual(validate_record(record, real_schema(record["type"])), [])
+
+    def override(self, reason="the owner ordered a direct fix"):
+        return self.run_cli(
+            "route-override",
+            "--file",
+            str(self.log),
+            "--schemas",
+            str(self.schemas),
+            "--req-id",
+            A_SLICE,
+            "--next",
+            "feature-implementer",
+            "--reason",
+            reason,
+        )
+
+    def test_a_recorded_dispatch_is_valid(self):
+        self.write_log(
+            a_slice_record("prd-entry", author="product-requirements-expert")
+        )
+
+        self.route("--record")
+
+        (recorded,) = self.written("route-decision")
+        self.assertEqual(recorded["decision"], "dispatch")
+        self.assert_valid(recorded)
+
+    def test_a_recorded_halt_is_valid(self):
+        self.write_log(
+            a_slice_record("design-block", verdict="conflicting", escalations=["e"])
+        )
+
+        self.route("--record")
+
+        (recorded,) = self.written("route-decision")
+        self.assertEqual(recorded["decision"], "blocked")
+        self.assert_valid(recorded)
+
+    def test_a_recorded_judgment_is_valid(self):
+        self.write_log(a_slice_record("design-block", verdict="refactor-first"))
+
+        self.route("--record")
+
+        (recorded,) = self.written("route-decision")
+        self.assertEqual(recorded["decision"], "escalate")
+        self.assert_valid(recorded)
+
+    def test_a_recorded_dispatch_with_owners_to_follow_is_valid(self):
+        findings = [
+            {
+                "tag": "clarify",
+                "location": "docs/prd.md:9",
+                "description": "d",
+                "clarify_target": "product-requirements-expert",
+            },
+            {
+                "tag": "blocked",
+                "location": "src/widget:1",
+                "description": "d",
+                "severity": "critical",
+            },
+        ]
+        self.write_log(
+            a_slice_record("build-pass"),
+            *[
+                a_slice_record(
+                    "review-feedback", author=r, verdict="approved", findings=[]
+                )
+                for r in FLOOR[1:]
+            ],
+            a_slice_record(
+                "review-feedback",
+                author=FLOOR[0],
+                verdict="changes_requested",
+                findings=findings,
+            ),
+        )
+
+        self.route("--record")
+
+        (recorded,) = self.written("route-decision")
+        self.assertEqual(recorded["then"], ["feature-implementer"])
+        self.assert_valid(recorded)
+
+    def test_a_recorded_override_is_valid(self):
+        self.write_log(
+            a_slice_record("prd-entry", author="product-requirements-expert")
+        )
+
+        code, _, err = self.override()
+
+        self.assertEqual(code, 0, err)
+        (recorded,) = self.written("route-decision")
+        self.assertEqual(recorded["rule"], "override")
+        self.assert_valid(recorded)
+
+    def test_an_answer_of_each_outcome_is_valid(self):
+        for outcome in ("continue", "stop"):
+            with self.subTest(outcome=outcome):
+                self.write_log(
+                    a_slice_record(
+                        "design-block", verdict="conflicting", escalations=["e"]
+                    )
+                )
+                self.route("--record")
+
+                code, _, err = self.append(an_answer(2, outcome))
+
+                self.assertEqual(code, 0, err)
+                (answer,) = self.written("human-decision")
+                self.assertEqual(answer["outcome"], outcome)
+                self.assert_valid(answer)
+
+    def test_an_override_reason_at_the_length_cap_lands_and_one_past_it_does_not(self):
+        self.write_log(
+            a_slice_record("prd-entry", author="product-requirements-expert")
+        )
+
+        at_the_cap, _, err = self.override("r" * self.LONGEST_REASON)
+        past_it, out, refusal = self.override("r" * (self.LONGEST_REASON + 1))
+
+        self.assertEqual(at_the_cap, 0, err)
+        self.assertEqual(past_it, 1)
+        self.assertEqual(out, "")
+        self.assertIn("route-decision not recorded", refusal)
+        self.assertEqual(len(self.written("route-decision")), 1)
+
+    def a_decision(self, **fields):
+        base = {
+            "author": "route-engine",
+            "decision": "dispatch",
+            "rule": "prd-approved",
+            "basis": 1,
+        }
+        return a_slice_record("route-decision", **{**base, **fields})
+
+    def test_a_next_or_then_item_that_is_no_agent_name_is_refused(self):
+        for name in ("Feature Implementer", "feature implementer", "Feature", ""):
+            for field in ("next", "then"):
+                with self.subTest(field=field, name=name):
+                    record = self.a_decision(**{field: [name]})
+
+                    errors = validate_record(record, real_schema("route-decision"))
+
+                    self.assertEqual(len(errors), 1, errors)
+                    self.assertIn(field, errors[0])
+
+    def test_an_answer_without_an_outcome_is_refused(self):
+        answer = an_answer(2)
+        del answer["outcome"]
+
+        errors = validate_record(answer, real_schema("human-decision"))
+
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("outcome", errors[0])
+
+    def test_an_answer_with_an_unknown_outcome_is_refused(self):
+        errors = validate_record(
+            an_answer(2, outcome="proceed"), real_schema("human-decision")
+        )
+
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("outcome", errors[0])
+
+    def test_an_answer_whose_text_is_only_whitespace_is_refused(self):
+        for text in ("", " ", "\n\t "):
+            with self.subTest(text=text):
+                errors = validate_record(
+                    an_answer(2, decision=text), real_schema("human-decision")
+                )
+
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn("decision", errors[0])
+
+    def test_an_override_reason_that_is_only_whitespace_is_refused(self):
+        record = self.a_decision(author="root", rule="override", reason="  ")
+
+        errors = validate_record(record, real_schema("route-decision"))
+
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("reason", errors[0])
+
+    def test_an_append_refuses_an_answer_the_shipped_schema_refuses(self):
+        self.write_log(
+            a_slice_record("design-block", verdict="conflicting", escalations=["e"])
+        )
+        self.route("--record")
+        before = self.log_lines()
+        missing_outcome = an_answer(2)
+        del missing_outcome["outcome"]
+
+        for answer in (missing_outcome, an_answer(2, decision="   ")):
+            with self.subTest(answer=answer):
+                code, _, _ = self.append(answer)
+
+                self.assertEqual(code, 1)
+                self.assertEqual(self.log_lines(), before)
 
 
 class TierCommand(RouteCase):

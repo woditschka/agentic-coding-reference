@@ -122,7 +122,7 @@ For every illegitimate record:
 1. Apply the corrective edit to `docs/prd.md` yourself — you own the file.
 2. Append a superseding `prd-entry` for the affected `req_id`, noting the rejection in `notes`: `"autofix-rejected: <handoff.jsonl line N>: <reason>"`. The design re-triage this triggers is deliberate — a semantic PRD change always re-enters the pipeline at Gate 1.
 
-If every audited record is legitimate, skip silently — no entry needed. If the log contains no `prd-autofix` records, skip silently.
+If every audited record is legitimate, skip silently — no entry needed. If the log contains no `prd-autofix` records, skip silently. One dispatch is the exception: a dispatch that arrives on a `build-failure` with `failed_check: "autofix-audit"` always closes with the superseding record, because that record is what ends the audit loop.
 
 ## Feature Handoff Record (product-requirements-expert → system-design-expert)
 

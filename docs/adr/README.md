@@ -69,3 +69,8 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-10-30 | [A Required Gate Check Is Checked Where the Project Declares It](2026-10-30-the-gate-vocabulary-is-checked.md) | Accepted |
 | 2026-11-02 | [The Owner's Reach Is a Recorded Fact, and a Split Slice Routes Its Own Continuation](2026-11-02-the-owner-is-a-recorded-fact.md) | Accepted |
 | 2026-11-24 | [AGENTS.md Is the Rules File](2026-11-24-agents-md-as-the-rules-file.md) | Accepted |
+| 2026-11-26 | [A Recorded Halt Stands Until a Human Answers](2026-11-26-a-halt-stands-until-a-human-answers.md) | Accepted |
+| 2026-11-26 | [A Findings Round Runs Its Owners Upstream First](2026-11-26-fix-owners-run-upstream-first.md) | Accepted |
+| 2026-11-26 | [A Review Counts Only for Current Inputs, and Recovery Is Bounded](2026-11-26-review-reads-current-inputs.md) | Accepted |
+| 2026-11-26 | [The Routing Decision Is a Record](2026-11-26-the-routing-decision-is-a-record.md) | Accepted |
+| 2026-11-27 | [How the Harness Behaves Is Stated Once](2026-11-27-how-the-harness-behaves.md) | Accepted |

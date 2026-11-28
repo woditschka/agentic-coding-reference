@@ -26,6 +26,8 @@ The `.scratch/` directory holds temporary files for the current feature cycle. I
 | `build-pass` | feature-implementer | `schemas/scratch/build-pass.schema.json` |
 | `review-feedback` | each reviewer | `schemas/scratch/review-feedback.schema.json` |
 | `review-plan` | the `build-pass` append (composing `scripts/grading.py review-plan`, `author: review-plan-engine`); review-planner on the gray path | `schemas/scratch/review-plan.schema.json` |
+| `route-decision` | the engine (`handoff.py route --record`); root through `handoff.py route-override`. No agent appends it | `schemas/scratch/route-decision.schema.json` |
+| `human-decision` | `human`, transcribed verbatim by root on a recorded halt | `schemas/scratch/human-decision.schema.json` |
 | `design-doc-autofix` | root | `schemas/scratch/design-doc-autofix.schema.json` |
 | `prd-autofix` | root | `schemas/scratch/prd-autofix.schema.json` |
 | `dispatch-start` | every substantive agent (as its first tool call); `pipeline-coordinator` and `change-grader` exempt | `schemas/scratch/dispatch-start.schema.json` |
@@ -44,7 +46,7 @@ Templates for human-read markdown files are in `.claude/templates/`:
 
 | Template | Used By | When |
 |----------|---------|------|
-| `escalations.md` | feature-implementer; root (prerequisite-missing aborts, reviewer stalls, escalate findings on an `approved` verdict) | When `tag: "escalate"` findings or `design-block` records with `verdict: "conflicting"` exist |
+| `escalations.md` | feature-implementer (mid-loop escalations); root (prerequisite-missing aborts, the halts whose reason says so, every escalate finding) | When `tag: "escalate"` findings or `design-block` records with `verdict: "conflicting"` exist |
 
 JSONL records do not use markdown templates — they are validated against the JSON Schemas in `schemas/scratch/`.
 

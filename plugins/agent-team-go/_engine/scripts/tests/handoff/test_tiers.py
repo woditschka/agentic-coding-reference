@@ -5,6 +5,7 @@ import unittest
 
 from handoff import (
     ALL_AUTOFIX_REASON,
+    DESIGNER,
     IMPLEMENTER,
     MIXED_REASON,
     RETIRED_REASON,
@@ -120,6 +121,88 @@ class ImplementerTier(unittest.TestCase):
         self.assertEqual(
             tier_of(*log), TierChoice(IMPLEMENTER, "no-substantive-dissent")
         )
+
+    def test_a_prose_design_fix_leaves_the_round_as_it_was_in_either_order(self):
+        # An involved slice, a mixed first round, then an all-autofix second
+        # round whose design fix lands before or after the build.
+        before = [
+            an_involved_design(),
+            an_implementer_start(),
+            a_build_pass(),
+            a_dissent(A_CODE_BLOCKER),
+            an_implementer_start(),
+        ]
+        after = [a_dissent(A_CODE_AUTOFIX)]
+
+        design_first = tier_of(*before, an_unrated_design(), a_build_pass(), *after)
+        build_first = tier_of(*before, a_build_pass(), an_unrated_design(), *after)
+
+        self.assertEqual(design_first, build_first)
+
+    def test_a_second_triage_before_the_first_build_corrects_the_rating(self):
+        choice = tier_of(
+            a_record("prd-entry"),
+            a_rated_design("routine"),
+            a_record("dispatch-start", author=DESIGNER),
+            an_involved_design(),
+        )
+
+        self.assertEqual(choice, TierChoice(IMPLEMENTER, "initial"))
+
+    def test_a_second_triage_on_the_bug_fix_shortcut_corrects_the_rating(self):
+        choice = tier_of(a_rated_design("routine"), an_involved_design())
+
+        self.assertEqual(choice, TierChoice(IMPLEMENTER, "initial"))
+
+    def test_a_rating_added_before_the_first_build_activates_the_ladder(self):
+        involved = tier_of(an_unrated_design(), an_involved_design())
+        routine = tier_of(an_unrated_design(), a_rated_design("routine"))
+
+        self.assertEqual(involved, TierChoice(IMPLEMENTER, "initial"))
+        self.assertEqual(
+            routine, TierChoice(ROUTINE_IMPLEMENTER, ROUTINE_INITIAL_REASON)
+        )
+
+    def test_a_rating_dropped_before_the_first_build_reads_as_involved(self):
+        choice = tier_of(a_rated_design("routine"), an_unrated_design())
+
+        self.assertEqual(choice, TierChoice(IMPLEMENTER, "initial"))
+
+    def test_a_prose_design_fix_in_a_review_round_keeps_the_rounds_rating(self):
+        choice = tier_of(
+            an_involved_design(),
+            an_implementer_start(),
+            a_build_pass(),
+            a_dissent(A_CODE_AUTOFIX),
+            a_rated_design("routine"),
+        )
+
+        self.assertEqual(choice, TierChoice(ROUTINE_IMPLEMENTER, ALL_AUTOFIX_REASON))
+
+    def test_a_prose_design_fix_after_a_failed_fix_build_keeps_the_recovery(self):
+        choice = tier_of(
+            an_involved_design(),
+            an_implementer_start(),
+            a_build_pass(),
+            a_dissent(A_CODE_BLOCKER),
+            an_implementer_start(),
+            a_build_failure(),
+            a_rated_design("routine"),
+        )
+
+        self.assertEqual(choice, TierChoice(IMPLEMENTER, "recovery"))
+
+    def test_a_design_block_after_a_new_entry_is_a_fresh_triage(self):
+        choice = tier_of(
+            an_involved_design(),
+            an_implementer_start(),
+            a_build_pass(),
+            a_dissent(A_CODE_BLOCKER),
+            a_record("prd-entry"),
+            a_rated_design("routine"),
+        )
+
+        self.assertEqual(choice.reason, "initial:rated-routine")
 
     def test_a_build_failure_reads_as_recovery(self):
         log = (an_involved_design(), an_implementer_start(), a_build_failure())

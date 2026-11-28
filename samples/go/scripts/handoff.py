@@ -7,6 +7,7 @@ form only. Exit codes: 0 success, 1 a validation, parse, or I/O failure, 2 usage
 """
 
 import argparse
+import dataclasses
 import importlib.util
 import json
 import os
@@ -31,32 +32,44 @@ from handoff.autofix import audit_log
 from handoff.board import BoardOptions
 from handoff.cost import build_cost_lookup
 from handoff.gates import (
+    answer_names_no_halt,
     design_block_uncovered,
     design_sync_missing,
     responding_to_dangling,
     review_anchor_missing,
+    start_unnamed,
 )
 from handoff.ledger import (
+    STANDING_HALTS,
+    STANDING_RULE,
     Entry,
     failures_since,
     latest_of,
     typed_log,
+    unanswered_halt,
     unstarted_substantive,
 )
 from handoff.non_goals import non_goal_delta
 from handoff.records import (
+    HUMAN,
     IMPLEMENTER,
+    OVERRIDE_RULE,
+    ROOT,
     ROSTER_FLOOR,
+    ROUTE_ENGINE,
     ROUTINE_IMPLEMENTER,
     BuildPass,
     DesignBlock,
     DispatchStart,
+    HumanDecision,
     ReviewFeedback,
+    RouteDecision,
     parse_record,
 )
 from handoff.repository import GitRepository
 from handoff.roster import auto_grade, reviewer_roster
 from handoff.routing import (
+    AGENT_NAME,
     Decision,
     RouteInput,
     blocked,
@@ -96,6 +109,12 @@ ROUTE_REREAD_DELAY_SECONDS = 0.05
 # The subparser action is generic in the stubs only; the string form keeps
 # the annotation unevaluated at definition on every supported Python.
 Subcommands: TypeAlias = "argparse._SubParsersAction[argparse.ArgumentParser]"
+
+
+ROUTE_DECISION = "route-decision"
+# Decisions about the ledger or the call, not about a slice's state: a
+# record of one would open a slice that has no agent record.
+UNRECORDED_RULES = frozenset({STANDING_RULE, "unknown-req-id", "dirty-log"})
 
 
 def report(message: str) -> None:
@@ -158,7 +177,11 @@ def _append_gates(args: argparse.Namespace, raw: dict[str, Any]) -> None:
     elif isinstance(record, BuildPass) and path.exists():
         refusal = design_sync_missing(typed_log(parse_log_lenient(args.file)), record)
     elif isinstance(record, DispatchStart):
-        refusal = responding_to_dangling(record, _line_count(path))
+        refusal = responding_to_dangling(record, _line_count(path)) or start_unnamed(
+            typed_log(parse_log_lenient(args.file)), record
+        )
+    elif isinstance(record, HumanDecision):
+        refusal = answer_names_no_halt(typed_log(parse_log_lenient(args.file)), record)
     elif isinstance(record, DesignBlock):
         log = _clean_log(args.file)
         candidate = Entry(len(log) + 1, raw, record)
@@ -182,6 +205,11 @@ def _validated_record(
     if record.get("type") != args.type:
         raise AppendRefusedError(
             f"record type {json.dumps(record.get('type'))} does not match argument '{args.type}'"
+        )
+    if args.type == ROUTE_DECISION:
+        raise AppendRefusedError(
+            "route-decision is the engine's record: `route --record` and "
+            "`route-override` write it, and no agent appends one"
         )
     record["ts"] = ts_now()
     try:
@@ -484,8 +512,126 @@ def _decide(args: argparse.Namespace) -> Decision:
 
 def cmd_route(args: argparse.Namespace) -> int:
     """Print the routing decision as one JSON object; the exit code is always 0."""
+    decision = _decide(args)
+    if args.record:
+        line = _record_decision(args, decision)
+        if line is not None and decision.rule in STANDING_HALTS:
+            # The line the human's answer has to name.
+            decision = dataclasses.replace(
+                decision, context={**decision.context, "halt_line": line}
+            )
     # ASCII escaping keeps agent-authored text from reaching the terminal raw.
-    print(json.dumps(_decide(args).as_json()))
+    print(json.dumps(decision.as_json()))
+    return 0
+
+
+def _record_decision(args: argparse.Namespace, decision: Decision) -> int | None:
+    """Append the decision as a route-decision record and return its line, or None when none is written."""
+    # A defect here never costs the decision itself: route still prints it.
+    if not decision.req_id or decision.rule in UNRECORDED_RULES:
+        return None
+    log = typed_log(parse_log_lenient(args.file))
+    record: dict[str, Any] = {
+        "type": ROUTE_DECISION,
+        "req_id": decision.req_id,
+        "ts": ts_now(),
+        "author": ROUTE_ENGINE,
+        "decision": decision.kind,
+        "rule": decision.rule,
+        "basis": len(log),
+    }
+    if decision.kind == "dispatch":
+        record["next"] = list(decision.next)
+    then = decision.context.get("then")
+    if isinstance(then, list) and then:
+        record["then"] = [str(owner) for owner in then]
+    # A halt or a judgment decided twice is one decision. A dispatch decided
+    # twice is recorded twice: the repeats are how the router counts an
+    # agent that returns nothing.
+    if decision.kind != "dispatch" and _repeats_latest_decision(log, record):
+        return None
+    return _append_engine_record(args, record)
+
+
+def _repeats_latest_decision(log: Sequence[Entry], record: dict[str, Any]) -> bool:
+    """Return whether the slice's last record is a route-decision that says the same."""
+    slice_records = [entry for entry in log if entry.req_id == record["req_id"]]
+    if not slice_records:
+        return False
+    last = slice_records[-1].record
+    return (
+        isinstance(last, RouteDecision)
+        and last.decision == record["decision"]
+        and last.rule == record["rule"]
+    )
+
+
+def _append_engine_record(
+    args: argparse.Namespace, record: dict[str, Any]
+) -> int | None:
+    """Validate and append a record the engine authored; report any defect and return None."""
+    try:
+        schema = load_schema(args.schemas, ROUTE_DECISION, read_layout(args.layout))
+    except SchemaError as exc:
+        report(f"route-decision not recorded: {exc}")
+        return None
+    errors = validate_record(record, schema)
+    if errors:
+        report("route-decision not recorded: " + "; ".join(errors))
+        return None
+    line = dumps_canonical(canonicalize(record, schema, schema))
+    try:
+        return _append_line(Path(args.file), line)
+    except AppendRefusedError as exc:
+        report("route-decision not recorded: " + "; ".join(exc.args))
+        return None
+
+
+def _override_refusal(args: argparse.Namespace) -> str | None:
+    """Name why an override cannot be recorded, or None when it may."""
+    if not _REQ_ID_ARGV.fullmatch(args.req_id):
+        return "--req-id is not a requirement id"
+    unnamed = [
+        agent
+        for agent in args.next
+        if agent == HUMAN or not AGENT_NAME.fullmatch(agent)
+    ]
+    if unnamed:
+        return "--next names no agent: " + ", ".join(sanitize(a) for a in unnamed)
+    if not args.reason.strip():
+        return "--reason is empty"
+    log = typed_log(parse_log_lenient(args.file))
+    records = [entry for entry in log if entry.req_id == args.req_id]
+    if not records:
+        return f"no records for {args.req_id}"
+    halt = unanswered_halt(records)
+    if halt is not None:
+        return (
+            f"the halt recorded at line {halt.no} has no answer; an override never "
+            "lifts a halt. The human's answer is a human-decision record naming that line"
+        )
+    return None
+
+
+def cmd_route_override(args: argparse.Namespace) -> int:
+    """Record a dispatch a human or the coordinator ordered off the table; exit 1 when it cannot be recorded."""
+    refusal = _override_refusal(args)
+    if refusal is not None:
+        return fail(f"override not recorded: {refusal}")
+    record: dict[str, Any] = {
+        "type": ROUTE_DECISION,
+        "req_id": args.req_id,
+        "ts": ts_now(),
+        "author": ROOT,
+        "decision": "dispatch",
+        "rule": OVERRIDE_RULE,
+        "next": list(args.next),
+        "basis": _line_count(Path(args.file)),
+        "reason": sanitize(args.reason),
+    }
+    if _append_engine_record(args, record) is None:
+        return 1
+    print(f"recorded override: dispatch {', '.join(args.next)} for {args.req_id}")
     return 0
 
 
@@ -735,7 +881,25 @@ def _add_query_commands(
     route.add_argument(
         "--req-id", help="route this slice (default: the latest record's req_id)"
     )
+    route.add_argument(
+        "--record",
+        action="store_true",
+        help="append the decision as a route-decision record (the pipeline loop's form)",
+    )
     route.set_defaults(func=cmd_route)
+    override = sub.add_parser(
+        "route-override",
+        parents=[common],
+        help="record a dispatch a human or the coordinator ordered off the table",
+    )
+    override.add_argument(
+        "--req-id", required=True, help="the slice the dispatch is for"
+    )
+    override.add_argument(
+        "--next", required=True, nargs="+", help="the agent(s) to dispatch"
+    )
+    override.add_argument("--reason", required=True, help="who ordered it and why")
+    override.set_defaults(func=cmd_route_override)
     tier = sub.add_parser(
         "tier",
         parents=[common],

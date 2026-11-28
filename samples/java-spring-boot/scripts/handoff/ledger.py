@@ -21,9 +21,11 @@ from .records import (
     DesignBlock,
     DispatchStart,
     HandoffRecord,
+    HumanDecision,
     IntakeDecision,
     PrdEntry,
     ReviewFeedback,
+    RouteDecision,
     UnknownRecord,
     parse_record,
 )
@@ -212,6 +214,102 @@ def truncation_run(records: Sequence[Entry], line: int, author: object) -> int:
             continue
         run = run + 1 if isinstance(entry.record, DispatchStart) else 0
     return run
+
+
+# The halts a later agent record must not lift. feature-complete is a halt
+# too and is left out: the next requirement follows it. human-consultation
+# has its own pause, and an invalid transcription is root's to redo.
+STANDING_HALTS = frozenset(
+    {
+        "escalate-finding-halt",
+        "escalate-on-approved",
+        "review-non-convergence",
+        "reviewer-stalled",
+        "planner-stalled",
+        "expert-stalled",
+        "grader-stalled",
+        "dispatch-silent",
+        "design-conflict",
+        "abort-prerequisite",
+        "owner-absent-repeat",
+        "bounce-non-convergence",
+        "retriage-non-convergence",
+        "abort-repeat",
+        "consultation-non-convergence",
+        "dispatch-budget",
+    }
+)
+# The decision the router returns while a recorded halt has no answer. It is
+# never recorded: a second record would move the line the answer names.
+STANDING_RULE = "halt-standing"
+CONTINUE = "continue"
+
+
+def recorded_halts(records: Sequence[Entry]) -> list[Entry]:
+    """Return the blocked route-decisions of a standing rule, in ledger order."""
+    return [
+        entry
+        for entry in records
+        if isinstance(entry.record, RouteDecision)
+        and entry.record.decision == "blocked"
+        and isinstance(entry.record.rule, str)
+        and entry.record.rule in STANDING_HALTS
+    ]
+
+
+def halt_answer(records: Sequence[Entry], halt: Entry) -> Entry | None:
+    """Return the human-decision that lets the run continue past a recorded halt, or None."""
+    # The answer follows the halt, names its line, and belongs to its slice:
+    # a record written ahead of the halt answers nothing.
+    return next(
+        (
+            entry
+            for entry in records
+            if entry.no > halt.no
+            and entry.req_id == halt.req_id
+            and isinstance(entry.record, HumanDecision)
+            and entry.record.halt_line == halt.no
+            and entry.record.outcome == CONTINUE
+        ),
+        None,
+    )
+
+
+def unanswered_halt(records: Sequence[Entry]) -> Entry | None:
+    """Return the earliest recorded halt no human-decision lets continue, or None."""
+    return next(
+        (
+            halt
+            for halt in recorded_halts(records)
+            if halt_answer(records, halt) is None
+        ),
+        None,
+    )
+
+
+def latest_answered(records: Sequence[Entry], rule: str) -> tuple[Entry, Entry] | None:
+    """Return the latest answered halt of one rule with its answer, or None."""
+    pairs = [
+        (halt, answer)
+        for halt in recorded_halts(records)
+        if isinstance(halt.record, RouteDecision)
+        and halt.record.rule == rule
+        and (answer := halt_answer(records, halt)) is not None
+    ]
+    return max(pairs, key=lambda pair: pair[1].no, default=None)
+
+
+def answered_line(records: Sequence[Entry], rule: str, since: int = 0) -> int:
+    """Return the line of the latest answer to a halt of one rule recorded after a line, or 0; a ceiling counts from it."""
+    answers = [
+        answer.no
+        for halt in recorded_halts(records)
+        if halt.no > since
+        and isinstance(halt.record, RouteDecision)
+        and halt.record.rule == rule
+        and (answer := halt_answer(records, halt)) is not None
+    ]
+    return max(answers, default=0)
 
 
 def entry_at(by_no: Mapping[int, Entry], pointer: object) -> Entry | None:

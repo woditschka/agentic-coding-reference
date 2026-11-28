@@ -5,13 +5,17 @@ scope_lock); never imports handoff.view.
 """
 
 import dataclasses
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol, TypeAlias, TypeVar, assert_never
 
 from .findings import (
+    ESCALATE_TAG,
     OWNER_ORDER,
+    TRUNCATION_TAG,
     escalate_count,
+    finding_owner,
     finding_shape_errors,
     owner_split,
     raw_findings,
@@ -22,24 +26,27 @@ from .ladder import (
     ReviewPass,
     dissent_ceiling,
     dissents_below_bar,
-    escalate_precedes_pass,
     outstanding_dissent,
     prior_below_bar_dissent,
     reviewer_ladder,
 )
 from .ledger import (
     APPROVED,
+    STANDING_HALTS,
     Entry,
+    answered_line,
     cycle_round,
     cycle_start,
     entry_at,
     failures_since,
+    latest_answered,
     latest_of,
     owner_present_for,
     pending_human_requests,
     superseded_design_block,
     truncation_run,
     typed_log,
+    unanswered_halt,
     unresolved_refactor,
 )
 from .records import (
@@ -47,10 +54,13 @@ from .records import (
     GRADER,
     HUMAN,
     IMPLEMENTER,
+    OVERRIDE_RULE,
     PLANNER,
     PRODUCT,
     RETRY_CAP,
     REVIEW_ROUND_CAP,
+    ROUTE_ENGINE,
+    ROUTINE_IMPLEMENTER,
     SUBSTANTIVE_CLASSES,
     BuildFailure,
     BuildPass,
@@ -62,11 +72,13 @@ from .records import (
     GraderFeatures,
     GraderVerdict,
     HandoffRecord,
+    HumanDecision,
     IntakeDecision,
     PrdAutofix,
     PrdEntry,
     ReviewFeedback,
     ReviewPlan,
+    RouteDecision,
     UnknownRecord,
 )
 from .roster import (
@@ -82,6 +94,9 @@ from .scope_lock import OverrideSources, scope_lock_errors
 from .tiers import implementer_tier
 
 DecisionKind: TypeAlias = Literal["dispatch", "blocked", "escalate"]
+# The shape of every agent name a decision may carry; the route-decision
+# schema holds its `next` items to the same pattern.
+AGENT_NAME = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*")
 
 IMPLEMENTABLE_VERDICTS = frozenset({"covered", "minor", "new", "foundational"})
 CONFLICTING_VERDICT = "conflicting"
@@ -200,6 +215,9 @@ class RouteContext:
     non_goal_delta: tuple[str, ...] | None
     unresolved_refactor: tuple[str, ...]
     gate: GateChecker
+    # Results that depend only on a ledger prefix, shared by every truncated
+    # reading of this slice so the split walk stays linear.
+    memo: dict[tuple[str, int, int], bool] = field(default_factory=dict, compare=False)
 
     def latest(self, cls: type[_RecordT]) -> tuple[Entry, _RecordT] | None:
         """Return the slice's latest entry whose record is a `cls`."""
@@ -263,12 +281,14 @@ def route_context(request: RouteInput, gate: GateChecker) -> RouteContext | Deci
             "no-active-slice",
             "handoff log has no records; classify the request per the Agent Selection table",
         )
+    log = typed_log(entries)
+    # A halt holds its own requirement only: the human may open or resume
+    # another one while it stands.
     req_id = request.req_id or entries[-1].raw.get("req_id")
     if not isinstance(req_id, str) or not req_id:
         return blocked(
             "missing-req-id", f"latest record (line {entries[-1].no}) carries no req_id"
         )
-    log = typed_log(entries)
     records = tuple(entry for entry in log if entry.req_id == req_id)
     if not records:
         return blocked("unknown-req-id", f"no records for {req_id}", req_id)
@@ -289,16 +309,154 @@ def route_context(request: RouteInput, gate: GateChecker) -> RouteContext | Deci
 
 def route_slice(ctx: RouteContext) -> Decision:
     """Route one slice through its rows in precedence order."""
-    return (
+    standing = _standing_halt_row(ctx)
+    if standing is not None:
+        return standing
+    decision = (
         _human_pause(ctx)
+        or _budget_row(ctx)
+        or _escalate_row(ctx)
         or _last_record_row(ctx)
         or _truncation_row(ctx)
         or _pending_request_row(ctx)
         or _substantive_row(ctx)
     )
+    return _answered_halt(ctx, decision) or _silent_repeat(ctx, decision) or decision
 
 
 # --- the rows ---------------------------------------------------------------------
+
+# One requirement's ceilings. Each recovery ladder is bounded on its own;
+# these bound what the ladders compose into. Each counts from the human's
+# latest answer to its own halt, so an answered ceiling lets the run go on.
+DISPATCH_BUDGET = 150
+BOUNCE_CAP = 3
+RETRIAGE_CAP = 3
+CONSULTATION_CAP = 5
+SILENT_REPEATS = 3
+
+
+def _standing_halt_row(ctx: RouteContext) -> Decision | None:
+    """Hold a recorded halt until a human-decision record lets the run continue."""
+    # Only a slice that records its decisions has a halt to hold. Whatever
+    # an agent or root appends after the halt, the human's recorded answer
+    # is what lifts it; the rows below then decide from the ledger as it stands.
+    halt = unanswered_halt(ctx.records)
+    if halt is None:
+        return None
+    record = halt.record
+    assert isinstance(record, RouteDecision)
+    return ctx.blocked(
+        "halt-standing",
+        f"the {record.rule} halt recorded at line {halt.no} stands until a "
+        "human-decision record with outcome continue names that line; no agent "
+        "record and no override lifts it",
+        halt_line=halt.no,
+        halt_rule=record.rule,
+    )
+
+
+def _answered_halt(ctx: RouteContext, decision: Decision) -> Decision | None:
+    """Name a halt the human answered while no record has changed the state since."""
+    # The answer lifts the halt once. Re-deciding the same halt from the same
+    # ledger would make it stand again and ask the human twice, so the router
+    # hands the answer to root instead: root records the dispatch the human
+    # ordered. Any agent record or override after the answer is a new state.
+    if decision.kind != "blocked" or decision.rule not in STANDING_HALTS:
+        return None
+    answered = latest_answered(ctx.records, decision.rule)
+    if answered is None:
+        return None
+    halt, reply = answered
+    if any(entry.no > halt.no and _changes_state(entry, halt) for entry in ctx.records):
+        # A record after the halt is a state the human was not asked about.
+        return None
+    answer = reply.no
+    return ctx.blocked(
+        "halt-answered",
+        f"the human answered the {decision.rule} halt at line {answer} and no record "
+        "has changed the state since; root carries out the answer with route-override, "
+        "or the run stays halted",
+        answer_line=answer,
+        halt_rule=decision.rule,
+    )
+
+
+def _changes_state(entry: Entry, halt: Entry) -> bool:
+    """Return whether a record after a halt is a state the human's answer did not cover."""
+    record = entry.record
+    if isinstance(record, RouteDecision):
+        return entry.author != ROUTE_ENGINE
+    if isinstance(record, HumanDecision):
+        # The human's own answers to this halt, a stop before the continue included.
+        return record.halt_line != halt.no
+    # A record that closes no dispatch is no new state.
+    return not isinstance(record, DesignDocAutofix | PrdAutofix | UnknownRecord)
+
+
+def _silent_repeat(ctx: RouteContext, decision: Decision) -> Decision | None:
+    """Halt a dispatch decided again and again with no record between."""
+    # An agent that returns without any record leaves the ledger as it was,
+    # and the same decision follows. The recorded repeats are the only trace,
+    # so the bound holds for a slice that records its decisions.
+    if decision.kind != "dispatch":
+        return None
+    repeats = 0
+    for entry in reversed(ctx.records):
+        record = entry.record
+        if isinstance(record, DesignDocAutofix | PrdAutofix | UnknownRecord):
+            # A record that closes no dispatch does not make the agent heard.
+            continue
+        if not (
+            isinstance(record, RouteDecision)
+            and entry.author == ROUTE_ENGINE
+            and record.decision == "dispatch"
+            and record.rule == decision.rule
+            and record.next == decision.next
+        ):
+            break
+        repeats += 1
+    if repeats < SILENT_REPEATS:
+        return None
+    return ctx.blocked(
+        "dispatch-silent",
+        f"{decision.rule} was decided {repeats} times in a row and no record followed; "
+        "the dispatched agent returns nothing, so the human decides",
+        silent=list(decision.next),
+        repeated_rule=decision.rule,
+    )
+
+
+def _budget_row(ctx: RouteContext) -> Decision | None:
+    """Halt a requirement whose dispatches passed the budget; valid progress without end is still a stop."""
+    since = _counted_from(ctx, "dispatch-budget")
+    dispatches = sum(
+        1 for e in ctx.records if e.no > since and isinstance(e.record, DispatchStart)
+    )
+    if dispatches <= DISPATCH_BUDGET:
+        return None
+    return ctx.blocked(
+        "dispatch-budget",
+        f"{dispatches} dispatches recorded for this slice, past the budget of "
+        f"{DISPATCH_BUDGET}; the human decides whether it continues",
+        dispatches=dispatches,
+    )
+
+
+def _counted_from(ctx: RouteContext, rule: str) -> int:
+    """Return the line a per-slice ceiling counts from: the slice's opening entry, or the human's answer to it."""
+    return max(_slice_opening(ctx), answered_line(ctx.records, rule))
+
+
+def _slice_opening(ctx: RouteContext) -> int:
+    """Return the line of the first accepted prd-entry of the split slice in work, or 0 for an unsplit requirement."""
+    # Only entries Gate 1 accepted open a slice: a bounced entry with
+    # another index restarts no count.
+    accepted = _accepted_entries(ctx, ctx.records[-1].no + 1)
+    if not accepted:
+        return 0
+    index = _index_of(accepted[-1][1])
+    return next(entry.no for entry, record in accepted if _index_of(record) == index)
 
 
 def _human_pause(ctx: RouteContext) -> Decision | None:
@@ -331,22 +489,39 @@ def _human_pause(ctx: RouteContext) -> Decision | None:
     )
 
 
+# Records that close no dispatch and state nothing an agent decided: the
+# engine's decision, the human's answer, a root-applied autofix, an unknown
+# type. A grader or consultation record before them still decides.
+_INERT_RECORDS = (
+    RouteDecision,
+    HumanDecision,
+    DesignDocAutofix,
+    PrdAutofix,
+    UnknownRecord,
+)
+
+
 def _last_record_row(ctx: RouteContext) -> Decision | None:
-    """Route on the slice's last record when its type alone decides."""
-    last = ctx.records[-1]
+    """Route on the slice's last agent record when its type alone decides."""
+    # The engine's own decision and the human's answer are not the state
+    # they were written about: recording a decision never changes the next.
+    last = next(
+        entry
+        for entry in reversed(ctx.records)
+        if not isinstance(entry.record, _INERT_RECORDS) or entry is ctx.records[0]
+    )
     match last.record:
         case ConsultationRequest() as request:
             return _consultation_dispatch(ctx, last, request)
         case ConsultationResponse() as response:
             return _consultation_return(ctx, last, response)
+        # A grader record closes or continues only a slice whose review
+        # earned the grading; any other is no decision, and the rows below
+        # route on what the slice still owes.
         case GraderVerdict(verdict=verdict):
-            return _graded_row(ctx, verdict)
+            return _graded_row(ctx, verdict) if _grading_earned(ctx, last.no) else None
         case GraderFeatures():
-            return ctx.dispatch(
-                [GRADER],
-                "grade-continue",
-                "grader-features recorded without a grader-verdict; re-dispatch the change-grader",
-            )
+            return _features_row(ctx) if _grading_earned(ctx, last.no) else None
         case (
             BuildPass()
             | BuildFailure()
@@ -358,11 +533,98 @@ def _last_record_row(ctx: RouteContext) -> Decision | None:
             | DispatchStart()
             | DesignDocAutofix()
             | PrdAutofix()
+            | RouteDecision()
+            | HumanDecision()
             | UnknownRecord()
         ):
             return None
         case _ as unreachable:
             assert_never(unreachable)
+
+
+def _features_row(ctx: RouteContext) -> Decision:
+    """Send the grader back for its verdict, or halt one that keeps stopping at its features."""
+    return _grader_stall(ctx) or ctx.dispatch(
+        [GRADER],
+        "grade-continue",
+        "grader-features recorded without a grader-verdict; re-dispatch the change-grader",
+    )
+
+
+def _grader_stall(ctx: RouteContext) -> Decision | None:
+    """Halt a grader that keeps recording features and never its verdict."""
+    build = ctx.latest(BuildPass)
+    since = max(
+        build[0].no if build is not None else 0,
+        answered_line(ctx.records, "grader-stalled"),
+    )
+    partial = sum(
+        1 for e in ctx.records if e.no > since and isinstance(e.record, GraderFeatures)
+    )
+    if partial <= BOUNCE_CAP:
+        return None
+    return ctx.blocked(
+        "grader-stalled",
+        f"the change-grader recorded its features {partial} times and no verdict; "
+        "append the escalation and stop",
+        stalled=[GRADER],
+    )
+
+
+def _grading_earned(ctx: RouteContext, line: int) -> bool:
+    """Return whether the slice, read up to a grader record, had reached grading or completion."""
+    truncated = dataclasses.replace(
+        ctx,
+        log=tuple(entry for entry in ctx.log if entry.no < line),
+        records=tuple(entry for entry in ctx.records if entry.no < line),
+    )
+    if not truncated.records:
+        return False
+    return (
+        _grading_ordered(truncated) or _review_state(truncated).rule in _GRADING_RULES
+    )
+
+
+# The review states an order to grade may overrule: the roster reported, or
+# a reviewer stalled, and what is open is dissent or a finding. An escalate
+# halt is not one: its answer comes first.
+_OVERRULED_RULES = frozenset(
+    {
+        "process-findings",
+        "autofix-only-round",
+        "outstanding-dissent",
+        "reviewer-empty-findings",
+        "review-non-convergence",
+        "reviewer-stalled",
+    }
+)
+
+
+def _grading_ordered(ctx: RouteContext) -> bool:
+    """Return whether a recorded override sent the grader past the reviews of the slice's latest build-pass."""
+    # The record form of a human overruling the reviews: root records the
+    # override on the human's order, and the verdict that follows closes.
+    # The order is for the build it followed, so a newer requirement, design
+    # or failure voids it. It overrules reviews; it does not replace them.
+    build = ctx.latest(BuildPass)
+    if build is None or _stale_inputs(ctx, build[0].no) is not None:
+        return False
+    for entry in ctx.records:
+        record = entry.record
+        if (
+            entry.no > build[0].no
+            and isinstance(record, RouteDecision)
+            and record.rule == OVERRIDE_RULE
+            and GRADER in record.next
+        ):
+            before = dataclasses.replace(
+                ctx,
+                log=tuple(e for e in ctx.log if e.no < entry.no),
+                records=tuple(e for e in ctx.records if e.no < entry.no),
+            )
+            if _review_state(before).rule in _OVERRULED_RULES:
+                return True
+    return False
 
 
 def _graded_row(ctx: RouteContext, verdict: str | None) -> Decision:
@@ -424,6 +686,10 @@ SLICE_CAP = 9
 # roster approved (grading on, awaiting or holding the verdict), or the
 # router already moved past the slice.
 _CLOSED_RULES = frozenset({"grade", "grade-continue", "feature-complete", "next-slice"})
+# The review-state rules that mean every roster reviewer approved the latest build.
+_GRADING_RULES = frozenset(
+    {"grade", "feature-complete", "next-slice", "refactor-resume"}
+)
 
 
 def _slice_plan(ctx: RouteContext) -> tuple[int, int] | None:
@@ -534,12 +800,18 @@ def _slice_closed_between(ctx: RouteContext, start: int, end: int) -> bool:
         return True
     if not any(isinstance(entry.record, BuildPass) for entry in window):
         return False
+    key = ("closed", start, min(end, ctx.records[-1].no + 1))
+    cached = ctx.memo.get(key)
+    if cached is not None:
+        return bool(cached)
     truncated = dataclasses.replace(
         ctx,
         log=tuple(entry for entry in ctx.log if entry.no < end),
         records=tuple(entry for entry in ctx.records if entry.no < end),
     )
-    return _review_state(truncated).rule in _CLOSED_RULES
+    closed = _review_state(truncated).rule in _CLOSED_RULES
+    ctx.memo[key] = closed
+    return closed
 
 
 def _truncation_row(ctx: RouteContext) -> Decision | None:
@@ -568,6 +840,8 @@ def _truncation_row(ctx: RouteContext) -> Decision | None:
         return _truncation_state(ctx)
     if author in ctx.roster or author == PLANNER:
         return _review_state(ctx)
+    if author in (PRODUCT, DESIGNER):
+        return _expert_stall(ctx, author, followed)
     return ctx.escalate(
         "truncation-undefined",
         f"dispatch-start from {author} with no subsequent substantive record; no recovery row is defined for this agent",
@@ -575,17 +849,71 @@ def _truncation_row(ctx: RouteContext) -> Decision | None:
     )
 
 
+def _expert_stall(ctx: RouteContext, author: str, followed: int) -> Decision:
+    """Re-dispatch an expert that started and closed nothing, once; halt when the retry closed nothing either."""
+    # The same single retry a silent reviewer earns. Without it the owners
+    # that wait behind a product-first findings round would never run.
+    since = max(followed, answered_line(ctx.records, "expert-stalled"))
+    if truncation_run(ctx.records, since, author) > 1:
+        return ctx.blocked(
+            "expert-stalled",
+            f"{author} appended no record after a retry; append the escalation and stop",
+            stalled=[author],
+        )
+    note = (
+        "Your previous run returned without appending its closing record. "
+        "Append it in this dispatch."
+    )
+    # The retry is the dispatch the expert was sent on: the decision the
+    # ledger yields without the silent start, with its context kept.
+    sent = _pending_request_row(ctx) or _substantive_row(ctx)
+    if sent.kind == "dispatch" and sent.next == (author,):
+        earlier = sent.context.get("prompt_note")
+        context = {
+            **sent.context,
+            "prompt_note": f"{earlier} {note}" if isinstance(earlier, str) else note,
+            "retry_of": sent.rule,
+        }
+        return dataclasses.replace(
+            sent,
+            rule="expert-stall-retry",
+            reason=f"{author} started and appended no record; re-dispatch it once",
+            context=context,
+        )
+    return ctx.dispatch(
+        [author],
+        "expert-stall-retry",
+        f"{author} started and appended no record; re-dispatch it once",
+        prompt_note=note,
+    )
+
+
 def _pending_request_row(ctx: RouteContext) -> Decision | None:
-    """Dispatch a consultation-request newer than every substantive record and response."""
+    """Dispatch the latest consultation-request that no response answers and its author has not moved past."""
+    # Another agent's record landing after the request does not answer it:
+    # agents dispatched together write in any order.
     latest_request = ctx.latest(ConsultationRequest)
     if latest_request is None:
         return None
-    request_line = latest_request[0].no
-    if request_line > _line_of_entry(
-        _latest_substantive(ctx)
-    ) and request_line > _line_of_entry(_entry_of(ctx.latest(ConsultationResponse))):
-        return _consultation_dispatch(ctx, latest_request[0], latest_request[1])
-    return None
+    entry, request = latest_request
+    if request.target == HUMAN and entry.no < _line_of_entry(_latest_substantive(ctx)):
+        # The human pause and its owner-absent release are the rows above.
+        return None
+    for later in ctx.records:
+        if later.no <= entry.no:
+            continue
+        record = later.record
+        if (
+            isinstance(record, ConsultationResponse)
+            and record.in_response_to == entry.no
+        ):
+            return None
+        if later.author == entry.author and isinstance(record, SUBSTANTIVE_CLASSES):
+            return None
+    if entry.no < _line_of_entry(_entry_of(ctx.latest(ConsultationResponse))):
+        # An older request under a later response belongs to a closed exchange.
+        return None
+    return _consultation_dispatch(ctx, entry, request)
 
 
 def _substantive_row(ctx: RouteContext) -> Decision:
@@ -617,6 +945,8 @@ def _substantive_row(ctx: RouteContext) -> Decision:
             | GraderFeatures()
             | DesignDocAutofix()
             | PrdAutofix()
+            | RouteDecision()
+            | HumanDecision()
             | UnknownRecord()
         ):
             # Unreachable through the substantive selection; the arm keeps the
@@ -657,19 +987,13 @@ def _review_state(ctx: RouteContext) -> Decision:
             "review activity with no build-pass record for this slice",
         )
     build_pass_line = build_pass[0].no
-    errors = ctx.gate_errors(build_pass[0], "build-pass")
-    if errors:
-        return ctx.bounce(
-            IMPLEMENTER,
-            "build-record-invalid",
-            f"build-pass at line {build_pass_line} failed its gate; re-dispatch the implementer",
-            errors,
-        )
-    if escalate_precedes_pass(ctx.records, build_pass_line):
-        return ctx.blocked(
-            "escalate-finding-halt",
-            "an escalate finding preceded this build-pass; the human decides before reviews re-run",
-        )
+    unfit = (
+        _escalate_row(ctx)
+        or _stale_inputs(ctx, build_pass_line)
+        or _build_pass_gate(ctx, build_pass[0])
+    )
+    if unfit is not None:
+        return unfit
     roster = pass_roster(ctx.records, build_pass_line, ctx.roster)
     if isinstance(roster, PlannerStep):
         return _planner_decision(ctx, roster)
@@ -690,6 +1014,91 @@ def _review_state(ctx: RouteContext) -> Decision:
         or _findings_dispatch(ctx, review, verdicts)
         or _outstanding_dissent_decision(ctx, review)
         or _completion(ctx, review)
+    )
+
+
+def _build_pass_gate(ctx: RouteContext, entry: Entry) -> Decision | None:
+    """Bounce a build-pass that fails its gate; None when it passes."""
+    errors = ctx.gate_errors(entry, "build-pass")
+    if not errors:
+        return None
+    return _bounce_cap(ctx, entry, "build-record-invalid", errors) or ctx.bounce(
+        IMPLEMENTER,
+        "build-record-invalid",
+        f"build-pass at line {entry.no} failed its gate; re-dispatch the implementer",
+        errors,
+    )
+
+
+def _stale_inputs(ctx: RouteContext, build_pass_line: int) -> Decision | None:
+    """Return the decision of an upstream record the build under review does not answer, or None."""
+    # A late review record must not revive a build that a newer requirement,
+    # a newer or rejected design, or a later failure has overtaken. Each such
+    # record routes as it would have as the latest one.
+    prd = ctx.latest(PrdEntry)
+    design = ctx.latest(DesignBlock)
+    design_line = design[0].no if design is not None else 0
+    # A designer-authored entry opens a refactor sibling, which has no
+    # triage of its own to wait for.
+    if prd is not None and prd[0].no > design_line and prd[1].author != DESIGNER:
+        return _prd_entry_row(ctx, prd[0], prd[1])
+    if design is not None:
+        gated = _design_block_row(ctx, design[0], design[1])
+        # Gate 2 sends every design-block to the implementer, so a block
+        # after the build is one the build does not carry.
+        if gated.rule != "design-approved" or design_line > build_pass_line:
+            return gated
+    failure = ctx.latest(BuildFailure)
+    if failure is not None and failure[0].no > build_pass_line:
+        return _build_failure_state(ctx)
+    return None
+
+
+def _bounce_cap(
+    ctx: RouteContext, entry: Entry, rule: str, errors: list[str]
+) -> Decision | None:
+    """Halt when the record's author has failed the same gate past the cap; None while a bounce may still settle it."""
+    # A bounce is a re-dispatch: a record counts when a fresh start of its
+    # author, or a recorded decision naming the author, separates it from
+    # the one before. Several entries appended in one dispatch, a split's
+    # slices say, are one attempt. The engine's review-plan follows every
+    # build-pass and breaks no run.
+    floor = answered_line(ctx.records, "bounce-non-convergence")
+    run, fresh = 0, True
+    for earlier in reversed(ctx.records):
+        if earlier.no > entry.no:
+            # The run is the bounced record's: a late record after it ends nothing.
+            continue
+        if earlier.no <= floor:
+            break
+        record = earlier.record
+        if type(record) is type(entry.record):
+            if not fresh:
+                break
+            run, fresh = run + 1, False
+        elif isinstance(record, DispatchStart):
+            fresh = fresh or earlier.author == entry.author
+        elif isinstance(record, RouteDecision):
+            fresh = fresh or _names(record, entry.author)
+        elif isinstance(record, SUBSTANTIVE_CLASSES) and not isinstance(
+            record, ReviewPlan
+        ):
+            break
+    if run <= BOUNCE_CAP:
+        return None
+    return ctx.blocked(
+        "bounce-non-convergence",
+        f"{rule}: {run} records of this type in a row, each bounced at its gate; "
+        "append the escalation and stop",
+        errors,
+    )
+
+
+def _names(decision: RouteDecision, author: object) -> bool:
+    """Return whether a recorded dispatch names an author; the routine variant writes as the implementer."""
+    return decision.decision == "dispatch" and any(
+        agent == author or (author == IMPLEMENTER and agent == ROUTINE_IMPLEMENTER)
+        for agent in decision.next
     )
 
 
@@ -894,8 +1303,7 @@ def _round_cap_block(
         "review-non-convergence",
         f"substantive dissent after {REVIEW_ROUND_CAP} fix rounds in this "
         "review cycle; the human decides — overrule, fix by hand, or "
-        "order a re-triage (a superseding design-block resets the cycle); "
-        "root appends any escalate findings to the escalations file first",
+        "order a re-triage (a superseding design-block resets the cycle)",
         **context,
     )
 
@@ -906,13 +1314,9 @@ def _findings_dispatch(
     """Dispatch dissenting findings to their artifact owners; None when every verdict approves cleanly."""
     non_approved = {r: fb for r, fb in verdicts.items() if fb.verdict != APPROVED}
     escalate_tags = escalate_count(verdicts)
+    carriers = _escalate_carriers(ctx, review.build_pass_line)
+    answer = _escalate_answer(ctx, review.build_pass_line)
     if not non_approved:
-        if escalate_tags:
-            return ctx.blocked(
-                "escalate-on-approved",
-                "approved verdicts carry escalate-tagged finding(s); root appends the escalation entry and halts",
-                escalate_findings=escalate_tags,
-            )
         return None
     split = owner_split(verdicts, non_approved)
     owners = [o for o in OWNER_ORDER if o in split.owners]
@@ -923,13 +1327,23 @@ def _findings_dispatch(
             root_autofix=split.root_autofix,
         )
     context: dict[str, Any] = {
-        "reviewers": sorted(non_approved),
+        "reviewers": sorted({*non_approved, *carriers}),
         "escalate_findings": escalate_tags,
         "root_autofix": split.root_autofix,
         "round": review.round_no,
     }
-    if escalate_tags:
-        context["halt_after"] = True
+    if answer:
+        # The owners act on the human's recorded words, relayed verbatim.
+        context["answer_line"] = answer
+    if len(owners) > 1:
+        # The owners depend on one another in pipeline order: a requirement
+        # fix closes in a prd-entry that Gate 1 sends to triage, and the
+        # implementer's gate audits the design docs the designer edits. The
+        # most upstream owner therefore goes first and alone, and the others
+        # resolve their findings as Gates 1 and 2 reach them.
+        first = PRODUCT if PRODUCT in owners else DESIGNER
+        context["then"] = [o for o in owners if o != first]
+        owners = [first]
     if IMPLEMENTER in owners:
         tier = implementer_tier(review.records)
         owners[owners.index(IMPLEMENTER)] = tier.agent
@@ -937,8 +1351,106 @@ def _findings_dispatch(
     return ctx.dispatch(
         owners,
         "process-findings",
-        "findings dispatch to their artifact owners; halt after processing when an escalate finding is present",
+        "findings dispatch to their artifact owners, the most upstream owner first",
         **context,
+    )
+
+
+def _escalate_carriers(ctx: RouteContext, build_pass_line: int) -> dict[str, Entry]:
+    """Return the roster reviewers whose current verdict on the build carries an escalate finding."""
+    # Every roster reviewer counts, the pass plan's or not: a dissenter the
+    # plan dropped is re-dispatched and its finding is the human's as well.
+    current: dict[str, Entry] = {}
+    for entry in ctx.records:
+        if (
+            entry.no > build_pass_line
+            and isinstance(entry.record, ReviewFeedback)
+            and isinstance(entry.author, str)
+            and entry.author in ctx.roster
+        ):
+            current[entry.author] = entry
+    # Gate 4 bounces a pass-roster record for its schema or shape, and the
+    # re-recorded one halts: the human is asked once, about the one that
+    # stands. Gate 4 never reads a reviewer the plan dropped, so that
+    # reviewer's finding halts as recorded.
+    roster = pass_roster(ctx.records, build_pass_line, ctx.roster)
+    gated = ctx.roster if isinstance(roster, PlannerStep) else roster.reviewers
+    return {
+        reviewer: entry
+        for reviewer, entry in current.items()
+        if isinstance(entry.record, ReviewFeedback)
+        and any(f.tag == ESCALATE_TAG for f in entry.record.findings)
+        and not (reviewer in gated and _gate_four_bounces(ctx, entry))
+    }
+
+
+def _gate_four_bounces(ctx: RouteContext, entry: Entry) -> bool:
+    """Return whether Gate 4 bounces a review record for its schema or its findings' shape."""
+    return bool(
+        ctx.gate_errors(entry, "review-feedback")
+        or finding_shape_errors(entry, raw_findings(entry))
+    )
+
+
+_ESCALATE_RULES = ("escalate-finding-halt", "escalate-on-approved")
+
+
+def _escalate_answer(ctx: RouteContext, build_pass_line: int) -> int:
+    """Return the line of the human's answer to the build's open escalate findings, or 0."""
+    carriers = _escalate_carriers(ctx, build_pass_line)
+    if not carriers:
+        return 0
+    # Only an answer to a halt recorded on the latest finding passes it.
+    latest = max(entry.no for entry in carriers.values())
+    return max(answered_line(ctx.records, rule, latest) for rule in _ESCALATE_RULES)
+
+
+def _escalate_row(ctx: RouteContext) -> Decision | None:
+    """Halt on an escalate finding in a current verdict on the latest build; None once the human answered."""
+    # The human decides first. The row reads the verdicts and nothing else,
+    # so no later record of an agent, no arrival order and no stalled
+    # reviewer moves the router past the finding.
+    build = ctx.latest(BuildPass)
+    if build is None or build[0].no < cycle_start(ctx.records):
+        # A later slice or a re-triage opened a cycle of its own: an earlier
+        # cycle's finding is not this build's.
+        return None
+    line = build[0].no
+    carriers = _escalate_carriers(ctx, line)
+    if not carriers or _escalate_answer(ctx, line):
+        return None
+    found = sum(
+        1
+        for entry in carriers.values()
+        if isinstance(entry.record, ReviewFeedback)
+        for finding in entry.record.findings
+        if finding.tag == ESCALATE_TAG
+    )
+    roster = pass_roster(ctx.records, line, ctx.roster)
+    reviewers = ctx.roster if isinstance(roster, PlannerStep) else roster.reviewers
+    reported = {
+        entry.author: entry.record
+        for entry in ctx.records
+        if entry.no > line and isinstance(entry.record, ReviewFeedback)
+    }
+    approved = all(
+        isinstance(verdict := reported.get(reviewer), ReviewFeedback)
+        and verdict.verdict == APPROVED
+        for reviewer in {*reviewers, *carriers}
+    )
+    if approved:
+        return ctx.blocked(
+            "escalate-on-approved",
+            "approved verdicts carry escalate-tagged finding(s); root appends the escalation entry and halts",
+            escalate_findings=found,
+            reviewers=sorted(carriers),
+        )
+    return ctx.blocked(
+        "escalate-finding-halt",
+        "a review finding is tagged escalate; root appends the escalation "
+        "entry and the human decides before any owner processes the round",
+        escalate_findings=found,
+        reviewers=sorted(carriers),
     )
 
 
@@ -1027,6 +1539,28 @@ def _consultation_dispatch(
     assert isinstance(target, str)
     if target.strip().casefold() == HUMAN:
         return _human_consultation(ctx, entry, request, target)
+    if not AGENT_NAME.fullmatch(target):
+        message = f"consultation-request at line {entry.no} targets no agent name"
+        return _request_invalid(ctx, request, [message], message)
+    design = ctx.latest(DesignBlock)
+    since = max(
+        design[0].no if design is not None else 0,
+        answered_line(ctx.records, "consultation-non-convergence"),
+    )
+    asked = sum(
+        1
+        for earlier in ctx.records
+        if earlier.no > since
+        and isinstance(earlier.record, ConsultationRequest)
+        and earlier.author == entry.author
+    )
+    if asked > CONSULTATION_CAP:
+        return ctx.blocked(
+            "consultation-non-convergence",
+            f"{entry.author} raised {asked} consultation-requests on one design-block; "
+            "append the escalation and stop",
+            requester=request.author,
+        )
     return ctx.dispatch(
         [target],
         "consultation-dispatch",
@@ -1161,6 +1695,14 @@ def _response_invalid(
     # request at all, a review record say, still names its author, and a
     # bounce lets that agent append the record its contract wanted.
     responder = request_entry.raw.get("target") if request_entry is not None else None
+    if responder == HUMAN:
+        # No agent answers for the human: root re-records the reply.
+        return ctx.blocked(
+            "consultation-invalid",
+            f"consultation-response at line {entry.no} failed its gate; the human's "
+            "reply is re-recorded",
+            errors,
+        )
     if not (isinstance(responder, str) and responder):
         author = entry.raw.get("author")
         responder = author if isinstance(author, str) and author != HUMAN else None
@@ -1185,13 +1727,29 @@ def _build_failure_state(ctx: RouteContext) -> Decision:
     entry, failure = found
     errors = ctx.gate_errors(entry, "build-failure")
     if errors:
-        return ctx.bounce(
+        return _bounce_cap(ctx, entry, "build-record-invalid", errors) or ctx.bounce(
             IMPLEMENTER,
             "build-record-invalid",
             f"build-failure at line {entry.no} failed its gate; re-dispatch the implementer",
             errors,
         )
     if failure.abort_reason:
+        since = _counted_from(ctx, "abort-repeat")
+        repeats = sum(
+            1
+            for earlier in ctx.records
+            if earlier.no > since
+            and isinstance(earlier.record, BuildFailure)
+            and earlier.record.abort_reason == failure.abort_reason
+        )
+        if repeats > 1 and failure.abort_reason != "prerequisite-missing":
+            return ctx.blocked(
+                "abort-repeat",
+                f"the implementer aborted with '{failure.abort_reason}' {repeats} "
+                "times on this slice; the owner's rework did not settle it, "
+                "so the human decides",
+                abort_reason=failure.abort_reason,
+            )
         return _abort_decision(ctx, failure.abort_reason)
     design = ctx.latest(DesignBlock)
     if design is None:
@@ -1209,6 +1767,7 @@ def _build_failure_state(ctx: RouteContext) -> Decision:
             retry=failures,
             partial=bool(failure.partial),
             tier_reason=tier.reason,
+            **_open_findings_context(ctx, IMPLEMENTER),
         )
     return ctx.dispatch(
         [DESIGNER],
@@ -1266,6 +1825,7 @@ def _truncation_state(ctx: RouteContext) -> Decision:
             f"dispatch truncated before a substantive record; continue the same slice (continuation {run} of {RETRY_CAP})",
             continuation=run,
             tier_reason="recovery",
+            **_open_findings_context(ctx, IMPLEMENTER),
         )
     return ctx.dispatch(
         [DESIGNER],
@@ -1322,14 +1882,23 @@ def _design_block_row(ctx: RouteContext, entry: Entry, block: DesignBlock) -> De
         )
     errors = ctx.gate_errors(entry, "design-block")
     errors.extend(_supersedes_errors(ctx, entry, block))
-    if not errors and verdict not in IMPLEMENTABLE_VERDICTS:
+    if not errors and not (
+        isinstance(verdict, str) and verdict in IMPLEMENTABLE_VERDICTS
+    ):
         errors = [f"unknown design-block verdict '{verdict}'"]
     if errors:
-        return ctx.bounce(
+        return _bounce_cap(ctx, entry, "design-gate-failed", errors) or ctx.bounce(
             DESIGNER,
             "design-gate-failed",
             f"design-block at line {entry.no} failed its gate; re-dispatch upstream",
             errors,
+        )
+    if block.supersedes_record_at is not None and _retriages(ctx) > RETRIAGE_CAP:
+        return ctx.blocked(
+            "retriage-non-convergence",
+            f"design-block at line {entry.no} is re-triage {_retriages(ctx)} of this "
+            "requirement entry; each resets the review and retry counters, so the "
+            "human decides",
         )
     tier = implementer_tier(ctx.records)
     return ctx.dispatch(
@@ -1338,6 +1907,22 @@ def _design_block_row(ctx: RouteContext, entry: Entry, block: DesignBlock) -> De
         f"design-block verdict '{verdict}' passed its gate; dispatch the implementer",
         verdict=verdict,
         tier_reason=tier.reason,
+        **_open_findings_context(ctx, IMPLEMENTER),
+    )
+
+
+def _retriages(ctx: RouteContext) -> int:
+    """Count the superseding design-blocks since the slice's latest prd-entry."""
+    prd = ctx.latest(PrdEntry)
+    since = max(
+        prd[0].no if prd is not None else 0,
+        answered_line(ctx.records, "retriage-non-convergence"),
+    )
+    by_line = ctx.by_line
+    return sum(
+        1
+        for entry in ctx.records
+        if entry.no > since and superseded_design_block(entry, by_line) is not None
     )
 
 
@@ -1367,7 +1952,7 @@ def _prd_entry_row(ctx: RouteContext, entry: Entry, prd_entry: PrdEntry) -> Deci
         or _slice_continuity_errors(ctx, entry, prd_entry)
     )
     if errors:
-        return ctx.bounce(
+        return _bounce_cap(ctx, entry, "prd-gate-failed", errors) or ctx.bounce(
             PRODUCT,
             "prd-gate-failed",
             f"prd-entry at line {entry.no} failed its gate; re-dispatch upstream",
@@ -1377,6 +1962,63 @@ def _prd_entry_row(ctx: RouteContext, entry: Entry, prd_entry: PrdEntry) -> Deci
         [DESIGNER],
         "prd-approved",
         "prd-entry passed its gate; dispatch the system-design-expert for triage",
+        **_open_findings_context(ctx, DESIGNER),
+    )
+
+
+def _open_findings_context(ctx: RouteContext, owner: str) -> dict[str, object]:
+    """Name the roster reviewers whose dissent on the latest build still holds findings this owner resolves."""
+    # A fix round that starts at the product expert reaches the other owners
+    # through Gates 1 and 2; their dispatch carries the findings they owe.
+    # Only the current review cycle counts: a later slice never inherits an
+    # earlier slice's dissent.
+    build_pass = ctx.latest(BuildPass)
+    if build_pass is None or build_pass[0].no < cycle_start(ctx.records):
+        return {}
+    latest: dict[str, Entry] = {}
+    for entry in ctx.records:
+        record = entry.record
+        if (
+            entry.no > build_pass[0].no
+            and isinstance(record, ReviewFeedback)
+            and isinstance(record.author, str)
+            and record.author in ctx.roster
+        ):
+            latest[record.author] = entry
+    reviewers = sorted(
+        reviewer for reviewer, entry in latest.items() if _owes(ctx, entry, owner)
+    )
+    context: dict[str, object] = {}
+    answer = _escalate_answer(ctx, build_pass[0].no)
+    if answer:
+        # The human's answer to the round's escalate finding, for root to
+        # relay to every owner the round reaches.
+        context["answer_line"] = answer
+    if reviewers:
+        context["open_findings"] = reviewers
+        context["prompt_note"] = (
+            "Resolve in this same dispatch the open review findings on the "
+            "artifacts you own, from: " + ", ".join(reviewers) + "."
+        )
+    return context
+
+
+def _owes(ctx: RouteContext, feedback: Entry, owner: str) -> bool:
+    """Return whether a feedback record holds a finding the owner has not yet closed a record after."""
+    record = feedback.record
+    if not isinstance(record, ReviewFeedback) or record.verdict == APPROVED:
+        return False
+    if not any(
+        # A checkpoint is no fix for an owner. An escalate finding is: the
+        # human answered it before any owner of the round was dispatched.
+        finding.tag != TRUNCATION_TAG and finding_owner(finding) == owner
+        for finding in record.findings
+    ):
+        return False
+    closing = DesignBlock if owner == DESIGNER else BuildPass
+    return not any(
+        entry.no > feedback.no and isinstance(entry.record, closing)
+        for entry in ctx.records
     )
 
 

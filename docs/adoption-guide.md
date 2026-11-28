@@ -221,10 +221,10 @@ All three samples are consumers of their own harness on the copy channel and pas
 
 ## Handoff Append Pre-Approval (One-Time, Per Tool)
 
-`scripts/handoff.py append` is the pipeline's only sanctioned write: append-only, schema-validated, scoped to the log. Each tool's permission layer must pre-approve it so routine appends do not prompt; the agent's tool grant alone does not.
+`scripts/handoff.py` holds the pipeline's only sanctioned writes, all append-only, schema-validated and scoped to the log: `append` for agents and root, `route --record` and `route-override` for root. Each tool's permission layer must pre-approve the command so routine calls do not prompt; the agent's tool grant alone does not.
 
 - **Claude Code** — pre-approved by a committed `PreToolUse` hook (`.claude/hooks/handoff-allow.py`, registered in `.claude/settings.json`). It auto-allows `python3 scripts/handoff.py` invocations and defers everything else; a prefix allow-rule cannot cover the heredoc form, so the hook is required. A companion guard (`.claude/hooks/handoff-log-guard.py`) denies raw writes to the log: `Write`/`Edit` tool calls on it and shell redirection onto it.
-- **OpenCode** — pipeline agents already declare `bash: allow`, which runs the command without a prompt; no extra setup.
+- **OpenCode** — pipeline agents already declare `bash: allow`, which runs the command without a prompt. The root session needs the same allowance for `route --record` and `route-override`.
 - **Copilot CLI** — launch with `--allow-tool 'shell(python3:*)'`, or add a `preToolUse` hook to its user `config.json`.
 
 Only Claude Code supports a committed deny on raw writes; the other tools shape the path by pre-approving the sanctioned form alone. The cross-tool backstop is deterministic detection: the quality gate runs `python3 scripts/handoff.py validate`, so a raw write that corrupts the log fails the gate before review on every tool.

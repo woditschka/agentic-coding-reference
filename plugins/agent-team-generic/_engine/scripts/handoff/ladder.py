@@ -3,11 +3,11 @@
 A leaf over handoff.ledger, handoff.records, handoff.findings, and handoff.roster.
 """
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal, NamedTuple, TypeAlias
 
-from .findings import ESCALATE_TAG, carries_capped_dissent, escalate_count, raw_findings
+from .findings import carries_capped_dissent, escalate_count, raw_findings
 from .ledger import (
     APPROVED,
     Entry,
@@ -16,7 +16,7 @@ from .ledger import (
     pass_windows,
     silent_starts,
 )
-from .records import REVIEW_ROUND_CAP, BuildPass, DispatchStart, ReviewFeedback
+from .records import REVIEW_ROUND_CAP, DispatchStart, ReviewFeedback
 from .roster import SILENT_STARTS_BEFORE_STALL, RosterGap
 
 # A reviewer's third substantive dissent within one pass ends the pass.
@@ -124,29 +124,6 @@ def reviewer_ladder(review: ReviewPass) -> ReviewerLadder:
     return ReviewerLadder(
         feedback, tuple(retry_once), tuple(stalled), tuple(undispatched)
     )
-
-
-def escalate_precedes_pass(records: Sequence[Entry], build_pass_line: int) -> bool:
-    """Return whether the previous pass ended on an escalate finding no review has followed."""
-    previous_pass_line = max(
-        (
-            entry.no
-            for entry in records
-            if entry.no < build_pass_line and isinstance(entry.record, BuildPass)
-        ),
-        default=0,
-    )
-    prior_escalate = any(
-        previous_pass_line < entry.no < build_pass_line
-        and isinstance(entry.record, ReviewFeedback)
-        and any(f.tag == ESCALATE_TAG for f in entry.record.findings)
-        for entry in records
-    )
-    feedback_since = any(
-        entry.no > build_pass_line and isinstance(entry.record, ReviewFeedback)
-        for entry in records
-    )
-    return prior_escalate and not feedback_since
 
 
 def dissent_ceiling(

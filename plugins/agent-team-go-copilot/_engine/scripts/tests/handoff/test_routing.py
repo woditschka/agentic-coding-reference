@@ -2,6 +2,8 @@
 """The routing core in process: one test per rule of the Handoff Conditions table, the gates, the recovery ladders, the consultation roundtrip, and the cross-cutting invariants."""
 
 import dataclasses
+import itertools
+import time
 import unittest
 
 from handoff import (
@@ -15,16 +17,29 @@ from handoff import (
     RECORD_TYPES,
     RETRY_CAP,
     REVIEW_ROUND_CAP,
+    ROUTE_ENGINE,
     ROUTINE_IMPLEMENTER,
+    STANDING_HALTS,
     Decision,
     blocked,
     dispatch,
     escalate,
 )
+from handoff.routing import (
+    CONSULTATION_CAP,
+    DISPATCH_BUDGET,
+    RETRIAGE_CAP,
+    SILENT_REPEATS,
+    RouteInput,
+    route_context,
+    route_slice,
+)
+from handoff.schema import LogEntry
 
 from tests.support import (
     A_SLICE,
     FLOOR,
+    NO_SCHEMAS_DIR,
     PIPELINE_TYPES,
     SOME_TS,
     FakeGate,
@@ -74,6 +89,18 @@ CLARIFY = {
     "clarify_target": DESIGNER,
 }
 ESCALATE = {"tag": "escalate", "location": "src/widget:1", "description": "d"}
+PRD_CLARIFY = {
+    "tag": "clarify",
+    "location": "docs/prd.md:9",
+    "description": "d",
+    "clarify_target": PRODUCT,
+}
+DESIGN_DOC_CLARIFY = {
+    "tag": "clarify",
+    "location": "docs/system-design.md:7",
+    "description": "d",
+    "clarify_target": DESIGNER,
+}
 TRUNCATION = {
     "tag": "truncation",
     "location": "src/",
@@ -176,6 +203,69 @@ def a_response(author=DESIGNER, in_response_to=2, **fields):
     return a_slice_record(
         "consultation-response", author=author, in_response_to=in_response_to, **fields
     )
+
+
+def a_start(author):
+    return a_slice_record("dispatch-start", author=author)
+
+
+def a_conflicting_design():
+    return a_slice_record(
+        "design-block", verdict="conflicting", escalations=["e"], author=DESIGNER
+    )
+
+
+def an_escalate_round(findings=(ESCALATE,), verdict="changes_requested"):
+    """One full review pass whose last report carries an escalate finding; five lines."""
+    return [
+        a_slice_record("build-pass", author=IMPLEMENTER),
+        *approvals(OTHER_REVIEWERS),
+        dissent(findings=findings, verdict=verdict),
+    ]
+
+
+def a_decision(*agents, rule="prd-approved", **fields):
+    """A dispatch the engine recorded for the routed slice."""
+    base = {"author": ROUTE_ENGINE, "decision": "dispatch", "rule": rule}
+    return a_slice_record("route-decision", next=list(agents), **{**base, **fields})
+
+
+def a_halt(rule, **fields):
+    """A blocked decision the engine recorded for the routed slice."""
+    base = {"author": ROUTE_ENGINE, "decision": "blocked", "rule": rule}
+    return a_slice_record("route-decision", **{**base, **fields})
+
+
+def an_override(*agents, **fields):
+    """A dispatch root recorded off the table on a human's order."""
+    base = {
+        "author": ROOT,
+        "decision": "dispatch",
+        "rule": "override",
+        "reason": "the owner ordered it",
+    }
+    return a_slice_record("route-decision", next=list(agents), **{**base, **fields})
+
+
+def an_answer(halt_line, outcome="continue", **fields):
+    """The human's recorded answer to the halt at a line."""
+    base = {
+        "author": HUMAN,
+        "halt_line": halt_line,
+        "outcome": outcome,
+        "decision": "go on",
+    }
+    return a_slice_record("human-decision", **{**base, **fields})
+
+
+def a_recorded(decision):
+    """The route-decision record the recording form writes for a decision."""
+    fields = {"author": ROUTE_ENGINE, "decision": decision.kind, "rule": decision.rule}
+    if decision.kind == "dispatch":
+        fields["next"] = list(decision.next)
+    if decision.context.get("then"):
+        fields["then"] = list(decision.context["then"])
+    return a_slice_record("route-decision", **fields)
 
 
 class DecisionJson(unittest.TestCase):
@@ -543,6 +633,1666 @@ class BuildPassRow(unittest.TestCase):
         self.assertEqual(decision.rule, "review-without-build-pass")
 
 
+STANDING_RULES = (
+    "abort-prerequisite",
+    "abort-repeat",
+    "bounce-non-convergence",
+    "consultation-non-convergence",
+    "design-conflict",
+    "dispatch-budget",
+    "dispatch-silent",
+    "escalate-finding-halt",
+    "escalate-on-approved",
+    "expert-stalled",
+    "grader-stalled",
+    "owner-absent-repeat",
+    "planner-stalled",
+    "retriage-non-convergence",
+    "review-non-convergence",
+    "reviewer-stalled",
+)
+
+
+class StandingHalt(unittest.TestCase):
+    """A recorded halt holds until the human's recorded answer lets the run continue; nothing appended after it lifts it."""
+
+    HALT_LINE = 6
+
+    def halted(self, *later, rule="escalate-finding-halt", req_id=None):
+        return route(*an_escalate_round(), a_halt(rule), *later, req_id=req_id)
+
+    def assert_stands(self, decision, rule="escalate-finding-halt", line=HALT_LINE):
+        self.assertEqual(decision.kind, "blocked")
+        self.assertEqual(decision.rule, "halt-standing")
+        self.assertEqual(decision.next, ())
+        self.assertEqual(decision.context["halt_rule"], rule)
+        self.assertEqual(decision.context["halt_line"], line)
+
+    def test_the_standing_rules_are_the_named_set(self):
+        self.assertEqual(STANDING_HALTS, frozenset(STANDING_RULES))
+
+    def test_a_recorded_halt_of_each_standing_rule_stands(self):
+        for rule in STANDING_RULES:
+            with self.subTest(rule=rule):
+                decision = route(
+                    a_slice_record("prd-entry", author=PRODUCT), a_halt(rule)
+                )
+
+                self.assert_stands(decision, rule, line=2)
+
+    def test_a_second_build_does_not_lift_a_recorded_halt(self):
+        decision = self.halted(
+            implementer_start(),
+            a_slice_record("build-pass", author=IMPLEMENTER),
+            implementer_start(),
+            a_slice_record("build-pass", author=IMPLEMENTER),
+        )
+
+        self.assert_stands(decision)
+
+    def test_a_question_for_the_human_does_not_lift_it(self):
+        decision = self.halted(a_request(IMPLEMENTER, HUMAN))
+
+        self.assert_stands(decision)
+
+    def test_the_halt_is_named_ahead_of_a_pending_question_for_the_human(self):
+        decision = self.halted(a_request(IMPLEMENTER, HUMAN), implementer_start())
+
+        self.assert_stands(decision)
+
+    def test_the_humans_reply_to_a_question_does_not_lift_it(self):
+        question_line = self.HALT_LINE + 1
+
+        decision = self.halted(
+            a_request(IMPLEMENTER, HUMAN),
+            a_response(HUMAN, in_response_to=question_line),
+        )
+
+        self.assert_stands(decision)
+
+    def test_a_later_recorded_decision_of_another_rule_does_not_lift_it(self):
+        for rule in ("layout-invalid", "human-consultation", "feature-complete"):
+            with self.subTest(rule=rule):
+                decision = self.halted(a_halt(rule))
+
+                self.assert_stands(decision)
+
+    def test_a_later_recorded_dispatch_does_not_lift_it(self):
+        decision = self.halted(a_decision(IMPLEMENTER, rule="process-findings"))
+
+        self.assert_stands(decision)
+
+    def test_an_override_does_not_lift_it(self):
+        decision = self.halted(an_override(IMPLEMENTER))
+
+        self.assert_stands(decision)
+
+    def test_an_answer_naming_the_halt_lets_the_run_continue(self):
+        decision = self.halted(an_answer(self.HALT_LINE))
+
+        self.assertEqual(decision.kind, "dispatch")
+        self.assertEqual(decision.rule, "process-findings")
+
+    def test_an_answer_written_before_the_halt_answers_nothing(self):
+        halt_line = self.HALT_LINE + 1
+
+        decision = route(
+            *an_escalate_round(),
+            an_answer(halt_line),
+            a_halt("escalate-finding-halt"),
+        )
+
+        self.assert_stands(decision, line=halt_line)
+
+    def test_an_answer_naming_another_line_answers_nothing(self):
+        decision = self.halted(an_answer(FIRST_LINE))
+
+        self.assert_stands(decision)
+
+    def test_an_answer_that_stops_leaves_the_halt_standing(self):
+        decision = self.halted(an_answer(self.HALT_LINE, outcome="stop"))
+
+        self.assert_stands(decision)
+
+    def test_an_answer_without_an_outcome_answers_nothing(self):
+        answer = an_answer(self.HALT_LINE)
+        del answer["outcome"]
+
+        decision = self.halted(answer)
+
+        self.assert_stands(decision)
+
+    def test_an_answer_under_another_requirement_answers_nothing(self):
+        decision = self.halted(
+            an_answer(self.HALT_LINE, req_id=OTHER_REQ_ID), req_id=THIS_REQ_ID
+        )
+
+        self.assert_stands(decision)
+
+    def test_an_earlier_halt_stands_while_only_a_later_one_is_answered(self):
+        later_halt = self.HALT_LINE + 1
+
+        decision = self.halted(a_halt("reviewer-stalled"), an_answer(later_halt))
+
+        self.assert_stands(decision)
+
+    def test_a_later_halt_stands_once_the_earlier_one_is_answered(self):
+        later_halt = self.HALT_LINE + 2
+
+        decision = self.halted(an_answer(self.HALT_LINE), a_halt("reviewer-stalled"))
+
+        self.assert_stands(decision, "reviewer-stalled", line=later_halt)
+
+    def test_a_finished_feature_is_no_standing_halt(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            *approvals(FULL_ROSTER),
+            a_halt("feature-complete"),
+            a_slice_record("prd-entry", author=PRODUCT),
+        )
+
+        self.assertEqual(decision.rule, "prd-approved")
+
+    def test_a_ledger_without_a_recorded_halt_routes_on_its_agent_records(self):
+        decision = route(
+            *an_escalate_round(),
+            implementer_start(),
+            a_slice_record("build-pass", author=IMPLEMENTER),
+        )
+
+        self.assertEqual(decision.rule, "reviews-needed")
+        self.assertEqual(decision.next, FULL_ROSTER)
+
+    def test_a_halt_holds_its_own_requirement_and_lets_another_one_route(self):
+        other = self.halted(
+            a_slice_record("prd-entry", author=PRODUCT, req_id=OTHER_REQ_ID)
+        )
+        halted = self.halted(
+            a_slice_record("prd-entry", author=PRODUCT, req_id=OTHER_REQ_ID),
+            req_id=THIS_REQ_ID,
+        )
+
+        self.assertEqual(other.req_id, OTHER_REQ_ID)
+        self.assertNotEqual(other.rule, "halt-standing")
+        self.assert_stands(halted)
+
+    def test_an_explicit_req_id_routes_its_slice_past_another_slices_halt(self):
+        decision = self.halted(
+            a_slice_record("prd-entry", author=PRODUCT, req_id=OTHER_REQ_ID),
+            req_id=OTHER_REQ_ID,
+        )
+
+        self.assertEqual(decision.req_id, OTHER_REQ_ID)
+        self.assertEqual(decision.rule, "prd-approved")
+
+    def test_the_latest_record_names_the_slice_once_the_halt_is_answered(self):
+        decision = self.halted(
+            an_answer(self.HALT_LINE),
+            a_slice_record("prd-entry", author=PRODUCT, req_id=OTHER_REQ_ID),
+        )
+
+        self.assertEqual(decision.req_id, OTHER_REQ_ID)
+        self.assertEqual(decision.rule, "prd-approved")
+
+
+class HaltAnswered(unittest.TestCase):
+    """A halt the human answered is not asked a second time while no record has changed the state."""
+
+    ANSWER_LINE = 4
+
+    def conflict(self, *later):
+        return route(
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_conflicting_design(),
+            a_halt("design-conflict"),
+            an_answer(3),
+            *later,
+        )
+
+    def assert_answered(self, decision):
+        self.assertEqual(decision.kind, "blocked")
+        self.assertEqual(decision.rule, "halt-answered")
+        self.assertEqual(decision.context["answer_line"], self.ANSWER_LINE)
+        self.assertEqual(decision.context["halt_rule"], "design-conflict")
+
+    def test_the_same_halt_decided_after_its_answer_names_the_answer(self):
+        self.assert_answered(self.conflict())
+
+    def test_engine_decisions_recorded_after_the_answer_change_nothing(self):
+        decision = self.conflict(
+            a_halt("halt-answered"), a_decision(DESIGNER, rule="prd-approved")
+        )
+
+        self.assert_answered(decision)
+
+    def test_an_agent_record_after_the_answer_makes_the_halt_fresh(self):
+        decision = self.conflict(a_start(DESIGNER), a_conflicting_design())
+
+        self.assertEqual(decision.kind, "blocked")
+        self.assertEqual(decision.rule, "design-conflict")
+
+    def test_an_override_after_the_answer_makes_the_halt_fresh(self):
+        decision = self.conflict(an_override(DESIGNER))
+
+        self.assertEqual(decision.kind, "blocked")
+        self.assertEqual(decision.rule, "design-conflict")
+
+    def test_an_answer_to_a_halt_of_another_rule_names_nothing(self):
+        decision = route(
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_conflicting_design(),
+            a_halt("reviewer-stalled"),
+            an_answer(3),
+        )
+
+        self.assertEqual(decision.rule, "design-conflict")
+
+    def test_a_halt_no_answer_names_is_decided_as_itself(self):
+        decision = route(
+            a_slice_record("prd-entry", author=PRODUCT), a_conflicting_design()
+        )
+
+        self.assertEqual(decision.rule, "design-conflict")
+
+
+class EscalateHalt(unittest.TestCase):
+    """An escalate finding halts the round for the human before any owner is dispatched."""
+
+    HALT_LINE = 6
+    ANSWER_LINE = 7
+
+    def answered(
+        self,
+        findings=(ESCALATE,),
+        *later,
+        verdict="changes_requested",
+        rule="escalate-finding-halt",
+    ):
+        return route(
+            *an_escalate_round(findings, verdict),
+            a_halt(rule),
+            an_answer(self.HALT_LINE),
+            *later,
+        )
+
+    def test_an_escalate_finding_on_a_dissent_halts_and_names_no_owner(self):
+        decision = route(*an_escalate_round())
+
+        self.assertEqual(decision.kind, "blocked")
+        self.assertEqual(decision.rule, "escalate-finding-halt")
+        self.assertEqual(decision.next, ())
+        self.assertEqual(decision.context["escalate_findings"], 1)
+        self.assertEqual(decision.context["reviewers"], [A_REVIEWER])
+
+    def test_an_escalate_finding_beside_another_owners_finding_still_halts(self):
+        decision = route(*an_escalate_round([ESCALATE, PRD_CLARIFY]))
+
+        self.assertEqual(decision.kind, "blocked")
+        self.assertEqual(decision.rule, "escalate-finding-halt")
+
+    def test_an_escalate_finding_on_approved_verdicts_halts(self):
+        decision = route(*an_escalate_round(verdict="approved"))
+
+        self.assertEqual(decision.kind, "blocked")
+        self.assertEqual(decision.rule, "escalate-on-approved")
+        self.assertEqual(decision.context["escalate_findings"], 1)
+
+    def test_an_escalate_finding_in_an_approved_record_beside_a_dissent_halts(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            *approvals(
+                r for r in FULL_ROSTER if r not in (A_REVIEWER, ANOTHER_REVIEWER)
+            ),
+            dissent(ANOTHER_REVIEWER, [ESCALATE], verdict="approved"),
+            dissent(findings=[PRD_CLARIFY]),
+        )
+
+        self.assertEqual(decision.kind, "blocked")
+        self.assertEqual(decision.rule, "escalate-finding-halt")
+        self.assertEqual(decision.context["reviewers"], [ANOTHER_REVIEWER])
+
+    def test_the_halt_comes_before_the_reviewers_still_owed(self):
+        decision = route(a_slice_record("build-pass"), dissent(findings=[ESCALATE]))
+
+        self.assertEqual(decision.kind, "blocked")
+        self.assertEqual(decision.rule, "escalate-finding-halt")
+        self.assertEqual(decision.context["reviewers"], [A_REVIEWER])
+
+    def test_the_halt_comes_before_a_stalled_reviewers_ladder(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            dissent(findings=[ESCALATE]),
+            a_start(ANOTHER_REVIEWER),
+            a_start(ANOTHER_REVIEWER),
+        )
+
+        self.assertEqual(decision.rule, "escalate-finding-halt")
+
+    def test_an_escalate_finding_of_a_reviewer_the_plan_dropped_halts(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            a_slice_record(
+                "review-plan",
+                author="review-plan-engine",
+                risk="low",
+                roster=[A_REVIEWER],
+            ),
+            dissent(A_REVIEWER, [], verdict="approved"),
+            dissent(ANOTHER_REVIEWER, [ESCALATE], verdict="approved"),
+        )
+
+        self.assertEqual(decision.kind, "blocked")
+        self.assertIn(decision.rule, ("escalate-on-approved", "escalate-finding-halt"))
+        self.assertEqual(decision.context["reviewers"], [ANOTHER_REVIEWER])
+
+    def test_the_answered_round_proceeds_as_a_findings_round(self):
+        decision = self.answered()
+
+        self.assertEqual(decision.kind, "dispatch")
+        self.assertEqual(decision.rule, "process-findings")
+        self.assertEqual(decision.next, (IMPLEMENTER,))
+        self.assertEqual(decision.context["answer_line"], self.ANSWER_LINE)
+        self.assertEqual(decision.context["escalate_findings"], 1)
+        self.assertNotIn("then", decision.context)
+        self.assertNotIn("halt_after", decision.context)
+
+    def test_the_answered_round_sends_the_most_upstream_owner_first(self):
+        decision = self.answered([ESCALATE, PRD_CLARIFY, DESIGN_DOC_CLARIFY])
+
+        self.assertEqual(decision.rule, "process-findings")
+        self.assertEqual(decision.next, (PRODUCT,))
+        self.assertEqual(decision.context["then"], [IMPLEMENTER, DESIGNER])
+        self.assertEqual(decision.context["answer_line"], self.ANSWER_LINE)
+        self.assertNotIn("halt_after", decision.context)
+
+    def test_the_answered_approved_round_is_graded(self):
+        decision = self.answered(verdict="approved", rule="escalate-on-approved")
+
+        self.assertEqual(decision.rule, "grade")
+        self.assertEqual(decision.next, (GRADER,))
+
+    def test_an_answered_escalate_in_an_approved_record_joins_the_owner_split(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            *approvals(
+                r for r in FULL_ROSTER if r not in (A_REVIEWER, ANOTHER_REVIEWER)
+            ),
+            dissent(ANOTHER_REVIEWER, [ESCALATE], verdict="approved"),
+            dissent(findings=[PRD_CLARIFY]),
+            a_halt("escalate-finding-halt"),
+            an_answer(self.HALT_LINE),
+        )
+
+        self.assertEqual(decision.rule, "process-findings")
+        self.assertEqual(decision.next, (PRODUCT,))
+        self.assertEqual(decision.context["then"], [IMPLEMENTER])
+        self.assertEqual(decision.context["escalate_findings"], 1)
+
+    def test_an_answer_to_either_escalate_rule_passes_the_round(self):
+        decision = self.answered(rule="escalate-on-approved")
+
+        self.assertEqual(decision.kind, "dispatch")
+        self.assertEqual(decision.rule, "process-findings")
+
+    def test_a_later_passes_escalate_finding_halts_again(self):
+        decision = self.answered((ESCALATE,), implementer_start(), *an_escalate_round())
+
+        self.assertEqual(decision.kind, "blocked")
+        self.assertEqual(decision.rule, "escalate-finding-halt")
+
+    def test_an_answer_to_a_halt_recorded_before_the_finding_does_not_pass_it(self):
+        decision = route(
+            *an_escalate_round(),
+            a_halt("escalate-finding-halt"),
+            implementer_start(),
+            *an_escalate_round(),
+            an_answer(self.HALT_LINE),
+        )
+
+        self.assertEqual(decision.kind, "blocked")
+        self.assertEqual(decision.rule, "escalate-finding-halt")
+
+    def test_an_off_roster_escalate_finding_does_not_halt_the_answered_round_again(
+        self,
+    ):
+        decision = self.answered(
+            (ESCALATE,), dissent(OFF_ROSTER_REVIEWER, findings=[ESCALATE])
+        )
+
+        self.assertEqual(decision.rule, "process-findings")
+        self.assertEqual(decision.next, (IMPLEMENTER,))
+
+    def test_an_escalate_finding_is_an_open_finding_for_its_owner(self):
+        decision = self.answered(
+            [ESCALATE, DESIGN_DOC_CLARIFY],
+            a_slice_record("design-block", verdict="covered"),
+        )
+
+        self.assertEqual(decision.rule, "design-approved")
+        self.assertEqual(decision.context["open_findings"], [A_REVIEWER])
+
+    def test_a_checkpoint_is_no_open_finding(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            *approvals(OTHER_REVIEWERS),
+            dissent(findings=[TRUNCATION, DESIGN_DOC_CLARIFY]),
+            a_slice_record("design-block", verdict="covered"),
+        )
+
+        self.assertEqual(decision.rule, "design-approved")
+        self.assertNotIn("open_findings", decision.context)
+
+
+class SilentDispatch(unittest.TestCase):
+    """A dispatch the engine recorded again and again with no record between halts for the human."""
+
+    def repeated(
+        self, times, *later, rule="prd-approved", agents=(DESIGNER,), **fields
+    ):
+        return route(
+            a_slice_record("prd-entry", author=PRODUCT),
+            *[a_decision(*agents, rule=rule, **fields) for _ in range(times)],
+            *later,
+        )
+
+    def test_a_dispatch_recorded_three_times_in_a_row_halts(self):
+        decision = self.repeated(SILENT_REPEATS)
+
+        self.assertEqual(decision.kind, "blocked")
+        self.assertEqual(decision.rule, "dispatch-silent")
+        self.assertEqual(decision.context["silent"], [DESIGNER])
+        self.assertEqual(decision.context["repeated_rule"], "prd-approved")
+
+    def test_a_dispatch_recorded_twice_is_decided_again(self):
+        decision = self.repeated(SILENT_REPEATS - 1)
+
+        self.assertEqual(decision.rule, "prd-approved")
+        self.assertEqual(decision.next, (DESIGNER,))
+
+    def test_a_longer_run_halts_too(self):
+        decision = self.repeated(SILENT_REPEATS + 2)
+
+        self.assertEqual(decision.rule, "dispatch-silent")
+
+    def test_a_recorded_dispatch_of_another_rule_is_no_repeat(self):
+        decision = self.repeated(SILENT_REPEATS, rule="expert-stall-retry")
+
+        self.assertEqual(decision.rule, "prd-approved")
+
+    def test_a_recorded_dispatch_of_another_agent_is_no_repeat(self):
+        decision = self.repeated(SILENT_REPEATS, agents=(PRODUCT,))
+
+        self.assertEqual(decision.rule, "prd-approved")
+
+    def test_a_recorded_decision_that_dispatched_nothing_is_no_repeat(self):
+        decision = self.repeated(SILENT_REPEATS, decision="escalate")
+
+        self.assertEqual(decision.rule, "prd-approved")
+
+    def test_a_decision_root_recorded_is_no_repeat(self):
+        decision = self.repeated(SILENT_REPEATS, author=ROOT)
+
+        self.assertEqual(decision.rule, "prd-approved")
+
+    def test_a_record_that_closes_no_dispatch_between_the_repeats_restarts_no_count(
+        self,
+    ):
+        decision = self.repeated(
+            SILENT_REPEATS - 1,
+            a_slice_record("prd-autofix", author=ROOT),
+            a_decision(DESIGNER),
+        )
+
+        self.assertEqual(decision.rule, "dispatch-silent")
+
+    def test_an_agents_start_between_the_repeats_restarts_the_count(self):
+        decision = self.repeated(
+            SILENT_REPEATS - 1, a_start(DESIGNER), a_decision(DESIGNER)
+        )
+
+        self.assertNotEqual(decision.rule, "dispatch-silent")
+
+    def test_the_answered_halt_lets_the_dispatch_be_decided_again(self):
+        halt_line = SILENT_REPEATS + 2
+
+        decision = self.repeated(
+            SILENT_REPEATS, a_halt("dispatch-silent"), an_answer(halt_line)
+        )
+
+        self.assertEqual(decision.kind, "dispatch")
+        self.assertEqual(decision.rule, "prd-approved")
+        self.assertEqual(decision.next, (DESIGNER,))
+
+    def test_it_halts_again_only_after_three_more_repeats(self):
+        halt_line = SILENT_REPEATS + 2
+        answered = [a_halt("dispatch-silent"), an_answer(halt_line)]
+        again = [a_decision(DESIGNER) for _ in range(SILENT_REPEATS)]
+
+        below = self.repeated(SILENT_REPEATS, *answered, *again[:-1])
+        reached = self.repeated(SILENT_REPEATS, *answered, *again)
+
+        self.assertEqual(below.rule, "prd-approved")
+        self.assertEqual(reached.rule, "dispatch-silent")
+
+
+class ExpertStall(unittest.TestCase):
+    """A silent product or design expert is sent once more on the dispatch it was given, then the human decides."""
+
+    STALL_NOTE = (
+        "Your previous run returned without appending its closing record. "
+        "Append it in this dispatch."
+    )
+
+    def test_the_retry_names_the_dispatch_it_repeats(self):
+        decision = route(a_slice_record("prd-entry", author=PRODUCT), a_start(DESIGNER))
+
+        self.assertEqual(decision.rule, "expert-stall-retry")
+        self.assertEqual(decision.next, (DESIGNER,))
+        self.assertEqual(decision.context["retry_of"], "prd-approved")
+        self.assertEqual(decision.context["prompt_note"], self.STALL_NOTE)
+
+    def test_a_silent_product_expert_is_retried_on_the_intake(self):
+        decision = route(an_intake(), a_start(PRODUCT))
+
+        self.assertEqual(decision.rule, "expert-stall-retry")
+        self.assertEqual(decision.next, (PRODUCT,))
+        self.assertEqual(decision.context["retry_of"], "intake-ready")
+
+    def test_a_silent_consultation_target_keeps_its_requester(self):
+        decision = route(
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_slice_record("design-block", verdict="covered", author=DESIGNER),
+            a_request(IMPLEMENTER, DESIGNER),
+            a_start(DESIGNER),
+        )
+
+        self.assertEqual(decision.rule, "expert-stall-retry")
+        self.assertEqual(decision.next, (DESIGNER,))
+        self.assertEqual(decision.context["requester"], IMPLEMENTER)
+        self.assertEqual(decision.context["retry_of"], "consultation-dispatch")
+
+    def test_a_silent_designer_keeps_its_open_findings_and_both_notes(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            *approvals(OTHER_REVIEWERS),
+            dissent(findings=[PRD_CLARIFY, DESIGN_DOC_CLARIFY]),
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_start(DESIGNER),
+        )
+
+        self.assertEqual(decision.rule, "expert-stall-retry")
+        self.assertEqual(decision.next, (DESIGNER,))
+        self.assertEqual(decision.context["open_findings"], [A_REVIEWER])
+        self.assertEqual(decision.context["retry_of"], "prd-approved")
+        note = decision.context["prompt_note"]
+        self.assertTrue(note.startswith("Resolve in this same dispatch"), note)
+        self.assertTrue(note.endswith(self.STALL_NOTE), note)
+
+    def test_a_silent_product_expert_keeps_the_owners_that_follow_it(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            *approvals(OTHER_REVIEWERS),
+            dissent(findings=[PRD_CLARIFY, AUTOFIX]),
+            a_start(PRODUCT),
+        )
+
+        self.assertEqual(decision.rule, "expert-stall-retry")
+        self.assertEqual(decision.next, (PRODUCT,))
+        self.assertEqual(decision.context["then"], [IMPLEMENTER])
+        self.assertEqual(decision.context["retry_of"], "process-findings")
+
+    def test_an_expert_the_ledger_sends_nowhere_is_still_retried_once(self):
+        decision = route(a_slice_record("build-pass"), a_start(DESIGNER))
+
+        self.assertEqual(decision.rule, "expert-stall-retry")
+        self.assertEqual(decision.next, (DESIGNER,))
+        self.assertEqual(decision.context["prompt_note"], self.STALL_NOTE)
+        self.assertNotIn("retry_of", decision.context)
+
+    def test_an_expert_silent_after_its_retry_halts(self):
+        decision = route(
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_start(DESIGNER),
+            a_start(DESIGNER),
+        )
+
+        self.assertEqual(decision.kind, "blocked")
+        self.assertEqual(decision.rule, "expert-stalled")
+        self.assertEqual(decision.context["stalled"], [DESIGNER])
+
+    def test_the_answered_stall_sends_the_expert_again(self):
+        stalled = [
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_start(DESIGNER),
+            a_start(DESIGNER),
+            a_halt("expert-stalled"),
+            an_answer(4),
+        ]
+
+        answered = route(*stalled)
+        once_silent = route(*stalled, a_start(DESIGNER))
+        twice_silent = route(*stalled, a_start(DESIGNER), a_start(DESIGNER))
+
+        self.assertEqual(answered.kind, "dispatch")
+        self.assertEqual(answered.next, (DESIGNER,))
+        self.assertEqual(answered.context["retry_of"], "prd-approved")
+        self.assertEqual(once_silent.rule, "expert-stall-retry")
+        self.assertEqual(twice_silent.rule, "expert-stalled")
+
+
+class RecordedReroute(unittest.TestCase):
+    """Recording a decision and routing again yields the same decision."""
+
+    def assert_same_after_recording(self, *ledger, layout=None):
+        first = route(*ledger, layout=layout)
+
+        again = route(*ledger, a_recorded(first), layout=layout)
+
+        # Two rows word the same closure differently; the wording is no decision.
+        self.assertEqual(
+            dataclasses.replace(again, reason=""), dataclasses.replace(first, reason="")
+        )
+        return first
+
+    def test_a_stall_retry_is_decided_the_same(self):
+        first = self.assert_same_after_recording(
+            a_slice_record("prd-entry", author=PRODUCT), a_start(DESIGNER)
+        )
+
+        self.assertEqual(first.rule, "expert-stall-retry")
+
+    def test_a_stall_retry_of_a_consultation_is_decided_the_same(self):
+        first = self.assert_same_after_recording(
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_slice_record("design-block", verdict="covered", author=DESIGNER),
+            a_request(IMPLEMENTER, DESIGNER),
+            a_start(DESIGNER),
+        )
+
+        self.assertEqual(first.rule, "expert-stall-retry")
+
+    def test_a_truncation_continue_is_decided_the_same(self):
+        first = self.assert_same_after_recording(
+            a_slice_record("design-block", verdict="covered", author=DESIGNER),
+            implementer_start(),
+        )
+
+        self.assertEqual(first.rule, "truncation-continue")
+
+    def test_the_ordinary_dispatches_are_decided_the_same(self):
+        ledgers = {
+            "intake-ready": [an_intake()],
+            "prd-approved": [a_slice_record("prd-entry", author=PRODUCT)],
+            "design-approved": [a_slice_record("design-block", verdict="covered")],
+            "reviews-needed": [a_slice_record("build-pass")],
+            "process-findings": [
+                a_slice_record("build-pass"),
+                *approvals(OTHER_REVIEWERS),
+                dissent(findings=[PRD_CLARIFY, AUTOFIX]),
+            ],
+            "grade": [a_slice_record("build-pass"), *approvals()],
+            "build-retry": [
+                a_slice_record("design-block", verdict="covered"),
+                a_slice_record("build-failure", retry=FIRST_RETRY),
+            ],
+            "consultation-dispatch": [a_request(IMPLEMENTER, DESIGNER)],
+            "consultation-return": [
+                a_request(IMPLEMENTER, DESIGNER),
+                a_response(DESIGNER, in_response_to=1),
+            ],
+        }
+        for rule, ledger in ledgers.items():
+            with self.subTest(rule=rule):
+                first = self.assert_same_after_recording(*ledger)
+
+                self.assertEqual(first.rule, rule)
+
+    def test_a_closed_feature_is_decided_the_same(self):
+        first = self.assert_same_after_recording(
+            a_slice_record("build-pass"),
+            *approvals(),
+            a_slice_record("grader-verdict", author=GRADER, verdict="skim"),
+        )
+
+        self.assertEqual(first.rule, "feature-complete")
+
+    def test_a_grader_continuation_is_decided_the_same(self):
+        first = self.assert_same_after_recording(
+            a_slice_record("build-pass"),
+            *approvals(),
+            a_start(GRADER),
+            a_slice_record("grader-features", author=GRADER, features=[]),
+        )
+
+        self.assertEqual(first.rule, "grade-continue")
+
+    def test_a_feature_closed_on_an_ordered_grading_is_decided_the_same(self):
+        first = self.assert_same_after_recording(
+            a_slice_record("build-pass"),
+            *approvals(OTHER_REVIEWERS),
+            dissent(findings=[AUTOFIX]),
+            an_override(GRADER),
+            a_start(GRADER),
+            a_slice_record("grader-verdict", author=GRADER, verdict="skim"),
+        )
+
+        self.assertEqual(first.rule, "feature-complete")
+
+
+class CurrentInputs(unittest.TestCase):
+    """A late review record never revives a build that an upstream record has overtaken."""
+
+    def reviewed(self, *later):
+        return route(
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_slice_record("design-block", verdict="covered"),
+            a_slice_record("build-pass"),
+            *approvals(OTHER_REVIEWERS),
+            dissent(findings=[AUTOFIX]),
+            *later,
+            approved(A_REVIEWER),
+        )
+
+    def test_a_late_approval_after_a_failed_build_routes_the_failure(self):
+        decision = self.reviewed(
+            implementer_start(), a_slice_record("build-failure", retry=FIRST_RETRY)
+        )
+
+        self.assertEqual(decision.rule, "build-retry")
+
+    def test_a_late_approval_after_a_rewritten_requirement_routes_the_triage(self):
+        decision = self.reviewed(a_slice_record("prd-entry", author=PRODUCT))
+
+        self.assertEqual(decision.rule, "prd-approved")
+
+    def test_a_late_approval_after_a_conflicting_design_halts(self):
+        decision = self.reviewed(a_conflicting_design())
+
+        self.assertEqual(decision.rule, "design-conflict")
+
+    def test_a_late_approval_after_an_unbuilt_re_triage_sends_the_implementer(self):
+        decision = self.reviewed(
+            a_slice_record("design-block", verdict="covered", supersedes_record_at=2)
+        )
+
+        self.assertEqual(decision.rule, "design-approved")
+        self.assertEqual(decision.next, (IMPLEMENTER,))
+
+    def test_a_late_approval_after_an_unbuilt_design_fix_sends_the_implementer(self):
+        decision = self.reviewed(a_slice_record("design-block", verdict="covered"))
+
+        self.assertEqual(decision.rule, "design-approved")
+        self.assertEqual(decision.next, (IMPLEMENTER,))
+
+    def test_a_design_older_than_the_build_leaves_the_review_to_decide(self):
+        decision = self.reviewed()
+
+        self.assertEqual(decision.rule, "grade")
+
+    def test_a_build_on_a_conflicting_design_earns_no_review(self):
+        decision = route(
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_conflicting_design(),
+            implementer_start(),
+            a_slice_record("build-pass"),
+        )
+
+        self.assertEqual(decision.rule, "design-conflict")
+
+    def test_a_build_with_no_requirement_or_design_still_reaches_review(self):
+        # The bug-fix shortcut: nothing upstream exists to be stale.
+        decision = route(a_slice_record("build-pass"))
+
+        self.assertEqual(decision.rule, "reviews-needed")
+
+    def later_slice_opened(self, *later):
+        return route(
+            a_planned_entry(1, 3),
+            a_slice_record("design-block", verdict="covered"),
+            a_slice_record("build-pass"),
+            *approvals(),
+            a_slice_record("grader-verdict", author=GRADER, verdict="skim"),
+            a_planned_entry(2, 3),
+            *later,
+        )
+
+    def test_a_late_review_of_the_closed_slice_does_not_skip_the_triaged_one(self):
+        decision = self.later_slice_opened(
+            a_slice_record("design-block", verdict="covered"), approved(A_REVIEWER)
+        )
+
+        self.assertEqual(decision.rule, "design-approved")
+        self.assertEqual(decision.next, (IMPLEMENTER,))
+
+    def test_a_late_review_of_the_closed_slice_does_not_skip_the_untriaged_one(self):
+        decision = self.later_slice_opened(approved(A_REVIEWER))
+
+        self.assertEqual(decision.rule, "prd-approved")
+        self.assertEqual(decision.next, (DESIGNER,))
+
+    def test_a_late_verdict_on_the_closed_slice_does_not_skip_the_triaged_one(self):
+        decision = self.later_slice_opened(
+            a_slice_record("design-block", verdict="covered"),
+            a_slice_record("grader-verdict", author=GRADER, verdict="skim"),
+        )
+
+        self.assertEqual(decision.rule, "design-approved")
+
+
+class RefactorSibling(unittest.TestCase):
+    """A designer-authored sibling entry has no triage to wait for: its build is reviewed, graded, and resumes the original."""
+
+    def sibling(self, *opening):
+        original = [
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_slice_record("design-block", verdict="refactor-first", author=DESIGNER),
+        ]
+        return [*original, *(dict(r, req_id=OTHER_REQ_ID) for r in opening)]
+
+    def openings(self):
+        entry = a_slice_record("prd-entry", author=DESIGNER)
+        design = a_slice_record("design-block", verdict="covered", author=DESIGNER)
+        return {
+            "entry alone": [entry],
+            "design then entry": [design, entry],
+            "entry then design": [entry, design],
+        }
+
+    def built(self, opening, *later):
+        records = [a_slice_record("build-pass", author=IMPLEMENTER), *later]
+        return route(*self.sibling(*opening, *records))
+
+    def test_the_siblings_build_is_reviewed(self):
+        for name, opening in self.openings().items():
+            with self.subTest(opening=name):
+                decision = self.built(opening)
+
+                self.assertEqual(decision.req_id, OTHER_REQ_ID)
+                self.assertEqual(decision.rule, "reviews-needed")
+                self.assertEqual(decision.next, FULL_ROSTER)
+
+    def test_the_siblings_approved_build_is_graded(self):
+        for name, opening in self.openings().items():
+            with self.subTest(opening=name):
+                decision = self.built(opening, *approvals())
+
+                self.assertEqual(decision.rule, "grade")
+                self.assertEqual(decision.next, (GRADER,))
+
+    def test_the_graded_sibling_resumes_the_original(self):
+        verdict = a_slice_record("grader-verdict", author=GRADER, verdict="skim")
+        for name, opening in self.openings().items():
+            with self.subTest(opening=name):
+                decision = self.built(opening, *approvals(), verdict)
+
+                self.assertEqual(decision.rule, "refactor-resume")
+                self.assertEqual(decision.next, (DESIGNER,))
+                self.assertEqual(decision.context["original_req_id"], THIS_REQ_ID)
+
+
+class Ceilings(unittest.TestCase):
+    """What the recovery ladders compose into is bounded, per slice and from the human's latest answer."""
+
+    def starts(self, count):
+        return [implementer_start() for _ in range(count)]
+
+    def a_triage(self, **fields):
+        return a_slice_record("design-block", verdict="covered", **fields)
+
+    def test_dispatches_past_the_budget_halt(self):
+        decision = route(
+            a_slice_record("prd-entry", author=PRODUCT),
+            *self.starts(DISPATCH_BUDGET + 1),
+            self.a_triage(),
+        )
+
+        self.assertEqual(decision.kind, "blocked")
+        self.assertEqual(decision.rule, "dispatch-budget")
+        self.assertEqual(decision.context["dispatches"], DISPATCH_BUDGET + 1)
+
+    def test_dispatches_at_the_budget_do_not_halt(self):
+        decision = route(
+            a_slice_record("prd-entry", author=PRODUCT),
+            *self.starts(DISPATCH_BUDGET),
+            self.a_triage(),
+        )
+
+        self.assertEqual(decision.rule, "design-approved")
+
+    def test_each_slice_of_a_split_has_its_own_budget(self):
+        decision = route(
+            a_planned_entry(1, 2),
+            *self.starts(DISPATCH_BUDGET),
+            a_planned_entry(2, 2),
+            *self.starts(DISPATCH_BUDGET),
+            self.a_triage(),
+        )
+
+        self.assertEqual(decision.rule, "design-approved")
+
+    def test_a_revision_of_the_open_slice_keeps_its_budget_count(self):
+        decision = route(
+            a_planned_entry(1, 2),
+            *self.starts(DISPATCH_BUDGET),
+            a_planned_entry(1, 2),
+            implementer_start(),
+            self.a_triage(),
+        )
+
+        self.assertEqual(decision.rule, "dispatch-budget")
+
+    def test_a_later_slice_past_its_own_budget_halts(self):
+        decision = route(
+            a_planned_entry(1, 2),
+            a_planned_entry(2, 2),
+            *self.starts(DISPATCH_BUDGET + 1),
+            self.a_triage(),
+        )
+
+        self.assertEqual(decision.rule, "dispatch-budget")
+
+    def test_the_answered_budget_counts_from_the_answer(self):
+        spent = [
+            a_slice_record("prd-entry", author=PRODUCT),
+            *self.starts(DISPATCH_BUDGET + 1),
+            a_halt("dispatch-budget"),
+        ]
+        spent.append(an_answer(len(spent)))
+
+        answered = route(*spent, self.a_triage())
+        at_the_budget = route(*spent, *self.starts(DISPATCH_BUDGET), self.a_triage())
+        past_it = route(*spent, *self.starts(DISPATCH_BUDGET + 1), self.a_triage())
+
+        self.assertEqual(answered.rule, "design-approved")
+        self.assertEqual(at_the_budget.rule, "design-approved")
+        self.assertEqual(past_it.rule, "dispatch-budget")
+
+    def an_abort(self, reason="design-mismatch"):
+        return a_slice_record(
+            "build-failure", retry=1, abort_reason=reason, author=IMPLEMENTER
+        )
+
+    def aborted_twice(self, *later):
+        records = [
+            a_slice_record("prd-entry", author=PRODUCT),
+            self.a_triage(),
+            self.an_abort(),
+            self.a_triage(supersedes_record_at=2),
+            self.an_abort(),
+        ]
+        return [*records, *later]
+
+    def test_the_same_abort_twice_halts(self):
+        once = route(*self.aborted_twice()[:3])
+        twice = route(*self.aborted_twice())
+
+        self.assertEqual(once.rule, "abort-design-mismatch")
+        self.assertEqual(twice.kind, "blocked")
+        self.assertEqual(twice.rule, "abort-repeat")
+        self.assertEqual(twice.context["abort_reason"], "design-mismatch")
+
+    def test_a_second_abort_with_another_reason_is_routed_to_its_owner(self):
+        decision = route(*self.aborted_twice()[:4], self.an_abort("wrong-shape-slice"))
+
+        self.assertEqual(decision.rule, "abort-wrong-shape")
+        self.assertEqual(decision.next, (PRODUCT,))
+
+    def test_a_missing_prerequisite_twice_is_the_prerequisite_halt(self):
+        decision = route(
+            a_slice_record("prd-entry", author=PRODUCT),
+            self.a_triage(),
+            self.an_abort("prerequisite-missing"),
+            self.an_abort("prerequisite-missing"),
+        )
+
+        self.assertEqual(decision.rule, "abort-prerequisite")
+
+    def test_the_same_abort_in_a_later_slice_is_that_slices_first(self):
+        decision = route(
+            a_planned_entry(1, 2),
+            self.a_triage(),
+            self.an_abort(),
+            a_planned_entry(2, 2),
+            self.a_triage(),
+            self.an_abort(),
+        )
+
+        self.assertEqual(decision.rule, "abort-design-mismatch")
+
+    def test_the_answered_abort_repeat_counts_from_the_answer(self):
+        halted = self.aborted_twice(a_halt("abort-repeat"))
+        halted.append(an_answer(len(halted)))
+        retriage = self.a_triage(supersedes_record_at=4)
+
+        answered = route(*halted)
+        first_since = route(*halted, retriage, self.an_abort())
+        second_since = route(*halted, retriage, self.an_abort(), self.an_abort())
+
+        self.assertEqual(answered.rule, "abort-design-mismatch")
+        self.assertEqual(answered.next, (DESIGNER,))
+        self.assertEqual(first_since.rule, "abort-design-mismatch")
+        self.assertEqual(second_since.rule, "abort-repeat")
+
+    def retriaged(self, times, earlier=()):
+        """An entry, its triage, and that many re-triages superseding it."""
+        records = [
+            *earlier,
+            a_slice_record("prd-entry", author=PRODUCT),
+            self.a_triage(),
+        ]
+        triage_line = len(records)
+        return [
+            *records,
+            *[self.a_triage(supersedes_record_at=triage_line)] * times,
+        ]
+
+    def test_a_fourth_re_triage_of_one_entry_halts(self):
+        third = route(*self.retriaged(RETRIAGE_CAP))
+        fourth = route(*self.retriaged(RETRIAGE_CAP + 1))
+
+        self.assertEqual(third.rule, "design-approved")
+        self.assertEqual(fourth.kind, "blocked")
+        self.assertEqual(fourth.rule, "retriage-non-convergence")
+
+    def test_a_new_entry_restarts_the_re_triage_count(self):
+        earlier = self.retriaged(RETRIAGE_CAP)
+
+        decision = route(*self.retriaged(RETRIAGE_CAP, earlier))
+
+        self.assertEqual(decision.rule, "design-approved")
+
+    def test_design_blocks_that_supersede_nothing_are_no_re_triage(self):
+        records = [a_slice_record("prd-entry", author=PRODUCT)]
+        records += [self.a_triage() for _ in range(RETRIAGE_CAP + 2)]
+
+        decision = route(*records)
+
+        self.assertEqual(decision.rule, "design-approved")
+
+    def test_a_block_that_supersedes_nothing_is_not_held_to_the_re_triage_cap(self):
+        decision = route(*self.retriaged(RETRIAGE_CAP + 1), self.a_triage())
+
+        self.assertEqual(decision.rule, "design-approved")
+
+    def test_the_answered_re_triage_halt_counts_from_the_answer(self):
+        halted = [*self.retriaged(RETRIAGE_CAP + 1), a_halt("retriage-non-convergence")]
+        halted.append(an_answer(len(halted)))
+        again = self.a_triage(supersedes_record_at=2)
+
+        answered = route(*halted)
+        within = route(*halted, *[again] * RETRIAGE_CAP)
+        past = route(*halted, *[again] * (RETRIAGE_CAP + 1))
+
+        self.assertEqual(answered.rule, "design-approved")
+        self.assertEqual(within.rule, "design-approved")
+        self.assertEqual(past.rule, "retriage-non-convergence")
+
+    def asked(self, times, author=IMPLEMENTER):
+        """A triaged slice and one author's answered questions on its design."""
+        records = [
+            a_slice_record("prd-entry", author=PRODUCT),
+            self.a_triage(author=DESIGNER),
+        ]
+        for _ in range(times):
+            records.append(a_request(author, DESIGNER))
+            records.append(a_response(DESIGNER, len(records)))
+        return records
+
+    def test_a_sixth_question_on_one_design_halts(self):
+        fifth = route(*self.asked(CONSULTATION_CAP - 1), a_request())
+        sixth = route(*self.asked(CONSULTATION_CAP), a_request())
+
+        self.assertEqual(fifth.rule, "consultation-dispatch")
+        self.assertEqual(sixth.kind, "blocked")
+        self.assertEqual(sixth.rule, "consultation-non-convergence")
+        self.assertEqual(sixth.context["requester"], IMPLEMENTER)
+
+    def test_another_authors_questions_do_not_count(self):
+        decision = route(*self.asked(CONSULTATION_CAP, author=PRODUCT), a_request())
+
+        self.assertEqual(decision.rule, "consultation-dispatch")
+        self.assertEqual(decision.next, (DESIGNER,))
+
+    def test_a_new_design_block_restarts_the_question_count(self):
+        decision = route(
+            *self.asked(CONSULTATION_CAP),
+            self.a_triage(author=DESIGNER, supersedes_record_at=2),
+            a_request(),
+        )
+
+        self.assertEqual(decision.rule, "consultation-dispatch")
+
+    def test_the_answered_question_halt_counts_from_the_answer(self):
+        halted = [
+            *self.asked(CONSULTATION_CAP),
+            a_request(),
+            a_halt("consultation-non-convergence"),
+        ]
+        halted.append(an_answer(len(halted)))
+        more = []
+        for _ in range(CONSULTATION_CAP):
+            more.append(a_request())
+            more.append(a_response(DESIGNER, len(halted) + len(more)))
+
+        answered = route(*halted)
+        within = route(*halted, *more[:-1])
+        past = route(*halted, *more, a_request())
+
+        self.assertEqual(answered.rule, "consultation-dispatch")
+        self.assertEqual(answered.next, (DESIGNER,))
+        self.assertEqual(within.rule, "consultation-dispatch")
+        self.assertEqual(past.rule, "consultation-non-convergence")
+
+
+# Each gated record type with its author and the rule its bounce carries.
+BOUNCE_GATES = (
+    ("prd-entry", PRODUCT, "prd-gate-failed"),
+    ("design-block", DESIGNER, "design-gate-failed"),
+    ("build-pass", IMPLEMENTER, "build-record-invalid"),
+    ("build-failure", IMPLEMENTER, "build-record-invalid"),
+)
+GATED_AUTHOR = {record_type: author for record_type, author, _ in BOUNCE_GATES}
+
+
+class BounceCeiling(unittest.TestCase):
+    """More than three records of one type in a row at a failing gate, each a fresh attempt, halt for the human."""
+
+    def a_record_of(self, record_type):
+        fields = {"verdict": "covered"} if record_type == "design-block" else {}
+        return a_slice_record(record_type, author=GATED_AUTHOR[record_type], **fields)
+
+    def attempts(self, record_type, count):
+        attempt = [a_start(GATED_AUTHOR[record_type]), self.a_record_of(record_type)]
+        return attempt * count
+
+    def failing(self, record_type, *records):
+        gate = FakeGate(**{record_type.replace("-", "_"): SOME_ERRORS})
+        return route(*records, gate=gate)
+
+    def test_a_fourth_fresh_attempt_at_each_gate_halts(self):
+        for record_type, author, rule in BOUNCE_GATES:
+            with self.subTest(record_type=record_type):
+                third = self.failing(record_type, *self.attempts(record_type, 3))
+                fourth = self.failing(record_type, *self.attempts(record_type, 4))
+
+                self.assertEqual(third.rule, rule)
+                self.assertEqual(third.next, (author,))
+                self.assertEqual(fourth.kind, "blocked")
+                self.assertEqual(fourth.rule, "bounce-non-convergence")
+                self.assertEqual(fourth.errors, tuple(SOME_ERRORS))
+
+    def test_a_recorded_dispatch_naming_the_author_separates_two_attempts(self):
+        for record_type, author, rule in BOUNCE_GATES:
+            with self.subTest(record_type=record_type):
+                attempt = [a_decision(author, rule=rule), self.a_record_of(record_type)]
+
+                decision = self.failing(record_type, *attempt * 4)
+
+                self.assertEqual(decision.rule, "bounce-non-convergence")
+
+    def test_a_recorded_dispatch_of_the_routine_variant_names_the_implementer(self):
+        attempt = [
+            a_decision(ROUTINE_IMPLEMENTER, rule="build-record-invalid"),
+            self.a_record_of("build-pass"),
+        ]
+
+        decision = self.failing("build-pass", *attempt * 4)
+
+        self.assertEqual(decision.rule, "bounce-non-convergence")
+
+    def test_a_recorded_dispatch_of_another_agent_separates_nothing(self):
+        attempt = [a_decision(DESIGNER), self.a_record_of("prd-entry")]
+
+        decision = self.failing("prd-entry", *attempt * 4)
+
+        self.assertEqual(decision.rule, "prd-gate-failed")
+
+    def test_a_recorded_halt_naming_the_author_separates_nothing(self):
+        attempt = [
+            a_decision(PRODUCT, decision="escalate"),
+            self.a_record_of("prd-entry"),
+        ]
+
+        decision = self.failing("prd-entry", *attempt * 4)
+
+        self.assertEqual(decision.rule, "prd-gate-failed")
+
+    def test_another_agents_start_separates_nothing(self):
+        attempt = [a_start(DESIGNER), self.a_record_of("prd-entry")]
+
+        decision = self.failing("prd-entry", *attempt * 4)
+
+        self.assertEqual(decision.rule, "prd-gate-failed")
+
+    def test_entries_appended_in_one_dispatch_are_one_attempt(self):
+        for record_type, author, rule in BOUNCE_GATES:
+            with self.subTest(record_type=record_type):
+                records = [a_start(author), *[self.a_record_of(record_type)] * 5]
+
+                decision = self.failing(record_type, *records)
+
+                self.assertEqual(decision.rule, rule)
+
+    def test_an_engine_review_plan_between_build_passes_keeps_the_run(self):
+        attempt = [*self.attempts("build-pass", 1), a_plan()]
+
+        decision = self.failing("build-pass", *attempt * 4)
+
+        self.assertEqual(decision.rule, "bounce-non-convergence")
+
+    def test_another_substantive_record_breaks_the_run(self):
+        decision = self.failing(
+            "build-pass",
+            a_slice_record("design-block", verdict="covered", author=DESIGNER),
+            *self.attempts("build-pass", 2),
+            *self.attempts("build-failure", 1),
+            *self.attempts("build-pass", 2),
+        )
+
+        self.assertEqual(decision.rule, "build-record-invalid")
+        self.assertEqual(decision.next, (IMPLEMENTER,))
+
+    def test_the_answered_bounce_halt_counts_from_the_answer(self):
+        halted = [*self.attempts("prd-entry", 4), a_halt("bounce-non-convergence")]
+        halted.append(an_answer(len(halted)))
+
+        answered = self.failing("prd-entry", *halted)
+        within = self.failing("prd-entry", *halted, *self.attempts("prd-entry", 3))
+        past = self.failing("prd-entry", *halted, *self.attempts("prd-entry", 4))
+
+        self.assertEqual(answered.rule, "prd-gate-failed")
+        self.assertEqual(answered.next, (PRODUCT,))
+        self.assertEqual(within.rule, "prd-gate-failed")
+        self.assertEqual(past.rule, "bounce-non-convergence")
+
+    def test_a_late_review_record_does_not_end_a_run_of_bounced_design_blocks(self):
+        decision = self.failing(
+            "design-block",
+            a_slice_record("prd-entry", author=PRODUCT),
+            self.a_record_of("design-block"),
+            a_slice_record("build-pass", author=IMPLEMENTER),
+            *approvals(OTHER_REVIEWERS),
+            *self.attempts("design-block", 4),
+            approved(A_REVIEWER),
+        )
+
+        self.assertEqual(decision.rule, "bounce-non-convergence")
+
+
+class GraderStall(unittest.TestCase):
+    """A grader that keeps recording features and never its verdict halts for the human."""
+
+    def attempts(self, times):
+        attempt = [
+            a_start(GRADER),
+            a_slice_record("grader-features", author=GRADER, features=[]),
+        ]
+        return attempt * times
+
+    def partial(self, times, *later):
+        return [
+            a_slice_record("build-pass"),
+            *approvals(),
+            *self.attempts(times),
+            *later,
+        ]
+
+    def test_a_fourth_features_record_with_no_verdict_halts(self):
+        third = route(*self.partial(3))
+        fourth = route(*self.partial(4))
+
+        self.assertEqual(third.rule, "grade-continue")
+        self.assertEqual(third.next, (GRADER,))
+        self.assertEqual(fourth.kind, "blocked")
+        self.assertEqual(fourth.rule, "grader-stalled")
+        self.assertEqual(fourth.context["stalled"], [GRADER])
+
+    def test_a_new_build_pass_restarts_the_count(self):
+        decision = route(*self.partial(3), *self.partial(1))
+
+        self.assertEqual(decision.rule, "grade-continue")
+
+    def test_the_answered_stall_counts_from_the_answer(self):
+        halted = self.partial(4, a_halt("grader-stalled"))
+        halted.append(an_answer(len(halted)))
+
+        answered = route(*halted)
+        within = route(*halted, *self.attempts(3))
+        past = route(*halted, *self.attempts(4))
+
+        self.assertEqual(answered.rule, "grade-continue")
+        self.assertEqual(answered.next, (GRADER,))
+        self.assertEqual(within.rule, "grade-continue")
+        self.assertEqual(past.rule, "grader-stalled")
+
+
+class OrderedGrading(unittest.TestCase):
+    """A recorded override that names the grader after the latest build-pass is the human overruling the reviews."""
+
+    def overruled(self, *later):
+        return route(
+            a_slice_record("build-pass"),
+            *approvals(OTHER_REVIEWERS),
+            dissent(findings=[AUTOFIX]),
+            *later,
+        )
+
+    def a_verdict(self):
+        return a_slice_record("grader-verdict", author=GRADER, verdict="skim")
+
+    def test_a_verdict_after_the_override_closes_the_slice(self):
+        decision = self.overruled(
+            an_override(GRADER), a_start(GRADER), self.a_verdict()
+        )
+
+        self.assertEqual(decision.kind, "blocked")
+        self.assertEqual(decision.rule, "feature-complete")
+        self.assertEqual(decision.context["verdict"], "skim")
+
+    def test_features_after_the_override_continue_the_grader(self):
+        decision = self.overruled(
+            an_override(GRADER),
+            a_start(GRADER),
+            a_slice_record("grader-features", author=GRADER, features=[]),
+        )
+
+        self.assertEqual(decision.rule, "grade-continue")
+        self.assertEqual(decision.next, (GRADER,))
+
+    def test_an_override_naming_another_agent_orders_no_grading(self):
+        decision = self.overruled(an_override(IMPLEMENTER), self.a_verdict())
+
+        self.assertEqual(decision.rule, "process-findings")
+
+    def test_an_engine_dispatch_naming_the_grader_orders_no_grading(self):
+        decision = self.overruled(a_decision(GRADER, rule="grade"), self.a_verdict())
+
+        self.assertEqual(decision.rule, "process-findings")
+
+    def test_an_override_with_no_build_pass_behind_it_orders_nothing(self):
+        decision = route(
+            a_slice_record("design-block", verdict="covered", author=DESIGNER),
+            an_override(GRADER),
+            self.a_verdict(),
+        )
+
+        self.assertEqual(decision.rule, "design-approved")
+        self.assertEqual(decision.next, (IMPLEMENTER,))
+
+    def test_an_ordered_grading_does_not_close_over_a_newer_build_failure(self):
+        decision = route(
+            a_slice_record("design-block", verdict="covered", author=DESIGNER),
+            a_slice_record("build-pass"),
+            an_override(GRADER),
+            implementer_start(),
+            a_slice_record("build-failure", retry=FIRST_RETRY),
+            self.a_verdict(),
+        )
+
+        self.assertEqual(decision.rule, "build-retry")
+
+    def test_an_override_older_than_the_latest_build_pass_orders_nothing(self):
+        decision = self.overruled(
+            an_override(GRADER),
+            implementer_start(),
+            a_slice_record("build-pass"),
+            self.a_verdict(),
+        )
+
+        self.assertEqual(decision.rule, "reviews-needed")
+        self.assertEqual(decision.next, FULL_ROSTER)
+
+
+class UnearnedGrading(unittest.TestCase):
+    """A grader record decides only a slice whose review reached grading."""
+
+    def test_a_verdict_before_any_review_leaves_the_reviews_owed(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            a_slice_record("grader-verdict", author=GRADER, verdict="skim"),
+        )
+
+        self.assertEqual(decision.rule, "reviews-needed")
+
+    def test_a_verdict_over_an_open_dissent_leaves_the_findings_owed(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            *approvals(OTHER_REVIEWERS),
+            dissent(findings=[AUTOFIX]),
+            a_slice_record("grader-verdict", author=GRADER, verdict="skim"),
+        )
+
+        self.assertEqual(decision.rule, "process-findings")
+
+    def test_features_before_any_review_leave_the_reviews_owed(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            a_slice_record("grader-features", author=GRADER, features=[]),
+        )
+
+        self.assertEqual(decision.rule, "reviews-needed")
+        self.assertEqual(decision.next, FULL_ROSTER)
+
+    def test_features_over_an_open_dissent_leave_the_findings_owed(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            *approvals(OTHER_REVIEWERS),
+            dissent(findings=[AUTOFIX]),
+            a_slice_record("grader-features", author=GRADER, features=[]),
+        )
+
+        self.assertEqual(decision.rule, "process-findings")
+        self.assertEqual(decision.next, (IMPLEMENTER,))
+
+    def test_hand_run_features_continue_the_grader_when_the_review_closed_the_slice(
+        self,
+    ):
+        # With grading off the approved roster closes the slice, the next
+        # slice, or the refactor; a grader run by hand is still continued.
+        features = a_slice_record("grader-features", author=GRADER, features=[])
+        approved_build = [a_slice_record("build-pass"), *approvals()]
+        original = [
+            a_slice_record("prd-entry", req_id=OTHER_REQ_ID),
+            a_slice_record(
+                "design-block", verdict="refactor-first", req_id=OTHER_REQ_ID
+            ),
+        ]
+        closures = {
+            "feature-complete": approved_build,
+            "next-slice": [
+                a_planned_entry(1, 2),
+                a_slice_record("design-block", verdict="covered"),
+                *approved_build,
+            ],
+            "refactor-resume": [*original, *approved_build],
+        }
+        for rule, ledger in closures.items():
+            with self.subTest(closed_as=rule):
+                closed = route(*ledger, layout=GRADING_OFF)
+                continued = route(*ledger, features, layout=GRADING_OFF)
+
+                self.assertEqual(closed.rule, rule)
+                self.assertEqual(continued.rule, "grade-continue")
+                self.assertEqual(continued.next, (GRADER,))
+
+    def test_a_verdict_after_the_roster_approved_closes_the_slice(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            *approvals(),
+            a_slice_record("grader-verdict", author=GRADER, verdict="skim"),
+        )
+
+        self.assertEqual(decision.rule, "feature-complete")
+
+
+class MalformedRecords(unittest.TestCase):
+    """A record that passed the strict parse and names a list where a string belongs."""
+
+    def test_a_finding_whose_tag_is_a_list_routes_to_the_owner_of_its_location(self):
+        finding = {"tag": ["blocked"], "location": "src/widget:1", "description": "d"}
+
+        decision = route(
+            a_slice_record("build-pass"),
+            *approvals(OTHER_REVIEWERS),
+            dissent(findings=[finding]),
+        )
+
+        self.assertEqual(decision.kind, "dispatch")
+        self.assertEqual(decision.rule, "process-findings")
+        self.assertEqual(decision.next, (IMPLEMENTER,))
+        self.assertEqual(decision.context["escalate_findings"], 0)
+
+    def test_a_recorded_decision_with_lists_for_its_strings_is_no_halt_and_no_repeat(
+        self,
+    ):
+        shapes = (
+            {"rule": ["design-conflict"], "decision": "blocked"},
+            {"rule": "design-conflict", "decision": 7},
+            {"rule": "prd-approved", "decision": "dispatch", "next": [[DESIGNER]]},
+            {"rule": "prd-approved", "decision": "dispatch", "next": DESIGNER},
+        )
+        for shape in shapes:
+            with self.subTest(shape=shape):
+                recorded = a_slice_record(
+                    "route-decision", author=ROUTE_ENGINE, **shape
+                )
+
+                decision = route(
+                    a_slice_record("prd-entry", author=PRODUCT),
+                    *[recorded] * SILENT_REPEATS,
+                )
+
+                self.assertEqual(decision.rule, "prd-approved")
+                self.assertEqual(decision.next, (DESIGNER,))
+
+    def test_a_feedback_whose_author_is_a_list_yields_a_decision(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            a_slice_record(
+                "review-feedback",
+                author=[A_REVIEWER],
+                verdict="changes_requested",
+                findings=[DESIGN_DOC_CLARIFY],
+            ),
+            a_slice_record("prd-entry", author=PRODUCT),
+        )
+
+        self.assertEqual(decision.rule, "prd-approved")
+        self.assertNotIn("open_findings", decision.context)
+
+
+class OpenFindingsScope(unittest.TestCase):
+    def test_a_dissent_from_outside_the_roster_is_no_open_finding(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            dissent("polish-reviewer", findings=[DESIGN_DOC_CLARIFY]),
+            a_slice_record("prd-entry", author=PRODUCT),
+        )
+
+        self.assertNotIn("open_findings", decision.context)
+
+    def test_a_later_slice_does_not_inherit_the_earlier_slices_dissent(self):
+        decision = route(
+            a_planned_entry(1, 2),
+            a_slice_record("design-block", verdict="covered"),
+            a_slice_record("build-pass"),
+            *approvals(OTHER_REVIEWERS),
+            dissent(findings=[DESIGN_DOC_CLARIFY]),
+            a_planned_entry(2, 2),
+        )
+
+        self.assertEqual(decision.rule, "prd-approved")
+        self.assertNotIn("open_findings", decision.context)
+
+    def test_a_finding_the_designer_already_closed_on_is_not_issued_again(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            *approvals(OTHER_REVIEWERS),
+            dissent(findings=[PRD_CLARIFY, DESIGN_DOC_CLARIFY]),
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_slice_record("design-block", verdict="covered"),
+            a_slice_record("prd-entry", author=PRODUCT),
+        )
+
+        self.assertEqual(decision.rule, "prd-approved")
+        self.assertNotIn("open_findings", decision.context)
+
+    def test_a_build_retry_inside_a_fix_chain_keeps_the_open_findings(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            *approvals(OTHER_REVIEWERS),
+            dissent(findings=[PRD_CLARIFY, AUTOFIX]),
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_slice_record("design-block", verdict="covered"),
+            implementer_start(),
+            a_slice_record("build-failure", retry=FIRST_RETRY),
+        )
+
+        self.assertEqual(decision.rule, "build-retry")
+        self.assertEqual(decision.context["open_findings"], [A_REVIEWER])
+
+
+class PendingConsultation(unittest.TestCase):
+    """A question stays open until its answer, whatever another agent appends after it."""
+
+    def test_a_request_overtaken_by_another_agents_record_is_still_dispatched(self):
+        decision = route(
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_slice_record("design-block", verdict="covered"),
+            a_request(IMPLEMENTER, PRODUCT),
+            a_slice_record("design-block", verdict="covered", author=DESIGNER),
+        )
+
+        self.assertEqual(decision.rule, "consultation-dispatch")
+        self.assertEqual(decision.next, (PRODUCT,))
+
+    def test_a_request_its_author_moved_past_leaves_the_authors_record_to_decide(self):
+        decision = route(
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_slice_record("design-block", verdict="covered"),
+            a_request(IMPLEMENTER, DESIGNER),
+            a_slice_record("build-pass", author=IMPLEMENTER),
+        )
+
+        self.assertEqual(decision.rule, "reviews-needed")
+        self.assertEqual(decision.next, FULL_ROSTER)
+
+    def test_an_answered_request_leaves_a_later_record_to_decide(self):
+        decision = route(
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_slice_record("design-block", verdict="covered"),
+            a_request(IMPLEMENTER, PRODUCT),
+            a_response(PRODUCT, in_response_to=3),
+            a_slice_record("design-block", verdict="covered", author=DESIGNER),
+        )
+
+        self.assertEqual(decision.rule, "design-approved")
+        self.assertEqual(decision.next, (IMPLEMENTER,))
+
+    def test_a_request_under_a_later_response_to_another_line_is_closed(self):
+        decision = route(
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_slice_record("design-block", verdict="covered"),
+            a_request(IMPLEMENTER, PRODUCT),
+            a_response(PRODUCT, in_response_to=2),
+            a_slice_record("design-block", verdict="covered", author=DESIGNER),
+        )
+
+        self.assertEqual(decision.rule, "design-approved")
+        self.assertEqual(decision.next, (IMPLEMENTER,))
+
+    def test_a_bad_answer_for_the_human_halts_and_names_no_agent(self):
+        decision = route(
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_request(DESIGNER, HUMAN),
+            a_response(DESIGNER, in_response_to=2),
+        )
+
+        self.assertEqual(decision.kind, "blocked")
+        self.assertEqual(decision.rule, "consultation-invalid")
+        self.assertEqual(decision.next, ())
+
+
 class FindingsDispatch(unittest.TestCase):
     def test_changes_requested_routes_to_the_implementer(self):
         decision = route(
@@ -564,37 +2314,6 @@ class FindingsDispatch(unittest.TestCase):
 
         self.assertEqual(decision.next, (IMPLEMENTER,))
         self.assertEqual(decision.rule, "process-findings")
-
-    def test_an_escalate_finding_in_an_approved_record_joins_the_split(self):
-        # The escalate tag crosses the approved boundary: the implementer
-        # receives it to append the escalations file, and the round halts
-        # after processing.
-        escalate_finding = {
-            "tag": "escalate",
-            "location": "src/auth/session:10",
-            "description": "sev",
-        }
-        prd_finding = {
-            "tag": "blocked",
-            "location": "docs/prd.md:9",
-            "description": "prd",
-            "severity": "critical",
-        }
-
-        decision = route(
-            a_slice_record("build-pass"),
-            *approvals(
-                r for r in FULL_ROSTER if r not in (A_REVIEWER, ANOTHER_REVIEWER)
-            ),
-            dissent(ANOTHER_REVIEWER, [escalate_finding], verdict="approved"),
-            dissent(findings=[prd_finding]),
-        )
-
-        self.assertEqual(decision.rule, "process-findings")
-        self.assertIn(IMPLEMENTER, decision.next)
-        self.assertIn(PRODUCT, decision.next)
-        self.assertTrue(decision.context["halt_after"])
-        self.assertEqual(decision.context["escalate_findings"], 1)
 
     def test_findings_split_by_artifact_owner(self):
         findings = [
@@ -625,8 +2344,100 @@ class FindingsDispatch(unittest.TestCase):
             dissent(findings=findings),
         )
 
-        self.assertEqual(decision.next, (IMPLEMENTER, PRODUCT, DESIGNER))
+        # The requirement fix closes in a prd-entry that Gate 1 sends to
+        # triage, so its owner goes first and the others follow that chain.
+        self.assertEqual(decision.next, (PRODUCT,))
+        self.assertEqual(decision.context["then"], [IMPLEMENTER, DESIGNER])
         self.assertEqual(decision.context["root_autofix"], 1)
+
+    def test_a_design_finding_beside_a_code_finding_sends_the_designer_first(self):
+        # The implementer's gate audits the design docs, so it follows them.
+        decision = route(
+            a_slice_record("build-pass"),
+            *approvals(OTHER_REVIEWERS),
+            dissent(findings=[AUTOFIX, DESIGN_DOC_CLARIFY]),
+        )
+
+        self.assertEqual(decision.next, (DESIGNER,))
+        self.assertEqual(decision.context["then"], [IMPLEMENTER])
+
+    def test_the_design_fix_sends_the_implementer_its_open_finding(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            *approvals(OTHER_REVIEWERS),
+            dissent(findings=[AUTOFIX, DESIGN_DOC_CLARIFY]),
+            a_slice_record("design-block", verdict="covered"),
+        )
+
+        self.assertEqual(decision.rule, "design-approved")
+        self.assertEqual(decision.context["open_findings"], [A_REVIEWER])
+
+    def test_a_requirement_finding_alone_names_no_owner_to_follow(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            *approvals(OTHER_REVIEWERS),
+            dissent(findings=[PRD_CLARIFY]),
+        )
+
+        self.assertEqual(decision.next, (PRODUCT,))
+        self.assertNotIn("then", decision.context)
+
+    def test_the_rewritten_requirement_sends_the_designer_its_open_finding(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            *approvals(OTHER_REVIEWERS),
+            dissent(findings=[PRD_CLARIFY, DESIGN_DOC_CLARIFY]),
+            a_slice_record("prd-entry", author=PRODUCT),
+        )
+
+        self.assertEqual(decision.rule, "prd-approved")
+        self.assertEqual(decision.next, (DESIGNER,))
+        self.assertEqual(decision.context["open_findings"], [A_REVIEWER])
+        self.assertIn(A_REVIEWER, decision.context["prompt_note"])
+
+    def test_the_rewritten_requirement_alone_sends_the_designer_no_finding(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            *approvals(OTHER_REVIEWERS),
+            dissent(findings=[PRD_CLARIFY, AUTOFIX]),
+            a_slice_record("prd-entry", author=PRODUCT),
+        )
+
+        self.assertEqual(decision.next, (DESIGNER,))
+        self.assertNotIn("open_findings", decision.context)
+
+    def test_the_triage_after_a_fix_sends_the_implementer_its_open_finding(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            *approvals(OTHER_REVIEWERS),
+            dissent(findings=[PRD_CLARIFY, AUTOFIX]),
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_slice_record("design-block", verdict="covered"),
+        )
+
+        self.assertEqual(decision.rule, "design-approved")
+        self.assertEqual(decision.context["open_findings"], [A_REVIEWER])
+
+    def test_a_first_triage_carries_no_open_finding(self):
+        decision = route(
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_slice_record("design-block", verdict="covered"),
+        )
+
+        self.assertNotIn("open_findings", decision.context)
+        self.assertNotIn("prompt_note", decision.context)
+
+    def test_a_finding_the_next_build_answered_is_not_open(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            *approvals(OTHER_REVIEWERS),
+            dissent(findings=[AUTOFIX]),
+            a_slice_record("build-pass"),
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_slice_record("design-block", verdict="covered"),
+        )
+
+        self.assertNotIn("open_findings", decision.context)
 
     def test_an_autofix_only_round_escalates(self):
         decision = route(
@@ -659,51 +2470,6 @@ class FindingsDispatch(unittest.TestCase):
 
         self.assertEqual(decision.next, (IMPLEMENTER,))
         self.assertEqual(decision.context["root_autofix"], 1)
-
-    def test_an_escalate_finding_on_changes_requested_flags_the_halt(self):
-        decision = route(
-            a_slice_record("build-pass"),
-            *approvals(OTHER_REVIEWERS),
-            dissent(findings=[ESCALATE]),
-        )
-
-        self.assertEqual(decision.rule, "process-findings")
-        self.assertEqual(decision.context["escalate_findings"], 1)
-        self.assertTrue(decision.context["halt_after"])
-
-    def test_an_escalate_round_halts_before_the_re_review(self):
-        decision = route(
-            a_slice_record("build-pass"),
-            *approvals(OTHER_REVIEWERS),
-            dissent(findings=[ESCALATE]),
-            a_slice_record("build-pass"),
-        )
-
-        self.assertEqual(decision.kind, "blocked")
-        self.assertEqual(decision.rule, "escalate-finding-halt")
-
-    def test_feedback_after_the_build_pass_lifts_the_escalate_halt(self):
-        decision = route(
-            a_slice_record("build-pass"),
-            *approvals(OTHER_REVIEWERS),
-            dissent(findings=[ESCALATE]),
-            a_slice_record("build-pass"),
-            approved(A_REVIEWER),
-        )
-
-        self.assertEqual(decision.rule, "reviews-needed")
-        self.assertEqual(decision.next, OTHER_REVIEWERS)
-
-    def test_an_escalate_finding_on_approved_verdicts_blocks(self):
-        decision = route(
-            a_slice_record("build-pass"),
-            *approvals(OTHER_REVIEWERS),
-            dissent(findings=[ESCALATE], verdict="approved"),
-        )
-
-        self.assertEqual(decision.kind, "blocked")
-        self.assertEqual(decision.rule, "escalate-on-approved")
-        self.assertEqual(decision.context["escalate_findings"], 1)
 
     def test_an_all_autofix_round_on_a_rated_slice_dispatches_the_routine_fix(self):
         decision = route(
@@ -819,6 +2585,17 @@ class ReviewerLadder(unittest.TestCase):
         self.assertEqual(decision.rule, "reviewer-stalled")
         self.assertEqual(decision.context["stalled"], [A_REVIEWER])
 
+    def test_a_silent_reviewer_a_recorded_decision_named_is_retried_once(self):
+        decision = route(
+            a_slice_record("build-pass", author=IMPLEMENTER),
+            a_decision(*FULL_ROSTER, rule="reviews-needed"),
+            a_start(A_REVIEWER),
+            *approvals(OTHER_REVIEWERS),
+        )
+
+        self.assertEqual(decision.rule, "reviewer-stall-retry")
+        self.assertEqual(decision.next, (A_REVIEWER,))
+
     def test_a_dissent_without_findings_re_dispatches_the_reviewer(self):
         decision = route(
             a_slice_record("build-pass"),
@@ -913,7 +2690,9 @@ class ReviewRoundConvergence(unittest.TestCase):
         self.assertEqual(decision.rule, "process-findings")
         self.assertEqual(decision.context["round"], CAPPED_ROUND)
 
-    def test_escalate_only_dissent_stays_legal_on_capped_rounds(self):
+    def test_escalate_only_dissent_on_a_capped_round_halts_for_the_human(self):
+        # The escalate tag is legal below the critical-only bar: the reviewer
+        # is not bounced, and the round halts as any escalate round does.
         decision = route(
             *review_passes(BELOW_THE_CAP),
             a_slice_record("build-pass"),
@@ -921,8 +2700,8 @@ class ReviewRoundConvergence(unittest.TestCase):
             dissent(findings=[ESCALATE]),
         )
 
-        self.assertEqual(decision.rule, "process-findings")
-        self.assertTrue(decision.context["halt_after"])
+        self.assertEqual(decision.kind, "blocked")
+        self.assertEqual(decision.rule, "escalate-finding-halt")
 
     def test_a_second_below_bar_record_blocks_as_bounce_repeat(self):
         decision = route(
@@ -1205,8 +2984,10 @@ class OutstandingDissent(unittest.TestCase):
             *self.narrowed_fix_pass(),
         )
 
-        self.assertEqual(decision.rule, "outstanding-dissent")
-        self.assertEqual(decision.next, (ANOTHER_REVIEWER,))
+        # The block never passed Gate 2, so the build after it earns no
+        # review: the designer is bounced, and the dissent still stands.
+        self.assertEqual(decision.rule, "design-gate-failed")
+        self.assertEqual(decision.next, (DESIGNER,))
 
     def test_an_outstanding_dissenter_stalls_after_two_re_dispatches(self):
         decision = route(
@@ -1538,15 +3319,15 @@ class TruncationRecovery(unittest.TestCase):
         self.assertEqual(decision.kind, "escalate")
         self.assertEqual(decision.rule, "truncation-before-design")
 
-    def test_a_truncated_designer_dispatch_escalates_as_undefined(self):
+    def test_a_truncated_dispatch_of_any_other_agent_escalates_as_undefined(self):
         decision = route(
             a_slice_record("prd-entry"),
-            a_slice_record("dispatch-start", author=DESIGNER),
+            a_slice_record("dispatch-start", author=GRADER),
         )
 
         self.assertEqual(decision.kind, "escalate")
         self.assertEqual(decision.rule, "truncation-undefined")
-        self.assertEqual(decision.context["author"], DESIGNER)
+        self.assertEqual(decision.context["author"], GRADER)
 
 
 class Consultations(unittest.TestCase):
@@ -1556,6 +3337,34 @@ class Consultations(unittest.TestCase):
         self.assertEqual(decision.next, (DESIGNER,))
         self.assertEqual(decision.rule, "consultation-dispatch")
         self.assertEqual(decision.context["requester"], IMPLEMENTER)
+
+    def test_a_target_that_is_no_agent_name_bounces_the_author(self):
+        targets = (
+            "System Design Expert",
+            "system design",
+            "System-Design-Expert",
+            "system-design-expert\n",
+            "-expert",
+            "system--expert",
+            "9-expert",
+        )
+        for target in targets:
+            with self.subTest(target=target):
+                decision = route(a_request(IMPLEMENTER, target))
+
+                self.assertEqual(decision.kind, "dispatch")
+                self.assertEqual(decision.rule, "consultation-invalid")
+                self.assertEqual(decision.next, (IMPLEMENTER,))
+                self.assertEqual(
+                    decision.context["errors"],
+                    ["consultation-request at line 1 targets no agent name"],
+                )
+
+    def test_a_target_of_an_agent_name_shape_outside_the_pipeline_is_dispatched(self):
+        decision = route(a_request(IMPLEMENTER, "perf-reviewer2"))
+
+        self.assertEqual(decision.rule, "consultation-dispatch")
+        self.assertEqual(decision.next, ("perf-reviewer2",))
 
     def test_a_response_returns_to_the_requester(self):
         decision = route(
@@ -2111,13 +3920,14 @@ class SliceContinuation(unittest.TestCase):
                 self.assertEqual(decision.rule, "feature-complete")
 
     def test_a_verdict_with_no_build_pass_behind_it_never_continues(self):
+        # A verdict the review never earned decides nothing: the slice
+        # still owes its triage.
         decision = route(
             a_planned_entry(1, 2),
             a_slice_record("grader-verdict", author=GRADER, verdict="skim"),
         )
 
-        self.assertEqual(decision.kind, "blocked")
-        self.assertEqual(decision.rule, "feature-complete")
+        self.assertEqual(decision.rule, "prd-approved")
 
 
 class OwnerAbsenceBounds(unittest.TestCase):
@@ -2235,6 +4045,9 @@ class SliceContinuity(unittest.TestCase):
         decision = route(
             a_planned_entry(1, 3),
             a_planned_entry(2, 2),
+            a_slice_record("design-block", verdict="covered"),
+            a_slice_record("build-pass"),
+            *approvals(),
             a_slice_record("grader-verdict", author=GRADER, verdict="skim"),
         )
 
@@ -2423,6 +4236,374 @@ class SliceRevision(unittest.TestCase):
         )
 
         self.assertEqual(decision.rule, "prd-approved")
+
+
+class HumanSteers(unittest.TestCase):
+    """The human's recorded word redirects a run, and an expert's pushback still reaches the human."""
+
+    def a_verdict(self):
+        return a_slice_record("grader-verdict", author=GRADER, verdict="skim")
+
+    def test_an_order_to_grade_before_any_review_reported_orders_nothing(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            an_override(GRADER),
+            a_start(GRADER),
+            self.a_verdict(),
+        )
+
+        self.assertEqual(decision.rule, "reviews-needed")
+        self.assertEqual(decision.next, FULL_ROSTER)
+
+    def test_the_answer_reaches_the_owner_a_gate_dispatches_later(self):
+        answered = [
+            *an_escalate_round((ESCALATE, DESIGN_DOC_CLARIFY)),
+            a_halt("escalate-finding-halt"),
+            an_answer(6),
+        ]
+
+        first = route(*answered)
+        later = route(
+            *answered,
+            a_start(DESIGNER),
+            a_slice_record("design-block", verdict="covered", author=DESIGNER),
+        )
+
+        self.assertEqual(first.rule, "process-findings")
+        self.assertEqual(first.next, (DESIGNER,))
+        self.assertEqual(first.context["answer_line"], 7)
+        self.assertEqual(later.rule, "design-approved")
+        self.assertEqual(later.context["answer_line"], 7)
+        self.assertEqual(later.context["open_findings"], [A_REVIEWER])
+
+    def test_a_cause_written_between_the_halt_and_its_answer_is_a_fresh_halt(self):
+        decision = route(
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_conflicting_design(),
+            a_halt("design-conflict"),
+            a_conflicting_design(),
+            an_answer(3),
+        )
+
+        self.assertEqual(decision.kind, "blocked")
+        self.assertEqual(decision.rule, "design-conflict")
+
+    def test_an_expert_dispatched_on_the_answer_can_still_put_a_question_to_the_human(
+        self,
+    ):
+        decision = route(
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_conflicting_design(),
+            a_halt("design-conflict"),
+            an_answer(3),
+            an_override(DESIGNER),
+            a_start(DESIGNER),
+            a_request(author=DESIGNER, target=HUMAN, question=SOME_QUESTION),
+        )
+
+        self.assertEqual(decision.kind, "blocked")
+        self.assertEqual(decision.rule, "human-consultation")
+        self.assertEqual(decision.context["requester"], DESIGNER)
+
+    def test_a_bounced_entry_naming_another_slice_restarts_no_budget(self):
+        decision = route(
+            a_slice_record("prd-entry", author=PRODUCT),
+            *(a_start(IMPLEMENTER) for _ in range(DISPATCH_BUDGET + 1)),
+            a_slice_record(
+                "prd-entry", author=DESIGNER, slice_of={"index": 7, "of": 9}
+            ),
+        )
+
+        self.assertEqual(decision.rule, "dispatch-budget")
+
+    def test_a_stop_before_the_continue_does_not_ask_a_third_time(self):
+        decision = route(
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_conflicting_design(),
+            a_halt("design-conflict"),
+            an_answer(3, outcome="stop"),
+            an_answer(3),
+        )
+
+        self.assertEqual(decision.rule, "halt-answered")
+        self.assertEqual(decision.context["answer_line"], 5)
+
+    def test_a_record_that_closes_no_dispatch_after_the_answer_is_no_new_state(self):
+        decision = route(
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_conflicting_design(),
+            a_halt("design-conflict"),
+            an_answer(3),
+            a_slice_record("prd-autofix", author=ROOT),
+        )
+
+        self.assertEqual(decision.rule, "halt-answered")
+
+    def test_the_answer_reaches_an_owner_that_owes_no_other_finding(self):
+        decision = route(
+            *an_escalate_round((ESCALATE, PRD_CLARIFY)),
+            a_halt("escalate-finding-halt"),
+            an_answer(6),
+            a_start(PRODUCT),
+            a_slice_record("prd-entry", author=PRODUCT),
+        )
+
+        self.assertEqual(decision.rule, "prd-approved")
+        self.assertEqual(decision.context["answer_line"], 7)
+
+    def test_a_build_failure_appended_after_the_finding_does_not_pass_the_halt(self):
+        decision = route(
+            *an_escalate_round(), a_slice_record("build-failure", retry=FIRST_RETRY)
+        )
+
+        self.assertEqual(decision.kind, "blocked")
+        self.assertEqual(decision.rule, "escalate-finding-halt")
+
+    def test_a_new_entry_or_design_after_the_finding_does_not_pass_the_halt(self):
+        for later in (
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_slice_record("design-block", verdict="covered", author=DESIGNER),
+        ):
+            with self.subTest(later=later["type"]):
+                decision = route(*an_escalate_round(), later)
+
+                self.assertEqual(decision.rule, "escalate-finding-halt")
+
+    def test_a_second_finding_after_the_answered_one_in_the_same_pass_halts_again(
+        self,
+    ):
+        decision = route(
+            *an_escalate_round(),
+            a_halt("escalate-finding-halt"),
+            an_answer(6),
+            a_start(ANOTHER_REVIEWER),
+            dissent(ANOTHER_REVIEWER, [ESCALATE]),
+        )
+
+        self.assertEqual(decision.kind, "blocked")
+        self.assertEqual(decision.rule, "escalate-finding-halt")
+
+    def test_an_order_to_grade_does_not_overrule_an_unanswered_escalate_finding(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            dissent(findings=[ESCALATE]),
+            an_override(GRADER),
+            a_start(GRADER),
+            self.a_verdict(),
+        )
+
+        self.assertEqual(decision.rule, "escalate-finding-halt")
+
+    def test_a_long_run_of_reopened_slice_entries_routes_in_bounded_time(self):
+        pairs = [
+            a_slice_record("prd-entry", author=PRODUCT, slice_of={"index": 1, "of": 2}),
+            a_slice_record("design-block", verdict="covered", author=DESIGNER),
+            *(
+                record
+                for _ in range(20)
+                for record in (
+                    a_slice_record("build-pass"),
+                    a_slice_record(
+                        "prd-entry", author=PRODUCT, slice_of={"index": 1, "of": 2}
+                    ),
+                )
+            ),
+        ]
+
+        started = time.monotonic()
+        decision = route(*pairs)
+
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertIn(decision.kind, ("dispatch", "blocked", "escalate"))
+
+    def test_a_finding_in_a_record_gate_four_bounces_waits_for_the_one_that_stands(
+        self,
+    ):
+        unshaped = {"tag": "clarify", "location": "src/widget:1", "description": "d"}
+
+        decision = route(*an_escalate_round((ESCALATE, unshaped)))
+
+        self.assertEqual(decision.rule, "review-record-invalid")
+        self.assertEqual(decision.next, (A_REVIEWER,))
+
+    def test_a_finding_in_a_record_its_schema_gate_fails_does_not_halt(self):
+        decision = route(
+            *an_escalate_round(), gate=FakeGate(review_feedback=SOME_ERRORS)
+        )
+
+        self.assertEqual(decision.rule, "review-record-invalid")
+
+    def test_the_finding_halts_behind_a_pending_question_to_the_human(self):
+        decision = route(
+            a_request(author=IMPLEMENTER, target=HUMAN, question=SOME_QUESTION),
+            *an_escalate_round(),
+        )
+
+        self.assertEqual(decision.rule, "human-consultation")
+
+    def test_the_finding_halts_behind_the_dispatch_budget(self):
+        decision = route(
+            *(a_start(IMPLEMENTER) for _ in range(DISPATCH_BUDGET + 1)),
+            *an_escalate_round(),
+        )
+
+        self.assertEqual(decision.rule, "dispatch-budget")
+
+    def test_an_earlier_slices_finding_does_not_halt_the_next_slice(self):
+        decision = route(
+            a_slice_record("prd-entry", author=PRODUCT, slice_of={"index": 1, "of": 2}),
+            *an_escalate_round(verdict="approved"),
+            a_slice_record("grader-verdict", author=GRADER, verdict="skim"),
+            a_slice_record("prd-entry", author=PRODUCT, slice_of={"index": 2, "of": 2}),
+        )
+
+        self.assertNotIn(
+            decision.rule, ("escalate-on-approved", "escalate-finding-halt")
+        )
+
+    def test_an_unanswered_finding_keeps_its_slice_open_for_a_repeated_entry(self):
+        first = a_slice_record(
+            "prd-entry", author=PRODUCT, slice_of={"index": 1, "of": 2}
+        )
+
+        decision = route(
+            first,
+            a_slice_record("design-block", verdict="covered", author=DESIGNER),
+            *an_escalate_round(verdict="approved"),
+            first,
+            a_halt("escalate-on-approved"),
+            an_answer(9),
+        )
+
+        self.assertEqual(decision.rule, "prd-approved")
+
+    def test_an_order_to_grade_recorded_before_the_answer_does_not_close(self):
+        decision = route(
+            *an_escalate_round(),
+            an_override(GRADER),
+            a_start(GRADER),
+            self.a_verdict(),
+            a_halt("escalate-finding-halt"),
+            an_answer(9),
+        )
+
+        self.assertEqual(decision.rule, "process-findings")
+
+    def test_an_autofix_record_after_the_ordered_verdict_reopens_nothing(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            *approvals(OTHER_REVIEWERS),
+            dissent(findings=[AUTOFIX]),
+            an_override(GRADER),
+            a_start(GRADER),
+            self.a_verdict(),
+            a_slice_record("design-doc-autofix", author=ROOT),
+        )
+
+        self.assertEqual(decision.rule, "feature-complete")
+
+    def test_the_answered_rounds_dispatch_names_every_reviewer_with_a_finding(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            *approvals(
+                r for r in FULL_ROSTER if r not in (A_REVIEWER, ANOTHER_REVIEWER)
+            ),
+            dissent(ANOTHER_REVIEWER, [ESCALATE], verdict="approved"),
+            dissent(findings=[PRD_CLARIFY]),
+            a_halt("escalate-finding-halt"),
+            an_answer(6),
+        )
+
+        self.assertEqual(decision.rule, "process-findings")
+        self.assertEqual(
+            decision.context["reviewers"], sorted([A_REVIEWER, ANOTHER_REVIEWER])
+        )
+
+    def test_the_split_walk_decides_the_same_with_and_without_its_memo(self):
+        class Forgetful(dict):
+            def __setitem__(self, key, value):
+                pass
+
+        def entry(index):
+            return a_slice_record(
+                "prd-entry", author=PRODUCT, slice_of={"index": index, "of": 2}
+            )
+
+        tokens = (
+            (entry(1),),
+            (entry(2),),
+            (a_slice_record("build-pass"), *approvals(FULL_ROSTER)),
+            (a_slice_record("build-pass"),),
+            (a_slice_record("grader-verdict", author=GRADER, verdict="skim"),),
+            (a_slice_record("design-block", verdict="covered", author=DESIGNER),),
+        )
+        gate = FakeGate()
+        for shape in itertools.product(range(len(tokens)), repeat=5):
+            raws = [raw for token in shape for raw in tokens[token]]
+            request = RouteInput(
+                [LogEntry(no, raw) for no, raw in enumerate(raws, 1)],
+                None,
+                NO_SCHEMAS_DIR,
+                {},
+                (),
+            )
+            ctx = route_context(request, gate)
+            plain = dataclasses.replace(ctx, memo=Forgetful())
+
+            with self.subTest(shape=shape):
+                self.assertEqual(route_slice(ctx).rule, route_slice(plain).rule)
+
+    def test_a_dropped_reviewers_unshaped_finding_halts_as_recorded(self):
+        unshaped = {"tag": "clarify", "location": "src/widget:1", "description": "d"}
+
+        decision = route(
+            a_slice_record("build-pass"),
+            a_slice_record(
+                "review-plan",
+                author="review-plan-engine",
+                risk="low",
+                roster=[A_REVIEWER],
+            ),
+            dissent(A_REVIEWER, [], verdict="approved"),
+            dissent(ANOTHER_REVIEWER, [ESCALATE, unshaped]),
+        )
+
+        self.assertEqual(decision.rule, "escalate-finding-halt")
+        self.assertEqual(decision.context["reviewers"], [ANOTHER_REVIEWER])
+
+    def test_a_superseding_design_opens_a_cycle_the_old_finding_does_not_halt(self):
+        decision = route(
+            a_slice_record("design-block", verdict="covered", author=DESIGNER),
+            *an_escalate_round(),
+            a_slice_record(
+                "design-block",
+                verdict="covered",
+                author=DESIGNER,
+                supersedes_record_at=1,
+            ),
+        )
+
+        self.assertEqual(decision.rule, "design-approved")
+
+    def test_an_unknown_record_after_the_ordered_verdict_reopens_nothing(self):
+        decision = route(
+            a_slice_record("build-pass"),
+            *approvals(OTHER_REVIEWERS),
+            dissent(findings=[AUTOFIX]),
+            an_override(GRADER),
+            a_start(GRADER),
+            self.a_verdict(),
+            a_slice_record("mystery", author=ROOT),
+        )
+
+        self.assertEqual(decision.rule, "feature-complete")
+
+    def test_a_design_verdict_that_is_a_list_bounces_and_does_not_raise(self):
+        decision = route(
+            a_slice_record("design-block", verdict=["covered"], author=DESIGNER)
+        )
+
+        self.assertEqual(decision.rule, "design-gate-failed")
 
 
 if __name__ == "__main__":

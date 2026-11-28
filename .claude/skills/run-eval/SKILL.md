@@ -10,6 +10,11 @@ description: >-
   reporting only: a dev arm stays local, and recording a tagged sweep is a
   separate step. Use when the user asks to run an eval, a sweep, a dev arm,
   or an acceptance arm. Root-only (Claude Code).
+compatibility:
+  - claude-code
+metadata:
+  version: "1.0"
+  author: team
 ---
 
 # run-eval

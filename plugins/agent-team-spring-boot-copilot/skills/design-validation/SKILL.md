@@ -126,7 +126,7 @@ For every illegitimate record:
 2. Recommend a corrective edit in the same `design-block` (you have write access to design docs; apply the correction yourself).
 3. `handoff.py audit-autofix` re-checks bounds on every gate run; repeat offenders surface as `design-doc-autofix` audit failures and bounce back to system-design-expert for revert-or-redo.
 
-If every audited record is legitimate, skip silently — no entry needed.
+If every audited record is legitimate, skip silently — no entry needed. One dispatch is the exception: a dispatch that arrives on a `build-failure` with `failed_check: "autofix-audit"` always closes with the superseding record, because that record is what ends the audit loop.
 
 If `.scratch/handoff.jsonl` contains no `design-doc-autofix` records, skip silently.
 

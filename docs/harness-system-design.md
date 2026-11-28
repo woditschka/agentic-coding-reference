@@ -14,11 +14,11 @@ The Python lives in five trees with one direction of flow. The shipped runtime u
 
 | Module | Kind | Purpose |
 |---|---|---|
-| `handoff.py` | composition root | Deterministic access to the ledger: append, validate, route, show, view, tier, audit, latest, next-retry |
+| `handoff.py` | composition root | Deterministic access to the ledger: append, validate, route, route-override, show, view, tier, audit, latest, next-retry |
 | `handoff/__init__.py` | surface | The declared package surface: every seam a suite or the root reaches, so a module split or merge changes one re-export and no test |
 | `handoff/schema.py` | leaf | Byte contract of the ledger: strict JSON, the schema-subset validator, canonical serialization, sanitization, the log parser |
 | `handoff/records.py` | leaf | One frozen record type per ledger record, the record union, the never-raising lift, the pipeline vocabulary constants |
-| `handoff/ledger.py` | leaf | The typed ledger line, the latest-of query, and the review-cycle arithmetic the router and the board share |
+| `handoff/ledger.py` | leaf | The typed ledger line, the latest-of query, and the review-cycle arithmetic the router and the board share, the standing halts with their answers |
 | `handoff/findings.py` | leaf | Review findings: artifact owners, the gate's shape errors, the dissent they carry |
 | `handoff/tiers.py` | leaf | The tier ladder: the implementer tier the next dispatch runs, the tier each window ran |
 | `handoff/roster.py` | leaf | The reviewer roster from the layout and the pass roster from the active review plan |
@@ -27,7 +27,7 @@ The Python lives in five trees with one direction of flow. The shipped runtime u
 | `handoff/repository.py` | gateway | The repository reads the gates and the audit make, behind one protocol: HEAD state, the PRD at HEAD and in the tree, the dirty design docs, the docs baseline |
 | `handoff/non_goals.py` | leaf | The PRD's Non-Goals table and the rows changed against HEAD |
 | `handoff/autofix.py` | leaf | The autofix audit: the allowlist bounds, the content checks, supersession, and the design-doc coverage over an injected repository |
-| `handoff/gates.py` | leaf | The append-time gates: the review anchor, the design sync, the responding-to pointers, the design-block coverage |
+| `handoff/gates.py` | leaf | The append-time gates: the review anchor, the design sync, the responding-to pointers, the design-block coverage, the named start, the answered halt |
 | `handoff/routing.py` | middle | The routing core: the decision record and its constructors, the rows, the gates, and the phases composed from the routing leaves |
 | `handoff/text.py` | leaf | Display text over `str`: gists, plurals, clipped locations |
 | `handoff/timestamps.py` | leaf | Ledger timestamps: ISO-8601 to seconds, elapsed time, the clock face |
@@ -125,6 +125,7 @@ The confinement gate scans two tiers, the shipped runtime and the producer tooli
 |---|---|
 | `evals/run_eval.py` | Run version × task × repetition cells against the fixed system under test; persist one run folder per cell |
 | `evals/summarize.py` | Regenerate every derived view from the run folders and the operator notes; `--check` fails on drift |
+| `evals/progress.py` | Report a sweep while it runs: each cell on the bench's bar beside a recorded version, and what its ledger shows; writes nothing |
 | `evals/render_figure.py`, `evals/refresh_trend.py` | Redraw the dated trend figure from the trend data; the two-step refresh |
 | `tools/harness-stats/accounting.py` | The canonical usage-accounting module and pricing table |
 | `tools/agent-dev/agent_dev.py`, `agent_dev_config.py`, `agent_dev_profiles.py`, `claude_dev_scrub.py`, `ide_preflight.py`, `open_weight_preflight.py` | Proxy policy from configuration, one profile per agent tool and the session's settings document it names, the container-private settings replica, the IDE tool-set check, the open-weight model-map check; the engine launcher is bash |
@@ -140,7 +141,7 @@ Run folders are ground truth and every view is derived; a development version's 
 | Record union | One frozen dataclass per record type; the lift is total and never raises; the schema alone owns requiredness; field parity between schema and dataclass is a tested gate | `handoff/records.py` | [ADR](adr/2026-07-06-the-python-core.md) |
 | Schema subset | A closed keyword vocabulary; an unknown keyword is an error; patterns and enums may resolve from the layout | `handoff/schema.py`, `schemas/scratch/` | [ADR](adr/2026-06-14-layout-declares-the-project.md) |
 | Decision payload | Three kinds, dispatch, blocked, escalate, each naming its rule and reason; a bounce dispatches the producing agent; route exits zero with any decision and never repairs the log | `handoff/routing.py`, `handoff.py` | [ADR](adr/2026-07-02-deterministic-routing-engines.md) |
-| Route-rule inventory | Generated from the four decision constructors; drift fails battery step 3j; two rules raised by the CLI before routing, the dirty-log and unreadable-layout blocks, live outside the inventory | `render-route-rules.py`, `route-rules.md` | [ADR](adr/2026-07-02-deterministic-routing-engines.md) |
+| Route-rule inventory | Generated from the four decision constructors; drift fails battery step 3j; three rules live outside the inventory: the dirty-log and unreadable-layout blocks the CLI raises before routing, and `override`, which `route-override` records | `render-route-rules.py`, `route-rules.md` | [ADR](adr/2026-07-02-deterministic-routing-engines.md) |
 | Cost attribution | A subagent transcript is one dispatch. A step's window selects the transcripts it overlaps and sums each whole, exact while no two dispatches of one agent type overlap. The slice roll-up windows messages instead. A tier variant joins its base type; a transcript with no agent type or no placeable stamp is dropped; the mtime bound prunes on the last write | `accounting.py`, `handoff/cost.py` | [ADR](adr/2026-07-15-the-eval-bench.md), [ADR](adr/2026-07-06-the-python-core.md) |
 | Layout table | Each package reads only its own sections through its own reader; the schema resolves named keys; the routing core reads the extra reviewers and the grading switch | `scripts/layout.toml`, the three config modules | [ADR](adr/2026-06-12-docs-as-harness-project-api.md), [ADR](adr/2026-07-17-module-derivation.md) |
 | Stack defaults | Two tables only, merged key by key under the project's layout; a foreign key fails the load | `scripts/layout-defaults.toml`, `grading/config.py` | [ADR](adr/2026-06-18-the-reviewer-roster.md) |
@@ -173,6 +174,8 @@ Values live in source; this table names the constants with cross-module meaning 
 | `SUBSTANTIVE` | The record types that close a dispatch | `handoff/records.py` |
 | `RETRY_CAP` | Build retries and truncation continuations before re-triage | `handoff/records.py`; the build-failure schema pins the same bound |
 | `REVIEW_ROUND_CAP` | Fix rounds a review cycle buys; from the cap on, the bar is critical-only | `handoff/records.py` |
+| `DISPATCH_BUDGET`, `BOUNCE_CAP`, `RETRIAGE_CAP`, `CONSULTATION_CAP`, `SILENT_REPEATS` | The ceilings on what the recovery ladders compose into: dispatches a slice, gate bounces, re-triages, consultations, repeats of one dispatch | `handoff/routing.py` |
+| `STANDING_HALTS`, `STANDING_RULE` | The halts only a human answer lifts, and the decision returned while one has none | `handoff/ledger.py` |
 | Role names | `IMPLEMENTER`, `ROUTINE_IMPLEMENTER`, `DESIGNER`, `PRODUCT`, `PLANNER`, `PLAN_ENGINE`, `GRADER`, `HUMAN` | `handoff/records.py` |
 | `SURFACE_REVIEWERS`, `STACK_DEFAULT_KEYS`, the size threshold | The surface-to-reviewer map, the two defaultable layout tables, the oversize trigger | `grading/config.py` |
 | `_GIT_ENV`, the tree-sha pattern | Deterministic git environment; the only accepted tree name shape | `changeset/git_facts.py` |
@@ -238,6 +241,7 @@ Boundaries validate; internal code trusts its contracts. Every input in the tabl
 | Repository reads | `handoff/repository.py` | Every read answers None on failure; the scope lock and the autofix audit fail closed on it; the PRD read is size-capped |
 | Tree names and refs | `changeset/git_facts.py` | Bare hexadecimal tree names only; a dash-prefixed or symbolic reference is refused; the planner receives only these hardening readers |
 | Requirement ids and scope-override sources | `handoff.py`, `handoff/scope_lock.py` | Full-match patterns before a child argv or an integer parse |
+| Routing decisions and halt answers | `handoff.py`, `handoff/gates.py`, `handoff/ledger.py` | The append path refuses a `route-decision`; an override is refused for a name that is no agent, an unknown slice, or an unanswered halt; a `human-decision` must name an unanswered halt of its slice; an override naming the grader counts only after the reviews of the build reported. The record's author field is self-declared: nothing proves a human wrote an answer or that root ran an override, and no tool prompts for either |
 | Transcripts | `accounting.py`, `handoff/cost.py` | Any failure drops the cost overlay; the board never gates |
 | Connector output and arguments | `backlog.py` | The id is pattern-checked before any shell; path and id pass as positional arguments, never interpolated; stderr is scrubbed |
 | Project rules files | `rules-file/migrate-rules-file.py`, `doctor.py`, `rules-file-guard.py` | The import test reads 64 KiB; the settings, layout, and old-name reads stop at 1 MiB, and none opens a pipe or a device; an import inside a code fence is no import; a path leaves no non-printable character in a row or a notice; a rename or unlink that would leave the project is refused |
@@ -250,7 +254,7 @@ One boundary the installers do not hold. The engines run from the project's `scr
 
 Guardrails with their decisions:
 
-- The route never repairs, guesses, or writes; a dirty log blocks and an ambiguous state escalates ([ADR: single deterministic tool](adr/2026-05-08-the-handoff-ledger.md)).
+- The route never repairs and never guesses; a dirty log blocks and an ambiguous state escalates ([ADR: single deterministic tool](adr/2026-05-08-the-handoff-ledger.md)). Its one write is its own decision, appended under `--record` ([ADR: the routing decision is a record](adr/2026-11-26-the-routing-decision-is-a-record.md)).
 - The hooks are backstops per tool; `handoff.py validate` in the quality gate is the deterministic control on every tool ([ADR: pre-approved append via hook](adr/2026-05-08-the-handoff-ledger.md)).
 - The board reads and never gates; a bad roster, a dirty log, or a missing overlay degrade the view and never block the pipeline ([ADR: deterministic mid-slice routing](adr/2026-07-02-deterministic-routing-engines.md)).
 - The producer glue makes no network call and writes only to declared roots, both proven by AST scan ([ADR: network and write confinement gate](adr/2026-07-02-tiered-maintainer-workflow.md)).
@@ -263,8 +267,10 @@ The routing core is a state machine over the ledger, deterministic from file pos
 | # | From | Event | To |
 |---|---|---|---|
 | 1 | (start) | Empty log: `no-active-slice` | escalated |
-| 2 | Any | Unanswered human consultation under a present owner: `human-consultation`. Under an absent owner the requester resumes (`owner-absent`); a second request blocks (`owner-absent-repeat`) | blocked until the human responds, or the requester's phase |
-| 3 | Any | Latest record is a consultation request: `consultation-dispatch` | Consultation |
+| 2 | Any, per requirement | A recorded halt with no answer: `halt-standing`; one answered while the state is unchanged: `halt-answered` | blocked until a `human-decision`; blocked until root's override |
+| 2a | Any | Past a ceiling: `dispatch-budget`, `bounce-non-convergence`, `retriage-non-convergence`, `abort-repeat`, `consultation-non-convergence`; one dispatch decided a fourth time with no record between: `dispatch-silent` | blocked |
+| 2b | Any | Unanswered human consultation under a present owner: `human-consultation`. Under an absent owner the requester resumes (`owner-absent`); a second request blocks (`owner-absent-repeat`) | blocked until the human responds, or the requester's phase |
+| 3 | Any | A consultation request no response names and its author has not moved past: `consultation-dispatch` | Consultation |
 | 4 | Consultation | Response recorded: `consultation-return` with resume | the requester's prior phase |
 | 5 | Intake | Intake decision passes its gate: `intake-ready` | PRD gate |
 | 6 | PRD gate | Entry passes schema and scope lock: `prd-approved` | Design gate |
@@ -273,6 +279,7 @@ The routing core is a state machine over the ledger, deterministic from file pos
 | 9 | Design gate | Gate failure: `design-gate-failed` | Design gate, bounced to the designer |
 | 10 | Design gate | Conflicting verdict: `design-conflict`; refactor-first verdict: `refactor-first` | blocked; escalated |
 | 11 | Implement | Silent dispatch-start below the cap: `truncation-continue` | Implement |
+| 11a | PRD gate, Design gate | An expert's silent dispatch-start: `expert-stall-retry`; a second: `expert-stalled` | the same gate; blocked |
 | 12 | Implement | Cap reached: `truncation-non-convergence`; failures at the cap: `build-non-convergence` | Design gate |
 | 13 | Implement | Build failure below the cap: `build-retry` | Implement |
 | 14 | Implement | Abort reasons: `abort-wrong-shape`, `abort-prd-mismatch`, `abort-design-mismatch`, `abort-prerequisite`, `abort-unknown` | PRD gate, PRD gate, Design gate, blocked, escalated |
@@ -280,13 +287,14 @@ The routing core is a state machine over the ledger, deterministic from file pos
 | 16 | Review | Engine plan is gray: `plan-gray`; planner silent once: `planner-stall-retry`; twice: `planner-stalled` | Review; Review; blocked |
 | 17 | Review | Roster resolved, reviewers undispatched: `reviews-needed`; one silent start: `reviewer-stall-retry`; two: `reviewer-stalled` | Review; Review; blocked |
 | 18 | Review | Feedback fails its gate: `review-record-invalid`; dissent without findings: `reviewer-empty-findings` | Review, bounced to that reviewer |
-| 19 | Review | Dissent with owners: `process-findings` | Fix round in Implement, PRD gate, or Design gate by finding owner |
-| 20 | Review | Escalate finding: `escalate-finding-halt`, `escalate-on-approved`; autofix-only round: `autofix-only-round` | blocked; blocked; escalated |
+| 19 | Review | Dissent with owners: `process-findings` | Fix round at the most upstream owner: PRD gate, else Design gate, else Implement; Gates 1 and 2 carry it downstream |
+| 20 | Review | Escalate finding, before any owner, reviewer retry or grading: `escalate-finding-halt`, `escalate-on-approved`; autofix-only round: `autofix-only-round` | blocked; blocked; escalated |
+| 20a | Review | The build does not answer the latest entry, design block or failure | the row that record takes as the latest one |
 | 21 | Review | A non-convergence ceiling: `review-non-convergence` with its cause | blocked |
 | 22 | Review | Dissent outside the pass roster: `outstanding-dissent` | Review |
 | 23 | Review | All approved, grading on: `grade`; grading off or already graded: `feature-complete`, or `next-slice` when the entry plans a later slice | Grade; terminal or PRD gate |
-| 24 | Grade | Features without verdict: `grade-continue`; verdict: `feature-complete`, `next-slice`, or `refactor-resume` | Grade; terminal, PRD gate, or Design gate |
-| 25 | Any | No substantive record, unknown state, or truncation of an unlisted author: `no-substantive-record`, `unroutable-state`, `truncation-undefined` | escalated |
+| 24 | Grade | Features without verdict: `grade-continue`, a fourth time `grader-stalled`; a grader record the review did not earn decides nothing; verdict: `feature-complete`, `next-slice`, or `refactor-resume` | Grade; terminal, PRD gate, or Design gate |
+| 25 | Any | No substantive record, unknown state, or truncation of an author with no recovery row: `no-substantive-record`, `unroutable-state`, `truncation-undefined` | escalated |
 
 Invariants the machine holds:
 
@@ -297,4 +305,9 @@ Invariants the machine holds:
 - A changed non-goal needs a scope override quoting a human line; the request itself is never the override ([ADR: scope-lock](adr/2026-07-14-review-convergence.md)).
 - A `routine`-rated initial and an all-autofix fix round run the routine implementer; one miss retires it for the slice; recovery paths run the base pin ([ADR: evidence-gated dynamic tiering](adr/2026-06-11-model-tiering.md)).
 - A build pass is refused while a PRD-changing consultation has no design response ([ADR: design-sync gate](adr/2026-07-18-design-truth-mid-slice.md)).
+- A recorded halt of a standing rule holds until a `human-decision` with outcome `continue` names its line; no agent record, later decision or override lifts it, and the append refuses an answer that names none ([ADR: a halt stands](adr/2026-11-26-a-halt-stands-until-a-human-answers.md)).
+- Once a slice holds a `route-decision`, a `dispatch-start` whose author the latest one does not name is refused at append ([ADR: the routing decision is a record](adr/2026-11-26-the-routing-decision-is-a-record.md)).
+- A review, a grading and a completion count only for a build newer than the latest entry, design block and failure; a grader record decides only an earned or an ordered grading ([ADR: current inputs](adr/2026-11-26-review-reads-current-inputs.md)).
+- Fix owners run one at a time, the most upstream first; an escalate finding halts before any of them ([ADR: upstream first](adr/2026-11-26-fix-owners-run-upstream-first.md)).
+- Every ceiling counts from the human's latest answer to it, so an answered ceiling lets the run go on ([ADR: a halt stands](adr/2026-11-26-a-halt-stands-until-a-human-answers.md)).
 - Route totality over every record type is checker-enforced through `assert_never` ([ADR: typed Python core](adr/2026-07-06-the-python-core.md)).

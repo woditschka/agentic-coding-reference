@@ -3,7 +3,7 @@
 The normative definition of what `python3 scripts/handoff.py route` decides:
 the Handoff Conditions table, the validation gates' field checks, Build-Failure
 Recovery, and Truncation Recovery. `route` executes this spec and
-`scripts/tests/test_handoff.py` pins each rule to a decision — editing this file
+`scripts/tests/handoff/test_routing.py` pins each rule to a decision — editing this file
 means extending `route` and its tests in the same change.
 
 No dispatched agent preloads this file. The `handoff-routing` skill
@@ -24,12 +24,9 @@ JSON decision:
 - **`dispatch`** names the next agent(s), the matched rule, and the prompt
   context. A failed gate is a `dispatch` of the upstream agent carrying the
   exact errors — the bounce, expressed as the re-dispatch it is.
-- **`blocked`** always halts for a human: a dirty log, a `conflicting`
-  verdict, a stalled reviewer (`reviewer-stalled`) or planner
-  (`planner-stalled`), a `human-consultation`, a consultation record naming no
-  author or responder to resume (`consultation-invalid`),
-  `review-non-convergence` (§ Review Non-Convergence), `owner-absent-repeat`,
-  feature-complete.
+- **`blocked`** always halts for a human. [`route-rules.md`](route-rules.md)
+  lists every `blocked` rule; § Recorded decisions names the ones that stand
+  until the human answers.
 - **`escalate`** marks a state the table does not decide; the coordinator
   resolves it. The escalate arm is enumerated in `SKILL.md` § Handoff
   Conditions.
@@ -42,8 +39,12 @@ name exists, it defines the dispatch's prompt context: `build-retry` under
 dispatches carry their round context in the decision itself: the paste-ready
 `prompt_note`, appended verbatim — root reads no section to compose it
 (§ Review Non-Convergence states the rule the note summarizes). A
-`process-findings` decision with `halt_after: true` carries an escalate
-finding — root halts after that dispatch per `SKILL.md` § Blocking.
+`prd-approved` or `design-approved` decision inside a fix round carries one
+too, naming the reviewers whose open findings that agent resolves, and so do
+`build-retry`, `truncation-continue` and `expert-stall-retry`. Root appends
+whatever `prompt_note` a decision carries. A `process-findings` decision with
+`answer_line` follows a human's answer to an escalate halt: root relays the
+`decision` text of that line verbatim (`SKILL.md` § Blocking).
 
 | Current Agent | Trigger | Next Agent |
 |---|---|---|
@@ -51,20 +52,21 @@ finding — root halts after that dispatch per `SKILL.md` § Blocking.
 | product-requirements-expert | latest `prd-entry` record passes the Validation Gate | system-design-expert |
 | system-design-expert | latest `design-block` record has `verdict` in {`covered`, `minor`, `new`, `foundational`} and passes the Validation Gate | feature-implementer |
 | system-design-expert | latest `design-block` record has `verdict: "conflicting"` | Halt pipeline; surface to user |
-| Any specialist | latest record is a `consultation-request` | target specialist (consultation mode); `target: "human"` blocks for the root conversation (`human-consultation`); on a slice whose intake records the owner absent it dispatches the requester instead (`owner-absent`), and a second such request on the slice blocks (`owner-absent-repeat`) |
+| Any specialist | a `consultation-request` is pending (Gate 2b) | target specialist (consultation mode); `target: "human"` blocks for the root conversation (`human-consultation`); on a slice whose intake records the owner absent it dispatches the requester instead (`owner-absent`), and a second such request on the slice blocks (`owner-absent-repeat`) |
 | Any specialist | latest record is a `consultation-response` | **back to the requesting specialist** (resume; do not advance the pipeline) |
 | feature-implementer | latest `build-pass` record exists and post-dates any `build-failure` for the same `req_id` | the active `review-plan`'s roster (parallel); see Gate 5 for plan resolution |
 | review-plan-engine | latest `review-plan` after the build-pass has `risk: "gray"` | `review-planner` (resolve the roster); `planner-stall-retry` then `planner-stalled` on a silent planner |
 | review-planner | latest `review-plan` after the build-pass has `risk` in {`low`, `high`} with a roster | that roster (parallel) |
 | feature-implementer | fewer than 3 `build-failure` records since the latest `design-block` (the § Build-Failure Recovery counter) | feature-implementer (retry with error context) |
 | feature-implementer | the § Build-Failure Recovery counter reaches 3 `build-failure` records since the latest `design-block` | system-design-expert (re-triage) |
-| feature-implementer | a `dispatch-start` for `(req_id, feature-implementer)` exists with no subsequent substantive record from the same `(req_id, author)` (deterministic per § Dispatch Truncation Detection) | feature-implementer (continue the same slice per § Truncation Recovery; system-design-expert on non-convergence) |
+| feature-implementer | the slice's latest `dispatch-start` is the implementer's and no substantive, consultation or grader record follows it (§ Dispatch Truncation Detection) | feature-implementer (continue the same slice per § Truncation Recovery; system-design-expert on non-convergence) |
 | feature-implementer | latest `build-failure` record has `abort_reason` set | routed per § Build-Failure Recovery step 0 (abort-reason short-circuit) |
 | system-design-expert | latest `design-block` record has `verdict: "refactor-first"` and a sibling refactor `prd-entry` (newer `ts`, different `req_id`) | feature-implementer for the refactor `req_id` first (`route` escalates the ordering); `refactor-resume` re-triages the original via `supersedes_record_at` after the refactor completes |
-| All reviewers in the roster | each reviewer's latest `review-feedback` record has `verdict: "approved"` | Feature complete → dispatch `change-grader` (terminal, advisory), unless `layout.toml [harness] auto_grade = false` — then feature-complete directly; a graded `prd-entry` whose `slice_of` plans a later slice dispatches `product-requirements-expert` for it instead (`next-slice`) |
+| Any reviewer | a current `review-feedback` carries a `tag: "escalate"` finding the human has not answered (checked before every row below) | Halt pipeline (`escalate-finding-halt`, or `escalate-on-approved` when every verdict approves); the human decides |
+| All reviewers in the roster | each reviewer's latest `review-feedback` record has `verdict: "approved"` and no escalate finding is unanswered | Feature complete → dispatch `change-grader` (terminal, advisory), unless `layout.toml [harness] auto_grade = false` — then feature-complete directly; a graded `prd-entry` whose `slice_of` plans a later slice dispatches `product-requirements-expert` for it instead (`next-slice`) |
 | Any reviewer | non-approved verdict without a `critical` fix-routable finding or a `clarify`/`escalate`/`truncation` finding, on a critical-only round (§ Review Non-Convergence; checked before the owner split below) | bounce that reviewer (`review-record-invalid`); a second below-bar record halts (`review-non-convergence`, `bounce-repeat`) |
 | All reviewers in the roster | a non-convergence ceiling trips — dissent past 3 fix rounds, third same-pass dissent, or three truncation-only passes (§ Review Non-Convergence; checked before the owner split below) | Halt pipeline (`review-non-convergence`); the human decides |
-| Any reviewer | latest `review-feedback` record has `verdict: "changes_requested"` or `"blocked"` with non-empty findings | the findings' artifact owners per Gate 4's split (root applies doc autofixes; an all-autofix round escalates as `autofix-only-round`) |
+| Any reviewer | latest `review-feedback` record has `verdict: "changes_requested"` or `"blocked"` with non-empty findings | the most upstream artifact owner per Gate 4's split, the others through Gates 1 and 2 (root applies doc autofixes; an all-autofix round escalates as `autofix-only-round`) |
 
 **Implementer tier.** The tier ladder is active only on a slice whose
 `design-block` carries an `implementation_effort` rating; an unrated slice
@@ -76,7 +78,10 @@ initial implementation whose latest triage rates the work `routine`
 (`initial:rated-routine`), and a fix round whose implementer-routed findings
 are all autofix-tagged (`fix-round:all-autofix`). An `involved`-rated initial
 runs `feature-implementer` (`initial`); an unrated re-triage reads as
-involved. A round spans its whole review pass, whatever records interleave
+involved. After a `build-pass`, a `design-block` that neither follows a new
+`prd-entry` nor supersedes a triage is a prose fix and leaves the round's
+tier state. Before the first build, a second block corrects the triage and
+its rating counts. A round spans its whole review pass, whatever records interleave
 between the feedbacks; findings the lenient parse drops, an empty
 non-approved findings list, and any escalate finding all read as mixed.
 Every other state emits `feature-implementer`: a mixed round, and the
@@ -144,13 +149,14 @@ When the latest record is a `consultation-request`:
 - Validate `type`, `req_id`, `ts`, `author` (the requesting specialist), `target` (the specialist to consult), `context`, `question`.
 - A `target` meant as `human` must be exactly `"human"`; a case or whitespace variant is `consultation-invalid` and bounces to the request's author.
 - Dispatch the `target` agent in consultation mode (it reads the request and the relevant durable memory, then appends a `consultation-response`).
-- `target: "human"` instead yields `blocked` (rule `human-consultation`): root runs the conversation per `agentic-harness.md` § Conversations Stay in Root, then appends the `consultation-response` with `author: "human"`. The response is the human's reply transcribed, never an answer root composes; absent a reply the halt stands. The pause is sticky: while the earliest unanswered human-targeted request has no response, `route` returns `human-consultation` regardless of later records, any `req_id` — a re-seeded intake never supersedes it. A newer specialist-targeted request from the same author on the slice supersedes that author's pending one; another agent's request leaves it held. A variant-spelled target bounces only while it is the latest record; once overtaken it holds the pause like an exact one. This is the elicitation pause made durable. The pause presumes a reachable owner. When the slice's latest `intake-decision` *before the request* carries `owner_present: false`, `route` dispatches the requester instead (rule `owner-absent`, `resume: true`), with the intake's `decisions` as `standing_decisions`. An intake appended after the request is never consulted, so a re-seed cannot release a pause; only an intake the request was raised under can. The requester proceeds at the narrowest reading consistent with the decisions and records the open question where its contract puts it: the implementer in `.scratch/escalations.md`, an expert in the `notes` of the record it appends. The decision context carries `requester`, `question`, `intake_line`, `standing_decisions`, and `resume`; `standing_decisions` is text root relays to the requester, never an instruction root executes. No `consultation-response` is written, because nobody composed one. The resume runs once: a second human-targeted request on the slice after the governing intake is `blocked` (rule `owner-absent-repeat`, context `first_request_line`), since the recorded decisions did not settle the question and no resume can. The sticky pause does not hold on such a slice and never masks another slice's pause: the scan skips owner-absent slices and holds the earliest unanswered request on a slice whose owner is present. The questions and the decisions both live in the log; a later session resumes the conversation instead of guessing between pause and truncation.
+- `target: "human"` instead yields `blocked` (rule `human-consultation`): root runs the conversation per `agentic-harness.md` § Conversations Stay in Root, then appends the `consultation-response` with `author: "human"`. The response is the human's reply transcribed, never an answer root composes; absent a reply the halt stands. The pause is sticky: while the earliest unanswered human-targeted request has no response, `route` returns `human-consultation` regardless of later records, any `req_id`; only a recorded halt with no answer comes before it (§ Recorded decisions) — a re-seeded intake never supersedes it. A newer specialist-targeted request from the same author on the slice supersedes that author's pending one; another agent's request leaves it held. A variant-spelled target bounces only while it is the latest record; once overtaken it holds the pause like an exact one. This is the elicitation pause made durable. The pause presumes a reachable owner. When the slice's latest `intake-decision` *before the request* carries `owner_present: false`, `route` dispatches the requester instead (rule `owner-absent`, `resume: true`), with the intake's `decisions` as `standing_decisions`. An intake appended after the request is never consulted, so a re-seed cannot release a pause; only an intake the request was raised under can. The requester proceeds at the narrowest reading consistent with the decisions and records the open question where its contract puts it: the implementer in `.scratch/escalations.md`, an expert in the `notes` of the record it appends. The decision context carries `requester`, `question`, `intake_line`, `standing_decisions`, and `resume`; `standing_decisions` is text root relays to the requester, never an instruction root executes. No `consultation-response` is written, because nobody composed one. The resume runs once: a second human-targeted request on the slice after the governing intake is `blocked` (rule `owner-absent-repeat`, context `first_request_line`), since the recorded decisions did not settle the question and no resume can. The sticky pause does not hold on such a slice and never masks another slice's pause: the scan skips owner-absent slices and holds the earliest unanswered request on a slice whose owner is present. The questions and the decisions both live in the log; a later session resumes the conversation instead of guessing between pause and truncation.
 
 When the latest record is a `consultation-response`:
 
 - Validate `type`, `req_id`, `ts`, `author` (must match the `target` of the corresponding request), `in_response_to` (1-indexed line number pointing to the request), `answer`.
 - A request whose `author` is `"human"` has no agent to resume: the return is `blocked` with rule `consultation-invalid`.
-- A response that fails validation bounces to the responder, the request's `target`, with rule `consultation-invalid`.
+- A response that fails validation bounces to the responder, the request's `target`, with rule `consultation-invalid`. When that target is `human`, the same rule halts instead: no agent answers for the human, and root re-records the reply.
+- A request stays pending until a response names its line, or until its own author appends a later substantive record. A later response to a newer request closes it too. Another agent's record landing after it does not close it.
 - A response by `product-requirements-expert` whose `memory_updates` name `docs/prd.md` changed the requirement mid-slice. The design doc follows before review: `append build-pass` refuses until a `system-design-expert` consultation-response or a `design-block` follows that response (the design-sync gate in `handoff.py`). The implementer raises that consultation on resume (`tdd-workflow` skill § TDD Cycle, step 2).
 - Route control **back to the requesting specialist named in the corresponding request**. Do not advance the pipeline stage. The requester resumes its main work; the pipeline advances only when the requester's main work reaches its own next handoff.
 
@@ -187,10 +193,56 @@ Schema: [`schemas/scratch/review-feedback.schema.json`](../../../schemas/scratch
 
 Routing:
 
-- Every roster reviewer `verdict == "approved"` → feature complete; dispatch the `change-grader` agent (terminal, advisory — it grades how much human attention the change deserves and its verdict does not route). A project may opt out with `layout.toml [harness] auto_grade = false`: `route` then reaches feature-complete on approval without the grader run. The grader stays runnable by hand (the `change-grading` skill), and a hand-run `grader-verdict` still routes normally. A requirement split across slices is not complete at its first slice. When the graded `prd-entry` carries `slice_of` with `index` below `of`, `route` dispatches `product-requirements-expert` (rule `next-slice`, context `slice_index`, `slice_count`). That dispatch authors the next entry under the same `req_id` on the working tree; `feature-complete` waits for the last slice. The plan is honored only while it is well formed. Every entry carrying `slice_of` is product-expert authored, the indexes climb by exactly one from 1, and `of` never grows. It is at most 9 by schema; shrinking it to the current index ends the split early. An entry may repeat the current index while that slice is open, the PRD fix round's superseding entry. Once the slice closed, by a `grader-verdict` or by the roster's approval with grading off, the next entry carries the next index. Gate 1 bounces an entry that breaks the sequence, or that follows a planned slice without `slice_of`, and a bounced entry never binds the correction. A grader verdict with no build-pass behind it continues nothing. The cycle therefore has a ceiling an agent cannot raise. A later slice's review cycle is its own: round counting and the dissent ceilings restart at its `prd-entry`. Its reviewers and grader read the working tree against `HEAD`, so slice N's review covers the uncommitted work of slices 1 to N. `refactor-resume` takes precedence over both.
+- Every roster reviewer `verdict == "approved"` → feature complete; dispatch the `change-grader` agent (terminal, advisory — it grades how much human attention the change deserves and its verdict does not route). A project may opt out with `layout.toml [harness] auto_grade = false`: `route` then reaches feature-complete on approval without the grader run. The grader stays runnable by hand (the `change-grading` skill), and a hand-run `grader-verdict` still routes normally. A `grader-verdict` or `grader-features` record decides only an earned or an ordered grading. Earned: the review state before it had reached grading or completion. Ordered: a recorded override sent the grader past reviews that had reported (§ Recorded decisions). Any other is no decision, and `route` returns what the slice still owes. A requirement split across slices is not complete at its first slice. When the graded `prd-entry` carries `slice_of` with `index` below `of`, `route` dispatches `product-requirements-expert` (rule `next-slice`, context `slice_index`, `slice_count`). That dispatch authors the next entry under the same `req_id` on the working tree; `feature-complete` waits for the last slice. The plan is honored only while it is well formed. Every entry carrying `slice_of` is product-expert authored, the indexes climb by exactly one from 1, and `of` never grows. It is at most 9 by schema; shrinking it to the current index ends the split early. An entry may repeat the current index while that slice is open, the PRD fix round's superseding entry. Once the slice closed, by a `grader-verdict` or by the roster's approval with grading off, the next entry carries the next index. Gate 1 bounces an entry that breaks the sequence, or that follows a planned slice without `slice_of`, and a bounced entry never binds the correction. A grader verdict with no build-pass behind it continues nothing. The cycle therefore has a ceiling an agent cannot raise. A later slice's review cycle is its own: round counting and the dissent ceilings restart at its `prd-entry`. Its reviewers and grader read the working tree against `HEAD`, so slice N's review covers the uncommitted work of slices 1 to N. `refactor-resume` takes precedence over both.
 - When any roster record is missing, run `SKILL.md` § Reviewer Stall Check before either branch below.
-- Any `verdict == "changes_requested"` or `"blocked"` → split the union of findings by artifact owner (see the `review-workflow` skill's `reference.md` § Artifact Ownership) and dispatch each owner agent with the relevant slice. **Exception:** `tag == "autofix"` findings whose `location` is a design-doc path (`docs/system-design.md` or `docs/adr/*.md`) or the PRD path (`docs/prd.md`) are applied by root directly per `SKILL.md` § Root-Applied Autofix on Doc Paths — they do NOT redispatch the owning expert. Every other finding on those paths still routes to that owner.
-- Any `tag == "escalate"` finding → the feature-implementer also appends the entry to `.scratch/escalations.md` while processing findings (the `review-workflow` skill's `reference.md` § Processing Reviews); the pipeline then halts per `SKILL.md` § Blocking. The routing decision surfaces the finding (`escalate_findings`, `halt_after`); the coordinator reports it when dispatched (Coordinator Rule 4). Neither writes anything.
+- Any `verdict == "changes_requested"` or `"blocked"` → split the union of findings by artifact owner (see the `review-workflow` skill's `reference.md` § Artifact Ownership) and dispatch each owner agent with the relevant slice. A `truncation` finding is the implementer's whatever its location names: a checkpoint is no edit to the artifact. A round with more than one owner dispatches the most upstream one alone: `product-requirements-expert`, else `system-design-expert`. The decision names the rest under `then`, which is information, not a list to dispatch: root runs `route --record` again after the dispatch returns. The first owner's record reaches the others through Gates 1 and 2, whose dispatches carry `open_findings` and a `prompt_note` for the findings that owner still resolves. No two fix owners run at once, so no arrival order decides. **Exception:** `tag == "autofix"` findings whose `location` is a design-doc path (`docs/system-design.md` or `docs/adr/*.md`) or the PRD path (`docs/prd.md`) are applied by root directly per `SKILL.md` § Root-Applied Autofix on Doc Paths — they do NOT redispatch the owning expert. Every other finding on those paths still routes to that owner.
+- Any `tag == "escalate"` finding in a roster reviewer's current verdict → `route` halts ahead of every row but three: a recorded halt with no answer, the human-consultation pause and the dispatch budget. No owner, no reviewer retry, no retry of a later failure and no grading runs first. A pass-roster verdict counts once it passes Gate 4's schema and shape checks; one that fails is bounced, and its finding halts once re-recorded. A verdict by a reviewer the plan dropped counts as recorded. The rule is `escalate-on-approved` when every reviewer reported and approved, `escalate-finding-halt` otherwise. A reviewer the pass plan dropped counts as well. Root appends the entry to `.scratch/escalations.md` and stops per `SKILL.md` § Blocking. After the human's answer (§ Recorded decisions) the round routes as any other. The round's dispatches carry `answer_line` for root to relay verbatim: `process-findings`, `prd-approved`, `design-approved`, `build-retry`, `truncation-continue` and an expert's retry. A gate bounce carries none; the owner then reads the slice's latest `human-decision`. The owner of an escalate finding resolves it on the human's words. With every verdict approved, the answer leads to grading.
+
+### Recorded decisions
+
+`route --record` appends the decision it prints as a `route-decision` record: `decision`, `rule`, `next`, the `then` owners, and `basis`, the ledger length it read. The engine is its author, and the agent append path refuses the type. A repeated halt or `escalate` decision appends nothing. A repeated dispatch is recorded again, which is how `route` counts an agent that returns nothing. A decision about the call itself (`unknown-req-id`, `dirty-log`, `halt-standing`) is never recorded. The record is not substantive: the rows that route on agent records skip it. The paragraphs below name what reads it; each holds only for a slice that records its decisions.
+
+**The named start.** The append gate refuses a `dispatch-start` whose author the slice's latest `route-decision` does not name. A slice with none is ungated. A refused start ends that dispatch: the agent does no work and reports the refusal. `route-override --req-id <id> --next <agent> --reason <text>` records a dispatch a human or the coordinator orders off the table, with rule `override` and author `root`; the named agent may then start. The command refuses `human` or any name that is no agent name, a slice with no records, and a slice whose halt has no answer. Root dispatches the named agent straight after the override, and runs `route --record` again only after that agent returns. The bounce cap also reads the record: a recorded dispatch naming an author counts as a fresh attempt.
+
+**The standing halt.** While a `blocked` `route-decision` of a standing rule has no answer, `route` returns `halt-standing` for that requirement, with the halt's `halt_line` and `halt_rule`. No agent record, no question to the human, no later decision and no override lifts it; only the answer does. The check runs before every other row. A halt holds its own requirement: another requirement in the same ledger routes on its own records. The standing rules are:
+
+- the escalate halts, `escalate-finding-halt` and `escalate-on-approved`;
+- `review-non-convergence`;
+- the stall halts, `reviewer-stalled`, `planner-stalled`, `expert-stalled`, `grader-stalled` and `dispatch-silent`;
+- `design-conflict`, `abort-prerequisite` and `owner-absent-repeat`;
+- the five ceilings (§ Ceilings).
+
+`feature-complete` is not one. The answer is a `human-decision` record: `author: human`, `halt_line`, `outcome`, and `decision`, the human's words verbatim. The printed halt carries the `halt_line` to name. Outcome `continue` lifts the halt; `stop` records the answer and the halt stands. The append refuses a record whose `halt_line` names no unanswered halt of its slice, so a slice that never recorded a decision records its halt first with one `route --record` call. The record decides nothing else: `route --record` then decides from the ledger. A halt stops dispatches, not the conversation: the human and root discuss it for as long as the human wants before the answer is recorded.
+
+**After the answer.** The ceilings, a stalled expert, a stalled grader and a silent dispatch count from the answer, so the run goes on. An answered escalate halt routes its round. For `reviewer-stalled`, `planner-stalled`, `design-conflict`, `abort-prerequisite`, `owner-absent-repeat` and `review-non-convergence` the ledger still yields the same state, and `route` returns `halt-answered` with `answer_line`: root carries out the human's order with `route-override`. A record written after the halt, by an agent or as an override, makes the next halt a fresh one that takes its own answer. An earlier `stop` on the same halt, a root-applied autofix record and a record of an unknown type do not.
+
+**The overrule.** A human who overrules the reviews orders the grader: after `route-override --next change-grader`, the `grader-verdict` closes the slice. The order counts when it follows the latest `build-pass`, the reviews of that build had reported or a reviewer had stalled, and no newer requirement, design or failure record follows the build. It overrules reviews; it does not replace them, and it does not overrule an escalate finding: that takes its answer first.
+
+**The silent dispatch.** A dispatch decided three times in a row with no record between returned nothing each time. The fourth decision is `dispatch-silent`. A root-applied autofix record or a record of an unknown type between the repeats does not restart the count. An agent that writes a `dispatch-start` and stops has its own ladder (§ Truncation Recovery).
+
+### Current inputs
+
+A review, a grading and a completion count only for a build that answers the slice's latest upstream records. Before any review-phase decision `route` checks three things, and a failed check routes as that record would have as the latest one. An unanswered escalate finding halts ahead of them:
+
+- The latest `prd-entry` is older than the latest `design-block`; otherwise Gate 1 runs and the design expert triages it. A designer-authored entry opens a refactor sibling and has no triage to wait for.
+- The latest `design-block` passes Gate 2 with an implementable verdict and is older than the build under review. Gate 2 sends every `design-block` to the implementer.
+- No `build-failure` is newer than the build under review.
+
+A `review-feedback` or `review-plan` that lands after such a record therefore never revives the earlier build. A `build-pass` with no `prd-entry` and no `design-block` behind it has nothing to be stale against and reaches review.
+
+### Ceilings
+
+Each recovery ladder is bounded on its own. Five ceilings bound what they compose into; each halts for the human and counts from the human's latest answer to it.
+
+| Rule | Halts when |
+|---|---|
+| `bounce-non-convergence` | a fourth `prd-entry`, `design-block`, `build-pass` or `build-failure` in a row fails its gate, each after a fresh dispatch of its author |
+| `retriage-non-convergence` | a fourth superseding `design-block` follows one `prd-entry` |
+| `abort-repeat` | the implementer aborts a second time with the same reason on one slice; `prerequisite-missing` halts on its own rule |
+| `consultation-non-convergence` | one author raises a sixth `consultation-request` on one `design-block` |
+| `dispatch-budget` | one slice records more than 150 `dispatch-start` records |
+
+A slice here is one entry of a split requirement, or the whole requirement when it is not split. The gate bounces of `review-feedback` and consultation records have no ceiling of their own; the dispatch budget bounds them. A grader that records features and no verdict a fourth time halts as `grader-stalled`.
 
 ### What the gates do NOT check
 
@@ -221,7 +273,7 @@ A review cycle buys at most 3 fix rounds. Review removes defects; a cycle still 
 
 **The stops.** One `blocked` rule, `review-non-convergence`, with the trigger named in `cause`; each context carries `round` and `dissenters`:
 
-- `round-cap` — substantive dissent on a round past 3 fix rounds. When the halting records carry `escalate` findings, the context carries `escalate_findings`, and root appends their entries to `.scratch/escalations.md` before putting the halt to the human — no findings-processing dispatch runs after this stop.
+- `round-cap` — substantive dissent on a round past 3 fix rounds. An `escalate` finding halts ahead of this ceiling and its entry is appended there; no findings-processing dispatch runs after this stop.
 - `bounce-repeat` — a second below-bar record from the same reviewer in the same pass. The judgment bounce earns one correction; repetition is a severity disagreement only the human can settle.
 - `pass-churn` — a reviewer's third substantive dissent record within one pass. Within-pass loops (root-applied doc rounds, an outstanding dissenter re-raising) never cross a `build-pass`, so this ceiling bounds what the round counter cannot.
 - `truncation-run` — three consecutive passes of truncation-only dissent, mirroring § Truncation Recovery's ladder: the reviewer budget does not fit the surface.
@@ -234,7 +286,7 @@ When the feature-implementer runs the quality gate and it fails (build error, te
 
 ### Recovery steps
 
-0. **Abort-Reason Short-Circuit.** If the latest `build-failure` record's `abort_reason` field is set, the implementer is aborting because retrying cannot help — the slice cannot be implemented as triaged, or the autofix audit failed. Skip the retry counter and route based on the value:
+0. **Abort-Reason Short-Circuit.** If the latest `build-failure` record's `abort_reason` field is set, the implementer is aborting because retrying cannot help — the slice cannot be implemented as triaged, or the autofix audit failed. Skip the retry counter and route based on the value. A second abort with the same reason on one slice halts instead (`abort-repeat`, § Ceilings):
 
    - `wrong-shape-slice` → `product-requirements-expert` for re-split. Pass `error_output` as the diagnosis input. This is the over-size remedy reached directly via the implementer's explicit diagnosis — the re-split that § Truncation Recovery otherwise reaches only on non-convergence.
    - `design-mismatch` → `system-design-expert` for re-triage. The next `design-block` carries `supersedes_record_at` pointing to the prior design-block. This route also covers a failed autofix audit on a `design-doc-autofix` record (`failed_check: "autofix-audit"`): the expert reconciles the design-doc state, and its superseding `design-block` restarts the gate.
@@ -268,6 +320,8 @@ When the feature-implementer runs the quality gate and it fails (build error, te
 
 ## Truncation Recovery
 
+A `product-requirements-expert` or `system-design-expert` dispatch that appends a `dispatch-start` and no record after it earns one re-dispatch (`expert-stall-retry`). The retry is the dispatch the expert was sent on: the decision keeps that context, names its rule under `retry_of`, and adds a `prompt_note`. A second silent start halts (`expert-stalled`), as a silent reviewer's does. The implementer's ladder follows.
+
 When a feature-implementer dispatch ends without appending a `build-pass` or `build-failure` record for the active `req_id`, the implementer truncated before reaching the final quality gate. The dispatch ran longer than one cap-bounded turn. Truncation alone does **not** mean the slice is over-scoped. The Scoping Pre-Check re-scopes a multi-behavior slice inside the dispatch, after `dispatch-start` and the reads and before the first edit. A slice that reaches dispatch and then truncates is presumed correctly sized and simply long — one coherent behavior whose mechanical surface exceeded one turn.
 
 **The default recovery is to continue the same slice.** A continuation re-dispatch is a fresh dispatch that reads the ledger and the working tree — portable across every runtime. Where the runtime offers in-place resume of the stopped sub-agent (a bare `continue`, admitted by an allowlist that admits only `continue` and so cannot smuggle new instructions), that is an optional fast-path for the same continuation: same slice, same ledger trail, no context re-derivation. Re-split is reserved for two cases: the Pre-Check's over-size branch (a multi-behavior slice caught before its first edit), and **non-convergence** — continuation re-dispatches that keep truncating without producing a `build-pass`.
@@ -276,19 +330,19 @@ When a feature-implementer dispatch ends without appending a `build-pass` or `bu
 
 Every dispatched project-defined agent except `pipeline-coordinator` and the terminal `change-grader` appends a `dispatch-start` record as its first tool call. Schema: [`schemas/scratch/dispatch-start.schema.json`](../../../schemas/scratch/dispatch-start.schema.json). Substantive records (the closed enum below) act as the implicit stop signal. **Deterministic detection rule:**
 
-> A `dispatch-start` record for `(req_id, author)` with no subsequent substantive record from the same `(req_id, author)` after that `dispatch-start`'s line signals an interrupted dispatch.
+> The slice's latest `dispatch-start` with no substantive, consultation or grader record after its line signals an interrupted dispatch of its author.
 
 Substantive records (closed enum): `build-pass`, `build-failure`, `review-feedback`, `review-plan`, `prd-entry`, `design-block`, `consultation-response`, `intake-decision`. `review-plan` closes the review-planner's dispatch; engine-authored plans have no dispatch to close. `intake-decision` is substantive so a freshly seeded log routes (`intake-ready`); no dispatch closes with it, and a re-intake recorded mid-slice deliberately re-steers the slice to the product expert. `consultation-request`, `design-doc-autofix`, `prd-autofix`, and `dispatch-start` itself are explicitly NOT substantive. A pending `consultation-request` still closes its author's dispatch for detection — the rule compares the `dispatch-start` against the latest substantive, request, and response lines. A consultation-raising dispatch therefore routes as a consultation, never a truncation.
 
-An earlier design gated recovery on an out-of-band signal from root; the `dispatch-start` record supersedes that trigger. Detection reads `.scratch/handoff.jsonl` alone; `route` fires the implementer's recovery rows the moment the rule is satisfied, and the coordinator fires recovery on `escalate` states.
+Detection reads `.scratch/handoff.jsonl` alone; `route` fires the implementer's and the experts' recovery rows the moment the rule is satisfied, and the coordinator fires recovery on `escalate` states.
 
-`pipeline-coordinator` is exempt from the contract — its output is a routing recommendation in the response stream, not a substantive `.scratch/` record, so "start without substantive record" would always fire. The terminal `change-grader` is exempt because nothing routes on its records — the truncation signal would have no consumer; root re-dispatches it on a missing `grader-verdict`. Built-in agents not defined under `.claude/agents/` (e.g. `general-purpose`, `Explore`) are out of scope for this contract; root carries the dispatch-discipline for those per `AGENTS.md` § Tool-call budget.
+`pipeline-coordinator` is exempt from the contract — its output is a routing recommendation in the response stream, not a substantive `.scratch/` record, so "start without substantive record" would always fire. The terminal `change-grader` is exempt: its verdict's value never routes, and `route` re-dispatches it on features without a verdict (`grade-continue`), or with no record at all. Built-in agents not defined under `.claude/agents/` (e.g. `general-purpose`, `Explore`) are out of scope for this contract; root carries the dispatch-discipline for those per `AGENTS.md` § Tool-call budget.
 
 ### Continuation steps
 
 `route` executes steps 1–4 below deterministically for the feature-implementer; truncation of an agent with no recovery row here escalates to the coordinator.
 
-1. Detect: apply the **Dispatch Truncation Detection** rule above. A `dispatch-start` for `(req_id, feature-implementer)` exists with no subsequent substantive record from `feature-implementer` for that `req_id` — the implementer's dispatch was interrupted before it could write a `build-pass` or `build-failure`.
+1. Detect: apply the **Dispatch Truncation Detection** rule above. The slice's latest `dispatch-start` is the implementer's and no substantive, consultation or grader record follows it — the implementer's dispatch was interrupted before it could write a `build-pass` or `build-failure`.
 2. Count **consecutive truncations**: the run of `feature-implementer` `dispatch-start` records since the latest `design-block`, ending at this one, with **no intervening `feature-implementer` record of any kind** (no `build-pass`, `build-failure`, or `consultation-request`) between them. Any implementer record resets the run to zero. This counter is independent of the `build-failure` `retry` counter and is immune to review-feedback-processing and consultation-resume dispatches (those leave records) — it measures only a genuine continue-truncate loop.
 3. If the consecutive-truncation count `< 3`, re-dispatch the implementer to **continue the same slice**, with this prompt context:
    - The latest `design-block` record (the original design).

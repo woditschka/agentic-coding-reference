@@ -40,6 +40,9 @@ HUMAN = "human"
 PRODUCT = "product-requirements-expert"
 PLANNER = "review-planner"
 PLAN_ENGINE = "review-plan-engine"
+ROUTE_ENGINE = "route-engine"
+ROOT = "root"
+OVERRIDE_RULE = "override"
 GRADER = "change-grader"
 # Build retries and truncation continuations re-triage at the third strike;
 # the build-failure schema pins the same bound.
@@ -322,6 +325,35 @@ class ReviewPlan:
 
 
 @dataclass(frozen=True, slots=True)
+class RouteDecision:
+    """The `route-decision` record: a decision the engine printed, or an override root recorded."""
+
+    type: str | None = None
+    req_id: str | None = None
+    ts: str | None = None
+    author: str | None = None
+    decision: str | None = None
+    rule: str | None = None
+    next: tuple[str, ...] = ()
+    then: tuple[str, ...] = ()
+    basis: int | None = None
+    reason: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class HumanDecision:
+    """The `human-decision` record: the human's answer to a recorded halt."""
+
+    type: str | None = None
+    req_id: str | None = None
+    ts: str | None = None
+    author: str | None = None
+    halt_line: int | None = None
+    outcome: str | None = None
+    decision: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class BuildFailure:
     """The `build-failure` record."""
 
@@ -421,6 +453,8 @@ HandoffRecord: TypeAlias = (
     | GraderVerdict
     | ReviewFeedback
     | ReviewPlan
+    | RouteDecision
+    | HumanDecision
     | BuildFailure
     | BuildPass
     | PrdEntry
@@ -568,6 +602,33 @@ def _review_feedback(raw: dict[str, Any]) -> ReviewFeedback:
     )
 
 
+def _route_decision(raw: dict[str, Any]) -> RouteDecision:
+    return RouteDecision(
+        type=raw.get("type"),
+        req_id=raw.get("req_id"),
+        ts=raw.get("ts"),
+        author=raw.get("author"),
+        decision=_str_or_none(raw.get("decision")),
+        rule=_str_or_none(raw.get("rule")),
+        next=_str_tuple(raw.get("next")),
+        then=_str_tuple(raw.get("then")),
+        basis=_int_or_none(raw.get("basis")),
+        reason=raw.get("reason"),
+    )
+
+
+def _human_decision(raw: dict[str, Any]) -> HumanDecision:
+    return HumanDecision(
+        type=raw.get("type"),
+        req_id=raw.get("req_id"),
+        ts=raw.get("ts"),
+        author=raw.get("author"),
+        halt_line=_int_or_none(raw.get("halt_line")),
+        outcome=_str_or_none(raw.get("outcome")),
+        decision=raw.get("decision"),
+    )
+
+
 def _review_plan(raw: dict[str, Any]) -> ReviewPlan:
     return ReviewPlan(
         type=raw.get("type"),
@@ -636,6 +697,18 @@ def _slice_of(value: object) -> SliceOf | None:
     return SliceOf(
         index=_int_or_none(value.get("index")), of=_int_or_none(value.get("of"))
     )
+
+
+def _str_or_none(value: object) -> str | None:
+    """Lift a string field the router compares or hashes; any other shape reads as unset."""
+    return value if isinstance(value, str) else None
+
+
+def _str_tuple(value: object) -> tuple[str, ...]:
+    """Lift an array of names; a non-list reads as empty and a non-string item is dropped."""
+    if not isinstance(value, list):
+        return ()
+    return tuple(item for item in value if isinstance(item, str))
 
 
 def _int_or_none(value: object) -> int | None:
@@ -805,6 +878,8 @@ RECORD_TYPES: dict[str, RecordType] = {
     "grader-verdict": RecordType(GraderVerdict, _grader_verdict),
     "review-feedback": RecordType(ReviewFeedback, _review_feedback),
     "review-plan": RecordType(ReviewPlan, _review_plan),
+    "route-decision": RecordType(RouteDecision, _route_decision),
+    "human-decision": RecordType(HumanDecision, _human_decision),
     "build-failure": RecordType(BuildFailure, _build_failure),
     "build-pass": RecordType(BuildPass, _build_pass),
     "prd-entry": RecordType(PrdEntry, _prd_entry),

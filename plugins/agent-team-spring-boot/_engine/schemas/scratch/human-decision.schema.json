@@ -1,0 +1,50 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "agentic-harness://schemas/scratch/human-decision.schema.json",
+  "title": "Human decision on a halt (human-decision)",
+  "description": "The human's answer to a recorded halt, transcribed verbatim by root. A blocked route-decision of a standing rule holds until this record names its line with outcome 'continue'; no agent record and no override lifts it. The append refuses a record that names no unanswered halt of its slice. The record lifts the halt and decides nothing else: what runs next is what route then decides, or what root records with route-override on the human's order. Root never composes the text. See the handoff-routing skill's route-spec.md § Recorded decisions.",
+  "type": "object",
+  "required": [
+    "type",
+    "req_id",
+    "ts",
+    "author",
+    "halt_line",
+    "outcome",
+    "decision"
+  ],
+  "properties": {
+    "type": {
+      "const": "human-decision"
+    },
+    "req_id": {
+      "type": "string",
+      "pattern": "^REQ-[A-Z]+-[0-9]{3}$"
+    },
+    "ts": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "author": {
+      "const": "human"
+    },
+    "halt_line": {
+      "description": "The line of the blocked route-decision this answers.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "outcome": {
+      "description": "'continue' lets the run go on past the halt. 'stop' records an answer that leaves the halt standing.",
+      "enum": [
+        "continue",
+        "stop"
+      ]
+    },
+    "decision": {
+      "description": "The human's words, verbatim.",
+      "type": "string",
+      "pattern": "\\S",
+      "maxLength": 4000
+    }
+  }
+}

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""The append-time gates: the review anchor, the design sync, the responding-to pointers, the design-block coverage."""
+"""The append-time gates: the review anchor, the design sync, the responding-to pointers, the design-block coverage, the named start, the halt an answer names."""
 
 import unittest
 
 from handoff import (
     DESIGNER,
     PRODUCT,
+    STANDING_HALTS,
     Entry,
     changes_prd,
     design_block_uncovered,
@@ -14,6 +15,7 @@ from handoff import (
     responding_to_dangling,
     review_anchor_missing,
 )
+from handoff.gates import answer_names_no_halt, start_unnamed
 
 from tests.support import A_DESIGN_DOC, FakeRepository, a_record, entries
 
@@ -228,6 +230,198 @@ class DesignBlockCoverage(unittest.TestCase):
         refusal = self.refusal(FakeRepository(dirty=("docs/adr/\x1bx.md",)))
 
         self.assertNotIn("\x1b", refusal)
+
+
+def a_decision(**fields):
+    base = {"author": "route-engine", "decision": "dispatch", "rule": "prd-approved"}
+    return a_record("route-decision", **{**base, **fields})
+
+
+def a_start_by(author):
+    return parse_record(a_record("dispatch-start", author=author, responding_to=[0]))
+
+
+class NamedStart(unittest.TestCase):
+    """Once a slice records its routing decisions, an agent starts only when the latest one names it."""
+
+    def test_a_slice_with_no_recorded_decision_is_ungated(self):
+        log = entries(a_record("prd-entry"))
+
+        self.assertIsNone(start_unnamed(log, a_start_by(DESIGNER)))
+
+    def test_a_named_agent_starts(self):
+        log = entries(a_decision(next=[DESIGNER]))
+
+        self.assertIsNone(start_unnamed(log, a_start_by(DESIGNER)))
+
+    def test_an_agent_the_decision_does_not_name_is_refused(self):
+        log = entries(a_decision(next=[DESIGNER]))
+
+        refusal = start_unnamed(log, a_start_by(PRODUCT))
+
+        self.assertIn("is not named by the routing decision at line 1", refusal)
+        self.assertIn("names system-design-expert", refusal)
+
+    def test_the_refusal_ends_the_dispatch_and_sends_the_agent_to_root(self):
+        log = entries(a_decision(next=[DESIGNER]))
+
+        refusal = start_unnamed(log, a_start_by(PRODUCT))
+
+        self.assertIn("This dispatch ends here", refusal)
+        self.assertIn("report this refusal to root", refusal)
+        self.assertIn("Root alone runs `route --record` and `route-override`", refusal)
+
+    def test_only_the_latest_decision_counts(self):
+        log = entries(a_decision(next=[PRODUCT]), a_decision(next=[DESIGNER]))
+
+        self.assertIsNotNone(start_unnamed(log, a_start_by(PRODUCT)))
+
+    def test_a_halt_names_no_agent(self):
+        log = entries(a_decision(decision="blocked", rule="design-conflict"))
+
+        self.assertIn("names no agent", start_unnamed(log, a_start_by(DESIGNER)))
+
+    def test_a_halt_that_carries_agent_names_still_lets_none_start(self):
+        log = entries(
+            a_decision(decision="blocked", rule="design-conflict", next=[DESIGNER])
+        )
+
+        self.assertIn(
+            "is not named by the routing decision at line 1",
+            start_unnamed(log, a_start_by(DESIGNER)),
+        )
+
+    def test_a_judgment_that_carries_agent_names_still_lets_none_start(self):
+        log = entries(
+            a_decision(decision="escalate", rule="refactor-first", next=[DESIGNER])
+        )
+
+        self.assertIsNotNone(start_unnamed(log, a_start_by(DESIGNER)))
+
+    def test_the_routine_variant_starts_as_the_implementer(self):
+        log = entries(a_decision(next=["feature-implementer-routine"]))
+
+        self.assertIsNone(start_unnamed(log, a_start_by("feature-implementer")))
+
+    def test_another_slices_decision_is_ignored(self):
+        log = entries(a_decision(next=[DESIGNER], req_id=OTHER_SLICE))
+
+        self.assertIsNone(start_unnamed(log, a_start_by(PRODUCT)))
+
+    def test_an_override_names_its_agent(self):
+        log = entries(
+            a_decision(decision="blocked", rule="review-non-convergence"),
+            a_decision(author="root", rule="override", next=[DESIGNER], reason="r"),
+        )
+
+        self.assertIsNone(start_unnamed(log, a_start_by(DESIGNER)))
+
+
+def a_halt(rule="design-conflict", **fields):
+    return a_decision(decision="blocked", rule=rule, **fields)
+
+
+def an_answer_to(line, outcome="continue", **fields):
+    base = {"author": "human", "halt_line": line, "outcome": outcome, "decision": "go"}
+    return a_record("human-decision", **{**base, **fields})
+
+
+def refusal_of(log, answer):
+    return answer_names_no_halt(entries(*log), parse_record(answer))
+
+
+class HaltAnswer(unittest.TestCase):
+    """A human-decision lands only when it names an unanswered recorded halt of its slice."""
+
+    HALT_LINE = 2
+    LOG = (a_record("prd-entry"), a_halt())
+
+    def test_an_answer_naming_an_unanswered_halt_lands(self):
+        for outcome in ("continue", "stop"):
+            with self.subTest(outcome=outcome):
+                answer = an_answer_to(self.HALT_LINE, outcome)
+
+                self.assertIsNone(refusal_of(self.LOG, answer))
+
+    def test_a_halt_of_each_standing_rule_can_be_answered(self):
+        for rule in sorted(STANDING_HALTS):
+            with self.subTest(rule=rule):
+                log = (a_record("prd-entry"), a_halt(rule))
+
+                self.assertIsNone(refusal_of(log, an_answer_to(self.HALT_LINE)))
+
+    def test_an_answer_naming_an_agent_record_is_refused(self):
+        refusal = refusal_of(self.LOG, an_answer_to(1))
+
+        self.assertIn("halt_line 1 names no recorded halt of", refusal)
+        self.assertIn("context.halt_line", refusal)
+
+    def test_an_answer_naming_a_line_beyond_the_log_is_refused(self):
+        refusal = refusal_of(self.LOG, an_answer_to(LOG_LINES + 1))
+
+        self.assertIn("names no recorded halt", refusal)
+
+    def test_an_answer_naming_a_recorded_dispatch_is_refused(self):
+        log = (a_record("prd-entry"), a_decision(next=[DESIGNER]))
+
+        refusal = refusal_of(log, an_answer_to(self.HALT_LINE))
+
+        self.assertIn("names no recorded halt", refusal)
+
+    def test_an_answer_naming_a_recorded_judgment_of_a_standing_rule_is_refused(self):
+        log = (
+            a_record("prd-entry"),
+            a_decision(decision="escalate", rule="design-conflict"),
+        )
+
+        refusal = refusal_of(log, an_answer_to(self.HALT_LINE))
+
+        self.assertIn("names no recorded halt", refusal)
+
+    def test_an_answer_naming_a_halt_that_does_not_stand_is_refused(self):
+        for rule in ("feature-complete", "human-consultation", "halt-answered"):
+            with self.subTest(rule=rule):
+                log = (a_record("prd-entry"), a_halt(rule))
+
+                refusal = refusal_of(log, an_answer_to(self.HALT_LINE))
+
+                self.assertIn("names no recorded halt", refusal)
+
+    def test_an_answer_naming_another_slices_halt_is_refused(self):
+        answer = an_answer_to(self.HALT_LINE, req_id=OTHER_SLICE)
+
+        refusal = refusal_of(self.LOG, answer)
+
+        self.assertIn(f"names no recorded halt of {OTHER_SLICE}", refusal)
+
+    def test_an_answer_without_a_line_is_refused(self):
+        for line in (None, True, "2"):
+            with self.subTest(line=line):
+                refusal = refusal_of(self.LOG, an_answer_to(line))
+
+                self.assertIn("names no recorded halt", refusal)
+
+    def test_a_second_answer_to_a_halt_already_let_continue_is_refused(self):
+        log = (*self.LOG, an_answer_to(self.HALT_LINE))
+
+        refusal = refusal_of(log, an_answer_to(self.HALT_LINE))
+
+        self.assertEqual(refusal, "the halt at line 2 already has its answer")
+
+    def test_a_halt_the_human_stopped_on_can_still_be_let_continue(self):
+        log = (*self.LOG, an_answer_to(self.HALT_LINE, "stop"))
+
+        self.assertIsNone(refusal_of(log, an_answer_to(self.HALT_LINE)))
+
+    def test_an_answered_halt_does_not_close_a_later_one(self):
+        log = (*self.LOG, an_answer_to(self.HALT_LINE), a_halt("reviewer-stalled"))
+
+        self.assertIsNone(refusal_of(log, an_answer_to(len(log))))
+
+    def test_the_named_line_is_sanitized(self):
+        answer = an_answer_to(self.HALT_LINE, req_id="REQ-\x1bX-001")
+
+        self.assertNotIn("\x1b", refusal_of(self.LOG, answer))
 
 
 if __name__ == "__main__":

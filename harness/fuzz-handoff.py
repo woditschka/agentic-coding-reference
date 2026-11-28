@@ -105,6 +105,8 @@ KINDS = [
     "intake-decision",
     "design-doc-autofix",
     "prd-autofix",
+    "route-decision",
+    "human-decision",
 ]
 UNKNOWN_KIND = "unknown-kind"
 READ_COMMANDS: list[list[str]] = [
@@ -379,6 +381,35 @@ def _autofix(g: Generator, _line_no: int) -> Raw:
     }
 
 
+def _route_decision(g: Generator, _line_no: int) -> Raw:
+    return {
+        "decision": g.pick(["dispatch", "blocked", "escalate", None, 3, ["blocked"]]),
+        "rule": g.pick(
+            [
+                "design-conflict",
+                "expert-stalled",
+                "dispatch-budget",
+                "reviews-needed",
+                "override",
+                None,
+                ["design-conflict"],
+                {"r": 1},
+            ]
+        ),
+        "next": g.pick([[g.pick(AUTHORS)], [], None, "x", [["nested"]], [3]]),
+        "then": g.pick([None, [g.pick(AUTHORS)], [[1]]]),
+        "basis": g.pick([0, 3, None, "1", True]),
+    }
+
+
+def _human_decision(g: Generator, line_no: int) -> Raw:
+    return {
+        "halt_line": g.pick([1, 2, line_no - 1, 0, None, "1", [1], True, 999]),
+        "outcome": g.pick(["continue", "stop", None, 1, ["continue"]]),
+        "decision": g.pick(["go on", None, 4, " "]),
+    }
+
+
 _FIELDS: dict[str, Callable[[Generator, int], Raw]] = {
     "prd-entry": _prd_entry,
     "design-block": _design_block,
@@ -394,6 +425,8 @@ _FIELDS: dict[str, Callable[[Generator, int], Raw]] = {
     "intake-decision": _intake_decision,
     "design-doc-autofix": _autofix,
     "prd-autofix": _autofix,
+    "route-decision": _route_decision,
+    "human-decision": _human_decision,
 }
 
 

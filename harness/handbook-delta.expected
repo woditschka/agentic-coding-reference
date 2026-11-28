@@ -10,6 +10,19 @@
 +This document is the self-contained reference for how the harness machinery works — its purpose, supporting disciplines, iteration shape, agent roles, and handoff contract.
 -For the inner-loop methodology, see [`tdd-principles.md`](../harness/core/.claude/skills/tdd-workflow/tdd-principles.md). For the full record schemas, see a sample's `schemas/scratch/` directory, e.g. [`samples/go/schemas/scratch/`](../samples/go/schemas/scratch/) (byte-identical across the samples; the test-name shape comes from `scripts/layout.toml`).
 +For the inner-loop methodology, see [`tdd-principles.md`](../tdd-workflow/tdd-principles.md). For the full record schemas, see the `schemas/scratch/` directory (byte-identical across the samples; the test-name shape comes from `scripts/layout.toml`).
+-## How the Harness Behaves
+-
+-**The harness is the funnel good teams have always used, staffed with agents.** It starts wide, with an open conversation between the human and the experts, and narrows through loops at every scale: test-first inside, review around it, design and requirements around that. Each loop catches what the one inside it cannot, which is how non-deterministic workers, human or model, arrive at a result that holds. It runs frugally in time and in money: work in parallel where it is independent, do only what earns its place, and give each job the expert and the model it needs.
+-
+-This is the test for a change to the harness. A change holds it, or names what it trades.
+-
+-- **Wide at the top.** The opening conversation stays open, direct, and free to change direction. The human talks to the expert, not to a relay, because a relay costs the context twice and loses the pushback (§ Conversations Stay in Root). The expert is a research partner, not a servant: it says so when it disagrees, and a pushback is put to the human, never swallowed and never worked around. The human decides, and one instruction changes direction. Knowledge arrives when the conversation needs it: the discussion starts with one expert and loads another's brief when the topic calls for it, never all of it up front. A gate belongs further down the funnel, never at its mouth.
+-- **Narrowed by loops.** A loop corrects; a rule only forbids. A change adds or sharpens a feedback loop before it adds a rule, and a loop that does not converge stops at a named point (§ Nested Feedback Loops Drive Design Discovery). A rule that stays carries its reason (§ Principles Over Rigid Rules).
+-- **Non-determinism is the input.** An agent is sometimes wrong, and its account of itself is not evidence. What an agent may start, what counts as reviewed, and when a run stops are read from the record (§ Handoff Contract). The record holds agents; it does not hold the human's decision.
+-- **Frugal on both axes.** Wall time: parallel where independent, nothing that does not pay, a question for the human before the work its answer could undo. Cost: the right expert on the right model tier, each owner once and in order.
+-
+-Friction has one legitimate source: a disagreement about substance. A step that only makes the human confirm a decision already made is a defect.
+-
 -| Architectural | the whole codebase | Is the whole codebase still well-shaped? (Structural review — planned for application code; running today over the reference itself) |
 +| Architectural | the whole codebase | Is the whole codebase still well-shaped? (Structural review — planned; an open extension the project owns, no pipeline stage dispatches it yet) |
 -| Architectural | (planned for application code; the reference runs it over itself via the root audit skills) | system-design-expert |

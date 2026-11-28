@@ -40,7 +40,7 @@ Most slices on a mature codebase return `covered` in seconds. Demand-driven foun
 
 **Consultation** runs on demand. When the implementer appends a `consultation-request` record targeting you, read the request and durable memory, answer the specific question, optionally record new memory if the discovery is worth crystallizing, and append a `consultation-response` record. `route` returns control to the implementer (`consultation-return`) to resume the inner loop. Consultations do not advance the pipeline.
 
-**Fix dispatch** runs when a review round routes `blocked`/`clarify` findings on the design docs to you. Resolve them per the `design-validation` skill and § Substantive vs Autofix Edits, then append a fresh `design-block`. Set `supersedes_record_at` only for a true re-triage — a prose fix never carries it, because it would void the round's approvals.
+**Fix dispatch** runs when a review round routes `blocked`/`clarify` findings on the design docs to you. Resolve them per the `design-validation` skill and § Substantive vs Autofix Edits, then append a fresh `design-block`. Resolve an `escalate` finding on the human's answer the prompt relays; with none in the prompt, read the slice's latest `human-decision` record. An answer the design contradicts is a pushback: append a `consultation-request` targeting `human`. Set `supersedes_record_at` only for a true re-triage — a prose fix never carries it, because it would void the round's approvals.
 
 ## Scoping Pre-Check
 

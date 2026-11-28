@@ -265,6 +265,8 @@ PIPELINE_TYPES = (
     "grader-features",
     "grader-verdict",
     "review-plan",
+    "route-decision",
+    "human-decision",
     "intake-decision",
 )
 FLOOR = list(ROSTER_FLOOR)

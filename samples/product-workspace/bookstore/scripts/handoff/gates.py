@@ -7,15 +7,19 @@ returns the refusal naming the fix, or None when the record may land.
 from collections.abc import Sequence
 
 from .autofix import uncovered_design_doc_paths
-from .ledger import Entry
+from .ledger import STANDING_HALTS, Entry, halt_answer
 from .records import (
     DESIGNER,
+    IMPLEMENTER,
     PRODUCT,
+    ROUTINE_IMPLEMENTER,
     BuildPass,
     ConsultationResponse,
     DesignBlock,
     DispatchStart,
+    HumanDecision,
     ReviewFeedback,
+    RouteDecision,
 )
 from .repository import PRD_PATH, Repository
 from .schema import sanitize
@@ -80,6 +84,55 @@ def changes_prd(response: ConsultationResponse) -> bool:
         )
         for update in response.memory_updates
     )
+
+
+def start_unnamed(log: Sequence[Entry], record: DispatchStart) -> str | None:
+    """Refuse a dispatch-start that the slice's latest recorded routing decision does not name."""
+    # A slice with no recorded decision is ungated: a ledger from an older
+    # harness, or a root that does not record, has no decision to check.
+    latest: Entry | None = None
+    for entry in log:
+        if entry.req_id == record.req_id and isinstance(entry.record, RouteDecision):
+            latest = entry
+    if latest is None or not isinstance(latest.record, RouteDecision):
+        return None
+    decision = latest.record
+    # The routine implementer writes its records as the implementer.
+    named = {
+        IMPLEMENTER if agent == ROUTINE_IMPLEMENTER else agent
+        for agent in decision.next
+    }
+    if decision.decision == "dispatch" and record.author in named:
+        return None
+    names = ", ".join(sorted(named)) or "no agent"
+    return (
+        f"dispatch-start by {sanitize(str(record.author))} is not named by the routing "
+        f"decision at line {latest.no} (rule {sanitize(str(decision.rule))} names "
+        f"{sanitize(names)}). This dispatch ends here: do no work, append nothing "
+        "more, and report this refusal to root. Root alone runs `route --record` "
+        "and `route-override`"
+    )
+
+
+def answer_names_no_halt(log: Sequence[Entry], record: HumanDecision) -> str | None:
+    """Refuse a human-decision that names no unanswered recorded halt of its slice."""
+    halt = next((entry for entry in log if entry.no == record.halt_line), None)
+    decision = halt.record if halt is not None else None
+    if (
+        halt is None
+        or halt.req_id != record.req_id
+        or not isinstance(decision, RouteDecision)
+        or decision.decision != "blocked"
+        or decision.rule not in STANDING_HALTS
+    ):
+        return (
+            f"halt_line {sanitize(str(record.halt_line))} names no recorded halt of "
+            f"{sanitize(str(record.req_id))}; `route --record` prints the halt's line "
+            "as context.halt_line"
+        )
+    if halt_answer(log, halt) is not None:
+        return f"the halt at line {halt.no} already has its answer"
+    return None
 
 
 def responding_to_dangling(record: DispatchStart, line_count: int) -> str | None:

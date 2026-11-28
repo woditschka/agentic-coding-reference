@@ -246,7 +246,7 @@ misses, not close calls.
   - **writing standards**: ≤30 words per sentence, data over adjectives.
 - **Skill cross-tool reach** — byte parity is Layer 1's job, and whether all three tools can follow a changed body is check 2's — re-ask neither here. Judge only the delivery surface the diff touched: does a `compatibility:` frontmatter change narrow which tools load the skill? Does the marketplace channel still deliver it (OpenCode is not a plugin target)?
 - **Producer/reviewer/design-stage symmetry** — when a change adds or moves a principle, a quality-bar clause, or a reference brief, check it reached every stage the peer dimensions reach. Those stages: the producer (feature-implementer), the design gate (system-design-expert / `design-validation`), the reviewer (`*-review` skill), and the self-review clause walk. A dimension wired into only some stages is the gap the security-principles change existed to close.
-- **The change as a whole**: does it raise the bar against the goal it set, or only move things around?
+- **The change as a whole**: does it raise the bar against the goal it set, or only move things around? Read it against the four tests in `docs/agentic-harness.md` § How the Harness Behaves; a test it trades is named, or is a finding.
 
 Give each reviewer the relevant file list and the finding format
 `[SEVERITY] file:line — issue`. Prefer small, focused adversarial agents over

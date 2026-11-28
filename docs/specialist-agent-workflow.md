@@ -30,7 +30,7 @@ The pipeline runs as four concentric, nested loops. The loop model, the handoff 
 
 ```text
 Bug fix         → feature-implementer → reviewer roster (parallel)
-Arch question   → system-design-expert (standalone)
+Arch question   → root, under the design expert's contract (no dispatch)
 Review only     → any single reviewer (standalone)
 ```
 
@@ -102,7 +102,7 @@ The harness stops short of these by choice. None is built today.
 | Agent-Teams review | Experimental, not adopted | Reviewers as an Agent Team with peer-to-peer messaging — Claude Code only, one model tier, ~3–7× token cost. The file-based handoff stays the coordination backbone by choice; a team adopting it starts with the review phase (lowest risk). |
 | Full team orchestration | Out of scope | The entire pipeline as one coordinated team. Blocked by the row above's experimental status, the single-model constraint, and the missing cross-tool support. |
 | Long-horizon autonomous loops | Out of scope | Agents running unattended for hours or days. |
-| Deterministic orchestration engine | Out of scope | Coordination runs through files, not a programmatic engine that guarantees control flow. |
+| Deterministic orchestration engine | Out of scope | Coordination runs through files. `handoff.py route` decides each step from the ledger; no engine dispatches the agents or guarantees control flow. |
 
 Claiming the harness has reached the highest bar would contradict the project's own stance: the disciplines are the validated core; the machinery is one reference implementation, measured before trusted.
 

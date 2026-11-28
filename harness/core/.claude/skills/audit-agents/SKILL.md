@@ -152,8 +152,8 @@ Verify state file references match across:
 - `schemas/scratch/*.json` (record schemas)
 
 Expected state files:
-- `.scratch/handoff.jsonl` (append-only; record types: `intake-decision`, `prd-entry`, `design-block`, `consultation-request`, `consultation-response`, `dispatch-start`, `build-failure`, `build-pass`, `review-feedback`, `review-plan`, `design-doc-autofix`, `prd-autofix`, `grader-features`, `grader-verdict`)
-- `.scratch/escalations.md` (feature-implementer on escalate-tag findings; root on the router's `blocked` decision for prerequisite-missing aborts, reviewer stalls, and escalate findings on an `approved` verdict; never the coordinator itself)
+- `.scratch/handoff.jsonl` (append-only; record types: `intake-decision`, `prd-entry`, `design-block`, `consultation-request`, `consultation-response`, `dispatch-start`, `build-failure`, `build-pass`, `review-feedback`, `review-plan`, `route-decision`, `human-decision`, `design-doc-autofix`, `prd-autofix`, `grader-features`, `grader-verdict`)
+- `.scratch/escalations.md` (feature-implementer on mid-loop escalations; root on the router's `blocked` decision for prerequisite-missing aborts, the halts whose reason says so, and every escalate finding; never the coordinator itself)
 
 The change-grader writes no separate state files (both records live in `.scratch/handoff.jsonl`).
 
@@ -166,6 +166,8 @@ Expected schema files (one per record type):
 - `schemas/scratch/dispatch-start.schema.json`
 - `schemas/scratch/review-feedback.schema.json`
 - `schemas/scratch/review-plan.schema.json`
+- `schemas/scratch/route-decision.schema.json`
+- `schemas/scratch/human-decision.schema.json`
 - `schemas/scratch/build-failure.schema.json`
 - `schemas/scratch/build-pass.schema.json`
 - `schemas/scratch/design-doc-autofix.schema.json`
@@ -258,10 +260,10 @@ Per [`agentic-harness.md`](../handoff-routing/agentic-harness.md) § Principles 
 
 ### 15. Truncation Detection Semantics
 
-Truncation recovery fires on a deterministic signal read from `.scratch/handoff.jsonl` alone — a `dispatch-start` with no subsequent substantive record from the same `(req_id, author)`. An earlier design gated recovery on an out-of-band signal from root; that trigger is superseded. Verify every description of the mechanism agrees:
+Truncation recovery fires on a deterministic signal read from `.scratch/handoff.jsonl` alone — the slice's latest `dispatch-start` with no substantive, consultation or grader record after its line. Verify every description of the mechanism agrees:
 
-- [ ] `handoff-routing` skill § Dispatch Truncation Detection states the deterministic, state-only rule; its `route-spec.md` marks the old root-signal trigger as superseded.
-- [ ] The router fires truncation recovery the moment the state rule is satisfied: `route` executes the implementer's recovery rows; the `pipeline-coordinator` (all three tool versions) fires recovery for escalated states. The test is behavioral, not lexical. Flag any router or coordinator prose that makes recovery wait on, depend on, or defer to anything outside `.scratch/handoff.jsonl` — a root or parent signal, external confirmation, human notification. Also flag prose that calls the state-only signal insufficient, ambiguous, or unreliable. If recovery could stall while the truncation signal already sits in state, it is a finding regardless of wording.
+- [ ] `handoff-routing` skill § Dispatch Truncation Detection states the deterministic, state-only rule, keyed on the slice's latest start.
+- [ ] The router fires truncation recovery the moment the state rule is satisfied: `route` executes the implementer's and the experts' recovery rows; the `pipeline-coordinator` (all three tool versions) fires recovery for escalated states. The test is behavioral, not lexical. Flag any router or coordinator prose that makes recovery wait on, depend on, or defer to anything outside `.scratch/handoff.jsonl` — a root or parent signal, external confirmation, human notification. Also flag prose that calls the state-only signal insufficient, ambiguous, or unreliable. If recovery could stall while the truncation signal already sits in state, it is a finding regardless of wording.
 - [ ] `.claude/skills/handoff-routing/agentic-harness.md` § Dispatch-Event Contract and Recovery Paths describes the same deterministic, filesystem-only detection.
 - [ ] The substantive-record enum (the records that satisfy the implicit stop) matches across the sources that enumerate it: the `SUBSTANTIVE` constant in `scripts/handoff/records.py` (the executable source), `route-spec.md`, and `.claude/skills/handoff-routing/agentic-harness.md`. The `handoff-routing` SKILL.md and the coordinator must reference the term and its route-spec home, not restate the enum.
 

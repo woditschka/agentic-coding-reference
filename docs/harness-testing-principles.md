@@ -25,7 +25,7 @@ The shipped runtime is standard-library only, so no coverage tool runs. Coverage
 
 | Target | Measure | Current |
 |---|---|---|
-| 100% of reachable route rules | every rule name in the generated route-rule inventory appears in a test name or assertion | 51 of 52; `unroutable-state` is the exhaustive match's fallback and unreachable by construction |
+| 100% of reachable route rules | every rule name in the generated route-rule inventory appears in a test name or assertion | 65 of 66; `unroutable-state` is the exhaustive match's fallback and unreachable by construction |
 | 100% of battery checks | every check function has a producer test that drives it on a synthetic tree | the lint, confinement, import-boundary, retired-paths, toolchain-pin, prose, and tools/eval sub-suite checks |
 | 100% of decoders | every reader of agent-written input has a test per input shape in [Adversarial Inputs](#adversarial-inputs) | every decoder the design's threat-model table names has its own suite; no gate counts shapes |
 

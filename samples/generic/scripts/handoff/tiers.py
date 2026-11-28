@@ -16,6 +16,7 @@ from .records import (
     BuildPass,
     DesignBlock,
     DispatchStart,
+    PrdEntry,
     ReviewFeedback,
 )
 
@@ -57,7 +58,9 @@ def _tier_fold(records: Sequence[Entry]) -> "_TierWalk":
     walk = _TierWalk()
     for entry in records:
         record = entry.record
-        if isinstance(record, DesignBlock):
+        if isinstance(record, PrdEntry):
+            walk.prd_entry()
+        elif isinstance(record, DesignBlock):
             walk.design_block(record)
         elif isinstance(record, DispatchStart) and record.author == IMPLEMENTER:
             walk.implementer_start(entry.no)
@@ -84,6 +87,8 @@ class _TierWalk:
     last_window: str | None = None
     last_window_initial: bool = False
     windows: dict[int, str] = field(default_factory=dict)
+    awaiting_triage: bool = False
+    built: bool = False
 
     def choice(self) -> TierChoice:
         """Return the tier a dispatch in the current state runs, and why."""
@@ -113,7 +118,22 @@ class _TierWalk:
         ):
             self.retired = True
 
+    def prd_entry(self) -> None:
+        self.awaiting_triage = True
+
     def design_block(self, block: DesignBlock) -> None:
+        # A block inside a review round that neither answers a new entry nor
+        # supersedes a triage is a prose fix: the round's tier state stands.
+        # Before the first build a second block corrects the triage, and
+        # its rating counts.
+        if (
+            self.built
+            and not self.awaiting_triage
+            and block.supersedes_record_at is None
+        ):
+            return
+        self.awaiting_triage = False
+        self.built = False
         self._settle_routine_initial()
         # The latest triage's rating decides the initial; an unrated re-triage
         # reads as involved.
@@ -139,6 +159,7 @@ class _TierWalk:
         self.mode = "retry"
 
     def build_pass(self) -> None:
+        self.built = True
         self.last_window = self.pending
         self.last_window_initial = self.pending_initial
         self.pending = None

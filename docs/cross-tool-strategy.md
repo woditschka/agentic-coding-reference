@@ -105,6 +105,37 @@ The Copilot pin is a two-entry fallback chain: Copilot silently substitutes its 
 
 The tier ladder ([ADR 2026-09-01](adr/2026-06-11-model-tiering.md)) runs on every tool: the deterministic router names `feature-implementer-routine` for `routine`-rated initial implementations and all-autofix fix rounds, and all three tools dispatch what the router names. The variant pins the checklist tier's model, so the saving lands on every tool. The Claude Code copy also pins the tier's `effort`; the Copilot and OpenCode mirrors carry no effort control. Adherence is prompt-discipline like every dispatch. `handoff.py tier` re-derives the tier the ledger prescribes; which agent file a tool loaded is not recorded, so adherence shows in cost, never in the ledger.
 
+### What Holds on Each Tool
+
+The pipeline's guarantees sit in two places. The engine is `scripts/handoff.py` with its router, append gates and the doctor: any root that runs the commands gets it. The hooks are Claude Code's. A guarantee the harness depends on belongs in the engine; a hook may add convenience on top.
+
+| Guarantee | Where it lives | Claude Code | Copilot CLI | OpenCode |
+|---|---|---|---|---|
+| Routing decision, gates, ceilings, currency of a review's inputs | router | Yes | Yes | Yes |
+| The decision is recorded, and the `dispatch-start` of an agent it does not name is refused | `route --record`, append gate | Yes | Yes | Yes |
+| A recorded halt stands until a `human-decision` names it; no other record and no override lifts it | router, `route-override`, append gate | Yes | Yes | Yes |
+| An agent that started and appended nothing is recovered: an implementer continues and then re-triages, an expert or reviewer is retried once and then halted | router, from the ledger | Yes | Yes | Yes |
+| A dispatch that returns no record three times halts | router, from the recorded decisions | Yes | Yes | Yes |
+| A record that fails its schema is refused | `append` | Yes | Yes | Yes |
+| A raw write to the ledger is denied | `PreToolUse` hook | Yes | No | No |
+| The `handoff.py` commands need no approval prompt | `PreToolUse` hook | Yes | by the tool's own pre-approval | by the tool's own pre-approval |
+| A session whose rules file was displaced is told | `SessionStart` hook | Yes | No | No |
+| The root is held at the intake decision | `Stop` hook | Yes | No | No |
+| A truncated agent resumes in place | agent teams, `continue` filter | Yes | No; a fresh dispatch | No; a fresh dispatch |
+| A turn cap per agent | frontmatter | `maxTurns` | none | `steps` |
+| An effort pin per agent | frontmatter | `effort` | none | none |
+
+These statements bound the table.
+
+- The engine rows hold only for a root that runs `route --record` and dispatches what it names. The rules chapter tells every tool to; nothing forces a root that does not.
+- Without the write guard, `handoff.py validate` still catches a corrupting write. A well-formed rewrite or a deleted line goes unseen on Copilot CLI and OpenCode.
+- The router assumes nothing about parallel dispatch. Fix owners run one at a time, and a reviewer roster dispatched one by one costs time, not correctness.
+- The records carry a self-declared author. An agent with shell access can run `route-override` or append a `human-decision` as root would, and no tool prompts for either. The engine bounds what such a record does: an override never lifts a halt, an answer must name an unanswered one, and an order to grade counts only after the reviews reported. It cannot tell who ran the command.
+- The halt, the named start and the silent-dispatch count read recorded decisions. A slice whose root never ran `route --record` has none of the three.
+- The engine holds agents, not the human. A halt stops dispatches and leaves the conversation open, and it holds its own requirement only.
+
+Every recorded eval run executed on Claude Code. The Copilot CLI and OpenCode columns state what the engine does and what each tool's documentation says; no run has measured either.
+
 ### Reaching a Second Root
 
 A product workspace ([`product-workspace.md`](product-workspace.md)) starts every session in the umbrella and reaches each member repository beside it through the tool's own grant. The three grants live in different places, so an umbrella carries two of them and the operator the third.

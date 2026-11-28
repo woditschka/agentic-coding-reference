@@ -145,6 +145,16 @@ class OwnerSplit(unittest.TestCase):
 
         self.assertEqual(owner_split(verdicts, verdicts).owners, (PRODUCT, IMPLEMENTER))
 
+    def test_a_checkpoint_on_a_requirement_row_goes_to_the_implementer(self):
+        dissent = a_record(
+            "review-feedback",
+            verdict="changes_requested",
+            findings=[a_finding(tag="truncation", location=A_PRD_ROW)],
+        )
+        verdicts = verdicts_of(dissent)
+
+        self.assertEqual(owner_split(verdicts, verdicts).owners, (IMPLEMENTER,))
+
     def test_other_findings_on_an_approved_record_are_ignored(self):
         approved = a_record(
             "review-feedback", verdict="approved", findings=[a_finding(tag="clarify")]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The shared ledger questions: typed lines, the latest-of query, and the review cycle arithmetic."""
+"""The shared ledger questions: typed lines, the latest-of query, the review cycle arithmetic, and the recorded halts with their answers."""
 
 import unittest
 
@@ -11,10 +11,12 @@ from handoff import (
     BuildPass,
     DesignBlock,
     LogEntry,
+    answered_line,
     cycle_round,
     cycle_start,
     entry_at,
     failures_since,
+    halt_answer,
     has_substantive_dissent,
     is_substantive_dissent,
     latest_of,
@@ -22,10 +24,12 @@ from handoff import (
     pass_windows,
     pending_human_request,
     pending_human_requests,
+    recorded_halts,
     silent_starts,
     superseded_design_block,
     truncation_run,
     typed_log,
+    unanswered_halt,
     unresolved_refactor,
     unstarted_substantive,
 )
@@ -570,6 +574,151 @@ class CycleStartAtALaterSlice(unittest.TestCase):
         )
 
         self.assertEqual(cycle_start(log), 0)
+
+
+A_STANDING_RULE = "design-conflict"
+ANOTHER_STANDING_RULE = "reviewer-stalled"
+
+
+def a_halt(rule=A_STANDING_RULE, **fields):
+    base = {"author": "route-engine", "decision": "blocked", "rule": rule}
+    return a_record("route-decision", **{**base, **fields})
+
+
+def an_answer(halt_line, outcome="continue", **fields):
+    base = {"author": HUMAN, "halt_line": halt_line, "outcome": outcome}
+    return a_record("human-decision", decision="go on", **{**base, **fields})
+
+
+def lines_of(found):
+    return [entry.no for entry in found]
+
+
+class RecordedHalts(unittest.TestCase):
+    """The blocked route-decisions of a standing rule, in ledger order."""
+
+    def test_blocked_decisions_of_standing_rules_are_listed_in_order(self):
+        log = entries(a_halt(), a_build_pass(), a_halt(ANOTHER_STANDING_RULE))
+
+        self.assertEqual(lines_of(recorded_halts(log)), [1, 3])
+
+    def test_a_blocked_decision_of_another_rule_is_no_halt(self):
+        for rule in ("feature-complete", "human-consultation", "halt-standing"):
+            with self.subTest(rule=rule):
+                self.assertEqual(recorded_halts(entries(a_halt(rule))), [])
+
+    def test_a_standing_rule_that_was_not_blocked_is_no_halt(self):
+        for decision in ("dispatch", "escalate", None):
+            with self.subTest(decision=decision):
+                log = entries(a_halt(decision=decision))
+
+                self.assertEqual(recorded_halts(log), [])
+
+    def test_a_rule_that_is_a_list_is_no_halt(self):
+        self.assertEqual(recorded_halts(entries(a_halt([A_STANDING_RULE]))), [])
+
+    def test_an_agent_record_naming_a_standing_rule_is_no_halt(self):
+        log = entries(a_record("build-failure", rule=A_STANDING_RULE))
+
+        self.assertEqual(recorded_halts(log), [])
+
+
+class HaltAnswers(unittest.TestCase):
+    """The human-decision that lets the run continue past one recorded halt."""
+
+    def answer_in(self, *raws, halt_line=1):
+        log = entries(*raws)
+        answer = halt_answer(log, log[halt_line - 1])
+        return answer.no if answer is not None else None
+
+    def test_a_later_answer_naming_the_halt_with_continue_is_its_answer(self):
+        self.assertEqual(self.answer_in(a_halt(), an_answer(1)), 2)
+
+    def test_the_first_such_answer_is_returned(self):
+        self.assertEqual(self.answer_in(a_halt(), an_answer(1), an_answer(1)), 2)
+
+    def test_an_answer_ahead_of_the_halt_answers_nothing(self):
+        self.assertIsNone(self.answer_in(an_answer(2), a_halt(), halt_line=2))
+
+    def test_an_answer_naming_another_line_answers_nothing(self):
+        self.assertIsNone(self.answer_in(a_halt(), a_halt(), an_answer(2)))
+
+    def test_an_answer_that_stops_answers_nothing(self):
+        self.assertIsNone(self.answer_in(a_halt(), an_answer(1, "stop")))
+
+    def test_an_answer_without_an_outcome_answers_nothing(self):
+        self.assertIsNone(self.answer_in(a_halt(), an_answer(1, None)))
+
+    def test_an_answer_under_another_req_id_answers_nothing(self):
+        answer = an_answer(1, req_id=ANOTHER_SLICE)
+
+        self.assertIsNone(self.answer_in(a_halt(), answer))
+
+    def test_an_agent_record_naming_the_line_answers_nothing(self):
+        record = a_record("build-pass", halt_line=1, outcome="continue")
+
+        self.assertIsNone(self.answer_in(a_halt(), record))
+
+
+class UnansweredHalt(unittest.TestCase):
+    """The earliest recorded halt no answer lets continue."""
+
+    def unanswered_in(self, *raws):
+        halt = unanswered_halt(entries(*raws))
+        return halt.no if halt is not None else None
+
+    def test_a_ledger_without_a_halt_has_none(self):
+        self.assertIsNone(self.unanswered_in(a_build_pass()))
+
+    def test_a_halt_without_an_answer_is_returned(self):
+        self.assertEqual(self.unanswered_in(a_build_pass(), a_halt()), 2)
+
+    def test_an_answered_halt_is_not(self):
+        self.assertIsNone(self.unanswered_in(a_halt(), an_answer(1)))
+
+    def test_the_earliest_of_two_is_returned(self):
+        self.assertEqual(self.unanswered_in(a_halt(), a_halt()), 1)
+
+    def test_an_earlier_halt_is_returned_when_only_the_later_is_answered(self):
+        self.assertEqual(self.unanswered_in(a_halt(), a_halt(), an_answer(2)), 1)
+
+    def test_a_later_halt_is_returned_once_the_earlier_is_answered(self):
+        self.assertEqual(self.unanswered_in(a_halt(), an_answer(1), a_halt()), 3)
+
+    def test_a_later_decision_of_another_rule_hides_no_halt(self):
+        later = a_halt("layout-invalid")
+
+        self.assertEqual(self.unanswered_in(a_halt(), later), 1)
+
+    def test_a_halt_the_human_stopped_on_is_still_unanswered(self):
+        self.assertEqual(self.unanswered_in(a_halt(), an_answer(1, "stop")), 1)
+
+
+class AnsweredLine(unittest.TestCase):
+    """The line a ceiling counts from: the latest answer to a halt of its rule."""
+
+    def test_no_answer_counts_from_the_start(self):
+        self.assertEqual(answered_line(entries(a_halt()), A_STANDING_RULE), 0)
+
+    def test_the_answer_to_a_halt_of_the_rule_is_the_line(self):
+        log = entries(a_halt(), an_answer(1))
+
+        self.assertEqual(answered_line(log, A_STANDING_RULE), 2)
+
+    def test_the_latest_of_several_answers_is_the_line(self):
+        log = entries(a_halt(), an_answer(1), a_halt(), an_answer(3))
+
+        self.assertEqual(answered_line(log, A_STANDING_RULE), 4)
+
+    def test_an_answer_to_a_halt_of_another_rule_does_not_count(self):
+        log = entries(a_halt(ANOTHER_STANDING_RULE), an_answer(1))
+
+        self.assertEqual(answered_line(log, A_STANDING_RULE), 0)
+
+    def test_an_answer_that_stops_does_not_count(self):
+        log = entries(a_halt(), an_answer(1, "stop"))
+
+        self.assertEqual(answered_line(log, A_STANDING_RULE), 0)
 
 
 if __name__ == "__main__":

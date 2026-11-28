@@ -24,7 +24,7 @@ Procedural findings (lint, typo, missing language tag on a fence) carry `tag` bu
 
 ## Artifact Ownership
 
-Review feedback targets the artifact, not a fixed agent. Route fixes to the owning agent:
+Review feedback targets the artifact, not a fixed agent. A `truncation` finding is the exception: a checkpoint is the implementer's, whatever its location names. `route` dispatches the owners one at a time, the most upstream first. Route fixes to the owning agent:
 
 | Artifact | Owner Agent | Autofix Exception |
 |---|---|---|
@@ -65,7 +65,7 @@ After all reviewers complete — and after the Reviewer Stall Check (`handoff-ro
 1. feature-implementer reads all `review-feedback` records in the roster (latest per reviewer for the active `req_id`).
 2. `tag: "autofix"` findings: fix immediately using the `fix` field. Steps 2 and 3 share the holds each states. A fix whose delta would change behavior on a route or flow the slice's bullets do not name is a requirement gap. Append a `consultation-request` targeting `product-requirements-expert` naming the finding's line, and apply the fix only under the response. When a fix raises both holds, the design question goes first.
 3. `tag: "blocked"` findings: fix immediately; escalate when the fix stays unclear after the holds. A finding that contradicts the design doc's assignment or the slice's `design-block` is a design question, whatever its tag. So is one whose fix adds a business rule that no row of `docs/system-design.md` or `docs/architecture-principles.md`, no `design-block`, and no `consultation-response` places. A brief row places a rule when it assigns the rule's kind a layer. A `design-block` or `consultation-response` places only a rule it names with its layer. A neighboring rule's home places nothing, in a record or a brief row. Append a `consultation-request` to the system-design-expert naming the finding's line, and land the fix where the response places it. Never carry such a finding silently into a build-pass.
-4. `tag: "escalate"` findings: append the description to `.scratch/escalations.md`.
+4. `tag: "escalate"` findings: the router halted on the finding before this dispatch, and the human answered. The dispatch prompt relays that answer verbatim; resolve the finding as it directs. With no answer in the prompt, read the slice's latest `human-decision` record in the ledger. An answer the artifacts contradict is a pushback, not a silent fix: append a `consultation-request` targeting `human` and stop.
 5. `tag: "clarify"` findings: request clarification from the agent named in `clarify_target`.
 6. `tag: "truncation"` findings: nothing to fix — the finding marks unreviewed surface; step 9's re-run re-invokes the reviewer for it.
 7. (No consolidated summary file needed; the roster's `review-feedback` records are the canonical record.)
