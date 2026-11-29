@@ -31,7 +31,7 @@ Review feedback targets the artifact, not a fixed agent. A `truncation` finding 
 | `docs/prd.md` | product-requirements-expert | Root applies `tag: "autofix"` per `handoff-routing` § Root-Applied Autofix on Doc Paths; all other tags route to product-requirements-expert |
 | `docs/system-design.md`, `docs/adr/*.md` | system-design-expert | Root applies `tag: "autofix"` per `handoff-routing` § Root-Applied Autofix on Doc Paths; all other tags route to system-design-expert |
 | `docs/architecture-principles.md` | system-design-expert, as the brief's steward | The steward proposes the wording to the owner by `consultation-request`; with the owner absent it records the proposal as an open point in its record's `notes`. A reviewer states a recorded open point in one clause and does not re-block on it |
-| `docs/ubiquitous-language.md` | product-requirements-expert, as the brief's steward | Same as the architecture brief |
+| `docs/ubiquitous-language.md` | product-requirements-expert, as the brief's steward | An entry for a term the change introduces is a direct write (`prd-authoring` § Ubiquitous Language Discipline); any other change follows the architecture brief's rule |
 | `docs/testing-principles.md`, `docs/security-principles.md` | feature-implementer records the open point in `.scratch/escalations.md` | The brief's owner is its reviewer, which edits it only as a consented diff after the run; the same one-clause rule applies on re-review |
 | Production source (`prod_roots` in `scripts/layout.toml`) | feature-implementer | — |
 | Test source | feature-implementer | — |

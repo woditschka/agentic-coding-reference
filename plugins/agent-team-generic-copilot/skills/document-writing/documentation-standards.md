@@ -108,7 +108,7 @@ Write for clarity, not exclusivity. Define technical terms on first use. Define 
 
 ### Describe the Current State
 
-Prose describes the current state as if it always held. No "since <date>", "used to", "moved behind the flag", or amendment framing in documents, skills, code comments, or READMEs. The why-it-changed belongs in an ADR, which a current-state sentence may cite. The exceptions are surfaces whose content is history: `docs/adr/` and a project-history list. Prose never restates a count of items a list beside it carries, as in "ten further questions stay open". The list is the count, and the sentence goes stale on the next addition.
+Prose describes the current state as if it always held. No "since <date>", "used to", "moved behind the flag", or amendment framing in documents, skills, code comments, or READMEs. The why-it-changed belongs in an ADR, which a current-state sentence may cite. The exceptions are surfaces whose content is history: `docs/adr/` and a project-history list. A provenance mark (§ When Editing a Derived Brief) states how a statement is known, not what changed, so it is no history. Provenance appears in mark form only, never as a sentence on who stated a line or when. Prose never restates a count of items a list beside it carries, as in "ten further questions stay open". The list is the count, and the sentence goes stale on the next addition.
 
 ### Name Inputs by Their Shape
 
@@ -302,7 +302,7 @@ Documentation drifts when a change touches code but not the specs that describe 
 
 ### When Editing a Derived Brief
 
-1. **Provenance marks survive every edit** (the `derive-briefs` skill owns the forms). Update the statement and keep its mark; a *derived* mark becomes `(confirmed <date>)` only when a human confirms the statement.
+1. **Provenance marks survive every edit** (the `derive-briefs` skill owns the forms). Update the statement and keep its mark; a *derived* mark becomes `(confirmed <date>)` only when a human confirms the statement. A statement the owner made in the request is confirmed as written. On a brief that carries marks it takes `(confirmed <intake date>)`; a brief without marks gives it none.
 2. **A `Provenance: not recoverable` section stays unrecovered** until a human supplies the reasoning. A plausible reconstruction is a defect, not an improvement.
 
 ## Agent Optimization

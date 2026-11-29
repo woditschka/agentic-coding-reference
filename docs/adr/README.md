@@ -79,3 +79,4 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-11-28 | [The Bar Requires a Finished Pipeline](2026-11-28-the-bar-requires-a-finished-pipeline.md) | Accepted |
 | 2026-11-28 | [The Gate Always Runs in Full](2026-11-28-the-gate-always-runs-in-full.md) | Accepted |
 | 2026-11-28 | [The Root Is Held While a Dispatch Is Owed](2026-11-28-the-root-is-held-while-a-dispatch-is-owed.md) | Accepted |
+| 2026-11-29 | [Producers Check What Reviewers Check](2026-11-29-producers-check-what-reviewers-check.md) | Accepted |

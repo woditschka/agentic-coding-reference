@@ -34,7 +34,11 @@ The ubiquitous language is durable memory — the agent's vocabulary across sess
 
 **Entry format.** Each entry has a one-sentence definition; an optional `Relationships:` line; an optional `Avoid:` line listing terms-not-to-use for the same concept. An example dialogue at the bottom of the file shows several terms interacting in a worked exchange. See `docs/ubiquitous-language.md` itself for the format header.
 
-**Forbidden:** drafting the PRD with terms not in `docs/ubiquitous-language.md`. If a needed term is missing, write it first.
+**Owner absent.** With the owner recorded absent at intake, a term resolves on the word the quoted request or decisions use for the concept. When they use none, the introducing agent takes the plainest word no entry already claims. Either way it writes the entry and records the term in its record's `notes` as an open point for the owner.
+
+**Who writes an entry.** The agent whose text introduces a term writes its entry: this expert for a requirement term, the system-design-expert for a design term, on any dispatch. That write adds or amends the entry for that term alone; any other change to the file stays with this expert as its steward.
+
+**Forbidden:** drafting the PRD with terms not in `docs/ubiquitous-language.md`. If a needed term is missing, write it first. A phrase is a term when the text uses it as a name that recurs or that another document or the code refers back to.
 
 ## PRD Boundary and Prohibited Patterns
 
@@ -179,4 +183,13 @@ The `test_names` value is a placeholder: use names matching this project's `test
 
 Follow the writing standards in the [`document-writing`](../document-writing/documentation-standards.md) skill — the language-agnostic rulebook the `doc-reviewer` enforces.
 
-**Pre-handoff self-check.** Before appending the record, re-read every brief line the dispatch wrote or changed — the PRD, `docs/ubiquitous-language.md`, and any non-goal ADR. Three checks: behavioral language only — no mechanism, no code-element name, no constant value, no rationale prose after an ADR link. Every sentence within the 30-word standard. Provenance marks preserved (`document-writing` § When Editing a Derived Brief). A violation caught here costs one edit; caught by the doc-reviewer it costs the slice a review round.
+**Pre-handoff self-check.** The doc-reviewer holds these lines to the `document-writing` checklist, so the same checks run here first. Before appending the record, re-read every brief line the dispatch wrote or changed — the PRD, `docs/ubiquitous-language.md`, and any non-goal ADR. Six checks:
+
+1. Behavioral language only — no mechanism, no code-element name, no constant value, no rationale prose after an ADR link.
+2. Every sentence within the 30-word standard.
+3. Provenance in mark form only, and every mark preserved (`document-writing` § When Editing a Derived Brief).
+4. Current-state prose: no history, no sentence on who stated a line or when, no slice sequencing, no count a list beside it carries (`documentation-standards.md` § Describe the Current State).
+5. Every term the dispatch introduces has its entry, and no word on an entry's Avoid list names that entry's concept (test for a term: § Ubiquitous Language Discipline).
+6. No fact elsewhere in the briefs went stale. Grep the briefs for each name, count, ordinal, and listing the change touches, and for an open question it answers; correct each match the change made wrong.
+
+A violation caught here costs one edit; caught by the doc-reviewer it costs the slice a review round.

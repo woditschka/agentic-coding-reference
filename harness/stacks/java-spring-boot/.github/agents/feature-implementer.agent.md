@@ -90,7 +90,7 @@ Load the `tdd-workflow` skill for the TDD cycle, design-check decision tree, and
 
 ## Standards
 
-Follow the Google Java Style Guide and project conventions in `docs/system-design.md` for code. Follow `docs/testing-principles.md` and AGENTS.md "Testing Strategy" for tests. After implementing features that add or change configuration properties, update `application.yml` and the `@ConfigurationProperties` record per the `code-quality-gate` skill § Configuration Sync.
+Follow the Google Java Style Guide and project conventions in `docs/system-design.md` for code. A condition repeated across sibling template elements is computed once, with `th:with` or a fragment (`tdd-principles.md` § Code That Reads Cold). Follow `docs/testing-principles.md` and AGENTS.md "Testing Strategy" for tests. After implementing features that add or change configuration properties, update `application.yml` and the `@ConfigurationProperties` record per the `code-quality-gate` skill § Configuration Sync.
 
 ## Temporary Files
 

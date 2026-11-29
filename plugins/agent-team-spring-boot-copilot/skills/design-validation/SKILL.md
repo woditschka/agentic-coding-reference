@@ -78,7 +78,7 @@ When the project being triaged has substantial existing docs and source code (i.
 3. Identify variations and aliases (same concept named different ways across files).
 4. Propose a candidate term list with one-line definitions and `Avoid:` lines for the alias variants you found.
 5. Include the candidate list in the `consultation-request` with the foundational questions; root presents it for confirmation, refinement, and additions.
-6. On the re-dispatch, write the confirmed set to `docs/ubiquitous-language.md` (this is the one path where you write to that file — usually owned by product-requirements-expert; the seeding case is the exception).
+6. On the re-dispatch, write the confirmed set to `docs/ubiquitous-language.md`. Seeding is the one path where you write entries the slice did not introduce; otherwise the file is the product-requirements-expert's.
 
 On a fresh project (no substantial code yet), the vocabulary seed is whatever the user names during root's interview — much shorter.
 
@@ -200,11 +200,21 @@ When updating `docs/system-design.md`, follow the state-vs-history split: the do
 | "Why" prose in `docs/system-design.md` (paragraphs explaining a decision's rationale) | Critical | Move to a new ADR or extend an existing one; replace with a short rule + ADR back-link |
 | Imperative line in `docs/system-design.md` (Do/Don't/Always/Never/Require) without an ADR back-link | High | Add the ADR link inline; if no ADR exists, write one before landing the rule |
 | Trade-off discussion in `docs/system-design.md` | High | Move to the ADR's Decision + Consequences sections |
-| Resolve domain terms against `docs/ubiquitous-language.md` | — | Use canonical ubiquitous-language terms in `architectural_fit` and `notes`; add new terms to the ubiquitous-language doc when introducing them |
+| Resolve domain terms against `docs/ubiquitous-language.md` | — | Use canonical ubiquitous-language terms in `architectural_fit` and `notes`. A term the design introduces gets its entry from this dispatch, whatever the verdict (`prd-authoring` § Ubiquitous Language Discipline) |
 
 The split is the kernel state-vs-history property: `docs/system-design.md` carries current state; `docs/adr/` carries the path to each decision. `document-writing` enforces the ADR back-link rule on every imperative line.
 
-**Pre-handoff self-check.** Before appending the record, re-read every brief line the dispatch wrote or changed. Three checks: state statements only in `docs/system-design.md` — no causal clause; a rationale worth keeping becomes an ADR with a back-link (an ADR's own Rationale stays causal by design). Every sentence within the 30-word writing standard. Provenance marks preserved (`document-writing` § When Editing a Derived Brief). A violation caught here costs one edit; caught by the doc-reviewer it costs the slice a review round.
+**Pre-handoff self-check.** The doc-reviewer holds these lines to the `document-writing` checklist, so the same checks run here first. Before appending the record, re-read every brief line the dispatch wrote or changed. Seven checks:
+
+1. State statements only in `docs/system-design.md` — no causal clause; a rationale worth keeping becomes an ADR with a back-link (an ADR's own Rationale stays causal by design).
+2. Every sentence within the 30-word writing standard.
+3. Provenance in mark form only, and every mark preserved (`document-writing` § When Editing a Derived Brief).
+4. Current-state prose, ADRs included: no history, no slice sequencing, no count a list beside it carries (`documentation-standards.md` § Describe the Current State).
+5. No line a source or data change would silently invalidate: no field list, constant literal, or count copied from source or data (`documentation-standards.md` § Abstraction Level).
+6. Every term the design introduces has its entry, and no word on an entry's Avoid list names that entry's concept (test for a term: `prd-authoring` § Ubiquitous Language Discipline).
+7. No fact elsewhere in the briefs went stale. Grep the briefs for each name, count, ordinal, and listing the change touches, and for an open question it answers; correct each match the change made wrong.
+
+A violation caught here costs one edit; caught by the doc-reviewer it costs the slice a review round.
 
 ## Design Principles
 
@@ -249,7 +259,7 @@ See `docs/security-principles.md` — the project's trust-boundary map (§ Trust
 
 See `docs/system-design.md` § Scale and Load — the rows implementer and reviewer both select and judge against (`tdd-principles` § Fit for the Workload). Write the row, never a private estimate:
 
-- [ ] Each path the slice adds that scales with data has a row: dominant operations, realistic size, access pattern, and the chosen form. A hot-path row also states the form's time and space bound with its kind: worst-case, average, or amortized. A new row is a `minor` verdict at least; `covered` cites an existing row only. A figure nobody knows is written as "unrecorded, treated as bounded", so the simplest correct form is the recorded design until the owner corrects the row
+- [ ] Each path the slice adds that scales with data has a row: dominant operations, realistic size, access pattern, and the chosen form. A hot-path row also states the form's time and space bound with its kind: worst-case, average, or amortized. A new row is a `minor` verdict at least; `covered` cites an existing row only. A size is a bound or an order of magnitude, never a figure read off seed, fixture, or sample data. Such data is not the workload, and its next edit leaves the row wrong. A figure nobody knows is written as "unrecorded, treated as bounded", so the simplest correct form is the recorded design until the owner corrects the row
 - [ ] A `risks` entry cites the row: `risk` names the path and its row, `mitigation` names the form; a bounded path's mitigation is "simplest readable form"
 - [ ] A structure or algorithm the design hand-writes where a library offers one is a recorded exception: an ADR, and the row's Form column linking it. Security-sensitive code is never hand-written
 

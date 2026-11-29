@@ -59,7 +59,7 @@ After the last TDD cycle, run the final gate's checks (`code-quality-gate` skill
 |---|---|
 | `fit-for-purpose` | Anything here that the spec did not ask for? |
 | `spec-grounded` | Is every change traceable to a requirement, or am I drifting? |
-| `legible-cold` | Would a stranger reading this in two years understand intent without me? Does every function read at one level of abstraction and call only one level down or sideways? |
+| `legible-cold` | Would a stranger reading this in two years understand intent without me? Does every function read at one level of abstraction and call only one level down or sideways? Is a condition or computation repeated at sibling sites, in code or a template, written once and referenced? |
 | `correct` | Does the code handle every spec case and every listed failure mode? Did a rename or signature change keep every call site, a framework-bound name such as a request parameter included? |
 | `tested-as-spec` | Do test names read as the spec? Any tests of implementation detail? Any mocks inside the boundary? Is each rule tested once, at the unit that owns it, never again through a client's suite? Then run the Test-Conventions Walk below. |
 | `consistent-with-codebase` | Does the change match neighboring patterns? Any unjustified deviations? Does a matched neighbor break a security law? Then the match is the defect, not the deviation. Does each new decision, mapping, and parse sit where `docs/architecture-principles.md` places it, or did a neighbor's placement win? |
