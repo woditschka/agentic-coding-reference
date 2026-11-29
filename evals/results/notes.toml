@@ -708,7 +708,7 @@ text = """
 The bar is versioned from this date. Bar 2 clears an implementing run only
 when its pipeline finished: the runner's completion rule names nothing
 ([README](../README.md#bar-versions)). Every run on record reads under bar 1
-and keeps its recorded reading; `†` marks those rows. Of the 452 bar-1 runs,
+and keeps its recorded reading. Of the 452 bar-1 runs,
 38 show an unfinished pipeline under the completion rule of this date. 19
 carry the label in their record, and the rule over the committed ledgers
 names 19 more among the 125 results that predate the field. 36 are

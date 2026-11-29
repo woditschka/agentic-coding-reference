@@ -4,6 +4,7 @@
 The folders are the ground truth; every view is derived and deterministic,
 and --check renders without writing and fails on drift from any committed
 view. Every rendered string is scrubbed to stay inert in a terminal.
+--noise prints the acceptance threshold and the per-task chance ranges.
 """
 
 import datetime
@@ -12,6 +13,7 @@ import functools
 import itertools
 import json
 import math
+import random
 import re
 import statistics
 import subprocess
@@ -61,6 +63,11 @@ ESCALATION_CONFIRMED_REPS = 3
 RECOST_MAX_GAP = 0.10
 COST_GAP_MARK = "‡"
 
+# The date of the bar-2 change, the last day a run was recorded under bar 1.
+# A run started later holds a bar-1 reading only through a runner that
+# predates the stamp, so it reads under the current bar.
+BAR_1_LAST_DAY = "2026-11-28"
+
 # One table per task, versions newest first, each concern its own column.
 TREND_INTRO = (
     "One table per task, its description under the heading and its frozen"
@@ -80,11 +87,11 @@ _TREND_BULLETS = (
     " three are machine-verified. The last reads the run's ledger and can"
     " only withhold a pass. A refusal task's section states its own inverted"
     " bar.",
-    "- `†` closing a Reps cell marks a row whose reps all read under bar 1,"
-    " which clears without a finished pipeline. In a row that mixes bars,"
-    " `†` follows each bar-1 rep. An unmarked rep reads under bar 2 (Bar"
-    " versions, below). `(unfinished)` names a bar-2 rep the"
-    " finished-pipeline condition refuses.",
+    f"- Runs recorded up to {BAR_1_LAST_DAY} read under bar 1, which cleared a"
+    " run without requiring a finished pipeline. Runs after that date read"
+    " under bar 2 (Bar versions, below), and each rep's link carries its"
+    " date. `(unfinished)` names a bar-2 rep the finished-pipeline condition"
+    " refuses.",
     "- Outcome, in a refusal section only, names each rep's fate in Reps"
     " order: `refused` is the inverted bar's pass, `refused*` one without"
     " the advisory consultation record, `implemented` means the diff"
@@ -167,10 +174,6 @@ BAR_VERSION = 2
 BAR_FINISHED_PIPELINE = 2
 # A folder without the stamp was recorded before the stamp existed.
 BAR_UNSTAMPED = 1
-# The date of the bar-2 change, the last day a run was recorded under bar 1.
-# A run started later holds a bar-1 reading only through a runner that
-# predates the stamp, so it reads under the current bar.
-BAR_1_LAST_DAY = "2026-11-28"
 _START_DAY = re.compile(r"^(\d{4}-\d{2}-\d{2})T")
 # The label of a bar-2 run that recorded no ledger, or no completion fact.
 NO_PIPELINE_RECORD = "no pipeline record"
@@ -185,7 +188,6 @@ LATE_IMPLEMENTATION = "implementation after the last review"
 ROUTER_OWES_DISPATCH = "router still names a dispatch"
 ROUTE_DISPATCH = "dispatch"
 IMPLEMENTER_ROLE = "feature-implementer"
-BAR_1_MARK = "†"
 # The completion label is derived from the agent-authored ledger, so its
 # rendered length is bounded like the other ledger-derived texts.
 MAX_LABEL_CHARS = 160
@@ -1456,7 +1458,7 @@ def _bar_1(r: Run) -> bool:
 def bar_cell(cell_runs: list[Run], *, provisional: bool = False) -> str:
     """Render the Bar cell: reps cleared over reps run."""
     # The battery's published-figures check reads this cell as two bare
-    # counts, so the bar-version mark sits in the Reps cell (`_reps_cell`).
+    # counts, so every per-rep mark sits in the Reps cell (`_reps_cell`).
     n = len(cell_runs)
     cleared = sum(1 for r in cell_runs if r.cleared)
     mark = "~" if provisional else ""
@@ -2379,10 +2381,136 @@ def _sweep_lines(runs: list[Run], layout: _Layout) -> list[str]:
     return lines
 
 
+# One (task, version, pin, delivery spend) reading of a rep with a known spend.
+SpendReading = tuple[str, str, str, float]
+NOISE_MIN_REPS = 3
+NOISE_ARM_REPS = 3
+NOISE_DRAWS = 20_000
+NOISE_SEED = 20261128
+NOISE_QUANTILE = 0.95
+NOISE_Z = 1.96
+NOISE_RISES = (0.30, 0.15)
+
+
+def noise_cells(readings: Iterable[SpendReading]) -> dict[str, list[list[float]]]:
+    """Group the newest version's pin into per-task cells of three or more priced reps."""
+    rows = list(readings)
+    if not rows:
+        return {}
+    pin = max(rows, key=lambda row: version_key(row[1]))[2]
+    cells: dict[tuple[str, str], list[float]] = {}
+    for task, version, row_pin, spend in rows:
+        if row_pin == pin:
+            cells.setdefault((task, version), []).append(spend)
+    by_task: dict[str, list[list[float]]] = {}
+    for (task, _version), spends in sorted(cells.items()):
+        if len(spends) >= NOISE_MIN_REPS and statistics.median(spends) > 0:
+            by_task.setdefault(task, []).append(spends)
+    return by_task
+
+
+def task_half_widths(cells: dict[str, list[list[float]]]) -> dict[str, float]:
+    """Return each task's 95% half-width of a three-against-three cost delta."""
+    # The median within-cell coefficient of variation, carried to the
+    # difference of two three-rep means by a normal approximation.
+    scale = NOISE_Z * math.sqrt(2 / NOISE_ARM_REPS)
+    return {
+        task: scale
+        * statistics.median(statistics.stdev(c) / statistics.mean(c) for c in found)
+        for task, found in cells.items()
+    }
+
+
+@dataclass(frozen=True, slots=True)
+class SweepNoise:
+    """How far the total of a three-rep sweep moves by chance, and what the threshold catches."""
+
+    threshold: float
+    # The share of resampled sweeps past the threshold, per true rise.
+    caught: dict[float, float]
+
+
+def sweep_noise(cells: dict[str, list[list[float]]]) -> SweepNoise | None:
+    """Resample two arms of three rep-sets and return the 95th percentile of their ratio of means."""
+    # Each rep is normalised by its cell's median, so a task's pool holds the
+    # spread and no version's level. A rep-set draws one rep per task at the
+    # task's median cell level. The seed is fixed: the figure is a record.
+    if not cells:
+        return None
+    pools = [
+        (
+            statistics.median(statistics.median(c) for c in found),
+            [spend / statistics.median(c) for c in found for spend in c],
+        )
+        for _task, found in sorted(cells.items())
+    ]
+    rng = random.Random(NOISE_SEED)
+
+    def arm() -> float:
+        return sum(
+            level * rng.choice(pool)
+            for _ in range(NOISE_ARM_REPS)
+            for level, pool in pools
+        )
+
+    ratios = sorted(arm() / arm() for _ in range(NOISE_DRAWS))
+    threshold = ratios[int(NOISE_QUANTILE * NOISE_DRAWS)] - 1
+    caught = {
+        rise: sum(1 for r in ratios if r * (1 + rise) > 1 + threshold) / NOISE_DRAWS
+        for rise in NOISE_RISES
+    }
+    return SweepNoise(threshold, caught)
+
+
+def _run_readings(runs: list[Run]) -> list[SpendReading]:
+    """Return the priced tagged reps as noise readings."""
+    return [
+        (r.task, r.version, r.model_requested, r.agent_spend)
+        for r in runs
+        if r.spend_known and not r.version.startswith(DEV_LABEL_PREFIX)
+    ]
+
+
+def noise_bullet(runs: list[Run]) -> list[str]:
+    """Render the legend line of each task's chance range, or nothing without three-rep cells."""
+    widths = task_half_widths(noise_cells(_run_readings(runs)))
+    if not widths:
+        return []
+    ranges = ", ".join(f"{scrub(task)} ±{w:.0%}" for task, w in sorted(widths.items()))
+    return [
+        "- By chance alone a three-against-three Δ moves within these ranges, 95%"
+        f" of the time: {ranges}. They read the cells on the newest row's pin"
+        " (README § Per-task noise)."
+    ]
+
+
+def noise_report(data_path: Path) -> str:
+    """Render the acceptance threshold and the per-task ranges from the trend data file."""
+    reps = json.loads(data_path.read_text(encoding="utf-8"))["reps"]
+    cells = noise_cells(
+        (r["task"], r["version"], r["model_pin"], r["agent_spend_usd"])
+        for r in reps
+        if r["spend_known"]
+    )
+    noise = sweep_noise(cells)
+    if noise is None:
+        return "no cell of three or more priced reps on record"
+    lines = [f"sweep total threshold: +{noise.threshold:.1%}"]
+    lines += [
+        f"a {rise:.0%} rise in the total is caught in {share:.0%} of sweeps"
+        for rise, share in noise.caught.items()
+    ]
+    lines += [
+        f"{task}: ±{width:.0%} over {len(cells[task])} cells"
+        for task, width in sorted(task_half_widths(cells).items())
+    ]
+    return "\n".join(lines)
+
+
 def table_section(runs: list[Run], notes: tuple[Note, ...] = ()) -> list[str]:
     """Render the trend tables, the sweep spend, the judge medians, the defect probes, and scope coverage."""
     layout = _layout(runs)
-    bullets = list(_TREND_BULLETS)
+    bullets = [*_TREND_BULLETS, *noise_bullet(runs)]
     if _has_comparable_pair(runs):
         bullets.append(_PROVISIONAL_BULLET)
     lines: list[str] = ["### Trend by task", "", *bullets, ""]
@@ -2697,20 +2825,13 @@ def rep_link(r: Run) -> str:
 
 
 def _reps_cell(reps: list[Run], *, row_mark: bool) -> str:
-    """Render a row's rep links, marking the reps read under bar 1."""
-    # A row that mixes bars marks each bar-1 rep. A row of bar-1 reps only
-    # carries one closing mark where the caller asks for a row mark.
-    earlier = sum(1 for r in reps if _bar_1(r))
-    mixed = 0 < earlier < len(reps)
-    links = ", ".join(
+    """Render a row's rep links, with each rep's marks where the caller asks for them."""
+    return ", ".join(
         rep_link(r)
-        + (BAR_1_MARK if mixed and _bar_1(r) else "")
         + (COST_GAP_MARK if row_mark and r.cost_gap is not None else "")
         + (_rep_mark(r) if row_mark else "")
         for r in reps
     )
-    closing = row_mark and earlier == len(reps)
-    return f"{links} {BAR_1_MARK}" if closing else links
 
 
 def _roster_verdict(r: Run) -> str:
@@ -4028,6 +4149,9 @@ def _write_views(views: dict[Path, str]) -> None:
 def main(argv: list[str] | None = None) -> int:
     """Regenerate the derived views, or with --check report any drift from them."""
     flags = (argv if argv is not None else sys.argv)[1:]
+    if "--noise" in flags:
+        print(noise_report(TREND_DATA))
+        return 0
     runs, unloaded = scan_runs()
     for folder in unloaded:
         print(folder.message, file=sys.stderr)

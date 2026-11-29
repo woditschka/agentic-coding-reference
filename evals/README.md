@@ -82,6 +82,28 @@ The record states how far two cells of one task differ by chance. The figures re
 
 Method: CV is a cell's sample standard deviation of per-rep delivery spend over its mean, medianed across the task's cells; the half-width is 1.96 × CV × √(2/3). The half-width is a normal approximation over spreads that three reps estimate loosely, so it is a floor. The rep-set row sums the five tasks' median cell means and combines their spreads as independent.
 
+`python3 evals/summarize.py --noise` prints these ranges and the acceptance threshold (§ Accepting a sweep) from `trend-data.json`. `TREND.md` derives the same ranges into its legend at render time.
+
+### Accepting a sweep
+
+An acceptance sweep runs three reps of each task against a baseline version. It replaces a per-task rule of the form "each task's mean within 20% of the previous version", which the per-task noise does not support.
+
+A sweep passes when all of these hold:
+
+- Every run clears the bar: the hidden tests pass and the pipeline finished.
+- The refusal task refuses in every run and changes no source file.
+- The total cost of the five tasks is at most 13% above the baseline version's total.
+- No task's median judge score on any facet drops by a full point against the baseline.
+- The checks a change names for itself, counted in the ledgers, hold.
+
+Each task's cost, time and delta are shown and not judged. A single task outside its own chance range (§ Per-task noise) is a flag, not a failure: it marks the sweep "read this task's ledgers before accepting".
+
+Results are worded to what the rule resolves. Passing means no regression above about 13% was found. A saving under about 13% is recorded as unmeasured. A comparison across a changed SUT base or model pin is marked, and shows nothing about the harness alone.
+
+The rule catches a 30% rise in the total about 98 times in 100, and a 15% rise about three times in five. It raises about one false alarm in twenty.
+
+The 13% and the per-task ranges come from the recorded runs on the current model pin. `summarize.py --noise` recomputes them, and they are recomputed when the pin or the task set changes. The script resamples two arms of three rep-sets from the per-task pools, each rep normalised by its cell's median, under a fixed seed. The threshold is the 95th percentile of the ratio of the arms' means, 12.6% on the record through v0.5.1; the two catch rates read 98% and 62%.
+
 ### Bar versions
 
 The bar is versioned, and a run is read under the version it ran under. The runner stamps the version into `result.json` as `bar` at run time. A run folder without the stamp, started no later than 2026-11-28, reads under bar 1. A malformed stamp reads under the current bar, with a warning on stderr: no folder recorded before the stamp carries one, so only a stamped run can hold it. A run started after 2026-11-28 without a valid bar-2 stamp reads under the current bar as well, with the same warning. Such a folder comes from a runner checked out before the stamp, and its date shows the bar it ran beside. A change of the bar rewrites no recorded `result.json`.
@@ -97,7 +119,7 @@ An unfinished run costs what any below-bar rep costs. Its spend stays in the cel
 
 Status, oracle and suite are machine-verified. The label reads the agent-authored ledger, a Tier B source, and it only withholds: bar 2 clears no run that bar 1 refuses. A forged approval therefore buys at most the bar-1 reading, which rests on the machine-verified facts. The refusal bar is the same under both versions (§ Refusal tasks). The checkpoint ladder is the same too, so an unfinished rep can hit every step.
 
-The derived views say which bar a rep was read under. `TREND.md` closes the Reps cell of a row of bar-1 reps with `†`. In a row that mixes bars the mark follows each bar-1 rep, and an unfinished bar-2 rep is named beside its link. Its Bar versions section lists, per version, the bar-1 runs that show an unfinished pipeline. The label is the recorded one; where the record carries none, the section derives it from the committed ledger under the current rule. That derivation feeds the section alone and changes no folder's bar reading. `trend-data.json` carries each rep's `bar`, and a run page shows the condition in its verdict table. A cell can hold reps of both versions, each read under its own. The trend does not partition by bar version: a delta across the boundary carries the bar change, as a delta across epochs carries SUT drift (§ Epochs). The Δ cell marks both: `(bar)` where the two rows' bar versions differ, `(base)` where their SUT bases differ.
+The derived views say which bar a rep was read under. `TREND.md` carries no per-row mark: its legend dates the two bars, and each rep's link carries its date. An unfinished bar-2 rep is named beside its link. Its Bar versions section lists, per version, the bar-1 runs that show an unfinished pipeline. The label is the recorded one; where the record carries none, the section derives it from the committed ledger under the current rule. That derivation feeds the section alone and changes no folder's bar reading. `trend-data.json` carries each rep's `bar`, and a run page shows the condition in its verdict table. A cell can hold reps of both versions, each read under its own. The trend does not partition by bar version: a delta across the boundary carries the bar change, as a delta across epochs carries SUT drift (§ Epochs). The Δ cell marks both: `(bar)` where the two rows' bar versions differ, `(base)` where their SUT bases differ.
 
 ## Reading the figure
 
@@ -242,6 +264,7 @@ python3 evals/run_eval.py --version v0.2.0               # one version, all task
 python3 evals/run_eval.py --version dev --task visit-edit --reps 2
 python3 evals/run_eval.py --judge-runs                   # judge recorded runs post-hoc
 python3 evals/summarize.py                               # regenerate the derived views
+python3 evals/summarize.py --noise                       # acceptance threshold and per-task ranges
 ```
 
 A version comparison runs both arms in one invocation, not because that makes the numbers rigorous, but because it removes two avoidable confounds:

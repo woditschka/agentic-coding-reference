@@ -596,37 +596,8 @@ class BarCutover(unittest.TestCase):
 class BarVersionMarks(unittest.TestCase):
     """The derived views say which bar a row was read under."""
 
-    def test_a_trend_row_marks_each_bar_1_rep_and_no_bar_2_rep(self) -> None:
-        runs = [
-            a_run(bar=EARLIER_BAR, incomplete=NEVER_REVIEWED),
-            a_run(rep=2, folder=SECOND_FOLDER),
-        ]
-
-        row = table_rows(table_section(runs), "Trend by task")[0]
-
-        self.assertIn(
-            f"| {run_link(SOME_FOLDER, 1)}†, {run_link(SECOND_FOLDER, 2)} | 2/2 |",
-            row,
-        )
-
     def test_the_bar_cell_stays_two_bare_counts(self) -> None:
         self.assertEqual(bar_cell([a_run(bar=EARLIER_BAR)]), "1/1")
-
-    def test_the_roster_marks_each_bar_1_rep_and_names_an_unfinished_one(
-        self,
-    ) -> None:
-        runs = [
-            a_run(bar=EARLIER_BAR, incomplete=NEVER_REVIEWED),
-            a_run(rep=2, folder=SECOND_FOLDER, incomplete=NEVER_REVIEWED),
-        ]
-
-        row = next(line for line in roster_section(runs) if line.startswith("| v"))
-
-        self.assertIn(
-            f"| {run_link(SOME_FOLDER, 1)}†, {run_link(SECOND_FOLDER, 2)}"
-            " | cleared · wasted (unfinished) |",
-            row,
-        )
 
     def test_a_trend_row_names_an_unfinished_bar_2_rep(self) -> None:
         lines = table_section([a_run(incomplete=UNCONVERGED)])
@@ -635,33 +606,24 @@ class BarVersionMarks(unittest.TestCase):
 
         self.assertIn("README.md) (unfinished) | 0/1 |", row)
 
-    def test_a_row_of_bar_1_reps_carries_one_closing_mark(self) -> None:
+    def test_a_row_of_bar_1_reps_carries_no_mark(self) -> None:
         runs = [
-            a_run(bar=EARLIER_BAR, incomplete=UNCONVERGED),
-            a_run(bar=EARLIER_BAR, rep=2, folder=SECOND_FOLDER),
+            a_run(bar=EARLIER_BAR, incomplete=NEVER_REVIEWED),
+            a_run(rep=2, folder=SECOND_FOLDER),
         ]
 
         row = table_rows(table_section(runs), "Trend by task")[0]
 
         self.assertIn(
-            f"| {run_link(SOME_FOLDER, 1)}, {run_link(SECOND_FOLDER, 2)} † | 2/2 |",
-            row,
+            f"| {run_link(SOME_FOLDER, 1)}, {run_link(SECOND_FOLDER, 2)} | 2/2 |", row
         )
 
-    def test_a_row_of_bar_2_reps_carries_no_mark(self) -> None:
-        row = table_rows(table_section([a_run()]), "Trend by task")[0]
-
-        self.assertNotIn("†", row)
-
-    def test_a_roster_row_of_bar_1_reps_carries_no_mark(self) -> None:
-        rows = roster_section([a_run(bar=EARLIER_BAR)])
-
-        self.assertNotIn("†", "\n".join(rows))
-
-    def test_the_legend_explains_the_mark_once(self) -> None:
+    def test_the_legend_dates_the_two_bars_once(self) -> None:
         text = render([a_run(bar=EARLIER_BAR)])
 
-        self.assertEqual(text.count("- `†` closing a Reps cell marks a row"), 1)
+        self.assertEqual(
+            text.count("- Runs recorded up to 2026-11-28 read under bar 1"), 1
+        )
 
     def test_the_data_view_records_each_rep_bar_version(self) -> None:
         views = trend_views(
@@ -673,6 +635,57 @@ class BarVersionMarks(unittest.TestCase):
         self.assertEqual(
             [row["bar"] for row in reps], [EARLIER_BAR, FINISHED_PIPELINE_BAR]
         )
+
+
+class ChanceRange(unittest.TestCase):
+    """The chance range of a cost delta is derived from the recorded cells."""
+
+    def a_cell(self, version: str, spends: tuple[float, ...]) -> list[Run]:
+        return [
+            a_run(version=version, rep=n, cost=spend)
+            for n, spend in enumerate(spends, start=1)
+        ]
+
+    def test_the_legend_states_the_range_of_a_task_with_three_rep_cells(self) -> None:
+        runs = self.a_cell(SOME_VERSION, (9.0, 10.0, 11.0))
+
+        (line,) = summarize.noise_bullet(runs)
+
+        self.assertIn(f"{SOME_TASK} ±16%", line)
+
+    def test_a_series_without_a_three_rep_cell_carries_no_line(self) -> None:
+        self.assertEqual(
+            summarize.noise_bullet(self.a_cell(SOME_VERSION, (9.0, 11.0))), []
+        )
+
+    def test_only_the_newest_version_pin_is_read(self) -> None:
+        runs = self.a_cell(NEWER_VERSION, (10.0, 10.0, 10.0)) + [
+            a_run(version=OLDER_VERSION, rep=n, cost=c, model_requested="claude-other")
+            for n, c in enumerate((1.0, 10.0, 30.0), start=1)
+        ]
+
+        (line,) = summarize.noise_bullet(runs)
+
+        self.assertIn(f"{SOME_TASK} ±0%", line)
+
+    def test_the_recorded_threshold_sits_between_5_and_30_percent(self) -> None:
+        report = summarize.noise_report(summarize.TREND_DATA)
+
+        found = re.search(r"threshold: \+([0-9.]+)%", report)
+        assert found is not None
+        threshold = float(found.group(1))
+        self.assertGreater(threshold, 5.0)
+        self.assertLess(threshold, 30.0)
+        self.assertEqual(report, summarize.noise_report(summarize.TREND_DATA))
+
+    def test_a_larger_rise_is_caught_more_often(self) -> None:
+        cells = {SOME_TASK: [[9.0, 10.0, 11.0], [8.0, 10.0, 13.0]]}
+
+        noise = summarize.sweep_noise(cells)
+
+        assert noise is not None
+        self.assertGreater(noise.caught[0.30], noise.caught[0.15])
+        self.assertGreater(noise.threshold, 0.0)
 
 
 class BarVersionsSection(unittest.TestCase):
