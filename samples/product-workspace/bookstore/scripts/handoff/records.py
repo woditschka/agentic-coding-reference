@@ -385,6 +385,16 @@ class BuildFailure:
 
 
 @dataclass(frozen=True, slots=True)
+class CoverageItem:
+    """One item of a build-pass coverage trace: a criterion or an edge case, its tests, or its reason."""
+
+    criterion: int | None = None
+    edge_case: int | None = None
+    tests: tuple[str, ...] = ()
+    reason: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class BuildPass:
     """The `build-pass` record."""
 
@@ -394,6 +404,7 @@ class BuildPass:
     author: str | None = None
     gate_checks_run: tuple[str, ...] = ()
     duration_seconds: float | None = None
+    coverage: tuple[CoverageItem, ...] = ()
     cycles: int | None = None
 
 
@@ -690,7 +701,17 @@ def _build_pass(raw: dict[str, Any]) -> BuildPass:
         author=raw.get("author"),
         gate_checks_run=_scalar_tuple(raw.get("gate_checks_run")),
         duration_seconds=raw.get("duration_seconds"),
+        coverage=_object_tuple(raw.get("coverage"), _coverage_item),
         cycles=raw.get("cycles"),
+    )
+
+
+def _coverage_item(raw: dict[str, Any]) -> CoverageItem:
+    return CoverageItem(
+        criterion=raw.get("criterion"),
+        edge_case=raw.get("edge_case"),
+        tests=_scalar_tuple(raw.get("tests")),
+        reason=raw.get("reason"),
     )
 
 

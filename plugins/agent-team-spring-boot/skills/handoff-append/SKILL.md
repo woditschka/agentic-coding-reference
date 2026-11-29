@@ -57,11 +57,38 @@ EOF
 
 `author` is your agent name. `responding_to` lists the 1-indexed line number(s) of the inbound record(s) the dispatch responds to — your agent definition names the typical anchor; a fresh feature dispatch anchors to its `intake-decision` line, and `[0]` is only for a dispatch with no inbound record at all.
 
+## Build-Pass Coverage Trace
+
+A `build-pass` carries `coverage`: the trace from what the slice owes to the tests that prove it. The slice owes each entry of the active `prd-entry`'s `acceptance_criteria` and each numbered edge case of the requirement's group in `docs/prd.md`. `python3 scripts/grading.py coverage-map --feature <req_id>` lists both with their numbers.
+
+| Item field | Value |
+|---|---|
+| `criterion` | 1-based index into `acceptance_criteria`. An item names a criterion or an edge case, never both. |
+| `edge_case` | The edge case's number in the PRD group. |
+| `tests` | The test functions that prove it. Each matches `test_name_pattern` in `scripts/layout.toml` and is defined under the layout's test globs. |
+| `reason` | In place of tests. On an edge case: why the case is outside this slice. On a criterion: how it is proven where no test can prove it, as in a documentation, schema, or configuration slice. |
+
+```json
+{"type":"build-pass","req_id":"REQ-XX-099","author":"feature-implementer","gate_checks_run":["test","build"],"cycles":4,"coverage":[{"criterion":1,"tests":["<test proving criterion 1>"]},{"criterion":2,"tests":["<first test>","<second test>"]},{"edge_case":1,"tests":["<test proving edge case 1>"]},{"edge_case":2,"reason":"the import path ships in the next slice"}]}
+```
+
+The test names are placeholders: use the names of the tests the slice wrote. One test may prove several items, and one item may name several tests.
+
+The append gate checks the trace and refuses the record, naming each gap:
+
+- a criterion or an edge case with no item, or with neither tests nor a reason;
+- a named test the test tree does not define;
+- a number the slice does not carry.
+
+The gate runs a presence check on text. A name counts as defined when a file under the test globs carries it as a whole word or as a quoted test title. A subtest named `Parent/case` is found by `Parent`. A commented-out or disabled test passes the check, so the test reviewer reads each named test. Whether a test proves its criterion, and whether a reason holds, is that reviewer's judgment. A criterion carried by a reason is a finding unless no test can prove it.
+
+Every `build-pass` of a fix round carries the full trace; the latest one counts. The gate applies to every `build-pass` append of a slice with a `prd-entry`, whatever ledger path the append names. An append is also refused when the check itself cannot run; the refusal says so and names the cause.
+
 ## Writer Commands
 
 | Operation | Command |
 |---|---|
-| Append a record | `python3 scripts/handoff.py append <type>` — record JSON on stdin (canonical form above). A `build-pass` append also runs the review-plan engine and echoes its `review-plan: appended …` line; an engine warning leaves the append green (`route` fails closed to the full battery). It is refused while a `product-requirements-expert` consultation-response naming `docs/prd.md` in `memory_updates` has no `system-design-expert` consultation-response or `design-block` after it; the refusal names the line and the consultation to raise (`tdd-workflow` § TDD Cycle, step 2) |
+| Append a record | `python3 scripts/handoff.py append <type>` — record JSON on stdin (canonical form above). A `build-pass` append also runs the review-plan engine and echoes its `review-plan: appended …` line; an engine warning leaves the append green (`route` fails closed to the full battery). It is refused while a `product-requirements-expert` consultation-response naming `docs/prd.md` in `memory_updates` has no `system-design-expert` consultation-response or `design-block` after it; the refusal names the line and the consultation to raise (`tdd-workflow` § TDD Cycle, step 2). It is also refused while its coverage trace leaves a criterion or an edge case open (§ Build-Pass Coverage Trace) |
 | Next retry counter | `python3 scripts/handoff.py next-retry --req-id <id>` — build-failure records for the `req_id` after the latest `design-block` line, plus one |
 | Anchor a response (`responding_to`, `in_response_to`) | `python3 scripts/handoff.py latest --type <type> [--req-id <id>]` |
 | Whole-file check | `python3 scripts/handoff.py validate` |

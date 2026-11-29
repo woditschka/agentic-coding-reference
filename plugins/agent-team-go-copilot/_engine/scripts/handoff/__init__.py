@@ -141,6 +141,7 @@ from .records import (
     BuildPass as BuildPass,
     ConsultationRequest as ConsultationRequest,
     ConsultationResponse as ConsultationResponse,
+    CoverageItem as CoverageItem,
     DesignBlock as DesignBlock,
     DesignDocAutofix as DesignDocAutofix,
     DispatchStart as DispatchStart,

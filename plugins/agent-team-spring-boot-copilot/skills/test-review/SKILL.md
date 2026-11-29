@@ -77,7 +77,8 @@ The policy is the brief's (§ Mocking Policy) — enforce what it declares, not 
 ### Edge Case Coverage
 - [ ] On a fix round, the fix this review asked for stays on the slice's routes. A delta on a route or flow the slice's bullets do not name is `clarify` to `product-requirements-expert` on `changes_requested`, never approved through (review-workflow tag rule). A bullet the slice does not carry has no test to review
 - [ ] A missing-case finding whose fix adds a business rule to production code states the case and names no home. It is `blocked` at the severity the gap earns, never `autofix` (review-workflow tag rule)
-- [ ] All documented edge cases from prd.md have dedicated test cases — `python3 scripts/grading.py coverage-map --feature <req_id>` lists the PRD group's numbered cases and the declared tests; cite the map in the finding. A listed case is a prompt to read the tests, never a finding by itself; the finding is a case the slice's requirement owns that no test covers
+- [ ] All documented edge cases from prd.md have dedicated test cases — `python3 scripts/grading.py coverage-map --feature <req_id>` lists each acceptance criterion and each numbered case of the PRD group. Beside each it shows the tests the `build-pass` coverage trace names. Cite the map in the finding. A listed case is a prompt to read the tests, never a finding by itself; the finding is a case the slice's requirement owns that no test covers
+- [ ] The coverage trace holds when its tests are read. Each acceptance criterion's named tests prove that criterion; a criterion no test proves is a finding, whatever the trace names. Each edge-case reason states why the case is outside the slice; a reason that does not hold is a finding. A criterion carried by a reason in place of tests is a finding unless no test can prove it. The gate checks only that a named test is present in a test file; a commented-out or disabled test passes it, so read each one. The trace excuses no redundancy: two traced tests through the same equivalence class are still a finding (`tested-as-spec`)
 - [ ] Every Done-when bullet of the slice's requirement has a test whose name states it; the map lists the bullets
 - [ ] Edge case tests use actual examples (not invented data)
 - [ ] Every edge case is a named test, or a row of a `@ParameterizedTest` whose name states every row
@@ -171,6 +172,7 @@ The naming school is the brief's (§ Test Naming); the machine floor is `test_na
 ### [ESCALATE] Issues
 - No integration test for external service
 - A decision path of a public seam with no test, or a second test through the same equivalence class (§ Coverage)
+- An acceptance criterion the trace's tests do not prove, a criterion carried by a reason where a test could prove it, or an edge-case reason that does not hold (§ Coverage)
 - No concurrent access testing for shared state
 
 ### [CLARIFY:security-reviewer] Issues

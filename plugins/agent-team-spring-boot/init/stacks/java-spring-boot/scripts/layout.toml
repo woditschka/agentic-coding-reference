@@ -35,8 +35,8 @@ test = [
     "src/test/**",
 ]
 
-# Framework floor for test method names. Engines and handoff validation
-# match `test_names` entries against this pattern. The naming *school*
+# Framework floor for test method names. Handoff validation matches
+# the test names a build-pass coverage trace carries against this pattern. The naming *school*
 # (BDD style: the{Subject}Should{Outcome}) lives in docs/testing-principles.md;
 # this regex is only the machine-checkable floor the framework imposes.
 test_name_pattern = '^[a-z][A-Za-z0-9_]*$'

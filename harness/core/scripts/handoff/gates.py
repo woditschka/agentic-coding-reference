@@ -19,11 +19,34 @@ from .records import (
     DesignBlock,
     DispatchStart,
     HumanDecision,
+    PrdEntry,
     ReviewFeedback,
     RouteDecision,
 )
 from .repository import PRD_PATH, Repository
 from .schema import sanitize
+
+MAX_ACCEPTANCE_CRITERIA = 12
+
+
+def criteria_over_maximum(record: PrdEntry) -> str | None:
+    """Refuse a prd-entry carrying more acceptance criteria than one slice may."""
+    count = len(record.acceptance_criteria)
+    if count <= MAX_ACCEPTANCE_CRITERIA:
+        return None
+    return (
+        f"prd-entry carries {count} acceptance criteria; a slice carries at most "
+        f"{MAX_ACCEPTANCE_CRITERIA} — split the requirement into slices "
+        "(prd-authoring skill § Slice-Sizing Rule) and append the first"
+    )
+
+
+def owes_coverage_trace(log: Sequence[Entry], record: BuildPass) -> bool:
+    """Return whether the build-pass's slice has a prd-entry, whose criteria its trace must cover."""
+    return any(
+        entry.req_id == record.req_id and isinstance(entry.record, PrdEntry)
+        for entry in log
+    )
 
 
 def review_anchor_missing(log: Sequence[Entry], record: ReviewFeedback) -> str | None:

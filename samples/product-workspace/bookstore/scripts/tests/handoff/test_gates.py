@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The append-time gates: the review anchor, the design sync, the responding-to pointers, the design-block coverage, the named start, the halt an answer names."""
+"""The append-time gates: the review anchor, the design sync, the responding-to pointers, the design-block coverage, the named start, the halt an answer names, the criteria bound, the owed trace."""
 
 import unittest
 
@@ -15,7 +15,13 @@ from handoff import (
     responding_to_dangling,
     review_anchor_missing,
 )
-from handoff.gates import answer_names_no_halt, start_unnamed
+from handoff.gates import (
+    MAX_ACCEPTANCE_CRITERIA,
+    answer_names_no_halt,
+    criteria_over_maximum,
+    owes_coverage_trace,
+    start_unnamed,
+)
 
 from tests.support import A_DESIGN_DOC, FakeRepository, a_record, entries
 
@@ -435,6 +441,45 @@ class HaltAnswer(unittest.TestCase):
         answer = an_answer_to(self.HALT_LINE, req_id="REQ-\x1bX-001")
 
         self.assertNotIn("\x1b", refusal_of(self.LOG, answer))
+
+
+def a_prd_entry(criteria=1, **fields):
+    return a_record(
+        "prd-entry",
+        acceptance_criteria=[f"criterion {n}" for n in range(1, criteria + 1)],
+        **fields,
+    )
+
+
+class CriteriaBound(unittest.TestCase):
+    def test_a_prd_entry_at_the_maximum_lands(self):
+        record = parse_record(a_prd_entry(MAX_ACCEPTANCE_CRITERIA))
+
+        self.assertIsNone(criteria_over_maximum(record))
+
+    def test_a_prd_entry_over_the_maximum_is_refused_naming_the_split(self):
+        over = MAX_ACCEPTANCE_CRITERIA + 1
+
+        refusal = criteria_over_maximum(parse_record(a_prd_entry(over)))
+
+        self.assertEqual(
+            refusal,
+            f"prd-entry carries {over} acceptance criteria; a slice carries at most "
+            f"{MAX_ACCEPTANCE_CRITERIA} — split the requirement into slices "
+            "(prd-authoring skill § Slice-Sizing Rule) and append the first",
+        )
+
+
+class OwedTrace(unittest.TestCase):
+    def test_a_build_pass_of_a_slice_with_a_prd_entry_owes_a_trace(self):
+        log = entries(a_prd_entry())
+
+        self.assertTrue(owes_coverage_trace(log, parse_record(a_build_pass())))
+
+    def test_a_slice_without_a_prd_entry_owes_none(self):
+        log = entries(a_prd_entry(req_id=OTHER_SLICE))
+
+        self.assertFalse(owes_coverage_trace(log, parse_record(a_build_pass())))
 
 
 if __name__ == "__main__":

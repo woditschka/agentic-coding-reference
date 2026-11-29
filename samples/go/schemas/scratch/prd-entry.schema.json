@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "agentic-harness://schemas/scratch/prd-entry.schema.json",
   "title": "product-requirements-expert→system-design-expert handoff record (prd-entry)",
-  "description": "Single JSONL record appended to .scratch/handoff.jsonl by product-requirements-expert. Carries the structured feature scope that system-design-expert needs to begin design work without re-deriving acceptance criteria, file targets, or test names. Conservative required-field set; grow on observed retry deltas, not upfront speculation.",
+  "description": "Single JSONL record appended to .scratch/handoff.jsonl by product-requirements-expert. Carries the structured feature scope that system-design-expert needs to begin design work without re-deriving acceptance criteria or file targets. Conservative required-field set; grow on observed retry deltas, not upfront speculation.",
   "type": "object",
   "required": [
     "type",
@@ -12,8 +12,7 @@
     "title",
     "summary",
     "acceptance_criteria",
-    "file_targets",
-    "test_names"
+    "file_targets"
   ],
   "properties": {
     "type": {
@@ -50,7 +49,7 @@
       "maxLength": 400
     },
     "acceptance_criteria": {
-      "description": "Testable conditions that define done. Each entry is one criterion in plain prose.",
+      "description": "The behaviours that define done, one criterion per behaviour in plain prose. The implementer derives its tests from these and traces each to its tests on the build-pass. The append gate refuses more than 12; the bound is not a schema keyword, so a ledger recorded before the bound still validates.",
       "type": "array",
       "items": {
         "type": "string",
@@ -68,7 +67,7 @@
       "minItems": 1
     },
     "test_names": {
-      "description": "Test functions expected to exist when the feature is complete. Shape is the test_name_pattern from scripts/layout.toml — the single source. At least one required so the implementer's TDD cycle has a concrete first target.",
+      "description": "Deprecated. Test functions an older harness version expected to exist; a new entry omits the field, and the implementer owns every test name. Still validated when present so a recorded ledger routes as it did: at least one name, each matching the test_name_pattern from scripts/layout.toml.",
       "type": "array",
       "items": {
         "type": "string",

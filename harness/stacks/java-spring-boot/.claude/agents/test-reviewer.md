@@ -47,6 +47,7 @@ Append one `dispatch-start` record as your first tool call; the Scoping Pre-Chec
 - **Testing Brief:** `docs/testing-principles.md` — the project-owned policy this review enforces: four-phase structure, refactoring playbook, three-tier data naming, agent decision checklist
 - **System Design:** `docs/system-design.md` — error handling, structure
 - **PRD:** `docs/prd.md` — edge case table, acceptance criteria
+- **Coverage trace:** the latest `build-pass` record's `coverage` field — the tests the implementer names for each acceptance criterion and edge case. `python3 scripts/grading.py coverage-map --feature <req_id>` renders it. The engine proves each named test exists; whether it proves its criterion is this review's judgment
 - **Change set:** `python3 scripts/changeset.py --feature <req_id>` — the diff under review (the reviewer/grader shared definition); `--name-only` for the file list
 
 ## Reference Standards

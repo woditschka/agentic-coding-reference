@@ -119,8 +119,9 @@ Schema: [`schemas/scratch/prd-entry.schema.json`](../../../schemas/scratch/prd-e
 - `type == "prd-entry"`, `author == "product-requirements-expert"` (`system-design-expert` for the refactor-first sibling entry).
 - `req_id` matches `^REQ-[A-Z]+-[0-9]{3}$`. `ts` is a non-empty ISO 8601 string.
 - `title`, `summary` are non-empty strings.
-- `acceptance_criteria`, `file_targets`, `test_names` are non-empty arrays of non-empty strings.
-- Each `test_names` entry matches the `test_name_pattern` regex declared in `scripts/layout.toml`.
+- `acceptance_criteria`, `file_targets` are non-empty arrays of non-empty strings.
+- `test_names` is deprecated and optional; its absence is no defect. An entry that carries it, as a ledger from an older version does, passes only with a non-empty array whose entries match the `test_name_pattern` regex declared in `scripts/layout.toml`.
+- The append gate, not this gate, refuses an entry with more than twelve `acceptance_criteria`; a recorded entry over the bound still routes.
 - Slice continuity, judged against the split entries the gate accepted before. An entry carrying `slice_of` is product-expert authored; its index is 1 or the accepted previous index plus one; a repeat of the previous index is allowed only while that slice is still open; `of` never grows. An entry after a planned open slice carries `slice_of`. A bounced entry never binds a later one (§ Gate 5 names the continuation).
 - Scope-lock: every Non-Goals row (`| NG-n |`) of `docs/prd.md` changed or removed against `HEAD` needs a covering `scope_overrides` entry. An entry carries the row's id, the owner's decision quoted verbatim, and its source. Sources: `intake:<line>` naming a human `intake-decision` for the same `req_id` — the quote must appear in its `decisions` (the request is context, never authority); `consultation:<line>` naming a `consultation-response` with `author: "human"` and the same `req_id` — the quote must appear in that answer; or `dispatch` — legal only while no human `intake-decision` exists anywhere on the log, and rejected once one does; a fresh `req_id` never reopens it. An uncovered change, an entry naming an unchanged row, or an unreadable baseline bounces — fail closed. Unreadable covers a git binary that fails to launch, a non-UTF-8 blob or worktree file, and an oversized `prd.md`. *Added* rows are free: recording newly declined scope is normal scoping work. No repository, an unborn `HEAD`, or a `prd.md` untracked at `HEAD` leaves no recorded baseline, so the check is empty there. The delta is the uncommitted tree: a later `prd-entry` before the slice commit re-carries the covering entries. Doctrine: the request is never the override (`prd-authoring` § Scope Overrides).
 
@@ -168,6 +169,7 @@ Schema: [`schemas/scratch/build-pass.schema.json`](../../../schemas/scratch/buil
 - `author == "feature-implementer"`, valid `req_id` and `ts`.
 - `gate_checks_run` names the check verbs that ran (schema-required, min one item — enforced at append).
 - `cycles`, when present, is the appending dispatch's red-green-refactor count (optional; `build-failure` carries the same field).
+- `coverage`, when present, is the coverage trace: items naming a `criterion` or an `edge_case`, with its `tests` or a `reason` in their place. The field is schema-optional, so a ledger recorded without it routes as before. `append build-pass` refuses an incomplete trace for a slice with a `prd-entry`, on any ledger path, and refuses when the check cannot run (`handoff-append` skill § Build-Pass Coverage Trace). The check runs at append, never at route.
 - `append build-pass` refuses under the design-sync gate (§ Gate 2b) while a requirements answer that changed `docs/prd.md` has no design answer after it.
 
 If the latest is a `build-failure`, apply § Build-Failure Recovery instead.
@@ -305,9 +307,9 @@ When the feature-implementer runs the quality gate and it fails (build error, te
 2. If `retry < 3`, route back to feature-implementer with this prompt context:
    - The latest `build-failure` record (the error output).
    - The latest `design-block` record (the original design).
-   - The active `prd-entry` record (the tests the slice owes).
+   - The active `prd-entry` record (the acceptance criteria the slice owes).
    - The working tree (what already landed).
-   - Instruction: "Fix the build failure described in the latest `build-failure` record, then run `python3 scripts/grading.py coverage-map --feature <req_id>` and finish the owed tests still absent. This is retry N of 3."
+   - Instruction: "Fix the build failure described in the latest `build-failure` record, then run `python3 scripts/grading.py coverage-map --feature <req_id>` and finish the criteria and edge cases it marks owed. This is retry N of 3."
 3. If `retry == 3`, route back to system-design-expert for re-triage with this prompt context:
    - All `build-failure` records for the active `req_id` since the latest `design-block` (the failure trail).
    - The latest `design-block` record.
@@ -352,9 +354,9 @@ Detection reads `.scratch/handoff.jsonl` alone; `route` fires the implementer's 
 2. Count **consecutive truncations**: the run of `feature-implementer` `dispatch-start` records since the latest `design-block`, ending at this one, with **no intervening `feature-implementer` record of any kind** (no `build-pass`, `build-failure`, or `consultation-request`) between them. Any implementer record resets the run to zero. This counter is independent of the `build-failure` `retry` counter and is immune to review-feedback-processing and consultation-resume dispatches (those leave records) — it measures only a genuine continue-truncate loop.
 3. If the consecutive-truncation count `< 3`, re-dispatch the implementer to **continue the same slice**, with this prompt context:
    - The latest `design-block` record (the original design).
-   - The active `prd-entry` record (the tests the slice owes).
+   - The active `prd-entry` record (the acceptance criteria the slice owes).
    - The instruction to re-derive progress from the working tree; an earlier dispatch's partial `build-failure`, if any, is history the tree supersedes.
-   - Instruction: "Continue the slice. Run `python3 scripts/grading.py coverage-map --feature <req_id>` to see which owed tests remain, read the working tree to see what already landed, finish the remaining work, and reach the quality gate. This is continuation N of 3."
+   - Instruction: "Continue the slice. Run `python3 scripts/grading.py coverage-map --feature <req_id>` to see what the slice owes, read the working tree to see which tests already landed, finish the remaining work, and reach the quality gate. This is continuation N of 3."
    Where the runtime offers in-place `continue`, root may use it as the fast-path instead of a fresh re-dispatch — same continuation, same ledger trail.
 4. If the consecutive-truncation count `== 3` (non-convergence — a run of three truncated dispatches produced no record), route to system-design-expert for re-triage, the same destination § Build-Failure Recovery reaches at `retry == 3`. The re-triage decides among three outcomes: a superseding `design-block`; a genuine re-split via a new `prd-entry` from product-requirements-expert if the slice is multi-behavior after all; or, for a single behavior that is legitimately wider than one dispatch, the signal that the agent's `toolCallBudget` is mis-calibrated for that behavior — a budget-tuning decision, not a re-split (a single behavior has nothing to split). **Re-split is one non-convergence outcome, not the first response.**
 

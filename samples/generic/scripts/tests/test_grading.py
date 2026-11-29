@@ -1,6 +1,7 @@
 """The grading application's own composition: the review-plan basis the engine records."""
 
 import importlib.util
+import json
 import shutil
 import subprocess
 import sys
@@ -265,6 +266,155 @@ class BrokenLayoutFailsLoud(unittest.TestCase):
         self.assertEqual(done.returncode, 1)
         self.assertEqual(done.stderr.splitlines(), [f"review-plan: {THE_LAYOUT_FAULT}"])
         self.assertFalse((self.tree / ".scratch" / "handoff.jsonl").exists())
+
+
+A_DEFINED_TEST = "shouldSumTheLinePrices"
+AN_UNDEFINED_TEST = "shouldRefuseAnOversizedCart"
+A_CRITERION = "The total is the sum of the line prices."
+A_GROUPED_PRD = f"""### Cart totals
+
+A cart shows its total `[{SOME_REQ_ID}]`.
+
+**Edge cases:**
+1. An empty cart shows a total of zero.
+"""
+A_REASON = "the import path ships in the next slice"
+
+
+class CoverageTraceGate(unittest.TestCase):
+    """A build-pass appended in an installed project: the ledger writer asks the grading engine to check the trace."""
+
+    def setUp(self):
+        self.tree = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tree)
+        scripts = self.tree / "scripts"
+        shutil.copytree(
+            _HERE,
+            scripts,
+            ignore=shutil.ignore_patterns("tests", "__pycache__", "layout*.toml"),
+        )
+        shutil.copytree(_SCHEMAS, self.tree / "schemas" / "scratch")
+        (scripts / "layout.toml").write_text(
+            'test = ["*_test.txt"]\nprod_roots = ["src/"]\nsensitive = []\n'
+            'test_name_pattern = "^should[A-Z]\\\\w+$"\n',
+            encoding="utf-8",
+        )
+        (self.tree / "docs").mkdir()
+        (self.tree / "docs" / "prd.md").write_text(A_GROUPED_PRD, encoding="utf-8")
+        (self.tree / "cart_test.txt").write_text(
+            f"{A_DEFINED_TEST}()\n", encoding="utf-8"
+        )
+        self._run(
+            "handoff.py",
+            ["append", "prd-entry"],
+            {
+                "type": "prd-entry",
+                "req_id": SOME_REQ_ID,
+                "author": "product-requirements-expert",
+                "title": "Cart total",
+                "summary": "A cart shows its total.",
+                "acceptance_criteria": [A_CRITERION],
+                "file_targets": ["src/a.txt"],
+            },
+        )
+
+    def _run(self, script, argv, record=None):
+        return subprocess.run(
+            [sys.executable, "-B", str(self.tree / "scripts" / script), *argv],
+            cwd=self.tree,
+            input="" if record is None else json.dumps(record),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def _append_build_pass(self, coverage):
+        record = {
+            "type": "build-pass",
+            "req_id": SOME_REQ_ID,
+            "author": "feature-implementer",
+            "gate_checks_run": ["build"],
+            "coverage": coverage,
+        }
+        return self._run("handoff.py", ["append", "build-pass"], record)
+
+    def _ledger_types(self):
+        ledger = self.tree / ".scratch" / "handoff.jsonl"
+        return [json.loads(line)["type"] for line in ledger.read_text().splitlines()]
+
+    def test_a_complete_trace_lands_and_the_map_shows_it(self):
+        done = self._append_build_pass(
+            [
+                {"criterion": 1, "tests": [A_DEFINED_TEST]},
+                {"edge_case": 1, "reason": A_REASON},
+            ]
+        )
+
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("build-pass", self._ledger_types())
+        rendered = self._run("grading.py", ["coverage-map", "--feature", SOME_REQ_ID])
+        self.assertIn(f"✔ {A_DEFINED_TEST}  (cart_test.txt)", rendered.stdout)
+        self.assertIn(f"outside the slice: {A_REASON}", rendered.stdout)
+        self.assertNotIn("owed", rendered.stdout)
+
+    def test_a_trace_naming_an_undefined_test_keeps_the_build_pass_off_the_ledger(
+        self,
+    ):
+        done = self._append_build_pass(
+            [
+                {"criterion": 1, "tests": [AN_UNDEFINED_TEST]},
+                {"edge_case": 1, "reason": A_REASON},
+            ]
+        )
+
+        self.assertEqual(done.returncode, 1)
+        self.assertIn(
+            f"test {AN_UNDEFINED_TEST} (criterion 1) is not defined in the test tree",
+            done.stderr,
+        )
+        self.assertEqual(self._ledger_types(), ["prd-entry"])
+
+    def test_a_build_pass_on_another_ledger_path_is_checked_against_that_ledger(self):
+        elsewhere = self.tree / "elsewhere.jsonl"
+        shutil.copy(self.tree / ".scratch" / "handoff.jsonl", elsewhere)
+        untraced = {
+            "type": "build-pass",
+            "req_id": SOME_REQ_ID,
+            "author": "feature-implementer",
+            "gate_checks_run": ["build"],
+        }
+
+        done = self._run(
+            "handoff.py", ["append", "build-pass", "--file", str(elsewhere)], untraced
+        )
+
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("carries no coverage trace", done.stderr)
+        self.assertEqual(len(elsewhere.read_text().splitlines()), 1)
+
+    def test_a_test_git_ignores_does_not_define_a_traced_name(self):
+        subprocess.run(["git", "init", "-q", str(self.tree)], check=True, text=True)
+        (self.tree / ".gitignore").write_text("old-runs/\n", encoding="utf-8")
+        (self.tree / "old-runs").mkdir()
+        (self.tree / "old-runs" / "stale_test.txt").write_text(
+            f"{AN_UNDEFINED_TEST}()\n", encoding="utf-8"
+        )
+
+        done = self._append_build_pass(
+            [
+                {"criterion": 1, "tests": [AN_UNDEFINED_TEST]},
+                {"edge_case": 1, "reason": A_REASON},
+            ]
+        )
+
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("is not defined in the test tree", done.stderr)
+
+    def test_a_check_fed_something_other_than_a_record_reports_and_fails(self):
+        done = self._run("grading.py", ["coverage-check", "--feature", SOME_REQ_ID])
+
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("coverage-check: stdin is not a JSON object", done.stderr)
 
 
 if __name__ == "__main__":

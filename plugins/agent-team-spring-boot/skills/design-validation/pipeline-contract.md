@@ -27,7 +27,7 @@ You are dispatched in one of four situations, distinguished by the latest agent 
 
 1. Read `.scratch/handoff.jsonl`. Identify which dispatch type you're in.
 2. The routing gate validates the inbound record against the schema before dispatching you; you may assume the required fields are present and well-typed. If a sanity check fails (e.g. `req_id` does not match the PRD), append a `design-block` record with `verdict: "conflicting"` (for triage) or a `consultation-response` flagging the inconsistency (for consultation) rather than papering over malformed input.
-3. For triage: use `acceptance_criteria`, `file_targets`, and `test_names` from the prd-entry verbatim. Do not re-derive them; the JSONL handoff exists to break that rework loop.
+3. For triage: use `acceptance_criteria` and `file_targets` from the prd-entry verbatim. Do not re-derive them; the JSONL handoff exists to break that rework loop. The design names boundaries, risks, and test doubles, never test names: how the criteria are cut into tests is the implementer's decision.
 4. For consultation: read the `question`, `context`, and `stop_state` fields. Answer narrow. Broad open-ended questions belong in a triage, not a consultation.
 
 **Forbidden:** re-reading `docs/prd.md` to reconstruct scope when the prd-entry record is present. The record is the contract.

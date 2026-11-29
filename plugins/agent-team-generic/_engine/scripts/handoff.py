@@ -33,8 +33,10 @@ from handoff.board import BoardOptions
 from handoff.cost import build_cost_lookup
 from handoff.gates import (
     answer_names_no_halt,
+    criteria_over_maximum,
     design_block_uncovered,
     design_sync_missing,
+    owes_coverage_trace,
     responding_to_dangling,
     review_anchor_missing,
     start_unnamed,
@@ -64,6 +66,7 @@ from handoff.records import (
     DispatchStart,
     HumanDecision,
     IntakeDecision,
+    PrdEntry,
     ReviewFeedback,
     RouteDecision,
     parse_record,
@@ -107,6 +110,10 @@ DEFAULT_LAYOUT = "scripts/layout.toml"
 NO_MATCH_EXIT = 3
 ENGINE_TIMEOUT_SECONDS = 120
 ENGINE_TAIL_LINES = 3
+# A full trace names at most a few dozen obligations; the cap bounds a runaway child.
+COVERAGE_GAP_LINES = 60
+# The grading engine's exit code for a trace with gaps; any other failure is a check that could not run.
+TRACE_GAPS_EXIT = 3
 # One bounded re-read outlasts a concurrent append caught before its newline landed.
 ROUTE_REREAD_DELAY_SECONDS = 0.05
 
@@ -182,19 +189,85 @@ def _append_gates(args: argparse.Namespace, raw: dict[str, Any]) -> None:
     if isinstance(record, ReviewFeedback) and path.exists():
         refusal = review_anchor_missing(typed_log(parse_log_lenient(args.file)), record)
     elif isinstance(record, BuildPass) and path.exists():
-        refusal = design_sync_missing(typed_log(parse_log_lenient(args.file)), record)
+        log = typed_log(parse_log_lenient(args.file))
+        refusal = design_sync_missing(log, record)
+        if refusal is None and owes_coverage_trace(log, record):
+            _coverage_trace_gate(args, raw)
     elif isinstance(record, DispatchStart):
         refusal = responding_to_dangling(record, _line_count(path)) or start_unnamed(
             typed_log(parse_log_lenient(args.file)), record
         )
     elif isinstance(record, HumanDecision):
         refusal = answer_names_no_halt(typed_log(parse_log_lenient(args.file)), record)
+    elif isinstance(record, PrdEntry):
+        refusal = criteria_over_maximum(record)
     elif isinstance(record, DesignBlock):
         log = _clean_log(args.file)
         candidate = Entry(len(log) + 1, raw, record)
         refusal = design_block_uncovered(log, candidate, GitRepository())
     if refusal:
         raise AppendRefusedError(refusal)
+
+
+def _coverage_trace_gate(args: argparse.Namespace, record: dict[str, Any]) -> None:
+    """Refuse a build-pass whose coverage trace the grading engine finds incomplete or cannot check."""
+    req_id = record.get("req_id")
+    if not isinstance(req_id, str) or not _REQ_ID_ARGV.fullmatch(req_id):
+        raise AppendRefusedError(
+            "build-pass req_id is not a clean REQ-XX-NNN token — its coverage "
+            "trace cannot be checked"
+        )
+    ledger = str(Path(args.file).resolve())
+    try:
+        result = _run_engine(
+            ["coverage-check", "--feature", req_id, "--ledger", ledger],
+            stdin=json.dumps(record),
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise AppendRefusedError(
+            _check_not_run(f"timed out after {ENGINE_TIMEOUT_SECONDS} seconds")
+        ) from exc
+    except OSError as exc:
+        raise AppendRefusedError(_check_not_run(str(exc))) from exc
+    if result.returncode == 0:
+        return
+    lines = [
+        sanitize(line) for line in (result.stderr or result.stdout).strip().splitlines()
+    ]
+    if result.returncode != TRACE_GAPS_EXIT:
+        raise AppendRefusedError(
+            *lines[-ENGINE_TAIL_LINES:],
+            _check_not_run(f"grading.py coverage-check exited {result.returncode}"),
+        )
+    raise AppendRefusedError(
+        *lines[-COVERAGE_GAP_LINES:],
+        "build-pass refused: its coverage trace is incomplete — run `python3 "
+        f"scripts/grading.py coverage-map --feature {req_id}`, name the tests "
+        "for every criterion and edge case marked owed in the `coverage` field "
+        "(handoff-append skill § Build-Pass Coverage Trace), and re-append",
+    )
+
+
+def _check_not_run(cause: str) -> str:
+    return (
+        f"build-pass refused: the coverage check could not run: {sanitize(cause)} "
+        "— nothing appended; the trace itself was not judged"
+    )
+
+
+def _run_engine(
+    argv: Sequence[str], stdin: str | None = None
+) -> subprocess.CompletedProcess[str]:
+    """Run one command of the grading engine beside this script as a child."""
+    engine = Path(__file__).resolve().parent / "grading.py"
+    return subprocess.run(
+        [sys.executable, "-E", "-B", str(engine), *argv],
+        input=stdin,
+        capture_output=True,
+        text=True,
+        timeout=ENGINE_TIMEOUT_SECONDS,
+        check=False,
+    )
 
 
 def _validated_record(
@@ -355,21 +428,7 @@ def _run_review_plan_engine(record: dict[str, Any]) -> None:
         )
         return
     try:
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-E",
-                "-B",
-                str(engine),
-                "review-plan",
-                "--feature",
-                req_id,
-            ],
-            capture_output=True,
-            text=True,
-            timeout=ENGINE_TIMEOUT_SECONDS,
-            check=False,
-        )
+        result = _run_engine(["review-plan", "--feature", req_id])
     except (OSError, subprocess.TimeoutExpired) as exc:
         report(
             f"review-plan engine did not run ({exc}) — route falls back to the full battery"

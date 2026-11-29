@@ -79,7 +79,7 @@ why    = "the contract nets' runner: replay-ledgers, fuzz-handoff, and fuzz-grad
 [[sanctioned_spawner]]
 path   = "harness/core/scripts/handoff.py"
 spawns = ["sys.executable"]
-why    = "a build-pass append composes the sibling grading.py review-plan engine at the same tree state (route-spec § Gate 5)"
+why    = "a build-pass append composes the sibling grading.py at the same tree state: the coverage check before the record lands, the review-plan engine after (route-spec § Gate 3, § Gate 5)"
 
 [[sanctioned_spawner]]
 path   = "harness/core/.claude/hooks/intake-stop-guard.py"

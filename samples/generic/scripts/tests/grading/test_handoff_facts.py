@@ -14,7 +14,6 @@ CODE_REVIEWER = FLOOR[0]
 A_FLOOR_REVIEWER = FLOOR[-1]
 EXTRA_REVIEWER = "perf-reviewer"
 AN_ESCAPE_BYTE = "\x1b[31m"
-A_NON_STRING = 5
 
 
 def bind_log(case, data):
@@ -55,26 +54,40 @@ def facts(case, records):
     return handoff_facts.read_handoff(SOME_REQ_ID)
 
 
-class DeclaredTestNames(unittest.TestCase):
-    def test_the_latest_prd_entry_names_the_declared_tests(self):
-        bind_log(
-            self,
-            [
-                a_record("prd-entry", test_names=["old"]),
-                a_record(
-                    "prd-entry", test_names=["shouldAddTwo", A_NON_STRING, "TestAdds"]
-                ),
-            ],
-        )
+class ContractRecords(unittest.TestCase):
+    """The two records the coverage trace is read from: the active prd-entry and the build-pass after it."""
+
+    def test_the_latest_prd_entry_is_the_active_one(self):
+        latest = a_record("prd-entry", title="latest")
+        bind_log(self, [a_record("prd-entry", title="old"), latest])
+
+        self.assertEqual(handoff_facts.contract_records(SOME_REQ_ID).prd_entry, latest)
+
+    def test_the_latest_build_pass_after_the_prd_entry_carries_the_trace(self):
+        latest = a_record("build-pass", coverage=[])
+        bind_log(self, [a_record("prd-entry"), a_record("build-pass"), latest])
 
         self.assertEqual(
-            handoff_facts.declared_test_names(SOME_REQ_ID), ["shouldAddTwo", "TestAdds"]
+            handoff_facts.contract_records(SOME_REQ_ID).build_pass, (3, latest)
         )
 
-    def test_no_prd_entry_declares_nothing(self):
-        bind_log(self, [a_feedback()])
+    def test_a_build_pass_before_the_active_prd_entry_does_not_count(self):
+        bind_log(self, [a_record("build-pass"), a_record("prd-entry")])
 
-        self.assertIsNone(handoff_facts.declared_test_names(SOME_REQ_ID))
+        self.assertIsNone(handoff_facts.contract_records(SOME_REQ_ID).build_pass)
+
+    def test_a_named_ledger_is_read_in_place_of_the_default(self):
+        other = bind_log(self, [a_record("prd-entry", title="elsewhere")])
+        bind_log(self, [])
+
+        records = handoff_facts.contract_records(SOME_REQ_ID, other)
+
+        self.assertEqual(records.prd_entry["title"], "elsewhere")
+
+    def test_a_slice_without_a_prd_entry_has_neither_record(self):
+        bind_log(self, [a_feedback(), a_record("build-pass")])
+
+        self.assertEqual(handoff_facts.contract_records(SOME_REQ_ID), (None, None))
 
 
 class BuildPassed(unittest.TestCase):

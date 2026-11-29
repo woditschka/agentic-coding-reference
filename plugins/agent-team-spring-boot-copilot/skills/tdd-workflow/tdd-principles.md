@@ -12,7 +12,7 @@ Every feature is built through strict Red-Green-Refactor cycles. Agents never wr
 
 | Step | Action | Rule |
 |------|--------|------|
-| **Start** | Read the slice's required tests and triaged files | First Red comes from `prd-entry.test_names`; no plan file |
+| **Start** | Read the slice's acceptance criteria, edge cases, and triaged files; derive the test list | First Red comes from the implementer's own list; no plan file |
 | **Design check** | Verify the current design supports the behavior | Gate before every cycle (see below) |
 | **Red** | Write a failing test | Test must fail for the right reason |
 | **Green** | Write minimum code to pass | No more code than the test demands |

@@ -38,8 +38,8 @@ test = [
     "**/*spec*",
 ]
 
-# Framework floor for test function names. Engines and handoff validation match
-# `test_names` entries against this pattern. The naming *school* lives in
+# Framework floor for test function names. Handoff validation matches
+# the test names a build-pass coverage trace carries against this pattern. The naming *school* lives in
 # docs/testing-principles.md; this regex is only the machine-checkable floor.
 # {{FILL}} — set to the framework's required test-name shape. The default
 # accepts any non-empty name; tighten it once the framework is chosen.

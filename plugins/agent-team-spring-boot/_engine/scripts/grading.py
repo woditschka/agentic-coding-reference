@@ -7,7 +7,8 @@ the change set through the changeset package, and runs one command.
   extract          append the change's grader-features record
   review-plan      append the review-plan naming the roster and read scope
   contracts-sync   check the slice's req_id is recorded in the PRD and the design doc
-  coverage-map     list the slice's Done-when bullets and declared tests beside their tests
+  coverage-map     list the slice's criteria and edge cases beside the tests its trace names
+  coverage-check   check a build-pass read from stdin for a complete coverage trace
   conventions-map  list the added comments, constructions, and literals per changed file
 
 A feature row is a pure function of pinned inputs, holds no verdict, and
@@ -15,6 +16,7 @@ records null, never a false zero, for a fact it cannot read. Stdlib only.
 """
 
 import argparse
+import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -32,6 +34,7 @@ from changeset.git_facts import (
     WORKTREE,
     ChangeSet,
     run_diff,
+    run_git,
 )
 from changeset.workspace import Member, WorkspaceError, load_members
 from grading.config import (
@@ -44,7 +47,13 @@ from grading.config import (
 )
 from grading.contracts import check_contracts_sync, design_doc_absent
 from grading.conventions import conventions_map, render as render_conventions
-from grading.coverage import coverage_map, render
+from grading.coverage import (
+    Sources,
+    contract_from,
+    coverage_map,
+    render,
+    trace_gaps,
+)
 from grading.features import (
     basis_files,
     classify_kind,
@@ -56,7 +65,7 @@ from grading.features import (
 from grading.handoff_facts import (
     HANDOFF,
     append_validated,
-    declared_test_names,
+    contract_records,
     load_records,
     read_handoff,
 )
@@ -70,6 +79,8 @@ from grading.planner import (
 )
 
 SCRIPTS_DIR = Path(_HERE)
+# The exit code that tells the ledger writer a trace has gaps, apart from a check that could not run.
+TRACE_GAPS_EXIT = 3
 
 
 class Install(NamedTuple):
@@ -156,10 +167,52 @@ def cmd_contracts_sync(args: argparse.Namespace) -> int:
 
 def cmd_coverage_map(args: argparse.Namespace) -> int:
     """Print the slice's coverage map and return the exit code."""
-    layout = load_layout(SCRIPTS_DIR)
-    declared = declared_test_names(args.feature)
-    print(render(coverage_map(args.feature, Path.cwd(), layout.test_globs, declared)))
+    prd_entry, build_pass = contract_records(args.feature)
+    line, record = build_pass or (None, {})
+    contract = contract_from(prd_entry, record.get("coverage"), line)
+    print(render(coverage_map(args.feature, project_sources(), contract)))
     return 0
+
+
+def cmd_coverage_check(args: argparse.Namespace) -> int:
+    """Report every gap in the coverage trace of the build-pass on stdin; return TRACE_GAPS_EXIT when one exists."""
+    try:
+        candidate = json.loads(sys.stdin.read())
+    except ValueError:
+        candidate = None
+    if not isinstance(candidate, dict):
+        report("coverage-check", "stdin is not a JSON object")
+        return 1
+    ledger = None if args.ledger is None else Path(args.ledger)
+    prd_entry = contract_records(args.feature, ledger).prd_entry
+    contract = contract_from(prd_entry, candidate.get("coverage"))
+    gaps = trace_gaps(coverage_map(args.feature, project_sources(), contract))
+    for gap in gaps:
+        report("coverage-check", gap)
+    return TRACE_GAPS_EXIT if gaps else 0
+
+
+def project_sources() -> Sources:
+    """Return where the installed project's tests live: its root, its test globs, its declared members."""
+    layout = load_layout(SCRIPTS_DIR)
+    members = tuple(member.path for member in load_members(SCRIPTS_DIR))
+    return Sources(Path.cwd(), layout.test_globs, members, unignored_files)
+
+
+def unignored_files(directory: Path) -> list[str] | None:
+    """Return the tracked and the untracked, unignored files below the directory; None outside a repository."""
+    try:
+        listing = run_git(
+            "ls-files",
+            "-z",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+            root=directory,
+        )
+    except (OSError, RuntimeError):
+        return None
+    return [name for name in listing.split("\0") if name]
 
 
 def cmd_conventions_map(args: argparse.Namespace) -> int:
@@ -393,12 +446,25 @@ def main(argv: list[str] | None = None) -> int:
 
     coverage = sub.add_parser(
         "coverage-map",
-        help="walk aid: the slice's Done-when bullets, declared test names, and "
-        "the capability group's edge cases beside the tests that define or "
-        "cite them (a map, never a gate)",
+        help="walk aid: the slice's Done-when bullets, its acceptance criteria and "
+        "the capability group's edge cases, each beside the tests the latest "
+        "build-pass trace names for it; anything uncovered is marked owed",
     )
     coverage.add_argument("--feature", required=True, help="req_id, e.g. REQ-CBA-108")
     coverage.set_defaults(func=cmd_coverage_map)
+
+    check = sub.add_parser(
+        "coverage-check",
+        help="the build-pass append gate's check: read a build-pass record on stdin "
+        "and name every criterion or edge case its coverage trace leaves open",
+    )
+    check.add_argument("--feature", required=True, help="req_id, e.g. REQ-CBA-108")
+    check.add_argument(
+        "--ledger",
+        default=None,
+        help="the ledger the build-pass is appended to (default: .scratch/handoff.jsonl)",
+    )
+    check.set_defaults(func=cmd_coverage_check)
 
     conventions = sub.add_parser(
         "conventions-map",

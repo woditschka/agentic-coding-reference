@@ -34,8 +34,8 @@ test = [
     "../bookstore-*/**/*Tests.java",
 ]
 
-# Framework floor for test function names. Engines and handoff validation match
-# `test_names` entries against this pattern. The naming *school* lives in
+# Framework floor for test function names. Handoff validation matches the
+# test names a build-pass coverage trace carries against this pattern. The naming *school* lives in
 # docs/testing-principles.md; this regex is only the machine-checkable floor.
 # accepts any non-empty name; tighten it once the framework is chosen.
 test_name_pattern = '^[a-z][A-Za-z0-9_]*$'

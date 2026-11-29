@@ -18,6 +18,7 @@ from pathlib import Path
 import accounting
 from handoff import validate_record
 from handoff.autofix import AUTOFIX_LINE_CAP
+from handoff.gates import MAX_ACCEPTANCE_CRITERIA
 from handoff.routing import SILENT_REPEATS
 
 from tests.support import (
@@ -142,6 +143,45 @@ class DesignSyncGate(HandoffCase):
         self.assertEqual(code, 1)
         self.assertIn(f"consultation-response at line 1, which changed {A_PRD}", err)
         self.assertEqual(len(self.log_lines()), 2)
+
+
+class PrdEntryContract(HandoffCase):
+    """What the shipped prd-entry schema and the append gate ask of a requirement's contract."""
+
+    def _prd_entry(self, criteria=1, **fields):
+        return a_record(
+            "prd-entry",
+            author="product-requirements-expert",
+            title="t",
+            summary="s",
+            acceptance_criteria=[f"criterion {n}" for n in range(1, criteria + 1)],
+            file_targets=["src/a.txt"],
+            **fields,
+        )
+
+    def test_a_prd_entry_naming_no_test_lands(self):
+        code, _, err = self.append(self._prd_entry(), schemas=_REPO_SCHEMAS)
+
+        self.assertEqual(code, 0, err)
+
+    def test_a_prd_entry_over_the_criteria_maximum_is_refused_at_append(self):
+        over = MAX_ACCEPTANCE_CRITERIA + 1
+
+        code, _, err = self.append(self._prd_entry(over), schemas=_REPO_SCHEMAS)
+
+        self.assertEqual(code, 1)
+        self.assertIn(f"carries {over} acceptance criteria", err)
+        self.assertFalse(self.log.exists())
+
+    def test_a_recorded_prd_entry_over_the_maximum_still_validates(self):
+        over = MAX_ACCEPTANCE_CRITERIA + 1
+        self.write_log(self._prd_entry(over, test_names=["aTest"]))
+
+        code, _, err = self.run_cli(
+            "validate", "--file", str(self.log), "--schemas", str(_REPO_SCHEMAS)
+        )
+
+        self.assertEqual(code, 0, err)
 
 
 class AppendValidation(HandoffCase):
@@ -803,6 +843,138 @@ class BuildPassPlanEngine(HandoffCase):
             )
         self.assertEqual(0, code, err)
         spawned.assert_called_once()
+
+    def _owing_slice(self):
+        self.write_log({"type": "prd-entry", "req_id": A_SLICE})
+
+    def _check_then_plan(self, check):
+        """Return a child double: the coverage check answers as given, the plan engine succeeds."""
+        plan = subprocess.CompletedProcess([], 0, stdout="", stderr="")
+        return lambda argv, **_: check if "coverage-check" in argv else plan
+
+    def test_a_build_pass_whose_trace_the_check_accepts_lands(self):
+        self._owing_slice()
+        accepted = subprocess.CompletedProcess([], 0, stdout="", stderr="")
+
+        code, out, err, _ = self._append_default_file(
+            "build-pass", self._check_then_plan(accepted)
+        )
+
+        self.assertEqual(0, code, err)
+        self.assertIn("appended build-pass at line 2", out)
+
+    def test_a_trace_with_gaps_refuses_the_build_pass_naming_each(self):
+        self._owing_slice()
+        gaps = subprocess.CompletedProcess(
+            [],
+            entry.TRACE_GAPS_EXIT,
+            stdout="",
+            stderr="coverage-check: criterion 1 has neither tests nor a reason in the trace\n"
+            "coverage-check: edge case 2 has neither tests nor a reason in the trace\n",
+        )
+
+        code, _, err, _ = self._append_default_file(
+            "build-pass", self._check_then_plan(gaps)
+        )
+
+        self.assertEqual(1, code)
+        self.assertIn("criterion 1 has neither tests nor a reason", err)
+        self.assertIn("edge case 2 has neither tests nor a reason", err)
+        self.assertIn("its coverage trace is incomplete", err)
+        self.assertEqual(len(self.log_lines()), 1)
+
+    def test_a_redirected_ledger_is_gated_like_the_default(self):
+        other = self.log.parent / "redirected.jsonl"
+        other.write_text(json.dumps({"type": "prd-entry", "req_id": A_SLICE}) + "\n")
+        gaps = subprocess.CompletedProcess(
+            [], entry.TRACE_GAPS_EXIT, stdout="", stderr="coverage-check: a gap\n"
+        )
+        with unittest.mock.patch.object(entry.subprocess, "run", return_value=gaps):
+            code, _, err = self.run_cli(
+                "append",
+                "build-pass",
+                "--file",
+                str(other),
+                "--schemas",
+                str(self.schemas),
+                stdin=json.dumps({"type": "build-pass", "req_id": A_SLICE}),
+            )
+
+        self.assertEqual(1, code)
+        self.assertIn("its coverage trace is incomplete", err)
+        self.assertEqual(len(other.read_text().splitlines()), 1)
+
+    def test_a_check_that_cannot_start_refuses_the_build_pass(self):
+        self._owing_slice()
+
+        def raise_oserror(*_args, **_kwargs):
+            raise OSError("no interpreter")
+
+        code, _, err, _ = self._append_default_file("build-pass", raise_oserror)
+
+        self.assertEqual(1, code)
+        self.assertIn("the coverage check could not run: no interpreter", err)
+        self.assertEqual(len(self.log_lines()), 1)
+
+    def test_a_check_that_times_out_refuses_the_build_pass(self):
+        self._owing_slice()
+
+        def time_out(argv, **_kwargs):
+            raise subprocess.TimeoutExpired(argv, entry.ENGINE_TIMEOUT_SECONDS)
+
+        code, _, err, _ = self._append_default_file("build-pass", time_out)
+
+        self.assertEqual(1, code)
+        self.assertIn("the coverage check could not run", err)
+        self.assertIn("timed out", err)
+        self.assertEqual(len(self.log_lines()), 1)
+
+    def test_a_check_that_crashes_is_reported_as_not_run_with_its_last_lines(self):
+        self._owing_slice()
+        crashed = subprocess.CompletedProcess(
+            [], 1, stdout="", stderr="Traceback\ncoverage-check: layout.toml: broken\n"
+        )
+
+        code, _, err, _ = self._append_default_file(
+            "build-pass", self._check_then_plan(crashed)
+        )
+
+        self.assertEqual(1, code)
+        self.assertIn("the coverage check could not run", err)
+        self.assertIn("layout.toml: broken", err)
+        self.assertNotIn("its coverage trace is incomplete", err)
+        self.assertEqual(len(self.log_lines()), 1)
+
+    def test_an_unclean_req_id_on_an_owing_slice_is_refused_before_any_child(self):
+        unclean = "--flag"
+        self.write_log({"type": "prd-entry", "req_id": unclean})
+        with unittest.mock.patch.object(entry.subprocess, "run") as spawned:
+            code, _, err = self.run_cli(
+                "append",
+                "build-pass",
+                "--schemas",
+                str(self.schemas),
+                stdin=json.dumps({"type": "build-pass", "req_id": unclean}),
+            )
+
+        self.assertEqual(1, code)
+        self.assertIn("not a clean REQ-XX-NNN token", err)
+        spawned.assert_not_called()
+
+    def test_the_check_s_output_is_sanitized_before_echo(self):
+        self._owing_slice()
+        colored = subprocess.CompletedProcess(
+            [],
+            entry.TRACE_GAPS_EXIT,
+            stdout="",
+            stderr="coverage-check: \x1b[31mgap\x1b[0m\n",
+        )
+
+        _, _, err, _ = self._append_default_file(
+            "build-pass", self._check_then_plan(colored)
+        )
+
+        self.assertNotIn("\x1b", err)
 
     def test_other_record_types_never_spawn(self):
         code, _, err, spawned = self._append_default_file(
@@ -2341,6 +2513,20 @@ class RefactorResumeRecorded(RouteCase):
     DESIGNER = "system-design-expert"
     PRODUCT = "product-requirements-expert"
     GRADER = "change-grader"
+
+    def setUp(self):
+        super().setUp()
+        # The grading child is a process boundary this routing scenario does
+        # not exercise: every coverage check it asks for is answered as passed.
+        passed = subprocess.CompletedProcess([], 0, stdout="", stderr="")
+        spawn = subprocess.run
+
+        def answer(argv, **kwargs):
+            return passed if "coverage-check" in argv else spawn(argv, **kwargs)
+
+        child = unittest.mock.patch.object(entry.subprocess, "run", side_effect=answer)
+        child.start()
+        self.addCleanup(child.stop)
 
     def record(self, record_type, req_id, **fields):
         raw = {"type": record_type, "req_id": req_id, "author": "tester", **fields}

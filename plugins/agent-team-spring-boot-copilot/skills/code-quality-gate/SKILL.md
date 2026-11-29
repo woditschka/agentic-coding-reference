@@ -95,6 +95,7 @@ A feature is complete when:
 - [ ] Project builds (`./gradlew build`)
 - [ ] Handoff log validates (`python3 scripts/handoff.py validate`; skip when `.scratch/handoff.jsonl` does not exist)
 - [ ] `build-pass` carries `gate_checks_run` naming the check verbs that ran (schema-required, min one item) — the evidence the reviewer fan-out gates on
+- [ ] `build-pass` carries `coverage`, the trace naming the tests, or the reason in their place, for each acceptance criterion and each numbered edge case (`handoff-append` skill § Build-Pass Coverage Trace) — the append is refused while one is open
 - [ ] Review plan emitted after `build-pass` — automatic: the append runs the engine; verify its `review-plan: appended …` line, and on an engine warning run `python3 scripts/grading.py review-plan --feature <req_id>` by hand. See `review-workflow` § Risk-Proportional Roster
 - [ ] Autofix audit passes (see "Autofix Audit Procedure" above)
 - [ ] Design-doc sync passes (`contracts-sync`; presence is the floor — the right Contracts rows stay reviewer judgment)

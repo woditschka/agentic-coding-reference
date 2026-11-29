@@ -52,7 +52,8 @@ Judge placement against the components `docs/system-design.md` assigns first and
 - [ ] A table is one assertion over an input set; its test name and subtest names state the one sentence that covers every row. A row that differs in outcome kind, in setup, or by branching is a separate named test (`tested-as-spec`)
 - [ ] Four-phase structure (Arrange/Act/Assert/Cleanup) separated by blank lines
 - [ ] Test names follow the brief's naming school (§ Test Naming) and the `test_name_pattern` floor in `scripts/layout.toml`
-- [ ] Edge cases are covered, in the table when they share its sentence and as named tests otherwise. `python3 scripts/grading.py coverage-map --feature <req_id>` lists the PRD group's numbered cases and the declared tests; cite the map in the finding. A listed case is a prompt to read the tests, never a finding by itself; the finding is a case the slice's requirement owns that no test covers
+- [ ] Edge cases are covered, in the table when they share its sentence and as named tests otherwise. `python3 scripts/grading.py coverage-map --feature <req_id>` lists each acceptance criterion and each numbered case of the PRD group. Beside each it shows the tests the `build-pass` coverage trace names. Cite the map in the finding. A listed case is a prompt to read the tests, never a finding by itself; the finding is a case the slice's requirement owns that no test covers
+- [ ] The coverage trace holds when its tests are read. Each acceptance criterion's named tests prove that criterion; a criterion no test proves is a finding, whatever the trace names. Each edge-case reason states why the case is outside the slice; a reason that does not hold is a finding. A criterion carried by a reason in place of tests is a finding unless no test can prove it. The gate checks only that a named test is present in a test file; a commented-out or disabled test passes it, so read each one. The trace excuses no redundancy: two traced tests through the same equivalence class are still a finding (`tested-as-spec`)
 - [ ] Every Done-when bullet of the slice's requirement has a test whose name states it; the map lists the bullets
 - [ ] Beyond the table loop, test bodies are straight-line — no per-case `if`/`switch` branching (`tested-as-spec`)
 - [ ] Test data names meaningful values by role and marks irrelevant ones; no bare literals (`tested-as-spec`)
@@ -181,6 +182,7 @@ package mypackage_test
 - No concurrent access testing for shared state
 - Missing integration test for external service
 - A decision path of a public seam with no test, or a second test through the same equivalence class (§ Coverage)
+- An acceptance criterion the trace's tests do not prove, a criterion carried by a reason where a test could prove it, or an edge-case reason that does not hold (§ Coverage)
 
 ### [CLARIFY:security-reviewer] Issues
 - Test exposes sensitive data handling patterns

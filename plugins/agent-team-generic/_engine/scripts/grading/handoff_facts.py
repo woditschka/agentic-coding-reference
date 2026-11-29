@@ -7,7 +7,7 @@ through the handoff package's validator, loaded lazily as the sanctioned dynamic
 import os
 import sys
 from pathlib import Path
-from typing import Any, TypeAlias
+from typing import Any, NamedTuple, TypeAlias
 
 from .config import REVIEWERS, Raw
 
@@ -17,6 +17,15 @@ SCRATCH = Path(".scratch")
 HANDOFF = SCRATCH / "handoff.jsonl"
 SCHEMAS = "schemas/scratch"
 LAYOUT_FOR_SCHEMAS = "scripts/layout.toml"
+
+
+class ContractRecords(NamedTuple):
+    """The records a slice's coverage trace is read from."""
+
+    prd_entry: Raw | None
+    build_pass: Line | None
+
+
 NULL_FACTS: Raw = {
     "build_passed": None,
     "reviewers": None,
@@ -54,15 +63,16 @@ def read_handoff(req_id: object) -> Raw:
     }
 
 
-def declared_test_names(req_id: object) -> list[str] | None:
-    """Return the slice's latest prd-entry test names; None without a prd-entry or a readable log."""
-    declared: list[str] | None = None
-    for _line, raw in load_records(req_id):
+def contract_records(req_id: object, log: Path | None = None) -> ContractRecords:
+    """Return the slice's latest prd-entry and the latest build-pass after it, from the named ledger or the default."""
+    prd_entry: Raw | None = None
+    build_pass: Line | None = None
+    for line, raw in _slice_lines(req_id, log) or []:
         if raw.get("type") == "prd-entry":
-            names = raw.get("test_names")
-            if isinstance(names, list):
-                declared = [name for name in names if isinstance(name, str)]
-    return declared
+            prd_entry, build_pass = raw, None
+        elif raw.get("type") == "build-pass" and prd_entry is not None:
+            build_pass = (line, raw)
+    return ContractRecords(prd_entry, build_pass)
 
 
 def load_records(req_id: object) -> list[Line]:
@@ -70,16 +80,17 @@ def load_records(req_id: object) -> list[Line]:
     return _slice_lines(req_id) or []
 
 
-def _slice_lines(req_id: object) -> list[Line] | None:
+def _slice_lines(req_id: object, log: Path | None = None) -> list[Line] | None:
     """Stream the log and keep the object lines of one slice; None when the log cannot be read."""
-    if not HANDOFF.exists():
+    log = log or HANDOFF
+    if not log.exists():
         return None
     lines: list[Line] = []
     try:
         handoff = load_handoff()
         # newline="\n" keeps every reader on the raw "\n" line domain the
         # append receipt counts, so a bare "\r" never shifts a line number.
-        with HANDOFF.open(encoding="utf-8", newline="\n") as handle:
+        with log.open(encoding="utf-8", newline="\n") as handle:
             for no, text in enumerate(handle, 1):
                 stripped = text.strip()
                 if not stripped:

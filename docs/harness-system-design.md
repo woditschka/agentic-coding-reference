@@ -27,20 +27,20 @@ The Python lives in five trees with one direction of flow. The shipped runtime u
 | `handoff/repository.py` | gateway | The repository reads the gates and the audit make, behind one protocol: HEAD state, the PRD at HEAD and in the tree, the dirty design docs, the docs baseline |
 | `handoff/non_goals.py` | leaf | The PRD's Non-Goals table and the rows changed against HEAD |
 | `handoff/autofix.py` | leaf | The autofix audit: the allowlist bounds, the content checks, supersession, and the design-doc coverage over an injected repository |
-| `handoff/gates.py` | leaf | The append-time gates: the review anchor, the design sync, the responding-to pointers, the design-block coverage, the named start, the answered halt |
+| `handoff/gates.py` | leaf | The append-time gates: the review anchor, the design sync, the responding-to pointers, the design-block coverage, the named start, the answered halt, the criteria bound, the owed coverage trace |
 | `handoff/routing.py` | middle | The routing core: the decision record and its constructors, the rows, the gates, and the phases composed from the routing leaves |
 | `handoff/text.py` | leaf | Display text over `str`: gists, plurals, clipped locations |
 | `handoff/timestamps.py` | leaf | Ledger timestamps: ISO-8601 to seconds, elapsed time, the clock face |
 | `handoff/cost.py` | middle | The cost overlay: the one seam over the vendored `accounting` module, degrading to no figures |
 | `handoff/board.py` | middle | The board model: one typed slice with its rounds, sessions, and timeline, built once for both views, free of presentation |
 | `handoff/view.py` | middle | The two views over the board model, terminal and Markdown; every color and glyph lives here |
-| `grading.py` | composition root | Feature extraction and review planning: extract, contracts sync, coverage map, conventions map, review plan |
+| `grading.py` | composition root | Feature extraction and review planning: extract, contracts sync, coverage map, coverage check, conventions map, review plan |
 | `grading/config.py` | anti-corruption layer | The grading sections of `scripts/layout.toml` plus the stack defaults, as one `Layout` record; the `[review]` and `[conventions]` tables validate on use |
 | `grading/features.py` | model | Structural feature rows over a diff through the git gateway; no verdict logic |
 | `grading/handoff_facts.py` | gateway | The grading context's read of the ledger; degrades to null facts |
 | `grading/planner.py` | pure policy | The risk ladder: plan context, surface roster, first-pass and fix-cycle derivation, git reads injected |
 | `grading/contracts.py` | leaf | The design-doc sync check for one requirement id |
-| `grading/conventions.py`, `grading/coverage.py` | leaf | Write-time maps over the diff and the test tree; the conventions map runs inside the gate and the coverage map never does; neither carries a verdict on its rows |
+| `grading/conventions.py`, `grading/coverage.py` | leaf | Write-time maps over the diff and the test tree; the conventions map runs inside the gate and the coverage map never does; neither carries a verdict on its rows. `coverage.py` also names the gaps of a `build-pass` coverage trace, the check the append gate runs |
 | `changeset.py` | composition root | The change set under review, one definition shared by reviewers and grader |
 | `changeset/config.py` | anti-corruption layer | The exclude-glob section of the layout, only |
 | `changeset/workspace.py` | anti-corruption layer | The `[workspace]` section of the layout: the members, their sibling paths, stacks, contract globs, and dependencies; empty for a single repository |
@@ -150,6 +150,7 @@ Run folders are ground truth and every view is derived; a development version's 
 | Change set | One definition of the diff under review, shared by every reviewer and the grader; the snapshot never touches the real index. A product workspace yields one set per present member beside the project's, every path spelled from the project | `changeset/emit.py`, `changeset/git_facts.py` | [ADR](adr/2026-06-21-fresh-eyes-review-changeset.md) |
 | Grading facts | Six facts read from the ledger, every one null on an absent or unreadable log | `grading/handoff_facts.py` | [ADR](adr/2026-06-05-the-change-grader.md) |
 | Conventions and coverage maps | Lists for the implementer's walk and the reviewers' checklists; neither carries a verdict on its rows. The conventions map is a gate check whose exit code reports only resolution; the gate skill records it in `gate_checks_run` | `grading/conventions.py`, `grading/coverage.py` | [ADR](adr/2026-09-03-test-conventions-at-write-time.md) |
+| Coverage trace | A `build-pass` names the tests for each acceptance criterion and edge case its slice owes. `handoff.py append` runs `grading.py coverage-check` as a child against the ledger the append names, and refuses on any gap or on a check that cannot run. The files come from git's listing through `changeset/git_facts.py`, with a pruned walk outside a repository; a workspace member's files are spelled with its declared path. The child is the one handoff-to-grading edge, the same one the review-plan engine uses, so the import table gains no edge. The check is a presence check on test-file text, never proof that a test runs or proves its criterion | `handoff.py`, `handoff/gates.py`, `grading/coverage.py` | [ADR](adr/2026-11-29-the-requirement-states-intention.md) |
 | Contracts sync | A requirement id present in the PRD and the design doc, or a named failure | `grading/contracts.py` | [ADR](adr/2026-07-18-design-truth-mid-slice.md) |
 | Backlog connector | Candidates are PRD ids minus delivered, non-goal, and superseded; the team's board enters through a project-owned shell connector with a fixed row format | `backlog.py`, `scripts/backlog.sh` | [ADR](adr/2026-09-12-backlog-connector.md) |
 | Doctor manifest | The blocking checks of a project's briefs, driven by one expectations file | `doctor.py`, `doctor-expectations.toml` | [ADR](adr/2026-06-12-docs-as-harness-project-api.md), [ADR](adr/2026-06-14-the-doctor.md) |
@@ -239,7 +240,7 @@ Boundaries validate; internal code trusts its contracts. Every input in the tabl
 | Ledger | `handoff/schema.py`, `handoff/records.py` | Strict JSON rejects duplicate keys and non-finite numbers; the lift never raises; schema gates run per record before any typed read; raw reads are sanctioned at three sites only |
 | Ledger, grading side | `grading/handoff_facts.py` | A malformed line is skipped; an unreadable log nulls every fact |
 | Layout | the three config readers, `handoff/roster.py` | Malformed reviewer extras block the route; a bad layout-sourced pattern is reported, not raised; the grading and change-set readers raise on a broken install |
-| Diff, PRD, test tree | `grading/conventions.py`, `grading/coverage.py` | Control bytes are stripped before rendering; read problems land in notes, never in an exit code |
+| Diff, PRD, test tree, coverage trace | `grading/conventions.py`, `grading/coverage.py` | Control bytes are stripped before rendering; read problems land in notes, never in an exit code. A malformed trace item decodes to an item that covers nothing, and the coverage check names it as a gap |
 | Repository reads | `handoff/repository.py` | Every read answers None on failure; the scope lock and the autofix audit fail closed on it; the PRD read is size-capped |
 | Tree names and refs | `changeset/git_facts.py` | Bare hexadecimal tree names only; a dash-prefixed or symbolic reference is refused; the planner receives only these hardening readers |
 | Requirement ids and scope-override sources | `handoff.py`, `handoff/scope_lock.py` | Full-match patterns before a child argv or an integer parse |

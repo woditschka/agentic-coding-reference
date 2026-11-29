@@ -1,4 +1,4 @@
-description = "Implement features following Test-Driven Development (TDD) and Domain-Driven Design (DDD) practices. Reads current feature scope, starts from the requirement's test list, writes tests first, then implements code to pass those tests."
+description = "Implement features following Test-Driven Development (TDD) and Domain-Driven Design (DDD) practices. Reads current feature scope, derives its tests from the acceptance criteria, writes tests first, then implements code to pass those tests."
 agent_type = "subagent"
 active_model = "mistral-large-4-0"
 enabled_tools = ["read_file", "write_file", "edit", "bash"]
@@ -26,7 +26,7 @@ On every dispatch, after `dispatch-start` and the step-1 reads and before the fi
 
 `.scratch/handoff.jsonl` is the append-only structured handoff log. Read records by type:
 
-- **Feature scope:** latest `type: "prd-entry"` record. Use `req_id`, `acceptance_criteria`, and `test_names` directly — they pin the TDD targets. A rename is legitimate when the walk notes it against the coverage map; so is a merge of names into one data-driven test whose name states every row. Schema: [`schemas/scratch/prd-entry.schema.json`](../../schemas/scratch/prd-entry.schema.json).
+- **Feature scope:** latest `type: "prd-entry"` record. Use `req_id` and `acceptance_criteria` directly. With the numbered edge cases of the requirement's PRD group they are the contract, and they name no test. Derive the test list from them as the first step (`tdd-workflow` § TDD Cycle, step 1). Test names, cut, merges, and splits are yours to decide. Schema: [`schemas/scratch/prd-entry.schema.json`](../../schemas/scratch/prd-entry.schema.json).
 - **Design guidance:** latest `type: "design-block"` record. Use `architectural_fit`, `primary_paths`, `integration_points`, `patterns`, `risks`. Schema: [`schemas/scratch/design-block.schema.json`](../../schemas/scratch/design-block.schema.json).
 - **Reviewer feedback:** all `type: "review-feedback"` records since the last `build-pass`. Each carries structured `findings` with `tag`, `location`, `description`, and (for `autofix`) `fix`. See `review-workflow` skill. Schema: [`schemas/scratch/review-feedback.schema.json`](../../schemas/scratch/review-feedback.schema.json).
 
@@ -67,7 +67,7 @@ Do NOT modify any files under `docs/`. Documentation updates belong to the `syst
 
 ## Build-Failure Handling
 
-If the final quality gate fails, append a `build-failure` record to `.scratch/handoff.jsonl` with the error output, the retry count, and the cycles this dispatch ran (`cycles`), then exit. The retry and re-triage that follow are `route`'s. On the final gate's success, append a `build-pass` record naming the gate verbs that ran (`gate_checks_run`) and the red-green-refactor cycles this dispatch ran (`cycles`), then proceed to reviewers. Append-only: never delete a prior build-failure record — the retry trail is the diagnostic.
+If the final quality gate fails, append a `build-failure` record to `.scratch/handoff.jsonl` with the error output, the retry count, and the cycles this dispatch ran (`cycles`), then exit. The retry and re-triage that follow are `route`'s. On the final gate's success, append a `build-pass` record naming the gate verbs that ran (`gate_checks_run`) and the red-green-refactor cycles this dispatch ran (`cycles`), then proceed to reviewers. The record carries the coverage trace (`coverage`): each acceptance criterion and each edge case with the tests that prove it (`handoff-append` skill § Build-Pass Coverage Trace). The append is refused while the trace has a gap. Append-only: never delete a prior build-failure record — the retry trail is the diagnostic.
 
 **Computing `retry`:** run `python3 scripts/handoff.py next-retry --req-id <id>` — it implements the counting rule (`handoff-routing` § Build-Failure Recovery; pinned in that skill's `route-spec.md` § Retry rules).
 

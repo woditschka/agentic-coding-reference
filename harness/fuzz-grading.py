@@ -143,6 +143,13 @@ LINES = [
     "",
 ]
 TEST_NAMES = ["shouldAddTwo", "TestAdds", "shouldNotExist", "", 5]
+CRITERIA = ["two numbers add", "a negative number is refused", 5]
+COVERAGE = [
+    {"criterion": 1, "tests": ["shouldAddTwo", "shouldNotExist"]},
+    {"criterion": 2, "tests": []},
+    {"edge_case": 1, "reason": "outside the slice"},
+    {"edge_case": True, "tests": ["TestAdds"]},
+]
 EXCLUDE_GLOBS: list[Any] = [["vendor/**"], ["**/*.yml"], ["src/**"], [""], "x"]
 REVIEW_OVERRIDES = [
     "",
@@ -426,6 +433,7 @@ def _prd_entry(g: Generator, _line_no: int) -> Raw:
     return {
         "title": "Adding",
         "test_names": g.pick([[*TEST_NAMES], ["shouldAddTwo"], "x", None]),
+        "acceptance_criteria": g.pick([[*CRITERIA], ["two numbers add"], "x", None]),
     }
 
 
@@ -438,7 +446,10 @@ def _design_block(g: Generator, line_no: int) -> Raw:
 
 
 def _build_pass(g: Generator, _line_no: int) -> Raw:
-    return {"gate_checks_run": g.pick([["build", "test"], []])}
+    return {
+        "gate_checks_run": g.pick([["build", "test"], []]),
+        "coverage": g.pick([None, None, [*COVERAGE], [{"criterion": 9}, "x"], "x"]),
+    }
 
 
 def _build_failure(g: Generator, _line_no: int) -> Raw:
