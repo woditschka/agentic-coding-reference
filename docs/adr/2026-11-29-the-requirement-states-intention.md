@@ -6,7 +6,7 @@
 
 The `prd-entry` record carries `test_names`: test function names the product expert writes before any code exists. The implementer owes each named test. The coverage map string-matches the names against the test tree.
 
-The agent that names the tests has not seen the code. It decides how the behaviours are cut into tests, and the cut it picks is the one the implementer is held to. Recorded runs show the result as redundant tests: a second test through an equivalence class a first test already covers.
+The agent that names the tests has not seen the code. It decides how the behaviors are cut into tests, and the cut it picks is the one the implementer is held to. Recorded runs show the result as redundant tests: a second test through an equivalence class a first test already covers.
 
 The 24 `prd-entry` records of the recorded v0.5 runs show how little the names add. Test names run from 1 to 12 per entry, median 7. Acceptance criteria run from 2 to 12, median 7. The two counts are equal in 14 of the 24 entries: the names restate the criteria one for one.
 
@@ -26,8 +26,8 @@ Two parts of the rule had no mechanism behind them:
 
 **The requirement and the design state intention. The implementer owns every test decision. A recorded trace keeps "fully tested" provable.**
 
-- **Intention upstream.** A `prd-entry` carries behaviours as `acceptance_criteria`, one criterion per behaviour, and the PRD group carries the edge cases. Neither the requirement nor the design names a test. `test_names` is deprecated and optional: a ledger that carries it validates and routes as before.
-- **Test decisions with the code.** The implementer's first step derives its own test list from the criteria and the edge cases. It names, cuts, merges, splits and refactors tests as the code shows the seams.
+- **Intention upstream.** A `prd-entry` carries behaviors as `acceptance_criteria`, one criterion per behavior, and the PRD group carries the edge cases. Neither the requirement nor the design names a test. `test_names` is deprecated and optional: a ledger that carries it validates and routes as before.
+- **Test decisions with the code.** The implementer's first step derives its own test list from the criteria and the edge cases. It names, cuts, merges, splits and refactors tests as the code shows the seams. One test still proves one behavior: criteria share a test only where they state the same behavior ([ADR 2026-11-29](2026-11-29-instructions-are-rules-and-steps.md)).
 - **A coverage trace on every `build-pass`.** The `coverage` field names, for each acceptance criterion and each numbered edge case, the tests that prove it. An edge case outside the slice carries a reason in place of tests. A criterion no test can prove, as in a documentation, schema, or configuration slice, carries a reason stating how it is proven. Every `build-pass` of a fix round carries the full trace, and the latest one counts.
 - **The engine checks the trace mechanically.** The append gate refuses a `build-pass` and names each gap. A gap is a criterion or an edge case with neither tests nor a reason. A named test the test tree does not define is a gap, and so is a number the slice does not carry. The gate applies to every slice with a `prd-entry`, whether or not the entry carries `test_names`, and to every ledger path an append names. A check that cannot run refuses the append.
 - **The reviewer judges the proof.** The test reviewer reads the trace and checks that each criterion's tests prove it and each reason holds. Redundancy stays a finding. An unproven criterion stays a finding. A criterion carried by a reason is a finding unless no test can prove it.
@@ -51,7 +51,8 @@ Two parts of the rule had no mechanism behind them:
 - The record contract breaks. A `build-pass` without a trace is refused for any slice with a `prd-entry`, so the next version is a minor bump.
 - A weaker model receives less ready-made structure. It derives its own test list where it used to receive one.
 - Before the first `build-pass` of a slice the coverage map lists what is owed and cannot mark progress. A continued dispatch reads the working tree for the tests already written.
-- One sweep cannot separate this change from the two before it, the full gate and the producer self-checks.
+- One sweep cannot separate this change from the two before it, the wider review of fix rounds and the producer self-checks.
+- A trace keyed by criterion invites one test per criterion. The first runs showed it: one task's test count rose from 7–11 to 19, with two redundancy findings in three cells.
 - The eval bench's `Required tests` figure reads `test_names` and reads `0/0` for a version that records none.
 
 ## Acceptance

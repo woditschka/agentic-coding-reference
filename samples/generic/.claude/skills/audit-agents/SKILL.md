@@ -61,6 +61,13 @@ Concretely, this means:
 - [ ] No agent inlines a process that another agent already follows from the same skill (drift fans out across files).
 - [ ] Every reviewer agent has a dedicated domain skill (mechanics live in the skill).
 
+**Instruction-form checklist** (`document-writing` § Instructions an Agent Follows):
+- [ ] Each producing agent (the feature-implementer, both experts) opens, after its persona statement, with `## Rules That Always Hold`: at most six numbered rules, one sentence each with its reason, each within 30 words. A missing or longer block is a finding.
+- [ ] An obligation where order matters stands as a numbered step with one action, never only in prose. An obligation that appears only as an exception inside a section whose message is the opposite is a finding.
+- [ ] Every check the agent runs states what it produces.
+- [ ] No later section contradicts a rule of the block.
+- [ ] A rule points to the skill that holds its detail instead of restating that skill's text (the drift test above).
+
 **Grep patterns — candidates only, run the drift test before flagging:**
 
 | Pattern | Where to Search | Likely violation when… |
@@ -143,7 +150,8 @@ Each reviewer appends one `review-feedback` record per dispatch to `.scratch/han
 - [ ] AGENTS.md does not duplicate skill content (pointers only).
 - [ ] **Open-closed check.** No enforcer or reviewer skill (`design-validation`, `code-quality-review`, …) copies a tactical rule the brief owns as **adaptable** (Pattern Catalog realizations, persistence/mapping/ACL strategy, naming/suffix conventions). Enforcers carry only the closed-kernel checks and framework wiring. A stack's realization of a kernel property lives in the brief's `## Language Realization`; an enforcer cites it rather than restating it. The battery's enforcer-pin step holds the uncited checklist lines to `harness/enforcer-tactics.expected`; judge each pinned line here. Bounded-module structure and the inward-dependency check are kernel, not findings. Language idioms the brief does not own — line length, package-name hygiene, framework wiring — stay with the reviewer. A brief-owned adaptable rule copied verbatim into an enforcer is a finding. The closed kernel is:
   - the four kernel properties: ubiquitous language, bounded modules, isolated testable core, state-vs-history split;
-  - the five closed protections: immutability and equality by value, invariants at construction, infra-free core with inward dependencies, aggregate-root entry, anti-corruption at uncontrolled boundaries.
+  - the five closed protections: immutability and equality by value, invariants at construction, infra-free core with inward dependencies, aggregate-root entry, anti-corruption at uncontrolled boundaries;
+  - the pipeline procedure, its gates, its records, and the reviewers' checks (`document-writing` § A Brief Never Changes the Procedure). The mirror case is a finding too: an agent or skill that lets a brief relax a kernel step. A brief that does so is `audit-docs` § Kernel fit's finding.
 
 ### 7. State File Consistency
 

@@ -132,6 +132,30 @@ Every agentic project needs documentation at five levels. Each level has a disti
 
 Beyond the five levels, a project owns three principles briefs — `docs/testing-principles.md`, `docs/architecture-principles.md`, and `docs/security-principles.md` — which it customizes within the kernel (see the harness-project API for the full seven-file roster). The harness's own methodology is not mirrored into a project. It ships with the runtime, read from the skill tree or dissolved into skills and personas, never committed as a project document.
 
+### A Brief Never Changes the Procedure
+
+The harness is open-closed. The closed kernel covers design and process alike: the closed design properties, the pipeline procedure, its gates, its records, and the reviewers' checks. The harness-managed chapters of `AGENTS.md` belong to the kernel.
+
+The open surface is the project's briefs, the project-owned chapters of `AGENTS.md`, and any other project-authored document an agent reads. A brief extends the kernel; it never modifies it.
+
+- **Convention or check.** A brief sets what a check holds the work to, such as a naming school, a mocking policy, or a coverage target. It never decides whether a check runs or what a record must carry.
+- **The one way to change the procedure.** A project changes the procedure only through the settings `scripts/layout.toml` declares, such as declared extra reviewers, automatic grading, the gate's command and verbs, and the review table. Brief prose never does.
+- **Conflict.** Where a document says otherwise, the kernel holds. The agent names the conflict in the form its role already uses rather than choosing silently.
+
+The security laws show the split: a project decides how it meets them, never whether (`tdd-workflow` skill's `tdd-principles.md` § Secure by Design).
+
+### Instructions an Agent Follows
+
+Any text an agent must act on follows this form: an agent file, a skill's procedure, or a project's brief.
+
+1. Rules that always hold come first, numbered, one sentence each, with the reason in a clause.
+2. Where order matters, the text gives numbered steps, one action each, with the exact command where there is one.
+3. An obligation never appears as an exception inside a section whose message is the opposite.
+4. A check states what it produces, because a check with no product reads as passed once it exits.
+5. A term is defined before it is used.
+6. A rule points to its canonical home instead of restating it.
+7. A brief extends the procedure and never changes it (§ A Brief Never Changes the Procedure).
+
 ### Structure Within a Document
 
 Every document — and every section longer than 200 words — is organized into 2–4 internal levels of abstraction, ordered highest to lowest. Each level is longer and more specific than the one before. A reader stops at any level and walks away with a useful understanding.
@@ -351,7 +375,7 @@ The patterns below recur across agentic projects. Each places content at the wro
 |---------|----------|----------|
 | Implementation pseudocode in PRD | **Critical** | Move to system-design.md, link from PRD |
 | Language-specific code blocks in PRD | **Critical** | Move to system-design.md, link from PRD |
-| A document granting itself a blanket exemption ("reviewers may skip check X here") | **Critical** | A document cannot disable a reviewer check; fix the content or escalate per-instance |
+| A document granting itself a blanket exemption ("reviewers may skip check X here") | **Critical** | A document cannot disable a reviewer check or any other step of the procedure (§ A Brief Never Changes the Procedure); fix the content or escalate per-instance |
 | Language-specific constructs in PRD | **Critical** | Describe behavior, not mechanism (severity per `prd-authoring` `boundary-rules.md`, the canonical PRD table) |
 | Field/parameter/key enumeration in system-design.md **prose** (naming each field of a struct, key of a config block, or parameter in running text) | **High** | Same as the field-table row — one purpose sentence plus a source pointer |
 | Mechanism tables in PRD (CLI flags, exit codes, output-directory layouts, file-format schemas) | **High** | Move to system-design.md; state behavior in prose, link with `**Design:**` |

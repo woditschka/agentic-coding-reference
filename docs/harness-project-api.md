@@ -14,7 +14,7 @@ A project satisfying this spec can run the harness pipeline. Two validators enfo
 
 ## The Kernel — What No Brief Can Vary
 
-A brief specializes its discipline; it never contradicts it. `[review]` The admission test: a discipline enters the kernel only when the machinery breaks without it, never by preference. The kernel closes *properties*; briefs carry *patterns*. The worked example lives in [`ddd-principles.md` § Properties Are Kernel](ddd-principles.md#properties-are-kernel-patterns-are-brief-variable).
+A brief specializes its discipline; it never contradicts it. `[review]` The admission test: a discipline enters the kernel only when the machinery breaks without it, never by preference. The kernel closes *properties*; briefs carry *patterns*. The kernel closes process as well as design: the pipeline procedure, its gates, its records, and the reviewers' checks. A brief extends them and never modifies them; where one says otherwise, the kernel holds and the agent names the conflict. A brief sets what a check holds the work to, never whether a check runs or what a record carries. A project changes the procedure only through the `scripts/layout.toml` settings of § Briefs Feed Agents; Data Files Feed Engines. The managed chapters of `AGENTS.md` (§ The AGENTS.md Managed Chapters) are kernel; its other chapters are open surface. The shipped statement is the `document-writing` skill's `documentation-standards.md` § A Brief Never Changes the Procedure. The worked example lives in [`ddd-principles.md` § Properties Are Kernel](ddd-principles.md#properties-are-kernel-patterns-are-brief-variable).
 
 | Discipline | Fixed by the kernel | The brief varies |
 |---|---|---|

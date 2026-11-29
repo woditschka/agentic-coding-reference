@@ -4,7 +4,7 @@
 
 ## Context
 
-A dev sweep on commit `fe53594b` was stopped after 9 of its 15 cells. Of the 7 feature pipelines that finished, 6 drew review findings, 27 in all. None was a behavior bug. Each finding cost its slice a fix round, and the 9 cells cost $46.74 against $33.45 for the same cells at the v0.5.1 task means, 40% more.
+A dev sweep on commit `fe53594b` was stopped after 9 of its 15 cells. Of the 7 feature pipelines that finished, 6 drew review findings, 27 in all. None was a behavior bug. Six of the 7 pipelines needed at least one further review round, and the 9 cells cost $46.74 against $33.45 for the same cells at the v0.5.1 task means, 40% more.
 
 A review sorted the 27 findings into 12 classes. It judged 4 classes "rule clear, simply missed". The rest traced to a rule only the reviewer reads, or to two rules in tension. Five classes hold 14 of the 27 findings:
 
@@ -35,14 +35,14 @@ The sweep ran on one stack and one fixture of five tasks. Some findings name the
 - **A workload size is a bound or an order of magnitude,** never a figure read off seed, fixture, or sample data.
 - **The implementer's self-review asks the sibling-repetition question.** The stack's hint reaches the implementer where the reviewer already carries it.
 
-One tension stays open: a declared test the coverage map marks absent is written, while the test reviewer flags a second test through one equivalence class. It needs a decision on the bar, not a producer check.
+One tension is not settled here: a declared test the coverage map marks absent is written, while the test reviewer flags a second test through one equivalence class. [ADR 2026-11-29](2026-11-29-the-requirement-states-intention.md) settles it by taking the test names out of the requirement.
 
 ## Consequences
 
 **Positive**
 
 - A finding of these classes costs one edit before handover instead of a review round.
-- A glossary finding reaches an agent that can write the file, on every triage path.
+- A term the design introduces gets its entry in the dispatch that introduces it, on every triage path. Before, it cost a review round and a second triage.
 - The date rules no longer contradict each other.
 
 **Negative**

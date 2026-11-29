@@ -72,7 +72,7 @@ A `build-pass` carries `coverage`: the trace from what the slice owes to the tes
 {"type":"build-pass","req_id":"REQ-XX-099","author":"feature-implementer","gate_checks_run":["test","build"],"cycles":4,"coverage":[{"criterion":1,"tests":["<test proving criterion 1>"]},{"criterion":2,"tests":["<first test>","<second test>"]},{"edge_case":1,"tests":["<test proving edge case 1>"]},{"edge_case":2,"reason":"the import path ships in the next slice"}]}
 ```
 
-The test names are placeholders: use the names of the tests the slice wrote. One test may prove several items, and one item may name several tests.
+The test names are placeholders: use the names of the tests the slice wrote. The trace maps items to tests many-to-many: one item may name several tests, and one test may prove several items that overlap (`tdd-workflow` § TDD Cycle, step 1 defines overlap). A distinct behavior keeps its own test; a second test through the same equivalence class stays a review finding.
 
 The append gate checks the trace and refuses the record, naming each gap:
 

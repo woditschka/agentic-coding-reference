@@ -128,7 +128,7 @@ It carries **no third-party dependencies**. Every import resolves to the Python 
 
 Each check bounds what it guards: [materialize-time verification](adr/2026-06-11-materialize.md) states its own limits. None of it replaces the operator's own evaluation; the [Disclaimer](../README.md#disclaimer) and the [MIT License](../LICENSE) govern use.
 
-Underneath the briefs, four disciplines are kernel: TDD-first, strategic DDD, spec-driven delivery, and the form contract. They are fixed because the machinery breaks without them. What each fixes, what stays project-owned, and the admission test are specified in [`harness-project-api.md` § The Kernel](harness-project-api.md#the-kernel--what-no-brief-can-vary).
+Underneath the briefs, four disciplines are kernel: TDD-first, strategic DDD, spec-driven delivery, and the form contract. They are fixed because the machinery breaks without them. The pipeline procedure, its gates, its records, and the reviewers' checks are kernel too. A brief sets what a check holds the work to, never whether it runs; the procedure changes only through the `scripts/layout.toml` settings. What each fixes, what stays project-owned, and the admission test are specified in [`harness-project-api.md` § The Kernel](harness-project-api.md#the-kernel--what-no-brief-can-vary).
 
 ### The architecture default
 

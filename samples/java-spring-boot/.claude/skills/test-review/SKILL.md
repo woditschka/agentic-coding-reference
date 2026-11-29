@@ -77,11 +77,11 @@ The policy is the brief's (§ Mocking Policy) — enforce what it declares, not 
 ### Edge Case Coverage
 - [ ] On a fix round, the fix this review asked for stays on the slice's routes. A delta on a route or flow the slice's bullets do not name is `clarify` to `product-requirements-expert` on `changes_requested`, never approved through (review-workflow tag rule). A bullet the slice does not carry has no test to review
 - [ ] A missing-case finding whose fix adds a business rule to production code states the case and names no home. It is `blocked` at the severity the gap earns, never `autofix` (review-workflow tag rule)
-- [ ] All documented edge cases from prd.md have dedicated test cases — `python3 scripts/grading.py coverage-map --feature <req_id>` lists each acceptance criterion and each numbered case of the PRD group. Beside each it shows the tests the `build-pass` coverage trace names. Cite the map in the finding. A listed case is a prompt to read the tests, never a finding by itself; the finding is a case the slice's requirement owns that no test covers
-- [ ] The coverage trace holds when its tests are read. Each acceptance criterion's named tests prove that criterion; a criterion no test proves is a finding, whatever the trace names. Each edge-case reason states why the case is outside the slice; a reason that does not hold is a finding. A criterion carried by a reason in place of tests is a finding unless no test can prove it. The gate checks only that a named test is present in a test file; a commented-out or disabled test passes it, so read each one. The trace excuses no redundancy: two traced tests through the same equivalence class are still a finding (`tested-as-spec`)
-- [ ] Every Done-when bullet of the slice's requirement has a test whose name states it; the map lists the bullets
+- [ ] Every documented edge case from prd.md is proven by a test. A test proves one behavior: a case that differs in outcome kind, in setup, or by a branch is a distinct behavior with its own named test. Only cases that overlap share a test (`tdd-workflow` § TDD Cycle, step 1). `python3 scripts/grading.py coverage-map --feature <req_id>` lists each acceptance criterion and each numbered case of the PRD group. Beside each it shows the tests the `build-pass` coverage trace names. Cite the map in the finding. A listed case is a prompt to read the tests, never a finding by itself; the finding is a case the slice's requirement owns that no test covers
+- [ ] The coverage trace holds when its tests are read. Each acceptance criterion's named tests prove that criterion; a criterion no test proves is a finding, whatever the trace names. Each edge-case reason states why the case is outside the slice; a reason that does not hold is a finding. A criterion carried by a reason in place of tests is a finding unless no test can prove it. The gate checks only that a named test is present in a test file; a commented-out or disabled test passes it, so read each one. One test may carry several criteria and edge cases only where they overlap; distinct behaviors each keep their own test. The trace excuses no redundancy: two traced tests through the same equivalence class are still a finding (`tested-as-spec`)
+- [ ] Every Done-when bullet of the slice's requirement has a test whose name states the behavior it proves; the map lists the bullets. The trace, not the name, carries which bullets a test proves: two bullets of one behavior share a test without a naming finding, two behaviors never do
 - [ ] Edge case tests use actual examples (not invented data)
-- [ ] Every edge case is a named test, or a row of a `@ParameterizedTest` whose name states every row
+- [ ] Every edge case is a named test, or a row of a `@ParameterizedTest` whose name states every row, or shares the test of a case it overlaps
 - [ ] Integration test exercises all inputs without exceptions
 
 ### Test Coverage
@@ -167,7 +167,7 @@ The naming school is the brief's (§ Test Naming); the machine floor is `test_na
 - Values repeated across cases that share one sentence and belong in its table
 - Wrong assertion style (JUnit instead of AssertJ)
 - Non-descriptive test name
-- Missing edge case (its own named test unless it shares a table's sentence)
+- Missing edge case (its own named test unless it shares a table's sentence or overlaps a tested case)
 
 ### [ESCALATE] Issues
 - No integration test for external service

@@ -83,7 +83,7 @@ Authored content is not the survey's to rewrite — that is the channel rule. It
 A survey finds three things the briefs must keep apart:
 
 - **A known defect** — behavior that contradicts a requirement the survey derived, or that serves none. Record it in the PRD's `## Known Defects` section, name what it breaches, and leave it in the code. This skill documents; it does not fix.
-- **A gap against a principle** — the code does not meet a brief's stated standard. Record it against the principle. Never edit the principle to match the code.
+- **A gap against a principle** — the code does not meet a brief's stated standard. Record it against the principle. Never edit the principle to match the code. The recorded gap is accepted debt: an implementer leaves the code and never copies it, and an audit does not flag it again.
 - **An open question** — the code cannot settle which reading is right. Record it as a question, so a human can close it into a requirement, a non-goal, or an ADR.
 
 Each is cheap to record now and expensive to reconstruct later, once the survey's context is gone.
