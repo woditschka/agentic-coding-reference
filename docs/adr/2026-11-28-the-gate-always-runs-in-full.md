@@ -6,9 +6,9 @@
 
 A fix round that rewrites a requirement or a design document runs the quality gate again: build, lint and tests against code that did not change. In one project the full gate takes 13 minutes, and 8 of 12 fix rounds in one session changed only documentation.
 
-An engine feature was built on 2026-11-28 to skip the build in that case. The engine compared the working tree with the tree of the slice's last green build. When every changed path was documentation, the implementer ran three documentation checks and recorded a reduced gate. The append refused the record unless the engine agreed.
+One design skips the build in that case. The engine compares the working tree with the tree of the slice's last green build. When every changed path is documentation, the implementer runs three documentation checks and records a reduced gate. The append refuses the record unless the engine agrees.
 
-A review the same day reproduced four ways a code change received the reduced gate:
+A review of a prototype on 2026-11-28 reproduced four ways a code change received the reduced gate:
 
 - The layout file that defines the documentation paths was edited in the same round.
 - Source sat under a documentation path, such as a generated `docs/docs.go`.
@@ -17,15 +17,15 @@ A review the same day reproduced four ways a code change received the reduced ga
 
 Two of the four cannot be closed by the engine. It cannot see a build input git ignores, and it cannot tell a Markdown file the build reads from one it does not.
 
-An acceptance arm of fifteen runs produced no reduced gate: every fix round changed code or tests beside its documentation.
+Fifteen eval runs of the prototype held seven fix rounds and no reduced gate: each round changed code or tests beside its documentation.
 
 The harness also runs on Mistral Vibe, a weaker model than the two Claude tiers. A check matters more there, not less.
 
 ## Options Considered
 
-1. **Keep the engine feature and close what can be closed.** Rejected: two gaps remain, and a skipped test run is a silent loss.
-2. **Keep it as a project opt-in, off by default.** Rejected: the owner would vouch for facts about the build that the build tool already tracks.
-3. **Let the agent declare a documentation-only round.** Rejected before the feature was built: a self-declared scope is unverified.
+1. **Ship the engine skip and close what can be closed.** Rejected: two gaps remain, and a skipped test run is a silent loss.
+2. **Ship the engine skip as a project opt-in, off by default.** Rejected: the owner would vouch for facts about the build that the build tool already tracks.
+3. **Let the agent declare a documentation-only round.** Rejected: a self-declared scope is unverified.
 4. **Run the gate in full and let the build tool skip what its inputs leave unchanged.** Chosen.
 
 ## Decision
@@ -44,7 +44,7 @@ The harness also runs on Mistral Vibe, a weaker model than the two Claude tiers.
 
 - No path in the harness leads to a weaker gate. The worst case is the time and spend of v0.5.1.
 - A documentation-only round costs what the build tool needs to find nothing to do.
-- The implementer's dispatch carries one sentence where the withdrawn feature carried a passage and an engine call.
+- The implementer's dispatch carries one sentence where the engine skip needs a passage and an engine call.
 
 **Negative**
 

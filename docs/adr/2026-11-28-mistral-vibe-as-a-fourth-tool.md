@@ -31,7 +31,7 @@ The [confined-tools decision](2026-07-16-confined-agent-tools.md) gives each too
 9. **Share Vibe's session store with the container, as `claude-dev` shares its project's.** Rejected: the store holds every project's sessions.
 10. **Share the host's `config.toml` read-only.** Rejected: Vibe saves that file at startup when a migration applies, and a failed save stops the session.
 11. **Leave Vibe's default approval policy alone.** Rejected by the owner: under `accept-edits` every ledger append asks, and under `ask` every call does, which leaves a pipeline unusable. A flag on each start is forgotten.
-12. **Have the launcher trust the launch directory.** Built first and withdrawn after review: a hostile repository's startup hook then reads the project's key with no prompt.
+12. **Have the launcher trust the launch directory.** Rejected: a hostile repository's startup hook then reads the project's key with no prompt.
 
 ## Decision
 
@@ -56,7 +56,7 @@ The [confined-tools decision](2026-07-16-confined-agent-tools.md) gives each too
 - A raw ledger write is not denied; `handoff.py validate` is the backstop, as on Copilot CLI and OpenCode.
 - An `append` asks under Vibe's default policy. The project config therefore starts a session on `smart-approve`, where a classifier judges each call; an unattended run uses `auto-approve` inside `vibe-dev`. How the classifier judges the append is unobserved.
 - No agent reaches the IDE oracle, and the code-quality reviewer has no web access.
-- No hook carries a guarantee. Vibe's hooks fail open, and the harness ships none.
+- No hook carries a guarantee. Vibe's hooks fail open, and the one the harness ships, the [stop guard](2026-11-28-the-root-is-held-while-a-dispatch-is-owed.md), is a convenience.
 
 **The roster rule is unchanged, and the doctor reads an absent `tools` key as the surfaces on disk.** A tool stays optional and an upgrade adds none. No optional tool is pre-selected: `init` and `materialize` ask, and an omitted list means `claude` alone. The samples name all four. `materialize` writes a missing `tools` list after showing the line.
 

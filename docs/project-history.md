@@ -197,3 +197,4 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-11-28** — Raise the eval bar: an implementing run clears only when its pipeline finished, as bar 2 applied forward with earlier rows marked.
 - **2026-11-28** — Keep the gate whole: the harness never skips part of it, the build tool skips unchanged work, and the doctor warns on a gate command that forces a full rebuild.
 - **2026-11-28** — Hold the main session while the router names a dispatch: the stop guard covers the whole pipeline on Claude Code and Mistral Vibe, bounded and failing open.
+- **2026-11-28** — Reduce a review only on proof: the engine reads its own diff, compares against the commit a slice started from, and four router guarantees hold where a review broke them.

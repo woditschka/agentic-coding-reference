@@ -59,6 +59,8 @@ $ claude
 > /harvest ../my-existing-service
 ```
 
+A slice in progress during an upgrade carries no recorded starting commit. Its next review takes the full reviewer roster over everything not yet on the default branch.
+
 ### Brownfield: fill the briefs from the code
 
 Onboarding scaffolds four `docs/` briefs as structure-only stubs and three with house defaults. A greenfield project fills the stubs as it goes. A project adopted with a history already answers them, in its source rather than in prose. **`/derive-briefs`** reads that answer out, and runs inside the target project rather than from the reference root.
