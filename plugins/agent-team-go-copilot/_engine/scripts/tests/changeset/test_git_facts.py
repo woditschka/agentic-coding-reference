@@ -35,6 +35,20 @@ A_MEMBER_GLOB = f"{A_MEMBER_PREFIX}gen/**"
 LATIN1_BYTES = b"caf\xe9\n"
 SHA_LENGTH = 40
 A_NON_STRING = 1234
+# The rules one agent tool writes into every clone's exclude file for its own runtime state.
+AGENT_TOOL_EXCLUDES = """\
+# claude-code-runtime
+**/.claude/scheduled_tasks.lock
+**/.claude/scheduled_tasks.json
+**/.claude/routines/.state/
+**/.claude/worktrees/
+**/.claude/checkpoints/
+**/.claude/mailbox/
+**/.claude/agent-registry.json
+**/.claude/agent-memory-local
+**/.claude/first-run
+**/.claude/assistant-daemon-state.json
+"""
 
 
 class GitEnvironment(unittest.TestCase):
@@ -156,16 +170,66 @@ class Repository(unittest.TestCase):
             ["keep.txt", "latin1.txt", "vendor/lib.txt"],
         )
 
-    def test_a_clone_local_rule_file_is_named_and_a_comment_only_one_is_not(self):
+    def exclude(self, text):
         info = self.repo / ".git" / "info"
         info.mkdir(exist_ok=True)
-        (info / "exclude").write_text("# a comment\n\n")
+        (info / "exclude").write_text(text)
+
+    def test_an_exclude_file_of_comments_is_not_named(self):
+        self.exclude("# a comment\n\n")
+
         self.assertEqual(local_overrides(), ())
 
-        (info / "exclude").write_text("# a comment\nsecret.txt\n")
-        (info / "attributes").write_text("*.txt filter=hide\n")
+    def test_an_exclude_rule_that_hides_no_existing_path_is_not_named(self):
+        self.exclude("# a comment\nsecret.txt\n")
 
-        self.assertEqual(local_overrides(), ("info/exclude", "info/attributes"))
+        self.assertEqual(local_overrides(), ())
+
+    def test_an_exclude_rule_that_hides_an_untracked_file_is_named(self):
+        self.exclude("secret.txt\n")
+        (self.repo / "secret.txt").write_text("hidden from the snapshot\n")
+
+        self.assertEqual(local_overrides(), ("info/exclude",))
+
+    def test_a_hidden_file_is_found_from_a_subdirectory(self):
+        self.exclude("secret.txt\n")
+        (self.repo / "secret.txt").write_text("hidden from the snapshot\n")
+        os.chdir(self.repo / "vendor")
+
+        self.assertEqual(local_overrides(), ("info/exclude",))
+
+    def test_a_hidden_directory_is_named(self):
+        self.exclude("**/hidden/\n")
+        (self.repo / "vendor" / "hidden").mkdir()
+        (self.repo / "vendor" / "hidden" / "a.txt").write_text("a\n")
+
+        self.assertEqual(local_overrides(), ("info/exclude",))
+
+    def test_the_agent_tools_own_exclude_rules_over_a_tree_without_those_paths_are_not_named(
+        self,
+    ):
+        self.exclude(AGENT_TOOL_EXCLUDES)
+
+        self.assertEqual(local_overrides(), ())
+
+    def test_a_path_the_committed_ignore_file_hides_anyway_is_not_named(self):
+        (self.repo / ".gitignore").write_text("secret.txt\n")
+        self.exclude("secret.txt\n")
+        (self.repo / "secret.txt").write_text("ignored by the project\n")
+
+        self.assertEqual(local_overrides(), ())
+
+    def test_a_tracked_file_matching_an_exclude_rule_is_not_named(self):
+        self.exclude("keep.txt\n")
+
+        self.assertEqual(local_overrides(), ())
+
+    def test_an_attribute_rule_is_named_whatever_it_matches(self):
+        info = self.repo / ".git" / "info"
+        info.mkdir(exist_ok=True)
+        (info / "attributes").write_text("*.none filter=hide\n")
+
+        self.assertEqual(local_overrides(), ("info/attributes",))
 
     def test_a_commit_name_with_a_trailing_newline_is_refused(self):
         head = run_git("rev-parse", "HEAD").strip()

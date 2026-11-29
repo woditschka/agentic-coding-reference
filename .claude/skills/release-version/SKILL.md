@@ -32,7 +32,7 @@ commit holds only the bump, its restamp, and any retired-paths append this
 cycle produced. Commit the feature work first.
 
 No **pending acceptance arm**. An ADR since the last tag that declares an
-acceptance arm names a recorded result, or the cut waits for the sweep. The
+acceptance arm names a recorded result, or the cut waits for the result. The
 plan-file ADR of 2026-10-20 is the form such an arm takes.
 
 ## Process

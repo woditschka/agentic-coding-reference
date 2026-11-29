@@ -53,7 +53,7 @@ Append one `dispatch-start` record as your first tool call; the Scoping Pre-Chec
 - **Ubiquitous Language:** `docs/ubiquitous-language.md` — the domain terms new names must use
 - **Non-goal ADRs:** `docs/adr/` — the recorded non-goals a change must not cross
 - **Doc Form Rules:** `document-writing` skill — document boundaries and prohibited patterns
-- **Change set:** `python3 scripts/changeset.py` — the diff under review (the reviewer/grader shared definition); `--name-only` for the file list
+- **Change set:** `python3 scripts/changeset.py --feature <req_id>` — the diff under review (the reviewer/grader shared definition); `--name-only` for the file list
 
 ## Reference Standards
 
@@ -68,7 +68,7 @@ Review against these sources. Verify against them when uncertain, via your runti
 ## Review Process
 
 1. Run `make lint` and capture output.
-2. Obtain the change set under review with `python3 scripts/changeset.py` (`--name-only` lists the changed files; omit it for the unified diff). A fix-delta pass scopes it per the `review-plan` (`review-workflow` § Reviewer Read-Set).
+2. Obtain the change set under review with `python3 scripts/changeset.py --feature <req_id>` (`--name-only` lists the changed files; omit it for the unified diff). A fix-delta pass scopes it per the `review-plan` (`review-workflow` § Reviewer Read-Set).
 3. Identify changed/new files.
 4. Check each file against the `code-quality-review` skill: its Design Placement, Scope and Vocabulary, and Workload Fit sections first, then the checklist.
 5. For uncertain rulings, consult the source documentation via your runtime's web tools.

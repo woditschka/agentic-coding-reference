@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# vibe-dev — Mistral Vibe with approvals heavily reduced, confined in a Linux
+# vibe-dev — Mistral Vibe under its own approval policy, confined in a Linux
 # container whose only path to the internet is a proxy it cannot reconfigure.
+# The launcher injects no approval policy.
 # The boundary, its limits and the platform notes: tools/agent-dev/README.md.
 #
 # Usage (verb style, like `vibe`):

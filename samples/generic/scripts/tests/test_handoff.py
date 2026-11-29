@@ -18,6 +18,7 @@ from pathlib import Path
 import accounting
 from handoff import validate_record
 from handoff.autofix import AUTOFIX_LINE_CAP
+from handoff.routing import SILENT_REPEATS
 
 from tests.support import (
     _HERE,
@@ -2401,6 +2402,12 @@ class RefactorResumeRecorded(RouteCase):
         self.assertEqual(self.start(self.GRADER, sibling)[0], 0)
         self.record("grader-verdict", sibling, author=self.GRADER, verdict="skim")
 
+    def resumes(self):
+        """Return the req_id of every recorded refactor-resume decision, in ledger order."""
+        lines = self.log.read_text(encoding="utf-8").splitlines()
+        records = [json.loads(line) for line in lines]
+        return [r["req_id"] for r in records if r.get("rule") == "refactor-resume"]
+
     def test_the_designer_may_start_under_the_original_requirement(self):
         self.a_completed_sibling()
 
@@ -2410,6 +2417,56 @@ class RefactorResumeRecorded(RouteCase):
         self.assertEqual(resume["rule"], "refactor-resume")
         self.assertEqual(resume["context"]["original_req_id"], self.ORIGINAL)
         self.assertEqual(code, 0, err)
+
+    def test_a_plain_route_after_the_resume_still_names_the_designer(self):
+        self.a_completed_sibling()
+        self.decide(self.SIBLING)
+
+        again = self.route("--record")
+        code, _, err = self.start(self.DESIGNER, self.ORIGINAL)
+
+        self.assertEqual(
+            (again["rule"], again["req_id"]), ("refactor-resume", self.ORIGINAL)
+        )
+        self.assertEqual(again["next"], [self.DESIGNER])
+        self.assertEqual(code, 0, err)
+
+    def test_the_originals_own_routing_resumes_once_the_sibling_closed(self):
+        self.a_completed_sibling()
+
+        resume = self.decide(self.ORIGINAL)
+        code, _, err = self.start(self.DESIGNER, self.ORIGINAL)
+
+        self.assertEqual(resume["rule"], "refactor-resume")
+        self.assertEqual(resume["context"]["refactor_req_id"], self.SIBLING)
+        self.assertEqual(code, 0, err)
+
+    def test_the_resume_is_recorded_under_the_original_alone(self):
+        self.a_completed_sibling()
+
+        self.decide(self.SIBLING)
+        self.decide(self.SIBLING)
+
+        self.assertEqual(self.resumes(), [self.ORIGINAL, self.ORIGINAL])
+
+    def test_a_designer_that_stays_silent_halts_the_original_not_the_sibling(self):
+        self.a_completed_sibling()
+        for _ in range(SILENT_REPEATS):
+            self.decide(self.SIBLING)
+
+        halted = self.decide(self.SIBLING)
+
+        self.assertEqual(
+            (halted["rule"], halted["req_id"]), ("dispatch-silent", self.ORIGINAL)
+        )
+
+    def test_the_original_waits_while_its_sibling_is_in_review(self):
+        self.a_completed_sibling()
+        self.record("build-pass", self.SIBLING, author=IMPLEMENTER)
+
+        waiting = self.decide(self.ORIGINAL)
+
+        self.assertEqual(waiting["rule"], "refactor-first")
 
     def test_the_sibling_closes_once_the_original_is_re_triaged(self):
         self.a_completed_sibling()

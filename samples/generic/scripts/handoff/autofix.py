@@ -68,7 +68,7 @@ def audit_log(log: Sequence[Entry], repository: Repository) -> AutofixAudit:
 
 
 def static_errors(record: AutofixRecord) -> list[str]:
-    """Re-validate one autofix record against the allowlist, as the append did."""
+    """Validate one autofix record against the allowlist; the audit is where a record is checked, the append takes any."""
     return bound_errors(record) + content_errors(record)
 
 

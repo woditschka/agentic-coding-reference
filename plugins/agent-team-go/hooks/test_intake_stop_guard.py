@@ -3,16 +3,26 @@
 
 import importlib.util
 import json
+import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
 _HOOK = _HERE / "intake-stop-guard.py"
 _ROUTER = _HERE.parents[1] / "scripts" / "handoff.py"
 _SCHEMAS = _HERE.parents[1] / "schemas" / "scratch"
+# The Vibe registration: the init skeleton in the harness source, the project's
+# own file in a consumer.
+_VIBE_HOOKS = (
+    _HERE.parents[2] / "init" / "core" / ".vibe" / "hooks.toml",
+    _HERE.parents[1] / ".vibe" / "hooks.toml",
+)
 
 
 def _load():
@@ -32,6 +42,10 @@ BEFORE = "2026-01-01T10:00:00.000Z"
 RECORDED = "2026-01-01T11:00:00+00:00"
 AFTER = "2026-01-01T12:00:00.000Z"
 A_RECORD = {"type": "prd-entry", "req_id": "REQ-A-001", "ts": RECORDED}
+RECORDED_AT = datetime.fromisoformat(RECORDED)
+WITHIN_THE_STALL_WINDOW = timedelta(minutes=9, seconds=59)
+PAST_THE_STALL_WINDOW = timedelta(minutes=10, seconds=1)
+KEPT_SESSIONS = 20
 A_DISPATCH = {
     "decision": "dispatch",
     "next": ["tdd-implementer", "code-reviewer"],
@@ -58,6 +72,12 @@ def runner_for(decision=None, returncode=0, stdout=None, raises=None):
 
 def human_row(ts, **marks):
     return {"type": "user", "timestamp": ts, "message": {"content": "go on"}, **marks}
+
+
+def queued_command_row(ts, **marks):
+    """A message typed while a turn runs, in the shape this suite assumes."""
+    attachment = {"type": "queued_command", "prompt": "wait", **marks}
+    return {"type": "attachment", "timestamp": ts, "attachment": attachment}
 
 
 def tool_result_row(ts):
@@ -87,20 +107,26 @@ class _Project:
     def __exit__(self, *exc):
         self._tmp.cleanup()
 
-    def stop(self, runner=None, **payload):
+    def stop(self, runner=None, now=None, **payload):
         payload = {"hook_event_name": "Stop", "session_id": "s1", **payload}
         payload.setdefault("transcript_path", str(self.transcript))
         runner = runner or runner_for(A_DISPATCH)
-        return hook.decide(json.dumps(payload), str(self.root), runner)
+        clock = (lambda: now) if now else hook.utc_now
+        return hook.decide(json.dumps(payload), str(self.root), runner, clock)
 
-    def vibe(self, runner=None, **payload):
+    def vibe(self, runner=None, now=None, **payload):
         payload = {"hook_event_name": "post_agent", "session_id": "s1", **payload}
         payload.setdefault("cwd", str(self.root))
-        return hook.decide(json.dumps(payload), "", runner or runner_for(A_DISPATCH))
+        runner = runner or runner_for(A_DISPATCH)
+        clock = (lambda: now) if now else hook.utc_now
+        return hook.decide(json.dumps(payload), "", runner, clock)
 
-    def append_record(self):
+    def append_record(self, **fields):
         with self.ledger.open("a") as log:
-            log.write(json.dumps(A_RECORD) + "\n")
+            log.write(json.dumps({**A_RECORD, **fields}) + "\n")
+
+    def scratch_files(self):
+        return sorted(path.name for path in self.ledger.parent.iterdir())
 
 
 class Nudges(unittest.TestCase):
@@ -142,8 +168,64 @@ class Nudges(unittest.TestCase):
                 proj.stop()
                 proj.append_record()
             self.assertEqual(proj.stop(session_id="s2")[0], BLOCK)
-            self.assertEqual(json.loads(proj.state.read_text())["nudges"], 1)
+            self.assertEqual(json.loads(proj.state.read_text())["s2"]["nudges"], 1)
             self.assertEqual(proj.stop(session_id="s2"), ALLOW)
+
+    def test_two_alternating_sessions_are_each_nudged_once_per_position(self):
+        with _Project() as proj:
+            codes = [proj.stop(session_id=sid)[0] for sid in ("s1", "s2") * 4]
+        self.assertEqual(codes.count(BLOCK), 2)
+        self.assertEqual(codes[:2], [BLOCK, BLOCK])
+
+    def test_another_session_in_between_leaves_a_session_at_its_cap(self):
+        with _Project() as proj:
+            for _ in range(5):
+                proj.stop()
+                proj.stop(session_id="s2")
+                proj.append_record()
+            self.assertEqual(proj.stop(), ALLOW)
+
+    def test_a_damaged_state_file_counts_as_empty_and_is_rewritten(self):
+        own = '{"s1": {"nudges": "x", "position": 1}}'
+        for text in ("not json\n", "[]", "7", '{"s1": 3}', own, ""):
+            with self.subTest(text=text), _Project() as proj:
+                proj.state.write_text(text)
+                self.assertEqual(proj.stop()[0], BLOCK)
+                self.assertEqual(json.loads(proj.state.read_text())["s1"]["nudges"], 1)
+                self.assertEqual(proj.stop(), ALLOW)
+
+    def test_a_state_file_that_is_not_utf8_counts_as_empty(self):
+        with _Project() as proj:
+            proj.state.write_bytes(b"\xff\xfe")
+            self.assertEqual(proj.stop()[0], BLOCK)
+
+    def test_the_state_keeps_the_newest_twenty_sessions(self):
+        with _Project() as proj:
+            for number in range(KEPT_SESSIONS + 2):
+                proj.stop(session_id=f"s{number}")
+            proj.append_record()
+            proj.stop(session_id="s2")
+            kept = list(json.loads(proj.state.read_text()))
+        self.assertEqual(len(kept), KEPT_SESSIONS)
+        self.assertEqual((kept[0], kept[-1]), ("s3", "s2"))
+
+    def test_a_nudge_leaves_only_the_ledger_and_the_state_behind(self):
+        with _Project() as proj:
+            proj.stop()
+            proj.stop(session_id="s2")
+            self.assertEqual(proj.scratch_files(), ["handoff.jsonl", "stop-guard.json"])
+
+    def test_a_dispatch_start_older_than_the_stall_window_blocks(self):
+        with _Project() as proj:
+            proj.append_record(type="dispatch-start")
+            now = RECORDED_AT + PAST_THE_STALL_WINDOW
+            self.assertEqual(proj.stop(now=now)[0], BLOCK)
+
+    def test_a_queued_command_from_a_machine_after_the_record_still_blocks(self):
+        machine = {"kind": "task-notification"}
+        rows = [human_row(BEFORE), queued_command_row(AFTER, origin=machine)]
+        with _Project(rows) as proj:
+            self.assertEqual(proj.stop()[0], BLOCK)
 
     def test_tool_results_and_injected_rows_after_the_record_still_block(self):
         rows = [
@@ -168,6 +250,31 @@ class StandsDown(unittest.TestCase):
     def test_a_human_message_after_the_latest_record_allows(self):
         with _Project([human_row(BEFORE), human_row(AFTER)]) as proj:
             self.assertEqual(proj.stop(), ALLOW)
+
+    def test_a_message_queued_mid_turn_after_the_record_allows(self):
+        with _Project([human_row(BEFORE), queued_command_row(AFTER)]) as proj:
+            self.assertEqual(proj.stop(), ALLOW)
+
+    def test_a_row_whose_origin_is_human_or_unnamed_allows(self):
+        for origin in ({"kind": "human"}, {}, {"kind": None}):
+            rows = [human_row(BEFORE), human_row(AFTER, origin=origin)]
+            with self.subTest(origin=origin), _Project(rows) as proj:
+                self.assertEqual(proj.stop(), ALLOW)
+
+    def test_a_dispatch_in_flight_allows_and_counts_no_nudge(self):
+        with _Project() as proj:
+            proj.append_record(type="dispatch-start")
+            now = RECORDED_AT + WITHIN_THE_STALL_WINDOW
+            self.assertEqual(proj.stop(now=now), ALLOW)
+            self.assertEqual(proj.vibe(now=now), ALLOW)
+            self.assertFalse(proj.state.exists())
+
+    def test_another_record_after_a_fresh_dispatch_start_still_blocks(self):
+        with _Project() as proj:
+            proj.append_record(type="dispatch-start")
+            proj.append_record()
+            now = RECORDED_AT + WITHIN_THE_STALL_WINDOW
+            self.assertEqual(proj.stop(now=now)[0], BLOCK)
 
     def test_every_answer_but_a_dispatch_of_agents_allows(self):
         answers = (
@@ -223,17 +330,16 @@ class FailsOpen(unittest.TestCase):
             with self.subTest(rows=rows), _Project(rows) as proj:
                 self.assertEqual(proj.stop(), ALLOW)
 
-    def test_a_malformed_state_file_allows(self):
-        own = '{"session": "s1"}'
-        for text in ("not json\n", "[]", "7", own, own[:-1] + ', "nudges": "x"}'):
-            with self.subTest(text=text), _Project() as proj:
-                proj.state.write_text(text)
-                self.assertEqual(proj.stop(), ALLOW)
-
     def test_an_unwritable_state_file_allows(self):
         with _Project() as proj:
             proj.state.mkdir()
             self.assertEqual(proj.stop(), ALLOW)
+            self.assertEqual(proj.scratch_files(), ["handoff.jsonl", "stop-guard.json"])
+
+    def test_a_dispatch_start_without_a_readable_time_allows(self):
+        with _Project() as proj:
+            proj.append_record(type="dispatch-start", ts="2026-01-01T11:00:00")
+            self.assertEqual(proj.stop(now=RECORDED_AT), ALLOW)
 
     def test_stdin_that_is_no_json_object_allows(self):
         with _Project() as proj:
@@ -336,7 +442,7 @@ class Vibe(unittest.TestCase):
             self.assertEqual(proj.vibe(runner_for(returncode=1)), ALLOW)
             self.assertEqual(proj.vibe(cwd=None), ALLOW)
             self.assertEqual(proj.vibe(cwd=str(proj.root / "absent")), ALLOW)
-            proj.state.write_text("not json\n")
+            proj.state.mkdir()
             self.assertEqual(proj.vibe(), ALLOW)
 
 
@@ -371,6 +477,47 @@ class EndToEnd(unittest.TestCase):
         self.assertIn("Run the loop", claude.stderr)
         self.assertEqual((vibe.returncode, vibe.stderr), (0, ""))
         self.assertEqual(json.loads(vibe.stdout)["decision"], "deny")
+
+
+def vibe_registration():
+    """Return the stop-guard command of the first Vibe registration found, or None."""
+    for path in _VIBE_HOOKS:
+        if path.is_file():
+            hooks = tomllib.loads(path.read_text()).get("hooks", [])
+            commands = [h["command"] for h in hooks if h.get("name") == "stop-guard"]
+            return commands[0] if commands else None
+    return None
+
+
+@unittest.skipUnless(vibe_registration(), "no Vibe stop-guard registration here")
+class VibeRegistration(unittest.TestCase):
+    def run_registered(self, cwd):
+        payload = {"hook_event_name": "post_agent", "session_id": "s1", "cwd": str(cwd)}
+        return subprocess.run(
+            shlex.split(vibe_registration()),
+            input=json.dumps(payload),
+            capture_output=True,
+            text=True,
+            cwd=cwd,
+            timeout=SOME_TIMEOUT,
+            check=False,
+        )
+
+    def test_a_directory_without_the_script_ends_the_turn_silently(self):
+        with tempfile.TemporaryDirectory() as subdirectory:
+            proc = self.run_registered(subdirectory)
+        self.assertEqual((proc.returncode, proc.stdout, proc.stderr), ALLOW)
+
+    def test_the_project_root_runs_the_guard(self):
+        stub = f"print({json.dumps(A_DISPATCH)!r})\n"
+        with _Project() as proj:
+            (proj.root / "scripts" / "handoff.py").write_text(stub)
+            hooks = proj.root / ".claude" / "hooks"
+            hooks.mkdir(parents=True)
+            shutil.copy(_HOOK, hooks / _HOOK.name)
+            proc = self.run_registered(proj.root)
+        self.assertEqual((proc.returncode, proc.stderr), (0, ""))
+        self.assertEqual(json.loads(proc.stdout)["decision"], "deny")
 
 
 if __name__ == "__main__":

@@ -8,8 +8,10 @@
 # position, at most five times per session. Vibe sends the reason back as a
 # retry message, itself bounded at three retries per turn. A convenience
 # that fails open and carries no guarantee: deleting the entry removes it.
+# The path is relative to the project root. From any other working directory the
+# command finds no script and exits 0, so the turn ends as it would without it.
 [[hooks]]
 name = "stop-guard"
 type = "post_agent"
 match = "main"
-command = "python3 .claude/hooks/intake-stop-guard.py"
+command = "sh -c 'test -f .claude/hooks/intake-stop-guard.py || exit 0; exec python3 .claude/hooks/intake-stop-guard.py'"

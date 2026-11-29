@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import doctor
 from grading.config import (
     NAMED_MODULE_LAYOUTS,
     REVIEWERS,
@@ -11,12 +12,14 @@ from grading.config import (
     LayoutError,
     ModuleRule,
     load_layout,
+    load_runtime_roster,
     shadowed_keys,
     validate_module_rules,
     validate_review,
     validate_reviewer_extras,
 )
 
+_SCRIPTS = Path(__file__).resolve().parent.parent.parent
 A_GLOB = "x/**"
 AN_EXTRA_REVIEWER = "style-reviewer"
 A_STRANGER = "stranger-reviewer"
@@ -35,6 +38,34 @@ def load_from_text(project, defaults=None):
         if defaults is not None:
             (scripts / "layout-defaults.toml").write_text(defaults, encoding="utf-8")
         return load_layout(scripts)
+
+
+class RuntimeRoster(unittest.TestCase):
+    """The doctor's roster read from the doctor's source, beside the grading package."""
+
+    def roster_of(self, source):
+        with tempfile.TemporaryDirectory() as tmp:
+            if source is not None:
+                (Path(tmp) / "doctor.py").write_text(source, encoding="utf-8")
+            return load_runtime_roster(Path(tmp))
+
+    def test_the_shipped_roster_is_the_one_the_doctor_holds(self):
+        self.assertEqual(load_runtime_roster(_SCRIPTS), tuple(doctor.RUNTIME_PATHS))
+
+    def test_a_literal_list_of_paths_is_read(self):
+        self.assertEqual(self.roster_of('RUNTIME_PATHS = ["a", "b/c"]\n'), ("a", "b/c"))
+
+    def test_a_source_that_holds_no_readable_roster_reads_as_none(self):
+        for source in (
+            None,
+            "",
+            "RUNTIME_PATHS = build()\n",
+            "RUNTIME_PATHS = 'x'\n",
+            "RUNTIME_PATHS = ['a', 1]\n",
+            "RUNTIME_PATHS = [\n",
+        ):
+            with self.subTest(source=source):
+                self.assertIsNone(self.roster_of(source))
 
 
 class ModuleRuleValidation(unittest.TestCase):

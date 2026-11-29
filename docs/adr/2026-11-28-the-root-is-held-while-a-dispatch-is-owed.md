@@ -24,19 +24,20 @@ Two limits bound any answer. The main session is a conversation, and [a halt hol
 - **The router is untouched.** The guard runs the read-only `route` and reads the answer. It writes no record.
 - **It acts on one answer only:** a dispatch of named agents. A halt, a finished slice, a question to the human, no ledger and every error let the session end.
 - **It stands down when the human has spoken.** A message typed after the ledger's latest record means the session is in conversation. "Wait" needs no keyword.
-- **It cannot loop.** It nudges once per ledger position and at most five times a session. Past that, the router's own ceilings halt a dispatch that returns nothing, and the guard lets the session end on a halt.
-- **It fails open.** An unreadable ledger, transcript or state file ends the session as before.
+- **It cannot loop.** It nudges once per ledger position and at most five times a session. Past that, the router's own ceilings halt a dispatch that returns nothing, and the guard lets the session end on a halt. The state file holds one entry per session id and keeps the newest 20, so two sessions on one project do not reset each other.
+- **It fails open.** An unreadable ledger or transcript ends the session as before. An unreadable or damaged state file reads as empty, and a nudge is given only after the state is written.
 - **The nudge names what the router said** and leaves the session free to stop with a reason.
+- **It waits on a dispatch in flight.** While the ledger's latest record is a `dispatch-start` younger than ten minutes (`STALL_WINDOW`), the session ends without a nudge. An older one nudges.
 
-**One script serves two tools.** Claude Code runs it as a `Stop` hook. Mistral Vibe runs it as a `post_agent` hook from a project-owned `.vibe/hooks.toml`, built from Vibe's source and not run. Vibe's payload carries no message times, so the stand-down rule is Claude Code's alone. Copilot CLI and OpenCode have no adapter.
+**One script serves two tools.** Claude Code runs it as a `Stop` hook. Mistral Vibe runs it as a `post_agent` hook from a project-owned `.vibe/hooks.toml`, built from Vibe's source and not run. Vibe's payload carries no message times, so the stand-down rule is Claude Code's alone. The Vibe registration exits 0 when the script is not found from the working directory, so a turn that ends in a subdirectory is not refused. Copilot CLI and OpenCode have no adapter.
 
 ## Consequences
 
 **Positive**
 
 - A run that would end half-done continues to review and grading.
-- The intake guard's weakness is gone: a "wait" after intake stands the guard down.
-- The router's suite and the ledger replay are unchanged, which shows the router was not touched.
+- The intake guard's weakness is gone: a message typed after the ledger's latest record stands the guard down.
+- This decision changes no router code.
 
 **Negative**
 
@@ -45,6 +46,9 @@ Two limits bound any answer. The main session is a conversation, and [a halt hol
 - On Vibe the guard cannot tell a conversation from an unattended run, so it also nudges while a human is present.
 - The guard reads the router's silent-dispatch halt one step before that halt is recorded. The next recorded decision records it.
 - Whether an agent-teams message reads as human-typed is untested. If it does, the guard stands down more often than intended.
+- The guard writes a state file and runs `route` at every turn end, about 0.2 s on a 5,000-record ledger.
+- A message the human types that itself causes the latest record is earlier than that record, so that stop is nudged once.
+- A message typed while a turn runs counts as typed. That transcript shape and the `origin` kinds are read from test fixtures, not from a recorded transcript. An unknown kind counts as typed.
 - The file keeps the name `intake-stop-guard.py`, which describes its first job only. A rename touches every consumer's settings.
 
 ## Implementation

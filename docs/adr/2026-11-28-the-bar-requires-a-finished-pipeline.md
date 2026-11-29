@@ -6,7 +6,7 @@
 
 The [eval bench](2026-07-15-the-eval-bench.md) cleared an implementing run on three facts: the run completed, the hidden oracle passed, and the suite stayed green. The runner also records `result.pipeline.incomplete`, its completion rule: `built but never reviewed`, or `review cycle unconverged` with the reviewers' names. The bar ignored it.
 
-Of 452 tagged runs, 19 carry the label and 18 of those cleared. The rule over the committed ledgers names 19 more among the 125 results that predate the field, so the record holds 38 unfinished runs, of which 37 cleared. The three order conditions below name two more, both cleared: 40 in all, 39 cleared. Each lowered its cell's cost per pass with a run whose pipeline never finished. On 2026-11-28 the v0.5.1 `vets-specialty-filter` r4 rep ended with the implementer's dispatch open: twelve records, no build record, no review, $4.04. It counted as a pass and was the cheapest of six.
+Of 452 tagged runs, 19 carry the label and 18 of those cleared. The rule over the committed ledgers names 19 more among the 125 results that predate the field, so the record holds 38 unfinished runs, of which 37 cleared. The three order conditions below name two more, both cleared: 40 in all, 39 cleared. Each lowered its cell's cost per pass with a run whose pipeline never finished. One v0.5.1 rep, `vets-specialty-filter` r4, read on 2026-11-28, stopped while its implementer was still owed a return. Its ledger holds twelve records and neither a build nor a review. It cost $4.04, the least of six, and counted as a pass.
 
 A bench that credits an unfinished run rewards any change that ends a pipeline early. The harness holds quality as an invariant, so its bench cannot price a saving that way.
 
@@ -27,8 +27,9 @@ A bench that credits an unfinished run rewards any change that ends a pipeline e
 - **An unfinished run is a below-bar rep.** Its spend stays in the cost-per-pass numerator and it adds no pass.
 - **The condition only withholds.** It reads the run's ledger, which agents write. Bar 2 clears no run bar 1 refuses, so a forged approval buys at most the bar-1 reading. Status, oracle and suite stay machine-verified.
 - **The refusal bar is unchanged.**
-- **The views name the bar.** The trend's legend dates the two bars, a delta between rows of different bars is marked, and a section lists, per version, the bar-1 runs whose record names an unfinished pipeline.
+- **The views name the bar.** The trend's legend dates the two bars, and a delta between rows of different bars is marked. A section lists, per version, the bar-1 runs whose record names an unfinished pipeline.
 - **A missing fact withholds.** A bar-2 folder without its completion fact, or with a malformed stamp, does not clear.
+- **A sweep is accepted on its total and on finished pipelines.** Each task runs three reps. The total stays at most 12% above the baseline, and no facet median drops a full point. `summarize.py --noise` recomputes the figure when the pin or the task set changes. A task outside its chance range flags the sweep. The rule is [`evals/README.md` § Accepting a sweep](../../evals/README.md#accepting-a-sweep).
 
 ## Consequences
 
@@ -46,6 +47,8 @@ A bench that credits an unfinished run rewards any change that ends a pipeline e
 - The checkpoint ladder does not show the condition.
 - A run whose ledger could not be collected loses its pass, though the rep was paid for.
 - The trend figure's panel title still names a machine-verified bar.
+- No run has been read under bar 2 yet.
+- Bar 2's order conditions were written against the routers of recorded versions.
 - Why the v0.5.1 rep ended early is not fixed here. Its implementer returned no record, and the main session ended without asking the router for the continuation the router would have named.
 
 ## Implementation

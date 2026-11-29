@@ -326,7 +326,12 @@ class ReviewPlan:
 
 @dataclass(frozen=True, slots=True)
 class SliceStart:
-    """The commits a slice started from: the project's, and each workspace member's by key."""
+    """The commits a slice started from: the project's, and each workspace member's by key.
+
+    The typed mirror of the schema's `start` object. The change set reads
+    the same object from the raw ledger: the import boundary keeps this
+    package out of its reach.
+    """
 
     commit: str | None = None
     members: dict[str, Any] | None = None

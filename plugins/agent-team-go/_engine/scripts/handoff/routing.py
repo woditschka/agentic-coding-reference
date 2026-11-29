@@ -34,6 +34,7 @@ from .ledger import (
     APPROVED,
     STANDING_HALTS,
     Entry,
+    answered_elsewhere,
     answered_line,
     cycle_round,
     cycle_start,
@@ -43,11 +44,13 @@ from .ledger import (
     latest_of,
     owner_present_for,
     pending_human_requests,
+    refactor_owner,
+    refactor_siblings,
     superseded_design_block,
     truncation_run,
     typed_log,
     unanswered_halt,
-    unresolved_refactor,
+    unmatched_human_replies,
 )
 from .records import (
     DESIGNER,
@@ -101,6 +104,7 @@ AGENT_NAME = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*")
 IMPLEMENTABLE_VERDICTS = frozenset({"covered", "minor", "new", "foundational"})
 CONFLICTING_VERDICT = "conflicting"
 REFACTOR_FIRST_VERDICT = "refactor-first"
+REFACTOR_RESUME = "refactor-resume"
 
 _RecordT = TypeVar("_RecordT", bound=HandoffRecord)
 
@@ -221,12 +225,13 @@ class RouteContext:
     roster: tuple[str, ...]
     layout: dict[str, Any]
     non_goal_delta: tuple[str, ...] | None
-    unresolved_refactor: tuple[str, ...]
+    # The requirement waiting on this slice as its refactor, when there is one.
+    waiting_original: str | None
     gate: GateChecker
     # Results that depend only on a ledger prefix, shared by every truncated
     # reading of this slice so the split walk stays linear.
     memo: dict[tuple[str, int, int], bool] = field(default_factory=dict, compare=False)
-    split_walk: SplitWalk | None = field(default_factory=SplitWalk, compare=False)
+    split_walk: SplitWalk = field(default_factory=SplitWalk, compare=False)
 
     def latest(self, cls: type[_RecordT]) -> tuple[Entry, _RecordT] | None:
         """Return the slice's latest entry whose record is a `cls`."""
@@ -279,7 +284,40 @@ def route_decision(request: RouteInput, gate: GateChecker | None = None) -> Deci
     context = route_context(request, checker)
     if isinstance(context, Decision):
         return context
-    return route_slice(context)
+    decision = route_slice(context)
+    return _original_decision(context, decision) or decision
+
+
+def _original_decision(ctx: RouteContext, decision: Decision) -> Decision | None:
+    """Return what follows a completed slice that hands back to the requirement waiting on it.
+
+    The designer re-triages under the original requirement, so what follows
+    its refactor is the original's own decision: one record, where the
+    named-start gate reads it, and a halt of the original when it holds one.
+    Nothing else of one requirement decides for another.
+    """
+    original = ctx.waiting_original
+    if decision.rule != REFACTOR_RESUME or original is None:
+        return None
+    return route_slice(_requirement_context(ctx, original))
+
+
+def _requirement_context(ctx: RouteContext, req_id: str) -> RouteContext:
+    """Return a context of its own for another requirement of the same ledger.
+
+    The memo and the split walk are per context: both hold results that
+    depend on the requirement.
+    """
+    return RouteContext(
+        log=ctx.log,
+        records=tuple(entry for entry in ctx.log if entry.req_id == req_id),
+        req_id=req_id,
+        roster=ctx.roster,
+        layout=ctx.layout,
+        non_goal_delta=ctx.non_goal_delta,
+        waiting_original=refactor_owner(ctx.log, req_id),
+        gate=ctx.gate,
+    )
 
 
 def route_context(request: RouteInput, gate: GateChecker) -> RouteContext | Decision:
@@ -311,7 +349,7 @@ def route_context(request: RouteInput, gate: GateChecker) -> RouteContext | Deci
         roster=roster.roster,
         layout=request.layout,
         non_goal_delta=request.non_goal_delta,
-        unresolved_refactor=tuple(r for r in unresolved_refactor(log) if r != req_id),
+        waiting_original=refactor_owner(log, req_id),
         gate=gate,
     )
 
@@ -486,15 +524,46 @@ def _human_pause(ctx: RouteContext) -> Decision | None:
     request = pending.record
     assert isinstance(request, ConsultationRequest)
     req_id = pending.req_id
-    return blocked(
-        "human-consultation",
+    reason = (
         f"consultation-request at line {pending.no} targets the human and "
         "has no response; the pause resolves only through the human's "
         'reply transcribed as the consultation-response (author "human") '
-        "— a later record never supersedes it",
+        "— a later record never supersedes it"
+    )
+    context: dict[str, object] = {
+        "requester": request.author,
+        "question": request.question,
+    }
+    answered = answered_elsewhere(ctx.log, pending)
+    if answered is not None:
+        reason += (
+            f"; the human's later response answered the question at line {answered.no}, "
+            f"and the question at line {pending.no} is a separate one still open"
+        )
+        context["answered_line"] = answered.no
+    errors: list[str] = []
+    unmatched = unmatched_human_replies(ctx.log, pending)
+    if unmatched:
+        # A reply was recorded and closed nothing: the halt names why, so
+        # the transcription is redone and not the conversation.
+        reply = unmatched[-1]
+        named = reply.raw.get("in_response_to")
+        errors.append(
+            f"consultation-response at line {reply.no}: in_response_to ({named}) "
+            "does not point at a consultation-request put to the human; the "
+            f"question at line {pending.no} is still open"
+        )
+        reason += (
+            f"; the response at line {reply.no} names no such question and is "
+            f"re-recorded with in_response_to {pending.no}"
+        )
+        context["unmatched_response_line"] = reply.no
+    return blocked(
+        "human-consultation",
+        reason,
         req_id if isinstance(req_id, str) else None,
-        requester=request.author,
-        question=request.question,
+        errors,
+        **context,
     )
 
 
@@ -638,12 +707,12 @@ def _grading_ordered(ctx: RouteContext) -> bool:
 
 def _graded_row(ctx: RouteContext, verdict: str | None) -> Decision:
     """Close the slice on its grader verdict, or resume the refactor it unblocked."""
-    if ctx.unresolved_refactor:
+    if ctx.waiting_original is not None:
         return ctx.dispatch(
             [DESIGNER],
             "refactor-resume",
             "refactor slice complete; re-triage the original slice with supersedes_record_at",
-            original_req_id=ctx.unresolved_refactor[0],
+            original_req_id=ctx.waiting_original,
             verdict=verdict,
         )
     reason = "change-grader recorded its advisory verdict; human merge decision"
@@ -696,9 +765,7 @@ SLICE_CAP = 9
 # router already moved past the slice.
 _CLOSED_RULES = frozenset({"grade", "grade-continue", "feature-complete", "next-slice"})
 # The review-state rules that mean every roster reviewer approved the latest build.
-_GRADING_RULES = frozenset(
-    {"grade", "feature-complete", "next-slice", "refactor-resume"}
-)
+_GRADING_RULES = frozenset({"grade", "feature-complete", "next-slice", REFACTOR_RESUME})
 
 
 def _slice_plan(ctx: RouteContext) -> tuple[int, int] | None:
@@ -720,9 +787,8 @@ def _accepted_entries(ctx: RouteContext, before: int) -> list[tuple[Entry, PrdEn
     the entries that stood, not against the mistake.
     """
     # The accepted sequence before a line depends on the records before that
-    # line alone, so every context cut from this ledger shares one walk. A
-    # context without a walk re-derives the sequence on every call.
-    walk = ctx.split_walk if ctx.split_walk is not None else SplitWalk()
+    # line alone, so every context cut from this ledger shares one walk.
+    walk = ctx.split_walk
     for entry in ctx.records:
         if entry.no >= before:
             break
@@ -1539,15 +1605,15 @@ def _outstanding_dissent_decision(
 
 def _completion(ctx: RouteContext, review: ReviewPass) -> Decision:
     """Grade an approved pass, or close the slice when grading is done or disabled."""
-    unresolved = ctx.unresolved_refactor
+    original = ctx.waiting_original
     graded = ctx.latest(GraderVerdict)
     if graded is not None and graded[0].no > review.build_pass_line:
-        if unresolved:
+        if original is not None:
             return ctx.dispatch(
                 [DESIGNER],
                 "refactor-resume",
                 "refactor slice complete; re-triage the original slice with supersedes_record_at",
-                original_req_id=unresolved[0],
+                original_req_id=original,
                 verdict=graded[1].verdict,
             )
         return _slice_closed(
@@ -1556,12 +1622,12 @@ def _completion(ctx: RouteContext, review: ReviewPass) -> Decision:
             verdict=graded[1].verdict,
         )
     if not auto_grade(ctx.layout):
-        if unresolved:
+        if original is not None:
             return ctx.dispatch(
                 [DESIGNER],
                 "refactor-resume",
                 "refactor slice complete (grading disabled); re-triage the original slice with supersedes_record_at",
-                original_req_id=unresolved[0],
+                original_req_id=original,
             )
         return _slice_closed(
             ctx,
@@ -1933,7 +1999,7 @@ def _design_block_row(ctx: RouteContext, entry: Entry, block: DesignBlock) -> De
             escalations=escalations,
         )
     if verdict == REFACTOR_FIRST_VERDICT:
-        return ctx.escalate(
+        return _refactor_resume(ctx) or ctx.escalate(
             "refactor-first",
             "refactor-first verdict: the coordinator orders the refactor slice ahead of this one",
         )
@@ -1966,6 +2032,27 @@ def _design_block_row(ctx: RouteContext, entry: Entry, block: DesignBlock) -> De
         tier_reason=tier.reason,
         **_open_findings_context(ctx, IMPLEMENTER),
     )
+
+
+def _refactor_resume(ctx: RouteContext) -> Decision | None:
+    """Dispatch the designer to re-triage this requirement once a refactor it waits on has closed.
+
+    A sibling has closed when its own routing hands back to this requirement.
+    """
+    for sibling in refactor_siblings(ctx.log, ctx.req_id):
+        closed = route_slice(_requirement_context(ctx, sibling))
+        if closed.rule != REFACTOR_RESUME:
+            continue
+        graded = {k: v for k, v in closed.context.items() if k == "verdict"}
+        return ctx.dispatch(
+            [DESIGNER],
+            "refactor-resume",
+            f"refactor slice {sibling} complete; re-triage this slice with supersedes_record_at",
+            original_req_id=ctx.req_id,
+            refactor_req_id=sibling,
+            **graded,
+        )
+    return None
 
 
 def _retriages(ctx: RouteContext) -> int:

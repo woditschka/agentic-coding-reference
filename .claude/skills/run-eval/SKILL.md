@@ -26,7 +26,7 @@ A sweep runs for hours, and its operator does something else meanwhile; one thre
 ## Before the start
 
 1. **Size it from the record.** Count the cells: tasks times reps. One rep-set costs the latest tagged row's Agent spend plus Grading spend in `evals/results/TREND.md`. Its duration is the sum of that row's per-task wall medians. Multiply by the reps, and add the row's Judge spend for a sweep that runs the judge. Never estimate a set's cost from memory.
-2. **Say what the sweep is for.** A dev arm reads a candidate beside a recorded row; an acceptance arm answers an ADR; a tagged sweep adds a trend row. Name the readings that decide it. A version comparison that decides a release runs both arms in one call, as the README's § Usage requires. A tagged sweep runs with `--judge`: the pass bar cannot see a quality regression that keeps the pass rate, and the judge's facets are the one quality reading the pipeline under test does not author.
+2. **Say what the sweep is for.** A dev arm reads a candidate beside a recorded row; an acceptance arm answers an ADR; a tagged sweep adds a trend row. Name the readings that decide it. An acceptance sweep is sized and read under [`evals/README.md` § Accepting a sweep](../../../evals/README.md#accepting-a-sweep): three reps per task, accepted on the total. A version comparison that decides a release runs both arms in one call, as the README's § Usage requires. A tagged sweep runs with `--judge`. The pass bar cannot see a quality regression that keeps the pass rate, and the judge's facets are the one quality reading the pipeline under test does not author.
 3. **Ask once.** State cells, cost, duration and purpose, and wait for the user's go. A sweep the user ordered with its rep count needs no second ask.
 4. **Check the tree.** `git status --short` and the commit under test. A dev label carries `-dirty` for any uncommitted or untracked file; say which it is. A dev arm reads the generated plugins, so `harness/propagate-harness.sh` runs first.
 
@@ -46,7 +46,7 @@ A sweep runs for hours, and its operator does something else meanwhile; one thre
    ```bash
    python3 evals/progress.py <label> --reps <n> --log <log> [--base <version>] [--task <id>]
    ```
-   The report's cost is whole-run spend, agent and grading together, on the bench's own bar. Post a batch every few cells when the user asked for few interruptions.
+   The report's cost is whole-run spend, agent and grading together, on the bench's own bar. A run that did not finish its pipeline does not clear that bar, whatever its oracle says. Post a batch every few cells when the user asked for few interruptions.
 10. **Read the ledger, not only the result.** The report's last column names an agent start no decision named, an override, a halt, and a round that ran its owners in order. Open the run folder's `handoff.jsonl` for any cell that costs more than its range, and say what the extra rounds were.
 11. **Answer "is it stuck?" from the log.** The report appends the running cell's milestones when given `--log`.
 12. **A cost above the range is a finding to explain, not to explain away.** Compare like with like: the same task, the recorded reps. The escalation rule in `evals/README.md` decides whether more reps are owed.
@@ -55,7 +55,7 @@ A sweep runs for hours, and its operator does something else meanwhile; one thre
 
 13. **One table for the whole sweep:** per task the reps, the mean, the recorded mean, and the change; the rep-set total against the record, both as whole-run spend.
 14. **State what the sweep exercised and what it did not.** A change that no cell reached is not verified by the sweep. A tagged row with no judge scores is incomplete: `python3 evals/run_eval.py --judge-runs --version <v>` grades its recorded runs from their committed patches, with no agent run.
-15. **Say where the result lives.** A dev arm's folders and `TREND-dev.md` stay local and uncommitted; an ADR's Result paragraph is their record. A tagged sweep leaves run folders and regenerated trend views in the tree, to be recorded as their own commit.
+15. **Say where the result lives.** A dev arm's folders and `TREND-dev.md` stay local and uncommitted; an ADR's Result paragraph is their record. A tagged sweep leaves run folders and regenerated trend views in the tree, to be recorded as their own commit. A tagged folder with a manifest, no `result.json`, and nothing tracked by git is a running or crashed cell. `python3 evals/summarize.py --check` notes it and passes; a tracked folder without `result.json` fails.
 
 ## What it does NOT do
 

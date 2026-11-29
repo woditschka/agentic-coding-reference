@@ -1,6 +1,8 @@
 # Review Convergence: Delta-Sized Fix Rounds, Bounded at Three, Scope Locked to the Owner's Words
 
-**Status:** Accepted
+**Status:** Accepted (fix-round roster, approved findings and baseline amended by [2026-11-28](2026-11-28-review-is-reduced-only-on-proof.md))
+
+> Amendment 2026-11-28 ([review is reduced only on proof](2026-11-28-review-is-reduced-only-on-proof.md)): a contained fix no longer goes to the dissenters only. A fix round's roster follows what the fix touched, so production code brings the code and test reviewers beside the dissenters. An approved verdict also carries no `truncation` finding. A mid-slice commit no longer moves the baseline: the baseline is the slice's recorded start. The round cap and the scope lock stand.
 
 ## Context
 

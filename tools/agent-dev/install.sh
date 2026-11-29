@@ -56,6 +56,9 @@ esac
 # underscores and _HOME appended (claude-dev -> CLAUDE_DEV_HOME).
 HOME_VAR="$(printf '%s' "$CMD" | tr 'a-z-' 'A-Z_')_HOME"
 DATA="${!HOME_VAR:-$HOME/.config/$CMD}"
+# check reads the policy from the filesystem root, so a relative data dir is
+# resolved against the directory the installer was started in.
+case "$DATA" in /*) ;; *) DATA="$PWD/$DATA";; esac
 POLICY="$CMD.toml"
 
 # Files whose content this tool owns: apply always overwrites them.

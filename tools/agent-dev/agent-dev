@@ -535,12 +535,23 @@ shadow_parents(){ # <shadow> <relative path>: remove every parent that is no dir
 # operator's choice and is mounted as it stands. `access` launches nothing, so
 # it checks the kind, creates nothing, and notes what a launch would create:
 # the mount fences below judge the home directory as that launch leaves it.
+# An absent path is created below its nearest existing ancestor, the tool's
+# root included. An ancestor that is no directory, or one that cannot be
+# written, ends `access` and the launch alike, by name.
 HOST_PLANNED=()
+host_creatable(){ # <absent host path>
+  local up="${1%/*}"
+  while [ -n "$up" ] && [ ! -e "$up" ] && [ ! -L "$up" ]; do up="${up%/*}"; done
+  [ -n "$up" ] || up=/
+  [ -d "$up" ] || die "$up is not a directory, and $1 is shared with the session below it; it is left untouched, and no session starts while it is there"
+  [ -w "$up" ] || die "$up is not writable, and $1, which is shared with the session, would be created below it; no session starts until it exists or can be created"
+}
 host_dir(){ # <host path>
   [ -d "$1" ] && return 0
   if [ -e "$1" ] || [ -L "$1" ]; then
     die "$1 is shared with the session as a directory and is not one; it is left untouched, and no session starts while it is there"
   fi
+  host_creatable "$1"
   if [ "$DO_ACCESS" = 1 ]; then HOST_PLANNED+=("$1"); else mkdir -p "$1"; fi
 }
 host_file(){ # <host path>
@@ -548,6 +559,7 @@ host_file(){ # <host path>
   if [ -e "$1" ] || [ -L "$1" ]; then
     die "$1 is shared with the session as a file and is not one; it is left untouched, and no session starts while it is there"
   fi
+  host_creatable "$1"
   if [ "$DO_ACCESS" = 1 ]; then HOST_PLANNED+=("$1"); return 0; fi
   mkdir -p "$(dirname "$1")"; : > "$1"
 }

@@ -8,7 +8,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Literal, NamedTuple, TypeAlias
 
-from .config import REVIEWERS, Layout, Raw, ReviewConfig
+from .config import DOC_SUFFIXES, REVIEWERS, Layout, Raw, ReviewConfig
 from .features import ReviewKind, review_kind
 
 Pass: TypeAlias = Literal["first", "fix"]
@@ -21,17 +21,20 @@ TreeFilesReader = Callable[[object, object], "list[str] | None"]
 SECURITY_REVIEWER = "security-reviewer"
 NOISY_RETRIES = 2
 SURFACE_KINDS = frozenset({"docs", "test", "config"})
-# The harness's own runtime tree is trust surface whatever its file
-# extension: agent instructions render as prompts, schemas and layout config
-# drive the gates. A fix-round escape into it takes the cold full read.
-RUNTIME_PREFIXES = (
-    ".claude/",
-    ".github/",
-    ".opencode/",
-    ".vibe/",
-    "schemas/",
-    "scripts/",
-)
+# The directories an agent tool reads its instructions and wiring from. Every
+# file under one is trust surface, whether or not the harness ships it.
+TOOL_PREFIXES = (".claude/", ".opencode/", ".vibe/", ".agents/")
+# One tool shares its directory with the host's own files: the workflows
+# under it are the project's, and keep their ordinary classification.
+HOST_PREFIX = ".github/"
+HOST_WORKFLOWS = ".github/workflows/"
+# The layout files that set the review surface; the project owns one of them.
+LAYOUT_FILES = ("scripts/layout.toml", "scripts/layout-defaults.toml")
+# The directories a project shares with the harness runtime. With no roster
+# to read, every path under one counts as the harness's own.
+RUNTIME_PREFIXES = (*TOOL_PREFIXES, HOST_PREFIX, "schemas/", "scripts/")
+# A workspace member's paths are spelled from the umbrella, under a parent step.
+PARENT_STEP = "../"
 # An open finding's quality-bar clause implicates one reviewer's dimension, so
 # a fix cycle re-runs that reviewer even when its own verdict was approved.
 BAR_CLAUSE_REVIEWER = {
@@ -58,7 +61,6 @@ SECURITY_TRIGGERS = frozenset(
 )
 # A production fix delta is new code no approval covers: both code dimensions read it.
 PROD_DELTA_REVIEWERS = ("code-quality-reviewer", "test-reviewer")
-PARENT_STEP = "../"
 
 
 @dataclass(frozen=True, slots=True)
@@ -155,6 +157,9 @@ class PlanInputs:
     # baseline, a changed layout, a clone-local git rule. Any forces the full roster.
     forced: tuple[str, ...] = ()
     ledger_present: bool = True
+    # The doctor's roster of harness runtime paths. None, the default, is a
+    # roster that was not read: every shared directory then counts as runtime.
+    runtime_paths: tuple[str, ...] | None = None
 
     @property
     def roster(self) -> tuple[str, ...]:
@@ -164,6 +169,16 @@ class PlanInputs:
     def review_kind_of(self, path: str) -> ReviewKind:
         """Classify a path by the review surface it presents."""
         return review_kind(path, self.layout, self.review)
+
+    def in_runtime_tree(self, path: str) -> bool:
+        """Return whether the path is one of the harness's own files in the project.
+
+        The runtime is trust surface whatever its file type: agent
+        instructions render as prompts, schemas and layout config drive the
+        gates. A change to it takes the full roster, and a fix-round escape
+        into it takes the cold full read.
+        """
+        return harness_owned(path, self.runtime_paths)
 
 
 @dataclass(frozen=True, slots=True)
@@ -254,11 +269,45 @@ def _member_gone(inputs: PlanInputs) -> bool:
     return False
 
 
-def in_runtime_tree(path: str) -> bool:
-    """Return whether the path sits in the harness runtime tree of the project or of a workspace member."""
+def harness_owned(path: str, roster: Sequence[str] | None) -> bool:
+    """Return whether a project path is one of the harness's own files; a workspace member's path never is.
+
+    Every file under a tool directory is owned, the host's workflows aside.
+    Under the scripts and schemas directories the roster decides: a path it
+    names, a path under a directory it names, and any file that is not
+    documentation beside a file it names. With no roster, every path under a
+    shared directory counts.
+    """
     if path.startswith(PARENT_STEP):
-        _member, _separator, path = path[len(PARENT_STEP) :].partition("/")
-    return path.startswith(RUNTIME_PREFIXES)
+        return False
+    if roster is None:
+        return path.startswith(RUNTIME_PREFIXES)
+    if path.startswith(HOST_PREFIX):
+        return not path.startswith(HOST_WORKFLOWS)
+    if path.startswith(TOOL_PREFIXES) or path in LAYOUT_FILES:
+        return True
+    if any(path == owned or path.startswith(f"{owned}/") for owned in roster):
+        return True
+    return not _is_documentation(path) and _beside_a_rostered_file(path, roster)
+
+
+def _is_documentation(path: str) -> bool:
+    """Return whether the file type is one a docs glob may classify as documentation."""
+    return posixpath.splitext(path)[1].lower() in DOC_SUFFIXES
+
+
+def _beside_a_rostered_file(path: str, roster: Sequence[str]) -> bool:
+    """Return whether the path's directory holds a file the roster names.
+
+    The launchers import from their own directory first, the installed suite
+    runs every test module it finds, and the gate runs the scripts beside it.
+    A roster entry with a suffix is a file; one without is a directory.
+    """
+    directory = posixpath.dirname(path)
+    return any(
+        posixpath.splitext(owned)[1] and posixpath.dirname(owned) == directory
+        for owned in roster
+    )
 
 
 def _unprovable_plan(inputs: PlanInputs) -> Plan | None:
@@ -288,7 +337,9 @@ def _surface_triggers(inputs: PlanInputs, kinds: Sequence[str]) -> list[str]:
     triggers: list[str] = []
     if any(k == "unknown" for k in kinds):
         triggers.append("unknown-surface")
-    if any(in_runtime_tree(f["path"]) for f in inputs.features.get("files") or ()):
+    if any(
+        inputs.in_runtime_tree(f["path"]) for f in inputs.features.get("files") or ()
+    ):
         triggers.append("runtime-tree")
     history = inputs.history
     counts = (history.get("build_retries"), history.get("design_revisions"))
@@ -475,7 +526,7 @@ def _critical_read(inputs: PlanInputs, delta: Delta | None) -> _CriticalRead:
             cold = True
             continue
         kind = inputs.review_kind_of(path)
-        if kind in SURFACE_KINDS and not path.startswith(RUNTIME_PREFIXES):
+        if kind in SURFACE_KINDS and not inputs.in_runtime_tree(path):
             kinds.add(kind)
         else:
             cold = True
@@ -514,7 +565,7 @@ def _delta_read(
     # the harness runtime keeps the cold full read.
     escape_kinds = {inputs.review_kind_of(p) for p in outside}
     if not escape_kinds <= SURFACE_KINDS or any(
-        p.startswith(RUNTIME_PREFIXES) for p in outside
+        inputs.in_runtime_tree(p) for p in outside
     ):
         triggers.append("delta-escaped-surface")
         return _DeltaRead(triggers, True, escape_kinds)

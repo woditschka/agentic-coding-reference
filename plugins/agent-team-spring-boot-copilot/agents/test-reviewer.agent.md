@@ -37,7 +37,7 @@ Append one `dispatch-start` record as your first tool call; the Scoping Pre-Chec
 - **Testing Brief:** `docs/testing-principles.md` — the project-owned policy this review enforces: four-phase structure, refactoring playbook, three-tier data naming, agent decision checklist
 - **System Design:** `docs/system-design.md` — error handling, structure
 - **PRD:** `docs/prd.md` — edge case table, acceptance criteria
-- **Change set:** `python3 scripts/changeset.py` — the diff under review (the reviewer/grader shared definition); `--name-only` for the file list
+- **Change set:** `python3 scripts/changeset.py --feature <req_id>` — the diff under review (the reviewer/grader shared definition); `--name-only` for the file list
 
 ## Reference Standards
 
@@ -49,7 +49,7 @@ Append one `dispatch-start` record as your first tool call; the Scoping Pre-Chec
 
 ## Review Process
 
-1. Obtain the change set under review with `python3 scripts/changeset.py` (`--name-only` lists the changed files; omit it for the unified diff). A fix-delta pass scopes it per the `review-plan` (`review-workflow` § Reviewer Read-Set).
+1. Obtain the change set under review with `python3 scripts/changeset.py --feature <req_id>` (`--name-only` lists the changed files; omit it for the unified diff). A fix-delta pass scopes it per the `review-plan` (`review-workflow` § Reviewer Read-Set).
 2. Run `./gradlew test` and capture output (failures, skip count; `jacocoTestReport` for coverage if configured).
 3. Identify test files for changed/new code.
 4. Check test placement against the `test-review` skill's Test Placement section, then test quality against its checklist — it carries the edge-case (prd.md), error-scenario (system-design.md), and mocking audits.

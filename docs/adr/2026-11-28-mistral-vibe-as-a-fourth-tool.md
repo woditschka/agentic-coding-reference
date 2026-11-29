@@ -14,24 +14,19 @@ Vibe 3.1.5 was read from its source on 2026-11-28. Five facts decide what a targ
 - **A heredoc always asks.** The shell tool asks for approval on a heredoc whatever the allow-list holds. Every ledger `append` is a heredoc.
 - **A named subagent holds five tools.** Read, write, edit, shell and skill. It has no web tool, no MCP tool and no question tool, and cannot spawn.
 
-A sixth fact is about the reference, not about Vibe. The [distribution-channels decision](2026-06-14-distribution-channels.md) retired the Junie CLI target because nobody had run it: "unrun frontmatter invites misplaced trust". No Mistral key was at hand on 2026-11-28, so no pipeline has run on Vibe.
-
-The [confined-tools decision](2026-07-16-confined-agent-tools.md) gives each tool a container launcher. Vibe keeps one session store for all projects, where Claude Code keeps one per project.
+A sixth fact is about the reference, not about Vibe. The [distribution-channels decision](2026-06-14-distribution-channels.md) retired the Junie CLI target because nobody had run it: "unrun frontmatter invites misplaced trust". No Mistral key was at hand on 2026-11-28, so no pipeline has run on Vibe. The [confined-tools decision](2026-07-16-confined-agent-tools.md) gives each tool a container launcher. Vibe keeps one session store for all projects, where Claude Code keeps one per project.
 
 ## Options Considered
 
 1. **Wait for a run before building anything.** Rejected: the build is what a run needs, and the battery proves most of it without a key.
 2. **Build the target and ship it as supported.** Rejected: that is the Junie case.
 3. **Build it, state everywhere that it has not run, and hold the release on a recorded run.** Chosen.
-4. **Markdown mirrors that Vibe loads through a prompt file.** Rejected: `system_prompt_id` replaces Vibe's own prompt. `instructions` is the key Vibe documents for an agent's text.
-5. **Generate the TOML heads.** Rejected for the reason the [maintainer-workflow decision](2026-07-02-tiered-maintainer-workflow.md) gave: a head is a reviewed per-tool decision.
-6. **A `.vibe/skills/` copy of the skills.** Rejected: skills live in one tree, and the layout gate forbids a second.
-7. **Two Mistral tiers, or one model setting in the project config.** Rejected. Two tiers put the weaker model on the reviewers, where a miss is silent. A config setting reaches no consumer after its first install, and leaves the agent files the only ones of four tools that name no model.
-8. **Ship only the engine entry on the allow-list.** Rejected: the list replaces the defaults, so every `cat` and `ls` would ask.
-9. **Share Vibe's session store with the container, as `claude-dev` shares its project's.** Rejected: the store holds every project's sessions.
-10. **Share the host's `config.toml` read-only.** Rejected: Vibe saves that file at startup when a migration applies, and a failed save stops the session.
-11. **Leave Vibe's default approval policy alone.** Rejected by the owner: under `accept-edits` every ledger append asks, and under `ask` every call does, which leaves a pipeline unusable. A flag on each start is forgotten.
-12. **Have the launcher trust the launch directory.** Rejected: a hostile repository's startup hook then reads the project's key with no prompt.
+4. **Markdown mirrors that Vibe loads through a prompt file, or generated TOML heads.** Rejected: `system_prompt_id` replaces Vibe's own prompt, and `instructions` is the key Vibe documents. A head is a reviewed per-tool decision, as the [maintainer-workflow decision](2026-07-02-tiered-maintainer-workflow.md) gave.
+5. **A `.vibe/skills/` copy of the skills.** Rejected: skills live in one tree, and the layout gate forbids a second.
+6. **Two Mistral tiers, or one model setting in the project config.** Rejected. Two tiers put the weaker model on the reviewers, where a miss is silent. A config setting reaches no consumer after its first install, and leaves the agent files the only ones of four tools that name no model.
+7. **Ship only the engine entry on the allow-list, or leave Vibe's default approval policy alone.** Rejected: the list replaces the defaults, so every `cat` and `ls` would ask. The owner rejected the default policy: under `accept-edits` every ledger append asks, and under `ask` every call does. A flag on each start is forgotten.
+8. **Share Vibe's session store, or the host's `config.toml` read-only, with the container.** Rejected: the store holds every project's sessions. Vibe saves `config.toml` at startup when a migration applies, and a failed save stops the session.
+9. **Have the launcher trust the launch directory.** Rejected: a hostile repository's startup hook then reads the project's key with no prompt.
 
 ## Decision
 
@@ -40,23 +35,23 @@ The [confined-tools decision](2026-07-16-confined-agent-tools.md) gives each too
 - **The row.** `vibe`, agents in `.vibe/agents/*.toml`, not a plugin target, compatibility name `mistral-vibe`.
 - **The mirror has a second format, chosen by the suffix.** A hand-owned head of top-level keys ends in `instructions = '''`; the renderer writes the body and the closing delimiter. It refuses a body that holds the delimiter and a head that opens a table first. It never creates a file.
 - **The battery holds the body byte for byte** through `tomllib`, the description to the base, and the head to a vocabulary: `agent_type = "subagent"`, a non-empty `enabled_tools` of known names, and Vibe's 65,536-character limit.
-- **One model, pinned in every agent file.** Each head pins `mistral-large-4-0`. Public coding-agent benchmarks of November 2026 place Mistral's strongest model at or below the harness's second Claude tier, so a weaker second tier has no place. The pin stays in the files, as on the other tools: an upgrade replaces them, where the project config is written once. The alias carries Vibe's built-in thinking level, `high`.
-- **The routine implementer stays a file on Vibe** and runs the same model as the plain one, so routing is the same on four tools.
+- **One model, pinned in every agent file.** Each head pins `mistral-large-4-0`. Public coding-agent benchmarks of November 2026 place Mistral's strongest model at or near the harness's second Claude tier, so a weaker second tier has no place. The pin stays in the files, as on the other tools: an upgrade replaces them, where the project config is written once. The alias carries Vibe's built-in thinking level, `high`. The routine implementer stays a file on Vibe and runs the same model as the plain one, so routing is the same on four tools.
 - **No turn cap, no effort pin and no `toolCallBudget` key.** Vibe has none of the first two and warns on an unknown key. No budget reaches a Vibe agent: the bodies point at a key the head cannot carry.
 - **No head grants the `skill` tool,** as on the other mirrors. A Vibe agent reads its skills by path, and nothing is preloaded.
 
-**One project-owned file bridges skills and pre-approval.**
+**Two project-owned files bridge skills, pre-approval and the stop guard.** `init` scaffolds both when the project's tools include `vibe`, and never overwrites either.
 
-- **`.vibe/config.toml`** is scaffolded by `init` when the project's tools include `vibe`, and never overwritten. It names `.claude/skills` in `skill_paths`, sets `default_approval_policy = "smart-approve"`, restates Vibe's default allow-list, and adds the three engine entry points: `handoff.py`, `grading.py` and `changeset.py`.
+- **`.vibe/config.toml`** names `.claude/skills` in `skill_paths`, sets `default_approval_policy = "smart-approve"`, restates Vibe's default allow-list, and adds the three engine entry points: `handoff.py`, `grading.py` and `changeset.py`.
+- **`.vibe/hooks.toml`** registers the [stop guard](2026-11-28-the-root-is-held-while-a-dispatch-is-owed.md) as a `post_agent` hook.
 - **The doctor checks the two entries the harness depends on** and names the fix.
 - **A session starts at the project root in a trusted folder.** Vibe resolves `skill_paths` against the working directory and loads no project file from an untrusted one.
 
 **What does not hold on Vibe is stated, not worked around.**
 
-- A raw ledger write is not denied; `handoff.py validate` is the backstop, as on Copilot CLI and OpenCode.
+- A raw ledger write is not denied; `handoff.py validate` is the backstop, as on Copilot CLI and OpenCode. No agent reaches the IDE oracle, and the code-quality reviewer has no web access.
 - An `append` asks under Vibe's default policy. The project config therefore starts a session on `smart-approve`, where a classifier judges each call; an unattended run uses `auto-approve` inside `vibe-dev`. How the classifier judges the append is unobserved.
-- No agent reaches the IDE oracle, and the code-quality reviewer has no web access.
-- No hook carries a guarantee. Vibe's hooks fail open, and the one the harness ships, the [stop guard](2026-11-28-the-root-is-held-while-a-dispatch-is-owed.md), is a convenience.
+- No hook carries a guarantee. Vibe's hooks fail open, and the stop guard is a convenience.
+- The target is stated as built and not run. § What Holds on Each Tool, the adoption guide, the README and the launcher's README say so, until the acceptance below records a run.
 
 **The roster rule is unchanged, and the doctor reads an absent `tools` key as the surfaces on disk.** A tool stays optional and an upgrade adds none. No optional tool is pre-selected: `init` and `materialize` ask, and an omitted list means `claude` alone. The samples name all four. `materialize` writes a missing `tools` list after showing the line.
 
@@ -64,50 +59,40 @@ The [confined-tools decision](2026-07-16-confined-agent-tools.md) gives each too
 
 - **Shared read-only:** the user's agents, prompts, skills, plugins, hooks, and `AGENTS.md`.
 - **Shared read-write: nothing.** A session started inside resumes inside. This is the one difference from `claude-dev`.
-- **Never shared:** the key file, the trust list, the host's `config.toml`, history, caches and logs. `~/.vibe` and `~/.agents` are protected from writable mounts.
-- **The key is entered once inside, per project.** The launcher forwards no host environment.
+- **Never shared:** the key file, the trust list, the host's `config.toml`, history, caches and logs. `~/.vibe` and `~/.agents` are protected from writable mounts. The key is entered once inside, per project, and the launcher forwards no host environment.
 - **Vibe's own trust prompt stays.** It asks once per project and the answer persists in that project's private state. The launcher writes no trust file: a trusted project's hooks and MCP servers run at startup and can read the project's key.
-- **The image pins the version the facts were read from,** 3.1.5. Vibe drops an unknown setting name without a word, and telemetry shares the inference host, so a renamed switch would have no backstop.
-- **Update checks and experiments are off by setting. Telemetry is off by setting alone:** Vibe sends it to the host that serves inference, so the allow-list cannot hold it back.
+- **The image pins the version the facts were read from,** 3.1.5. Vibe drops an unknown setting name without a word, and telemetry shares the inference host, so a renamed switch would have no backstop. Update checks and experiments are off by setting. Telemetry is off by setting alone: Vibe sends it to the inference host, so the allow-list cannot hold it back.
 
-**A pipeline step is skipped only on proof.** On a weaker model a check matters more, so no saving may rest on a model's own confidence. The engine skips a step only when it can prove the step's input did not change. The approval policy is a different matter: it decides when the tool interrupts the human, and no pipeline check depends on it.
-
-**The target is stated as built and not run.** § What Holds on Each Tool, the adoption guide, the README and the launcher's README say so in plain words, until the acceptance below records a run.
+**The gate and the build are never reduced on a model's confidence.** A check matters more on a weaker model. The harness skips no part of the gate on a model's confidence or a path pattern. The approval policy is a different matter: it decides when the tool interrupts the human, and no pipeline check depends on it.
 
 ## Consequences
 
 **Positive**
 
-- A fourth tool is one registry row, 23 heads and one config skeleton. The renderer, the parity check and the roster gates took it without a second code path per check.
-- A mirror format no longer has to be markdown.
-- A consumer with no `tools` key is checked on what it installed.
-- The release cannot ship the target unrun: the acceptance arm below is pending.
+- A fourth tool is one registry row, 23 heads and two config skeletons. The renderer, the parity check and the roster gates took it without a second code path per check, and a mirror format no longer has to be markdown.
+- A consumer with no `tools` key is checked on what it installed. The release cannot ship the target unrun: the acceptance arm below is pending.
 
 **Negative**
 
-- Nothing here has met a running Vibe. Each claim about Vibe rests on its source at one version.
+- Nothing here has met a running Vibe, and the samples carry an unrun surface. Each claim about Vibe rests on its source at one version.
+- The pending run on Vibe holds the whole lockstep version, including fixes that do not concern Vibe.
 - Vibe released about twice a week in autumn 2026, and 3.0.0 removed tools the target would have named. The restated default allow-list in a consumer's `.vibe/config.toml` ages with every release and is never refreshed.
-- Whether a regular Vibe session asks as rarely as Claude Code in auto mode rests on a classifier nobody has watched judge a ledger append.
-- The samples carry an unrun surface.
-- The project config sets `smart-approve`, which outranks a stricter policy in the user's own Vibe config.
-- Reading an absent `tools` key as the surfaces on disk changes the doctor for every consumer, not for Vibe ones alone.
+- Whether a regular Vibe session asks as rarely as Claude Code in auto mode rests on a classifier nobody has watched judge a ledger append. The project config sets `smart-approve`, which outranks a stricter policy in the user's own Vibe config.
+- The allow-list entry for the handoff engine is a prefix. It also covers the path options (`--file`, `--schemas`, `--layout`) that the Claude Code hook leaves to a prompt.
+- Reading an absent `tools` key as the surfaces on disk changes the doctor for every consumer, not for Vibe ones alone. An omitted tool list changed from every tool to `claude` alone.
 - Vibe lists at most 30 agent types to the root and cuts each description at 200 characters. Eleven agents fit; the descriptions are longer than the cut.
 - A `vibe-dev` session started inside cannot be resumed outside.
-- No tier split exists on Vibe: the routine implementer saves nothing there, and every agent bills at the one model's rate.
-- Under a local model a mapped alias keeps the built-in model's context window. A smaller model may overflow before compaction.
+- No tier split exists on Vibe: the routine implementer saves nothing there, and every agent bills at the one model's rate. Under a local model a mapped alias keeps the built-in model's context window. A smaller model may overflow before compaction.
 
 ## Acceptance
 
 One by-hand run on Vibe 3.1.5 or later, in a scratch copy of the generic sample, with the owner's key. It passes when:
 
 - the eleven agent types load with no warning that names an agent file, and the alias resolves;
-- Vibe leaves `.vibe/config.toml` unchanged, and accepts it under `VIBE_STRICT_CONFIG=1`;
-- a skill loads from `.claude/skills` at the project root;
+- Vibe leaves `.vibe/config.toml` unchanged and accepts it under `VIBE_STRICT_CONFIG=1`, and a skill loads from `.claude/skills` at the project root;
 - `python3 scripts/handoff.py validate` runs without a prompt, and a headless heredoc `append` is denied under `accept-edits` and runs under `auto-approve`;
-- the root spawns `pipeline-coordinator` by name and the child runs `route`;
-- a reviewer agent is refused a tool outside its `enabled_tools`;
-- a session on the project's `smart-approve` default appends a record without a prompt;
-- one slice runs end to end under `auto-approve`, with every start named by a recorded decision.
+- the root spawns `pipeline-coordinator` by name and the child runs `route`, and a reviewer agent is refused a tool outside its `enabled_tools`;
+- a session on the project's `smart-approve` default appends a record without a prompt, and one slice runs end to end under `auto-approve`, each start named by a recorded decision.
 
 For `vibe-dev`: the image builds, `vibe --version` runs, a session starts with the read-only shares, a local-model session reaches its peer through the reverse listener, and `cleanup --all` leaves the other tools' images.
 
@@ -115,10 +100,9 @@ For `vibe-dev`: the image builds, `vibe --version` runs, a session starts with t
 
 ## Implementation
 
-- `harness/registry.py` — the row.
-- `harness/render-agent-mirrors.py`, `harness/verify_harness/checks/sync.py` — the TOML mirror format and its checks.
+- `harness/registry.py`, `harness/render-agent-mirrors.py`, `harness/verify_harness/checks/sync.py` — the row, the TOML mirror format and its checks.
 - `harness/core/.vibe/agents/`, `harness/stacks/*/.vibe/agents/` — the 23 heads.
-- `harness/init/core/.vibe/config.toml`, `harness/init.py` — the skeleton and its scaffold rule.
+- `harness/init/core/.vibe/config.toml`, `harness/init/core/.vibe/hooks.toml`, `harness/init.py` — the skeletons and their scaffold rule.
 - `harness/core/scripts/doctor.py`, `doctor-expectations.toml` — the `vibe-config` check and the absent-key rule.
 - `docs/cross-tool-strategy.md` — the fourth column and § What Holds on Each Tool.
 - `tools/agent-dev/` — the `VIBE` profile, `vibe-dev`, `vibe-dev.toml`, the image stage, the installer arm.

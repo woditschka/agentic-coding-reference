@@ -4,7 +4,8 @@
 A backstop that fails open, from intake to the last review: a turn that ends
 while the router names agents to dispatch is nudged once per ledger position,
 at most five times per session. It stands down when a human message is later
-than the latest record, and on every other route answer. Every malfunction
+than the latest record, while a dispatch started inside the stall window is
+the latest record, and on every other route answer. Every malfunction
 allows, so a session is never trapped on an infrastructure error. Claude
 Code's `stop_hook_active` is not read: one turn chain spans a whole headless
 run, so it would cap the run at one nudge. Claude Code runs the guard as a Stop
@@ -16,26 +17,51 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from collections.abc import Callable, Iterable
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import NamedTuple
 
 ALLOW_EXIT = 0
 BLOCK_EXIT = 2
 ALLOW = (ALLOW_EXIT, "", "")
 
 LEDGER = Path(".scratch") / "handoff.jsonl"
-# The session, its nudge count and the record count of its last nudge.
+# Per session id: its nudge count and the record count of its last nudge.
 STATE = Path(".scratch") / "stop-guard.json"
 MAX_NUDGES_PER_SESSION = 5
+# The state keeps this many sessions, the most recently nudged last.
+KEPT_SESSIONS = 20
+# A dispatch-start younger than this is an agent still at work.
+DISPATCH_START = "dispatch-start"
+STALL_WINDOW = timedelta(minutes=10)
 VIBE_EVENT = "post_agent"
-# Transcript marks of a user row no human typed.
-NOT_TYPED = ("isMeta", "isSidechain", "isCompactSummary", "origin", "toolUseResult")
+# Transcript marks of a row no human typed.
+NOT_TYPED = ("isMeta", "isSidechain", "isCompactSummary", "toolUseResult")
+# The queued-command row and the `origin` kinds are read from this hook's test
+# fixtures, not from a recorded transcript. An origin without a kind, or of a
+# kind outside this set, counts as typed.
+QUEUED_COMMAND = "queued_command"
+MACHINE_ORIGINS = frozenset(("task-notification", "coordinator", "channel", "peer"))
 
 ROUTE_TIMEOUT_SECONDS = 30
 
 Runner = Callable[..., "subprocess.CompletedProcess[str]"]
+Clock = Callable[[], datetime]
 Verdict = tuple[int, str, str]
+
+
+def utc_now() -> datetime:
+    """Return the current time, aware and in UTC."""
+    return datetime.now(UTC)
+
+
+class Outside(NamedTuple):
+    """What the guard reaches outside its process: the router run and the clock."""
+
+    runner: Runner = subprocess.run
+    clock: Clock = utc_now
 
 
 def route_decision(
@@ -73,17 +99,67 @@ def owed_agents(decision: dict[str, object] | None) -> list[str]:
     return [a for a in named if isinstance(a, str)] if isinstance(named, list) else []
 
 
-def ledger_position(lines: Iterable[str]) -> tuple[int, datetime]:
-    """Return the record count and the latest record's time; raise when there is none."""
+def ledger_position(lines: Iterable[str]) -> tuple[int, str, datetime]:
+    """Return the record count and the latest record's type and time; raise when there is none."""
     records = [line for line in lines if line.strip()]
-    return len(records), datetime.fromisoformat(json.loads(records[-1])["ts"])
+    latest = json.loads(records[-1])
+    return len(records), latest.get("type"), datetime.fromisoformat(latest["ts"])
+
+
+def dispatch_in_flight(latest_type: str, latest: datetime, now: datetime) -> bool:
+    """Return whether the latest record is a dispatch started inside the stall window."""
+    return latest_type == DISPATCH_START and now - latest < STALL_WINDOW
+
+
+def read_state(path: Path) -> dict[str, dict[str, int]]:
+    """Return the well-formed session entries; an unreadable or damaged file holds none."""
+    try:
+        stored = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(stored, dict):
+        return {}
+    return {
+        session: entry
+        for session, entry in stored.items()
+        if isinstance(entry, dict)
+        and all(type(entry.get(key)) is int for key in ("nudges", "position"))
+    }
+
+
+def write_state(path: Path, sessions: dict[str, dict[str, int]]) -> None:
+    """Replace the state file in one step, so a reader never sees half a write."""
+    handle, temp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as out:
+            out.write(json.dumps(sessions) + "\n")
+        Path(temp).replace(path)
+    except OSError:
+        Path(temp).unlink(missing_ok=True)
+        raise
+
+
+def _from_a_machine(holder: dict[str, object]) -> bool:
+    origin = holder.get("origin")
+    kind = origin.get("kind") if isinstance(origin, dict) else origin
+    return kind in MACHINE_ORIGINS
 
 
 def typed_by_a_human(row: object) -> bool:
     """Return whether a transcript row is a message a human typed."""
-    if not isinstance(row, dict) or row.get("type") != "user":
+    if not isinstance(row, dict) or _from_a_machine(row):
         return False
     if any(row.get(mark) for mark in NOT_TYPED):
+        return False
+    if row.get("type") == "attachment":
+        # A message typed while a turn runs is queued as an attachment row.
+        queued = row.get("attachment")
+        return (
+            isinstance(queued, dict)
+            and queued.get("type") == QUEUED_COMMAND
+            and not _from_a_machine(queued)
+        )
+    if row.get("type") != "user":
         return False
     content = row.get("message", {}).get("content")
     return isinstance(content, str) or not any(
@@ -106,24 +182,30 @@ def nudge(
     project_dir: str,
     session: object,
     human_spoke: Callable[[datetime], bool],
-    runner: Runner = subprocess.run,
+    outside: Outside,
 ) -> str | None:
     """Return the nudge text when a dispatch is owed and the session's bounds leave room."""
-    decision = route_decision(project_dir, runner)
+    decision = route_decision(project_dir, outside.runner)
     agents = owed_agents(decision)
     if not (decision and agents):
         return None
-    project = Path(project_dir)
-    position, latest = ledger_position((project / LEDGER).read_text().splitlines())
-    stored = (
-        json.loads((project / STATE).read_text()) if (project / STATE).exists() else {}
-    )
-    nudges = stored["nudges"] if stored.get("session") == session else 0
-    repeat = nudges and stored["position"] == position
-    if not session or repeat or nudges >= MAX_NUDGES_PER_SESSION or human_spoke(latest):
+    if not (isinstance(session, str) and session):
         return None
-    state = {"session": session, "nudges": nudges + 1, "position": position}
-    (project / STATE).write_text(json.dumps(state) + "\n")
+    project = Path(project_dir)
+    position, latest_type, latest = ledger_position(
+        (project / LEDGER).read_text().splitlines()
+    )
+    sessions = read_state(project / STATE)
+    own = sessions.pop(session, {"nudges": 0, "position": 0})
+    repeat = own["nudges"] and own["position"] == position
+    if repeat or own["nudges"] >= MAX_NUDGES_PER_SESSION:
+        return None
+    if dispatch_in_flight(latest_type, latest, outside.clock()) or human_spoke(latest):
+        return None
+    # The caller's entry moves to the end, and the oldest entries fall off.
+    sessions[session] = {"nudges": own["nudges"] + 1, "position": position}
+    kept = dict(list(sessions.items())[-KEPT_SESSIONS:])
+    write_state(project / STATE, kept)
     return (
         f"The router names a dispatch: {', '.join(agents)} (rule {decision.get('rule')}). "
         "Run the loop, or tell the human why not."
@@ -131,7 +213,7 @@ def nudge(
 
 
 def _claude_stop(
-    payload: dict[str, object], project_dir: str, runner: Runner
+    payload: dict[str, object], project_dir: str, outside: Outside
 ) -> Verdict:
     if not project_dir:
         return ALLOW
@@ -140,16 +222,16 @@ def _claude_stop(
         with Path(str(payload["transcript_path"])).open(encoding="utf-8") as rows:
             return human_spoke_since(rows, latest_record)
 
-    text = nudge(project_dir, payload["session_id"], human_spoke, runner)
+    text = nudge(project_dir, payload["session_id"], human_spoke, outside)
     return (BLOCK_EXIT, "", text) if text else ALLOW
 
 
-def _vibe_post_agent(payload: dict[str, object], runner: Runner) -> Verdict:
+def _vibe_post_agent(payload: dict[str, object], outside: Outside) -> Verdict:
     # Vibe's transcript rows carry no time, so no human message can be placed.
     if payload.get("parent_session_id"):
         return ALLOW
     cwd, session = str(payload["cwd"]), payload["session_id"]
-    text = nudge(cwd, session, lambda _latest: False, runner)
+    text = nudge(cwd, session, lambda _latest: False, outside)
     return (
         (ALLOW_EXIT, json.dumps({"decision": "deny", "reason": text}), "")
         if text
@@ -158,14 +240,18 @@ def _vibe_post_agent(payload: dict[str, object], runner: Runner) -> Verdict:
 
 
 def decide(
-    payload_text: str, project_dir: str, runner: Runner = subprocess.run
+    payload_text: str,
+    project_dir: str,
+    runner: Runner = subprocess.run,
+    clock: Clock = utc_now,
 ) -> Verdict:
     """Return the exit code, stdout and stderr for one hook payload of either tool."""
+    outside = Outside(runner, clock)
     try:
         payload = json.loads(payload_text)
         if payload.get("hook_event_name") == VIBE_EVENT:
-            return _vibe_post_agent(payload, runner)
-        return _claude_stop(payload, project_dir, runner)
+            return _vibe_post_agent(payload, outside)
+        return _claude_stop(payload, project_dir, outside)
     except Exception:  # noqa: BLE001 — a backstop never holds a session on its own failure
         return ALLOW
 

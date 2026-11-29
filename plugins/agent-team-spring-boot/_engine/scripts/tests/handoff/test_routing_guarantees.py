@@ -1,12 +1,12 @@
 """The router's stated guarantees against ledgers that slipped past them: stale inputs, the human pause, malformed authors, and split plans at scale."""
 
-import time
 import unittest
 import unittest.mock
 
 from handoff import DESIGNER, GRADER, HUMAN, IMPLEMENTER, PLAN_ENGINE, PRODUCT, routing
 
 from tests.handoff.test_routing import (
+    A_REVIEWER,
     AUTOFIX,
     ESCALATE,
     FULL_ROSTER,
@@ -27,8 +27,8 @@ from tests.support import a_slice_record, route
 
 SOME_ERRORS = ["acceptance_criteria: fewer than minItems 1"]
 SPLIT_PAIRS = 1000
-SPLIT_SECONDS = 60.0
 JUDGEMENTS_PER_ENTRY = 4
+REVIEW_READS_PER_ENTRY = 2
 A_LIST_AUTHOR = ["x"]
 
 
@@ -180,6 +180,66 @@ class StickyHumanPause(unittest.TestCase):
 
                 self.assertEqual(route(*ledger).rule, "human-consultation")
 
+    def test_an_answer_to_a_later_agent_request_does_not_lift_an_earlier_question(self):
+        ledger = [
+            an_intake(),
+            a_request(author=IMPLEMENTER, target=HUMAN),
+            a_request(author=PRODUCT, target=DESIGNER),
+            a_response(author=DESIGNER, in_response_to=3),
+        ]
+
+        decision = route(*ledger)
+
+        self.assertEqual(decision.rule, "human-consultation")
+        self.assertEqual(decision.errors, ())
+
+    def test_a_human_reply_that_names_no_question_is_reported_with_its_reason(self):
+        ledger = self.ledger(a_response(author=HUMAN, in_response_to=1))
+        the_reply, the_question = 7, 6
+
+        decision = route(*ledger)
+
+        self.assertEqual(decision.rule, "human-consultation")
+        self.assertEqual(decision.context["unmatched_response_line"], the_reply)
+        (error,) = decision.errors
+        self.assertIn(f"consultation-response at line {the_reply}", error)
+        self.assertIn("in_response_to (1)", error)
+        self.assertIn(f"line {the_question}", error)
+
+    def test_one_answer_releases_a_question_its_author_asked_twice(self):
+        ledger = [
+            an_intake(),
+            a_request(author=IMPLEMENTER, target=HUMAN),
+            a_request(author=IMPLEMENTER, target=HUMAN),
+            a_response(author=HUMAN, in_response_to=3),
+        ]
+
+        decision = route(*ledger)
+
+        self.assertEqual(
+            (decision.rule, decision.next), ("consultation-return", (IMPLEMENTER,))
+        )
+
+    def test_another_authors_question_stays_held_and_the_halt_says_which_was_answered(
+        self,
+    ):
+        ledger = [
+            an_intake(),
+            a_request(author=DESIGNER, target=HUMAN),
+            a_request(author=IMPLEMENTER, target=HUMAN),
+            a_response(author=HUMAN, in_response_to=3),
+        ]
+        still_open, answered = 2, 3
+
+        decision = route(*ledger)
+
+        self.assertEqual(decision.rule, "human-consultation")
+        self.assertEqual(decision.context["answered_line"], answered)
+        self.assertIn(
+            f"the question at line {still_open} is a separate one still open",
+            decision.reason,
+        )
+
     def test_the_response_naming_the_human_request_lifts_it(self):
         ledger = self.ledger(a_response(author=HUMAN, in_response_to=6))
 
@@ -213,7 +273,13 @@ class MalformedAuthor(unittest.TestCase):
             ),
         ]
 
-        self.assertIsNotNone(route(*ledger).rule)
+        decision = route(*ledger)
+
+        # A record under a list author is no roster reviewer's: the one
+        # reviewer with no record of its own is still owed.
+        self.assertEqual(
+            (decision.rule, decision.next), ("reviews-needed", (A_REVIEWER,))
+        )
 
 
 class TruncationOnAnApproval(unittest.TestCase):
@@ -261,13 +327,17 @@ class SplitPlanAtScale(unittest.TestCase):
 
         self.assertLessEqual(judged.call_count, JUDGEMENTS_PER_ENTRY * SPLIT_PAIRS)
 
-    def test_the_ledger_routes_within_the_bound(self):
-        started = time.monotonic()
+    def test_the_review_state_of_each_repeat_is_read_at_most_twice(self):
+        # Counted for the same reason: a prefix routed once per later entry
+        # would read the review state a quarter of a million times.
+        review_state = routing._review_state
+        with unittest.mock.patch.object(
+            routing, "_review_state", side_effect=review_state
+        ) as read:
+            decision = route(*self.ledger)
 
-        decision = route(*self.ledger)
-
-        self.assertLess(time.monotonic() - started, SPLIT_SECONDS)
-        self.assertIsNotNone(decision.rule)
+        self.assertLessEqual(read.call_count, REVIEW_READS_PER_ENTRY * SPLIT_PAIRS)
+        self.assertEqual((decision.rule, decision.next), ("prd-approved", (DESIGNER,)))
 
 
 class OrderedGradingAndStaleVerdicts(unittest.TestCase):

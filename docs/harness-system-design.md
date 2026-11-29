@@ -50,7 +50,7 @@ The Python lives in five trees with one direction of flow. The shipped runtime u
 | `backlog.py` | application | The outer loop's candidate set through the project-owned connector |
 | `doctor.py` | application | The blocking validator of a project's briefs against the expectations manifest |
 | `accounting.py` | vendored module | Transcript usage to tokens and list-price cost; the byte-identical copy of the tools module |
-| `.claude/hooks/*.py` | hooks | Five Claude Code backstops: the sanctioned append form, the ledger write guard, the stop guard, the continue-only resume, the rules-file guard. The stop guard holds the main session while `route` names a dispatch, and also answers Mistral Vibe's `post_agent` hook; `.scratch/stop-guard.json` holds the session, its nudge count and the ledger position of its last nudge |
+| `.claude/hooks/*.py` | hooks | Five Claude Code backstops: the sanctioned append form, the ledger write guard, the stop guard, the continue-only resume, the rules-file guard. The stop guard holds the main session while `route` names a dispatch, and also answers Mistral Vibe's `post_agent` hook. `.scratch/stop-guard.json` holds, per session id, its nudge count and the ledger position of its last nudge, keeping the newest 20 sessions. The ledger write guard denies `tee` with any options and operands before the log path. It matches the path without regard to case, repeated slashes or `.` segments. The append hook gives a glob spelling of a path option the normal prompt |
 
 The stack slices under `harness/stacks/<stack>/scripts/` ship no Python: each carries a `layout-defaults.toml` and the stack-default tests ([ADR: vendored suites assert harness-owned facts](adr/2026-07-06-the-python-core.md)); the generic stack adds the verb dispatcher `gate.sh`.
 
@@ -193,7 +193,7 @@ Exit codes are an interface:
 | `grading.py`, `changeset.py` | 0 success; 1 broken layout, unresolved base, git failure, or append failure |
 | `backlog.py` | 0 success; 2 connector or id failure; the connector's own 3 and 4 are probe sentinels |
 | `doctor.py` | 0 no failing check; 1 any failing check; 2 manifest error |
-| Hooks | allow and log-guard always 0 with a decision or nothing; stop-guard and continue-only 0 allow, 2 block; under Vibe the stop guard always exits 0 and prints a `deny` response to block; the rules-file guard always 0, its stdout a notice added to the session context. Claude Code treats 2 as the blocking exit whose stderr reaches the model; any other non-zero exit is a non-blocking error |
+| Hooks | allow and log-guard always exit 0, with a decision or nothing. Stop-guard and continue-only exit 0 to allow and 2 to block; under Vibe the stop guard always exits 0 and prints a `deny` response to block. The rules-file guard always exits 0, its stdout a notice added to the session context. Claude Code treats 2 as the blocking exit whose stderr reaches the model; any other non-zero exit is a non-blocking error |
 | `verify-harness.py` | 0 pass; 1 any failure or a refused `--quick`; 2 usage |
 | `materialize.py`, `init.py` | 0 success; 1 target, layout, or verification failure; 2 usage |
 

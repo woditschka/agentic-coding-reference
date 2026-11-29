@@ -38,28 +38,28 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-03-22 | [Skill-Based Agent Architecture](2026-03-22-skill-based-agent-architecture.md) | Accepted |
 | 2026-05-08 | [The Handoff Ledger Is Append-Only JSONL Written Through One Tool](2026-05-08-the-handoff-ledger.md) | Accepted |
 | 2026-06-03 | [Principles Over Rigid Rules in Harness Prose](2026-06-03-principles-over-rigid-rules.md) | Accepted (revisit item closed by 2026-07-14; see note) |
-| 2026-06-04 | [The Dispatch Lifecycle Is Observable From the Ledger Alone](2026-06-04-dispatch-lifecycle.md) | Accepted |
+| 2026-06-04 | [The Dispatch Lifecycle Is Observable From the Ledger Alone](2026-06-04-dispatch-lifecycle.md) | Accepted (stop guard widened to every owed dispatch by [2026-11-28](2026-11-28-the-root-is-held-while-a-dispatch-is-owed.md)) |
 | 2026-06-05 | [The Change-Grader: A Terminal Advisory Read That Names the Reading Depth](2026-06-05-the-change-grader.md) | Accepted |
 | 2026-06-07 | [The Decision Log Lives at the Root, Is Rewritable Until Published, and Is Compacted at a Boundary](2026-06-07-the-decision-log.md) | Accepted |
 | 2026-06-11 | [Materialize Is a Complete Replacement Run From the Root](2026-06-11-materialize.md) | Accepted |
 | 2026-06-11 | [Judgment Roles Run the Premium Tier; the Ledger Routes Routine Work to the Checklist Tier](2026-06-11-model-tiering.md) | Accepted |
 | 2026-06-12 | [The Project's Docs Are the Harness–Project API](2026-06-12-docs-as-harness-project-api.md) | Accepted |
 | 2026-06-13 | [Documentation Standards Ship as Runtime, With a Budget, Provenance, and Stack Fragments](2026-06-13-documentation-standards.md) | Accepted |
-| 2026-06-14 | [Three Distribution Channels Deliver One Agent-Team](2026-06-14-distribution-channels.md) | Accepted |
+| 2026-06-14 | [Three Distribution Channels Deliver One Agent-Team](2026-06-14-distribution-channels.md) | Accepted (Mistral Vibe added as a fourth tool, not a plugin target, by [2026-11-28](2026-11-28-mistral-vibe-as-a-fourth-tool.md)) |
 | 2026-06-14 | [layout.toml Declares the Project; Engines and Schemas Read It](2026-06-14-layout-declares-the-project.md) | Accepted |
 | 2026-06-14 | [The Doctor Is a Project-Side Engine; audit-docs Runs It First](2026-06-14-the-doctor.md) | Accepted |
 | 2026-06-16 | [The Nine-Clause Bar Carries Security and Workload Fit as Producer Law](2026-06-16-the-nine-clause-bar.md) | Accepted |
 | 2026-06-18 | [The Reviewer Roster: A Doctor-Enforced Floor, Dispatched in Proportion to Risk](2026-06-18-the-reviewer-roster.md) | Accepted |
 | 2026-06-19 | [The Product Expert and the Root Conversation](2026-06-19-the-product-expert-and-the-root-conversation.md) | Accepted |
-| 2026-06-21 | [Fresh-Eyes Review Over a Canonical Change Set](2026-06-21-fresh-eyes-review-changeset.md) | Accepted (the `scripts/changeset.sh` verb retired by the [2026-07-17 amendment](2026-07-06-the-python-core.md); callers invoke `python3 scripts/changeset.py`, and the one-definition rule stands; plan file retired by [2026-10-20](2026-10-20-slice-sizing-and-the-checkpoint.md)) |
+| 2026-06-21 | [Fresh-Eyes Review Over a Canonical Change Set](2026-06-21-fresh-eyes-review-changeset.md) | Accepted (the `scripts/changeset.sh` verb retired by the [2026-07-17 amendment](2026-07-06-the-python-core.md); callers invoke `python3 scripts/changeset.py`, and the one-definition rule stands; plan file retired by [2026-10-20](2026-10-20-slice-sizing-and-the-checkpoint.md); base moved to the slice's start by [2026-11-28](2026-11-28-review-is-reduced-only-on-proof.md)) |
 | 2026-06-26 | [Open-Closed DDD: An Opinionated Default Over a Closed Kernel](2026-06-26-ddd-open-closed.md) | Accepted |
 | 2026-07-02 | [Pipeline Contracts Are Executed by Deterministic Engines](2026-07-02-deterministic-routing-engines.md) | Accepted |
 | 2026-07-02 | [The Maintainer Workflow Is Tiered: a Deterministic Battery Under One Judgment Skill](2026-07-02-tiered-maintainer-workflow.md) | Accepted |
 | 2026-07-06 | [The Harness Core Is Typed, Stdlib-Only Python in Domain Packages](2026-07-06-the-python-core.md) | Accepted |
 | 2026-07-12 | [Improvement Proposals Are Judged by Enforcement, With Cost as Tiebreaker](2026-07-12-resilience-first-improvement-doctrine.md) | Accepted |
-| 2026-07-14 | [Review Convergence: Delta-Sized Fix Rounds, Bounded at Three, Scope Locked to the Owner's Words](2026-07-14-review-convergence.md) | Accepted |
-| 2026-07-15 | [The Eval Bench Measures Cost per Pass, Attributed per Transcript File, on One Task Fingerprint](2026-07-15-the-eval-bench.md) | Accepted |
-| 2026-07-16 | [Confined Agent Tools](2026-07-16-confined-agent-tools.md) | Accepted |
+| 2026-07-14 | [Review Convergence: Delta-Sized Fix Rounds, Bounded at Three, Scope Locked to the Owner's Words](2026-07-14-review-convergence.md) | Accepted (fix-round roster, approved findings and baseline amended by [2026-11-28](2026-11-28-review-is-reduced-only-on-proof.md)) |
+| 2026-07-15 | [The Eval Bench Measures Cost per Pass, Attributed per Transcript File, on One Task Fingerprint](2026-07-15-the-eval-bench.md) | Accepted (bar 2 adds a finished pipeline from 2026-11-28, per [2026-11-28](2026-11-28-the-bar-requires-a-finished-pipeline.md)) |
+| 2026-07-16 | [Confined Agent Tools](2026-07-16-confined-agent-tools.md) | Accepted (a third command, `vibe-dev`, and two version pins added by [2026-11-28](2026-11-28-mistral-vibe-as-a-fourth-tool.md)) |
 | 2026-07-17 | [Module Derivation: Named Layouts Expand to a Regex Primitive](2026-07-17-module-derivation.md) | Accepted |
 | 2026-07-18 | [Design Truth Holds Mid-Slice Without a Pipeline Re-Flow](2026-07-18-design-truth-mid-slice.md) | Accepted |
 | 2026-09-03 | [Test Conventions Are Decided at Write Time and Carry Their Evidence](2026-09-03-test-conventions-at-write-time.md) | Accepted (listing reading gated 2026-10-30; see note) |

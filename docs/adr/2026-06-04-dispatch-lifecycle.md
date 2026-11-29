@@ -1,6 +1,8 @@
 # The Dispatch Lifecycle Is Observable From the Ledger Alone
 
-**Status:** Accepted
+**Status:** Accepted (stop guard widened to every owed dispatch by [2026-11-28](2026-11-28-the-root-is-held-while-a-dispatch-is-owed.md))
+
+> Amendment 2026-11-28 ([the root is held while a dispatch is owed](2026-11-28-the-root-is-held-while-a-dispatch-is-owed.md)): the stop guard no longer blocks only while `route` decides `intake-ready`. It asks `route` at every turn end and nudges on any owed dispatch, once per ledger position and at most five times a session. Mistral Vibe runs it as a `post_agent` hook. It stays a fail-open backstop.
 
 ## Context
 

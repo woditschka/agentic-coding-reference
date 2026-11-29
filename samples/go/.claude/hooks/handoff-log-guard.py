@@ -4,11 +4,13 @@
 A PreToolUse backstop over the write tools and Bash: the only sanctioned write
 is `python3 scripts/handoff.py append`, and a malformed payload defers. Other
 writers (`cp`, `mv`, `rm`, `sed -i`) and a quoted, escaped, or expanded
-spelling of the path are not read. The deterministic control on every tool is
+spelling of the path are not read. The path is matched without regard to case,
+repeated slashes, or `.` segments. The deterministic control on every tool is
 `handoff.py validate` in the quality gate.
 """
 
 import json
+import os.path
 import re
 import sys
 
@@ -31,20 +33,24 @@ DENY_DECISION = json.dumps(
 
 WRITE_TOOLS = frozenset(("Write", "Edit", "MultiEdit", "NotebookEdit"))
 
-# The log path as a file-path target: absolute and nested forms count,
-# foo.scratch/... does not. MULTILINE keeps per-line semantics, so a path
-# argument smuggling the log name after a newline still denies.
-FILE_PATH_TARGET = re.compile(r"(^|/)\.scratch/handoff\.jsonl$", re.MULTILINE)
+# The log path as a file-path target, matched per line after normalising and
+# case-folding: absolute and nested forms count, foo.scratch/... does not. A
+# path argument carrying the log name after a newline still denies.
+FILE_PATH_TARGET = re.compile(r"(^|/)\.scratch/handoff\.jsonl$")
 
 # The log path as a shell token, scanned per physical line: preceded by a
-# token start or a slash, followed by a hard token end.
+# token start or a slash, followed by a hard token end. Repeated slashes and
+# `.` segments between the directory and the file name count as one slash.
 _WS = r"[^\S\n]"
-PATH_SEG = r"(\S*/)?\.scratch/handoff\.jsonl(" + _WS + r"|[;&|)]|$)"
+PATH_SEG = r"(\S*/)?\.scratch(?:/+\.)*/+handoff\.jsonl(" + _WS + r"|[;&|)]|$)"
 # `>`, `>>`, the clobber form `>|`, and the duplicating form `>&`; `&>` and
 # `&>>` end in the first two.
-REDIRECT_SIGNATURE = re.compile(r">{1,2}[|&]?" + _WS + r"*" + PATH_SEG)
+REDIRECT_SIGNATURE = re.compile(r">{1,2}[|&]?" + _WS + r"*" + PATH_SEG, re.IGNORECASE)
+# `tee` writes every operand, so any options and operands may precede the log.
+# An operator or an input redirect ends the operands.
 TEE_SIGNATURE = re.compile(
-    r"(^|[;&|]|" + _WS + r")tee" + _WS + r"+((-a|--append)" + _WS + r"+)?" + PATH_SEG
+    r"(^|[;&|]|" + _WS + r")tee" + _WS + r"+(?:[^\s;&|<]+" + _WS + r"+)*" + PATH_SEG,
+    re.IGNORECASE,
 )
 
 SANCTIONED_PREFIX = "python3 scripts/handoff.py "
@@ -55,12 +61,19 @@ SANCTIONED_LINE_METACHARS = re.compile(r"[;&|>()$`]")
 # character inside a quoted segment is therefore never read as its own lexeme.
 # `<<<` is a here-string and opens no body. A quote pair spanning a newline is
 # no lexeme, so a multi-line quoted mention still denies: a recoverable false
-# positive, never a bypass.
-SHELL_LEXEME = re.compile(
+# positive, never a bypass. The shell reads a delimiter up to the end of its
+# word, so an operator is one only when a token end follows the delimiter.
+_LEXEMES = (
     r"\\."
     r"|(?<!<)<<(?P<dash>-?)(?P<quote>['\"]?)(?P<delim>[A-Za-z_][A-Za-z0-9_]*)(?P=quote)"
+    r"(?=[\s;&|()<>]|$)"
     r"|(?P<quoted>'[^'\n]*'|\"(?:\\.|[^\"\\\n])*\")"
 )
+SHELL_LEXEME = re.compile(_LEXEMES)
+# The heredoc reading also stops at a comment: an unquoted `#` at the line
+# start, or after a blank or a command separator, runs to the end of the line.
+# The redirect scan still reads a comment, so a misread `#` hides nothing.
+HEREDOC_LEXEME = re.compile(_LEXEMES + r"|(?:^|(?<=[ \t;&|(]))#.*")
 
 
 def drop_quoted_heredoc_body(first: str, rest: str) -> str:
@@ -71,7 +84,7 @@ def drop_quoted_heredoc_body(first: str, rest: str) -> str:
     lines = rest.split("\n") if rest else []
     kept = []
     start = 0
-    for marker in SHELL_LEXEME.finditer(first):
+    for marker in HEREDOC_LEXEME.finditer(first):
         delimiter = marker.group("delim")
         if delimiter is None:
             continue
@@ -145,8 +158,16 @@ def decide(payload_text: str) -> str | None:
 
 def _write_targets_log(tool_input: dict[str, object]) -> bool:
     return any(
-        isinstance(path, str) and FILE_PATH_TARGET.search(path) is not None
+        isinstance(path, str) and _names_log(path)
         for path in (tool_input.get("file_path"), tool_input.get("notebook_path"))
+    )
+
+
+def _names_log(path: str) -> bool:
+    # normpath collapses repeated slashes and `.` and `..` segments.
+    return any(
+        FILE_PATH_TARGET.search(os.path.normpath(line).casefold()) is not None
+        for line in path.split("\n")
     )
 
 

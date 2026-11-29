@@ -1,6 +1,8 @@
 # Three Distribution Channels Deliver One Agent-Team
 
-**Status:** Accepted
+**Status:** Accepted (Mistral Vibe added as a fourth tool, not a plugin target, by [2026-11-28](2026-11-28-mistral-vibe-as-a-fourth-tool.md))
+
+> Amendment 2026-11-28 ([Mistral Vibe as a fourth tool](2026-11-28-mistral-vibe-as-a-fourth-tool.md)): "Three tools, two of them plugin-capable" no longer holds. Mistral Vibe is a fourth tool and not a plugin target, so two of four are plugin-capable. The three channels stand.
 
 ## Context
 

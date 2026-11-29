@@ -1,6 +1,8 @@
 # The Eval Bench Measures Cost per Pass, Attributed per Transcript File, on One Task Fingerprint
 
-**Status:** Accepted
+**Status:** Accepted (bar 2 adds a finished pipeline from 2026-11-28, per [2026-11-28](2026-11-28-the-bar-requires-a-finished-pipeline.md))
+
+> Amendment 2026-11-28 ([the bar requires a finished pipeline](2026-11-28-the-bar-requires-a-finished-pipeline.md)): runs from 2026-11-28 read under bar 2. It adds a finished pipeline, read from the run's ledger, to oracle-pass, suite-green and run-complete, and it only withholds a pass. Earlier runs keep bar 1. A sweep is accepted on its total, under [`evals/README.md` § Accepting a sweep](../../evals/README.md#accepting-a-sweep). Cost per pass and the tiers stand.
 
 ## Context
 

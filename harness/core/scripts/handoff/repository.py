@@ -156,5 +156,16 @@ def head_commit(directory: str | None = None) -> str | None:
     return commit if proc.returncode == 0 and commit else None
 
 
+def head_commit_seconds(directory: str | None = None) -> float | None:
+    """Return the commit time of HEAD in the directory's repository as POSIX seconds; None when it cannot be read."""
+    location = [] if directory is None else ["-C", directory]
+    try:
+        proc = _git(*location, "log", "-1", "--format=%ct", "HEAD")
+    except OSError:
+        return None
+    stamp = proc.stdout.strip()
+    return float(stamp) if proc.returncode == 0 and stamp.isdigit() else None
+
+
 def _git(*argv: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["git", *argv], capture_output=True, text=True, check=False)

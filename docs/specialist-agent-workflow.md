@@ -115,7 +115,7 @@ your-project/
 ├── AGENTS.md            # [CC][CP][OC][MV] Project rules — the single source of truth
 ├── .claude/
 │   ├── agents/          # [CC] The eleven pipeline agents (roster: agentic-harness.md § Specialist Agents)
-│   ├── hooks/           # [CC] Hook guards — handoff append + raw-write deny, resume channel, intake stop, rules-file shadow
+│   ├── hooks/           # [CC] Hook guards — handoff append + raw-write deny, resume channel, stop guard, rules-file shadow
 │   ├── skills/          # [CC][CP][OC][MV] The portable skills — every tool reads this one tree;
 │   │                    #   the sample AGENTS.md skills table is the battery-gated roster
 │   └── settings.json    # [CC] Hooks, env vars, permissions
@@ -123,7 +123,8 @@ your-project/
 ├── .opencode/agents/    # [OC] Same eleven agents
 ├── .vibe/
 │   ├── agents/          # [MV] Same eleven agents, one `.toml` file each
-│   └── config.toml      # [MV] Project-owned: the `.claude/skills` search path and the bash allow-list
+│   ├── config.toml      # [MV] Project-owned: the `.claude/skills` search path and the bash allow-list
+│   └── hooks.toml       # [MV] Project-owned: the stop guard as a `post_agent` hook
 ├── .scratch/            # [ALL] Pipeline state, gitignored — handoff.jsonl, escalations.md, tmp/
 ├── schemas/scratch/     # [ALL] One <type>.schema.json per handoff record — committed;
 │                        #   the roster lives in the handoff-routing skill § State Files

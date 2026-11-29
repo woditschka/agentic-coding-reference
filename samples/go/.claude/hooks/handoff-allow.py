@@ -30,8 +30,9 @@ SANCTIONED_PREFIX = "python3 scripts/handoff.py "
 FORBIDDEN_METACHARS = frozenset("$`;&|>()")
 
 # Outside the canonical heredoc line, `<` is an input redirect from a
-# caller-chosen file, and `{` may expand into an option after this check.
-PLAIN_LINE_METACHARS = frozenset("<{")
+# caller-chosen file. `{` and the glob characters `*`, `?` and `[` may expand
+# into an option after this check.
+PLAIN_LINE_METACHARS = frozenset("<{*?[")
 
 # Every subcommand accepts these three, and each one moves a read or a write
 # to a caller-chosen path. argparse also accepts a prefix of a long option.

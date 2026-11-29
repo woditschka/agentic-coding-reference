@@ -47,7 +47,10 @@ _GITLINK_MODE = "160000"
 _RAW_MODES = 2
 _RENAME_STATUSES = ("R", "C")
 # The two files that hide or rewrite paths for one clone only; no commit carries them.
-LOCAL_OVERRIDE_FILES = ("info/exclude", "info/attributes")
+LOCAL_EXCLUDE = "info/exclude"
+LOCAL_OVERRIDE_FILES = (LOCAL_EXCLUDE, "info/attributes")
+# git check-ignore --verbose -z prints four fields a path: source, line, pattern, path.
+_VERBOSE_FIELDS = 4
 LAYOUT_FILES = ("scripts/layout.toml", "scripts/layout-defaults.toml")
 
 
@@ -240,18 +243,28 @@ def changed_names(left: str, right: str, root: Path | None = None) -> list[str]:
 
 
 def local_overrides(root: Path | None = None) -> tuple[str, ...]:
-    """Return the clone-local exclude and attribute files that carry a rule; each hides or rewrites paths no commit shows."""
+    """Return the clone-local rule files that change what a snapshot of this clone holds; no commit shows either.
+
+    An attribute rule rewrites content, so any rule names the file. An
+    exclude rule names the file only when it hides an existing untracked
+    path that no other ignore rule hides.
+    """
     found: list[str] = []
     for name in LOCAL_OVERRIDE_FILES:
-        located = run_git("rev-parse", "--git-path", name, check=False, root=root)
-        path = Path(located.strip())
-        if not located.strip():
+        path = _git_path(name, root)
+        if path is None or not _carries_a_rule(path):
             continue
-        if root is not None and not path.is_absolute():
-            path = root / path
-        if _carries_a_rule(path):
+        if name != LOCAL_EXCLUDE or _hides_a_path(path, root):
             found.append(name)
     return tuple(found)
+
+
+def _git_path(name: str, root: Path | None) -> Path | None:
+    """Return the absolute path git reads one of its own files from, or None when git names none."""
+    located = run_git("rev-parse", "--git-path", name, check=False, root=root).strip()
+    if not located:
+        return None
+    return (Path.cwd() if root is None else root.resolve()) / located
 
 
 def _carries_a_rule(path: Path) -> bool:
@@ -265,6 +278,64 @@ def _carries_a_rule(path: Path) -> bool:
     return any(
         line.strip() and not line.lstrip().startswith("#") for line in text.splitlines()
     )
+
+
+def _hides_a_path(exclude: Path, root: Path | None) -> bool:
+    """Return whether the clone's exclude file decides the ignoring of an existing untracked path; a git failure counts as one.
+
+    Git names the rule that decides each ignored path, under its own
+    precedence. A path a committed ignore file hides anyway is decided
+    there, so it is not counted.
+    """
+    try:
+        top = Path(run_git("rev-parse", "--show-toplevel", root=root).strip())
+        ignored = run_git(
+            "ls-files",
+            "--others",
+            "--ignored",
+            "--exclude-standard",
+            "--directory",
+            "-z",
+            root=top,
+        )
+        if not ignored:
+            return False
+        deciding = _deciding_rules(ignored, top)
+    except (RuntimeError, OSError):
+        return True
+    return any(
+        not pattern.startswith("!") and _same_file(top / source, exclude)
+        for source, pattern in deciding
+    )
+
+
+def _deciding_rules(paths: str, top: Path) -> list[tuple[str, str]]:
+    """Return the (source file, pattern) git names as deciding each of the NUL-separated paths."""
+    done = subprocess.run(
+        ["git", "-C", str(top), "check-ignore", "--verbose", "-z", "--stdin"],
+        input=paths,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        env=_GIT_ENV,
+        check=False,
+    )
+    # Exit 1 says no path is ignored; any other failure is git's own.
+    if done.returncode not in (0, 1):
+        raise RuntimeError(f"git check-ignore failed: {done.stderr.strip()}")
+    fields = done.stdout.split("\0")
+    return [
+        (fields[i], fields[i + 2])
+        for i in range(0, len(fields) - _VERBOSE_FIELDS + 1, _VERBOSE_FIELDS)
+    ]
+
+
+def _same_file(left: Path, right: Path) -> bool:
+    """Return whether two paths name one existing file."""
+    try:
+        return left.samefile(right)
+    except OSError:
+        return False
 
 
 def resolve_ref(ref: str | None, root: Path | None = None) -> str | None:
@@ -287,13 +358,13 @@ def resolve_commit(sha: object, root: Path | None = None) -> str | None:
     return out.strip() or None
 
 
-def git_succeeds(*args: str, root: Path | None = None) -> bool:
-    """Return whether one git command exits zero under the canonical environment."""
+def git_exit(*args: str, root: Path | None = None) -> int:
+    """Return the exit code of one git command under the canonical environment; the caller reads what each code says."""
     location = [] if root is None else ["-C", str(root)]
     done = subprocess.run(
         ["git", *location, *args], capture_output=True, env=_GIT_ENV, check=False
     )
-    return done.returncode == 0
+    return done.returncode
 
 
 def resolve_tree(sha: object, root: Path | None = None) -> str | None:

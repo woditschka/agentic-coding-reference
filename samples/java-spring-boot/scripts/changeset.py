@@ -5,11 +5,14 @@
   python3 scripts/changeset.py --name-only        changed paths only
   python3 scripts/changeset.py --base <ref>       post-hoc: diff against a committed ref
   python3 scripts/changeset.py --base-tree <sha>  fix-delta: diff against a plan's tree_sha
+  python3 scripts/changeset.py --feature <req_id> name the slice whose start is the base
 
 By default the change set is the working tree against the commit the slice
 started from, narrowed by the layout's exclude globs; a slice with no usable
-recorded start diffs against the merge base with the default branch. --head
-diffs a committed range instead. The composition root over the changeset package; stdlib only.
+recorded start diffs against the merge base with the default branch, and
+stderr says so. A ledger with more than one open requirement needs --feature.
+--head diffs a committed range instead. The composition root over the
+changeset package; stdlib only.
 """
 
 import argparse
@@ -23,7 +26,7 @@ if (_HERE := str(Path(__file__).resolve().parent)) not in sys.path:
     sys.path.insert(0, _HERE)
 
 from changeset.config import ChangeSetError, load_exclude_globs
-from changeset.emit import cmd_changeset, report
+from changeset.emit import LEDGER_PATH, cmd_changeset, report
 from changeset.git_facts import WORKTREE
 from changeset.workspace import WorkspaceError, load_members
 
@@ -58,7 +61,7 @@ def main(argv: list[str] | None = None) -> int:
         "--feature",
         default=None,
         help="req_id of the slice whose recorded start is the default base "
-        "(default: the slice the ledger's latest record names)",
+        "(default: the ledger's one open requirement; required when it holds several)",
     )
     parser.add_argument(
         "--name-only",
@@ -73,7 +76,8 @@ def main(argv: list[str] | None = None) -> int:
     except (ChangeSetError, WorkspaceError) as exc:
         report(str(exc))
         return 1
-    return cmd_changeset(args, exclude_globs, members)
+    # The ledger sits beside the scripts directory, wherever the call runs from.
+    return cmd_changeset(args, exclude_globs, members, SCRIPTS_DIR.parent / LEDGER_PATH)
 
 
 if __name__ == "__main__":

@@ -52,7 +52,7 @@ my-service/
 ├── .claude/
 │   ├── skills/            # the skills; all four tools read this one tree
 │   ├── agents/            # the agents, Claude Code form
-│   ├── hooks/             # the hooks; Claude Code only
+│   ├── hooks/             # the hooks; Claude Code, and the stop guard on Vibe
 │   └── settings.json      # Claude Code settings: hook registration, permissions
 ├── .github/agents/        # the same agents, Copilot CLI form
 ├── .opencode/agents/      # the same agents, OpenCode form

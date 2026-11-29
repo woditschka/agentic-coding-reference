@@ -79,6 +79,24 @@ class FileToolTargets(unittest.TestCase):
         )
         self.assertEqual(hook.decide(payload), hook.DENY_DECISION)
 
+    def test_denies_a_spelling_the_file_system_resolves_to_the_log(self):
+        for path in (
+            ".scratch//handoff.jsonl",
+            "/p/.scratch/./handoff.jsonl",
+            "/p/.scratch/sub/../handoff.jsonl",
+            ".Scratch/Handoff.JSONL",
+            f"x\n/p//{LOG}",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    hook.decide(write_payload("Write", path)), hook.DENY_DECISION
+                )
+
+    def test_defers_a_path_that_only_passes_through_the_log_name(self):
+        for path in (f"{LOG}/../notes.md", f"{LOG}/child"):
+            with self.subTest(path=path):
+                self.assertIsNone(hook.decide(write_payload("Write", path)))
+
     def test_defers_a_non_string_path(self):
         payload = json.dumps({"tool_name": "Write", "tool_input": {"file_path": [LOG]}})
         self.assertIsNone(hook.decide(payload))
@@ -126,6 +144,27 @@ class BashRedirectSignatures(unittest.TestCase):
         self.assert_denies(f"echo x | tee {LOG}")
         self.assert_denies(f"echo x | tee -a {LOG}")
         self.assert_denies(f"echo x | tee --append {LOG}")
+
+    def test_denies_tee_with_other_options_and_operands_before_the_log(self):
+        for arguments in ("-i", "--", "-a -i", "other", "-a other.txt --"):
+            with self.subTest(arguments=arguments):
+                self.assert_denies(f"echo x | tee {arguments} {LOG}")
+
+    def test_defers_tee_onto_other_files_beside_a_later_mention(self):
+        self.assert_defers(f"echo x | tee other.txt; cat {LOG}")
+        self.assert_defers(f"echo x | tee other.txt | grep -c x {LOG}")
+        self.assert_defers(f"tee other.txt < {LOG}")
+
+    def test_denies_a_repeated_slash_a_dot_segment_or_another_case(self):
+        for target in (
+            ".scratch//handoff.jsonl",
+            "/p/.scratch/./handoff.jsonl",
+            ".scratch/.//handoff.jsonl",
+            ".Scratch/Handoff.JSONL",
+        ):
+            with self.subTest(target=target):
+                self.assert_denies(f"echo x >> {target}")
+                self.assert_denies(f"echo x | tee {target}")
 
     def test_denies_an_absolute_target_followed_by_a_chained_command(self):
         self.assert_denies(f"echo x >> /repo/{LOG}; echo done")
@@ -209,6 +248,28 @@ class HeredocHandling(unittest.TestCase):
             with self.subTest(first=first):
                 self.assert_denies(f"{first}\necho x >> {LOG}\nEOF")
 
+    def test_a_heredoc_marker_inside_a_comment_opens_no_body(self):
+        for first in ("echo hi # <<'EOF'", "# <<'EOF'", "echo hi;# <<'EOF'"):
+            with self.subTest(first=first):
+                self.assert_denies(f"{first}\necho x >> {LOG}\nEOF")
+
+    def test_a_hash_inside_a_word_or_a_quote_starts_no_comment(self):
+        for first in ("cat a#b <<'EOF'", "cat '# x' <<'EOF'", "cat \" #\" <<'EOF'"):
+            with self.subTest(first=first):
+                self.assert_defers(f"{first}\necho x >> {LOG}\nEOF")
+
+    def test_a_delimiter_running_on_into_more_characters_opens_no_body(self):
+        # The shell reads the whole word as the delimiter, so `DOC` closes nothing.
+        for opener in ("<<'DOC'S", "<<DOC'S'", '<<"DOC"-x', "<<'DOC'$x"):
+            with self.subTest(opener=opener):
+                self.assert_denies(f"cat {opener}\nDOCS\necho x >> {LOG}\nDOC")
+
+    def test_a_delimiter_ends_at_a_shell_operator(self):
+        body = f"echo x >> {LOG}"
+        for tail in (";", " ;true", "|cat", ")", ">out.txt", "<in.txt", "&"):
+            with self.subTest(tail=tail):
+                self.assert_defers(f"cat <<'DOC'{tail}\n{body}\nDOC")
+
     def test_a_here_string_opens_no_body(self):
         self.assert_denies(f"cat <<<'EOF'\necho x >> {LOG}\nEOF")
 
@@ -244,8 +305,6 @@ class UncoveredByDesign(unittest.TestCase):
 
     def test_unusual_path_spellings_defer(self):
         for target in (
-            ".scratch//handoff.jsonl",
-            ".scratch/./handoff.jsonl",
             ".scratch/handoff.json\\l",
             ".scratch/handoff.jsonl*",
             "$LOG",

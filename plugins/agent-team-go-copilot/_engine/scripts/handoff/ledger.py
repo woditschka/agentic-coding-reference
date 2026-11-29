@@ -35,6 +35,7 @@ from .schema import LogEntry
 DISPATCH_EXEMPT = frozenset({PLAN_ENGINE, HUMAN, GRADER})
 APPROVED = "approved"
 TRUNCATION_TAG = "truncation"
+REFACTOR_FIRST = "refactor-first"
 
 _RecordT = TypeVar("_RecordT", bound=HandoffRecord)
 
@@ -344,11 +345,11 @@ def pending_human_requests(log: Sequence[Entry]) -> list[Entry]:
     """Return every unanswered human-targeted consultation-request, earliest first.
 
     A request is answered by a later consultation-response on its slice that
-    names it or a later request; a response naming an earlier request, or no
-    request at all, leaves it pending. It is superseded by a later request from the same author that targets a
-    specialist: that author moved on. Another agent's request supersedes
-    nothing, and a later human-targeted request supersedes nothing, since
-    both wait on the same human.
+    names its line. The answer also releases every earlier pending request
+    of the same author: that author asked again and moved on. A response
+    naming any other line leaves the request pending. It is superseded by a
+    later request from the same author that targets a specialist, for the
+    same reason. Another agent's request supersedes nothing.
     """
     pending: dict[str, list[Entry]] = {}
     by_line = {entry.no: entry for entry in log}
@@ -358,8 +359,7 @@ def pending_human_requests(log: Sequence[Entry]) -> list[Entry]:
             continue
         record = entry.record
         if isinstance(record, ConsultationRequest):
-            target = record.target
-            if isinstance(target, str) and target.strip().casefold() == HUMAN:
+            if _targets_human(record):
                 pending.setdefault(req_id, []).append(entry)
             else:
                 pending[req_id] = [
@@ -368,17 +368,80 @@ def pending_human_requests(log: Sequence[Entry]) -> list[Entry]:
                     if held.record.author != record.author  # type: ignore[union-attr]
                 ]
         elif isinstance(record, ConsultationResponse):
-            # A response answers the request it names: it closes the human
-            # requests up to that line, and nothing when it names no request.
-            named = _named_request_line(by_line, entry)
-            if named is not None:
-                pending[req_id] = [
-                    held for held in pending.get(req_id, []) if held.no > named
-                ]
+            pending[req_id] = _left_open(
+                pending.get(req_id, []), _named_request_line(by_line, entry)
+            )
     return sorted(
         (entry for entries in pending.values() for entry in entries),
         key=lambda entry: entry.no,
     )
+
+
+def _left_open(held: list[Entry], named: int | None) -> list[Entry]:
+    """Return the held questions a response leaves open: all of them unless it names one.
+
+    The named question closes, and with it the earlier ones its author asked.
+    """
+    answered = next((entry for entry in held if entry.no == named), None)
+    if answered is None:
+        return held
+    return [
+        entry
+        for entry in held
+        if entry.no > answered.no or entry.author != answered.author
+    ]
+
+
+def answered_elsewhere(log: Sequence[Entry], question: Entry) -> Entry | None:
+    """Return the other human question of the slice that the latest response after a pending one named, or None.
+
+    The human answered, and not this question: the halt names the one that
+    was closed, so the open one is read as separate and not as unanswered.
+    """
+    by_line = {entry.no: entry for entry in log}
+    closed: Entry | None = None
+    for entry in log:
+        if entry.no <= question.no or entry.req_id != question.req_id:
+            continue
+        named = by_line.get(_named_request_line(by_line, entry) or 0)
+        if (
+            named is not None
+            and named.no != question.no
+            and isinstance(named.record, ConsultationRequest)
+            and _targets_human(named.record)
+        ):
+            closed = named
+    return closed
+
+
+def unmatched_human_replies(log: Sequence[Entry], question: Entry) -> list[Entry]:
+    """Return the human's responses after a pending question, on its slice, that name no question put to the human.
+
+    Each is a reply that was recorded and closed nothing: the pause holds,
+    and the halt says which record has to be written again.
+    """
+    by_line = {entry.no: entry for entry in log}
+    unmatched: list[Entry] = []
+    for entry in log:
+        record = entry.record
+        if (
+            entry.no <= question.no
+            or entry.req_id != question.req_id
+            or not isinstance(record, ConsultationResponse)
+            or record.author != HUMAN
+        ):
+            continue
+        named = by_line.get(_named_request_line(by_line, entry) or 0)
+        asked = named.record if named is not None else None
+        if not (isinstance(asked, ConsultationRequest) and _targets_human(asked)):
+            unmatched.append(entry)
+    return unmatched
+
+
+def _targets_human(request: ConsultationRequest) -> bool:
+    """Return whether a request is put to the human, whatever the spelling of the target."""
+    target = request.target
+    return isinstance(target, str) and target.strip().casefold() == HUMAN
 
 
 def _named_request_line(by_line: dict[int, Entry], response: Entry) -> int | None:
@@ -416,10 +479,54 @@ def unstarted_substantive(log: Sequence[Entry]) -> list[Entry]:
 
 def unresolved_refactor(log: Sequence[Entry]) -> list[str]:
     """List the req_ids whose latest design-block verdict is still refactor-first."""
-    latest: dict[str, str | None] = {}
+    return sorted(refactor_waits(log))
+
+
+def refactor_waits(log: Sequence[Entry]) -> dict[str, int]:
+    """Return each requirement waiting on a refactor with the line its wait began at.
+
+    A requirement waits while its latest design-block says refactor-first.
+    The wait began at the first block of the unbroken run of such verdicts
+    since its latest prd-entry: a verdict emitted again moves no line.
+    """
+    blocks: dict[str, list[tuple[int, str | None]]] = {}
+    entered: dict[str, int] = {}
     for entry in log:
-        if isinstance(entry.record, DesignBlock) and isinstance(
-            entry.record.req_id, str
-        ):
-            latest[entry.record.req_id] = entry.record.verdict
-    return sorted(req for req, verdict in latest.items() if verdict == "refactor-first")
+        req_id = entry.req_id
+        if not isinstance(req_id, str):
+            continue
+        if isinstance(entry.record, DesignBlock):
+            blocks.setdefault(req_id, []).append((entry.no, entry.record.verdict))
+        elif isinstance(entry.record, PrdEntry):
+            entered[req_id] = entry.no
+    waits: dict[str, int] = {}
+    for req_id, verdicts in blocks.items():
+        line, verdict = verdicts[-1]
+        if verdict != REFACTOR_FIRST:
+            continue
+        for earlier, said in reversed(verdicts[:-1]):
+            if said != REFACTOR_FIRST or earlier < entered.get(req_id, 0):
+                break
+            line = earlier
+        waits[req_id] = line
+    return waits
+
+
+def refactor_owner(log: Sequence[Entry], req_id: str) -> str | None:
+    """Return the waiting requirement a slice is the refactor of, or None when it is no one's.
+
+    A slice belongs to the requirement whose wait began nearest before the
+    slice's first record. A requirement that waits itself is no refactor.
+    """
+    waits = refactor_waits(log)
+    opened = next((entry.no for entry in log if entry.req_id == req_id), None)
+    if opened is None or req_id in waits:
+        return None
+    before = [(line, waiting) for waiting, line in waits.items() if line < opened]
+    return max(before)[1] if before else None
+
+
+def refactor_siblings(log: Sequence[Entry], req_id: str) -> list[str]:
+    """Return the slices that are the refactor of one waiting requirement, in the order they opened."""
+    opened = dict.fromkeys(e.req_id for e in log if isinstance(e.req_id, str))
+    return [other for other in opened if refactor_owner(log, other) == req_id]

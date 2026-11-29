@@ -37,25 +37,29 @@ Two earlier records accepted part of this. [Fresh-eyes review](2026-06-21-fresh-
 
 - **The diff is the engine's own.** Every diff ignores external drivers, text conversions and prefix settings. A file counted as changed with no hunk is a null feature.
 - **Both sides of a rename are classified.** Sensitive on either side, or production on the new side, wins.
-- **Documentation is a file type under a documentation path.** Any other file there keeps its other class. A path under the harness's own trees, a changed layout, an unknown path, a nested repository and a local git exclude or attribute rule each trigger the full roster.
-- **Review compares against the commit the slice started from.** The first routing decision of a slice records it, with each workspace member's. No recorded start, an unreachable one, or one that is no ancestor falls back to everything not on the default branch, at the full roster.
+- **Documentation is a file type under a documentation path.** Any other file there keeps its other class. A harness file, a changed layout, an unknown path and a nested repository each trigger the full roster.
+- **A harness file is one of the harness's own.** Every file under `.claude/`, `.opencode/`, `.vibe/` and `.agents/` matches, and every file under `.github/` except `.github/workflows/`. Under `scripts/` and `schemas/` the trigger reads the doctor's runtime roster: a path it names, and any file that is not documentation beside a file it names. A workspace member's path never matches. With no readable roster, every path under a shared directory counts.
+- **A clone-local rule triggers the full roster when it changes the snapshot.** A rule in `.git/info/attributes` always does. A rule in `.git/info/exclude` does only when it hides an existing untracked path.
+- **Review compares against the commit the slice started from.** The first routing decision of a slice records it, with each workspace member's. A start is recorded only when the requirement holds no record but its intake, and its first record is not older than the last commit. No recorded start, an unreachable one, or one that is no ancestor falls back to everything not on the default branch, at the full roster.
 - **A fix round's roster follows what the fix touched.** Production code brings the code and test reviewers beside the dissenters.
 - **Plans add up.** A later plan never narrows an earlier one in the same pass. An agent cannot append a plan under the engine's name. `always-full` binds the router.
 - **Missing history and an empty change set are not low risk.**
+- **`changeset.py` refuses to guess.** A ledger with more than one open requirement needs `--feature <req_id>`.
 
 **The router's gates hold where their record sits.**
 
 - The requirement gate runs on the latest product entry wherever it sits. The scope lock stays with the latest record, since it compares against the last commit.
 - A human re-intake newer than the requirement re-steers the slice, whatever arrives after it.
-- A refactor sibling's resume is recorded under the original requirement.
-- A consultation response closes only the question it names.
+- A refactor sibling's resume is returned by the original requirement's own routing.
+- A consultation response closes the question it names and the same author's earlier ones, never another author's.
+- An autofix record is checked by the audit at the gate, not at append.
 
 ## Consequences
 
 **Positive**
 
 - A commit made mid-slice hides nothing from review.
-- No recorded ledger routes differently except where a gate that was skipped is now run.
+- The v0.5.1 ledgers route identically on replay.
 - Each reduction names its reason in the plan, and each fallback names why it is full.
 
 **Negative**
@@ -63,12 +67,29 @@ Two earlier records accepted part of this. [Fresh-eyes review](2026-06-21-fresh-
 - Fix rounds cost more review. No sweep has measured it.
 - The scope lock still compares against the last commit, so a committed requirement change escapes it.
 - Files that a committed `.gitignore` or a global exclude hides are still invisible to the snapshot, and clean filters are not neutralised.
-- A slice in progress during an upgrade takes one full review over everything unpushed.
-- Findings of the same review stay open: review-side bounce loops without a bound, a split entry that drops open dissent, a scope-lock quote matched as a substring, and raw records honoured without their schema.
+- A slice in progress during an upgrade takes one full review over everything not on the default branch.
+- The review planner, a model, still sizes a gray plan.
+- A documentation change still takes a subset of the roster, chosen by path and file type.
+- A pull or merge mid-slice enters the change set.
+- A fix round that touches only tests or only documentation also brings that surface's reviewer.
+- A refactor sibling records no start and takes the full roster.
+- A project's own script beside the engine, such as `scripts/stack.sh`, takes the full roster.
+- Any requirement opened while another waits on a refactor counts as that refactor.
+- Four defects of the same review are not fixed here:
+  - review-side bounce loops have no bound;
+  - a split entry can drop open dissent;
+  - the scope-lock quote is matched as a substring;
+  - a raw record is honoured without its schema.
+
+## Acceptance
+
+One three-rep sweep on the tree that carries the change, read under [`evals/README.md` § Accepting a sweep](../../evals/README.md#accepting-a-sweep). It also passes only when no ledger ends with a dispatch owed and every reduced plan names its reason.
+
+**Result:** pending.
 
 ## Implementation
 
-- `harness/core/scripts/changeset/` — `baseline.py`, the engine's diff, both sides of a rename.
+- `harness/core/scripts/changeset/` — `baseline.py`, `git_facts.py`, the engine's diff, both sides of a rename, the clone-local rules.
 - `harness/core/scripts/grading/planner.py`, `config.py`, `features.py` — the triggers and the documentation file types.
 - `harness/core/scripts/handoff/roster.py`, `routing.py`, `ledger.py` — the plan union, the gates.
 - `harness/core/scripts/handoff.py` — the recorded start and the append refusals.

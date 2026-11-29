@@ -2790,7 +2790,7 @@ def check_rules_in_context(cell: CellRun) -> str:
 
 
 def _install(cell: CellRun, manifest: dict[str, Any]) -> str:
-    """Install the harness, apply the era contract and the intake seed, and commit the baseline."""
+    """Install the harness, apply the era contract, commit the baseline and seed the intake."""
     manifest["prep"] = prep_harness(cell)
     if cell.sweep.options.era_contract:
         manifest["prep"] += era_project_contract(
@@ -2804,11 +2804,14 @@ def _install(cell: CellRun, manifest: dict[str, Any]) -> str:
     # Before the intake is seeded: a recorded intake obligates a dispatch,
     # and the stop guard would hold the probe session to it.
     manifest["prep"].append(check_rules_in_context(cell))
+    # The baseline is committed before the intake: the router records a
+    # slice start only when no commit is newer than the intake, and the
+    # ledger is ignored by git, so the commit holds the same tree either way.
+    baseline_sha = commit_baseline(cell.workdir)
+    manifest["baseline_sha"] = baseline_sha
     intake_note = seed_intake(cell.task, cell.workdir, cell.log)
     if intake_note:
         manifest["prep"].append(intake_note)
-    baseline_sha = commit_baseline(cell.workdir)
-    manifest["baseline_sha"] = baseline_sha
     write_json(cell.out_dir / "manifest.json", manifest)
     return baseline_sha
 

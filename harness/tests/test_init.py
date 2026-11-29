@@ -230,8 +230,15 @@ class Scaffold(unittest.TestCase):
         run_init(self.target, "generic", tools="claude, vibe")
         (hook,) = tomllib.loads(self.read(VIBE_HOOKS))["hooks"]
         self.assertEqual((hook["type"], hook["match"]), ("post_agent", "main"))
-        interpreter, script = hook["command"].split()
-        self.assertEqual(interpreter, "python3")
+        # The command guards on the script and then runs it: both name one path.
+        scripts = {
+            word.rstrip("';")
+            for word in hook["command"].split()
+            if word.endswith((".py", ".py'", ".py;"))
+        }
+        self.assertEqual(len(scripts), 1, hook["command"])
+        (script,) = scripts
+        self.assertIn(f"exec python3 {script}", hook["command"])
         self.assertTrue((ROOT / "core" / script).is_file(), script)
 
     def test_an_omitted_tool_list_scaffolds_claude_alone(self):

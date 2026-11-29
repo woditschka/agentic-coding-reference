@@ -137,6 +137,12 @@ class DeferredCommands(unittest.TestCase):
         # The shell expands the braces into a path option after the hook ran.
         self.assert_defers("python3 scripts/handoff.py validate --{file,file}=x")
 
+    def test_a_glob_spelling_of_a_path_option_defers(self):
+        # The shell may expand the pattern into a path option after the hook ran.
+        for argument in ("--fil? /tmp/other.jsonl", "--fil[e]=x", "--*=x", "-?file=x"):
+            with self.subTest(argument=argument):
+                self.assert_defers(f"python3 scripts/handoff.py validate {argument}")
+
     def test_an_unbalanced_quote_on_the_plain_path_defers(self):
         self.assert_defers("python3 scripts/handoff.py validate 'open")
 

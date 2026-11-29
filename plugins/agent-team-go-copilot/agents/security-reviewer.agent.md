@@ -36,7 +36,7 @@ Append one `dispatch-start` record as your first tool call; the Scoping Pre-Chec
 
 - **System Design:** `docs/system-design.md` — types, patterns, error handling
 - **PRD:** `docs/prd.md` — requirements, inputs, outputs
-- **Change set:** `python3 scripts/changeset.py` — the diff under review (the reviewer/grader shared definition); `--name-only` for the file list
+- **Change set:** `python3 scripts/changeset.py --feature <req_id>` — the diff under review (the reviewer/grader shared definition); `--name-only` for the file list
 
 ## Reference Standards
 
@@ -59,7 +59,7 @@ Security Context and Threat Model) and `docs/prd.md`. Read both before reviewing
 
 ## Review Process
 
-1. Obtain the change set under review with `python3 scripts/changeset.py` (`--name-only` lists the changed files; omit it for the unified diff). A fix-delta pass scopes it per the `review-plan` (`review-workflow` § Reviewer Read-Set).
+1. Obtain the change set under review with `python3 scripts/changeset.py --feature <req_id>` (`--name-only` lists the changed files; omit it for the unified diff). A fix-delta pass scopes it per the `review-plan` (`review-workflow` § Reviewer Read-Set).
 2. Read the security profile per § Security Context.
 3. Identify security-relevant code paths (input handling, credentials, network).
 4. Use the detection patterns from the `security-checks` skill to grep for dangerous code.

@@ -101,9 +101,21 @@ class DocsClassification(unittest.TestCase):
         return review_kind(path, a_layout(), self.review)
 
     def test_a_documentation_file_type_under_the_glob_is_docs(self):
-        for path in ("docs/guide.md", "docs/notes.TXT", "docs/images/flow.drawio"):
+        for path in (
+            "docs/guide.md",
+            "docs/notes.TXT",
+            "docs/images/flow.drawio",
+            "docs/site/intro.mdx",
+            "docs/images/sequence.puml",
+            "docs/images/shot.webp",
+        ):
             with self.subTest(path=path):
                 self.assertEqual(self.kind(path), "docs")
+
+    def test_a_page_or_a_table_a_build_may_consume_is_not_docs(self):
+        for path in ("docs/site/index.html", "docs/data/prices.csv"):
+            with self.subTest(path=path):
+                self.assertEqual(self.kind(path), "unknown")
 
     def test_a_script_or_source_file_under_the_glob_is_not_docs(self):
         for path in ("docs/install.sh", "docs/tools/gen.ext", "docs/Makefile"):

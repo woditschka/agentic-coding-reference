@@ -88,7 +88,7 @@ One table per task, its description under the heading and its frozen prompt unde
 - `‡` after a rep marks two cost sources apart by more than 10%: the tool's self-report and the transcript accounting. The cell keeps the self-report; the run page states both.
 - Burn is the median spend per delivery minute over the clearing reps ($/min): cost of a clearing rep ≈ wall × burn, so a flat burn means the cost moved with the pipeline's length, not its price. A refusal row shows a dash: it delivers no change, so it has no delivery minute.
 - `>=` marks a lower bound: a rep's spend went unrecorded.
-- By chance alone a three-against-three Δ moves within these ranges, 95% of the time: owners-page-param ±12%, specialty-directory ±13%, vets-specialty-filter ±30%, visit-cancel ±6%, visit-edit ±27%. They read the cells on the newest row's pin (README § Per-task noise).
+- By chance alone a three-against-three Δ moves within these ranges, 95% of the time: owners-page-param ±12%, specialty-directory ±13%, vets-specialty-filter ±30%, visit-cancel ±6%, visit-edit ±27%. They read the cells on the `claude-opus-5-5` pin (README § Per-task noise).
 - `~` prefixes a provisional figure: the row is an arm of a tripped escalation pair (Escalation check, below) still under 3 reps. An arm sheds the mark at that depth; a thin row whose deltas stay quiet never carries it.
 
 #### owners-page-param

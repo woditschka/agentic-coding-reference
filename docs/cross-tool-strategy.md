@@ -94,7 +94,7 @@ Besides each tool's own keys, the harness adds two of its own on shipped agent f
 
 Agent definitions are tool-specific. The YAML frontmatter fields differ. The tool permissions differ. The model selection syntax differs. Do not try to make one file work everywhere. Instead, keep the workflow intelligence in skills (portable) and keep agent definitions thin: persona, tool restrictions, and model choice. This is the **thin agents, portable skills** principle, and it makes per-tool duplication cheap: each agent file is hand-owned frontmatter plus a body rendered from the `.claude` copy. A Vibe agent file is TOML: a hand-owned head of top-level keys, then the rendered body as the literal string under `instructions`. The battery parses each one and holds that string to the base body byte for byte.
 
-The model pins name the same release in each tool's syntax on three tools. Mistral Vibe runs one model: every agent file pins the built-in alias `mistral-large-4-0` in `active_model`. Mistral Large 4 is the default of the two models Vibe 3.1.5 builds in. Third-party readings of November 2026 place it at or below the harness's second Claude tier, so a weaker second tier has no place. The Artificial Analysis Coding Agent Index lists Claude Code with Opus 5.5 at 62; Mistral's own post puts Large 4 at 48. LiveBench Agentic Coding lists Sonnet 5.5 at 56.3% and Large 4 at 57.2%. These figures are aggregator-reported and not re-measured here. A model change is one replace over the agent files. The specialists' tier split is [ADR 2026-06-11](adr/2026-06-11-model-tiering.md):
+The model pins name the same release in each tool's syntax on three tools. Mistral Vibe runs one model: every agent file pins the built-in alias `mistral-large-4-0` in `active_model`. Mistral Large 4 is the default of the two models Vibe 3.1.5 builds in. Third-party readings of November 2026 place it at or near the harness's second Claude tier, so a weaker second tier has no place. The Artificial Analysis Coding Agent Index lists Claude Code with Opus 5.5 at 62; Mistral's own post puts Large 4 at 48. LiveBench Agentic Coding lists Sonnet 5.5 at 56.3% and Large 4 at 57.2%. These figures are aggregator-reported and not re-measured here. A model change is one replace over the agent files. The specialists' tier split is [ADR 2026-06-11](adr/2026-06-11-model-tiering.md):
 
 | Pin | Claude Code | OpenCode | GitHub Copilot | Mistral Vibe |
 |---|---|---|---|---|
@@ -118,7 +118,7 @@ The pipeline's guarantees sit in two places. The engine is `scripts/handoff.py` 
 | A dispatch that returns no record three times halts | router, from the recorded decisions | Yes | Yes | Yes | Yes |
 | A record that fails its schema is refused | `append` | Yes | Yes | Yes | Yes |
 | A redirect, a `tee`, or a write-tool call onto the ledger is denied | `PreToolUse` hook | Yes | No | No | No |
-| The `handoff.py` commands on the default ledger, schemas and layout need no approval prompt | `PreToolUse` hook | Yes | by the tool's own pre-approval | by the tool's own pre-approval | Plain engine commands by the `[tools.bash] allowlist`; a heredoc `append` is judged by the classifier under `smart-approve` and asks under `ask` or `accept-edits` |
+| The `handoff.py` commands on the default ledger, schemas and layout need no approval prompt | `PreToolUse` hook | Yes | by the tool's own pre-approval | by the tool's own pre-approval | Plain engine commands by the `[tools.bash] allowlist`, whose prefix entry also covers the engine's path options (`--file`, `--schemas`, `--layout`). A heredoc `append` is judged by the classifier under `smart-approve` and asks under `ask` or `accept-edits` |
 | A session whose rules file was displaced is told | `SessionStart` hook | Yes | No | No | No; an untrusted folder loads no rules file |
 | The root is held while the router names a dispatch | `Stop` hook; `post_agent` hook on Vibe | Yes | No | No | Built from source, not run |
 | A truncated agent resumes in place | agent teams, `continue` filter | Yes | No; a fresh dispatch | No; a fresh dispatch | No; a fresh dispatch |
@@ -129,6 +129,8 @@ The pipeline's guarantees sit in two places. The engine is `scripts/handoff.py` 
 These statements bound the table.
 
 - The engine rows hold only for a root that runs `route --record` and dispatches what it names. The rules chapter tells every tool to; nothing forces a root that does not.
+- The write guard denies `tee` with any options and operands before the log path. It matches the path without regard to case, repeated slashes or `.` segments.
+- The pre-approval hook gives a glob spelling of a path option the normal prompt.
 - Without the write guard, `handoff.py validate` still catches a corrupting write. A well-formed rewrite or a deleted line goes unseen on Copilot CLI, OpenCode and Mistral Vibe.
 - The router assumes nothing about parallel dispatch. Fix owners run one at a time, and a reviewer roster dispatched one by one costs time, not correctness.
 - The records carry a self-declared author. An agent with shell access can run `route-override` or append a `human-decision` as root would, and no tool prompts for either. The engine bounds what such a record does: an override never lifts a halt, an answer must name an unanswered one, and an order to grade counts only after the reviews reported. It cannot tell who ran the command.
@@ -140,6 +142,7 @@ These statements bound the table.
 - The stop guard nudges the root once per ledger position, at most five times per session, while `route` names agents to dispatch. A halt, a finished feature and every malfunction let the session end.
 - On Claude Code the stop guard stands down when a human message is later than the latest record. Vibe's transcript rows carry no time, so that rule is Claude Code's.
 - Vibe's hooks fail open by default. The harness ships one for it, the stop guard in the project-owned `.vibe/hooks.toml`: a convenience that carries no guarantee.
+- The Vibe registration exits 0 when the script is not found from the working directory, so a turn that ends in a subdirectory is not refused.
 - A Vibe agent has no tool-call budget and no turn cap. The Scoping Pre-Check's length estimate has nothing to compare against there, so only its scope check works.
 - Read from Vibe's source: the classifier gate exists only in the Unified Harness runtime (`vibe/core/experiments/active.py:55-57`, `vibe/core/agents/models.py:203-211`). Vibe 3.1.5 requires that runtime and refuses to start without it. On the legacy backend the policy carries no override, so every call would ask, as under `ask`.
 

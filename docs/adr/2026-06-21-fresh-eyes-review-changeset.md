@@ -1,8 +1,10 @@
 # Fresh-Eyes Review Over a Canonical Change Set
 
-**Status:** Accepted (the `scripts/changeset.sh` verb retired by the [2026-07-17 amendment](2026-07-06-the-python-core.md); callers invoke `python3 scripts/changeset.py`, and the one-definition rule stands; plan file retired by [2026-10-20](2026-10-20-slice-sizing-and-the-checkpoint.md))
+**Status:** Accepted (the `scripts/changeset.sh` verb retired by the [2026-07-17 amendment](2026-07-06-the-python-core.md); callers invoke `python3 scripts/changeset.py`, and the one-definition rule stands; plan file retired by [2026-10-20](2026-10-20-slice-sizing-and-the-checkpoint.md); base moved to the slice's start by [2026-11-28](2026-11-28-review-is-reduced-only-on-proof.md))
 
 > Amendment 2026-10-20: the implementer keeps no plan file. The read-set rule and the doctor's fresh-eyes check stand; the check now guards against a project-owned reviewer written against an older harness.
+
+> Amendment 2026-11-28 ([review is reduced only on proof](2026-11-28-review-is-reduced-only-on-proof.md)): `base = HEAD` and the exclusion of work committed mid-slice no longer hold. The change set compares the working tree against the commit the slice started from, so work committed mid-slice stays under review. Without a usable start it falls back to the merge base with the default branch, at the full roster. The one-definition rule stands.
 
 ## Context
 

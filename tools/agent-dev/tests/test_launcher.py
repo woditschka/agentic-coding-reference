@@ -655,6 +655,41 @@ class OperatorHome(OwLaunch):
             self.assertIn(str(history), result.stderr)
             self.assertEqual((history / "kept").read_text(), SOME_HOST_CONTENT)
 
+    def test_a_root_that_is_a_link_leading_nowhere_is_kept_and_named(self):
+        self.claude.rmdir()
+        self.claude.symlink_to(self.elsewhere / "absent")
+        for result in (self.access(), self.launch()[0]):
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(f"{self.claude} is not a directory", result.stderr)
+            self.assertTrue(self.claude.is_symlink())
+            self.assertFalse((self.elsewhere / "absent").exists())
+
+    def test_a_root_that_is_a_file_is_kept_and_named(self):
+        self.claude.rmdir()
+        self.claude.write_text(SOME_HOST_CONTENT)
+        for result in (self.access(), self.launch()[0]):
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(f"{self.claude} is not a directory", result.stderr)
+            self.assertEqual(self.claude.read_text(), SOME_HOST_CONTENT)
+
+    @unittest.skipIf(os.geteuid() == 0, "root writes through a read-only mode")
+    def test_an_absent_root_under_a_read_only_home_is_named(self):
+        self.claude.rmdir()
+        self.home.chmod(0o555)
+        self.addCleanup(self.home.chmod, 0o755)
+        for result in (self.access(), self.launch()[0]):
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(f"{self.home} is not writable", result.stderr)
+            self.assertEqual(list(self.home.iterdir()), [])
+
+    @unittest.skipIf(os.geteuid() == 0, "root writes through a read-only mode")
+    def test_an_absent_shared_path_under_a_read_only_root_is_named(self):
+        self.claude.chmod(0o555)
+        self.addCleanup(self.claude.chmod, 0o755)
+        for result in (self.access(), self.launch()[0]):
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(f"{self.claude} is not writable", result.stderr)
+
     def test_a_refused_launch_starts_no_container(self):
         (self.claude / "plans").write_text(SOME_HOST_CONTENT)
         _, calls = self.launch()

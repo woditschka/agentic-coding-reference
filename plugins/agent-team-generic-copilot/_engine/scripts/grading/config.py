@@ -5,6 +5,7 @@ The change set's exclude filter is a separate slice of the same file, read by th
 change-set layer's own loader; each validates only its own sections.
 """
 
+import ast
 import re
 import sys
 from collections.abc import Mapping, Sequence
@@ -44,11 +45,14 @@ SURFACE_REVIEWERS: Mapping[str, tuple[str, ...]] = {
 }
 
 # The file types a docs glob may classify as documentation: prose formats and
-# the figure formats docs embed. Any other file under a docs glob is code or
-# data wherever it sits, and takes its other classification.
+# the figure formats docs embed, none of which a build consumes by convention.
+# Any other file under a docs glob is code or data wherever it sits, and takes
+# its other classification. `.html` and `.csv` stay out: a page can carry
+# script, and a table is as often a program's input as a document's.
 DOC_SUFFIXES = frozenset(
     {
         ".md",
+        ".mdx",
         ".markdown",
         ".txt",
         ".adoc",
@@ -58,9 +62,14 @@ DOC_SUFFIXES = frozenset(
         ".jpeg",
         ".gif",
         ".svg",
+        ".webp",
         ".drawio",
+        ".puml",
     }
 )
+
+_ROSTER_SOURCE = "doctor.py"
+_ROSTER_NAME = "RUNTIME_PATHS"
 
 # fnmatch's `*` crosses `/`, so the bare `*.md` variant already matches any
 # depth; the `**/` variants document intent. Config is data-file extensions
@@ -183,6 +192,34 @@ def load_layout(scripts_dir: Path) -> Layout:
         review=review,
         conventions=conventions,
     )
+
+
+def load_runtime_roster(scripts_dir: Path) -> tuple[str, ...] | None:
+    """Return the doctor's roster of harness runtime paths, or None when it cannot be read.
+
+    The roster is a literal in the doctor's source beside this package. It is
+    read as text and never imported: the doctor is an entry, and the import
+    boundary keeps one entry out of another.
+    """
+    try:
+        source = (scripts_dir / _ROSTER_SOURCE).read_text(encoding="utf-8")
+        module = ast.parse(source)
+    except (OSError, ValueError, SyntaxError, RecursionError):
+        return None
+    for node in module.body:
+        if not isinstance(node, ast.Assign) or not any(
+            isinstance(target, ast.Name) and target.id == _ROSTER_NAME
+            for target in node.targets
+        ):
+            continue
+        try:
+            value = ast.literal_eval(node.value)
+        except (ValueError, SyntaxError, RecursionError):
+            return None
+        if isinstance(value, list) and all(isinstance(v, str) and v for v in value):
+            return tuple(value)
+        return None
+    return None
 
 
 def _read_toml(path: Path) -> Raw:

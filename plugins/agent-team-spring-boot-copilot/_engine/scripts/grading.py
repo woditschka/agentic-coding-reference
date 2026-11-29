@@ -34,7 +34,14 @@ from changeset.git_facts import (
     run_diff,
 )
 from changeset.workspace import Member, WorkspaceError, load_members
-from grading.config import Layout, LayoutError, Raw, ReviewConfig, load_layout
+from grading.config import (
+    Layout,
+    LayoutError,
+    Raw,
+    ReviewConfig,
+    load_layout,
+    load_runtime_roster,
+)
 from grading.contracts import check_contracts_sync, design_doc_absent
 from grading.conventions import conventions_map, render as render_conventions
 from grading.coverage import coverage_map, render
@@ -213,6 +220,7 @@ def cmd_review_plan(args: argparse.Namespace) -> int:
         members_basis(install.members, changesets, context.prev_members),
         forced=tuple(dict.fromkeys(r for c in changesets for r in c.forced)),
         ledger_present=HANDOFF.exists(),
+        runtime_paths=load_runtime_roster(SCRIPTS_DIR),
     )
     plan = derive_plan(inputs, _git_readers(install, changesets, context.prev_members))
     record: Raw = {

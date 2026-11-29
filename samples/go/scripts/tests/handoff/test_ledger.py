@@ -11,6 +11,7 @@ from handoff import (
     BuildPass,
     DesignBlock,
     LogEntry,
+    answered_elsewhere,
     answered_line,
     cycle_round,
     cycle_start,
@@ -30,6 +31,7 @@ from handoff import (
     truncation_run,
     typed_log,
     unanswered_halt,
+    unmatched_human_replies,
     unresolved_refactor,
     unstarted_substantive,
 )
@@ -41,6 +43,7 @@ OTHER_REVIEWER = ROSTER_FLOOR[1]
 OFF_ROSTER_AUTHOR = "someone-new"
 AN_AGENT_TARGET = "system-design-expert"
 ANOTHER_SLICE = "REQ-B-002"
+ANOTHER_AUTHOR = "someone-else"
 A_LINE_BEYOND_THE_LOG = 9
 A_FIRST_SLICE = "REQ-A-001"
 A_RESOLVED_SLICE = "REQ-C-003"
@@ -279,8 +282,8 @@ def a_request(target=HUMAN, **fields):
     return a_record("consultation-request", target=target, author=IMPLEMENTER, **fields)
 
 
-def a_response(**fields):
-    return a_record("consultation-response", in_response_to=1, **fields)
+def a_response(in_response_to=1, **fields):
+    return a_record("consultation-response", in_response_to=in_response_to, **fields)
 
 
 class SilentStarts(unittest.TestCase):
@@ -382,6 +385,25 @@ class PendingHumanRequest(unittest.TestCase):
         log = entries(a_request(), a_response())
 
         self.assertIsNone(pending_human_request(log))
+
+    def test_a_response_naming_a_later_agent_request_leaves_the_question_pending(self):
+        asked_of_the_agent = a_record(
+            "consultation-request", target=AN_AGENT_TARGET, author=REVIEWER
+        )
+        log = entries(a_request(), asked_of_the_agent, a_response(in_response_to=2))
+
+        self.assertEqual(pending_human_request(log).no, 1)
+
+    def test_a_human_reply_naming_no_human_question_is_listed_as_unmatched(self):
+        log = entries(
+            a_request(),
+            a_record("consultation-response", in_response_to=7, author=HUMAN),
+            a_record("consultation-response", in_response_to=1, author=AN_AGENT_TARGET),
+        )
+
+        unmatched = unmatched_human_replies(log, log[0])
+
+        self.assertEqual([entry.no for entry in unmatched], [2])
 
     def test_only_the_latest_request_per_slice_counts(self):
         log = entries(a_request(), a_response(), a_request(target=AN_AGENT_TARGET))
@@ -514,7 +536,7 @@ class PendingHumanRequests(unittest.TestCase):
 
         self.assertEqual([entry.no for entry in pending_human_requests(log)], [1, 2, 3])
 
-    def test_a_response_on_the_slice_answers_every_earlier_request(self):
+    def test_an_answer_releases_the_questions_its_author_asked_before(self):
         log = entries(
             self.human(),
             self.human(),
@@ -522,6 +544,34 @@ class PendingHumanRequests(unittest.TestCase):
         )
 
         self.assertEqual(pending_human_requests(log), [])
+
+    def test_an_answer_leaves_another_authors_earlier_question_pending(self):
+        log = entries(
+            self.human(author=ANOTHER_AUTHOR),
+            self.human(),
+            a_record("consultation-response", in_response_to=2),
+        )
+
+        self.assertEqual([entry.no for entry in pending_human_requests(log)], [1])
+
+    def test_an_answer_leaves_its_authors_later_question_pending(self):
+        log = entries(
+            self.human(),
+            self.human(),
+            a_record("consultation-response", in_response_to=1),
+        )
+
+        self.assertEqual([entry.no for entry in pending_human_requests(log)], [2])
+
+    def test_the_question_a_later_answer_closed_is_named_for_one_still_open(self):
+        log = entries(
+            self.human(author=ANOTHER_AUTHOR),
+            self.human(),
+            a_record("consultation-response", in_response_to=2, author=HUMAN),
+        )
+
+        self.assertEqual(answered_elsewhere(log, log[0]).no, 2)
+        self.assertIsNone(answered_elsewhere(log, log[1]))
 
     def test_a_later_specialist_request_supersedes_its_authors_pending_ones(self):
         log = entries(

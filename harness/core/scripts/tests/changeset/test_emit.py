@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -10,10 +11,10 @@ import unittest
 from argparse import Namespace
 from pathlib import Path
 
+from changeset.baseline import baseline_for, read_ledger
 from changeset.config import ChangeSetError
 from changeset.emit import (
     base_trees,
-    changeset_for,
     changesets_for,
     cmd_changeset,
     default_base,
@@ -26,6 +27,8 @@ NO_GLOBS = ()
 A_MEMBER_PATH = "../product-api"
 A_TREE = "a" * 40
 ANOTHER_TREE = "b" * 40
+A_REQUIREMENT = "REQ-AA-001"
+ANOTHER_REQUIREMENT = "REQ-BB-001"
 
 
 def a_member(key="api", path=A_MEMBER_PATH):
@@ -34,6 +37,12 @@ def a_member(key="api", path=A_MEMBER_PATH):
 
 def arguments(base=None, head=WORKTREE, base_tree=None, name_only=False):
     return Namespace(base=base, head=head, base_tree=base_tree, name_only=name_only)
+
+
+def changeset_for(args):
+    """Return the project's own change set of a single repository."""
+    (project,) = changesets_for(args, NO_GLOBS)
+    return project
 
 
 class BaseTrees(unittest.TestCase):
@@ -76,6 +85,74 @@ class DefaultBase(unittest.TestCase):
             default_base(arguments(head=SOME_COMMIT))
 
 
+class LedgerReading(unittest.TestCase):
+    """The ledger as the baseline reads it: one record a line, a repeated key never one."""
+
+    def ledger(self, *lines):
+        holder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, holder)
+        path = holder / "handoff.jsonl"
+        path.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+        return read_ledger(path)
+
+    def decision(self, req_id, **fields):
+        record = {"type": "route-decision", "req_id": req_id, "author": "route-engine"}
+        return json.dumps({**record, **fields})
+
+    def test_the_first_decision_of_a_requirement_names_its_start(self):
+        ledger = self.ledger(
+            self.decision(A_REQUIREMENT, start={"commit": A_TREE}),
+            self.decision(A_REQUIREMENT, start={"commit": ANOTHER_TREE}),
+        )
+
+        self.assertEqual(ledger.start_of(A_REQUIREMENT).commit, A_TREE)
+
+    def test_a_line_that_repeats_a_key_is_no_record(self):
+        first, second = (
+            json.dumps({"commit": tree}) for tree in (A_TREE, ANOTHER_TREE)
+        )
+        repeated = self.decision(A_REQUIREMENT)[:-1] + (
+            f', "start": {first}, "start": {second}}}'
+        )
+
+        ledger = self.ledger(repeated)
+
+        self.assertEqual(ledger.records, ())
+        self.assertIsNone(ledger.start_of(A_REQUIREMENT))
+
+    def test_a_requirement_is_open_until_its_closing_decision_is_its_last_record(self):
+        ledger = self.ledger(
+            self.decision(A_REQUIREMENT),
+            self.decision(ANOTHER_REQUIREMENT),
+            self.decision(A_REQUIREMENT, rule="feature-complete"),
+        )
+
+        self.assertEqual(ledger.open_requirements(), (ANOTHER_REQUIREMENT,))
+        self.assertEqual(ledger.default_requirement(), ANOTHER_REQUIREMENT)
+
+    def test_a_record_after_the_closing_decision_reopens_the_requirement(self):
+        ledger = self.ledger(
+            self.decision(A_REQUIREMENT, rule="feature-complete"),
+            self.decision(A_REQUIREMENT),
+        )
+
+        self.assertEqual(ledger.open_requirements(), (A_REQUIREMENT,))
+
+    def test_with_none_or_several_open_the_latest_record_names_the_default(self):
+        closed = self.decision(A_REQUIREMENT, rule="feature-complete")
+        several = (self.decision(A_REQUIREMENT), self.decision(ANOTHER_REQUIREMENT))
+
+        self.assertEqual(self.ledger(closed).default_requirement(), A_REQUIREMENT)
+        self.assertEqual(
+            self.ledger(*several).default_requirement(), ANOTHER_REQUIREMENT
+        )
+
+    def test_a_missing_ledger_holds_no_record(self):
+        self.assertEqual(
+            read_ledger(Path(tempfile.gettempdir()) / "absent.jsonl").records, ()
+        )
+
+
 class ChangeSetForArguments(unittest.TestCase):
     """A repository with one base commit, one later commit, and an edit in the working tree."""
 
@@ -106,14 +183,14 @@ class ChangeSetForArguments(unittest.TestCase):
         return done.stdout.strip()
 
     def test_the_working_tree_diffs_against_head_by_default(self):
-        changeset = changeset_for(arguments(), NO_GLOBS)
+        changeset = changeset_for(arguments())
 
         self.assertEqual((changeset.base, changeset.tip), (self.second, self.second))
         self.assertEqual(changeset.head_kind, "worktree")
         self.assertNotEqual(changeset.head, self.git("rev-parse", "HEAD^{tree}"))
 
     def test_a_committed_range_narrows_its_base_to_the_merge_base(self):
-        changeset = changeset_for(arguments(base=self.first, head="HEAD"), NO_GLOBS)
+        changeset = changeset_for(arguments(base=self.first, head="HEAD"))
 
         self.assertEqual(changeset.merge_base, self.first)
         self.assertEqual((changeset.base, changeset.head), (self.first, self.second))
@@ -122,28 +199,58 @@ class ChangeSetForArguments(unittest.TestCase):
     def test_a_tree_override_diffs_the_raw_tree_with_no_tip(self):
         tree = self.git("rev-parse", "HEAD^{tree}")
 
-        changeset = changeset_for(arguments(base_tree=tree), NO_GLOBS)
+        changeset = changeset_for(arguments(base_tree=tree))
 
         self.assertEqual((changeset.base, changeset.tip), (tree, None))
         self.assertTrue(changeset.resolved)
 
     def test_a_symbolic_tree_override_is_refused(self):
         with self.assertRaises(ChangeSetError):
-            changeset_for(arguments(base_tree="HEAD"), NO_GLOBS)
+            changeset_for(arguments(base_tree="HEAD"))
 
     def test_an_unresolvable_base_leaves_the_set_unresolved(self):
-        changeset = changeset_for(arguments(base="nope"), NO_GLOBS)
+        changeset = changeset_for(arguments(base="nope"))
 
         self.assertIsNone(changeset.base)
         self.assertFalse(changeset.resolved)
 
+    def drop_object(self, name):
+        """Remove one loose object, so every git read that needs it fails."""
+        (self.repo / ".git" / "objects" / name[:2] / name[2:]).unlink()
+
+    def test_a_start_whose_ancestry_git_cannot_walk_is_a_git_failure(self):
+        (self.repo / "keep.txt").write_text("d\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "third")
+        self.drop_object(self.second)
+
+        baseline = baseline_for(self.first)
+
+        self.assertEqual(baseline.reason, "git-failed")
+
+    def test_a_start_off_the_history_is_named_as_no_ancestor(self):
+        self.git("checkout", "-q", "--orphan", "rewritten")
+        self.git("commit", "-qm", "rewritten")
+
+        self.assertEqual(baseline_for(self.first).reason, "slice-start-not-ancestor")
+
+    def test_a_layout_check_git_cannot_run_is_a_git_failure(self):
+        self.drop_object(self.git("rev-parse", f"{self.first}^{{tree}}"))
+
+        changeset = changeset_for(arguments(base=self.first))
+
+        self.assertEqual(changeset.forced, ("git-failed",))
+
     def test_the_emit_lists_the_changed_paths_with_name_only(self):
-        stdout = io.StringIO()
-        with contextlib.redirect_stdout(stdout):
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
             code = cmd_changeset(arguments(name_only=True), NO_GLOBS)
 
         self.assertEqual(code, 0)
         self.assertEqual(stdout.getvalue().split(), ["keep.txt"])
+        self.assertIn(
+            "recorded slice start not used (no-slice-start)", stderr.getvalue()
+        )
 
     def test_the_emit_refuses_an_unresolvable_base(self):
         stderr = io.StringIO()
@@ -183,8 +290,11 @@ class WorkspaceChangeSets(unittest.TestCase):
         return done.stdout.strip()
 
     def emitted(self, members, **kwargs):
-        stdout = io.StringIO()
-        with contextlib.redirect_stdout(stdout):
+        stdout, self.stderr = io.StringIO(), io.StringIO()
+        with (
+            contextlib.redirect_stdout(stdout),
+            contextlib.redirect_stderr(self.stderr),
+        ):
             code = cmd_changeset(arguments(**kwargs), NO_GLOBS, members)
         self.assertEqual(code, 0)
         return stdout.getvalue()
@@ -204,6 +314,7 @@ class WorkspaceChangeSets(unittest.TestCase):
         out = self.emitted((a_member(),), name_only=True)
 
         self.assertEqual(out.split(), ["keep.txt", f"{A_MEMBER_PATH}/api.txt"])
+        self.assertIn(f"not used in {A_MEMBER_PATH!r}", self.stderr.getvalue())
 
     def test_the_diff_headers_spell_a_members_paths_from_the_project(self):
         out = self.emitted((a_member(),))

@@ -28,7 +28,7 @@ if importlib.util.find_spec("tomllib") is None:  # pragma: no cover
 if (_HERE := str(Path(__file__).resolve().parent)) not in sys.path:
     sys.path.insert(0, _HERE)
 
-from handoff.autofix import audit_log, static_errors
+from handoff.autofix import audit_log
 from handoff.board import BoardOptions
 from handoff.cost import build_cost_lookup
 from handoff.gates import (
@@ -61,15 +61,14 @@ from handoff.records import (
     ROUTINE_IMPLEMENTER,
     BuildPass,
     DesignBlock,
-    DesignDocAutofix,
     DispatchStart,
     HumanDecision,
-    PrdAutofix,
+    IntakeDecision,
     ReviewFeedback,
     RouteDecision,
     parse_record,
 )
-from handoff.repository import GitRepository, head_commit
+from handoff.repository import GitRepository, head_commit, head_commit_seconds
 from handoff.roster import auto_grade, reviewer_roster
 from handoff.routing import (
     AGENT_NAME,
@@ -99,6 +98,7 @@ from handoff.schema import (
     validate_record,
 )
 from handoff.tiers import implementer_tier, window_tiers
+from handoff.timestamps import seconds_of
 from handoff.view import render_view, render_view_md
 
 DEFAULT_LOG = ".scratch/handoff.jsonl"
@@ -118,7 +118,6 @@ Subcommands: TypeAlias = "argparse._SubParsersAction[argparse.ArgumentParser]"
 
 ROUTE_DECISION = "route-decision"
 GRADER_FEATURES = "grader-features"
-REFACTOR_RESUME = "refactor-resume"
 REVIEW_PLAN = "review-plan"
 # Decisions about the ledger or the call, not about a slice's state: a
 # record of one would open a slice that has no agent record.
@@ -180,12 +179,6 @@ def _append_gates(args: argparse.Namespace, raw: dict[str, Any]) -> None:
     path = Path(args.file)
     record = parse_record(raw)
     refusal: str | None = None
-    if isinstance(record, (DesignDocAutofix, PrdAutofix)):
-        # The audit re-runs these checks at the gate; a record that fails
-        # them here would land and keep that audit red.
-        errors = static_errors(record)
-        if errors:
-            raise AppendRefusedError(*(sanitize(error) for error in errors))
     if isinstance(record, ReviewFeedback) and path.exists():
         refusal = review_anchor_missing(typed_log(parse_log_lenient(args.file)), record)
     elif isinstance(record, BuildPass) and path.exists():
@@ -610,64 +603,43 @@ def _record_decision(args: argparse.Namespace, decision: Decision) -> int | None
     start = _slice_start(args, log, decision.req_id)
     if start is not None:
         record["start"] = start
-    line = _append_engine_record(args, record)
-    if line is not None:
-        _record_resume_for_original(args, decision, record)
-    return line
-
-
-def _record_resume_for_original(
-    args: argparse.Namespace, decision: Decision, record: dict[str, Any]
-) -> None:
-    """Record a refactor-resume under the original requirement too, where the designer works.
-
-    The sibling's completion decides the dispatch; the designer appends
-    under the requirement it re-triages, and the named-start gate reads
-    that requirement's own latest decision. Nothing else crosses.
-    """
-    original = decision.context.get("original_req_id")
-    if (
-        decision.rule != REFACTOR_RESUME
-        or not isinstance(original, str)
-        or not _REQ_ID_ARGV.fullmatch(original)
-        or original == decision.req_id
-    ):
-        return
-    resumed = {k: v for k, v in record.items() if k != "start"}
-    resumed["req_id"] = original
-    resumed["basis"] = _line_count(Path(args.file))
-    _append_engine_record(args, resumed)
+    return _append_engine_record(args, record)
 
 
 def _slice_start(
     args: argparse.Namespace, log: Sequence[Entry], req_id: str
 ) -> dict[str, Any] | None:
-    """Return the commits a slice starts from, for its first decision alone; None for any later one.
+    """Return the commits a slice starts from, when the ledger proves no work precedes this decision; None otherwise.
 
-    The review of the whole slice compares against these commits. A slice
-    that already holds a decision or a dispatch-start has started: its HEAD
-    may hold the slice's own commits, so no start is written and the review
-    fails closed to the full roster.
+    The review of the whole slice compares against these commits. The proof
+    has two parts: the requirement holds its intake and nothing else, and
+    HEAD was committed no later than the requirement's first record. Without
+    it no start is written, and the review fails closed to the full roster.
     """
-    started = any(
-        entry.req_id == req_id
-        and isinstance(entry.record, (RouteDecision, DispatchStart))
-        for entry in log
-    )
-    if started or not _targets_default_log(args.file):
+    records = [entry for entry in log if entry.req_id == req_id]
+    untouched = all(isinstance(entry.record, IntakeDecision) for entry in records)
+    if not records or not untouched or not _targets_default_log(args.file):
         return None
+    opened = seconds_of(records[0].ts)
     commit = head_commit()
-    if commit is None:
+    if opened is None or commit is None or not _committed_by(opened, None):
         return None
     start: dict[str, Any] = {"commit": commit}
-    members = _member_starts(args.layout)
+    members = _member_starts(args.layout, opened)
     if members:
         start["members"] = members
     return start
 
 
-def _member_starts(layout_arg: str) -> dict[str, str]:
-    """Return the HEAD commit of every declared workspace member that has one, by member key."""
+def _committed_by(moment: float, directory: str | None) -> bool:
+    """Return whether the repository's HEAD was committed no later than a moment; an unreadable time is not."""
+    committed = head_commit_seconds(directory)
+    # Commit times carry whole seconds, so the record's second counts as a whole.
+    return committed is not None and committed <= int(moment)
+
+
+def _member_starts(layout_arg: str, opened: float) -> dict[str, str]:
+    """Return the HEAD commit of every declared workspace member committed by the slice's opening, by member key."""
     try:
         declared = layout_lookup(read_layout(layout_arg), "workspace.members")
     except SchemaError:
@@ -677,8 +649,10 @@ def _member_starts(layout_arg: str) -> dict[str, str]:
         return starts
     for key, entry in declared.items():
         path = entry.get("path") if isinstance(entry, dict) else None
-        commit = head_commit(path) if isinstance(path, str) and path else None
-        if commit is not None:
+        if not isinstance(path, str) or not path:
+            continue
+        commit = head_commit(path)
+        if commit is not None and _committed_by(opened, path):
             starts[key] = commit
     return starts
 

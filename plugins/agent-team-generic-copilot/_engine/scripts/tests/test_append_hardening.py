@@ -124,25 +124,16 @@ class TerminalCharacters(HandoffCase):
         self.assertEqual(json.loads(out)["note"], "".join(TERMINAL_CHARACTERS))
 
 
-class AutofixCheckedAtAppend(HandoffCase):
-    def test_an_autofix_the_audit_would_fail_never_lands(self):
+class AutofixLeftToTheAudit(HandoffCase):
+    """A reviewer may word a finding's fix as an instruction; the audit judges the record, the append does not."""
+
+    def test_an_autofix_whose_content_differs_from_the_findings_fix_lands(self):
         for record_type in ("design-doc-autofix", "prd-autofix"):
             with self.subTest(record_type=record_type):
                 record = golden_record(record_type)
                 record["new_content"] = "Not what the finding's fix says."
 
                 code, _, err = self.append(record, schemas=_REPO_SCHEMAS)
-
-                self.assertEqual(code, 1)
-                self.assertIn("byte-identical", err)
-                self.assertFalse(self.log.exists())
-
-    def test_a_valid_autofix_still_lands(self):
-        for record_type in ("design-doc-autofix", "prd-autofix"):
-            with self.subTest(record_type=record_type):
-                code, _, err = self.append(
-                    golden_record(record_type), schemas=_REPO_SCHEMAS
-                )
 
                 self.assertEqual(code, 0, err)
 

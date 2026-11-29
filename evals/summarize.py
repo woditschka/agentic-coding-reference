@@ -835,6 +835,9 @@ class ReviewState:
     roster: tuple[tuple[str, str], ...] = ()
     # Whether a build or an implementer dispatch follows the last review.
     late_implementation: bool = False
+    # The (req_id, author) pairs dispatched after the latest build pass with
+    # no verdict after that dispatch.
+    awaited: frozenset[tuple[str, str]] = frozenset()
 
 
 def _implementer_start(record: Mapping[str, object]) -> bool:
@@ -853,15 +856,20 @@ def review_state(records: Iterable[Mapping[str, object]]) -> ReviewState:
     built = planned = late = False
     finals: dict[tuple[str, str], str] = {}
     roster: tuple[tuple[str, str], ...] = ()
+    awaited: set[tuple[str, str]] = set()
     for record in records:
         count += 1
         kind = record.get("type")
         if kind == "build-pass":
-            # A new build voids the roster planned for the one before it.
+            # A new build voids the roster planned for the one before it, and
+            # the dispatches still open on it.
             built = late = True
             roster = ()
+            awaited.clear()
         elif kind == "build-failure" or _implementer_start(record):
             late = True
+        elif kind == "dispatch-start":
+            awaited.add((str(record.get("req_id")), str(record.get("author"))))
         elif kind == "review-plan":
             planned = True
             named = record.get("roster")
@@ -872,8 +880,9 @@ def review_state(records: Iterable[Mapping[str, object]]) -> ReviewState:
         elif kind == "review-feedback":
             key = (str(record.get("req_id")), str(record.get("author")))
             finals[key] = str(record.get("verdict"))
+            awaited.discard(key)
             late = False
-    return ReviewState(count, built, finals, planned, roster, late)
+    return ReviewState(count, built, finals, planned, roster, late, frozenset(awaited))
 
 
 def _review_label(state: ReviewState, *, implemented: bool) -> str | None:
@@ -900,8 +909,15 @@ def _order_label(state: ReviewState, route_decision: str | None) -> str | None:
     # recorded before review plans keeps the reading of the labels above.
     if not state.planned:
         return None
+    # A named reviewer owes a verdict when none is recorded, or when a dispatch
+    # after the latest build is unanswered. An earlier approval stands for a
+    # reviewer the router did not dispatch again: it re-reviews findings only.
     unreported = sorted(
-        {author for req, author in state.roster if (req, author) not in state.finals}
+        {
+            author
+            for req, author in state.roster
+            if (req, author) not in state.finals or (req, author) in state.awaited
+        }
     )
     if unreported:
         return UNREPORTED_REVIEW + ", ".join(unreported)
@@ -1276,6 +1292,37 @@ def scan_runs() -> tuple[list[Run], list[Unloaded]]:
             )
         )
     return runs, unloaded
+
+
+GIT_TIMEOUT_SECONDS = 30
+
+
+def _tracked_by_git(folder: Path) -> bool:
+    """Tell whether git tracks a file in the folder; an unanswered question counts as tracked."""
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(folder), "ls-files", "--", "."],
+            capture_output=True,
+            text=True,
+            timeout=GIT_TIMEOUT_SECONDS,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return True
+    return proc.returncode != 0 or bool(proc.stdout.strip())
+
+
+def unfinished_cell(unloaded: Unloaded) -> bool:
+    """Tell whether an unloaded folder is a cell that is running or crashed."""
+    # The runner writes the manifest first and the result last, and a sweep's
+    # folders are committed only when it is recorded. A tracked folder without
+    # a result is damage to the record.
+    folder = RUNS_DIR.parent / unloaded.folder
+    return (
+        unloaded.reason == NO_RESULT
+        and (folder / "manifest.json").is_file()
+        and not _tracked_by_git(folder)
+    )
 
 
 def load_runs() -> list[Run]:
@@ -2384,6 +2431,8 @@ def _sweep_lines(runs: list[Run], layout: _Layout) -> list[str]:
 # One (task, version, pin, delivery spend) reading of a rep with a known spend.
 SpendReading = tuple[str, str, str, float]
 NOISE_MIN_REPS = 3
+# A pin is read once every task priced on it holds this many cells.
+NOISE_MIN_CELLS = 3
 NOISE_ARM_REPS = 3
 NOISE_DRAWS = 20_000
 NOISE_SEED = 20261128
@@ -2392,24 +2441,49 @@ NOISE_Z = 1.96
 NOISE_RISES = (0.30, 0.15)
 
 
-def noise_cells(readings: Iterable[SpendReading]) -> dict[str, list[list[float]]]:
-    """Group the newest version's pin into per-task cells of three or more priced reps."""
-    rows = list(readings)
-    if not rows:
-        return {}
-    pin = max(rows, key=lambda row: version_key(row[1]))[2]
+NoiseCells = dict[str, list[list[float]]]
+
+
+def _pin_cells(rows: list[SpendReading], pin: str) -> NoiseCells:
+    """Group one pin's readings into per-task cells of three or more priced reps."""
     cells: dict[tuple[str, str], list[float]] = {}
     for task, version, row_pin, spend in rows:
         if row_pin == pin:
             cells.setdefault((task, version), []).append(spend)
-    by_task: dict[str, list[list[float]]] = {}
+    by_task: NoiseCells = {}
     for (task, _version), spends in sorted(cells.items()):
         if len(spends) >= NOISE_MIN_REPS and statistics.median(spends) > 0:
             by_task.setdefault(task, []).append(spends)
     return by_task
 
 
-def task_half_widths(cells: dict[str, list[list[float]]]) -> dict[str, float]:
+class NoiseBasis(NamedTuple):
+    """The pin the chance ranges read, its cells, and a newer pin passed over."""
+
+    pin: str
+    cells: NoiseCells
+    # The newest pin, when it holds too few cells of a task to be read.
+    passed_over: str | None = None
+
+
+def noise_basis(readings: Iterable[SpendReading]) -> NoiseBasis | None:
+    """Choose the newest pin with three cells of each of its tasks, else the newest pin."""
+    rows = list(readings)
+    newest: dict[str, tuple[int, tuple[int, ...] | str]] = {}
+    for _task, version, pin, _spend in rows:
+        newest[pin] = max(newest.get(pin, version_key(version)), version_key(version))
+    pins = sorted(newest, key=lambda pin: (newest[pin], pin), reverse=True)
+    if not pins:
+        return None
+    for pin in pins:
+        cells = _pin_cells(rows, pin)
+        tasks = {row[0] for row in rows if row[2] == pin}
+        if all(len(cells.get(task, ())) >= NOISE_MIN_CELLS for task in tasks):
+            return NoiseBasis(pin, cells, pins[0] if pin != pins[0] else None)
+    return NoiseBasis(pins[0], _pin_cells(rows, pins[0]))
+
+
+def task_half_widths(cells: NoiseCells) -> dict[str, float]:
     """Return each task's 95% half-width of a three-against-three cost delta."""
     # The median within-cell coefficient of variation, carried to the
     # difference of two three-rep means by a normal approximation.
@@ -2430,17 +2504,18 @@ class SweepNoise:
     caught: dict[float, float]
 
 
-def sweep_noise(cells: dict[str, list[list[float]]]) -> SweepNoise | None:
+def sweep_noise(cells: NoiseCells) -> SweepNoise | None:
     """Resample two arms of three rep-sets and return the 95th percentile of their ratio of means."""
     # Each rep is normalised by its cell's median, so a task's pool holds the
     # spread and no version's level. A rep-set draws one rep per task at the
-    # task's median cell level. The seed is fixed: the figure is a record.
+    # task's median cell level. The seed is fixed and each pool is sorted, so
+    # the figure is a record of the reps and not of the order they are read in.
     if not cells:
         return None
     pools = [
         (
             statistics.median(statistics.median(c) for c in found),
-            [spend / statistics.median(c) for c in found for spend in c],
+            sorted(spend / statistics.median(c) for c in found for spend in c),
         )
         for _task, found in sorted(cells.items())
     ]
@@ -2473,29 +2548,41 @@ def _run_readings(runs: list[Run]) -> list[SpendReading]:
 
 def noise_bullet(runs: list[Run]) -> list[str]:
     """Render the legend line of each task's chance range, or nothing without three-rep cells."""
-    widths = task_half_widths(noise_cells(_run_readings(runs)))
-    if not widths:
+    basis = noise_basis(_run_readings(runs))
+    widths = task_half_widths(basis.cells) if basis else {}
+    if not (basis and widths):
         return []
     ranges = ", ".join(f"{scrub(task)} ±{w:.0%}" for task, w in sorted(widths.items()))
     return [
         "- By chance alone a three-against-three Δ moves within these ranges, 95%"
-        f" of the time: {ranges}. They read the cells on the newest row's pin"
-        " (README § Per-task noise)."
+        f" of the time: {ranges}. They read the cells on the `{scrub(basis.pin)}`"
+        " pin (README § Per-task noise)."
     ]
 
 
 def noise_report(data_path: Path) -> str:
     """Render the acceptance threshold and the per-task ranges from the trend data file."""
     reps = json.loads(data_path.read_text(encoding="utf-8"))["reps"]
-    cells = noise_cells(
-        (r["task"], r["version"], r["model_pin"], r["agent_spend_usd"])
+    # A rep marked priced without a usable figure is left out, as an unpriced one.
+    basis = noise_basis(
+        (r["task"], r["version"], r["model_pin"], spend)
         for r in reps
-        if r["spend_known"]
+        if r["spend_known"] and (spend := finite(r.get("agent_spend_usd"))) is not None
     )
-    noise = sweep_noise(cells)
-    if noise is None:
+    noise = sweep_noise(basis.cells) if basis else None
+    if basis is None or noise is None:
         return "no cell of three or more priced reps on record"
-    lines = [f"sweep total threshold: +{noise.threshold:.1%}"]
+    cells = basis.cells
+    passed = (
+        f" ({basis.passed_over} holds fewer than {NOISE_MIN_CELLS} cells of a task)"
+        if basis.passed_over
+        else ""
+    )
+    lines = [
+        f"pin: {basis.pin}{passed}",
+        f"tasks pooled: {len(cells)}",
+        f"sweep total threshold: +{noise.threshold:.1%}",
+    ]
     lines += [
         f"a {rise:.0%} rise in the total is caught in {share:.0%} of sweeps"
         for rise, share in noise.caught.items()
@@ -4164,7 +4251,11 @@ def main(argv: list[str] | None = None) -> int:
         print(error, file=sys.stderr)
         return 1
     if "--check" in flags:
-        refused = [folder.folder for folder in unloaded if not folder.dev]
+        refused = [
+            folder.folder
+            for folder in unloaded
+            if not (folder.dev or unfinished_cell(folder))
+        ]
         if refused:
             print(
                 f"run folder(s) the views leave out: {', '.join(refused)}"

@@ -157,6 +157,28 @@ class Check(InstallerTests):
         self.assertNotIn("REFUSED", result.stdout)
         self.assertEqual(sorted(self.home.rglob("*")), before)
 
+    def test_a_relative_data_directory_is_read_from_where_the_installer_ran(self):
+        env = {
+            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+            "HOME": str(self.home),
+            "BIN": str(self.bin),
+            "CLAUDE_DEV_HOME": "cfg",
+        }
+        for mode in ("apply", "check"):
+            result = subprocess.run(
+                [str(INSTALLER), "claude", mode],
+                env=env,
+                cwd=str(self.home),
+                capture_output=True,
+                text=True,
+                timeout=TIMEOUT_S,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.home / "cfg" / "claude-dev.toml").is_file())
+        self.assertNotIn("REFUSED", result.stdout)
+        self.assertIn(f"{self.home}/cfg/claude-dev.toml", result.stdout)
+
     def test_a_policy_this_version_refuses_is_reported_before_apply(self):
         self.run_installer("claude", "apply")
         (self.data("claude-dev") / "claude-dev.toml").write_text(

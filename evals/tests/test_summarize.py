@@ -5,6 +5,7 @@ import io
 import json
 import re
 import shutil
+import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -637,6 +638,12 @@ class BarVersionMarks(unittest.TestCase):
         )
 
 
+A_PIN = "pin-a"
+A_NEWER_PIN = "pin-b"
+THREE_VERSIONS = ("v8.0.0", "v8.1.0", "v8.2.0")
+LATER_VERSIONS = ("v9.0.0", "v9.1.0")
+
+
 class ChanceRange(unittest.TestCase):
     """The chance range of a cost delta is derived from the recorded cells."""
 
@@ -677,6 +684,85 @@ class ChanceRange(unittest.TestCase):
         self.assertGreater(threshold, 5.0)
         self.assertLess(threshold, 30.0)
         self.assertEqual(report, summarize.noise_report(summarize.TREND_DATA))
+
+    def report_over(self, reps: list[dict[str, Any]]) -> str:
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp) / "trend-data.json"
+            data.write_text(json.dumps({"reps": reps}), encoding="utf-8")
+            return summarize.noise_report(data)
+
+    @staticmethod
+    def priced_reps(pin: str, versions: tuple[str, ...]) -> list[dict[str, Any]]:
+        return [
+            {
+                "task": SOME_TASK,
+                "version": version,
+                "model_pin": pin,
+                "agent_spend_usd": spend,
+                "spend_known": True,
+            }
+            for version in versions
+            for spend in (9.0, 10.0, 11.0)
+        ]
+
+    def test_the_report_does_not_depend_on_the_order_of_the_reps(self) -> None:
+        reps = json.loads(summarize.TREND_DATA.read_text(encoding="utf-8"))["reps"]
+        by_spend = sorted(reps, key=lambda rep: str(rep["agent_spend_usd"]))
+
+        self.assertEqual(self.report_over(reps[::-1]), self.report_over(reps))
+        self.assertEqual(self.report_over(by_spend), self.report_over(reps))
+
+    def test_the_report_names_the_pin_and_the_number_of_tasks_pooled(self) -> None:
+        report = self.report_over(self.priced_reps(A_PIN, THREE_VERSIONS))
+
+        self.assertIn(f"pin: {A_PIN}", report)
+        self.assertIn("tasks pooled: 1", report)
+
+    def test_a_newer_pin_short_of_three_cells_leaves_the_previous_pin_read(
+        self,
+    ) -> None:
+        reps = self.priced_reps(A_PIN, THREE_VERSIONS) + self.priced_reps(
+            A_NEWER_PIN, LATER_VERSIONS
+        )
+
+        report = self.report_over(reps)
+
+        self.assertIn(f"pin: {A_PIN}", report)
+        self.assertIn(f"{A_NEWER_PIN} holds fewer than 3 cells of a task", report)
+        self.assertIn(f"{SOME_TASK}: ±16% over 3 cells", report)
+
+    def test_a_newer_pin_with_three_cells_of_each_task_is_read(self) -> None:
+        reps = self.priced_reps(A_PIN, THREE_VERSIONS) + self.priced_reps(
+            A_NEWER_PIN, (*LATER_VERSIONS, "v9.2.0")
+        )
+
+        report = self.report_over(reps)
+
+        self.assertIn(f"pin: {A_NEWER_PIN}", report)
+        self.assertNotIn("fewer than", report)
+
+    def test_the_legend_names_the_pin_its_ranges_read(self) -> None:
+        runs = [
+            a_run(version=version, rep=n, cost=spend, model_requested=A_PIN)
+            for version in THREE_VERSIONS
+            for n, spend in enumerate((9.0, 10.0, 11.0), start=1)
+        ] + [
+            a_run(version=version, rep=n, cost=spend, model_requested=A_NEWER_PIN)
+            for version in LATER_VERSIONS
+            for n, spend in enumerate((10.0, 10.0, 10.0), start=1)
+        ]
+
+        (line,) = summarize.noise_bullet(runs)
+
+        self.assertIn(f"{SOME_TASK} ±16%", line)
+        self.assertIn(f"`{A_PIN}` pin", line)
+
+    def test_a_priced_rep_without_a_figure_is_left_out(self) -> None:
+        reps = self.priced_reps(A_PIN, THREE_VERSIONS)
+        unpriced = [{**reps[0], "agent_spend_usd": None}, {**reps[0]}]
+        del unpriced[1]["agent_spend_usd"]
+
+        self.assertEqual(self.report_over(reps + unpriced), self.report_over(reps))
 
     def test_a_larger_rise_is_caught_more_often(self) -> None:
         cells = {SOME_TASK: [[9.0, 10.0, 11.0], [8.0, 10.0, 13.0]]}
@@ -997,6 +1083,9 @@ class UnloadedFolders(unittest.TestCase):
         self.assertEqual(unloaded, {})
 
 
+SOME_GIT_TIMEOUT_S = 30
+
+
 class ViewsCheck(unittest.TestCase):
     """The check fails on a tagged folder the views leave out, and names it."""
 
@@ -1043,6 +1132,63 @@ class ViewsCheck(unittest.TestCase):
     def test_a_tagged_folder_without_a_result_fails_the_check(self) -> None:
         self.run_main()
         write_run_folder(self.runs_dir, a_placed_manifest(rep=2), None)
+
+        code, _stderr = self.run_main("--check")
+
+        self.assertEqual(code, 1)
+
+    def git(self, *args: str) -> None:
+        subprocess.run(
+            ["git", "-C", str(self.runs_dir.parent), *args],
+            capture_output=True,
+            timeout=SOME_GIT_TIMEOUT_S,
+            check=True,
+        )
+
+    def test_a_running_tagged_cell_git_does_not_track_passes_with_a_note(self) -> None:
+        self.git("init", "--quiet")
+        self.run_main()
+        running = write_run_folder(self.runs_dir, a_placed_manifest(rep=2), None)
+
+        code, stderr = self.run_main("--check")
+
+        self.assertEqual(code, 0, stderr)
+        self.assertIn(
+            "note: run folder without result.json, skipped:"
+            f" runs/{UNMEASURED_VERSION}/{running.name}",
+            stderr,
+        )
+
+    def test_a_tracked_tagged_folder_without_a_result_fails_the_check(self) -> None:
+        self.git("init", "--quiet")
+        self.run_main()
+        tracked = write_run_folder(self.runs_dir, a_placed_manifest(rep=2), None)
+        self.git("add", str(tracked / "manifest.json"))
+
+        code, stderr = self.run_main("--check")
+
+        self.assertEqual(code, 1)
+        self.assertIn(f"runs/{UNMEASURED_VERSION}/{tracked.name}", stderr)
+
+    def test_an_untracked_tagged_folder_without_a_manifest_fails_the_check(
+        self,
+    ) -> None:
+        self.git("init", "--quiet")
+        self.run_main()
+        bare = write_run_folder(self.runs_dir, a_placed_manifest(rep=2), None)
+        (bare / "manifest.json").unlink()
+
+        code, _stderr = self.run_main("--check")
+
+        self.assertEqual(code, 1)
+
+    def test_an_untracked_tagged_folder_with_a_damaged_result_fails_the_check(
+        self,
+    ) -> None:
+        self.git("init", "--quiet")
+        self.run_main()
+        broken = write_run_folder(self.runs_dir, a_placed_manifest(rep=2), {})
+        (broken / "result.json").write_text("{", encoding="utf-8")
 
         code, _stderr = self.run_main("--check")
 

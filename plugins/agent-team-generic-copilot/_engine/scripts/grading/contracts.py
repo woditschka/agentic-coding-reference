@@ -46,24 +46,22 @@ def check_contracts_sync(req_id: str, root: Path) -> list[str]:
             "table row(s) of the implementing type(s)",
         ),
     ):
-        text = _rendered_text(root / name)
+        try:
+            text = _rendered_text(root / name)
+        except UnicodeDecodeError as exc:
+            failures.append(
+                f"{name} is not valid UTF-8 ({exc.reason}); cannot be checked"
+            )
+            continue
         if text is None:
             failures.append(absent)
-        elif isinstance(text, UnicodeDecodeError):
-            failures.append(
-                f"{name} is not valid UTF-8 ({text.reason}); cannot be checked"
-            )
         elif not present.search(text):
             failures.append(missing)
     return failures
 
 
-def _rendered_text(path: Path) -> str | UnicodeDecodeError | None:
-    """Return the file's text without its HTML comments; None when absent, the error when it does not decode."""
+def _rendered_text(path: Path) -> str | None:
+    """Return the file's text without its HTML comments, or None when absent; a file that is not UTF-8 raises."""
     if not path.is_file():
         return None
-    try:
-        text = path.read_text(encoding="utf-8")
-    except UnicodeDecodeError as exc:
-        return exc
-    return _HTML_COMMENT.sub("", text)
+    return _HTML_COMMENT.sub("", path.read_text(encoding="utf-8"))

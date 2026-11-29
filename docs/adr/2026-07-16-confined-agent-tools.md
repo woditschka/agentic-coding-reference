@@ -1,6 +1,8 @@
 # Confined Agent Tools
 
-**Status:** Accepted
+**Status:** Accepted (a third command, `vibe-dev`, and two version pins added by [2026-11-28](2026-11-28-mistral-vibe-as-a-fourth-tool.md))
+
+> Amendment 2026-11-28 ([Mistral Vibe as a fourth tool](2026-11-28-mistral-vibe-as-a-fourth-tool.md)): the shipped surface is three commands and three policy files, not two. `vibe-dev` shares nothing read-write and keeps Vibe's own trust prompt. Pin maintenance is no longer zero: the Vibe stage pins 3.1.5 and the OpenCode stage the 1.x line. No maintainer run has built the Vibe stage. The confinement boundary stands.
 
 ## Context
 

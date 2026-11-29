@@ -44,6 +44,14 @@ A_CONFIG_FILE = "c.toml"
 A_DOC = "docs/prd.md"
 A_TEST_FILE = "a_test.txt"
 A_RUNTIME_FILE = ".claude/skills/x/SKILL.md"
+A_ROSTERED_FILE = "scripts/handoff.py"
+A_ROSTERED_DIRECTORY = "schemas/scratch"
+A_RUNTIME_ROSTER = (
+    A_ROSTERED_FILE,
+    A_ROSTERED_DIRECTORY,
+    "scripts/handoff/ledger.py",
+    "scripts/tests/test_handoff.py",
+)
 AN_UNKNOWN_FILE = "notes.dat"
 A_PROBE = r"@\w+Mapping\("
 A_SECURITY_CLAUSE = "secure-by-design"
@@ -189,6 +197,10 @@ class SliceTriggers(unittest.TestCase):
         inputs = plan_inputs(features, **over)
         return slice_triggers(inputs, list(kinds))
 
+    def runtime_triggers(self, features):
+        """Return the triggers of a change judged against a readable runtime roster."""
+        return self.triggers(features, runtime_paths=A_RUNTIME_ROSTER)
+
     def test_a_clean_small_change_has_none(self):
         self.assertEqual(
             self.triggers(features_of([A_PROD_FILE], prod_lines=SOME_LINES)), []
@@ -286,16 +298,110 @@ class SliceTriggers(unittest.TestCase):
 
         self.assertEqual(triggers, [])
 
-    def test_a_path_in_the_runtime_tree_is_a_trigger(self):
+    def test_a_harness_owned_path_is_a_trigger(self):
         for path in (
             ".claude/agents/security-reviewer.md",
+            ".claude/skills/x/SKILL.md",
+            ".claude/hooks/guard.py",
+            ".github/agents/doc-reviewer.agent.md",
+            ".opencode/agents/doc-reviewer.md",
+            ".vibe/agents/doc-reviewer.toml",
             ".claude/settings.json",
-            ".github/workflows/ci.yml",
+            ".vibe/config.toml",
+            ".vibe/hooks.toml",
             "scripts/layout.toml",
-            "../product-api/.github/workflows/ci.yml",
+            "scripts/layout-defaults.toml",
+            A_ROSTERED_FILE,
+            f"{A_ROSTERED_DIRECTORY}/x.schema.json",
         ):
             with self.subTest(path=path):
+                self.assertIn(
+                    "runtime-tree", self.runtime_triggers(features_of([path]))
+                )
+
+    def test_every_file_under_a_tool_directory_is_a_trigger(self):
+        # Instructions and wiring a tool reads, whether or not the harness ships them.
+        for path in (
+            ".claude/CLAUDE.md",
+            ".claude/rules/style.md",
+            ".claude/commands/ship.md",
+            ".claude/settings.local.json",
+            ".claude/notes.md",
+            ".opencode/opencode.json",
+            ".opencode/README.md",
+            ".vibe/prompts/x.md",
+            ".agents/skills/x/SKILL.md",
+            ".github/copilot-instructions.md",
+            ".github/hooks/guard.json",
+        ):
+            with self.subTest(path=path):
+                self.assertIn(
+                    "runtime-tree", self.runtime_triggers(features_of([path]))
+                )
+
+    def test_a_file_beside_the_engines_own_files_is_a_trigger(self):
+        # The launchers put their directory first on the import path, the
+        # suite beside them runs whatever test module it finds, and the gate
+        # runs the scripts next to it.
+        for path in (
+            "scripts/json.py",
+            "scripts/stack.sh",
+            "scripts/handoff/x.json",
+            "scripts/tests/test_added.py",
+        ):
+            with self.subTest(path=path):
+                self.assertIn(
+                    "runtime-tree", self.runtime_triggers(features_of([path]))
+                )
+
+    def test_a_projects_own_file_under_a_shared_directory_is_no_trigger(self):
+        for path in (
+            "scripts/README.md",
+            "scripts/handoff/NOTES.md",
+            "scripts/tools/build.py",
+            ".github/workflows/ci.yml",
+            "schemas/api.json",
+        ):
+            with self.subTest(path=path):
+                self.assertNotIn(
+                    "runtime-tree", self.runtime_triggers(features_of([path]))
+                )
+
+    def test_inputs_given_no_roster_take_the_broad_reading(self):
+        for path in ("scripts/README.md", "schemas/api.json"):
+            with self.subTest(path=path):
                 self.assertIn("runtime-tree", self.triggers(features_of([path])))
+
+    def test_a_workspace_members_path_is_never_harness_owned(self):
+        for path in (
+            "../product-api/scripts/handoff.py",
+            "../product-api/.github/workflows/ci.yml",
+            "../product-api/.claude/agents/x.md",
+        ):
+            with self.subTest(path=path):
+                self.assertNotIn(
+                    "runtime-tree", self.runtime_triggers(features_of([path]))
+                )
+
+    def test_a_roster_that_cannot_be_read_falls_back_to_every_shared_directory(self):
+        for path in ("scripts/README.md", ".github/workflows/ci.yml"):
+            with self.subTest(path=path):
+                triggers = self.triggers(features_of([path]), runtime_paths=None)
+
+                self.assertIn("runtime-tree", triggers)
+
+    def test_a_project_ci_workflow_keeps_its_ordinary_classification(self):
+        review = a_review_config(config=("*.toml", "*.yml"))
+
+        plan = derive(
+            features_of([".github/workflows/ci.yml"]),
+            review=review,
+            runtime_paths=A_RUNTIME_ROSTER,
+        )
+
+        self.assertEqual(
+            (plan.risk, plan.roster), ("low", (CODE_REVIEWER, SECURITY_REVIEWER))
+        )
 
 
 class FirstPassLadder(unittest.TestCase):

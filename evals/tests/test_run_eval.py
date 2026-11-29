@@ -2663,7 +2663,13 @@ class PipelineIncomplete(unittest.TestCase):
             )
 
 
-RECORDED_LEDGER = EVALS / "results/runs/v0.5.1/2026-11-28-visit-edit-r1/handoff.jsonl"
+RUNS = EVALS / "results/runs"
+RECORDED_LEDGER = RUNS / "v0.5.1/2026-11-28-visit-edit-r1/handoff.jsonl"
+FINDINGS_ONLY_RUNS = (
+    "v0.1.22/2026-08-22-specialty-directory-r1",
+    "v0.1.22/2026-08-24-specialty-directory-r3",
+    "v0.1.22/2026-08-28-visit-edit-r3",
+)
 FOUR_REVIEWERS = (
     "code-quality-reviewer",
     "test-reviewer",
@@ -2701,6 +2707,10 @@ class FinishedPipelineOrder(unittest.TestCase):
             "author": author,
             "verdict": "approved",
         }
+
+    @staticmethod
+    def _dispatch(author: str) -> dict[str, Any]:
+        return {"type": "dispatch-start", "req_id": SOME_REQ_ID, "author": author}
 
     def _converged(self) -> list[dict[str, Any]]:
         return [
@@ -2769,12 +2779,80 @@ class FinishedPipelineOrder(unittest.TestCase):
     def test_an_unrecorded_route_decision_reads_finished(self) -> None:
         self.assertIsNone(self._label(self._converged(), route=None))
 
-    def test_an_approval_standing_from_an_earlier_round_counts(self) -> None:
+    def test_an_earlier_approval_counts_for_a_reviewer_the_later_plan_leaves_out(
+        self,
+    ) -> None:
+        records = [
+            *self._converged(),
+            {"type": "build-pass", "req_id": SOME_REQ_ID},
+            self._plan(("test-reviewer",)),
+            self._approval("test-reviewer"),
+        ]
+
+        self.assertIsNone(self._label(records))
+
+    def test_an_earlier_approval_does_not_report_for_a_later_dispatch(self) -> None:
         records = [
             *self._converged(),
             {"type": "build-pass", "req_id": SOME_REQ_ID},
             self._plan(),
+            *(self._dispatch(author) for author in FOUR_REVIEWERS),
             self._approval("test-reviewer"),
+        ]
+
+        self.assertEqual(
+            self._label(records),
+            "planned review unreported: code-quality-reviewer,"
+            " doc-reviewer, security-reviewer",
+        )
+
+    def test_a_named_reviewer_not_dispatched_again_keeps_an_earlier_approval(
+        self,
+    ) -> None:
+        records = [
+            *self._converged(),
+            {"type": "build-pass", "req_id": SOME_REQ_ID},
+            self._plan(),
+            self._dispatch("test-reviewer"),
+            self._approval("test-reviewer"),
+        ]
+
+        self.assertIsNone(self._label(records))
+
+    def test_a_second_dispatch_without_a_verdict_withholds(self) -> None:
+        records = [*self._converged(), self._dispatch("doc-reviewer")]
+
+        self.assertEqual(
+            self._label(records), "planned review unreported: doc-reviewer"
+        )
+
+    def test_a_dispatch_left_open_by_an_earlier_build_is_voided(self) -> None:
+        records = [
+            *self._converged(),
+            self._dispatch("doc-reviewer"),
+            {"type": "build-pass", "req_id": SOME_REQ_ID},
+            self._plan(("test-reviewer",)),
+            self._dispatch("test-reviewer"),
+            self._approval("test-reviewer"),
+        ]
+
+        self.assertIsNone(self._label(records))
+
+    def test_the_recorded_runs_that_review_only_the_findings_again_read_finished(
+        self,
+    ) -> None:
+        # Each latest plan names four reviewers and the router dispatched fewer.
+        for run in FINDINGS_ONLY_RUNS:
+            lines = (RUNS / run / "handoff.jsonl").read_text("utf-8").splitlines()
+            with self.subTest(run=run):
+                self.assertIsNone(self._label([json.loads(line) for line in lines]))
+
+    def test_a_verdict_between_the_latest_build_and_its_plan_reports(self) -> None:
+        records = [
+            *self._converged(),
+            {"type": "build-pass", "req_id": SOME_REQ_ID},
+            self._approval("test-reviewer"),
+            self._plan(("test-reviewer",)),
         ]
 
         self.assertIsNone(self._label(records))
