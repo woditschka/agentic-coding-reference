@@ -117,8 +117,8 @@ The pipeline's guarantees sit in two places. The engine is `scripts/handoff.py` 
 | An agent that started and appended nothing is recovered: an implementer continues and then re-triages, an expert or reviewer is retried once and then halted | router, from the ledger | Yes | Yes | Yes | Yes |
 | A dispatch that returns no record three times halts | router, from the recorded decisions | Yes | Yes | Yes | Yes |
 | A record that fails its schema is refused | `append` | Yes | Yes | Yes | Yes |
-| A raw write to the ledger is denied | `PreToolUse` hook | Yes | No | No | No |
-| The `handoff.py` commands need no approval prompt | `PreToolUse` hook | Yes | by the tool's own pre-approval | by the tool's own pre-approval | Plain engine commands by the `[tools.bash] allowlist`; a heredoc `append` is judged by the classifier under `smart-approve` and asks under `ask` or `accept-edits` |
+| A redirect, a `tee`, or a write-tool call onto the ledger is denied | `PreToolUse` hook | Yes | No | No | No |
+| The `handoff.py` commands on the default ledger, schemas and layout need no approval prompt | `PreToolUse` hook | Yes | by the tool's own pre-approval | by the tool's own pre-approval | Plain engine commands by the `[tools.bash] allowlist`; a heredoc `append` is judged by the classifier under `smart-approve` and asks under `ask` or `accept-edits` |
 | A session whose rules file was displaced is told | `SessionStart` hook | Yes | No | No | No; an untrusted folder loads no rules file |
 | The root is held while the router names a dispatch | `Stop` hook; `post_agent` hook on Vibe | Yes | No | No | Built from source, not run |
 | A truncated agent resumes in place | agent teams, `continue` filter | Yes | No; a fresh dispatch | No; a fresh dispatch | No; a fresh dispatch |

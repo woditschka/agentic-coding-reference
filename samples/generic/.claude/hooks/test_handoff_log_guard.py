@@ -12,14 +12,14 @@ _HERE = Path(__file__).resolve().parent
 _HOOK = _HERE / "handoff-log-guard.py"
 
 
-def _load():
-    spec = importlib.util.spec_from_file_location("handoff_log_guard", _HOOK)
+def _load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
 
 
-hook = _load()
+hook = _load("handoff_log_guard", _HOOK)
 
 LOG = ".scratch/handoff.jsonl"
 HOOK_EXIT = 0
@@ -70,6 +70,19 @@ class FileToolTargets(unittest.TestCase):
         )
         self.assertEqual(hook.decide(payload), hook.DENY_DECISION)
 
+    def test_denies_the_notebook_path_beside_another_file_path(self):
+        payload = json.dumps(
+            {
+                "tool_name": "NotebookEdit",
+                "tool_input": {"file_path": "notes.ipynb", "notebook_path": LOG},
+            }
+        )
+        self.assertEqual(hook.decide(payload), hook.DENY_DECISION)
+
+    def test_defers_a_non_string_path(self):
+        payload = json.dumps({"tool_name": "Write", "tool_input": {"file_path": [LOG]}})
+        self.assertIsNone(hook.decide(payload))
+
     def test_defers_a_lookalike_directory(self):
         self.assertIsNone(hook.decide(write_payload("Write", f"foo{LOG}")))
 
@@ -92,6 +105,22 @@ class BashRedirectSignatures(unittest.TestCase):
     def test_denies_append_and_truncate_redirects(self):
         self.assert_denies(f"echo x >> {LOG}")
         self.assert_denies(f"echo x > {LOG}")
+
+    def test_denies_the_clobber_and_duplicating_redirects(self):
+        for operator in (">|", ">&", "&>", "&>>", "2>", "1>>"):
+            for gap in ("", " "):
+                with self.subTest(operator=operator, gap=gap):
+                    self.assert_denies(f"echo x {operator}{gap}{LOG}")
+
+    def test_an_apostrophe_inside_double_quotes_pairs_with_nothing(self):
+        self.assert_denies(f'echo "don\'t" >> {LOG}; echo "can\'t"')
+
+    def test_a_double_quote_inside_single_quotes_pairs_with_nothing(self):
+        self.assert_denies(f"echo 'say \"' >> {LOG}; echo '\"'")
+
+    def test_an_escaped_quote_pairs_with_nothing(self):
+        self.assert_denies(f'echo \\" >> {LOG}; echo \\"')
+        self.assert_denies(f'echo "a\\"b" >> {LOG}; echo "c"')
 
     def test_denies_every_tee_form(self):
         self.assert_denies(f"echo x | tee {LOG}")
@@ -120,6 +149,17 @@ class BashRedirectSignatures(unittest.TestCase):
     def test_a_quote_pair_spanning_a_newline_still_denies(self):
         # Not stripped: a recoverable false positive, never a bypass.
         self.assert_denies(f"git commit -m 'line one\necho x >> {LOG}\nline three'")
+
+    def test_a_non_string_tool_name_defers(self):
+        for tool_name in (["Bash"], {"name": "Write"}, 7, None):
+            with self.subTest(tool_name=tool_name):
+                payload = json.dumps(
+                    {
+                        "tool_name": tool_name,
+                        "tool_input": {"command": f"echo x >> {LOG}", "file_path": LOG},
+                    }
+                )
+                self.assertIsNone(hook.decide(payload))
 
     def test_defers_other_tools_and_malformed_input(self):
         self.assertIsNone(
@@ -160,27 +200,71 @@ class HeredocHandling(unittest.TestCase):
     def test_a_sanctioned_line_with_metacharacters_stays_scanned(self):
         self.assert_denies(f"python3 scripts/handoff.py latest x > {LOG}")
 
+    def test_a_heredoc_marker_inside_quotes_opens_no_body(self):
+        for first in (
+            "echo \"<<'EOF'\"",
+            "echo '<<\"EOF\"'",
+            "python3 scripts/handoff.py append rec \"<<'EOF'\"",
+        ):
+            with self.subTest(first=first):
+                self.assert_denies(f"{first}\necho x >> {LOG}\nEOF")
+
+    def test_a_here_string_opens_no_body(self):
+        self.assert_denies(f"cat <<<'EOF'\necho x >> {LOG}\nEOF")
+
+    def test_a_heredoc_without_its_closing_delimiter_stays_scanned(self):
+        self.assert_denies(f"cat <<'DOC'\necho x >> {LOG}")
+
+    def test_two_heredocs_on_one_line_close_in_order(self):
+        body = f"echo x >> {LOG}"
+        self.assert_defers(f"cat <<'A' <<'B'\n{body}\nA\n{body}\nB")
+        self.assert_denies(f"cat <<'A' <<'B'\n{body}\nA\n{body}\nB\n{body}")
+        # The unquoted first body expands, so it stays scanned.
+        self.assert_denies(f"cat <<A <<'B'\n{body}\nA\nquiet\nB")
+        self.assert_defers(f"cat <<A <<'B'\nquiet\nA\n{body}\nB")
+
+
+class UncoveredByDesign(unittest.TestCase):
+    """The guard reads redirects, `tee`, and the write tools; `handoff.py validate` is the control."""
+
+    def assert_defers(self, command):
+        self.assertIsNone(hook.decide(bash_payload(command)))
+
+    def test_other_writers_defer(self):
+        for command in (
+            f"cp other.jsonl {LOG}",
+            f"mv other.jsonl {LOG}",
+            f"rm {LOG}",
+            f"sed -i '' -e 1d {LOG}",
+            f"truncate -s 0 {LOG}",
+            f"dd if=other.jsonl of={LOG}",
+        ):
+            with self.subTest(command=command):
+                self.assert_defers(command)
+
+    def test_unusual_path_spellings_defer(self):
+        for target in (
+            ".scratch//handoff.jsonl",
+            ".scratch/./handoff.jsonl",
+            ".scratch/handoff.json\\l",
+            ".scratch/handoff.jsonl*",
+            "$LOG",
+            f'"{LOG}"',
+        ):
+            with self.subTest(target=target):
+                self.assert_defers(f"echo x >> {target}")
+                self.assertIsNone(hook.decide(write_payload("Write", target)))
+
 
 class CrossHookInterlock(unittest.TestCase):
     """A deny here can never override the allow hook: both deciders run over one sanctioned corpus."""
 
     def test_the_guard_defers_on_everything_the_allow_hook_allows(self):
-        spec = importlib.util.spec_from_file_location(
-            "handoff_allow", _HERE / "handoff-allow.py"
-        )
-        allow_hook = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(allow_hook)
-        sanctioned = (
-            "python3 scripts/handoff.py route",
-            "python3 scripts/handoff.py latest review-feedback REQ-DEMO-001",
-            "python3 scripts/handoff.py validate",
-            "python3 scripts/handoff.py append rec <<'EOF'\n"
-            f'{{"note": "echo x >> {LOG}"}}\n'
-            "EOF",
-            'python3 scripts/handoff.py append rec <<"EOF"\n{}\nEOF\n  \n',
-        )
-        for command in sanctioned:
-            with self.subTest(command=command.splitlines()[0]):
+        allow_hook = _load("handoff_allow", _HERE / "handoff-allow.py")
+        allow_suite = _load("test_handoff_allow", _HERE / "test_handoff_allow.py")
+        self.assertTrue(allow_suite.SANCTIONED_COMMANDS)
+        for name, command in allow_suite.SANCTIONED_COMMANDS.items():
+            with self.subTest(name=name):
                 self.assertIsNotNone(allow_hook.decide(bash_payload(command)))
                 self.assertIsNone(hook.decide(bash_payload(command)))
 

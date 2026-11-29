@@ -35,38 +35,69 @@ CANONICAL_APPEND = (
     "EOF"
 )
 
+# Every command the suite expects the hook to allow. The log guard's suite
+# reads this corpus for its cross-hook interlock.
+SANCTIONED_COMMANDS = {
+    "a_read_query": "python3 scripts/handoff.py latest --type review-feedback --req-id REQ-DEMO-001",
+    "the_route_query": "python3 scripts/handoff.py route",
+    "a_recorded_route": "python3 scripts/handoff.py route --record --req-id REQ-DEMO-001",
+    "a_quoted_override_reason": (
+        "python3 scripts/handoff.py route-override --req-id REQ-DEMO-001 "
+        '--next code-reviewer --reason "the owner ordered a second review"'
+    ),
+    "an_option_sharing_a_first_letter_with_a_path_option": (
+        "python3 scripts/handoff.py show --last 5"
+    ),
+    "the_canonical_heredoc_append": CANONICAL_APPEND,
+    "a_double_quoted_delimiter": (
+        'python3 scripts/handoff.py append prd-entry <<"EOF"\n{}\nEOF'
+    ),
+    "a_record_type_starting_with_a_digit": (
+        "python3 scripts/handoff.py append 2fa-note <<'EOF'\n{}\nEOF"
+    ),
+    "a_log_redirect_quoted_in_the_record_body": (
+        "python3 scripts/handoff.py append rec <<'EOF'\n"
+        '{"note": "echo x >> .scratch/handoff.jsonl"}\n'
+        "EOF"
+    ),
+    "blank_lines_after_the_delimiter": CANONICAL_APPEND + "\n   \n\t\n",
+    "leading_blanks_on_the_command_line": " \tpython3 scripts/handoff.py validate",
+    "a_trailing_blank_line_without_a_heredoc": (
+        "python3 scripts/handoff.py validate\n  "
+    ),
+}
+
+# The three options every subcommand accepts; each redirects the log, the
+# schema directory, or the layout file to a caller-chosen path.
+PATH_OPTIONS = ("--file", "--schemas", "--layout")
+EXPECTED_FORBIDDEN_METACHARS = frozenset("$`;&|>()")
+
 
 class SanctionedCommands(unittest.TestCase):
-    def assert_allows(self, command):
-        self.assertEqual(hook.decide(payload(command)), hook.ALLOW_DECISION)
+    def test_every_sanctioned_command_allows(self):
+        for name, command in SANCTIONED_COMMANDS.items():
+            with self.subTest(name=name):
+                self.assertEqual(hook.decide(payload(command)), hook.ALLOW_DECISION)
 
-    def test_a_read_query_allows(self):
-        self.assert_allows(
-            "python3 scripts/handoff.py latest review-feedback REQ-DEMO-001"
-        )
-
-    def test_the_route_query_allows(self):
-        self.assert_allows("python3 scripts/handoff.py route")
-
-    def test_the_canonical_heredoc_append_allows(self):
-        self.assert_allows(CANONICAL_APPEND)
-
-    def test_a_double_quoted_delimiter_allows(self):
-        self.assert_allows(
-            'python3 scripts/handoff.py append prd-entry <<"EOF"\n{}\nEOF'
-        )
-
-    def test_blank_lines_after_the_delimiter_allow(self):
-        self.assert_allows(CANONICAL_APPEND + "\n   \n\t\n")
-
-    def test_leading_whitespace_on_the_command_line_allows(self):
-        self.assert_allows("  python3 scripts/handoff.py validate")
-
-    def test_stdin_redirect_is_the_documented_metachar_exception(self):
-        self.assert_allows("python3 scripts/handoff.py validate < input.json")
-
-    def test_a_trailing_blank_line_without_a_heredoc_allows(self):
-        self.assert_allows("python3 scripts/handoff.py validate\n  ")
+    def test_every_subcommand_allows(self):
+        # Arguments are not parsed here: the engine rejects a malformed call.
+        for subcommand in (
+            "append rec",
+            "validate",
+            "audit-autofix",
+            "latest",
+            "next-retry",
+            "route",
+            "route-override",
+            "tier",
+            "show",
+            "view",
+        ):
+            with self.subTest(subcommand=subcommand):
+                self.assertEqual(
+                    hook.decide(payload(f"python3 scripts/handoff.py {subcommand}")),
+                    hook.ALLOW_DECISION,
+                )
 
 
 class DeferredCommands(unittest.TestCase):
@@ -74,9 +105,85 @@ class DeferredCommands(unittest.TestCase):
         self.assertIsNone(hook.decide(payload(command)))
 
     def test_every_forbidden_metacharacter_defers(self):
-        for meta in "$`;&|>()":
+        for meta in sorted(hook.FORBIDDEN_METACHARS):
             with self.subTest(meta=meta):
                 self.assert_defers(f"python3 scripts/handoff.py latest x{meta}")
+
+    def test_the_forbidden_metacharacter_set_is_the_expected_one(self):
+        self.assertEqual(hook.FORBIDDEN_METACHARS, EXPECTED_FORBIDDEN_METACHARS)
+
+    def test_every_accepted_spelling_of_a_path_option_defers(self):
+        # argparse accepts each prefix of a long option that names one option.
+        for option in PATH_OPTIONS:
+            for end in range(len("--") + 1, len(option) + 1):
+                spelled = option[:end]
+                for argument in (f"{spelled} other", f"{spelled}=other"):
+                    with self.subTest(argument=argument):
+                        self.assert_defers(
+                            f"python3 scripts/handoff.py validate {argument}"
+                        )
+
+    def test_a_path_option_after_other_arguments_defers(self):
+        self.assert_defers(
+            "python3 scripts/handoff.py latest --type rec --file other.jsonl"
+        )
+
+    def test_a_quoted_path_option_defers(self):
+        for argument in ("'--file' x", '"--schemas"=x', "--lay'out' x", "--fi\\le x"):
+            with self.subTest(argument=argument):
+                self.assert_defers(f"python3 scripts/handoff.py validate {argument}")
+
+    def test_a_brace_expansion_on_the_plain_path_defers(self):
+        # The shell expands the braces into a path option after the hook ran.
+        self.assert_defers("python3 scripts/handoff.py validate --{file,file}=x")
+
+    def test_an_unbalanced_quote_on_the_plain_path_defers(self):
+        self.assert_defers("python3 scripts/handoff.py validate 'open")
+
+    def test_an_input_redirect_outside_the_heredoc_form_defers(self):
+        for command in (
+            "python3 scripts/handoff.py validate < input.json",
+            "python3 scripts/handoff.py append rec <record.json",
+            "python3 scripts/handoff.py append rec <<<text",
+        ):
+            with self.subTest(command=command):
+                self.assert_defers(command)
+
+    def test_a_path_option_on_the_heredoc_line_defers(self):
+        self.assert_defers(
+            "python3 scripts/handoff.py append rec --file=x <<'EOF'\n{}\nEOF"
+        )
+
+    def test_another_tool_carrying_a_sanctioned_command_defers(self):
+        tool_input = {"command": "python3 scripts/handoff.py route"}
+        for tool_name in ("Write", "", None, ["Bash"]):
+            with self.subTest(tool_name=tool_name):
+                self.assertIsNone(
+                    hook.decide(
+                        json.dumps({"tool_name": tool_name, "tool_input": tool_input})
+                    )
+                )
+
+    def test_a_payload_without_a_tool_name_defers(self):
+        self.assertIsNone(
+            hook.decide(
+                json.dumps(
+                    {"tool_input": {"command": "python3 scripts/handoff.py route"}}
+                )
+            )
+        )
+
+    def test_a_leading_character_the_shell_does_not_treat_as_blank_defers(self):
+        for lead in ("\f", "\v", "\r", "\u00a0", "\u2003"):
+            with self.subTest(lead=repr(lead)):
+                self.assert_defers(f"{lead}python3 scripts/handoff.py validate")
+
+    def test_an_option_shaped_record_type_defers(self):
+        for record_type in ("--help", "-h", "_rec"):
+            with self.subTest(record_type=record_type):
+                self.assert_defers(
+                    f"python3 scripts/handoff.py append {record_type} <<'EOF'\n{{}}\nEOF"
+                )
 
     def test_another_script_defers(self):
         self.assert_defers("python3 scripts/other.py latest")
@@ -125,7 +232,11 @@ class DeferredCommands(unittest.TestCase):
 
     def test_a_non_string_command_defers(self):
         self.assertIsNone(
-            hook.decide(json.dumps({"tool_input": {"command": ["python3"]}}))
+            hook.decide(
+                json.dumps(
+                    {"tool_name": "Bash", "tool_input": {"command": ["python3"]}}
+                )
+            )
         )
 
     def test_a_malformed_payload_defers(self):

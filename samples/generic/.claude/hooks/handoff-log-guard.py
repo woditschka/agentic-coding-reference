@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Deny a raw write to the handoff log, and defer everything else.
+"""Deny a redirect, a `tee`, or a write-tool call onto the handoff log, and defer everything else.
 
 A PreToolUse backstop over the write tools and Bash: the only sanctioned write
-is `python3 scripts/handoff.py append`, and a malformed payload defers. The
-deterministic control on every tool is `handoff.py validate` in the quality gate.
+is `python3 scripts/handoff.py append`, and a malformed payload defers. Other
+writers (`cp`, `mv`, `rm`, `sed -i`) and a quoted, escaped, or expanded
+spelling of the path are not read. The deterministic control on every tool is
+`handoff.py validate` in the quality gate.
 """
 
 import json
@@ -38,43 +40,56 @@ FILE_PATH_TARGET = re.compile(r"(^|/)\.scratch/handoff\.jsonl$", re.MULTILINE)
 # token start or a slash, followed by a hard token end.
 _WS = r"[^\S\n]"
 PATH_SEG = r"(\S*/)?\.scratch/handoff\.jsonl(" + _WS + r"|[;&|)]|$)"
-REDIRECT_SIGNATURE = re.compile(r">{1,2}" + _WS + r"*" + PATH_SEG)
+# `>`, `>>`, the clobber form `>|`, and the duplicating form `>&`; `&>` and
+# `&>>` end in the first two.
+REDIRECT_SIGNATURE = re.compile(r">{1,2}[|&]?" + _WS + r"*" + PATH_SEG)
 TEE_SIGNATURE = re.compile(
     r"(^|[;&|]|" + _WS + r")tee" + _WS + r"+((-a|--append)" + _WS + r"+)?" + PATH_SEG
 )
 
-# A quoted heredoc's body is inert data. The greedy leading .* picks the last
-# heredoc marker on the line; `<<-` closes on a tab-indented delimiter.
-QUOTED_HEREDOC = re.compile(r".*<<-?['\"]([A-Za-z_][A-Za-z0-9_]*)['\"]")
-DASHED_HEREDOC = re.compile(r"<<-['\"]")
-
 SANCTIONED_PREFIX = "python3 scripts/handoff.py "
 SANCTIONED_LINE_METACHARS = re.compile(r"[;&|>()$`]")
 
-# A quote pair spanning a newline is not stripped, so a multi-line quoted
-# mention still denies: a recoverable false positive, never a bypass.
-SINGLE_QUOTED = re.compile(r"'[^'\n]*'")
-DOUBLE_QUOTED = re.compile(r'"[^"\n]*"')
+# One left-to-right pass over a line: an escaped character, a heredoc
+# operator, or a quoted segment, whichever starts first. An operator or a quote
+# character inside a quoted segment is therefore never read as its own lexeme.
+# `<<<` is a here-string and opens no body. A quote pair spanning a newline is
+# no lexeme, so a multi-line quoted mention still denies: a recoverable false
+# positive, never a bypass.
+SHELL_LEXEME = re.compile(
+    r"\\."
+    r"|(?<!<)<<(?P<dash>-?)(?P<quote>['\"]?)(?P<delim>[A-Za-z_][A-Za-z0-9_]*)(?P=quote)"
+    r"|(?P<quoted>'[^'\n]*'|\"(?:\\.|[^\"\\\n])*\")"
+)
 
 
 def drop_quoted_heredoc_body(first: str, rest: str) -> str:
-    """Return the lines of `rest` after a quoted heredoc body, delimiter included."""
-    # An unquoted heredoc expands and stays scanned; lines after the closing
-    # delimiter stay scanned in every case.
-    match = QUOTED_HEREDOC.match(first)
-    if not match or not rest:
-        return rest
-    delimiter = match.group(1)
-    dashed = DASHED_HEREDOC.search(first) is not None
+    """Return `rest` without the body of each quoted heredoc that `first` opens and `rest` closes."""
+    # A quoted heredoc's body is inert data; `<<-` closes on a tab-indented
+    # delimiter. An unquoted body expands and stays scanned, as do the lines
+    # after a closing delimiter and a body whose delimiter never comes.
+    lines = rest.split("\n") if rest else []
     kept = []
-    seen = False
-    for line in rest.split("\n"):
-        if seen:
-            kept.append(line)
+    start = 0
+    for marker in SHELL_LEXEME.finditer(first):
+        delimiter = marker.group("delim")
+        if delimiter is None:
             continue
-        candidate = line.lstrip("\t") if dashed else line
-        if candidate == delimiter:
-            seen = True
+        indent = "\t" if marker.group("dash") else ""
+        closer = next(
+            (
+                index
+                for index in range(start, len(lines))
+                if lines[index].lstrip(indent) == delimiter
+            ),
+            None,
+        )
+        if closer is None:
+            break
+        if not marker.group("quote"):
+            kept.extend(lines[start : closer + 1])
+        start = closer + 1
+    kept.extend(lines[start:])
     return "\n".join(kept)
 
 
@@ -82,7 +97,9 @@ def strip_quoted(line: str) -> str:
     """Return the line with its single-line quoted segments removed."""
     # A quoted-path redirect is therefore missed by design; the gate's
     # validate step catches it.
-    return DOUBLE_QUOTED.sub("", SINGLE_QUOTED.sub("", line))
+    return SHELL_LEXEME.sub(
+        lambda lexeme: "" if lexeme.group("quoted") else lexeme.group(0), line
+    )
 
 
 def bash_command_denies(command: str) -> bool:
@@ -115,7 +132,7 @@ def decide(payload_text: str) -> str | None:
         tool_input = payload.get("tool_input", {})
     except (json.JSONDecodeError, AttributeError):
         return None
-    if not isinstance(tool_input, dict):
+    if not isinstance(tool, str) or not isinstance(tool_input, dict):
         return None
     if tool in WRITE_TOOLS:
         denies = _write_targets_log(tool_input)
@@ -127,8 +144,10 @@ def decide(payload_text: str) -> str | None:
 
 
 def _write_targets_log(tool_input: dict[str, object]) -> bool:
-    file_path = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
-    return isinstance(file_path, str) and FILE_PATH_TARGET.search(file_path) is not None
+    return any(
+        isinstance(path, str) and FILE_PATH_TARGET.search(path) is not None
+        for path in (tool_input.get("file_path"), tool_input.get("notebook_path"))
+    )
 
 
 def _bash_writes_log(tool_input: dict[str, object]) -> bool:

@@ -2,11 +2,15 @@
 """Auto-allow a Bash command that is solely a handoff.py invocation, and defer everything else.
 
 A PreToolUse backstop: it never denies, and a malformed payload defers, so the
-worst case is the permission prompt the pipeline had before it existed.
+worst case is the permission prompt the pipeline had before it existed. The
+approval assumes the project root as the working directory, where the relative
+`scripts/handoff.py` is the project's own engine. A command naming another
+log, schema directory, or layout file defers.
 """
 
 import json
 import re
+import shlex
 import sys
 
 ALLOW_DECISION = json.dumps(
@@ -21,16 +25,24 @@ ALLOW_DECISION = json.dumps(
 
 SANCTIONED_PREFIX = "python3 scripts/handoff.py "
 
-# No chaining, file redirection, or substitution metacharacter may appear on
-# the command line; `<` alone is safe (a heredoc or a stdin redirect).
+# No chaining, output redirection, or substitution metacharacter may appear
+# on the command line.
 FORBIDDEN_METACHARS = frozenset("$`;&|>()")
+
+# Outside the canonical heredoc line, `<` is an input redirect from a
+# caller-chosen file, and `{` may expand into an option after this check.
+PLAIN_LINE_METACHARS = frozenset("<{")
+
+# Every subcommand accepts these three, and each one moves a read or a write
+# to a caller-chosen path. argparse also accepts a prefix of a long option.
+PATH_OPTIONS = ("--file", "--schemas", "--layout")
 
 # `<<` is a heredoc operator only when unquoted: a `<<'EOF'` inside a quoted
 # argument is a literal string, and the lines after it are real commands. No
 # substring test can tell the two apart, so only the canonical append line,
 # matched whole with the quoted delimiter as its tail, counts as a heredoc.
 HEREDOC_APPEND_LINE = re.compile(
-    r"^python3 scripts/handoff\.py append [A-Za-z0-9_-]+ "
+    r"^python3 scripts/handoff\.py append [A-Za-z0-9][A-Za-z0-9_-]* "
     r"<<(?P<quote>['\"])(?P<delim>[A-Za-z_][A-Za-z0-9_]*)(?P=quote)$"
 )
 
@@ -48,10 +60,33 @@ def body_ends_at_delimiter(body: str, delimiter: str) -> bool:
     return seen
 
 
+def names_path_option(token: str) -> bool:
+    """Report whether argparse could read the token as one of the path options."""
+    # An ambiguous prefix counts too: the engine rejects it, and a prompt is
+    # the cheaper error.
+    name = token.partition("=")[0]
+    return len(name) > len("--") and any(
+        option.startswith(name) for option in PATH_OPTIONS
+    )
+
+
+def plain_line_is_sanctioned(line: str) -> bool:
+    """Report whether a line without a heredoc keeps to the default paths and stdin."""
+    if any(ch in PLAIN_LINE_METACHARS for ch in line):
+        return False
+    try:
+        # The shell's own word splitting, so a quoted option is still read.
+        tokens = shlex.split(line)
+    except ValueError:
+        return False
+    return not any(names_path_option(token) for token in tokens)
+
+
 def is_sanctioned(command: str) -> bool:
     """Report whether the command is exclusively a handoff.py invocation."""
     first, _, rest = command.partition("\n")
-    first = first.lstrip()
+    # The shell skips spaces and tabs before a command, and no other character.
+    first = first.lstrip(" \t")
     if any(ch in FORBIDDEN_METACHARS for ch in first):
         return False
     if not first.startswith(SANCTIONED_PREFIX):
@@ -61,15 +96,18 @@ def is_sanctioned(command: str) -> bool:
         if not match:
             return False
         return body_ends_at_delimiter(rest, match.group("delim"))
-    return rest.strip() == ""
+    return rest.strip() == "" and plain_line_is_sanctioned(first)
 
 
 def decide(payload_text: str) -> str | None:
     """Return the allow decision for one hook payload, or None to defer."""
     try:
         payload = json.loads(payload_text)
+        tool = payload.get("tool_name")
         command = payload.get("tool_input", {}).get("command", "")
     except (json.JSONDecodeError, AttributeError):
+        return None
+    if tool != "Bash":
         return None
     if not isinstance(command, str) or not command:
         return None
