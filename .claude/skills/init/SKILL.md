@@ -9,8 +9,7 @@ description: >-
   generic fallback) from its build marker. Does NOT install the runtime; that is materialize. Never
   overwrites a project file that already exists. Load when the user invokes
   `/init <project-path>`.
-compatibility:
-  - claude-code
+compatibility: claude-code
 metadata:
   version: "1.0"
   author: team
@@ -87,7 +86,7 @@ Init passes the resolved channel to `init.py`, which injects the `[harness]` tab
 3. **Gather identity.** Infer where possible, ask only on a miss:
    - Project name: Go `go.mod` `module <path>` (last segment); Java `settings.gradle` `rootProject.name`, `pom.xml` `<artifactId>`, or the target directory name. Confirm with the user.
    - Project description: ask the user (one sentence).
-   - Tool surfaces: ask which AI tools to install — **claude** is always on; **copilot**, **opencode**, **vibe** are optional, in any combination. List the three and offer no default: none is pre-selected. The answer is required before the scaffolder runs; "none" is an answer and means **claude** alone. The chosen set goes to `[harness] tools`; `materialize` installs only these and never adds one on upgrade. With **vibe** in the set, outside the marketplace channel, the scaffolder also writes the project-owned `.vibe/config.toml` and `.vibe/hooks.toml`. Say that no pipeline has run on Mistral Vibe when offering it.
+   - Tool surfaces: ask which AI tools to install — **claude** is always on; **copilot**, **opencode**, **vibe** are optional, in any combination. List the three and offer no default: none is pre-selected. The answer is required before the scaffolder runs; "none" is an answer and means **claude** alone. The chosen set goes to `[harness] tools`; `materialize` installs only these and never adds one on upgrade. With **vibe** in the set, outside the marketplace channel, the scaffolder also writes the project-owned `.vibe/config.toml` and `.vibe/hooks.toml`. When offering Mistral Vibe, say that the target is experimental and that no pipeline has completed on it. Name the known gaps in `docs/cross-tool-strategy.md` § Mistral Vibe Is Experimental.
    - Channel: **resolve, do not ask** — apply the resolution order under § Channel: detect, never prompt. The resolved value goes to `[harness] channel`.
 4. **Harness date** stamps the briefs' provenance comments (`<!-- harness: <date> -->`). Leave it to `init.py`, which reads `harness/VERSION-DATE` — the release date written by `release-version`. The artifact version itself stays a plugin/marketplace concern; the optional harness-version argument remains only for back-compat.
 5. **Run the scaffolder** (harness-version omitted; channel omitted = copy). Always pass the chosen tools as the tools-csv, `claude` included, never an empty argument; the script reads an omitted list as `claude` alone:

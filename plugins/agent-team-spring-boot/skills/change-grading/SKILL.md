@@ -5,11 +5,7 @@ description: >-
   Load when running the change-grader after the reviewer roster approves. Holds
   the full grading protocol: the five facets, worst-facet aggregation, the
   facets-rationale-verdict order, persistence, and scope/non-goals.
-compatibility:
-  - claude-code
-  - github-copilot
-  - opencode
-  - mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe
 metadata:
   version: "1.0"
   author: team

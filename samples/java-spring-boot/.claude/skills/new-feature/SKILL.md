@@ -3,11 +3,7 @@ name: new-feature
 description: >-
   Clear the scratch directory and start a fresh feature context.
   Load when starting a new feature or resetting pipeline state.
-compatibility:
-  - claude-code
-  - github-copilot
-  - opencode
-  - mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe
 metadata:
   version: "1.0"
   author: team

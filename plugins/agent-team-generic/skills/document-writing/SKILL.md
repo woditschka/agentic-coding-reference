@@ -6,11 +6,7 @@ description: >-
   document-structure model, cross-reference and maintenance rules, and the
   review checklist the doc-reviewer enforces. Load when authoring or reviewing
   any PRD, system-design doc, ADR, brief, or AGENTS.md.
-compatibility:
-  - claude-code
-  - github-copilot
-  - opencode
-  - mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe
 reads:
   - docs/prd.md
   - docs/system-design.md

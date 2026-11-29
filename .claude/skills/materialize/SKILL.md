@@ -10,8 +10,7 @@ description: >-
   project's declared distribution channel, verifies the installed suites, and
   validates with the doctor. Load
   when the user invokes `/materialize <project-path>`.
-compatibility:
-  - claude-code
+compatibility: claude-code
 metadata:
   version: "1.0"
   author: team
@@ -75,7 +74,7 @@ The stack is detected from the target's build marker — the same detection `/in
 
 1. **Read the target** from `$ARGUMENTS`. **If no path is given, print the Usage block above verbatim and stop** — never guess a target or operate on the current directory. Otherwise verify the path exists and detect the stack (table above).
 
-2. **Scaffold if needed.** Three states mean the project-owned files are missing or predate the `[harness]` table. The target has neither `AGENTS.md` nor a legacy `CLAUDE.md`. Its `scripts/layout.toml` is absent or has no `[harness]` table. It has no `scripts/backlog.sh`. Run **`/init <target>`** first. `/init` scaffolds the committed files and asks which **tool surfaces** to install (claude always on; copilot, opencode, vibe optional). No optional tool is pre-selected: on a project with no harness yet the question is asked and answered before anything is scaffolded, and the chosen set is passed explicitly. It also **resolves the channel** without prompting — detected from the project's git state, defaulting a greenfield target to **copy** (runtime committed). Both are written to the `[harness]` table. A fully set-up project skips this step. A target that still carries `CLAUDE.md` gets no second rules file from `/init`; step 4 renames the one it has.
+2. **Scaffold if needed.** Three states mean the project-owned files are missing or predate the `[harness]` table. The target has neither `AGENTS.md` nor a legacy `CLAUDE.md`. Its `scripts/layout.toml` is absent or has no `[harness]` table. It has no `scripts/backlog.sh`. Run **`/init <target>`** first. `/init` scaffolds the committed files and asks which **tool surfaces** to install (claude always on; copilot, opencode, vibe optional). The Mistral Vibe target is experimental; its known gaps are in `docs/cross-tool-strategy.md` § Mistral Vibe Is Experimental. No optional tool is pre-selected: on a project with no harness yet the question is asked and answered before anything is scaffolded, and the chosen set is passed explicitly. It also **resolves the channel** without prompting — detected from the project's git state, defaulting a greenfield target to **copy** (runtime committed). Both are written to the `[harness]` table. A fully set-up project skips this step. A target that still carries `CLAUDE.md` gets no second rules file from `/init`; step 4 renames the one it has.
 
 3. **Read the channel and tools** from `scripts/layout.toml` `[harness]`. `channel` (`copy`, `manifest`, or `marketplace`) governs orphan removal (step 6); marketplace behaves like manifest (runtime gitignored, not committed). `tools` is the surface set; on an upgrade `materialize.py` installs only these (or auto-detects the present surfaces when the key is absent) and **never adds a tool the project lacks**. To add or drop a tool, edit `[harness] tools` and re-run.
 

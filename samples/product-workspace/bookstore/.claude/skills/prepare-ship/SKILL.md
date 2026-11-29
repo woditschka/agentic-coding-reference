@@ -11,11 +11,7 @@ description: >-
   its regressions. Never rewrites a commit any remote holds, never pushes. Load
   when the user asks to clean up or squash a feature before pushing, or
   invokes /prepare-ship on a clean tree.
-compatibility:
-  - claude-code
-  - github-copilot
-  - opencode
-  - mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe
 metadata:
   version: "1.0"
   author: team

@@ -4,7 +4,7 @@
 
 ## Context
 
-A dev sweep on commit `fe53594b` was stopped after 9 of its 15 cells. Of the 7 feature pipelines that finished, 6 drew review findings, 27 in all. None was a behavior bug. Six of the 7 pipelines needed at least one further review round, and the 9 cells cost $46.74 against $33.45 for the same cells at the v0.5.1 task means, 40% more.
+A dev sweep, `dev-fe53594b`, ran on the range's review fixes and was stopped after 9 of its 15 cells. Of the 7 feature pipelines that finished, 6 drew review findings, 27 in all. None was a behavior bug. Six of the 7 pipelines needed at least one further review round, and the 9 cells cost $46.74 against $33.45 for the same cells at the v0.5.1 task means, 40% more.
 
 A review sorted the 27 findings into 12 classes. It judged 4 classes "rule clear, simply missed". The rest traced to a rule only the reviewer reads, or to two rules in tension. Five classes hold 14 of the 27 findings:
 

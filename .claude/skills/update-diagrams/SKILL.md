@@ -13,8 +13,7 @@ description: >-
   changes the eval-trend story, when the human-team split or the backlog
   connector changes, or to add a new figure. Root-only (Claude
   Code).
-compatibility:
-  - claude-code
+compatibility: claude-code
 metadata:
   version: "1.1"
   author: team

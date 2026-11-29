@@ -9,8 +9,7 @@ description: >-
   chore(release) commit and the annotated v<VERSION> tag. It STOPS there and
   prints the push commands; it never pushes or publishes unasked. Run on a
   clean tree once the feature work is committed. Root-only (Claude Code).
-compatibility:
-  - claude-code
+compatibility: claude-code
 metadata:
   version: "2.0"
   author: team

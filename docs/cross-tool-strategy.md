@@ -1,7 +1,7 @@
 # Cross-Tool Strategy: Compatibility, IDE Paths, and Tool Choice
 
-**Status:** Version-stamped snapshot — model names, GA dates, provider counts, and version pins reflect each tool's state as of mid-2026. `update-research` refreshes this document; the durable architecture lives in [`specialist-agent-workflow.md`](specialist-agent-workflow.md). The Mistral Vibe columns are read from Vibe's source at Mistral Vibe 3.1.5 (2026-11-24).
-**Primary Tool:** Claude Code · **Secondary:** GitHub Copilot CLI, OpenCode, Mistral Vibe
+**Status:** Version-stamped snapshot — model names, GA dates, provider counts, and version pins reflect each tool's state as of mid-2026. `update-research` refreshes this document; the durable architecture lives in [`specialist-agent-workflow.md`](specialist-agent-workflow.md). The Mistral Vibe columns are read from Vibe's source at Mistral Vibe 3.1.5 (2026-11-24). The Mistral Vibe target is experimental ([§ Mistral Vibe Is Experimental](#mistral-vibe-is-experimental)).
+**Primary Tool:** Claude Code · **Secondary:** GitHub Copilot CLI, OpenCode, Mistral Vibe (experimental)
 
 > **Scope note:** This guide describes cross-tool support for the sample projects (`samples/go/`, `samples/java-spring-boot/`, and `samples/generic/`). The root of this reference monorepo is itself maintained with Claude Code only. The multi-tool layout (`.github/agents/`, `.opencode/`, `.vibe/`) lives inside each sample, not at the root.
 
@@ -107,7 +107,7 @@ The tier ladder ([ADR 2026-09-01](adr/2026-06-11-model-tiering.md)) runs on ever
 
 ### What Holds on Each Tool
 
-The pipeline's guarantees sit in two places. The engine is `scripts/handoff.py` with its router, append gates and the doctor: any root that runs the commands gets it. The hooks are Claude Code's, apart from one on Mistral Vibe. A guarantee the harness depends on belongs in the engine; a hook may add convenience on top.
+The pipeline's guarantees sit in two places. The engine is `scripts/handoff.py` with its router, append gates and the doctor: any root that runs the commands gets it. The harness's hooks are registered on Claude Code, apart from one on Mistral Vibe. A guarantee the harness depends on belongs in the engine; a hook may add convenience on top.
 
 | Guarantee | Where it lives | Claude Code | Copilot CLI | OpenCode | Mistral Vibe |
 |---|---|---|---|---|---|
@@ -141,12 +141,27 @@ These statements bound the table.
 - A headless Vibe run denies every call that still needs approval. An unattended pipeline on Vibe runs under `--approval-policy auto-approve` inside `vibe-dev`, where the container is the confinement.
 - The stop guard nudges the root once per ledger position, at most five times per session, while `route` names agents to dispatch. A halt, a finished feature and every malfunction let the session end.
 - On Claude Code the stop guard stands down when a human message is later than the latest record. Vibe's transcript rows carry no time, so that rule is Claude Code's.
-- Vibe's hooks fail open by default. The harness ships one for it, the stop guard in the project-owned `.vibe/hooks.toml`: a convenience that carries no guarantee.
+- Vibe 3.1.5 has nine hook types: `post_agent`, `pre_tool`, `post_tool`, `pre_agent`, `notification`, `session_start`, `session_end`, `pre_llm` and `post_llm`. `session_start` and `pre_agent` can add context, and `pre_tool` can refuse a tool call.
+- The harness uses one of the nine, `post_agent`, for the stop guard in the project-owned `.vibe/hooks.toml`. Vibe's hooks fail open by default, so the guard is a convenience that carries no guarantee.
 - The Vibe registration exits 0 when the script is not found from the working directory, so a turn that ends in a subdirectory is not refused.
 - A Vibe agent has no tool-call budget and no turn cap. The Scoping Pre-Check's length estimate has nothing to compare against there, so only its scope check works.
 - Read from Vibe's source: the classifier gate exists only in the Unified Harness runtime (`vibe/core/experiments/active.py:55-57`, `vibe/core/agents/models.py:203-211`). Vibe 3.1.5 requires that runtime and refuses to start without it. On the legacy backend the policy carries no override, so every call would ask, as under `ask`.
 
-Every recorded eval run executed on Claude Code. The Copilot CLI and OpenCode columns state what the engine does and what each tool's documentation says; no run has measured either. The Mistral Vibe target is built from Vibe's source and documentation and passes the battery. No pipeline has run on Vibe.
+Every recorded eval run executed on Claude Code. The Copilot CLI and OpenCode columns state what the engine does and what each tool's documentation says; no run has measured either. The Mistral Vibe column states what Vibe's source at 3.1.5 shows, apart from the findings below.
+
+#### Mistral Vibe Is Experimental
+
+The Mistral Vibe target is experimental: a consumer may select it, and it is not a supported path until the label drops. Proven: the target is built from Vibe 3.1.5's source and documentation and passes the battery. Not proven: no pipeline has completed on Vibe. The label drops when the by-hand run in [ADR 2026-11-28](adr/2026-11-28-mistral-vibe-as-a-fourth-tool.md#dropping-the-experimental-label) passes.
+
+A first by-hand session ran on 2026-11-29, in a fresh Go project installed with tools `claude` and `vibe`. This list is the canonical statement of the known gaps; other documents point here.
+
+- **The root does not enter the pipeline unasked.** The root session wrote code directly and entered the pipeline only when asked. The rules file reaches the session, wrapped by Vibe with the line "this context may or may not be relevant to your tasks".
+- **Named dispatch is untried.** Starting a named agent from a Vibe root (`agents.spawn` with `config_name`) is untried, and the shipped text does not name that tool.
+- **The rules file in a subagent is untraced.** Whether a Vibe subagent receives the rules file is untraced.
+- **One of nine hook types is used.** The harness registers `post_agent` alone, and none that adds context at session start or refuses a tool call.
+- **`vibe-dev` is unverified beyond one session.** The launcher installs and prints its help. The image and a confined session have not been verified by a maintainer run beyond the owner's first session.
+
+One finding is closed. Vibe accepts one string as a skill's `compatibility` value and refuses a skill that carries a list. Every harness skill carries one string, and the battery requires that form.
 
 ### Reaching a Second Root
 
@@ -275,7 +290,7 @@ Each tool's capabilities below are a snapshot; the `Status:` line at the top of 
 
 ### When to Use Mistral Vibe
 
-This section states what Vibe's source at 3.1.5 shows. No pipeline has run on Vibe.
+The target is experimental ([§ Mistral Vibe Is Experimental](#mistral-vibe-is-experimental)). This section states what Vibe's source at 3.1.5 shows. No pipeline has completed on Vibe.
 
 **Use it when:**
 - The team standardizes on Mistral models
@@ -294,6 +309,7 @@ This section states what Vibe's source at 3.1.5 shows. No pipeline has run on Vi
 - An agent file has no turn-cap key, and the thinking level belongs to a `[[models]]` entry, not to the agent
 - A heredoc never passes on the allow-list, so each ledger append rests on the approval policy
 - Hooks fail open unless a hook sets `strict = true`
+- The known gaps of the harness target are listed under [§ Mistral Vibe Is Experimental](#mistral-vibe-is-experimental)
 
 ### When to Use GitHub Copilot CLI
 

@@ -4,11 +4,7 @@ description: >-
   Security review checklists, threat model, severity classification,
   and supply chain verification for Java/Spring Boot applications.
   Load when conducting security reviews.
-compatibility:
-  - claude-code
-  - github-copilot
-  - opencode
-  - mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe
 reads:
   - docs/security-principles.md
 metadata:

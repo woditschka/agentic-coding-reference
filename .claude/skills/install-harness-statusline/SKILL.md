@@ -8,8 +8,7 @@ description: >-
   the user asks to install the cache tooling, set up the statusline, update the
   harness-stats scripts, or reconfigure cache reporting. Examples: "set up the
   statusline", "install harness-stats", "update the cache tooling".
-compatibility:
-  - claude-code
+compatibility: claude-code
 metadata:
   version: "2.0"
 ---

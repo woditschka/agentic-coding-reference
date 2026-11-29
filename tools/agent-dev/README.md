@@ -199,7 +199,7 @@ The lifetimes carry costs. Each project needs its own `/connect`, and a first ru
 
 ## vibe-dev
 
-`vibe-dev` runs Mistral Vibe in the same confinement. The proxy, the networks, the hardening, the fences, `access` and `cleanup` are the engine's. The table under [opencode-dev](#opencode-dev) carries the vibe-dev column; this section states what that column means. The facts about Vibe below are read from the source of `mistral-vibe` 3.1.5.
+`vibe-dev` runs Mistral Vibe in the same confinement. The proxy, the networks, the hardening, the fences, `access` and `cleanup` are the engine's. The table under [opencode-dev](#opencode-dev) carries the vibe-dev column; this section states what that column means. The facts about Vibe below are read from the source of `mistral-vibe` 3.1.5. The Mistral Vibe target is experimental; its known gaps are listed in [`cross-tool-strategy.md` § Mistral Vibe Is Experimental](../../docs/cross-tool-strategy.md#mistral-vibe-is-experimental).
 
 **Shared and isolated, as claude-dev.** Vibe keeps everything per user under `~/.vibe`. Inside, that directory is a private shadow at `~/.config/vibe-dev/state/vibe-state/<key>`, one per project, and `<key>.ow` under `--ow`. Eight names share read-only from the host when the host has them: `AGENTS.md`, `agents`, `hooks`, `hooks.toml`, `plugins`, `prompts`, `skills` and `skills.toml`. `hooks` is the directory Vibe's own examples keep hook scripts in, so the scripts cross with the `hooks.toml` that names them. Vibe also loads `~/.agents/skills`, so that one directory shares read-only into a per-run `~/.agents` shadow. Everything else stays private: `.env`, `trusted_folders.toml`, `config.toml`, `vibehistory`, the caches, logs, locks and worktrees. The host's Vibe install never crosses; the image carries its own.
 
@@ -238,7 +238,7 @@ The lifetimes carry costs. Each project needs its own `/connect`, and a first ru
 
 **Known, and left as they are.** Three engine behaviours are stated here and unchanged. `vibe-dev access --ow` prints `session: placeholder credential`, the engine's line for every tool without a relocated credential store, while a Vibe session on a peer sends no credential. The first-run hint prints when the project's `~/.vibe` shadow is empty. A `vibe-dev access` run creates the mount points of the read-only shares in that shadow. On a host with `~/.vibe` content it therefore uses the hint up before the first session. Vibe's own setup prompt still appears in that session. The engine's `shadow_file` checks a shadow path and then creates it, in every tool; a concurrent session of the same project can change that path between the two steps.
 
-**Verified by hand: NOT YET RUN.** No maintainer run has built the `vibe` stage or started a Vibe session in the container. The suites drive a stub engine and run the session's prepare step with the host's own `sh`, and with `dash` where the host has it. An operator's first run performs these checks, in order:
+**Verified by hand: the launcher only.** The launcher installs and prints its help. The image and a confined session have not been verified by a maintainer run beyond the owner's first session. The suites drive a stub engine and run the session's prepare step with the host's own `sh`, and with `dash` where the host has it. An operator's first run performs these checks, in order:
 
 1. `vibe-dev build` completes, and its last layer prints a version from `vibe --version`.
 2. `vibe-dev -- --version` prints the same version from inside a session container.

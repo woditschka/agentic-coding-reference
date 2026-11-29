@@ -10,8 +10,7 @@ description: >-
   back, and routes language-agnostic changes to core/, stack-specific ones to
   stacks/<stack>/, and realization rules to the stack's fragment. Load when
   the user invokes `/harvest <project-path>`.
-compatibility:
-  - claude-code
+compatibility: claude-code
 metadata:
   version: "3.0"
   author: team

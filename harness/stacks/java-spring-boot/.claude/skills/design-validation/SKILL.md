@@ -3,11 +3,7 @@ name: design-validation
 description: >-
   Architectural validation checklist for feature approval.
   Load when validating that features fit into the existing architecture.
-compatibility:
-  - claude-code
-  - github-copilot
-  - opencode
-  - mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe
 reads:
   - docs/architecture-principles.md
   - docs/security-principles.md

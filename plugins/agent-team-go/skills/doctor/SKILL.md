@@ -7,11 +7,7 @@ description: >-
   file. Load when onboarding
   a project, after a harness upgrade, or before starting pipeline work.
   Model-free, CI-runnable.
-compatibility:
-  - claude-code
-  - github-copilot
-  - opencode
-  - mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe
 metadata:
   version: "1.0"
   author: team

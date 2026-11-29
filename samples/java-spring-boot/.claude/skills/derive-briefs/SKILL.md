@@ -9,11 +9,7 @@ description: >-
   for a greenfield project, where the owner writes them as the work proceeds.
   Observed behavior is not an intended requirement; this skill records the
   difference instead of erasing it.
-compatibility:
-  - claude-code
-  - github-copilot
-  - opencode
-  - mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe
 reads:
   - docs/prd.md
   - docs/system-design.md

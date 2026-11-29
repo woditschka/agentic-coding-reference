@@ -6,9 +6,7 @@ description: >-
   imported)? Load when the user asks to check / diagnose / verify the IntelliJ
   (IDE / MCP / oracle) connection or status, or when an agent is about to rely on
   the IDE oracle's semantic results and needs to confirm they are trustworthy.
-compatibility:
-  - claude-code
-  - github-copilot
+compatibility: claude-code, github-copilot
 metadata:
   version: "1.2"
   author: team

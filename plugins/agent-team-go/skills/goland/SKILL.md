@@ -8,9 +8,7 @@ description: >-
   before reaching for grep on a Go-symbol question, and
   after any batch of edits. The agent is the sole writer; GoLand never mutates
   files and never runs code.
-compatibility:
-  - claude-code
-  - github-copilot
+compatibility: claude-code, github-copilot
 metadata:
   version: "1.1"
   author: team

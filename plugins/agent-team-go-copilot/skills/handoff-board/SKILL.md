@@ -7,11 +7,7 @@ description: >-
   where the pipeline stands, for a slice status, or for a review-progress
   summary. The writer side lives in handoff-append; routing lives in
   handoff-routing.
-compatibility:
-  - claude-code
-  - github-copilot
-  - opencode
-  - mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe
 metadata:
   version: "1.0"
   author: team

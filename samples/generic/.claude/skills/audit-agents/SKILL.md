@@ -4,11 +4,7 @@ description: >-
   Audit the agentic configuration for consistency, coherence, and conciseness.
   Load when modifying agent definitions, skills, or pipeline structure,
   or to verify cross-tool parity.
-compatibility:
-  - claude-code
-  - github-copilot
-  - opencode
-  - mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe
 metadata:
   version: "2.0"
   author: team

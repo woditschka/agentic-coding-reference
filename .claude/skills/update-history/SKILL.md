@@ -12,8 +12,7 @@ description: >-
   when significant root-level work has landed, before committing a milestone
   change, or as part of root maintenance alongside audit-harness,
   update-research, and upgrade-deps.
-compatibility:
-  - claude-code
+compatibility: claude-code
 metadata:
   version: "1.0"
   author: team

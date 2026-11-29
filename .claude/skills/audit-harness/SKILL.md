@@ -11,8 +11,7 @@ description: >-
   consistency checks across the samples.
   The root AGENTS.md maintainer loop states when each tier runs. Root-only
   (Claude Code).
-compatibility:
-  - claude-code
+compatibility: claude-code
 metadata:
   version: "2.1"
   author: team

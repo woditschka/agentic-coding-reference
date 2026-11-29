@@ -22,7 +22,7 @@ $ claude
 > /agent-team:marketplace-setup   # install the engine sliver; re-run per plugin update
 ```
 
-Either path ends the same way: open the project in the chosen tool, describe a feature, and the pipeline takes it from there. The install validates itself: `/materialize` runs the installed suites and the blocking doctor. `/audit-docs` reviews the briefs' content on demand. A project with existing code drafts its briefs from the source first with `/derive-briefs` ([Brownfield](#brownfield-fill-the-briefs-from-the-code)). The clone path's full procedure: [Onboard or upgrade: the steps](#onboard-or-upgrade-the-steps).
+Either path ends the same way: open the project in the chosen tool, describe a feature, and the pipeline takes it from there. The install validates itself: `/materialize` runs the installed suites and the blocking doctor. Each install or upgrade, on either path, ends with `/audit-docs` over the briefs, and the owner decides on its findings; it also runs on demand. A project with existing code drafts its briefs from the source first with `/derive-briefs` ([Brownfield](#brownfield-fill-the-briefs-from-the-code)). The clone path's full procedure: [Onboard or upgrade: the steps](#onboard-or-upgrade-the-steps).
 
 The monorepo root ships skills that form a bidirectional loop between this reference and real projects. They run from the root in Claude Code and detect the stack from the target's build marker. The marker table lives in the [`init` skill](../.claude/skills/init/SKILL.md), its code home in `harness/registry.py`. `/materialize` runs reference → project; `/harvest` runs the opposite direction, pulling generalizable improvements from the project back into `/harness`: language-agnostic findings land in `core/`, stack-specific ones in `stacks/<stack>/`.
 
@@ -40,7 +40,7 @@ Step 1 runs in the shell; every later step is a skill, run inside Claude Code fr
 1. **Check out the latest release.** In a clone of this reference: `git fetch --tags && git checkout $(git describe --tags --abbrev=0 origin/main)`. `main` may carry unreleased work stamped with the previous release date.
 2. **Provide a build skeleton.** The target must already hold a recognized build marker (the [`init` skill](../.claude/skills/init/SKILL.md)'s marker table); `/materialize` detects the stack from it and never generates build files. Create one with `go mod init`, `gradle init`, or Spring Initializr, or copy a `samples/` implementation as a starting template. A target with no recognized marker falls back to the **generic** stack: run `/materialize`, then bind the build in `scripts/stack.sh`.
 3. **Run `/materialize <project-path>`** from the reference root. On a new target it answers two prompts, project name and description, and asks which tool surfaces to install. The channel is **not** prompted: it is detected, defaulting a greenfield target to **copy** (see [Distribution channels](#distribution-channels)).
-4. **It scaffolds, installs, and validates.** A new target gets its project-owned files first (via `/init`): `AGENTS.md`, `.claude/settings.json`, `scripts/layout.toml`, `scripts/backlog.sh` (the `/next` tracker connector, unbound until a team binds it), the seven `docs/` briefs, and the `.gitignore` block. A project whose tools include `vibe` also gets `.vibe/config.toml` and `.vibe/hooks.toml`. The runtime install then runs per the command table above, ending with the doctor. On an upgrade, a `layout-gate-verbs` failure means the project's `[gate].verbs` predates a verb the gate now requires; `/materialize` proposes the one-line insertion.
+4. **It scaffolds, installs, and validates.** A new target gets its project-owned files first (via `/init`): `AGENTS.md`, `.claude/settings.json`, `scripts/layout.toml`, `scripts/backlog.sh` (the `/next` tracker connector, unbound until a team binds it), the seven `docs/` briefs, and the `.gitignore` block. A project whose tools include `vibe` also gets `.vibe/config.toml` and `.vibe/hooks.toml`. The runtime install then runs per the command table above, ending with the doctor. The run closes with `/audit-docs` over the briefs on the strongest model the project has configured; its findings go to the owner, and nothing is rewritten unasked. On an upgrade, a `layout-gate-verbs` failure means the project's `[gate].verbs` predates a verb the gate now requires; `/materialize` proposes the one-line insertion.
 5. **Commit.** Under the copy channel the runtime is committed with the project; under manifest it stays gitignored.
 
 ```bash
@@ -52,7 +52,7 @@ $ claude
 > /materialize ../my-service
 
 # Upgrade an existing project — same command. Reinstalls the runtime, prunes
-# orphans, keeps project skills/agents, runs the doctor.
+# orphans, keeps project skills/agents, runs the doctor and the docs audit.
 > /materialize ../my-existing-service
 
 # Harvest — pull improvements from the project back into the reference.
@@ -234,7 +234,7 @@ Only Claude Code supports a committed deny on raw writes; the other tools shape 
 
 ## Mistral Vibe (One-Time Setup)
 
-The Mistral Vibe target is built from Vibe's source and documentation, read at Vibe 3.1.5, and passes the battery. No pipeline has run on Vibe. A team adopting it verifies the steps below on its own machine first.
+The Mistral Vibe target is experimental: a project may select it, and it is not a supported path until the label drops. It is built from Vibe 3.1.5's source and documentation and passes the battery. No pipeline has completed on Vibe. The known gaps are listed in [`cross-tool-strategy.md` § Mistral Vibe Is Experimental](cross-tool-strategy.md#mistral-vibe-is-experimental). A team adopting it verifies the steps below on its own machine first.
 
 1. **Trust the folder.** Vibe reads the project's `AGENTS.md`, `.vibe/agents/` and `.vibe/config.toml` from a trusted folder only. An interactive `vibe` asks on first start in the project. A headless `vibe -p` never asks and takes `--trust` for that run. Nothing in the harness depends on a file under `~/.vibe`.
 2. **Keep `.vibe/config.toml`.** `/init` scaffolds it for a project whose tools include `vibe` and never overwrites it. Its `skill_paths` entry names `.claude/skills`, the one tree the harness ships skills in. Its bash allow-list restates Vibe's defaults and adds the three harness engines: `handoff.py`, `grading.py` and `changeset.py`. No build or test command is on it. The doctor's `vibe-config` check requires the skills entry and the handoff engine alone.

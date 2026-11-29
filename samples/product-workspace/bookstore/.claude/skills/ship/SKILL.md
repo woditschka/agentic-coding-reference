@@ -3,11 +3,7 @@ name: ship
 description: >-
   Run the quality gate, then commit staged and unstaged changes and push to the remote in one step.
   Load when the user asks to commit and push, or invokes /ship.
-compatibility:
-  - claude-code
-  - github-copilot
-  - opencode
-  - mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe
 metadata:
   version: "1.0"
   author: team

@@ -3,11 +3,7 @@ name: review-workflow
 description: >-
   Review process overview, feedback tag definitions, and output format.
   Load when conducting or processing code reviews.
-compatibility:
-  - claude-code
-  - github-copilot
-  - opencode
-  - mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe
 reads:
   - docs/testing-principles.md
   - docs/architecture-principles.md

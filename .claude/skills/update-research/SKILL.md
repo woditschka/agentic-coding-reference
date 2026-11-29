@@ -6,8 +6,7 @@ description: >-
   docs/open-weight-models.md, and the workflow doc's stamped sections. Fetches source URLs, compares claims
   against current doc, and reports drift. Use when updating the
   cross-tool strategy guide or checking for tool changes.
-compatibility:
-  - claude-code
+compatibility: claude-code
 metadata:
   version: "1.0"
   author: team

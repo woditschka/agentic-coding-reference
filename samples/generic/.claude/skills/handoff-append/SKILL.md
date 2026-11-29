@@ -5,11 +5,7 @@ description: >-
   records to .scratch/handoff.jsonl through scripts/handoff.py.
   Load when producing any handoff record — dispatch-start, a substantive
   record, or a consultation. The routing side lives in handoff-routing.
-compatibility:
-  - claude-code
-  - github-copilot
-  - opencode
-  - mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe
 metadata:
   version: "1.1"
   author: team

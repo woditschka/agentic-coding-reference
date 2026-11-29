@@ -5,11 +5,7 @@ description: >-
   then record the owner's request and decisions verbatim as an intake-decision
   record. Load when the user brings a feature request for discussion or
   invokes /intake.
-compatibility:
-  - claude-code
-  - github-copilot
-  - opencode
-  - mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe
 reads:
   - docs/prd.md
 metadata:

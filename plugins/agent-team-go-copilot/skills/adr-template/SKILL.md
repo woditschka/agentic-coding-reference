@@ -3,11 +3,7 @@ name: adr-template
 description: >-
   Architecture Decision Record format, naming conventions, and
   when to create ADRs. Load when making or documenting architectural decisions.
-compatibility:
-  - claude-code
-  - github-copilot
-  - opencode
-  - mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe
 reads:
   - docs/adr/
 metadata:

@@ -12,8 +12,7 @@ description: >-
   rewrites a pushed commit, never pushes. Run on a clean tree once the
   feature's last commit has landed, before /release-version. Root-only
   (Claude Code).
-compatibility:
-  - claude-code
+compatibility: claude-code
 metadata:
   version: "1.0"
   author: team

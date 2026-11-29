@@ -4,11 +4,7 @@ description: >-
   Code-quality checklist — language-agnostic principles, design placement
   and workload fit against the project's recorded briefs, and the per-section slots a stack
   fills in. Load when conducting code quality reviews.
-compatibility:
-  - claude-code
-  - github-copilot
-  - opencode
-  - mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe
 reads:
   - docs/architecture-principles.md
   - docs/system-design.md

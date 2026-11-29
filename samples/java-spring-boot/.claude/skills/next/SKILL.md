@@ -4,11 +4,7 @@ description: >-
   Reset feature context and recommend what to work on next from PRD coverage,
   git history, and the tracker connector.
   Load when the user asks "what's next" or invokes /next.
-compatibility:
-  - claude-code
-  - github-copilot
-  - opencode
-  - mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe
 reads:
   - docs/prd.md
 metadata:

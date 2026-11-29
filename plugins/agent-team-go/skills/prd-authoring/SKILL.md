@@ -3,11 +3,7 @@ name: prd-authoring
 description: >-
   PRD format conventions, boundary rules, and template references.
   Load when writing or reviewing product requirements.
-compatibility:
-  - claude-code
-  - github-copilot
-  - opencode
-  - mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe
 reads:
   - docs/prd.md
   - docs/ubiquitous-language.md

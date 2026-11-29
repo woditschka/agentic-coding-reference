@@ -5,11 +5,7 @@ description: >-
   gates, recovery, and the root-applied procedures. Load when coordinating
   feature delivery, checking pipeline state, or determining which agent to
   invoke next. The writer side of the log lives in handoff-append.
-compatibility:
-  - claude-code
-  - github-copilot
-  - opencode
-  - mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe
 metadata:
   version: "2.1"
   author: team

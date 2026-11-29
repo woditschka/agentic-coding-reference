@@ -11,8 +11,7 @@ description: >-
   the development container, or update the launcher or image definition.
   Examples: "install claude-dev", "update the container tooling", "set up the
   claude container".
-compatibility:
-  - claude-code
+compatibility: claude-code
 metadata:
   version: "2.4"
 ---

@@ -10,8 +10,7 @@ description: >-
   approval. Use when the user asks to install opencode-dev or to set up a
   confined OpenCode. Examples: "install opencode-dev", "set up the opencode
   container", "update the opencode launcher".
-compatibility:
-  - claude-code
+compatibility: claude-code
 metadata:
   version: "1.1"
 ---

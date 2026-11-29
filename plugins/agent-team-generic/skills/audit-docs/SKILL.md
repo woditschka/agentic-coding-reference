@@ -8,11 +8,7 @@ description: >-
   reports both. Load when you want to check the docs hold up — at onboarding,
   after a harness upgrade, or on request. The judgment half is advisory: it
   judges form, never philosophical direction.
-compatibility:
-  - claude-code
-  - github-copilot
-  - opencode
-  - mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe
 reads:
   - docs/prd.md
   - docs/system-design.md

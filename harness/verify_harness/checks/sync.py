@@ -793,19 +793,29 @@ def check_agent_body_parity(b: Battery) -> None:
 
 
 def _compatibility_problems(layer: Path) -> list[str]:
-    """Check every skill's `compatibility:` list against the registry's tool names."""
+    """Check every skill's `compatibility:` value: one string of registry tool names, comma-separated.
+
+    The Agent Skills frontmatter defines the field as a string, and Mistral
+    Vibe refuses to load a skill that carries a list there.
+    """
     problems: list[str] = []
     known = ", ".join(sorted(registry.COMPATIBILITY_NAMES))
     for skill in sorted((layer / ".claude/skills").glob("*/SKILL.md")):
-        block = re.search(
-            r"^compatibility:\n((?:  - .+\n)+)", read_text(skill), re.MULTILINE
-        )
-        if not block:
+        found = re.search(r"^compatibility:(.*)$", read_text(skill), re.MULTILINE)
+        if not found:
+            continue
+        value = found.group(1).strip()
+        if not value:
+            problems.append(
+                f"`compatibility:` in {rel(skill)} is not one string — write the "
+                "tool names on its line, comma-separated; a list stops Mistral "
+                "Vibe loading the skill"
+            )
             continue
         problems.extend(
             f"unknown compatibility name `{name.strip()}` in {rel(skill)} — "
             f"the registry knows {known}"
-            for name in re.findall(r"^  - (.+)$", block.group(1), re.MULTILINE)
+            for name in value.split(",")
             if name.strip() not in registry.COMPATIBILITY_NAMES
         )
     return problems

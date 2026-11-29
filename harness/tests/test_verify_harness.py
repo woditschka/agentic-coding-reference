@@ -257,6 +257,36 @@ class StackParallelCompleteness(unittest.TestCase):
         self.assertEqual(set.intersection(*per_stack), set(sync.STACK_PARALLEL_FILES))
 
 
+class SkillCompatibility(unittest.TestCase):
+    """A skill's compatibility value is one string of known tool names."""
+
+    def problems(self, frontmatter_line):
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = Path(tmp) / ".claude" / "skills" / "a-skill"
+            skill.mkdir(parents=True)
+            (skill / "SKILL.md").write_text(
+                f"---\nname: a-skill\n{frontmatter_line}---\nbody\n", encoding="utf-8"
+            )
+            with contextlib.redirect_stdout(io.StringIO()):
+                return sync._compatibility_problems(Path(tmp))
+
+    def test_one_string_of_known_names_passes(self):
+        self.assertEqual(
+            self.problems("compatibility: claude-code, mistral-vibe\n"), []
+        )
+
+    def test_a_list_is_refused_because_one_tool_cannot_load_it(self):
+        (problem,) = self.problems("compatibility:\n  - claude-code\n")
+        self.assertIn("not one string", problem)
+
+    def test_an_unknown_tool_name_is_named(self):
+        (problem,) = self.problems("compatibility: claude-code, some-other-tool\n")
+        self.assertIn("some-other-tool", problem)
+
+    def test_a_skill_without_the_field_passes(self):
+        self.assertEqual(self.problems(""), [])
+
+
 class FrontmatterSkills(unittest.TestCase):
     def test_block_list_values_are_returned_in_order(self):
         fm = "---\nname: x\nskills:\n  - handoff-append\n  - security-checks\n---\nbody"

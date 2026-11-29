@@ -4,11 +4,7 @@ description: >-
   Build, test, format, and lint requirements that must pass before
   code review. Load when checking implementation completeness or
   running the quality gate.
-compatibility:
-  - claude-code
-  - github-copilot
-  - opencode
-  - mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe
 reads:
   - docs/testing-principles.md
   - docs/architecture-principles.md

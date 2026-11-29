@@ -8,9 +8,7 @@ description: >-
   type, or checking for problems. Consult it before
   reaching for grep on a Java question, and after any batch of edits. The agent
   is the sole writer; IntelliJ never mutates files and never runs code.
-compatibility:
-  - claude-code
-  - github-copilot
+compatibility: claude-code, github-copilot
 metadata:
   version: "2.3"
   author: team

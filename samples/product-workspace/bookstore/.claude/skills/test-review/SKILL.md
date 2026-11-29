@@ -4,11 +4,7 @@ description: >-
   Test quality checklist, security-testing requirements, and dynamic-analysis
   expectations — language-agnostic, with per-section slots a stack fills in.
   Load when conducting test reviews.
-compatibility:
-  - claude-code
-  - github-copilot
-  - opencode
-  - mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe
 reads:
   - docs/testing-principles.md
   - docs/system-design.md

@@ -9,8 +9,7 @@ description: >-
   something worth remembering, when the owner asks what to do next or a
   release approaches, or when the owner picks an idea to build. Root-only
   (Claude Code).
-compatibility:
-  - claude-code
+compatibility: claude-code
 metadata:
   version: "1.0"
   author: team

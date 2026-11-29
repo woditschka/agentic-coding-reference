@@ -9,8 +9,7 @@ description: >-
   the harness-stats accounting, against upstream stable releases. Reports drift as a table, applies
   approved bumps to build files, version tables, and workflow pins, and
   verifies each change.
-compatibility:
-  - claude-code
+compatibility: claude-code
 metadata:
   version: "1.0"
   author: team
