@@ -61,6 +61,8 @@ $ claude
 
 A slice in progress during an upgrade carries no recorded starting commit. Its next review takes the full reviewer roster over everything not yet on the default branch.
 
+Two record rules refuse what earlier versions accepted. A `build-pass` without a coverage trace is refused for any slice with a `prd-entry`, so a slice in progress records the trace on its next build. A `prd-entry` with more than twelve acceptance criteria is refused at append. Ledgers written before the upgrade stay valid.
+
 ### Brownfield: fill the briefs from the code
 
 Onboarding scaffolds four `docs/` briefs as structure-only stubs and three with house defaults. A greenfield project fills the stubs as it goes. A project adopted with a history already answers them, in its source rather than in prose. **`/derive-briefs`** reads that answer out, and runs inside the target project rather than from the reference root.

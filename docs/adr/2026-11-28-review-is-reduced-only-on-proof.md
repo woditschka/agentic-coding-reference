@@ -50,7 +50,7 @@ Two earlier records accepted part of this. [Fresh-eyes review](2026-06-21-fresh-
 
 - The requirement gate runs on the latest product entry wherever it sits. The scope lock stays with the latest record, since it compares against the last commit.
 - A human re-intake newer than the requirement re-steers the slice, whatever arrives after it.
-- A refactor sibling's resume is returned by the original requirement's own routing.
+- A refactor sibling's resume is returned by the original requirement's own routing. A closed refactor resumes its requirement once; a further `refactor-first` verdict starts a new wait, and a requirement that opens with its own intake is no one's refactor.
 - A consultation response closes the question it names and the same author's earlier ones, never another author's.
 - An autofix record is checked by the audit at the gate, not at append.
 
@@ -64,7 +64,7 @@ Two earlier records accepted part of this. [Fresh-eyes review](2026-06-21-fresh-
 
 **Negative**
 
-- Fix rounds cost more review. No sweep has measured it.
+- Fix rounds cost more review. With the wider review alone, the dev sweep `dev-fe53594b` read 24.5% above v0.5.1 on the cost per passing run, against a 12% threshold, on 9 of 15 cells. Six of its 7 feature pipelines needed a further review round. The acceptance stays pending on a complete sweep.
 - The scope lock still compares against the last commit, so a committed requirement change escapes it.
 - Files that a committed `.gitignore` or a global exclude hides are still invisible to the snapshot, and clean filters are not neutralised.
 - A slice in progress during an upgrade takes one full review over everything not on the default branch.
@@ -73,6 +73,11 @@ Two earlier records accepted part of this. [Fresh-eyes review](2026-06-21-fresh-
 - A pull or merge mid-slice enters the change set.
 - A fix round that touches only tests or only documentation also brings that surface's reviewer.
 - A refactor sibling records no start and takes the full roster.
+- The `refactor-first` path has run in no recorded pipeline. A scripted simulation of its flows through the real router is its evidence.
+- With two requirements waiting on refactors at once, a refactor's owner is inferred from record order and can be the wrong one. No record links a refactor to its requirement. Two tests hold the known cases as expected failures.
+- A refactor slice has no `design-block`, so a stalled implementer or a failed build inside it escalates each time instead of continuing or retrying.
+- A refactor split into slices hands back to its requirement after the first slice.
+- Only a slice the design expert opens with its own `prd-entry` counts as a refactor. The ordinary single-refactor flow is the part of this path that is sound.
 - A project's own script beside the engine, such as `scripts/stack.sh`, takes the full roster.
 - Any requirement opened while another waits on a refactor counts as that refactor.
 - Four defects of the same review are not fixed here:

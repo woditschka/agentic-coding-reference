@@ -103,7 +103,7 @@ The model pins name the same release in each tool's syntax on three tools. Mistr
 
 The Copilot pin is a two-entry fallback chain: Copilot silently substitutes its session default for an unavailable model, so the chain pins the fallback to the prior same-tier release. Running the pins on another provider is an operator-side mapping per tool with the pins untouched; [`open-weight-models.md`](open-weight-models.md#the-mapping) carries it, Copilot CLI's session-level own-provider variables included. Invocation differs per tool. Claude Code invokes skills with `/<skill>` and delegates via the Agent tool. OpenCode references `.claude/skills/<skill>/SKILL.md` and delegates with `@mention`. Copilot CLI uses `/fleet` for parallel review. Mistral Vibe loads a `user-invocable` skill with `/<skill>` and delegates through `agents.spawn`. Vibe rejects an agent file whose `active_model` names an alias the session does not define, and never falls back to the session's model.
 
-The tier ladder ([ADR 2026-09-01](adr/2026-06-11-model-tiering.md)) runs on every tool: the deterministic router names `feature-implementer-routine` for `routine`-rated initial implementations and all-autofix fix rounds, and all four tools dispatch what the router names. The variant pins the checklist tier's model, so the saving lands on Claude Code, Copilot CLI and OpenCode. On Mistral Vibe the variant stays as a file, so routing is the same on all four tools, and it runs the same model as the plain implementer. The Claude Code copy also pins the tier's `effort`; the Copilot, OpenCode and Vibe mirrors carry no effort control. The battery fails a Vibe head on any other alias. Adherence is prompt-discipline like every dispatch. `handoff.py tier` re-derives the tier the ledger prescribes; which agent file a tool loaded is not recorded, so adherence shows in cost, never in the ledger.
+The tier ladder ([ADR 2026-09-01](adr/2026-06-11-model-tiering.md)) is tool-neutral: the deterministic router names `feature-implementer-routine` for `routine`-rated initial implementations and all-autofix fix rounds, and its decision is the same on every tool. Every recorded run executed on Claude Code; no run has measured Copilot CLI or OpenCode. On Mistral Vibe the dispatch of a named agent is untried. The variant pins the checklist tier's model, so the saving lands on Claude Code, Copilot CLI and OpenCode. On Mistral Vibe the variant stays as a file, so the router needs no per-tool branch, and it runs the same model as the plain implementer. The Claude Code copy also pins the tier's `effort`; the Copilot, OpenCode and Vibe mirrors carry no effort control. The battery fails a Vibe head on any other alias. Adherence is prompt-discipline like every dispatch. `handoff.py tier` re-derives the tier the ledger prescribes; which agent file a tool loaded is not recorded, so adherence shows in cost, never in the ledger.
 
 ### What Holds on Each Tool
 
@@ -153,15 +153,15 @@ Every recorded eval run executed on Claude Code. The Copilot CLI and OpenCode co
 
 The Mistral Vibe target is experimental: a consumer may select it, and it is not a supported path until the label drops. Proven: the target is built from Vibe 3.1.5's source and documentation and passes the battery. Not proven: no pipeline has completed on Vibe. The label drops when the by-hand run in [ADR 2026-11-28](adr/2026-11-28-mistral-vibe-as-a-fourth-tool.md#dropping-the-experimental-label) passes.
 
-A first by-hand session ran on 2026-11-29, in a fresh Go project installed with tools `claude` and `vibe`. This list is the canonical statement of the known gaps; other documents point here.
+The gaps below are read from one by-hand session on Mistral Vibe 3.1.5 (2026-11-29), in a fresh Go project installed with tools `claude` and `vibe`. This list is the canonical statement of the known gaps; other documents point here.
 
-- **The root does not enter the pipeline unasked.** The root session wrote code directly and entered the pipeline only when asked. The rules file reaches the session, wrapped by Vibe with the line "this context may or may not be relevant to your tasks".
+- **The root does not enter the pipeline unasked.** In that session the root writes code directly and enters the pipeline only when asked. The rules file reaches the session, wrapped by Vibe with the line "this context may or may not be relevant to your tasks".
 - **Named dispatch is untried.** Starting a named agent from a Vibe root (`agents.spawn` with `config_name`) is untried, and the shipped text does not name that tool.
 - **The rules file in a subagent is untraced.** Whether a Vibe subagent receives the rules file is untraced.
 - **One of nine hook types is used.** The harness registers `post_agent` alone, and none that adds context at session start or refuses a tool call.
 - **`vibe-dev` is unverified beyond one session.** The launcher installs and prints its help. The image and a confined session have not been verified by a maintainer run beyond the owner's first session.
 
-One finding is closed. Vibe accepts one string as a skill's `compatibility` value and refuses a skill that carries a list. Every harness skill carries one string, and the battery requires that form.
+Vibe accepts one string as a skill's `compatibility` value and refuses a skill that carries a list. Every harness skill carries one string, and the battery requires that form.
 
 ### Reaching a Second Root
 

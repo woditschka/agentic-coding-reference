@@ -4,7 +4,7 @@
 
 ## Context
 
-The harness ran on three tools: Claude Code, Copilot CLI and OpenCode. The [rules-file decision](2026-11-24-agents-md-as-the-rules-file.md) named Mistral Vibe as the next candidate, since it reads `AGENTS.md` and nothing else.
+The harness targeted three tools: Claude Code, Copilot CLI and OpenCode. Every recorded run executed on Claude Code. The [rules-file decision](2026-11-24-agents-md-as-the-rules-file.md) named Mistral Vibe as the next candidate, since it reads `AGENTS.md` and nothing else.
 
 Vibe 3.1.5 was read from its source on 2026-11-28. Five facts decide what a target can be:
 
@@ -43,7 +43,7 @@ A sixth fact is about the reference, not about Vibe. The [distribution-channels 
 - **The row.** `vibe`, agents in `.vibe/agents/*.toml`, not a plugin target, compatibility name `mistral-vibe`.
 - **The mirror has a second format, chosen by the suffix.** A hand-owned head of top-level keys ends in `instructions = '''`; the renderer writes the body and the closing delimiter. It refuses a body that holds the delimiter and a head that opens a table first. It never creates a file.
 - **The battery holds the body byte for byte** through `tomllib`, the description to the base, and the head to a vocabulary: `agent_type = "subagent"`, a non-empty `enabled_tools` of known names, and Vibe's 65,536-character limit.
-- **One model, pinned in every agent file.** Each head pins `mistral-large-4-0`. Public coding-agent benchmarks of November 2026 place Mistral's strongest model at or near the harness's second Claude tier, so a weaker second tier has no place. The pin stays in the files, as on the other tools: an upgrade replaces them, where the project config is written once. The alias carries Vibe's built-in thinking level, `high`. The routine implementer stays a file on Vibe and runs the same model as the plain one, so routing is the same on four tools.
+- **One model, pinned in every agent file.** Each head pins `mistral-large-4-0`. Public coding-agent benchmarks of November 2026 place Mistral's strongest model at or near the harness's second Claude tier, so a weaker second tier has no place. The pin stays in the files, as on the other tools: an upgrade replaces them, where the project config is written once. The alias carries Vibe's built-in thinking level, `high`. The routine implementer stays a file on Vibe and runs the same model as the plain one, so the router and its decisions are tool-neutral. Three tools have run them; on Vibe the dispatch of a named agent is untried.
 - **No turn cap, no effort pin and no `toolCallBudget` key.** Vibe has none of the first two and warns on an unknown key. No budget reaches a Vibe agent: the bodies point at a key the head cannot carry.
 - **Each skill's `compatibility` value is one string.** Vibe accepts one string and refuses a skill that carries a list. The battery requires that form.
 - **No head grants the `skill` tool,** as on the other mirrors. A Vibe agent reads its skills by path, and nothing is preloaded.

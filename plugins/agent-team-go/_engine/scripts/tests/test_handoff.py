@@ -4,6 +4,7 @@
 import concurrent.futures
 import contextlib
 import io
+import itertools
 import json
 import os
 import re
@@ -2505,18 +2506,16 @@ class ScopeLockDelta(RouteCase):
         )
 
 
-class RefactorResumeRecorded(RouteCase):
-    """A refactor sibling that completes hands the designer back to the original requirement, in a run that records its decisions."""
+class RecordedRefactorCase(RouteCase):
+    """A run that records its decisions, with the grading child answered as passed."""
 
-    ORIGINAL = "REQ-AA-001"
-    SIBLING = "REQ-BB-001"
     DESIGNER = "system-design-expert"
     PRODUCT = "product-requirements-expert"
     GRADER = "change-grader"
 
     def setUp(self):
         super().setUp()
-        # The grading child is a process boundary this routing scenario does
+        # The grading child is a process boundary these routing scenarios do
         # not exercise: every coverage check it asks for is answered as passed.
         passed = subprocess.CompletedProcess([], 0, stdout="", stderr="")
         spawn = subprocess.run
@@ -2545,6 +2544,40 @@ class RefactorResumeRecorded(RouteCase):
                 "responding_to": [1],
             }
         )
+
+    def order(self, agent, req_id):
+        """Record the coordinator's order of one agent for a requirement, off the table."""
+        code, _, err = self.run_cli(
+            "route-override",
+            "--req-id",
+            req_id,
+            "--next",
+            agent,
+            "--reason",
+            "the coordinator orders it",
+            "--file",
+            str(self.log),
+            "--schemas",
+            str(self.schemas),
+        )
+        self.assertEqual(code, 0, err)
+
+    def ledger(self):
+        lines = self.log.read_text(encoding="utf-8").splitlines()
+        return [json.loads(line) for line in lines]
+
+    def resumes(self):
+        """Return the req_id of every recorded refactor-resume decision, in ledger order."""
+        return [
+            r["req_id"] for r in self.ledger() if r.get("rule") == "refactor-resume"
+        ]
+
+
+class RefactorResumeRecorded(RecordedRefactorCase):
+    """A refactor sibling that completes hands the designer back to the original requirement, in a run that records its decisions."""
+
+    ORIGINAL = "REQ-AA-001"
+    SIBLING = "REQ-BB-001"
 
     def a_completed_sibling(self):
         original, sibling = self.ORIGINAL, self.SIBLING
@@ -2587,12 +2620,6 @@ class RefactorResumeRecorded(RouteCase):
         self.decide(sibling)
         self.assertEqual(self.start(self.GRADER, sibling)[0], 0)
         self.record("grader-verdict", sibling, author=self.GRADER, verdict="skim")
-
-    def resumes(self):
-        """Return the req_id of every recorded refactor-resume decision, in ledger order."""
-        lines = self.log.read_text(encoding="utf-8").splitlines()
-        records = [json.loads(line) for line in lines]
-        return [r["req_id"] for r in records if r.get("rule") == "refactor-resume"]
 
     def test_the_designer_may_start_under_the_original_requirement(self):
         self.a_completed_sibling()
@@ -2677,3 +2704,418 @@ class RefactorResumeRecorded(RouteCase):
         code, _, _ = self.start(self.DESIGNER, "REQ-CC-001")
 
         self.assertEqual(code, 1)
+
+
+REFACTOR_FIRST = "refactor-first"
+COVERED = "covered"
+# The designer starts and writes nothing.
+SILENT = None
+# More decisions than any scripted run needs: a run still going past it is looping.
+STEP_BUDGET = 60
+AN_ORIGINAL = "REQ-AA-001"
+ANOTHER_ORIGINAL = "REQ-CC-001"
+AN_UNRELATED_REQUIREMENT = "REQ-UU-001"
+A_BUG_FIX = "REQ-FF-001"
+FIRST_RETRY = 1
+FIRST_OF_TWO_SLICES = {"index": 1, "of": 2}
+THE_FIRST_REFACTOR = "REQ-RA-001"
+THE_SECOND_REFACTOR = "REQ-RB-001"
+THE_THIRD_REFACTOR = "REQ-RC-001"
+GRADING_OFF = "[harness]\nauto_grade = false\n"
+
+
+class RefactorFirstFlow(RecordedRefactorCase):
+    """Whole refactor-first runs through the recording engine: a script of designer verdicts plays the agents.
+
+    Each run follows every decision the engine records until each original
+    requirement ends. A run that passes the step budget, repeats a decision
+    with no new record between, or lets a requirement leave its wait while
+    its own refactor is unfinished fails.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.verdicts = {}
+        self.refactor_of = {}
+        self.minted = 0
+        self.steps = 0
+        self.entry_first = False
+        self.held_entries = None
+        self.refactor_plan = None
+        self.latest = None
+
+    def peek(self, req_id):
+        """Return the requirement's decision without recording it."""
+        return self.route("--req-id", req_id)
+
+    def open(self, req_id):
+        """Record the human's intake of a requirement and return its lane."""
+        self.record("intake-decision", req_id, author="human")
+        return [req_id]
+
+    def play(self, agent, req_id):
+        """Append what one dispatched agent writes for the requirement."""
+        self.assertEqual(self.start(agent, req_id)[0], 0)
+        if agent == self.DESIGNER:
+            self.triage(req_id)
+        elif agent == self.PRODUCT:
+            self.record("prd-entry", req_id, author=agent)
+        elif agent == self.GRADER:
+            self.record("grader-verdict", req_id, author=agent, verdict="skim")
+        elif agent in FLOOR:
+            self.record(
+                "review-feedback", req_id, author=agent, verdict="approved", findings=[]
+            )
+        else:
+            self.record("build-pass", req_id, author=agent)
+
+    def triage(self, req_id):
+        """Write the designer's next scripted verdict, with the sibling entry a refactor-first verdict carries."""
+        verdict = self.verdicts[req_id].pop(0)
+        if verdict is SILENT:
+            return
+        earlier = [
+            line
+            for line, raw in enumerate(self.ledger(), 1)
+            if raw["type"] == "design-block" and raw["req_id"] == req_id
+        ]
+        supersedes = {"supersedes_record_at": earlier[-1]} if earlier else {}
+        block = {"author": self.DESIGNER, "verdict": verdict, **supersedes}
+        if verdict != REFACTOR_FIRST:
+            self.record("design-block", req_id, **block)
+            return
+        self.minted += 1
+        sibling = f"REQ-R{chr(ord('A') + self.minted - 1)}-001"
+        self.refactor_of[req_id] = sibling
+        plan = {"slice_of": self.refactor_plan} if self.refactor_plan else {}
+        entry = {"author": self.DESIGNER, **plan}
+        if self.held_entries is not None:
+            self.record("design-block", req_id, **block)
+            self.held_entries.append(sibling)
+        elif self.entry_first:
+            self.record("prd-entry", sibling, **entry)
+            self.record("design-block", req_id, **block)
+        else:
+            self.record("design-block", req_id, **block)
+            self.record("prd-entry", sibling, **entry)
+
+    def order_the_refactor(self, lane):
+        """Play the coordinator on a refactor-first escalation: the sibling's first agent is ordered off the table."""
+        sibling = self.refactor_of[lane[-1]]
+        lane.append(sibling)
+        self.decide(sibling)
+        agent = self.DESIGNER if self.verdicts.get(sibling) else IMPLEMENTER
+        self.order(agent, sibling)
+        self.play(agent, sibling)
+
+    def step(self, lane, *, holds_the_wait=True):
+        """Record the next decision of the lane's open slice and play it; return the decision when it ends the lane."""
+        self.steps += 1
+        if self.steps > STEP_BUDGET:
+            self.fail(f"no end within {STEP_BUDGET} decisions; latest {self.latest}")
+        if holds_the_wait:
+            self.assert_the_waits_hold(lane)
+        decision = self.decide(lane[-1])
+        agent_records = sum(
+            1 for raw in self.ledger() if raw["type"] != "route-decision"
+        )
+        seen = (decision["req_id"], decision["rule"], agent_records)
+        self.assertNotEqual(seen, self.latest, "the same decision with no new record")
+        self.latest = seen
+        self.assertIn(
+            decision["req_id"], lane, f"a decision outside the lane: {decision}"
+        )
+        while lane[-1] != decision["req_id"]:
+            lane.pop()
+        if decision["decision"] == "dispatch":
+            for agent in decision["next"]:
+                self.play(agent, decision["req_id"])
+        elif decision["rule"] == REFACTOR_FIRST:
+            self.order_the_refactor(lane)
+        else:
+            lane.pop()
+            return None if lane else decision
+        return None
+
+    def assert_the_waits_hold(self, lane):
+        """Assert each waiting requirement of the lane answers with its wait, or with the resume its own refactor earned."""
+        for waiting, refactor in itertools.pairwise(lane):
+            decision = self.peek(waiting)
+            earned = decision.get("context", {}).get("refactor_req_id") == refactor
+            self.assertTrue(
+                decision["rule"] == REFACTOR_FIRST
+                or (decision["rule"] == "refactor-resume" and earned),
+                f"{waiting} left its wait on {refactor}: {decision}",
+            )
+
+    def built(self):
+        """Return the requirement of every build-pass, in ledger order."""
+        return [raw["req_id"] for raw in self.ledger() if raw["type"] == "build-pass"]
+
+    def run_until_waiting(self, lane):
+        """Play the lane until the coordinator has ordered its first refactor."""
+        while len(lane) == 1:
+            self.step(lane)
+
+    def run_until_the_verdict(self, lane):
+        """Play the lane until the designer has entered its refactor, the coordinator still to order it."""
+        while lane[0] not in self.refactor_of:
+            self.step(lane)
+        return self.refactor_of[lane[0]]
+
+    def run_until_graded(self, lane):
+        """Play the lane until its first slice to be graded has its verdict."""
+        while "grader-verdict" not in [raw["type"] for raw in self.ledger()]:
+            self.step(lane)
+
+    def run_to_the_end(self, *lanes, holds_the_wait=True):
+        """Play the lanes in turn until each ends; return the rule that ended each original."""
+        ended = {}
+        open_lanes = [lane for lane in lanes if lane]
+        while open_lanes:
+            lane = open_lanes.pop(0)
+            original = lane[0]
+            last = self.step(lane, holds_the_wait=holds_the_wait)
+            if last is None:
+                open_lanes.append(lane)
+            else:
+                ended[original] = last["rule"]
+        return ended
+
+    def test_one_refactor_then_the_original_is_built_to_completion(self):
+        self.verdicts = {AN_ORIGINAL: [REFACTOR_FIRST, COVERED]}
+
+        ended = self.run_to_the_end(self.open(AN_ORIGINAL))
+
+        self.assertEqual(ended, {AN_ORIGINAL: "feature-complete"})
+        self.assertEqual(self.built(), [THE_FIRST_REFACTOR, AN_ORIGINAL])
+        self.assertEqual(self.resumes(), [AN_ORIGINAL])
+
+    def test_a_verdict_emitted_again_before_the_refactor_closes_still_completes(self):
+        self.verdicts = {AN_ORIGINAL: [REFACTOR_FIRST, COVERED]}
+        lane = self.open(AN_ORIGINAL)
+        self.run_until_waiting(lane)
+        the_refactor_under_way = self.refactor_of[AN_ORIGINAL]
+        self.order(self.DESIGNER, AN_ORIGINAL)
+        self.verdicts[AN_ORIGINAL].insert(0, REFACTOR_FIRST)
+
+        self.play(self.DESIGNER, AN_ORIGINAL)
+        self.refactor_of[AN_ORIGINAL] = the_refactor_under_way
+        ended = self.run_to_the_end(lane)
+
+        self.assertEqual(ended, {AN_ORIGINAL: "feature-complete"})
+        self.assertEqual(self.resumes(), [AN_ORIGINAL])
+
+    def test_a_second_refactor_ordered_after_the_first_closed_completes(self):
+        self.verdicts = {AN_ORIGINAL: [REFACTOR_FIRST, REFACTOR_FIRST, COVERED]}
+
+        ended = self.run_to_the_end(self.open(AN_ORIGINAL))
+
+        self.assertEqual(ended, {AN_ORIGINAL: "feature-complete"})
+        self.assertEqual(
+            self.built(), [THE_FIRST_REFACTOR, THE_SECOND_REFACTOR, AN_ORIGINAL]
+        )
+        self.assertEqual(self.resumes(), [AN_ORIGINAL] * 2)
+
+    def test_three_refactors_in_a_row_complete(self):
+        self.verdicts = {AN_ORIGINAL: [*[REFACTOR_FIRST] * 3, COVERED]}
+
+        ended = self.run_to_the_end(self.open(AN_ORIGINAL))
+
+        self.assertEqual(ended, {AN_ORIGINAL: "feature-complete"})
+        self.assertEqual(
+            self.built(),
+            [THE_FIRST_REFACTOR, THE_SECOND_REFACTOR, THE_THIRD_REFACTOR, AN_ORIGINAL],
+        )
+        self.assertEqual(self.resumes(), [AN_ORIGINAL] * 3)
+
+    def test_two_waiting_requirements_each_resume_on_their_own_refactor(self):
+        self.verdicts = {
+            AN_ORIGINAL: [REFACTOR_FIRST, COVERED],
+            ANOTHER_ORIGINAL: [REFACTOR_FIRST, COVERED],
+        }
+
+        ended = self.run_to_the_end(self.open(AN_ORIGINAL), self.open(ANOTHER_ORIGINAL))
+
+        self.assertEqual(
+            ended,
+            {AN_ORIGINAL: "feature-complete", ANOTHER_ORIGINAL: "feature-complete"},
+        )
+        self.assertEqual(sorted(self.resumes()), [AN_ORIGINAL, ANOTHER_ORIGINAL])
+
+    def test_a_refactor_that_needs_a_refactor_of_its_own_holds_the_original(self):
+        self.verdicts = {
+            AN_ORIGINAL: [REFACTOR_FIRST, COVERED],
+            THE_FIRST_REFACTOR: [REFACTOR_FIRST, COVERED],
+        }
+
+        ended = self.run_to_the_end(self.open(AN_ORIGINAL))
+
+        self.assertEqual(ended, {AN_ORIGINAL: "feature-complete"})
+        self.assertEqual(
+            self.built(), [THE_SECOND_REFACTOR, THE_FIRST_REFACTOR, AN_ORIGINAL]
+        )
+        self.assertEqual(self.resumes(), [THE_FIRST_REFACTOR, AN_ORIGINAL])
+
+    def test_an_unrelated_requirement_completes_beside_the_wait_and_resumes_nothing(
+        self,
+    ):
+        self.verdicts = {
+            AN_ORIGINAL: [REFACTOR_FIRST, COVERED],
+            AN_UNRELATED_REQUIREMENT: [COVERED],
+        }
+        waiting = self.open(AN_ORIGINAL)
+        self.run_until_waiting(waiting)
+
+        unrelated = self.run_to_the_end(self.open(AN_UNRELATED_REQUIREMENT))
+        still_waiting = self.peek(AN_ORIGINAL)
+        ended = self.run_to_the_end(waiting)
+
+        self.assertEqual(unrelated, {AN_UNRELATED_REQUIREMENT: "feature-complete"})
+        self.assertEqual(still_waiting["rule"], REFACTOR_FIRST)
+        self.assertEqual(ended, {AN_ORIGINAL: "feature-complete"})
+        self.assertEqual(self.resumes(), [AN_ORIGINAL])
+
+    def test_a_slice_the_implementer_opened_beside_the_wait_completes_and_resumes_nothing(
+        self,
+    ):
+        self.verdicts = {AN_ORIGINAL: [REFACTOR_FIRST, COVERED]}
+        waiting = self.open(AN_ORIGINAL)
+        self.run_until_waiting(waiting)
+
+        self.play(IMPLEMENTER, A_BUG_FIX)
+        beside = self.run_to_the_end([A_BUG_FIX])
+        still_waiting = self.peek(AN_ORIGINAL)
+        ended = self.run_to_the_end(waiting)
+
+        self.assertEqual(beside, {A_BUG_FIX: "feature-complete"})
+        self.assertEqual(still_waiting["rule"], REFACTOR_FIRST)
+        self.assertEqual(ended, {AN_ORIGINAL: "feature-complete"})
+        self.assertEqual(self.resumes(), [AN_ORIGINAL])
+
+    @unittest.expectedFailure
+    def test_an_implementer_that_stalls_inside_a_refactor_is_continued(self):
+        # Known limit: a refactor slice has no design-block, so the stall escalates truncation-before-design.
+        self.verdicts = {AN_ORIGINAL: [REFACTOR_FIRST, COVERED]}
+        refactor = self.run_until_the_verdict(self.open(AN_ORIGINAL))
+        self.order(IMPLEMENTER, refactor)
+
+        self.assertEqual(self.start(IMPLEMENTER, refactor)[0], 0)
+        stalled = self.decide(refactor)
+
+        self.assertEqual(stalled["rule"], "truncation-continue")
+
+    @unittest.expectedFailure
+    def test_a_build_that_fails_inside_a_refactor_is_retried(self):
+        # Known limit: a refactor slice has no design-block, so the failure escalates failure-without-design.
+        self.verdicts = {AN_ORIGINAL: [REFACTOR_FIRST, COVERED]}
+        refactor = self.run_until_the_verdict(self.open(AN_ORIGINAL))
+        self.order(IMPLEMENTER, refactor)
+        self.assertEqual(self.start(IMPLEMENTER, refactor)[0], 0)
+
+        self.record("build-failure", refactor, author=IMPLEMENTER, retry=FIRST_RETRY)
+        failed = self.decide(refactor)
+
+        self.assertEqual(failed["rule"], "build-retry")
+
+    @unittest.expectedFailure
+    def test_a_refactor_split_in_two_holds_the_original_until_its_last_slice(self):
+        # Known limit: a refactor that closes its first planned slice resumes the original at once.
+        self.verdicts = {AN_ORIGINAL: [REFACTOR_FIRST, COVERED]}
+        self.refactor_plan = FIRST_OF_TWO_SLICES
+        lane = self.open(AN_ORIGINAL)
+
+        self.run_until_graded(lane)
+        after_the_first_slice = self.peek(AN_ORIGINAL)
+
+        self.assertEqual(after_the_first_slice["rule"], REFACTOR_FIRST)
+
+    def test_a_new_entry_on_a_waiting_requirement_sends_it_back_to_triage(self):
+        self.verdicts = {AN_ORIGINAL: [REFACTOR_FIRST, REFACTOR_FIRST, COVERED]}
+        lane = self.open(AN_ORIGINAL)
+        self.run_until_waiting(lane)
+        self.order(self.PRODUCT, AN_ORIGINAL)
+
+        self.play(self.PRODUCT, AN_ORIGINAL)
+        re_entered = self.peek(AN_ORIGINAL)
+        ended = self.run_to_the_end(lane, holds_the_wait=False)
+
+        self.assertEqual(
+            (re_entered["rule"], re_entered["next"]), ("prd-approved", [self.DESIGNER])
+        )
+        self.assertEqual(ended, {AN_ORIGINAL: "feature-complete"})
+        self.assertEqual(
+            self.built(), [THE_FIRST_REFACTOR, THE_SECOND_REFACTOR, AN_ORIGINAL]
+        )
+        self.assertEqual(self.resumes(), [AN_ORIGINAL])
+
+    def test_with_grading_off_the_rosters_approval_closes_the_refactor(self):
+        self.layout.write_text(GRADING_OFF, encoding="utf-8")
+        self.verdicts = {AN_ORIGINAL: [REFACTOR_FIRST, COVERED]}
+
+        ended = self.run_to_the_end(self.open(AN_ORIGINAL))
+
+        self.assertEqual(ended, {AN_ORIGINAL: "feature-complete"})
+        self.assertEqual(self.resumes(), [AN_ORIGINAL])
+        self.assertNotIn("grader-verdict", [raw["type"] for raw in self.ledger()])
+
+    def test_a_designer_silent_after_the_resume_halts_the_original(self):
+        self.verdicts = {AN_ORIGINAL: [REFACTOR_FIRST, *[SILENT] * STEP_BUDGET]}
+
+        ended = self.run_to_the_end(self.open(AN_ORIGINAL))
+
+        self.assertEqual(ended, {AN_ORIGINAL: "expert-stalled"})
+        self.assertEqual(self.resumes(), [AN_ORIGINAL])
+
+    def test_a_refactor_entered_before_its_verdict_is_built_and_resumes(self):
+        self.entry_first = True
+        self.verdicts = {AN_ORIGINAL: [REFACTOR_FIRST, REFACTOR_FIRST, COVERED]}
+
+        ended = self.run_to_the_end(self.open(AN_ORIGINAL))
+
+        self.assertEqual(ended, {AN_ORIGINAL: "feature-complete"})
+        self.assertEqual(
+            self.built(), [THE_FIRST_REFACTOR, THE_SECOND_REFACTOR, AN_ORIGINAL]
+        )
+        self.assertEqual(self.resumes(), [AN_ORIGINAL] * 2)
+
+    @unittest.expectedFailure
+    def test_a_second_refactor_opened_while_another_requirement_waits_is_its_own(self):
+        # Known limit: with two requirements waiting, line order gives the later wait the new slice.
+        self.verdicts = {
+            AN_ORIGINAL: [REFACTOR_FIRST, COVERED],
+            ANOTHER_ORIGINAL: [REFACTOR_FIRST, COVERED],
+        }
+        lane = self.open(AN_ORIGINAL)
+        self.run_until_waiting(lane)
+        self.run_until_waiting(self.open(ANOTHER_ORIGINAL))
+        self.order(self.DESIGNER, AN_ORIGINAL)
+        self.verdicts[AN_ORIGINAL].insert(0, REFACTOR_FIRST)
+
+        self.play(self.DESIGNER, AN_ORIGINAL)
+        lane.pop()
+        self.order_the_refactor(lane)
+        ended = self.run_to_the_end(lane)
+
+        self.assertEqual(ended, {AN_ORIGINAL: "feature-complete"})
+
+    @unittest.expectedFailure
+    def test_refactors_entered_after_two_interleaved_verdicts_are_each_their_own(self):
+        # Known limit: both entries follow both verdicts, and line order gives both to the later wait.
+        self.verdicts = {
+            AN_ORIGINAL: [REFACTOR_FIRST, COVERED],
+            ANOTHER_ORIGINAL: [REFACTOR_FIRST, COVERED],
+        }
+        self.held_entries = []
+        lanes = [self.open(AN_ORIGINAL), self.open(ANOTHER_ORIGINAL)]
+        for lane in (*lanes, *lanes):
+            self.step(lane)
+
+        for sibling in self.held_entries:
+            self.record("prd-entry", sibling, author=self.DESIGNER)
+        ended = self.run_to_the_end(*lanes)
+
+        self.assertEqual(
+            ended,
+            {AN_ORIGINAL: "feature-complete", ANOTHER_ORIGINAL: "feature-complete"},
+        )

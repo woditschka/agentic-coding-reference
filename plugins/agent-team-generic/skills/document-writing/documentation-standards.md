@@ -139,7 +139,7 @@ The harness is open-closed. The closed kernel covers design and process alike: t
 The open surface is the project's briefs, the project-owned chapters of `AGENTS.md`, and any other project-authored document an agent reads. A brief extends the kernel; it never modifies it.
 
 - **Convention or check.** A brief sets what a check holds the work to, such as a naming school, a mocking policy, or a coverage target. It never decides whether a check runs or what a record must carry.
-- **The one way to change the procedure.** A project changes the procedure only through the settings `scripts/layout.toml` declares, such as declared extra reviewers, automatic grading, the gate's command and verbs, and the review table. Brief prose never does.
+- **The one way to change the procedure.** A project changes the procedure only through the settings `scripts/layout.toml` declares. Examples are declared extra reviewers, automatic grading, the gate's command and verbs, and the review table. Brief prose never does.
 - **Conflict.** Where a document says otherwise, the kernel holds. The agent names the conflict in the form its role already uses rather than choosing silently.
 
 The security laws show the split: a project decides how it meets them, never whether (`tdd-workflow` skill's `tdd-principles.md` § Secure by Design).
@@ -155,6 +155,8 @@ Any text an agent must act on follows this form: an agent file, a skill's proced
 5. A term is defined before it is used.
 6. A rule points to its canonical home instead of restating it.
 7. A brief extends the procedure and never changes it (§ A Brief Never Changes the Procedure).
+
+The numbered block of rule 1 is for a producing agent: the feature-implementer and the two experts. A reviewer agent carries one precedence sentence in its persona statement instead: a brief sets what its review holds the work to, never whether a check runs.
 
 ### Structure Within a Document
 

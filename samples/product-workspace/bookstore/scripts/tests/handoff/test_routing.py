@@ -64,6 +64,10 @@ FULL_ROSTER = tuple(FLOOR)
 OTHER_REVIEWERS = tuple(r for r in FULL_ROSTER if r != A_REVIEWER)
 THIS_REQ_ID = A_SLICE
 OTHER_REQ_ID = "REQ-B-001"
+A_SECOND_REFACTOR = "REQ-C-001"
+# A slice opened while another requirement waits on its refactor.
+OPENED_BESIDE = "REQ-D-001"
+SEVERAL_REPEATS = 6
 SOME_ERRORS = ["a gate error"]
 SOME_DELTA = ("NG-5",)
 SOME_QUESTION = "Is REQ-XX-001's scope one behavior?"
@@ -1527,15 +1531,27 @@ class RefactorSibling(unittest.TestCase):
                 self.assertEqual(decision.rule, "grade")
                 self.assertEqual(decision.next, (GRADER,))
 
-    def test_the_graded_sibling_resumes_the_original(self):
+    def test_the_graded_sibling_its_entry_opened_resumes_the_original(self):
         verdict = a_slice_record("grader-verdict", author=GRADER, verdict="skim")
-        for name, opening in self.openings().items():
+        for name in ("entry alone", "entry then design"):
             with self.subTest(opening=name):
+                opening = self.openings()[name]
+
                 decision = self.built(opening, *approvals(), verdict)
 
                 self.assertEqual(decision.rule, "refactor-resume")
                 self.assertEqual(decision.next, (DESIGNER,))
                 self.assertEqual(decision.context["original_req_id"], THIS_REQ_ID)
+
+    def test_a_graded_slice_its_design_block_opened_is_no_refactor(self):
+        verdict = a_slice_record("grader-verdict", author=GRADER, verdict="skim")
+        opening = self.openings()["design then entry"]
+
+        decision = self.built(opening, *approvals(), verdict)
+
+        self.assertEqual(
+            (decision.rule, decision.req_id), ("feature-complete", OTHER_REQ_ID)
+        )
 
 
 class Ceilings(unittest.TestCase):
@@ -2112,7 +2128,11 @@ class UnearnedGrading(unittest.TestCase):
                 a_slice_record("design-block", verdict="covered"),
                 *approved_build,
             ],
-            "refactor-resume": [*original, *approved_build],
+            "refactor-resume": [
+                *original,
+                a_slice_record("prd-entry", author=DESIGNER),
+                *approved_build,
+            ],
         }
         for rule, ledger in closures.items():
             with self.subTest(closed_as=rule):
@@ -3076,6 +3096,7 @@ class Completion(unittest.TestCase):
         return [
             a_slice_record("prd-entry"),
             a_slice_record("design-block", verdict="refactor-first"),
+            a_slice_record("prd-entry", req_id=OTHER_REQ_ID, author=DESIGNER),
             a_slice_record("build-pass", req_id=OTHER_REQ_ID),
             *[
                 a_slice_record(
@@ -3116,22 +3137,7 @@ class Completion(unittest.TestCase):
         self.assertEqual(asked_of_the_original.context["refactor_req_id"], OTHER_REQ_ID)
 
     def test_a_slice_that_closed_before_the_verdict_is_no_refactor_of_it(self):
-        earlier = [
-            a_slice_record("build-pass", req_id=OTHER_REQ_ID),
-            *[
-                a_slice_record(
-                    "review-feedback",
-                    req_id=OTHER_REQ_ID,
-                    author=r,
-                    verdict="approved",
-                    findings=[],
-                )
-                for r in FULL_ROSTER
-            ],
-            a_slice_record(
-                "grader-verdict", req_id=OTHER_REQ_ID, author=GRADER, verdict="skim"
-            ),
-        ]
+        earlier = self.completed(OTHER_REQ_ID)
         waiting = [
             a_slice_record("prd-entry"),
             a_slice_record("design-block", verdict="refactor-first"),
@@ -3146,7 +3152,14 @@ class Completion(unittest.TestCase):
         self.assertEqual(original.rule, "refactor-first")
 
     def completed(self, req_id):
-        """Return a designer-opened refactor slice of the requirement, built, approved and graded."""
+        """Return a refactor slice the designer opened with its entry, built, approved and graded."""
+        return [
+            a_slice_record("prd-entry", req_id=req_id, author=DESIGNER),
+            *self.built_and_closed(req_id),
+        ]
+
+    def built_and_closed(self, req_id):
+        """Return the records that build, approve and grade a slice already opened."""
         return [
             a_slice_record("build-pass", req_id=req_id),
             *[
@@ -3172,7 +3185,7 @@ class Completion(unittest.TestCase):
             a_slice_record(
                 "design-block", verdict="refactor-first", supersedes_record_at=2
             ),
-            *self.completed(OTHER_REQ_ID),
+            *self.built_and_closed(OTHER_REQ_ID),
         ]
 
         for asked in (THIS_REQ_ID, OTHER_REQ_ID):
@@ -3183,6 +3196,228 @@ class Completion(unittest.TestCase):
                     (decision.rule, decision.req_id, decision.next),
                     ("refactor-resume", THIS_REQ_ID, (DESIGNER,)),
                 )
+
+    def a_second_verdict_after_the_refactor_closed(self):
+        """Return a ledger whose requirement is told refactor-first again once its refactor closed."""
+        return [
+            a_slice_record("prd-entry"),
+            a_slice_record("design-block", verdict="refactor-first"),
+            *self.completed(OTHER_REQ_ID),
+            a_slice_record(
+                "design-block", verdict="refactor-first", supersedes_record_at=2
+            ),
+        ]
+
+    def test_a_second_verdict_after_the_refactor_closed_orders_another_refactor(self):
+        decision = route(
+            *self.a_second_verdict_after_the_refactor_closed(), req_id=THIS_REQ_ID
+        )
+
+        self.assertEqual(
+            (decision.kind, decision.rule, decision.req_id),
+            ("escalate", "refactor-first", THIS_REQ_ID),
+        )
+
+    def test_a_closed_refactor_resumes_nothing_once_its_verdict_was_given_again(self):
+        decision = route(
+            *self.a_second_verdict_after_the_refactor_closed(), req_id=OTHER_REQ_ID
+        )
+
+        self.assertEqual(
+            (decision.rule, decision.req_id), ("feature-complete", OTHER_REQ_ID)
+        )
+
+    def test_a_requirement_waits_while_its_second_refactor_is_unfinished(self):
+        decision = route(
+            *self.a_second_verdict_after_the_refactor_closed(),
+            a_slice_record("prd-entry", req_id=A_SECOND_REFACTOR, author=DESIGNER),
+            req_id=THIS_REQ_ID,
+        )
+
+        self.assertEqual((decision.kind, decision.rule), ("escalate", "refactor-first"))
+
+    def test_a_closed_second_refactor_resumes_the_requirement(self):
+        ledger = [
+            *self.a_second_verdict_after_the_refactor_closed(),
+            *self.completed(A_SECOND_REFACTOR),
+        ]
+
+        for asked in (THIS_REQ_ID, A_SECOND_REFACTOR):
+            with self.subTest(asked=asked):
+                decision = route(*ledger, req_id=asked)
+
+                self.assertEqual(
+                    (decision.rule, decision.req_id, decision.next),
+                    ("refactor-resume", THIS_REQ_ID, (DESIGNER,)),
+                )
+                self.assertEqual(decision.context["refactor_req_id"], A_SECOND_REFACTOR)
+
+    def test_a_verdict_repeated_after_the_resume_never_resumes_again(self):
+        repeated = [
+            a_slice_record("design-block", verdict="refactor-first")
+        ] * SEVERAL_REPEATS
+        ledger = [
+            *self.a_second_verdict_after_the_refactor_closed(),
+            *self.completed(A_SECOND_REFACTOR),
+        ]
+
+        rules = [
+            route(*ledger, *repeated[:count], req_id=THIS_REQ_ID).rule
+            for count in range(SEVERAL_REPEATS + 1)
+        ]
+
+        self.assertEqual(
+            rules, ["refactor-resume", *["refactor-first"] * SEVERAL_REPEATS]
+        )
+
+    def test_a_requirement_the_product_expert_opened_beside_a_wait_is_no_refactor_of_it(
+        self,
+    ):
+        ledger = [
+            a_slice_record("prd-entry"),
+            a_slice_record("design-block", verdict="refactor-first"),
+            a_slice_record("prd-entry", req_id=OTHER_REQ_ID, author=PRODUCT),
+            a_slice_record("design-block", req_id=OTHER_REQ_ID, verdict="covered"),
+            *self.built_and_closed(OTHER_REQ_ID),
+        ]
+
+        beside = route(*ledger, req_id=OTHER_REQ_ID)
+        waiting = route(*ledger, req_id=THIS_REQ_ID)
+
+        self.assertEqual(
+            (beside.rule, beside.req_id), ("feature-complete", OTHER_REQ_ID)
+        )
+        self.assertEqual(waiting.rule, "refactor-first")
+
+    def a_wait_on_an_unbuilt_refactor(self):
+        """Return a ledger whose requirement waits on a refactor the implementer has only started."""
+        return [
+            a_slice_record("intake-decision", author=HUMAN),
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_start(DESIGNER),
+            a_slice_record("design-block", verdict="refactor-first"),
+            a_slice_record("prd-entry", req_id=OTHER_REQ_ID, author=DESIGNER),
+            a_slice_record("dispatch-start", req_id=OTHER_REQ_ID, author=IMPLEMENTER),
+        ]
+
+    def test_a_slice_the_implementer_opened_beside_a_wait_is_no_refactor_of_it(self):
+        ledger = [
+            *self.a_wait_on_an_unbuilt_refactor(),
+            a_slice_record("dispatch-start", req_id=OPENED_BESIDE, author=IMPLEMENTER),
+            *self.built_and_closed(OPENED_BESIDE),
+        ]
+
+        beside = route(*ledger, req_id=OPENED_BESIDE)
+        waiting = route(*ledger, req_id=THIS_REQ_ID)
+
+        self.assertEqual(
+            (beside.rule, beside.req_id), ("feature-complete", OPENED_BESIDE)
+        )
+        self.assertEqual((waiting.kind, waiting.rule), ("escalate", "refactor-first"))
+
+    def test_a_slice_a_product_dispatch_opened_beside_a_wait_is_no_refactor_of_it(
+        self,
+    ):
+        ledger = [
+            *self.a_wait_on_an_unbuilt_refactor(),
+            a_slice_record("dispatch-start", req_id=OPENED_BESIDE, author=PRODUCT),
+            a_slice_record("prd-entry", req_id=OPENED_BESIDE, author=PRODUCT),
+            a_slice_record("design-block", req_id=OPENED_BESIDE, verdict="covered"),
+            *self.built_and_closed(OPENED_BESIDE),
+        ]
+
+        beside = route(*ledger, req_id=OPENED_BESIDE)
+        waiting = route(*ledger, req_id=THIS_REQ_ID)
+
+        self.assertEqual(
+            (beside.rule, beside.req_id), ("feature-complete", OPENED_BESIDE)
+        )
+        self.assertEqual((waiting.kind, waiting.rule), ("escalate", "refactor-first"))
+
+    def test_a_refactor_of_a_refactor_never_resumes_the_requirement_above_it(self):
+        ledger = [
+            a_slice_record("prd-entry"),
+            a_slice_record("design-block", verdict="refactor-first"),
+            a_slice_record("prd-entry", req_id=OTHER_REQ_ID, author=DESIGNER),
+            a_slice_record(
+                "design-block", req_id=OTHER_REQ_ID, verdict="refactor-first"
+            ),
+            *self.completed(A_SECOND_REFACTOR),
+            a_slice_record("design-block", req_id=OTHER_REQ_ID, verdict="covered"),
+        ]
+
+        above = route(*ledger, req_id=THIS_REQ_ID)
+        nested = route(*ledger, req_id=A_SECOND_REFACTOR)
+
+        self.assertEqual(above.rule, "refactor-first")
+        self.assertEqual(
+            (nested.rule, nested.req_id), ("feature-complete", A_SECOND_REFACTOR)
+        )
+
+    def a_triage_that_orders_a_refactor(self, *, entry_first):
+        """Return a ledger whose designer wrote the verdict and the refactor's entry in one dispatch."""
+        verdict = a_slice_record("design-block", verdict="refactor-first")
+        entry = a_slice_record("prd-entry", req_id=OTHER_REQ_ID, author=DESIGNER)
+        written = [entry, verdict] if entry_first else [verdict, entry]
+        return [a_slice_record("prd-entry"), a_start(DESIGNER), *written]
+
+    def test_a_refactor_entered_before_its_verdict_in_the_same_dispatch_resumes(self):
+        ledger = [
+            *self.a_triage_that_orders_a_refactor(entry_first=True),
+            *self.built_and_closed(OTHER_REQ_ID),
+        ]
+
+        for asked in (THIS_REQ_ID, OTHER_REQ_ID):
+            with self.subTest(asked=asked):
+                decision = route(*ledger, req_id=asked)
+
+                self.assertEqual(
+                    (decision.rule, decision.req_id), ("refactor-resume", THIS_REQ_ID)
+                )
+
+    def test_a_refactor_entered_after_its_verdict_in_the_same_dispatch_resumes(self):
+        ledger = [
+            *self.a_triage_that_orders_a_refactor(entry_first=False),
+            *self.built_and_closed(OTHER_REQ_ID),
+        ]
+
+        decision = route(*ledger, req_id=OTHER_REQ_ID)
+
+        self.assertEqual(
+            (decision.rule, decision.req_id), ("refactor-resume", THIS_REQ_ID)
+        )
+
+    def test_a_slice_opened_before_the_designers_dispatch_is_no_refactor_of_it(self):
+        ledger = [
+            a_slice_record("prd-entry"),
+            a_slice_record("prd-entry", req_id=OTHER_REQ_ID, author=DESIGNER),
+            a_start(DESIGNER),
+            a_slice_record("design-block", verdict="refactor-first"),
+            *self.built_and_closed(OTHER_REQ_ID),
+        ]
+
+        opened_before = route(*ledger, req_id=OTHER_REQ_ID)
+        waiting = route(*ledger, req_id=THIS_REQ_ID)
+
+        self.assertEqual(opened_before.rule, "feature-complete")
+        self.assertEqual(waiting.rule, "refactor-first")
+
+    def test_a_dispatch_that_ended_in_an_answer_begins_no_wait(self):
+        ledger = [
+            a_slice_record("prd-entry"),
+            a_start(DESIGNER),
+            a_slice_record("consultation-response", author=DESIGNER),
+            a_slice_record("prd-entry", req_id=OTHER_REQ_ID, author=DESIGNER),
+            a_start(DESIGNER),
+            a_slice_record("design-block", verdict="refactor-first"),
+            *self.built_and_closed(OTHER_REQ_ID),
+        ]
+
+        opened_before = route(*ledger, req_id=OTHER_REQ_ID)
+        waiting = route(*ledger, req_id=THIS_REQ_ID)
+
+        self.assertEqual(opened_before.rule, "feature-complete")
+        self.assertEqual(waiting.rule, "refactor-first")
 
     def test_a_verdict_after_a_new_entry_starts_a_wait_of_its_own(self):
         ledger = [
@@ -3208,7 +3443,7 @@ class Completion(unittest.TestCase):
                 "design-block", req_id=WAITING_SECOND, verdict="refactor-first"
             ),
             a_slice_record("prd-entry", req_id=THE_OTHER_REFACTOR, author=DESIGNER),
-            *self.completed(THE_OTHER_REFACTOR),
+            *self.built_and_closed(THE_OTHER_REFACTOR),
         ]
 
     def test_a_completed_refactor_resumes_the_requirement_that_ordered_it(self):

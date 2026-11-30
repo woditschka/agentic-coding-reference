@@ -43,6 +43,44 @@ _BLOCK_OPENERS = ("#", "*", "_", "-", "|", "<", ">")
 _NUMBERED = re.compile(r"^\s*(\d{1,6})\.\s+(.*)$")
 _HEADING = re.compile(r"^(#{2,3})\s+(.*)$")
 _SUBTEST_SEPARATOR = "/"
+# A test named through what holds it: Class.method, Class#method, module::test.
+_QUALIFIED = re.compile(r"[\w.#:]*[.#:](?P<member>[\w$]+)")
+# Words ordinary code writes before a parenthesis and no language lets name a
+# test: before a parameter list each is a statement, never a definition.
+_KEYWORDS_BEFORE_A_PARENTHESIS = frozenset(
+    {
+        "catch",
+        "const",
+        "for",
+        "func",
+        "if",
+        "import",
+        "return",
+        "super",
+        "switch",
+        "synchronized",
+        "this",
+        "var",
+        "while",
+    }
+)
+# A name is whole and its own: no identifier character and no member access before it.
+_STARTS_A_NAME = r"(?<![\w$.])"
+_ENDS_A_NAME = r"(?![\w$])"
+# Type parameters hold names, bounds and one nested list, never an expression.
+_TYPE_PARAMETER = r"[^<>(){};=&|]*"
+_TYPE_PARAMETERS = f"<{_TYPE_PARAMETER}(?:<{_TYPE_PARAMETER}>{_TYPE_PARAMETER})*>"
+_PARAMETER_LIST_FOLLOWS = rf"{_ENDS_A_NAME}\s*(?:{_TYPE_PARAMETERS}\s*)?\("
+# A keyword that introduces a definition on its line, for a language that writes no parameter list.
+_DEFINITION_KEYWORD_LEADS = r"\b(?:def|func|fun|fn|function|sub)[^\S\n]+"
+# The last argument of a macro in capitals, the way a C or C++ framework declares a test.
+_MACRO_LEADS = r"\b[A-Z][A-Z0-9_]*\s*\((?:[^()\n]*,)?\s*"
+SHAPES_LOOKED_FOR = (
+    "no test file carries the name before a parameter list (a control keyword "
+    "there is a statement), after a definition keyword, as a test macro's last "
+    "argument, or as a quoted title; a test no definition matches is traced by "
+    "its quoted title where the framework has one"
+)
 _TAB = 9
 _CONTROL = {c: None for c in range(32) if c != _TAB} | {127: None}
 _BULLET_WIDTH = 120
@@ -464,7 +502,8 @@ def trace_gaps(coverage: CoverageMap) -> list[str]:
 
 def _undefined(obligation: Obligation, kind: str) -> list[str]:
     return [
-        f"test {name} ({kind} {obligation.number}) is not defined in the test tree"
+        f"test {name} ({kind} {obligation.number}) is not defined in the test tree: "
+        f"{SHAPES_LOOKED_FOR}"
         for name, files in obligation.tests
         if not files
     ]
@@ -481,22 +520,37 @@ def _defined_in(
 
 
 def _defines(name: str, text: str) -> bool:
-    """Return whether a test file carries the name; a subtest is found by the test before its first slash."""
-    if _carries(name, text):
-        return True
-    parent, separator, _subtest = name.partition(_SUBTEST_SEPARATOR)
-    return bool(separator) and _carries(parent, text)
+    """Return whether a test file carries the name in the shape of a definition.
+
+    A check of presence in text, never of a running test: a definition that
+    is commented out or disabled passes it, and so does a call of the name.
+    A subtest is found by the test before its first slash, and a qualified
+    name by its last part.
+    """
+    parent = name.partition(_SUBTEST_SEPARATOR)[0]
+    qualified = _QUALIFIED.fullmatch(parent)
+    member = () if qualified is None else (qualified.group("member"),)
+    return any(_carries(spelling, text) for spelling in (name, parent, *member))
 
 
 def _carries(name: str, text: str) -> bool:
-    """Return whether the text holds the name as a whole token, or as a quoted or backticked title."""
+    """Return whether the text holds the name where a test is defined.
+
+    The name stands before a parameter list, after a definition keyword of
+    its line, as the last argument of a macro in capitals, or as a quoted or
+    backticked title. A control keyword before a parenthesis is a statement.
+    """
     if not name.strip():
         return False
     escaped = re.escape(name)
-    return (
-        re.search(r"(?<!\w)" + escaped + r"(?!\w)", text) is not None
-        or re.search(r"([\"'`])" + escaped + r"\1", text) is not None
-    )
+    shapes = [
+        _DEFINITION_KEYWORD_LEADS + escaped + _ENDS_A_NAME,
+        _MACRO_LEADS + escaped + r"\s*\)",
+        r"([\"'`])" + escaped + r"\1",
+    ]
+    if name not in _KEYWORDS_BEFORE_A_PARENTHESIS:
+        shapes.append(_STARTS_A_NAME + escaped + _PARAMETER_LIST_FOLLOWS)
+    return any(re.search(shape, text) is not None for shape in shapes)
 
 
 def _cut(text: str, width: int = _CASE_WIDTH) -> str:
@@ -509,7 +563,7 @@ def render(coverage: CoverageMap) -> str:
     lines = [f"coverage-map: {_clean(coverage.req_id)}"]
     lines.extend(f"  note: {_clean(note)}" for note in coverage.notes)
     lines.append(
-        f"  Done-when bullets ({len(coverage.done_when)}) — each needs a test whose name states it:"
+        f"  Done-when bullets ({len(coverage.done_when)}) — each needs a test that proves it:"
     )
     lines.extend(
         f"    {i}. {_cut(text, _BULLET_WIDTH)}"

@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from grading.coverage import (
+    SHAPES_LOOKED_FOR,
     Contract,
     Sources,
     TraceItem,
@@ -25,7 +26,6 @@ OWNER_GROUP = "Owner records"
 OWNER_EDGE_CASE_NUMBERS = [1, 2]
 A_PRESENT_TEST = "theListingShouldShowPageOne"
 A_MISSING_TEST = "theListingShouldRefuseAMissingOwner"
-A_TITLED_TEST = "shows page one below the first page"
 TEST_GLOBS = ["**/*_test.txt"]
 A_CRITERION = "A listing below its first page shows page one."
 ANOTHER_CRITERION = "A missing record is refused."
@@ -34,6 +34,204 @@ A_REASON = "the import path ships in the next slice"
 A_BUILD_PASS_LINE = 7
 A_NUMBER_NO_OBLIGATION_CARRIES = 9
 A_NON_LIST = "shouldAddTwo"
+A_TEST_FILE = "src/test/shape_test.txt"
+A_FILE_OUTSIDE_THE_TEST_GLOBS = "src/notes.txt"
+A_JAVA_TEST_CLASS = """package org.x.owners;
+
+import org.junit.jupiter.api.Test;
+
+public class OwnerTests {
+    @Nested
+    class Listing {
+        @Test
+        @DisplayName("a listing below page one shows page one")
+        void showsPageOne() {
+        }
+
+        @ParameterizedTest
+        @ValueSource(ints = {0, -1})
+        public void clampsThePage (int page) {
+        }
+
+        @Test
+        <T> void acceptsAnyKey() {
+        }
+    }
+}
+"""
+A_GO_TEST_FILE = """package owners
+
+import (
+\t"testing"
+)
+
+func TestListing(t *testing.T) {
+\tt.Run("below page one", func(t *testing.T) {})
+}
+
+func (s *OwnerSuite) TestPaging() {
+}
+"""
+A_PYTHON_TEST_FILE = """class ListingTests:
+    def test_shows_page_one(self):
+        pass
+
+    async def test_clamps_the_page(self):
+        pass
+
+
+def test_refuses_a_missing_owner():
+    pass
+"""
+A_RUBY_TEST_FILE = """class ListingTest < Minitest::Test
+  def test_shows_page_one
+  end
+end
+
+it "shows page one" do
+end
+
+test "clamps the page" do
+end
+"""
+A_JAVASCRIPT_TEST_FILE = """describe("the owner listing", () => {
+  it("shows page one", () => {});
+  test('clamps the page', () => {});
+  it.each([[0], [-1]])("refuses page %i", (page) => {});
+});
+"""
+A_GOOGLETEST_FILE = "TEST(OwnerListing, ShowsPageOne) {\n}\n"
+WORDS_ONE_LANGUAGE_RESERVES_AND_ANOTHER_NAMES_TESTS_BY = (
+    "export",
+    "override",
+    "async",
+    "internal",
+    "module",
+    "function",
+    "sub",
+    "test",
+    "list",
+    "match",
+)
+# A row: the language and shape, the file's text, the name the trace gives.
+DEFINITIONS = (
+    ("Java method", A_JAVA_TEST_CLASS, "showsPageOne"),
+    ("Java public method, a blank before the list", A_JAVA_TEST_CLASS, "clampsThePage"),
+    ("Java generic method", A_JAVA_TEST_CLASS, "acceptsAnyKey"),
+    (
+        "Java display name",
+        A_JAVA_TEST_CLASS,
+        "a listing below page one shows page one",
+    ),
+    ("Java method by class", A_JAVA_TEST_CLASS, "Listing.showsPageOne"),
+    ("Kotlin function", "@Test\nfun showsPageOne() {\n}\n", "showsPageOne"),
+    (
+        "Kotlin backticked name",
+        "@Test\nfun `shows page one`() {\n}\n",
+        "shows page one",
+    ),
+    ("Kotlin type parameter", "fun <T> acceptsAnyKey() {}\n", "acceptsAnyKey"),
+    ("type parameter after the name", "func acceptsAnyKey<T>()\n", "acceptsAnyKey"),
+    ("parameter list on the next line", "func showsPageOne\n    ()\n", "showsPageOne"),
+    ("Go test function", A_GO_TEST_FILE, "TestListing"),
+    ("Go subtest", A_GO_TEST_FILE, "TestListing/below_page_one"),
+    ("Go suite method", A_GO_TEST_FILE, "TestPaging"),
+    ("Python function", A_PYTHON_TEST_FILE, "test_refuses_a_missing_owner"),
+    ("Python async method", A_PYTHON_TEST_FILE, "test_clamps_the_page"),
+    ("Python method", A_PYTHON_TEST_FILE, "test_shows_page_one"),
+    ("pytest node id", A_PYTHON_TEST_FILE, "ListingTests::test_shows_page_one"),
+    ("JavaScript it", A_JAVASCRIPT_TEST_FILE, "shows page one"),
+    ("JavaScript test", A_JAVASCRIPT_TEST_FILE, "clamps the page"),
+    ("JavaScript it.each", A_JAVASCRIPT_TEST_FILE, "refuses page %i"),
+    ("JavaScript describe", A_JAVASCRIPT_TEST_FILE, "the owner listing"),
+    ("Rust test function", "#[test]\nfn shows_page_one() {\n}\n", "shows_page_one"),
+    ("C# method", "[Fact]\npublic void ShowsPageOne()\n{\n}\n", "ShowsPageOne"),
+    (
+        "C# async method",
+        "[Fact]\npublic async Task ShowsPageOne()\n{\n}\n",
+        "ShowsPageOne",
+    ),
+    ("Ruby method without a parameter list", A_RUBY_TEST_FILE, "test_shows_page_one"),
+    ("Ruby it", A_RUBY_TEST_FILE, "shows page one"),
+    ("Ruby test", A_RUBY_TEST_FILE, "clamps the page"),
+    ("Swift method", "func testShowsPageOne() throws {\n}\n", "testShowsPageOne"),
+    (
+        "PHP method",
+        "public function testShowsPageOne(): void\n{\n}\n",
+        "testShowsPageOne",
+    ),
+    ("Scala test", 'test("shows page one") {\n}\n', "shows page one"),
+    ("Scala in", '"shows page one" in {\n}\n', "shows page one"),
+    ("Elixir test", 'test "shows page one" do\nend\n', "shows page one"),
+    ("GoogleTest by name", A_GOOGLETEST_FILE, "ShowsPageOne"),
+    ("GoogleTest by suite and name", A_GOOGLETEST_FILE, "OwnerListing.ShowsPageOne"),
+    *(
+        (f"Java method named {word}", f"@Test\nvoid {word}() {{\n}}\n", word)
+        for word in WORDS_ONE_LANGUAGE_RESERVES_AND_ANOTHER_NAMES_TESTS_BY
+    ),
+    *(
+        (
+            f"Java method named {word}, by class",
+            f"@Test\nvoid {word}() {{\n}}\n",
+            f"ExporterTest.{word}",
+        )
+        for word in WORDS_ONE_LANGUAGE_RESERVES_AND_ANOTHER_NAMES_TESTS_BY
+    ),
+    *(
+        (f"JavaScript title {word}", f"it('{word}', () => {{}});\n", word)
+        for word in WORDS_ONE_LANGUAGE_RESERVES_AND_ANOTHER_NAMES_TESTS_BY
+    ),
+    ("Python method named after a control keyword", "def switch(self):\n", "switch"),
+    ("title that is a control keyword", "it('if', () => {});\n", "if"),
+    ("name holding a dollar sign", "void should$Save() {\n}\n", "should$Save"),
+)
+A_BODY_OF_CONTROL_STATEMENTS = """
+    if (ready) { return (1); }
+    for (;;) { while (busy) { switch (state) { } } }
+    try { } catch (Exception e) { synchronized (lock) { super(e); this(e); } }
+"""
+CONTROL_KEYWORDS = (
+    "if",
+    "for",
+    "while",
+    "switch",
+    "catch",
+    "return",
+    "synchronized",
+    "super",
+    "this",
+)
+NON_DEFINITIONS = (
+    *(
+        (f"reserved word {word}", A_JAVA_TEST_CLASS + A_GO_TEST_FILE, word)
+        for word in ("import", "class", "void", "func", "public")
+    ),
+    ("reserved word def", A_PYTHON_TEST_FILE, "def"),
+    ("reserved word fn", "#[test]\nfn shows_page_one() {\n}\n", "fn"),
+    ("package segment", A_JAVA_TEST_CLASS, "x"),
+    ("class name", A_JAVA_TEST_CLASS, "OwnerTests"),
+    ("annotation", A_JAVA_TEST_CLASS, "Test"),
+    (
+        "name in a comment as prose",
+        "// showsPageOne covers the listing below page one\n",
+        "showsPageOne",
+    ),
+    ("prefix of a longer name", A_JAVA_TEST_CLASS, "showsPage"),
+    ("call on another object", "helper.showsPageOne()\n", "showsPageOne"),
+    ("blank name", A_JAVA_TEST_CLASS, " "),
+    *(
+        (f"control keyword {word}", A_BODY_OF_CONTROL_STATEMENTS, word)
+        for word in CONTROL_KEYWORDS
+    ),
+    ("Go block keyword var", "var (\n\tready bool\n)\n", "var"),
+    ("Go block keyword const", "const (\n\tlimit = 3\n)\n", "const"),
+    ("end of a name holding a dollar sign", "void should$Save() {\n}\n", "Save"),
+    ("start of a name holding a dollar sign", "void Save$now() {\n}\n", "Save"),
+)
+
+
+def not_defined(name, obligation="criterion 1"):
+    return f"test {name} ({obligation}) is not defined in the test tree: {SHAPES_LOOKED_FOR}"
 
 
 def a_legacy_contract(*names):
@@ -193,6 +391,14 @@ class CoverageMap(unittest.TestCase):
             a_legacy_contract("a\x1b[31mTest"),
         )
         self.assertNotIn("\x1b", render(cm))
+
+    def test_the_map_asks_each_done_when_bullet_for_a_test_that_proves_it(self):
+        cm = coverage_map(SOME_REQ_ID, Sources(self.root, TEST_GLOBS), None)
+
+        self.assertIn(
+            f"Done-when bullets ({len(cm.done_when)}) — each needs a test that proves it:",
+            render(cm),
+        )
 
     def test_before_a_build_pass_the_map_lists_what_the_slice_owes(self):
         cm = coverage_map(
@@ -399,57 +605,33 @@ class CoverageTrace(unittest.TestCase):
 
         self.assertEqual(
             self.gaps(a_traced_contract(*trace)),
-            [f"test {A_MISSING_TEST} (criterion 1) is not defined in the test tree"],
+            [not_defined(A_MISSING_TEST)],
         )
 
-    def test_a_test_defined_by_a_quoted_title_counts_as_defined(self):
-        (self.root / "src" / "test" / "title_test.txt").write_text(
-            f'it("{A_TITLED_TEST}", () => {{}})\n', encoding="utf-8"
-        )
-        trace = (
-            TraceItem(criterion=1, tests=(A_TITLED_TEST,)),
-            *a_complete_trace()[1:],
-        )
+    def defines(self, text, name, path=A_TEST_FILE):
+        """Return whether a tree holding one more file, of the given text, defines the traced name."""
+        (self.root / path).write_text(text, encoding="utf-8")
+        trace = (TraceItem(criterion=1, tests=(name,)), *a_complete_trace()[1:])
+        gaps = self.gaps(a_traced_contract(*trace))
+        (self.root / path).unlink()
+        return gaps == []
 
-        self.assertEqual(self.gaps(a_traced_contract(*trace)), [])
+    def test_a_test_is_a_name_before_a_parameter_list_or_after_a_definition_keyword_or_a_quoted_title_and_no_control_keyword(
+        self,
+    ):
+        for shape, text, name in DEFINITIONS:
+            with self.subTest(defined=shape):
+                self.assertTrue(self.defines(text, name))
+        for shape, text, name in NON_DEFINITIONS:
+            with self.subTest(refused=shape):
+                self.assertFalse(self.defines(text, name))
 
     def test_a_name_present_only_in_a_file_outside_the_test_globs_is_refused(self):
-        (self.root / "src" / "notes.txt").write_text(
-            f"{A_MISSING_TEST}()\n", encoding="utf-8"
+        self.assertFalse(
+            self.defines(
+                A_JAVA_TEST_CLASS, "showsPageOne", A_FILE_OUTSIDE_THE_TEST_GLOBS
+            )
         )
-        trace = (
-            TraceItem(criterion=1, tests=(A_MISSING_TEST,)),
-            *a_complete_trace()[1:],
-        )
-
-        self.assertEqual(
-            self.gaps(a_traced_contract(*trace)),
-            [f"test {A_MISSING_TEST} (criterion 1) is not defined in the test tree"],
-        )
-
-    def test_a_name_inside_a_longer_name_is_not_that_test(self):
-        trace = (
-            TraceItem(criterion=1, tests=(A_PRESENT_TEST[:-3],)),
-            *a_complete_trace()[1:],
-        )
-
-        self.assertEqual(len(self.gaps(a_traced_contract(*trace))), 1)
-
-    def test_a_name_followed_by_a_type_parameter_or_a_line_break_is_defined(self):
-        (self.root / "src" / "test" / "forms_test.txt").write_text(
-            "func aGenericTest<T>()\nfunc aBrokenTest\n    ()\nfunc aSpacedTest ()\n",
-            encoding="utf-8",
-        )
-        names = ("aGenericTest", "aBrokenTest", "aSpacedTest")
-        trace = (TraceItem(criterion=1, tests=names), *a_complete_trace()[1:])
-
-        self.assertEqual(self.gaps(a_traced_contract(*trace)), [])
-
-    def test_a_subtest_is_checked_by_the_test_before_its_first_slash(self):
-        subtest = f"{A_PRESENT_TEST}/rejects_empty"
-        trace = (TraceItem(criterion=1, tests=(subtest,)), *a_complete_trace()[1:])
-
-        self.assertEqual(self.gaps(a_traced_contract(*trace)), [])
 
     def test_a_test_in_a_workspace_member_is_found_through_a_parent_step_glob(self):
         member = self.root.parent / "member-api"

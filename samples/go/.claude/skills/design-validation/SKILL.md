@@ -74,7 +74,7 @@ When the project being triaged has substantial existing docs and source code (i.
 3. Identify variations and aliases (same concept named different ways across files).
 4. Propose a candidate term list with one-line definitions and `Avoid:` lines for the alias variants you found.
 5. Include the candidate list in the `consultation-request` with the foundational questions; root presents it for confirmation, refinement, and additions.
-6. On the re-dispatch, write the confirmed set to `docs/ubiquitous-language.md`. Seeding is the one path where you write entries the slice did not introduce; otherwise the file is the product-requirements-expert's.
+6. On the re-dispatch, write the confirmed set to `docs/ubiquitous-language.md`. Seeding is the one path where the system-design-expert writes entries the slice did not introduce; otherwise the file is the product-requirements-expert's.
 
 On a fresh project (no substantial code yet), the vocabulary seed is whatever the user names during root's interview — much shorter.
 
@@ -208,7 +208,7 @@ The split is the kernel state-vs-history property: `docs/system-design.md` carri
 4. Current-state prose, ADRs included: no history, no slice sequencing, no count a list beside it carries (`documentation-standards.md` § Describe the Current State).
 5. No line a source or data change would silently invalidate: no field list, constant literal, or count copied from source or data (`documentation-standards.md` § Abstraction Level).
 6. Every term the design introduces has its entry, and no word on an entry's Avoid list names that entry's concept (test for a term: `prd-authoring` § Ubiquitous Language Discipline).
-7. No fact elsewhere in the briefs went stale. Grep the briefs for each name, count, ordinal, and listing the change touches, and for an open question it answers; correct each match the change made wrong.
+7. No fact elsewhere in the briefs went stale. Grep the briefs for each name, count, ordinal, and listing the change touches, and for an open question it answers. Correct each match the change made wrong, within this agent's write scope. A stale line in another agent's document is named in the record's `notes` for its owner.
 
 A violation caught here costs one edit; caught by the doc-reviewer it costs the slice a review round.
 

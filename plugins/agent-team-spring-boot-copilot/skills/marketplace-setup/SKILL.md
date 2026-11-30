@@ -41,7 +41,7 @@ Setup also **folds a legacy `CLAUDE.md` into `AGENTS.md`**. Claude Code reads `C
 
 ## After setup
 
-The plugin's skills now resolve their engine calls against your project. The remaining **project-owned** files — `scripts/layout.toml`, `scripts/backlog.sh`, and the `docs/` briefs, plus `AGENTS.md` if you have not created it — are yours to provide. Scaffold them with the plugin's own init skill, `/agent-team:init` — it runs from this plugin's bundled skeletons, fills the managed chapters, and declares `channel = "marketplace"` by construction. Re-run this setup afterward — it verifies the declaration and brings the engines and chapters current. Then the pipeline is ready.
+The plugin's skills now resolve their engine calls against your project. The remaining **project-owned** files — `scripts/layout.toml`, `scripts/backlog.sh`, and the `docs/` briefs, plus `AGENTS.md` if you have not created it — are yours to provide. Scaffold them with the plugin's own init skill, `/agent-team:init` — it runs from this plugin's bundled skeletons, fills the managed chapters, and declares `channel = "marketplace"` by construction. Re-run this setup afterward — it verifies the declaration and brings the engines and chapters current. Close with the plugin's `audit-docs` skill on the briefs, on the strongest model the project has configured, and show its findings to the owner. It proposes and the owner decides; nothing is rewritten unasked. Then the pipeline is ready.
 
 Scaffolding from a reference clone (`/init <your-project-path> marketplace`) remains equivalent. There, never omit the `marketplace` argument: a bare `/init` infers `manifest` from the gitignored runtime, and a later `/materialize` would then install the full runtime beside the plugin.
 

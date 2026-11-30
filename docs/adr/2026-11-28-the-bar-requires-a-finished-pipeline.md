@@ -49,7 +49,7 @@ A bench that credits an unfinished run rewards any change that ends a pipeline e
 - The trend figure's panel title still names a machine-verified bar.
 - No run has been read under bar 2 yet.
 - Bar 2's order conditions were written against the routers of recorded versions.
-- Why the v0.5.1 rep ended early is not fixed here. Its implementer returned no record, and the main session ended without asking the router for the continuation the router would have named.
+- Why the v0.5.1 rep ended early is not fixed here; [the root is held while a dispatch is owed](2026-11-28-the-root-is-held-while-a-dispatch-is-owed.md) takes it up. Its implementer returned no record, and the main session ended without asking the router for the continuation the router would have named.
 
 ## Implementation
 

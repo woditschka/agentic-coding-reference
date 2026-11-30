@@ -4,12 +4,13 @@ A leaf over handoff.records and handoff.schema: the typed line, the latest-of qu
 cycle arithmetic the router decides on and the board displays.
 """
 
-from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
 from itertools import pairwise
-from typing import Any, TypeVar
+from typing import Any, TypeAlias, TypeVar
 
 from .records import (
+    DESIGNER,
     GRADER,
     HUMAN,
     PLAN_ENGINE,
@@ -477,56 +478,170 @@ def unstarted_substantive(log: Sequence[Entry]) -> list[Entry]:
     return unstarted
 
 
+# Whether, in a ledger prefix, a slice has closed as the refactor of a waiting
+# requirement: (prefix, refactor, waiting requirement). Closing is a routing
+# decision, so the reader of the waits is handed it.
+RefactorClosed: TypeAlias = Callable[[Sequence[Entry], str, str], bool]
+
+
 def unresolved_refactor(log: Sequence[Entry]) -> list[str]:
     """List the req_ids whose latest design-block verdict is still refactor-first."""
-    return sorted(refactor_waits(log))
+    latest = {
+        entry.req_id: entry.record.verdict
+        for entry in log
+        if isinstance(entry.req_id, str) and isinstance(entry.record, DesignBlock)
+    }
+    return sorted(req_id for req_id, said in latest.items() if said == REFACTOR_FIRST)
 
 
-def refactor_waits(log: Sequence[Entry]) -> dict[str, int]:
+@dataclass(slots=True)
+class _RefactorWaits:
+    """The waits standing at one point of the ledger, with what the next verdict is read against."""
+
+    began: dict[str, int] = field(default_factory=dict)
+    opened: dict[str, int] = field(default_factory=dict)
+    # The requirement whose wait stood nearest when each slice opened: a slice
+    # is that requirement's refactor or no one's, whatever is decided later.
+    opened_under: dict[str, str] = field(default_factory=dict)
+    latest_verdict: dict[str, int] = field(default_factory=dict)
+    # The waiting requirements a prd-entry has cut off from their next verdict.
+    entered_since: set[str] = field(default_factory=set)
+    # The designer's dispatch still to end in a design-block, by requirement.
+    triage_started: dict[str, int] = field(default_factory=dict)
+    # The slices the designer opened with an entry of its own.
+    may_be_a_refactor: set[str] = field(default_factory=set)
+
+    def open(self, req_id: str, first: Entry) -> None:
+        """Record a slice's first line, under the wait that began nearest before it.
+
+        Only a slice the designer's prd-entry opened may be a refactor; any
+        other is a requirement of its own, whoever waits beside it.
+        """
+        if req_id in self.opened:
+            return
+        self.opened[req_id] = first.no
+        if not _opens_a_refactor(first):
+            return
+        self.may_be_a_refactor.add(req_id)
+        if self.began:
+            self.opened_under[req_id] = max(self.began, key=self.began.__getitem__)
+
+    def owner(self, req_id: str) -> str | None:
+        """Return the waiting requirement a slice is the refactor of; a slice that waits itself is no refactor.
+
+        The wait it opened under still has to stand: one that ended, or
+        began again after the slice opened, owns the slice no longer.
+        """
+        original = self.opened_under.get(req_id)
+        if original is None or req_id in self.began:
+            return None
+        began = self.began.get(original)
+        return original if began is not None and began < self.opened[req_id] else None
+
+    def siblings(self, req_id: str) -> list[str]:
+        """Return the slices that are the refactor of one waiting requirement, in the order they opened."""
+        return [other for other in self.opened if self.owner(other) == req_id]
+
+    def enter(self, req_id: str) -> None:
+        """Record a prd-entry: a standing wait holds from its latest verdict, and the next verdict begins anew."""
+        if req_id in self.began:
+            self.began[req_id] = self.latest_verdict[req_id]
+            self.entered_since.add(req_id)
+
+    def start_triage(self, req_id: str, line: int) -> None:
+        """Record the designer's dispatch-start: the verdict it ends in was decided from this line on."""
+        self.triage_started.setdefault(req_id, line)
+
+    def wait(self, req_id: str, line: int, *, consumed: bool) -> None:
+        """Record a refactor-first verdict: the standing wait emitted again, or a wait begun by its dispatch.
+
+        A wait begins where the designer's dispatch started, so the refactor
+        that dispatch entered is the wait's on either side of the verdict.
+        """
+        emitted_again = req_id in self.began and req_id not in self.entered_since
+        if consumed or not emitted_again:
+            self.began[req_id] = self.triage_started.get(req_id, line)
+            self._adopt_entered_since(req_id, line)
+        self.latest_verdict[req_id] = line
+        self.entered_since.discard(req_id)
+        self.triage_started.pop(req_id, None)
+
+    def _adopt_entered_since(self, req_id: str, verdict_line: int) -> None:
+        """Place under a wait just begun the slices its dispatch opened before the verdict, unless a nearer wait holds them."""
+        began = self.began[req_id]
+        for slice_id in self.may_be_a_refactor:
+            holder = self.opened_under.get(slice_id)
+            if (
+                slice_id != req_id
+                and began < self.opened[slice_id] < verdict_line
+                and self.began.get(holder or "", 0) < began
+            ):
+                self.opened_under[slice_id] = req_id
+
+    def end(self, req_id: str) -> None:
+        """Record a verdict other than refactor-first: the requirement waits no longer."""
+        self.began.pop(req_id, None)
+        self.entered_since.discard(req_id)
+        self.triage_started.pop(req_id, None)
+
+
+def refactor_waits(log: Sequence[Entry], closed: RefactorClosed) -> dict[str, int]:
     """Return each requirement waiting on a refactor with the line its wait began at.
 
-    A requirement waits while its latest design-block says refactor-first.
-    The wait began at the first block of the unbroken run of such verdicts
-    since its latest prd-entry: a verdict emitted again moves no line.
+    A requirement waits while its latest design-block says refactor-first. A
+    verdict emitted again moves no line while the refactor is still to come;
+    one emitted after a refactor of the wait closed, or after a new
+    prd-entry, begins a wait of its own. A wait begins at the designer's
+    dispatch-start that led to its verdict, or at the verdict without one.
     """
-    blocks: dict[str, list[tuple[int, str | None]]] = {}
-    entered: dict[str, int] = {}
-    for entry in log:
-        req_id = entry.req_id
+    return _waits(log, closed).began
+
+
+def _waits(log: Sequence[Entry], closed: RefactorClosed) -> _RefactorWaits:
+    """Read the ledger in order into the waits standing at its end."""
+    waits = _RefactorWaits()
+    for index, entry in enumerate(log):
+        req_id, record = entry.req_id, entry.record
         if not isinstance(req_id, str):
             continue
-        if isinstance(entry.record, DesignBlock):
-            blocks.setdefault(req_id, []).append((entry.no, entry.record.verdict))
-        elif isinstance(entry.record, PrdEntry):
-            entered[req_id] = entry.no
-    waits: dict[str, int] = {}
-    for req_id, verdicts in blocks.items():
-        line, verdict = verdicts[-1]
-        if verdict != REFACTOR_FIRST:
-            continue
-        for earlier, said in reversed(verdicts[:-1]):
-            if said != REFACTOR_FIRST or earlier < entered.get(req_id, 0):
-                break
-            line = earlier
-        waits[req_id] = line
+        waits.open(req_id, entry)
+        if isinstance(record, PrdEntry):
+            waits.enter(req_id)
+        elif isinstance(record, DispatchStart) and record.author == DESIGNER:
+            waits.start_triage(req_id, entry.no)
+        elif isinstance(record, ConsultationResponse) and record.author == DESIGNER:
+            waits.triage_started.pop(req_id, None)
+        elif isinstance(record, DesignBlock) and record.verdict == REFACTOR_FIRST:
+            consumed = any(
+                closed(log[:index], sibling, req_id)
+                for sibling in waits.siblings(req_id)
+            )
+            waits.wait(req_id, entry.no, consumed=consumed)
+        elif isinstance(record, DesignBlock):
+            waits.end(req_id)
     return waits
 
 
-def refactor_owner(log: Sequence[Entry], req_id: str) -> str | None:
+def _opens_a_refactor(first: Entry) -> bool:
+    """Return whether a slice's first record is a prd-entry of the designer."""
+    record = first.record
+    return isinstance(record, PrdEntry) and record.author == DESIGNER
+
+
+def refactor_owner(
+    log: Sequence[Entry], req_id: str, closed: RefactorClosed
+) -> str | None:
     """Return the waiting requirement a slice is the refactor of, or None when it is no one's.
 
-    A slice belongs to the requirement whose wait began nearest before the
-    slice's first record. A requirement that waits itself is no refactor.
+    A slice belongs to the requirement whose wait stood nearest before the
+    slice's first record, for as long as that wait stands. A requirement
+    that waits itself is no refactor.
     """
-    waits = refactor_waits(log)
-    opened = next((entry.no for entry in log if entry.req_id == req_id), None)
-    if opened is None or req_id in waits:
-        return None
-    before = [(line, waiting) for waiting, line in waits.items() if line < opened]
-    return max(before)[1] if before else None
+    return _waits(log, closed).owner(req_id)
 
 
-def refactor_siblings(log: Sequence[Entry], req_id: str) -> list[str]:
+def refactor_siblings(
+    log: Sequence[Entry], req_id: str, closed: RefactorClosed
+) -> list[str]:
     """Return the slices that are the refactor of one waiting requirement, in the order they opened."""
-    opened = dict.fromkeys(e.req_id for e in log if isinstance(e.req_id, str))
-    return [other for other in opened if refactor_owner(log, other) == req_id]
+    return _waits(log, closed).siblings(req_id)

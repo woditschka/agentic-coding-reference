@@ -4,7 +4,7 @@
 
 ## Context
 
-Two implementer tiers run the same instruction text on different models. Over three dev sweeps, review raised first-round convention findings at very different rates:
+Two implementer tiers run the same instruction text on different models. Over the kept dev sweeps, review raised first-round convention findings at very different rates:
 
 - the smaller model: 26 findings in 17 cells, 1.5 per cell;
 - the larger model: 2 findings in 10 cells, 0.2 per cell;
@@ -63,7 +63,7 @@ The open-closed split of [ADR 2026-06-26](2026-06-26-ddd-open-closed.md) closed 
 
 - A rule an agent must hold stands first, findable without reading the whole file.
 - The obligation to read the briefs no longer sits inside a passage that argues against reading.
-- The self-review has a checkable product: the walked listing, each rule-breaking row fixed or escalated.
+- The self-review has a checkable product: the walked listing, each rule-breaking row fixed or named with its reason as an entry in `.scratch/escalations.md`.
 - A test count follows behaviors, not criterion rows.
 - A consumer learns what its briefs may change, and a brief that reaches past it is a finding.
 - The change is text only: the same on every tool, with no engine change and no contract break.
@@ -75,6 +75,8 @@ The open-closed split of [ADR 2026-06-26](2026-06-26-ddd-open-closed.md) closed 
 - The audits advise and do not block.
 - Each dispatch reads more: the implementer text grew by 228 words, the product expert's by 151, the design expert's by 136.
 - The 4,000-word figure for a principles brief is a judgment, not a measurement.
+- Every install or upgrade runs a model audit over the briefs. Its cost in tokens and minutes is unmeasured.
+- The shipped Java sample's testing brief is about 6,100 words, over the 4,000-word check. Rule 1 has the implementer read it in full on each slice's first dispatch. Shortening it is a separate step.
 - The conventions listing stays low-precision: it prints compliant rows beside the ones that break a rule.
 - The acceptance sweep comes from the same bench that surfaced the problem, so a gain there is weaker evidence than usual.
 - The bench's fixture carries briefs that break these checks. Migrating it is a separate step and starts a new comparison base.
@@ -83,8 +85,8 @@ The open-closed split of [ADR 2026-06-26](2026-06-26-ddd-open-closed.md) closed 
 
 One dev sweep of five tasks, three reps each, read under [`evals/README.md` § Accepting a sweep](../../evals/README.md#accepting-a-sweep). It also passes only when two further readings hold:
 
-- the smaller-model tier draws fewer than 1.5 first-round convention findings per cell;
-- the transcripts show the briefs read in full and the listing uncut in most implementer dispatches.
+- the smaller-model tier draws at most 1.0 first-round convention findings per cell;
+- in at least three of four implementer dispatches the briefs are read in full and the listing is uncut.
 
 **Result:** pending.
 

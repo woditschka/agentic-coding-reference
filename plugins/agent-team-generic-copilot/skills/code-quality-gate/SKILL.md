@@ -66,14 +66,14 @@ A feature is complete when:
 - [ ] The full gate passes (`scripts/gate.sh verify`) — every lifecycle verb green
 - [ ] Handoff log validates (`python3 scripts/handoff.py validate`; skip when `.scratch/handoff.jsonl` does not exist)
 - [ ] `build-pass` carries `gate_checks_run` naming the check verbs that ran (schema-required, min one item) — the evidence the reviewer fan-out gates on
-- [ ] `build-pass` carries `coverage`, the trace naming the tests, or the reason in their place, for each acceptance criterion and each numbered edge case (`handoff-append` skill § Build-Pass Coverage Trace) — the append is refused while one is open
+- [ ] `build-pass` carries `coverage`, the trace of `handoff-append` § Build-Pass Coverage Trace. Each acceptance criterion and each numbered edge case names its tests, or the reason in their place. The append is refused while one is open
 - [ ] Review plan emitted after `build-pass` — automatic: the append runs the engine; verify its `review-plan: appended …` line, and on an engine warning run `python3 scripts/grading.py review-plan --feature <req_id>` by hand. See `review-workflow` § Risk-Proportional Roster
 - [ ] Autofix audit passes (see "Autofix Audit Procedure" above)
 - [ ] Design-doc sync passes (`contracts-sync`; presence is the floor — the right Contracts rows stay reviewer judgment)
 - [ ] Conventions map listed (`conventions-map`) and walked; each rule-breaking row fixed, or named with its reason in `.scratch/escalations.md`; a fix re-runs the gate before `build-pass` (`tdd-workflow` § Self-Review Pass)
 - [ ] Config example reflects any new/changed config fields (if applicable)
 - [ ] Every reviewer in the active pass's roster holds a latest `approved` (`route-spec` § Gate 5); the plan names that roster, and the full floor plus declared extras is the fail-closed default
-- [ ] No pending escalations (or human approved)
+- [ ] No escalation waits on a human decision, or the human approved. A conventions row left standing with its reason is a note for the human and holds nothing
 
 ## Stop at done
 

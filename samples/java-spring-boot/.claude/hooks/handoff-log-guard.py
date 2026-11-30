@@ -38,20 +38,23 @@ WRITE_TOOLS = frozenset(("Write", "Edit", "MultiEdit", "NotebookEdit"))
 # path argument carrying the log name after a newline still denies.
 FILE_PATH_TARGET = re.compile(r"(^|/)\.scratch/handoff\.jsonl$")
 
-# The log path as a shell token, scanned per physical line: preceded by a
-# token start or a slash, followed by a hard token end. Repeated slashes and
-# `.` segments between the directory and the file name count as one slash.
-_WS = r"[^\S\n]"
-PATH_SEG = r"(\S*/)?\.scratch(?:/+\.)*/+handoff\.jsonl(" + _WS + r"|[;&|)]|$)"
-# `>`, `>>`, the clobber form `>|`, and the duplicating form `>&`; `&>` and
-# `&>>` end in the first two.
-REDIRECT_SIGNATURE = re.compile(r">{1,2}[|&]?" + _WS + r"*" + PATH_SEG, re.IGNORECASE)
+# A physical line is read once, as its whitespace-delimited tokens, so the scan
+# stays linear in the command's length: the hook has a time limit, and a hook
+# that runs out of it denies nothing.
+#
+# The log path inside one token, followed by a hard token end. Repeated slashes
+# and `.` segments between the directory and the file name count as one slash.
+LOG_PATH = re.compile(r"\.scratch(?:/+\.)*/+handoff\.jsonl(?=[;&|)]|\Z)", re.IGNORECASE)
+REDIRECT = ">"
+# A redirect operator with nothing after it takes what follows as its target:
+# `>`, the clobber form `>|`, and the duplicating form `>&`; `>>`, `&>` and
+# `&>>` end in the first.
+OPEN_REDIRECT = re.compile(r">[|&]?\Z")
+# `tee` as a command word: a whole token, or the end of one after an operator.
+TEE_WORD = re.compile(r"(?:\A|[;&|])tee\Z", re.IGNORECASE)
 # `tee` writes every operand, so any options and operands may precede the log.
 # An operator or an input redirect ends the operands.
-TEE_SIGNATURE = re.compile(
-    r"(^|[;&|]|" + _WS + r")tee" + _WS + r"+(?:[^\s;&|<]+" + _WS + r"+)*" + PATH_SEG,
-    re.IGNORECASE,
-)
+OPERAND_END = re.compile(r"[;&|<]")
 
 SANCTIONED_PREFIX = "python3 scripts/handoff.py "
 SANCTIONED_LINE_METACHARS = re.compile(r"[;&|>()$`]")
@@ -134,7 +137,36 @@ def bash_command_denies(command: str) -> bool:
 
 
 def _line_writes_log(line: str) -> bool:
-    return bool(REDIRECT_SIGNATURE.search(line) or TEE_SIGNATURE.search(line))
+    """Report whether one line redirects or tees onto the log, in one pass over its tokens."""
+    redirect_open = tee_open = False
+    for token in line.split():
+        if _token_writes_log(token, takes_a_target=redirect_open or tee_open):
+            return True
+        redirect_open = OPEN_REDIRECT.search(token) is not None
+        tee_open = TEE_WORD.search(token) is not None or (
+            tee_open and OPERAND_END.search(token) is None
+        )
+    return False
+
+
+def _token_writes_log(token: str, *, takes_a_target: bool) -> bool:
+    """Report whether a token names the log as the target of a redirect or of an open `tee`.
+
+    The log is a target at the start of its path or under a directory of it.
+    A redirect inside the token reaches it from directly before the path, or
+    from anywhere before the directory.
+    """
+    first_redirect = token.find(REDIRECT)
+    for found in LOG_PATH.finditer(token):
+        at = found.start()
+        under_a_directory = token[at - 1 : at] == "/"
+        if takes_a_target and (at == 0 or under_a_directory):
+            return True
+        if under_a_directory and 0 <= first_redirect < at - 1:
+            return True
+        if OPEN_REDIRECT.search(token[max(at - 2, 0) : at]) is not None:
+            return True
+    return False
 
 
 def decide(payload_text: str) -> str | None:

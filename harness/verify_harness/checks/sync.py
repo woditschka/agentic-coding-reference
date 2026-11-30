@@ -792,6 +792,10 @@ def check_agent_body_parity(b: Battery) -> None:
     b.report(problems, "all per-tool bodies and descriptions identical")
 
 
+# A value that opens a YAML flow sequence or mapping is a collection, whatever it holds.
+_YAML_FLOW_OPENERS = ("[", "{")
+
+
 def _compatibility_problems(layer: Path) -> list[str]:
     """Check every skill's `compatibility:` value: one string of registry tool names, comma-separated.
 
@@ -805,7 +809,7 @@ def _compatibility_problems(layer: Path) -> list[str]:
         if not found:
             continue
         value = found.group(1).strip()
-        if not value:
+        if not value or value.startswith(_YAML_FLOW_OPENERS):
             problems.append(
                 f"`compatibility:` in {rel(skill)} is not one string — write the "
                 "tool names on its line, comma-separated; a list stops Mistral "

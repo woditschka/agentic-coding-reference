@@ -279,6 +279,10 @@ class SkillCompatibility(unittest.TestCase):
         (problem,) = self.problems("compatibility:\n  - claude-code\n")
         self.assertIn("not one string", problem)
 
+    def test_a_flow_list_is_refused_as_a_list_and_never_as_an_unknown_name(self):
+        (problem,) = self.problems("compatibility: [claude-code, mistral-vibe]\n")
+        self.assertIn("not one string", problem)
+
     def test_an_unknown_tool_name_is_named(self):
         (problem,) = self.problems("compatibility: claude-code, some-other-tool\n")
         self.assertIn("some-other-tool", problem)

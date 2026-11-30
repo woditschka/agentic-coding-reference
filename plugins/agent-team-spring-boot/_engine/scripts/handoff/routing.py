@@ -34,6 +34,7 @@ from .ledger import (
     APPROVED,
     STANDING_HALTS,
     Entry,
+    RefactorClosed,
     answered_elsewhere,
     answered_line,
     cycle_round,
@@ -303,19 +304,37 @@ def _original_decision(ctx: RouteContext, decision: Decision) -> Decision | None
 
 
 def _requirement_context(ctx: RouteContext, req_id: str) -> RouteContext:
-    """Return a context of its own for another requirement of the same ledger.
+    """Return a context of its own for another requirement of the same ledger."""
+    owner = refactor_owner(ctx.log, req_id, _refactor_closed(ctx))
+    return _slice_context(ctx, ctx.log, req_id, owner)
+
+
+def _refactor_closed(ctx: RouteContext) -> RefactorClosed:
+    """Return the reading of a ledger prefix that says whether a slice had closed as a requirement's refactor."""
+
+    def closed(prefix: Sequence[Entry], refactor: str, original: str) -> bool:
+        before = _slice_context(ctx, tuple(prefix), refactor, original)
+        return route_slice(before).rule == REFACTOR_RESUME
+
+    return closed
+
+
+def _slice_context(
+    ctx: RouteContext, log: tuple[Entry, ...], req_id: str, waiting_original: str | None
+) -> RouteContext:
+    """Return a context for one slice of a ledger under the same roster, layout and gate.
 
     The memo and the split walk are per context: both hold results that
     depend on the requirement.
     """
     return RouteContext(
-        log=ctx.log,
-        records=tuple(entry for entry in ctx.log if entry.req_id == req_id),
+        log=log,
+        records=tuple(entry for entry in log if entry.req_id == req_id),
         req_id=req_id,
         roster=ctx.roster,
         layout=ctx.layout,
         non_goal_delta=ctx.non_goal_delta,
-        waiting_original=refactor_owner(ctx.log, req_id),
+        waiting_original=waiting_original,
         gate=ctx.gate,
     )
 
@@ -342,16 +361,18 @@ def route_context(request: RouteInput, gate: GateChecker) -> RouteContext | Deci
     roster = reviewer_roster(request.layout)
     if roster.error or roster.roster is None:
         return blocked("layout-invalid", roster.error or "", req_id)
-    return RouteContext(
+    unowned = RouteContext(
         log=log,
         records=records,
         req_id=req_id,
         roster=roster.roster,
         layout=request.layout,
         non_goal_delta=request.non_goal_delta,
-        waiting_original=refactor_owner(log, req_id),
+        waiting_original=None,
         gate=gate,
     )
+    owner = refactor_owner(log, req_id, _refactor_closed(unowned))
+    return dataclasses.replace(unowned, waiting_original=owner)
 
 
 def route_slice(ctx: RouteContext) -> Decision:
@@ -2039,7 +2060,7 @@ def _refactor_resume(ctx: RouteContext) -> Decision | None:
 
     A sibling has closed when its own routing hands back to this requirement.
     """
-    for sibling in refactor_siblings(ctx.log, ctx.req_id):
+    for sibling in refactor_siblings(ctx.log, ctx.req_id, _refactor_closed(ctx)):
         closed = route_slice(_requirement_context(ctx, sibling))
         if closed.rule != REFACTOR_RESUME:
             continue

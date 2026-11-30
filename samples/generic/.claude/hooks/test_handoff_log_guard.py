@@ -23,6 +23,8 @@ hook = _load("handoff_log_guard", _HOOK)
 
 LOG = ".scratch/handoff.jsonl"
 HOOK_EXIT = 0
+# Long enough that a scan quadratic in the command's length outlasts the hook's time limit.
+A_LONG_RUN = 25_000
 SILENCE = ""
 
 
@@ -154,6 +156,18 @@ class BashRedirectSignatures(unittest.TestCase):
         self.assert_defers(f"echo x | tee other.txt; cat {LOG}")
         self.assert_defers(f"echo x | tee other.txt | grep -c x {LOG}")
         self.assert_defers(f"tee other.txt < {LOG}")
+
+    def test_a_long_run_of_tee_words_onto_another_file_defers(self):
+        self.assert_defers("tee " * A_LONG_RUN + "other.txt")
+
+    def test_a_long_run_of_tee_words_before_the_log_denies(self):
+        self.assert_denies("tee " * A_LONG_RUN + LOG)
+
+    def test_a_long_run_of_redirect_operators_onto_another_file_defers(self):
+        self.assert_defers("echo x " + ">" * A_LONG_RUN + "other.txt")
+
+    def test_a_redirect_far_before_a_directory_of_the_log_denies(self):
+        self.assert_denies("echo x >" + "a" * A_LONG_RUN + f"/{LOG}")
 
     def test_denies_a_repeated_slash_a_dot_segment_or_another_case(self):
         for target in (

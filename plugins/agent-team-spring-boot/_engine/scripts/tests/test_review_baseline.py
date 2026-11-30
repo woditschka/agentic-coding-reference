@@ -28,6 +28,9 @@ FLOOR = [
     "doc-reviewer",
 ]
 A_MISSING_COMMIT = "0" * 40
+# A ledger line whose req_id carries a terminal title sequence and a screen clear.
+A_LINE_WITH_CONTROL_BYTES = '{"req_id":"X\\u001b]0;t\\u0007\\u001b[2J"}\n'
+ESCAPE, BELL = "\x1b", "\x07"
 A_MINUTE = 60
 A_PROD_FILE = "src/a.txt"
 ANOTHER_PROD_FILE = "src/b.txt"
@@ -397,6 +400,17 @@ class NamedSlice(ReviewCase):
         self.assertEqual((done.returncode, done.stdout), (1, ""))
         for expected in (A_SLICE, ANOTHER_SLICE, "--feature"):
             self.assertIn(expected, done.stderr)
+
+    def test_a_requirement_named_with_control_bytes_is_refused_without_them(self):
+        with (self.repo / LEDGER).open("a", encoding="utf-8") as ledger:
+            ledger.write(A_LINE_WITH_CONTROL_BYTES)
+
+        done = self.run_entry("changeset.py", "--name-only")
+
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("X]0;t[2J", done.stderr)
+        self.assertNotIn(ESCAPE, done.stderr)
+        self.assertNotIn(BELL, done.stderr)
 
     def test_a_closed_requirement_leaves_the_open_one_as_the_default(self):
         self.close(A_SLICE)

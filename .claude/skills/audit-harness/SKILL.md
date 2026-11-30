@@ -158,8 +158,10 @@ Then re-materialize and re-run to confirm the finding clears.
 **2. Semantic cross-tool parity.** The battery's parity step proves the four
 per-tool bodies are *identical*; judge what identical bytes cannot show. Does the model mapping fit
 each tool? Do tool permissions in the frontmatter match the body's needs? Can
-all four tools actually follow the instructions, or only Claude Code? No
-pipeline has run on Mistral Vibe, so a claim about its behaviour cites Vibe's
+all four tools actually follow the instructions, or only Claude Code? The
+Mistral Vibe target is experimental
+([`docs/cross-tool-strategy.md` § Mistral Vibe Is Experimental](../../../docs/cross-tool-strategy.md#mistral-vibe-is-experimental)).
+No pipeline has completed on Vibe, so a claim about its behaviour cites Vibe's
 source.
 
 **3. Consultation routing semantics.** Verify the roundtrip is described
@@ -169,7 +171,7 @@ consistently across the samples:
 - [ ] `pipeline-coordinator` agent: never re-decides a transition `route` owns — the consultation back-route is Gate 2b's; the coordinator handles only `escalate` and fresh intake.
 - [ ] `tdd-workflow`: the design-check tree appends a `consultation-request` rather than blocking; the inner loop resumes on the matching response.
 - [ ] `design-validation`: describes triage mode (six `design-block` verdicts) and consultation mode; the agent branches on the input record type.
-- [ ] `system-design-expert`: write scope allows appending `consultation-response`; `docs/ubiquitous-language.md` is in scope only during the `foundational` triage path.
+- [ ] `system-design-expert`: write scope allows appending `consultation-response`; `docs/ubiquitous-language.md` is in scope on any path for the entry of a term its design introduces, and for seeding the vocabulary only on the `foundational` triage path.
 - [ ] Both consultation schemas exist with fields matching the skill/agent descriptions.
 
 **4. SDE triage verdicts.** The schema enum is pinned by the battery; judge the

@@ -47,7 +47,7 @@ plan-file ADR of 2026-10-20 is the form such an arm takes.
 
    | Signal | Trigger |
    |---|---|
-   | **breaking** | a removed or renamed skill / agent / channel, an API `spec_version` change, or a commit marked `!` / `BREAKING CHANGE` |
+   | **breaking** | a removed or renamed skill / agent / channel, an API `spec_version` change, a record contract that refuses what the previous version accepted, or a commit marked `!` / `BREAKING CHANGE` |
    | **feature** | a `feat:` commit — a new skill, agent, capability, or channel |
    | **fix** | only `fix:` / `docs:` / `refactor:` / `chore:` / `build:` |
 

@@ -178,13 +178,14 @@ The record names no test. Test names, and how the behaviors are cut into tests, 
 
 Follow the writing standards in the [`document-writing`](../document-writing/documentation-standards.md) skill — the language-agnostic rulebook the `doc-reviewer` enforces.
 
-**Pre-handoff self-check.** The doc-reviewer holds these lines to the `document-writing` checklist, so the same checks run here first. Before appending the record, re-read every brief line the dispatch wrote or changed — the PRD, `docs/ubiquitous-language.md`, and any non-goal ADR. Six checks:
+**Pre-handoff self-check.** The doc-reviewer holds these lines to the `document-writing` checklist, so the same checks run here first. Before appending the record, re-read every brief line the dispatch wrote or changed — the PRD, `docs/ubiquitous-language.md`, and any non-goal ADR. Seven checks:
 
 1. Behavioral language only — no mechanism, no code-element name, no constant value, no rationale prose after an ADR link.
 2. Every sentence within the 30-word standard.
 3. Provenance in mark form only, and every mark preserved (`document-writing` § When Editing a Derived Brief).
 4. Current-state prose: no history, no sentence on who stated a line or when, no slice sequencing, no count a list beside it carries (`documentation-standards.md` § Describe the Current State).
 5. Every term the dispatch introduces has its entry, and no word on an entry's Avoid list names that entry's concept (test for a term: § Ubiquitous Language Discipline).
-6. No fact elsewhere in the briefs went stale. Grep the briefs for each name, count, ordinal, and listing the change touches, and for an open question it answers; correct each match the change made wrong.
+6. No fact elsewhere in the briefs went stale. Grep the briefs for each name, count, ordinal, and listing the change touches, and for an open question it answers. Correct each match the change made wrong, within this agent's write scope. A stale line in another agent's document is named in the record's `notes` for its owner.
+7. Every Done-when bullet of the slice has an acceptance criterion in the `prd-entry` that states it, and every criterion falls under a bullet. A bullet may carry several criteria.
 
 A violation caught here costs one edit; caught by the doc-reviewer it costs the slice a review round.

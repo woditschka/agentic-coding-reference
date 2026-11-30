@@ -58,7 +58,7 @@ This is the author's self-check before merging a documentation change. The `doc-
 - [ ] Deprecated requirements are absent from system-design.md
 - [ ] No principle-brief rule reads unconditionally where system-design.md assigns the case; the rule names its scope and the design's assignment governs
 - [ ] Constants referenced in prd.md are defined in system-design.md
-- [ ] Domain terms used in prd.md and system-design.md are defined in ubiquitous-language.md (or added there in the same change)
+- [ ] Domain terms used in prd.md and system-design.md are defined in ubiquitous-language.md (or added there in the same change). The test for a term is `prd-authoring` § Ubiquitous Language Discipline. No word on an entry's Avoid list names that entry's concept
 - [ ] All document links resolve to valid anchors
 
 ### Abstraction Level Checks (system-design.md)

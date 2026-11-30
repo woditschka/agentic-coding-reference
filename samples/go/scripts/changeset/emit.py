@@ -46,6 +46,10 @@ LEDGER_PATH = LEDGER
 _MEMBER_TREE_SEPARATOR = "="
 
 
+_TAB = 9
+_DELETE = 127
+_CONTROL = {code: None for code in range(32) if code != _TAB} | {_DELETE: None}
+
 LAYOUT_CHANGED = "layout-changed"
 LOCAL_OVERRIDE = "local-git-override"
 # The reasons a working-tree set compares against the fallback base.
@@ -317,5 +321,9 @@ def _emit(changeset: ChangeSet, *, name_only: bool) -> str:
 
 
 def report(message: str) -> None:
-    """Write one changeset message to stderr."""
-    print(f"changeset: {message}", file=sys.stderr)
+    """Write one changeset message to stderr, control characters dropped.
+
+    A message quotes the ledger, the arguments and git: none of them may
+    drive the terminal that reads it.
+    """
+    print(f"changeset: {message.translate(_CONTROL)}", file=sys.stderr)

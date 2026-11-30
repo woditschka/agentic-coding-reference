@@ -19,7 +19,7 @@ Two of the four cannot be closed by the engine. It cannot see a build input git 
 
 Fifteen eval runs of the prototype, a local dev arm, held seven fix rounds and no reduced gate: each round changed code or tests beside its documentation.
 
-The harness also runs on Mistral Vibe, a weaker model than the two Claude tiers. A check matters more there, not less.
+The harness also targets tools and models no pipeline of this reference has run on. A gate that depends on a model's judgment is the wrong place to save.
 
 ## Options Considered
 
