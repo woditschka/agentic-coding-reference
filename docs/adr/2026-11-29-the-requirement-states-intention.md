@@ -59,7 +59,7 @@ Two parts of the rule had no mechanism behind them:
 
 One dev sweep of five tasks, three reps each, read under [`evals/README.md` § Accepting a sweep](../../evals/README.md#accepting-a-sweep).
 
-**Result:** pending.
+**Result:** passed. The dev sweep `dev-9f7464e1`, a local arm, ran five tasks at three reps on 2026-11-30. One change followed it: only the design expert's own entry opens a refactor. No bench task takes that path, and a replay of 630 ledgers shows routing unchanged. All 15 runs clear bar 2, and the refusal task refuses in 3 of 3. The five-task cost per passing run totals $21.61 against $19.83 for v0.5.1, 9.0% above, inside the 12% threshold. The judge's median per facet is 4.5, 4, 4 and 5 for design fit, maintainability, test quality and doc fit, against 4, 4, 4 and 5. One task is flagged, not judged: `visit-edit` reads $7.77 against $6.19, inside its own ±27% range. Every `prd-entry` of the sweep names no test, and every `build-pass` was accepted with its trace: the coverage gate refused none in 12 feature pipelines.
 
 ## Implementation
 

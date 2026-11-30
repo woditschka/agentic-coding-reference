@@ -88,7 +88,7 @@ One dev sweep of five tasks, three reps each, read under [`evals/README.md` § A
 - the smaller-model tier draws at most 1.0 first-round convention findings per cell;
 - in at least three of four implementer dispatches the briefs are read in full and the listing is uncut.
 
-**Result:** pending.
+**Result:** passed. The dev sweep `dev-9f7464e1`, a local arm, ran five tasks at three reps on 2026-11-30. One change followed it: only the design expert's own entry opens a refactor. No bench task takes that path, and a replay of 630 ledgers shows routing unchanged. All 15 runs clear bar 2, and the refusal task refuses in 3 of 3. The five-task cost per passing run totals $21.61 against $19.83 for v0.5.1, 9.0% above, inside the 12% threshold. The judge's median per facet is 4.5, 4, 4 and 5 for design fit, maintainability, test quality and doc fit, against 4, 4, 4 and 5. One task is flagged, not judged: `visit-edit` reads $7.77 against $6.19, inside its own ±27% range. The smaller-model tier implemented 8 of the 12 feature cells and drew 6 first-round convention findings there, 0.75 per cell; the test reviewer alone raised 4. The classing is by hand and leaves out coverage gaps and findings on the experts' documents. In all 8 of those dispatches both briefs were read in full, 6 with the file-read tool and 2 printed whole. In 7 the listing ran uncut at least once. No implementer edited a file after the listing; one recorded its standing rows as an escalation.
 
 ## Implementation
 
