@@ -201,3 +201,4 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-11-29** — Have producers check what reviewers check: both experts' self-checks cover the glossary, current-state prose, and stale facts before handover.
 - **2026-11-29** — State intention in the requirement: the implementer owns every test decision, and a coverage trace on each `build-pass` is gated at append.
 - **2026-11-29** — Write agent instructions as rules and steps, and close the procedure to briefs: the layout settings are the one way to change it.
+- **2026-11-30** — Release v0.6.0 on a measured arm: 15 of 15 runs clear the raised bar, cost 9.0% above v0.5.1, and a build now owes a coverage trace.
