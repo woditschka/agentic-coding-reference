@@ -1,0 +1,100 @@
+{
+  "agent": {
+    "accounted": {
+      "cache_creation": 720075,
+      "cache_read": 7359288,
+      "cc1": 51123,
+      "cc5": 668952,
+      "cost": 6.038760199999999,
+      "hit_pct": 91,
+      "input": 294,
+      "output": 95774,
+      "savings_pct": 84,
+      "total_input": 8079657
+    },
+    "duration_ms": 203469,
+    "models": [
+      "claude-opus-5-5",
+      "claude-sonnet-5-5"
+    ],
+    "num_turns": 9,
+    "subtype": "success",
+    "total_cost_usd": 6.038760199999998
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 6,
+    "files_changed": 20,
+    "insertions": 621,
+    "src_files_changed": 17
+  },
+  "finished": "2026-11-30T23:23:44+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 4,
+    "suite_green": true,
+    "suite_green_base": true,
+    "tests": {
+      "theSpecialtyDirectoryShouldListEverySeededSpecialty": "passed",
+      "theSpecialtyDirectoryShouldNameTheVetsHoldingEachSpecialty": "passed",
+      "theSpecialtyDirectoryShouldRender": "passed",
+      "theVetDirectoryShouldRenderTheSeededVets": "passed"
+    },
+    "total": 4,
+    "unexpected_cases": 0
+  },
+  "pipeline": {
+    "consultation_requests": 0,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 33,
+    "incomplete": null,
+    "route_decision": "blocked"
+  },
+  "quality_judge": {
+    "cost_usd": 0.7781,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 5,
+      "doc_fit": 5,
+      "maintainability": 4,
+      "test_quality": 4
+    },
+    "model": "claude-opus-5",
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "Logic sits below the web boundary: `SpecialtyController.showSpecialtyDirectory` only binds, delegates, and selects a view, while grouping, id-matching, and sorting live in the immutable `SpecialtyDirectory` record with `List.copyOf` defensive copies and constructor-injected repositories \u2014 right layer, right seams, catalog-conformant naming. Unit tests are framework-free, BDD-named, four-phase, use named defaults (`aSpecialty()`, `aVet()` with `ANY_` values and unique ids), hand-written doubles (`InMemoryVets`), and whole-object `isEqualTo` comparisons. Deductions: `SpecialtyControllerTests` re-tests the collaborator's case table (four `containsString` assertions plus full model equality) and couples to markup via `STORED_NAME_CELL = \"<td>radiology</td>\"`; the 10-language parameterized rows add little; the template's `${veterinarian + ' '}` spacing hack and repeated radiology/Helen arrange blocks are rough edges. Docs (PRD REQ-VET-003, contracts table, vocabulary, all 10 bundles) leave no visible stale claim.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "SpecialtyDirectory is an immutable record with `List.copyOf` and a static pure `from(...)`, so grouping and full-name formatting stay out of the package-private SpecialtyController, which only delegates and selects `vets/specialtyDirectory` \u2014 right layer, catalog-conformant repository, no new rule in the entry point. Unit tests need no framework, use `aVet()`/`aSpecialty()` named defaults with ANY_ values and unique ids, derive expectations (`CARL + \" \" + ARCHER`), and compare whole records; the web test hand-writes `InMemoryVets` rather than a mock framework. Deductions: `STORED_NAME_CELL = \"<td>\" + RADIOLOGY + \"</td>\"` and the no-`<form` check couple to markup; the 10-row language ValueSource repeats one equivalence class and hard-codes the locale list; RADIOLOGY/HELEN constants are duplicated across both suites rather than shared. PRD REQ-VET-003, contracts table, vocabulary, and all ten bundles move together.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "Grouping logic sits in an immutable `record SpecialtyDirectory` built by a static pure `from(...)` holding no entity reference, while `SpecialtyController` only delegates and selects a view \u2014 layer respect and the value-object/repository rows honoured; the controller is package-private, the repository the package API, naming matches the new `ubiquitous-language.md` entry. Unit tests run frameworkless at the right seam, use BDD names, hand-written `InMemoryVets` instead of a mock framework, unique-id named defaults `aSpecialty()`/`aVet()`, and whole-object comparisons. Deductions: `STORED_NAME_CELL = \"<td>radiology</td>\"` and `FORM_OPENING_TAG = \"<form\"` assert markup detail; the controller test's four `containsString` checks repeat the directory's own case table after the model assertion; radiology/Helen setup is duplicated across four unit tests. Docs move everywhere the change touches: PRD REQ-VET-003 with open questions, contracts table, package tree, Scale and Load, all ten bundles.",
+        "test_quality": 4
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0,
+      "doc_fit": 0,
+      "maintainability": 0,
+      "test_quality": 0
+    }
+  },
+  "run": "2026-12-01-specialty-directory-r1",
+  "schema": 1,
+  "status": "complete",
+  "wall_seconds": 1064.8
+}

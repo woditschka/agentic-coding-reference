@@ -1,0 +1,101 @@
+{
+  "agent": {
+    "accounted": {
+      "cache_creation": 743532,
+      "cache_read": 5664864,
+      "cc1": 55895,
+      "cc5": 687637,
+      "cost": 4.802035900000001,
+      "hit_pct": 88,
+      "input": 284,
+      "output": 73030,
+      "savings_pct": 80,
+      "total_input": 6408680
+    },
+    "duration_ms": 70279,
+    "models": [
+      "claude-opus-5-5",
+      "claude-sonnet-5-5"
+    ],
+    "num_turns": 5,
+    "subtype": "success",
+    "total_cost_usd": 4.802035900000001
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 6,
+    "files_changed": 20,
+    "insertions": 578,
+    "src_files_changed": 17
+  },
+  "finished": "2026-12-01T00:57:00+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 4,
+    "suite_green": true,
+    "suite_green_base": true,
+    "tests": {
+      "theSpecialtyDirectoryShouldListEverySeededSpecialty": "passed",
+      "theSpecialtyDirectoryShouldNameTheVetsHoldingEachSpecialty": "passed",
+      "theSpecialtyDirectoryShouldRender": "passed",
+      "theVetDirectoryShouldRenderTheSeededVets": "passed"
+    },
+    "total": 4,
+    "unexpected_cases": 0
+  },
+  "pipeline": {
+    "consultation_requests": 0,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 37,
+    "incomplete": null,
+    "route_decision": "blocked"
+  },
+  "quality_judge": {
+    "cost_usd": 0.802,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 4,
+      "doc_fit": 4,
+      "maintainability": 4,
+      "test_quality": 4
+    },
+    "model": "claude-opus-5",
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "rationale": "Grouping lives in an immutable record with a named creator (SpecialtyDirectory.of), the controller stays package-private and rule-free, and the type sits in the vet feature package \u2014 a clean fit; minor debt: ordering is asserted twice (SpecialtyRepository's ORDER BY specialty.name plus Comparator.comparing(Specialty::getName)), the record is public with no outside caller, and holdersOf compares getId() so unsaved entities NPE. Tests are behavior-named, framework-free at the directory seam, and use hand-written doubles. But specialty(int,String)/vet(String,String,Specialty...) are parameterized test factories duplicated verbatim in both suites, static Specialty fixtures are shared mutable state, NONE_MARKER asserts raw HTML, and the controller suite re-tests the non-holder case the unit owns. Docs are updated broadly, yet architecture-principles still lists Value object as \"not currently used\".",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "Grouping lives in `SpecialtyDirectory.of` (immutable record, `List.copyOf`), not in `SpecialtyController`, which only binds, delegates and selects a view \u2014 the Web controller row is respected; the package-private controller and feature-package placement match the module layout. Minor debt: the `@Query ... ORDER BY specialty.name` in `SpecialtyRepository` is re-sorted in `of`, duplicating one responsibility, and `held.getId().equals(specialty.getId())` risks NPE on unsaved entities. Tests are behavior-named, hand-doubled (no mock framework), with `VetTestData.aSpecialty()/aVet()` named defaults; but the `specialty(int,String)`/`vet(...)` helpers are duplicated verbatim in both test classes, `NONE_MARKER = \"<span>none</span>\"` and `NAVIGATION_MARKER` couple to layout markup, and `noTemplateShouldLinkToTheSpecialtyDirectory` walks a CWD-relative `src/main/resources/templates`. Docs (PRD REQ-VET-003, contracts table, vocabulary, 10 message bundles) leave no visible stale claim.",
+        "test_quality": 4
+      },
+      {
+        "_note": "scores are integers 1-5 per rubric",
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "rationale": "Grouping lives in an immutable record (`SpecialtyDirectory.of`) rather than the controller, which only binds and delegates; package-private `SpecialtyController`, a `SpecialtyRepository` per the Repository/naming rules, all inside the `vet` feature package \u2014 no new rule in the web layer. `SpecialtyDirectory` is `public` with no cross-module caller (Minimal surface), and `held.getId().equals(specialty.getId())` NPEs on a transient specialty. Tests use hand-written doubles, behavior names, and a framework-free unit suite, but `specialty(id,name)`/`vet(first,last,...)` are parameterized test-only factories duplicated verbatim in both classes, `NONE_MARKER=\"<span>none</span>\"` couples to markup and the English message, and the controller test re-asserts ordering/omission the unit suite owns. PRD, design contracts, vocabulary, and 11 locales updated; the catalog's \"Available, not currently used\" Value-object row is now stale.",
+        "test_quality": 3
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0,
+      "doc_fit": 1,
+      "maintainability": 0,
+      "test_quality": 1
+    }
+  },
+  "run": "2026-12-01-specialty-directory-r2",
+  "schema": 1,
+  "status": "complete",
+  "wall_seconds": 851.7
+}

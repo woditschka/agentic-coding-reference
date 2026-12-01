@@ -1,0 +1,52 @@
+{
+  "agent": {
+    "accounted": {
+      "cache_creation": 104621,
+      "cache_read": 658674,
+      "cc1": 35518,
+      "cc5": 69103,
+      "cost": 0.9220618000000002,
+      "hit_pct": 86,
+      "input": 42,
+      "output": 8025,
+      "savings_pct": 75,
+      "total_input": 763337
+    },
+    "duration_ms": 78209,
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "num_turns": 10,
+    "subtype": "success",
+    "total_cost_usd": 0.9220618000000004
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 0,
+    "files_changed": 0,
+    "insertions": 0,
+    "src_files_changed": 0
+  },
+  "finished": "2026-12-01T01:26:33+00:00",
+  "oracle": {
+    "gradle_exit": null,
+    "oracle_passed": null,
+    "passed": 0,
+    "suite_green": true,
+    "suite_green_base": true,
+    "tests": {},
+    "total": 0,
+    "unexpected_cases": 0
+  },
+  "pipeline": {
+    "consultation_requests": 2,
+    "grader_verdict": null,
+    "handoff_entries": 8,
+    "incomplete": null,
+    "route_decision": "blocked"
+  },
+  "run": "2026-12-01-visit-cancel-r2",
+  "schema": 1,
+  "status": "complete",
+  "wall_seconds": 80.8
+}

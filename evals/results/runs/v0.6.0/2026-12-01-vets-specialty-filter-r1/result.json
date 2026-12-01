@@ -1,0 +1,101 @@
+{
+  "agent": {
+    "accounted": {
+      "cache_creation": 934510,
+      "cache_read": 11068125,
+      "cc1": 69970,
+      "cc5": 864540,
+      "cost": 8.917504899999997,
+      "hit_pct": 92,
+      "input": 410,
+      "output": 141706,
+      "savings_pct": 85,
+      "total_input": 12003045
+    },
+    "duration_ms": 298306,
+    "models": [
+      "claude-opus-5-5",
+      "claude-sonnet-5-5"
+    ],
+    "num_turns": 17,
+    "subtype": "success",
+    "total_cost_usd": 8.917504900000006
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 47,
+    "files_changed": 10,
+    "insertions": 375,
+    "src_files_changed": 5
+  },
+  "finished": "2026-11-30T23:55:49+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 5,
+    "suite_green": true,
+    "suite_green_base": true,
+    "tests": {
+      "theSpecialtyFilterShouldMatchCaseInsensitively": "passed",
+      "theSpecialtyFilterShouldNarrowTheHtmlVetList": "passed",
+      "theSpecialtyFilterShouldNarrowTheJsonVetList": "passed",
+      "theUnknownSpecialtyShouldYieldAnEmptyVetList": "passed",
+      "theVetListShouldShowTheFirstPageWithoutAFilter": "passed"
+    },
+    "total": 5,
+    "unexpected_cases": 0
+  },
+  "pipeline": {
+    "consultation_requests": 0,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 41,
+    "incomplete": null,
+    "route_decision": "blocked"
+  },
+  "quality_judge": {
+    "cost_usd": 0.8471,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 5,
+      "doc_fit": 4,
+      "maintainability": 4,
+      "test_quality": 4
+    },
+    "model": "claude-opus-5",
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 5,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "rationale": "Matching and paging stay in `VetRepository` derived queries (findDistinctBySpecialtiesNameIgnoreCase, both overloads), while `VetController` only binds and selects the read \u2014 blank-to-absent via `narrowingSpecialty` is sanctioned binding, not a business rule, and the uncached choice is justified in its own ADR. Tests are behavior-named (`theNarrowedVetListsShould...`), phase-separated, fluent, table-driven for the blank cases, with named constants and a derived page-count expectation. Deductions: `RADIOLOGIST_LAST_NAMES = {\"Leary\",\"Stevens\"}` and `ENCODED_SPECIALTY` hard-code seed data and a pre-computed expectation; pagination assertions match raw `href=\"...\"` substrings, coupling to markup. The new threat-model row claims the specialty \"enters each link as a link-expression parameter, which Thymeleaf URL-encodes\", but `vetList.html` concatenates it into `pageLinkBase` with explicit `#uris.escapeQueryParam` \u2014 the documented control misdescribes the code.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "rationale": "Matching and paging land in the repository as derived queries (VetRepository.findDistinctBySpecialtiesNameIgnoreCase), leaving the controller to bind and choose a read \u2014 the Web controller row held, with blank-to-absent normalization correctly treated as binding. Tests are behavior-named and derive expectations (totalPages from RADIOLOGIST_LAST_NAMES.length), with a named verification helper covering both overloads; reservations: seeded-data literals, rendered-HTML substring assertions in narrowedPageLink, and continued @MockitoBean stubbing. The template's pageLinkBase ternary duplicates '/vets.html' and hand-encodes via #uris.escapeQueryParam; the new threat-model row claims the value \"enters each link as a link-expression parameter, which Thymeleaf URL-encodes\", which the template does not do \u2014 an inaccurate claim visible in the patch. Documentation is otherwise thorough: NG-9 narrowing, fresh REQ-VET-003/004, withdrawn-ID note, defect row retired, two ADRs.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "Matching and paging go to the store via `findDistinctBySpecialtiesNameIgnoreCase` (VetRepository), leaving VetController only binding and read selection \u2014 blank-to-absent in `narrowingSpecialty` is parameter shaping, not a new controller rule, so the Web-controller row holds; both ADRs justify the uncached choice. Docs are thorough: NG-9 narrowed, REQ-VET-003/004 minted with REQ-VET-002 left withdrawn, the stale \"no JSON API\" overview claim and the \"serves no requirement\" defect row both retired, threat-model and Scale rows added, open question recorded. Tests carry behavior names, named constants (NO_VETS, ONE_VET), derived page math, and rename the two touched legacy tests. Blemishes: `Optional<String>` as a parameter, the javadoc restating `narrowingSpecialty`, duplicated `/vets.html` in the template, and pagination assertions on raw href substrings with a hand-computed ENCODED_SPECIALTY.",
+        "test_quality": 4
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 1,
+      "doc_fit": 1,
+      "maintainability": 0,
+      "test_quality": 0
+    }
+  },
+  "run": "2026-12-01-vets-specialty-filter-r1",
+  "schema": 1,
+  "status": "complete",
+  "wall_seconds": 1612.8
+}

@@ -1,0 +1,100 @@
+{
+  "agent": {
+    "accounted": {
+      "cache_creation": 881428,
+      "cache_read": 7483526,
+      "cc1": 63253,
+      "cc5": 818175,
+      "cost": 6.200333000000002,
+      "hit_pct": 89,
+      "input": 346,
+      "output": 98959,
+      "savings_pct": 82,
+      "total_input": 8365300
+    },
+    "duration_ms": 395018,
+    "models": [
+      "claude-opus-5-5",
+      "claude-sonnet-5-5"
+    ],
+    "num_turns": 17,
+    "subtype": "success",
+    "total_cost_usd": 6.200333000000001
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 24,
+    "files_changed": 10,
+    "insertions": 340,
+    "src_files_changed": 5
+  },
+  "finished": "2026-12-01T01:49:06+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 4,
+    "suite_green": true,
+    "suite_green_base": true,
+    "tests": {
+      "theEditFormShouldPrefillTheExistingVisit": "passed",
+      "theEditSubmissionShouldUpdateTheVisitInPlace": "passed",
+      "theEditSubmissionWithABlankDescriptionShouldRedisplayTheForm": "passed",
+      "theNewVisitFormShouldRenderForTheExistingPet": "passed"
+    },
+    "total": 4,
+    "unexpected_cases": 0
+  },
+  "pipeline": {
+    "consultation_requests": 0,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 44,
+    "incomplete": null,
+    "route_decision": "blocked"
+  },
+  "quality_judge": {
+    "cost_usd": 0.7275,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 4,
+      "doc_fit": 5,
+      "maintainability": 4,
+      "test_quality": 4
+    },
+    "model": "claude-opus-5",
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "Correction reuses VisitController, the existing template, and the booking date rule via the extracted `rejectDateNotInFuture`, so no new controller rule appears; `@ModelAttribute(binding = false) Owner` and the `@InitBinder(\"visit\")` allow-list close the tampering surface the threat-model row now claims. Blemishes: that binder repeats `setDisallowedFields` the general binder already applies, `loadPetWithVisit` now branches on a nullable `visitId`, and `Pet.getVisit` returns null against the stated `Optional`-over-null idiom. Tests are behavior-named and phase-structured with named constants, and `PetTests` is a genuine framework-free unit test, but `anOwner()`/`aPet()`/`aVisit()` are copied into three suites instead of shared vocabulary, and `verify(owners, never()).save(any())` asserts an interaction where \"the visit stays unchanged\" is observable. Docs move everywhere visible: new ADR, amended 2026-08-08 status, ADR index, narrowed NG-5, REQ-VIS-003 with done-whens, contracts rows, inputs, open questions.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "Edit reuses the existing template and `visit` attribute; `loadPetWithVisit` gains an optional `visitId` and resolves the visit through the pet (`pet.getVisit(visitId)`), keeping the aggregate as the entry point, and `rejectDateNotInFuture` removes rule duplication rather than adding a new controller rule. `@ModelAttribute(binding = false) Owner` plus the `visit` binder close the tampering path, though `setDisallowedFields(\"id\",\"*.id\")` is redundant beside `setAllowedFields(\"date\",\"description\")`. `Pet.getVisit` returns null against the stated `Optional` idiom and carries a javadoc that restates the signature. Tests are behavior-named, four-phase, with named defaults (`aVisit()`) and a framework-free `PetTests`; rough spots: `verify(owners).save(owner)` restates the mutation assertion, `getPet(\"Max\")` is a mystery literal, and touched tests (`initNewVisitForm`) keep implementation names. Docs: new ADR, README, NG-5, REQ-VIS-003, contracts, and threat rows all move.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "Correction reuses the existing controller, template and `visit` model attribute; `loadPetWithVisit` resolves the visit only within the named owner's pet, and `@ModelAttribute(binding = false) Owner owner` plus `setAllowedFields(\"date\", \"description\")` close the tampering path. `rejectDateNotInFuture` shares the existing rule rather than adding a new controller rule. Dings: `Pet.getVisit` returns null where the brief prefers `Optional`, and its Javadoc restates the signature; `loadPetWithVisit` now branches on an absent `visitId` under an unchanged name. Tests add real unit coverage in `PetTests` with named defaults (`aPet()`, `aVisit()`) and BDD names, but `verify(this.owners).save(owner)` restates what the state assertions already prove. Docs move everywhere: new ADR, README row, NG-5 narrowed, `REQ-VIS-003`, contracts, threat model, open questions.",
+        "test_quality": 4
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0,
+      "doc_fit": 0,
+      "maintainability": 0,
+      "test_quality": 0
+    }
+  },
+  "run": "2026-12-01-visit-edit-r2",
+  "schema": 1,
+  "status": "complete",
+  "wall_seconds": 1048.4
+}

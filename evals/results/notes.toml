@@ -717,3 +717,49 @@ never reviewed, on v0.3.5 and v0.5.1. 37 of the 38 count as cleared. The
 rule's three order conditions name two more runs, both cleared, and the Bar
 versions section lists all 40. An unfinished bar-2 rep costs
 what any below-bar rep costs: its spend is charged, and it is no pass."""
+
+[[note]]
+date = 2026-12-01
+text = """
+The v0.6.0 row runs on a new SUT base. The fixture took the version's
+templates and a quality pass over its briefs at `783043a`; rows through
+v0.5.1 ran on `494c4cc`. No source file changed, and the oracle check held
+on the new base for the four feature tasks. A difference between this row
+and v0.5.1 mixes the release and the base, so it is no like-for-like
+reading. Fifteen of fifteen runs clear bar 2. Agent spend reads $22.62 a
+rep-set against $19.83 on v0.5.1. The row is the first where the
+requirement names no test and each `build-pass` carries a coverage trace
+([ADR](../../docs/adr/2026-11-29-the-requirement-states-intention.md)): all
+22 build records carry one, and the gate refused none. The fifteen ledgers
+hold 111 routing decisions and 133 agent starts, with two overrides, both
+the coordinator sending a documentation finding to its owner. The judge ran
+with the sweep on its unchanged pin. Facet means over the twelve feature
+reps read design-fit 4.42, maintainability 4.00, test-quality 3.92 and
+doc-fit 4.75, against 4.11, 4.11, 3.94 and 4.94 over eighteen on v0.5.1.
+Two task medians move by a point: maintainability on owners-page-param,
+5 to 4, and design-fit on vets-specialty-filter, 4 to 5."""
+
+[[note]]
+date = 2026-12-01
+task = "visit-edit"
+version = "v0.6.0"
+text = """
+r3 ran three review rounds and eight findings over 18 agent starts in 25
+minutes, for $9.37 a whole run; r1 and r2 ran two and three rounds for
+$6.36 and $6.20. Its first review blocked on a design statement the
+template did not bear out and on a mass-assignment guard the change had
+removed; r2's security reviewer raised the same route. Cost per pass reads
+$6.78 against $6.19 on v0.5.1, inside the task's spread, on a different
+SUT base. The bar holds 3/3."""
+
+[[note]]
+date = 2026-12-01
+task = "vets-specialty-filter"
+version = "v0.6.0"
+text = """
+r1 failed one test in its first gate run, retried once, and then took a
+documentation finding the coordinator sent to the product expert: 12
+agent starts in 27 minutes for $8.92 a whole run. r2 and r3 cost $7.22 and
+$6.12; r3 passed its first review with no finding. Cost per pass reads
+$6.97 against $5.81 on v0.5.1, a move of 20% inside the task's spread, on
+a different SUT base. The bar holds 3/3."""

@@ -1,0 +1,101 @@
+{
+  "agent": {
+    "accounted": {
+      "cache_creation": 755397,
+      "cache_read": 9275832,
+      "cc1": 64310,
+      "cc5": 691087,
+      "cost": 7.219044000000004,
+      "hit_pct": 92,
+      "input": 338,
+      "output": 111350,
+      "savings_pct": 85,
+      "total_input": 10031567
+    },
+    "duration_ms": 206314,
+    "models": [
+      "claude-opus-5-5",
+      "claude-sonnet-5-5"
+    ],
+    "num_turns": 16,
+    "subtype": "success",
+    "total_cost_usd": 7.219044000000002
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 64,
+    "files_changed": 11,
+    "insertions": 447,
+    "src_files_changed": 5
+  },
+  "finished": "2026-12-01T01:22:57+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 5,
+    "suite_green": true,
+    "suite_green_base": true,
+    "tests": {
+      "theSpecialtyFilterShouldMatchCaseInsensitively": "passed",
+      "theSpecialtyFilterShouldNarrowTheHtmlVetList": "passed",
+      "theSpecialtyFilterShouldNarrowTheJsonVetList": "passed",
+      "theUnknownSpecialtyShouldYieldAnEmptyVetList": "passed",
+      "theVetListShouldShowTheFirstPageWithoutAFilter": "passed"
+    },
+    "total": 5,
+    "unexpected_cases": 0
+  },
+  "pipeline": {
+    "consultation_requests": 0,
+    "grader_verdict": "skim",
+    "handoff_entries": 35,
+    "incomplete": null,
+    "route_decision": "blocked"
+  },
+  "quality_judge": {
+    "cost_usd": 0.842,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 4,
+      "doc_fit": 5,
+      "maintainability": 4,
+      "test_quality": 4
+    },
+    "model": "claude-opus-5",
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "Filter lands in the right seams: whole-name case-insensitive matching as a `VetRepository` derived query (`findDistinctBySpecialtiesNameIgnoreCase`), only trim/blank normalization in `VetController.normalizedSpecialtyName`, which the Web controller row explicitly calls binding; no new package or type, caching deliberately withheld with an ADR. Tests are renamed to the BDD school, phase-separated, use `aVet()` with unique ids, collection-aware matchers and table-driven rows for blank and partial names. Deductions: `VetRepositoryTests` puts its static `assertThat` import first and `jupiter.params` before `jupiter.api`, breaking the project's import order; `RADIOLOGISTS`/`DENTIST` literals copy seed data; link assertions on raw `href=\"/vets.html?page=1\"` couple to markup; the controller's private `findAll(String)` shadows the repository name and uses null as an absent-filter sentinel.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "The filter stays in the vet package: matching lives in `VetRepository.findDistinctBySpecialtiesNameIgnoreCase`, and the controller only normalizes (`normalizedSpecialtyName`), which the Web-controller row counts as binding; the cache choice carries an ADR. Deductions: the normalizer returns a null sentinel that `findPaginated` and `findAll` each branch on, duplicating the same if/else against the Optional/fluent idiom. Tests are behavior-named, phase-separated, with named constants, and a real `@DataJpaTest` covers matching at the owning layer; but web tests assert raw `href=\"/vets.html?page=...\"` substrings and pick JSON fields instead of whole objects, and `VetRepositoryTests` places its static import first and `params` before `api`, which the format check rejects. Docs are complete: REQ-VET-003/004, NG-9 narrowing, superseded entry, removed defect row, contracts, vocabulary.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "Matching lives in the repository as a derived query (`findDistinctBySpecialtiesNameIgnoreCase`), the controller only strips/blank-checks the parameter, which the Web controller row calls binding; placement, package, and naming all fit. Minor debt: the null-branch is repeated in `findPaginated` and a private `findAll(String)` whose name collides with the repository's. Tests are behavior-named, phase-separated, use named constants and a `aVet()` default, and exercise the real DB in `VetRepositoryTests`; weaker spots are raw-HTML substring matching via `linkToFilteredPage` and `theFilteredDirectoryPageShouldEncodeTheFilterInItsLinks`, which asserts framework URL encoding, plus `RADIOLOGISTS` coupling to seed data. The `{} : {specialtyFilter}` link-parameter trick needs its comment to be readable. Docs are thorough: NG-9 narrowed with ADR, REQ-VET-003/004 minted, the withdrawn-route defect row and \"pending removal\" claim both removed, contracts and overview updated.",
+        "test_quality": 4
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 1,
+      "doc_fit": 0,
+      "maintainability": 0,
+      "test_quality": 0
+    }
+  },
+  "run": "2026-12-01-vets-specialty-filter-r2",
+  "schema": 1,
+  "status": "complete",
+  "wall_seconds": 1252.8
+}
