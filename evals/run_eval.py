@@ -2267,7 +2267,13 @@ def restore_build_entrypoints(workdir: Path, baseline_sha: str, log: Path) -> No
         if blob.returncode != 0:
             log_to(log, f"restore {os.fsdecode(name)}", os.fsdecode(blob.stderr)[-500:])
             continue
-        dest = workdir / os.fsdecode(name)
+        # Git reads a stored tree without checking it against its hash, and
+        # the session could rewrite one, so a listed name is no trusted path.
+        relative = Path(os.fsdecode(name))
+        if relative.is_absolute() or not set(relative.parts).isdisjoint(("..", ".git")):
+            log_to(log, "restore refused", f"{relative} leaves the workspace")
+            continue
+        dest = workdir / relative
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(blob.stdout)
         dest.chmod(0o755 if mode == "100755" else 0o644)

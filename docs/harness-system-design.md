@@ -51,6 +51,7 @@ The Python lives in five trees with one direction of flow. The shipped runtime u
 | `doctor.py` | application | The blocking validator of a project's briefs against the expectations manifest |
 | `accounting.py` | vendored module | Transcript usage to tokens and list-price cost; the byte-identical copy of the tools module |
 | `.claude/hooks/*.py` | hooks | Five Claude Code backstops: the sanctioned append form, the ledger write guard, the stop guard, the continue-only resume, the rules-file guard. The stop guard holds the main session while `route` names a dispatch, and also answers Mistral Vibe's `post_agent` hook. The continue-only guard also answers Vibe's `pre_tool` hook on `agents.send_message`, unchanged. `.scratch/stop-guard.json` holds, per session id, its nudge count and the ledger position of its last nudge, keeping the newest 20 sessions. The ledger write guard denies `tee` with any options and operands before the log path. It matches the path without regard to case, repeated slashes or `.` segments. The append hook gives a glob spelling of a path option the normal prompt |
+| `.vibe/hooks/vibe_spawn_guard.py` | hooks | One Mistral Vibe guard behind two `.vibe/hooks.toml` entries. As a `session_start` hook it prints the spawn rule and the roster of `.vibe/agents/` as context. As a strict `pre_tool` hook on the spawn call it denies a spawn that names no configuration. |
 
 The stack slices under `harness/stacks/<stack>/scripts/` ship no Python: each carries a `layout-defaults.toml` and the stack-default tests ([ADR: vendored suites assert harness-owned facts](adr/2026-07-06-the-python-core.md)); the generic stack adds the verb dispatcher `gate.sh`.
 
@@ -194,7 +195,7 @@ Exit codes are an interface:
 | `grading.py`, `changeset.py` | 0 success; 1 broken layout, unresolved base, git failure, or append failure |
 | `backlog.py` | 0 success; 2 connector or id failure; the connector's own 3 and 4 are probe sentinels |
 | `doctor.py` | 0 no failing check; 1 any failing check; 2 manifest error |
-| Hooks | allow and log-guard always exit 0, with a decision or nothing. Stop-guard and continue-only exit 0 to allow and 2 to block. Under Vibe the stop guard always exits 0 and prints a `deny` response to block. The continue-only guard's exit 2 denies there because its registration is `strict`. The rules-file guard always exits 0, its stdout a plain-text notice added to the session context. Claude Code treats 2 as the blocking exit whose stderr reaches the model; any other non-zero exit is a non-blocking error |
+| Hooks | allow and log-guard always exit 0, with a decision or nothing. Stop-guard and continue-only exit 0 to allow and 2 to block. Under Vibe the stop guard always exits 0 and prints a `deny` response to block. The continue-only guard's exit 2 denies there because its registration is `strict`. The Vibe spawn guard always exits 0 and prints a `deny` response to deny; its registration is `strict`, so a failing run denies as well. The rules-file guard always exits 0, its stdout a plain-text notice added to the session context. Claude Code treats 2 as the blocking exit whose stderr reaches the model; any other non-zero exit is a non-blocking error |
 | `verify-harness.py` | 0 pass; 1 any failure or a refused `--quick`; 2 usage |
 | `materialize.py`, `init.py` | 0 success; 1 target, layout, or verification failure; 2 usage |
 
@@ -253,7 +254,7 @@ Boundaries validate; internal code trusts its contracts. Every input in the tabl
 | Terminal output | `handoff/schema.py`, `grading/conventions.py`, `grading/coverage.py` | One sanitizer drops control and direction characters from every string the handoff engine prints; route output is ASCII-escaped JSON; the two grading maps drop control bytes from every line they list |
 | Child processes | `handoff.py` | The engine child is a constant sibling path with list argv, an isolated interpreter, and a timeout; the battery's confinement steps gate every spawn and every write in the glue |
 
-One boundary the installers do not hold. The engines run from the project's `scripts/` directory and the hooks from `.claude/hooks/`, at install-time verification and in every session, so Python resolves imports there first. A file the repository plants in either under a standard-library name runs with the developer's privileges. Installing the harness into a repository therefore trusts those two trees, as running its build does. An untrusted repository belongs in `claude-dev` ([tools/agent-dev](../tools/agent-dev/README.md)).
+One boundary the installers do not hold. The engines run from the project's `scripts/` directory and the hooks from `.claude/hooks/` and `.vibe/hooks/`, at install-time verification and in every session, so Python resolves imports there first. A file the repository plants in any of them under a standard-library name runs with the developer's privileges. Installing the harness into a repository therefore trusts those trees, as running its build does. An untrusted repository belongs in `claude-dev` ([tools/agent-dev](../tools/agent-dev/README.md)).
 
 Guardrails with their decisions:
 

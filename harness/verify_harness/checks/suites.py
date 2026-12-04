@@ -78,14 +78,15 @@ def _hook_suites() -> tuple[str, ...]:
     """Derive the hook-suite roster from the test siblings beside the shipped hooks."""
     suites = tuple(
         sorted(
-            ".claude/hooks/" + path.name
-            for path in (HERE / "core/.claude/hooks").glob("test_*.py")
+            f"{directory}/{path.name}"
+            for directory in (".claude/hooks", ".vibe/hooks")
+            for path in (HERE / "core" / directory).glob("test_*.py")
         )
     )
     if len(suites) < HOOK_SUITE_FLOOR:
         raise RuntimeError(
             f"derived hook-suite roster holds {len(suites)} files under "
-            f"core/.claude/hooks — below the {HOOK_SUITE_FLOOR}-suite floor; "
+            f"core/.claude/hooks and core/.vibe/hooks — below the {HOOK_SUITE_FLOOR}-suite floor; "
             "source tree broken?"
         )
     return suites

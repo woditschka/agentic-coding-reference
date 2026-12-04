@@ -30,3 +30,28 @@ type = "pre_tool"
 match = "agents_send_message"
 strict = true
 command = "python3 .claude/hooks/sendmessage-continue-only.py"
+
+# When a session opens, the script prints one rule and the roster as context
+# for the session's next message: a harness agent starts from its definition,
+# by a spawn with `config_name` set to the agent's name. The roster is the
+# file names under `.vibe/agents/`, the project's own agents included. Advice
+# that fails open: from any other working directory the command finds no
+# script and exits 0. Deleting the entry removes the notice.
+[[hooks]]
+name = "agent-roster"
+type = "session_start"
+command = "sh -c 'test -f .vibe/hooks/vibe_spawn_guard.py || exit 0; exec python3 .vibe/hooks/vibe_spawn_guard.py'"
+
+# Before a subagent starts, the same script reads the spawn. One that names no
+# configuration is denied with the rule and the roster as the reason: Vibe
+# would start a generic subagent, without the definition's instructions, tool
+# limits or model. `strict` turns a failing hook into a denial as well, and the
+# command runs the script with no check that it exists, so a missing script
+# denies every spawn, and so does a working directory that is not the project
+# root. Deleting the entry removes the guard.
+[[hooks]]
+name = "spawn-by-definition"
+type = "pre_tool"
+match = "agents_spawn"
+strict = true
+command = "python3 .vibe/hooks/vibe_spawn_guard.py"

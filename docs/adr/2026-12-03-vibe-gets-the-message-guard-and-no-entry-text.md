@@ -1,6 +1,6 @@
 # Vibe Gets the Message Guard and No Entry Text
 
-**Status:** Accepted
+**Status:** Accepted (a hook adds the spawn-form notice to a Vibe session by [2026-12-04](2026-12-04-a-vibe-root-starts-agents-from-their-definitions.md))
 
 ## Context
 

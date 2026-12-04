@@ -45,6 +45,7 @@ Read `[harness] channel` from the source's `scripts/layout.toml` first. On the m
 | Mistral Vibe agents | `<project>/.vibe/agents/*.toml` (the head of top-level keys; the `instructions` string is the rendered body) | `.vibe/agents/*.toml` |
 | Templates | `<project>/.claude/templates/*.md` | `.claude/templates/*.md` |
 | Hooks | `<project>/.claude/hooks/*.py` (hooks and their test siblings) | `.claude/hooks/*.py` |
+| Mistral Vibe hook scripts | `<project>/.vibe/hooks/*.py` (scripts and their test siblings) | `.vibe/hooks/*.py` |
 | Scratch schemas | `<project>/schemas/scratch/*.json` | `schemas/scratch/*.json` |
 | Harness scripts | `<project>/scripts/*.py` | `scripts/*.py` |
 | Rules | `<project>/AGENTS.md` | *(stack-specific; compare against `stacks/<stack>` only if carried there)* |

@@ -342,6 +342,11 @@ def _diagnostic_tail(stderr: str, count: int = DIAGNOSTIC_LINES) -> list[str]:
     ]
 
 
+# The directories whose test_ siblings run one file at a time, beside the
+# script each covers: Claude Code's hooks, and the scripts Mistral Vibe alone runs.
+HOOK_SUITE_DIRS = (".claude/hooks/", ".vibe/hooks/")
+
+
 def verify_runtime(target: Path, suites: list[str]) -> int:
     """Run the vendored suites this install produced and return the number of failing runs."""
     # The one lifecycle point where the runtime changes; between installs it
@@ -350,7 +355,7 @@ def verify_runtime(target: Path, suites: list[str]) -> int:
     # suite.
     _purge_bytecode(target)
     script_suites = [r for r in suites if r.startswith("scripts/")]
-    hook_suites = [r for r in suites if r.startswith(".claude/hooks/")]
+    hook_suites = [r for r in suites if r.startswith(HOOK_SUITE_DIRS)]
     failures = _run_script_suites(target, script_suites)
     failures += sum(_run_hook_suite(target, rel) for rel in sorted(hook_suites))
     if not failures:
@@ -433,7 +438,7 @@ def _installed_suites(installed: set[str]) -> list[str]:
         for rel in installed
         if rel.endswith(".py")
         and Path(rel).name.startswith("test_")
-        and rel.startswith(("scripts/", ".claude/hooks/"))
+        and rel.startswith(("scripts/", *HOOK_SUITE_DIRS))
     ]
 
 

@@ -3109,6 +3109,28 @@ class RestoreBuildEntrypoints(unittest.TestCase):
             (self.workdir / "gradlew").read_text(encoding="utf-8"), self.WRAPPER
         )
 
+    def mktree(self, entry: str) -> str:
+        done = subprocess.run(
+            ["git", "-C", str(self.workdir), "mktree"],
+            input=entry + "\n",
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return done.stdout.strip()
+
+    def test_a_listed_name_that_climbs_out_of_the_workspace_is_not_written(
+        self,
+    ) -> None:
+        blob = self.git("hash-object", "-w", "gradlew").stdout.strip()
+        tree = self.mktree(f"100755 blob {blob}\tescape")
+        for name in ("..", "..", "gradle"):
+            tree = self.mktree(f"040000 tree {tree}\t{name}")
+        climbing = self.git("commit-tree", tree, "-m", "climbing").stdout.strip()
+        run_eval.restore_build_entrypoints(self.workdir, climbing, self.log)
+        self.assertFalse((self.workdir.parent / "escape").exists())
+        self.assertIn("leaves the workspace", self.log.read_text(encoding="utf-8"))
+
     def test_a_replaced_object_does_not_stand_in_for_the_baselines(self) -> None:
         (self.workdir / "gradlew").write_text("echo swapped\n", encoding="utf-8")
         swapped = self.git("hash-object", "-w", "gradlew").stdout.strip()

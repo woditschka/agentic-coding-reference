@@ -7,6 +7,7 @@ the audit-docs skill.
 """
 
 import argparse
+import fnmatch
 import json
 import os
 import re
@@ -93,6 +94,7 @@ MARKETPLACE_PLUGIN_PATHS = (
     ".github/agents",
     ".opencode/agents",
     ".vibe/agents",
+    ".vibe/hooks",
 )
 
 # Mistral Vibe reads skills from its own directories and asks before a shell
@@ -105,14 +107,35 @@ VIBE_ENGINE_COMMAND = "python3 scripts/handoff.py"
 # The project-owned hook file is never overwritten, so a project that chose
 # Vibe before a later hook shipped lacks its entry.
 VIBE_HOOKS = ".vibe/hooks.toml"
-# The message guard a Vibe project registers beyond the stop guard: its event
-# and the script it runs. Vibe's hooks fail open, so the entry denies only
-# when it is `strict`.
-VIBE_MESSAGE_GUARD_EVENT = "pre_tool"
-VIBE_MESSAGE_GUARD_SCRIPT = "sendmessage-continue-only.py"
-# The tool the guard is registered on. Vibe skips a hook whose `match` names no
-# tool and says nothing, so another value there is no guard.
-VIBE_MESSAGE_GUARD_MATCH = "agents_send_message"
+# The guards a Vibe project registers beyond the stop guard, each a `pre_tool`
+# entry. Vibe's hooks fail open, so an entry denies only when it is `strict`.
+VIBE_GUARD_EVENT = "pre_tool"
+
+
+@dataclass(frozen=True)
+class VibeGuard:
+    """One guard entry: the tool it is registered on, its script, and what a session can do without it."""
+
+    # The tool's short name. Vibe skips a hook whose `match` names no tool
+    # and says nothing, so an entry that misses the tool is no guard.
+    match: str
+    # Relative to the project root, as the hook command names it.
+    script: str
+    exposure: str
+
+
+VIBE_GUARDS = (
+    VibeGuard(
+        match="agents_send_message",
+        script=".claude/hooks/sendmessage-continue-only.py",
+        exposure="hand new work to an existing subagent by message",
+    ),
+    VibeGuard(
+        match="agents_spawn",
+        script=".vibe/hooks/vibe_spawn_guard.py",
+        exposure="start a harness agent without its definition",
+    ),
+)
 
 # The marketplace name before the agent-team rename; a settings key still on
 # it silently stops matching updates.
@@ -128,6 +151,7 @@ RUNTIME_PATHS = [
     ".github/agents",
     ".opencode/agents",
     ".vibe/agents",
+    ".vibe/hooks",
     "schemas/scratch",
     "scripts/gate.sh",
     "scripts/layout-defaults.toml",
@@ -1947,7 +1971,7 @@ def _vibe_skill_paths_result(config: Table) -> Result:
 
 
 def _vibe_hook_results(root: Path) -> list[Result]:
-    """Advise when the hooks file registers no strict message guard; a registered one draws no row."""
+    """Advise once per guard the hooks file does not register strict; a registered one draws no row."""
     # A project file is untrusted input: only a regular file is read, and
     # only to the bound.
     path = root / VIBE_HOOKS
@@ -1961,30 +1985,49 @@ def _vibe_hook_results(root: Path) -> list[Result]:
     except (OSError, ValueError, RecursionError):
         hooks = None
     entries = hooks if isinstance(hooks, list) else []
-    guarded = any(
-        isinstance(entry, dict)
-        and entry.get("type") == VIBE_MESSAGE_GUARD_EVENT
-        and entry.get("match") == VIBE_MESSAGE_GUARD_MATCH
-        and entry.get("strict") is True
-        and any(
-            word.rsplit("/", 1)[-1] == VIBE_MESSAGE_GUARD_SCRIPT
-            for word in str(entry.get("command", "")).split()
-        )
-        for entry in entries
-    )
-    if guarded:
-        return []
     return [
         warned(
             "vibe-config",
-            f"{VIBE_HOOKS} registers no strict {VIBE_MESSAGE_GUARD_EVENT} hook on "
-            f"{VIBE_MESSAGE_GUARD_MATCH} running {VIBE_MESSAGE_GUARD_SCRIPT} — a Mistral "
-            "Vibe session can hand new work to an existing subagent by message; add "
-            f'a [[hooks]] entry with type = "{VIBE_MESSAGE_GUARD_EVENT}", '
-            f'match = "{VIBE_MESSAGE_GUARD_MATCH}", strict = true and '
-            f'command = "python3 .claude/hooks/{VIBE_MESSAGE_GUARD_SCRIPT}"',
+            f"{VIBE_HOOKS} registers no strict {VIBE_GUARD_EVENT} hook on "
+            f"{guard.match} running {guard.script} — a Mistral "
+            f"Vibe session can {guard.exposure}; add "
+            f'a [[hooks]] entry with type = "{VIBE_GUARD_EVENT}", '
+            f'match = "{guard.match}", strict = true and '
+            f'command = "python3 {guard.script}"',
         )
+        for guard in VIBE_GUARDS
+        if not any(_registers_vibe_guard(entry, guard) for entry in entries)
     ]
+
+
+def _registers_vibe_guard(entry: object, guard: VibeGuard) -> bool:
+    return (
+        isinstance(entry, dict)
+        and entry.get("type") == VIBE_GUARD_EVENT
+        and _vibe_match_names(entry.get("match"), guard.match)
+        and entry.get("strict") is True
+        and any(
+            word.strip("'\";") == guard.script
+            or word.strip("'\";").endswith("/" + guard.script)
+            for word in str(entry.get("command", "")).split()
+        )
+    )
+
+
+def _vibe_match_names(match: object, tool: str) -> bool:
+    """Tell whether a hook's `match` selects the tool, by Vibe's matcher rules."""
+    # Vibe takes the short or the qualified name, as a case-insensitive glob,
+    # or as a regular expression that matches in full after `re:`.
+    if not isinstance(match, str):
+        return False
+    names = (tool, tool.replace("_", ".", 1))
+    if match.startswith("re:"):
+        try:
+            pattern = re.compile(match.removeprefix("re:"))
+        except re.error:
+            return False
+        return any(pattern.fullmatch(name) for name in names)
+    return any(fnmatch.fnmatchcase(name, match.lower()) for name in names)
 
 
 def _vibe_allowlist_result(config: Table) -> Result:

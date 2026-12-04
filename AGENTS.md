@@ -76,7 +76,7 @@ The `samples/go/`, `samples/java-spring-boot/`, and `samples/generic/` directori
 
 - Follow that project's `AGENTS.md` — it is the authoritative source for build commands, conventions, and agent workflow.
 - Do not apply Go conventions to Java or vice versa.
-- The per-tool runtime (`.claude/agents/`, `.claude/skills/`, `.github/agents/`, `.opencode/agents/`, `.vibe/agents/`) is materialized from `/harness` and committed on the copy channel. Edit the source in `/harness` and re-materialize; never hand-edit a sample's runtime copy.
+- The per-tool runtime (`.claude/agents/`, `.claude/skills/`, `.github/agents/`, `.opencode/agents/`, `.vibe/agents/`, `.vibe/hooks/`) is materialized from `/harness` and committed on the copy channel. Edit the source in `/harness` and re-materialize; never hand-edit a sample's runtime copy.
 
 `samples/product-workspace/` is the bookstore, the product-workspace ADR's worked example: an umbrella and three sibling Spring Boot members over gRPC. The umbrella is a generic-stack consumer on the copy channel, materialized with the stack samples; its `scripts/layout.toml` declares the members and its `.claude/settings.json` carries the directory grants. The members carry no runtime and are ordinary Gradle projects. In this tree the four directories are one repository's subdirectories, so a harness run needs `materialize-workspace.sh`, which places them beside one another as four repositories in a scratch location. `bookstore/bookstore.sh` builds and runs the members from either place.
 

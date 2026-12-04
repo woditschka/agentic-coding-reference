@@ -123,8 +123,9 @@ your-project/
 ├── .opencode/agents/    # [OC] Same eleven agents
 ├── .vibe/
 │   ├── agents/          # [MV] Same eleven agents, one `.toml` file each
+│   ├── hooks/           # [MV] The spawn guard script and its suite
 │   ├── config.toml      # [MV] Project-owned: the `.claude/skills` search path and the bash allow-list
-│   └── hooks.toml       # [MV] Project-owned: the stop guard as a `post_agent` hook
+│   └── hooks.toml       # [MV] Project-owned: the stop guard, two strict guards, the roster notice
 ├── .scratch/            # [ALL] Pipeline state, gitignored — handoff.jsonl, escalations.md, tmp/
 ├── schemas/scratch/     # [ALL] One <type>.schema.json per handoff record — committed;
 │                        #   the roster lives in the handoff-routing skill § State Files

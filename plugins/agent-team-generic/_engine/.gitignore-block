@@ -17,6 +17,7 @@
 .github/agents/*
 .opencode/agents/*
 .vibe/agents/*
+.vibe/hooks/*
 schemas/scratch/*
 scripts/gate.sh
 scripts/layout-defaults.toml

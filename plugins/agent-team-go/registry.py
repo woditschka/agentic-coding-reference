@@ -62,11 +62,12 @@ TOOLS: dict[str, ToolSpec] = {
         "compat": "opencode",
     },
     # The .toml suffix selects the TOML mirror format in the renderer and the
-    # battery. The project's .vibe/config.toml is project-owned, never a surface.
+    # battery. The project's .vibe/config.toml and .vibe/hooks.toml are
+    # project-owned, never a surface; .vibe/hooks/ holds the scripts Vibe alone runs.
     "vibe": {
         "agents_dir": ".vibe/agents",
         "suffix": ".toml",
-        "surfaces": (".vibe/agents/",),
+        "surfaces": (".vibe/agents/", ".vibe/hooks/"),
         "plugin": False,
         "label": "Mistral Vibe",
         "compat": "mistral-vibe",
@@ -138,6 +139,7 @@ def marketplace_excludes() -> tuple[str, ...]:
     return (
         ".claude/skills/",
         ".claude/hooks/",
+        ".vibe/hooks/",
         *(row["agents_dir"] + "/" for row in TOOLS.values()),
     )
 

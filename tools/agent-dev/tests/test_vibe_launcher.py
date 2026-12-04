@@ -472,6 +472,19 @@ class KeyPlan(VibeLauncher):
         self.assertIn("readable by others and is not used", result.stderr)
         self.assertIn("key: none stored", result.stdout)
 
+    def test_a_list_behind_the_extended_attribute_mark_is_refused(self):
+        path = self.hold_in_file()
+        # macOS prints `@` for a file with extended attributes, list or not;
+        # the long listing then carries one numbered line per entry.
+        write_executable(
+            self.stubs / "ls",
+            f"#!/bin/sh\necho '-rw-------@ 1 owner staff 27 Jan  1 00:00 {path}'\n"
+            "echo ' 0: group:everyone allow read'\n",
+        )
+        result = self.access()
+        self.assertIn("readable by others and is not used", result.stderr)
+        self.assertIn("key: none stored", result.stdout)
+
     def test_the_keychain_outranks_the_key_file(self):
         self.hold_in_keychain()
         self.hold_in_file("another-key")

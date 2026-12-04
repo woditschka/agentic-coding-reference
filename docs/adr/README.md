@@ -83,6 +83,7 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-11-29 | [Producers Check What Reviewers Check](2026-11-29-producers-check-what-reviewers-check.md) | Accepted |
 | 2026-11-29 | [The Requirement States Intention](2026-11-29-the-requirement-states-intention.md) | Accepted |
 | 2026-12-02 | [vibe-dev Holds One Key for Every Project](2026-12-02-vibe-dev-holds-one-key-for-every-project.md) | Accepted |
-| 2026-12-03 | [Vibe Gets the Message Guard and No Entry Text](2026-12-03-vibe-gets-the-message-guard-and-no-entry-text.md) | Accepted |
+| 2026-12-03 | [Vibe Gets the Message Guard and No Entry Text](2026-12-03-vibe-gets-the-message-guard-and-no-entry-text.md) | Accepted (a hook adds the spawn-form notice to a Vibe session by [2026-12-04](2026-12-04-a-vibe-root-starts-agents-from-their-definitions.md)) |
+| 2026-12-04 | [A Vibe Root Starts Agents From Their Definitions](2026-12-04-a-vibe-root-starts-agents-from-their-definitions.md) | Accepted |
 | 2026-12-04 | [vibe-dev Follows the Vibe Major Line](2026-12-04-vibe-dev-follows-the-vibe-major-line.md) | Accepted |
 | 2026-12-04 | [vibe-dev Leaves Selection to the Terminal](2026-12-04-vibe-dev-leaves-selection-to-the-terminal.md) | Accepted |

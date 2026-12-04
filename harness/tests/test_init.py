@@ -235,6 +235,8 @@ class Scaffold(unittest.TestCase):
             [
                 ("post_agent", "main"),
                 ("pre_tool", "agents_send_message"),
+                ("session_start", None),
+                ("pre_tool", "agents_spawn"),
             ],
         )
         for hook in hooks:

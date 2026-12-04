@@ -45,7 +45,7 @@ Init overlays `harness/init/core/` then `harness/init/stacks/<stack>/` (stack wi
 | `harness/init/stacks/<stack>/scripts/layout.toml` | `scripts/layout.toml` | — (carries `[harness] channel = "copy"` by default; module rules are the project's to adjust) |
 | `harness/init/core/scripts/backlog.sh` | `scripts/backlog.sh` | — (the `/next` tracker connector; ships unbound, a team defines `backlog_items` and `backlog_claim`) |
 | `harness/init/core/.vibe/config.toml` | `.vibe/config.toml` | — (only when the tools include `vibe`, outside the marketplace channel: the `.claude/skills` search path and the bash allow-list Mistral Vibe reads) |
-| `harness/init/core/.vibe/hooks.toml` | `.vibe/hooks.toml` | — (same condition: two hooks. The stop guard on `post_agent` fails open; the message guard on `pre_tool` is `strict` and denies) |
+| `harness/init/core/.vibe/hooks.toml` | `.vibe/hooks.toml` | — (same condition: four entries. The stop guard on `post_agent` and the agent roster notice on `session_start` fail open; the message guard and the spawn guard on `pre_tool` are `strict` and deny) |
 | `harness/core/.claude/skills/doctor/templates/*` | `docs/` roster (see below) | `{{PROJECT_NAME}}`, `{{HARNESS_DATE}}` |
 | `harness/stacks/<stack>/.claude/skills/doctor/templates/<brief>.realization.md` | the brief's `## Language Realization` section | — (the stack's realization of the brief; a stack without one leaves the section to the owner) |
 | `harness/init/core/gitignore-runtime.txt` | appended to `.gitignore` | — (manifest: the runtime paths + `.scratch/`; copy: only `.scratch/`) |

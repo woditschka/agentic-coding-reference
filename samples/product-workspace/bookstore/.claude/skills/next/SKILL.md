@@ -42,7 +42,7 @@ A skill cannot invoke `/clear` — slash commands run in the harness, not Claude
 
 ## Instructions
 
-1. Reset scratch state — guarded. When `.scratch/handoff.jsonl` exists, run `python3 scripts/handoff.py route` first. `no-active-slice` clears the reset; any other decision surfaces to the user, and the reset waits for confirmation. A `blocked` `human-consultation` is a paused elicitation awaiting the human's answer, never stale state. Never wipe an in-flight slice. On a clear or confirmed reset:
+1. Reset scratch state — guarded. When `.scratch/handoff.jsonl` exists, run `python3 scripts/handoff.py route` first. `no-active-slice` clears the reset. Any other decision stops the reset: dispatch nothing the decision names, state the slice and what it owes, and ask the user to discard or resume it. The reset waits for that answer and takes `.scratch/` alone, never the working tree. A `blocked` `human-consultation` is a paused elicitation awaiting the human's answer, never stale state. Never wipe an in-flight slice. On a clear or confirmed reset:
 
    ```bash
    rm -rf .scratch && mkdir -p .scratch/tmp

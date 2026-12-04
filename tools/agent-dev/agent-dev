@@ -271,12 +271,17 @@ has_keychain(){ command -v security >/dev/null 2>&1; }
 # The key file counts only while its mode grants the owner alone. A copy or
 # a restore can widen it, and a widened file is refused, never used. A `+`
 # after the mode is an access-control list, which can grant what the mode
-# withholds.
+# withholds. macOS prints `@` in that place for a file that carries extended
+# attributes as well, so there the list itself is asked for: `ls -le` prints
+# one numbered line per entry.
 key_file_is_private(){
-  case "$(ls -ld "$KEY_FILE" 2>/dev/null)" in
-    -r[w-]-------[!+]*) return 0;;
+  local listing
+  listing="$(ls -lde "$KEY_FILE" 2>/dev/null)" || listing="$(ls -ld "$KEY_FILE" 2>/dev/null)" || return 1
+  case "$listing" in
+    -r[w-]-------[!+]*) ;;
     *) return 1;;
   esac
+  [ "$(printf '%s\n' "$listing" | wc -l)" -eq 1 ]
 }
 held_key_store(){
   if has_keychain && security find-generic-password -s "$CMD" -a "$KEY_ACCOUNT" >/dev/null 2>&1; then
