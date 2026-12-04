@@ -30,6 +30,9 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     verbs.add_parser("profile", help="the tool's profile as KEY=VALUE lines")
     key = verbs.add_parser("project-key", help="the shadow key of one project path")
     key.add_argument("path")
+    rename = verbs.add_parser("rename-onto", help="move one file onto another path")
+    rename.add_argument("source")
+    rename.add_argument("target")
     settings = verbs.add_parser("settings", help="KEY=VALUE lines for the launcher")
     settings.add_argument("config")
     conf = verbs.add_parser("squid-conf", help="the proxy policy for one launch")
@@ -100,6 +103,11 @@ def main(argv: list[str] | None = None) -> int:
             sys.stdout.write(shell_profile(profile))
         elif args.verb == "project-key":
             sys.stdout.write(project_shadow_key(args.path) + "\n")
+        elif args.verb == "rename-onto":
+            # rename(2): replaces a link at the target itself and fails on a
+            # directory, where `mv` would follow a link to one and move the
+            # file inside it.
+            Path(args.source).replace(args.target)
         else:
             config = load(
                 Path(args.config),
@@ -107,7 +115,7 @@ def main(argv: list[str] | None = None) -> int:
                 reads_telemetry=bool(profile.telemetry_off),
             )
             sys.stdout.write(_render(args, profile, config))
-    except (ConfigError, ValueError) as exc:
+    except (ConfigError, ValueError, OSError) as exc:
         print(f"{prefix}: {exc}", file=sys.stderr)
         return 1
     return 0

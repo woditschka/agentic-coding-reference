@@ -72,7 +72,7 @@ verb_test()   { false; }    # a real failure AFTER the exit-verb
 verb_build()  { return 0; }
 EOF
 if out="$( cd "$T" && ./scripts/gate.sh verify 2>&1 )"; then rc=0; else rc=$?; fi
-if [ "$rc" -ne 0 ] && printf '%s\n' "$out" | grep -q '== test ==' && printf '%s\n' "$out" | grep -q '== build =='; then
+if [ "$rc" -ne 0 ] && grep -q '== test ==' <<<"$out" && grep -q '== build ==' <<<"$out"; then
   echo "ok   a verb's stray exit is contained; verify runs every verb"
 else
   echo "FAIL a verb's exit short-circuited verify (later verbs skipped or gate passed)"; printf '%s\n' "$out"; fail=1
@@ -144,7 +144,7 @@ if command -v git >/dev/null 2>&1; then
   # The doctor exits non-zero here by design, so capture then grep — piping into
   # grep under `set -o pipefail` would report the doctor's failure, not the match.
   dout="$( cd "$T3" && python3 scripts/doctor.py check 2>&1 || true )"
-  if printf '%s\n' "$dout" | grep -qi 'FAIL channel.*gate\.sh'; then
+  if grep -qi 'FAIL channel.*gate\.sh' <<<"$dout"; then
     echo "ok   manifest: doctor flags gate.sh when it is tracked (RUNTIME_PATHS covers it)"
   else
     echo "FAIL manifest: doctor did not flag a tracked gate.sh — RUNTIME_PATHS gap"; fail=1

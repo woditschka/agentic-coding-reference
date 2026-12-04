@@ -65,30 +65,37 @@ RUN python3 -m venv /opt/pytools \
 # /home/dev, breaking gpg for direct runs.
 RUN set -eux; \
     GNUPGHOME="$(mktemp -d)"; export GNUPGHOME; \
-    curl -fsSL https://apt.corretto.aws/corretto.key \
-      | gpg --dearmor -o /usr/share/keyrings/corretto-keyring.gpg; \
-    rm -rf "$GNUPGHOME"; \
+    curl -fsSL -o /tmp/corretto.key https://apt.corretto.aws/corretto.key; \
+    gpg --dearmor -o /usr/share/keyrings/corretto-keyring.gpg /tmp/corretto.key; \
+    rm -rf /tmp/corretto.key "$GNUPGHOME"; \
     echo "deb [signed-by=/usr/share/keyrings/corretto-keyring.gpg] https://apt.corretto.aws stable main" \
       > /etc/apt/sources.list.d/corretto.list; \
     apt-get update && apt-get install -y java-25-amazon-corretto-jdk; \
     rm -rf /var/lib/apt/lists/*
 
 # ── Node 24 (official nodejs.org distribution) ──
+# Each download lands in a file before it is read: `sh` has no pipefail, so a
+# transfer that breaks off inside a pipe would pass on the reader's status.
 RUN set -eux; \
     narch="$(dpkg --print-architecture)"; case "$narch" in amd64) narch=x64;; esac; \
-    file="$(curl -fsSL https://nodejs.org/dist/latest-v24.x/ \
-            | grep -oE "node-v24\.[0-9]+\.[0-9]+-linux-${narch}\.tar\.xz" | head -1)"; \
+    name="node-v24\.[0-9]+\.[0-9]+-linux-${narch}\.tar\.xz"; \
+    curl -fsSL -o /tmp/node-index https://nodejs.org/dist/latest-v24.x/; \
+    file="$(sed -nE "/${name}/{s/.*(${name}).*/\1/p;q;}" /tmp/node-index)"; \
     test -n "$file"; \
-    curl -fsSL "https://nodejs.org/dist/latest-v24.x/${file}" \
-      | tar -C /usr/local --strip-components=1 -xJ; \
+    curl -fsSL -o /tmp/node.tar.xz "https://nodejs.org/dist/latest-v24.x/${file}"; \
+    tar -C /usr/local --strip-components=1 -xJf /tmp/node.tar.xz; \
+    rm -f /tmp/node-index /tmp/node.tar.xz; \
     chown -R root:root /usr/local/bin /usr/local/lib /usr/local/include /usr/local/share  # tarball carries a build uid; PATH dirs stay root-owned
 
 # ── current Go (resolved at build time, arch-aware) ──
 RUN set -eux; \
     arch="$(dpkg --print-architecture)"; \
     case "$arch" in amd64) goarch=amd64;; arm64) goarch=arm64;; *) goarch="$arch";; esac; \
-    ver="$(curl -fsSL 'https://go.dev/VERSION?m=text' | head -1)"; \
-    curl -fsSL "https://go.dev/dl/${ver}.linux-${goarch}.tar.gz" | tar -C /usr/local -xz
+    curl -fsSL -o /tmp/go-version 'https://go.dev/VERSION?m=text'; \
+    ver="$(head -1 /tmp/go-version)"; \
+    curl -fsSL -o /tmp/go.tar.gz "https://go.dev/dl/${ver}.linux-${goarch}.tar.gz"; \
+    tar -C /usr/local -xzf /tmp/go.tar.gz; \
+    rm -f /tmp/go-version /tmp/go.tar.gz
 ENV PATH="/usr/local/go/bin:${PATH}"
 
 # ══ stage claude: Claude Code — LAST layer ══
@@ -107,6 +114,8 @@ ENV DISABLE_AUTOUPDATER=1
 ARG CLAUDE_GPG_FPR=31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
 ARG CLAUDE_VERSION=latest
 ARG CLAUDE_CACHE_BUST=0
+# The one pipe ends in `grep -q`, the fingerprint test itself, over a local file.
+# hadolint ignore=DL4006
 RUN set -eux; \
     echo "claude cache-bust: ${CLAUDE_CACHE_BUST}"; \
     GNUPGHOME="$(mktemp -d)"; export GNUPGHOME; \
@@ -166,6 +175,8 @@ ENV PATH="${PATH}:/opt/opencode/node_modules/.bin"
 USER dev
 ARG OPENCODE_VERSION=1
 ARG OPENCODE_CACHE_BUST=0
+# The install is pinned through OPENCODE_VERSION; the linter reads no variable.
+# hadolint ignore=DL3016
 RUN set -eux; \
     echo "opencode cache-bust: ${OPENCODE_CACHE_BUST}"; \
     cache="$(mktemp -d)"; \
@@ -214,6 +225,8 @@ ENV PATH="${PATH}:/opt/vibe/bin"
 USER dev
 ARG VIBE_VERSION=3
 ARG VIBE_CACHE_BUST=0
+# The one pipe strips the digits from a build argument; nothing is downloaded in it.
+# hadolint ignore=DL4006
 RUN set -eux; \
     echo "vibe cache-bust: ${VIBE_CACHE_BUST}"; \
     python3 -m venv /opt/vibe; \

@@ -1,0 +1,6 @@
+# Dockerfile lint policy for tools/agent-dev/Dockerfile, run in CI.
+# A warning fails the run; info-level notes print and pass.
+failure-threshold: warning
+ignored:
+  # Debian packages float on purpose: the image is rebuilt to take their fixes.
+  - DL3008

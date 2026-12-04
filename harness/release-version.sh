@@ -22,7 +22,7 @@ cd "$root"
 
 new="${1:?usage: release-version.sh <new-version>  (e.g. 0.1.14)}"
 
-if ! printf '%s\n' "$new" | grep -qE '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
+if ! grep -qE '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' <<<"$new"; then
   echo "FAIL: '$new' is not a MAJOR.MINOR.PATCH semver (e.g. 0.1.14)" >&2; exit 1
 fi
 

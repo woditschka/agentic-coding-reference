@@ -325,10 +325,9 @@ names_project_key(){ # <file>
   [ -n "$1" ] && [ ! -L "$1" ] && [ -f "$1" ] \
     && grep -Eq "${KEY_LINE}[[:space:]]*[\"']?[^\"'[:space:]#\$]" "$1" 2>/dev/null
 }
-# rename(2): replaces a link at the target itself and fails on a directory,
-# where `mv` would follow a link to one and move the file inside it.
+# rename(2), not `mv`: the verb states why.
 rename_onto(){ # <from> <to>
-  host_python -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' "$1" "$2"
+  config_py rename-onto "$1" "$2"
 }
 # The shadows whose project holds a key of its own. A shadow under --ow is
 # left out: a session on a peer gets no held key, so nothing is kept out there.

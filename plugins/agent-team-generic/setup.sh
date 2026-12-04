@@ -246,8 +246,8 @@ if [ "$script_count" -gt 0 ]; then
     # tab, and DEL) so a raw ESC cannot rewrite the operator's terminal.
     printf '%s\n' "$err" | tail -n 5 | tr -d '\000-\010\013-\037\177' | sed 's/^/  /' >&2
     fails=$((fails + 1))
-  elif ! printf '%s\n' "$err" | grep -Eq 'Ran [1-9][0-9]* tests?' \
-      && ! printf '%s\n' "$err" | grep -Eq '\(skipped=[0-9]+\)'; then
+  elif ! grep -Eq 'Ran [1-9][0-9]* tests?' <<<"$err" \
+      && ! grep -Eq '\(skipped=[0-9]+\)' <<<"$err"; then
     echo "verify: scripts/tests suite run ran zero tests — suites empty or truncated" >&2
     fails=$((fails + 1))
   fi

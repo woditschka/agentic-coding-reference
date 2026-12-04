@@ -3,7 +3,7 @@
 
 This header is the authoritative step list; docs reference it rather than
 re-enumerating:
-  1  shellcheck (harness/ + tools/)      3d  placeholder gate
+  1  shellcheck (shell scripts)          3d  placeholder gate
   1b bandit (python security lint)       3e  handbook delta (root vs core copy)
   1c stdlib-only shipped runtime         3f  verdict-enum sync (schemas)
   1d ruff format --check                 3g  stack-agnostic core

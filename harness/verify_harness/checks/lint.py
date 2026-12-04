@@ -61,12 +61,21 @@ def _run_tool(b: Battery, argv: list[str], failure: str, passed: str) -> None:
 
 
 def check_shellcheck(b: Battery) -> None:
-    """Lint every harness and tools shell script at shellcheck's warning level."""
-    b.note("shellcheck (harness/ + tools/)")
+    """Lint every maintained shell script at shellcheck's warning level."""
+    b.note("shellcheck (harness/ + tools/ + hand-written)")
     if not _tool_available(b, "shellcheck", "brew install shellcheck"):
         return
     problems = []
-    scripts = [*shell_scripts(ROOT / "harness"), *shell_scripts(ROOT / "tools")]
+    # The stack samples hold materialized copies of harness scripts; the
+    # workspace sample's two scripts are hand-written and have no other home.
+    workspace = ROOT / "samples" / "product-workspace"
+    scripts = [
+        *shell_scripts(ROOT / "harness"),
+        *shell_scripts(ROOT / "tools"),
+        *shell_scripts(ROOT / ".githooks"),
+        workspace / "materialize-workspace.sh",
+        workspace / "bookstore" / "bookstore.sh",
+    ]
     for script in scripts:
         result = subprocess.run(
             ["shellcheck", "-S", "warning", str(script)],

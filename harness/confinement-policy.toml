@@ -161,6 +161,9 @@ why        = "deps-report's upstream version check — git to a git remote, not 
 
 # writers
 [[sanctioned_writer]]
+path = "tools/agent-dev/agent_dev.py"
+why  = "the launcher's rename-onto verb: one rename(2) of an argv-named key file onto its shadow path, on the operator's host; it was an inline python -c in the launcher, which this gate could not read"
+[[sanctioned_writer]]
 path = "tools/deck/deck.py"
 why  = "maintainer-only deck generator: writes docs/deck/casts/casts.js, plus the one argv-named cast file of ledger-cast"
 

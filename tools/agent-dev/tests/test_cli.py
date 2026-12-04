@@ -67,6 +67,30 @@ class Profile(VerbCase):
         self.assertEqual(out, p.shell_profile(p.CLAUDE))
 
 
+class RenameOnto(VerbCase):
+    def test_the_file_replaces_a_link_at_the_target_and_not_what_it_names(self):
+        source, target, named = (self.dir / n for n in ("new", "link", "named"))
+        source.write_text("new")
+        named.write_text("kept")
+        target.symlink_to(named)
+        status, _, _ = self.claude("rename-onto", str(source), str(target))
+        self.assertEqual(status, 0)
+        self.assertFalse(target.is_symlink())
+        self.assertEqual(target.read_text(), "new")
+        self.assertEqual(named.read_text(), "kept")
+        self.assertFalse(source.exists())
+
+    def test_a_directory_at_the_target_is_refused_in_one_line(self):
+        source, target = self.dir / "new", self.dir / "a-directory"
+        source.write_text("new")
+        target.mkdir()
+        status, _, err = self.claude("rename-onto", str(source), str(target))
+        self.assertEqual(status, 1)
+        self.assertEqual(len(err.splitlines()), 1)
+        self.assertEqual(list(target.iterdir()), [])
+        self.assertTrue(source.exists())
+
+
 class SessionSettings(VerbCase):
     def test_the_verb_prints_the_profiles_document(self):
         status, out, _ = self.claude("session-settings", self.config(BASIC_POLICY))

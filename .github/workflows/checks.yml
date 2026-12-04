@@ -53,3 +53,29 @@ jobs:
       # self-skips without the claude CLI. No Go/Java toolchain needed.
       - name: Run the deterministic battery
         run: harness/verify-harness.py --strict
+      # Outside the battery, so a maintainer host needs neither tool. Each
+      # binary is pinned to a release and checked against its published
+      # digest before it runs. Bump version and digest together via
+      # /upgrade-deps. The Dockerfile policy is .hadolint.yaml.
+      - name: Lint the Dockerfile and the workflow
+        env:
+          HADOLINT_VERSION: 2.15.1
+          HADOLINT_SHA256: c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          set -euo pipefail
+          bin="$RUNNER_TEMP/lint-bin"
+          mkdir -p "$bin"
+          curl -fsSL -o "$bin/hadolint" \
+            "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}/hadolint-linux-x86_64"
+          curl -fsSL -o "$RUNNER_TEMP/actionlint.tar.gz" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          printf '%s  %s\n' \
+            "$HADOLINT_SHA256" "$bin/hadolint" \
+            "$ACTIONLINT_SHA256" "$RUNNER_TEMP/actionlint.tar.gz" > "$RUNNER_TEMP/lint.sha256"
+          sha256sum -c "$RUNNER_TEMP/lint.sha256"
+          tar -C "$bin" -xzf "$RUNNER_TEMP/actionlint.tar.gz" actionlint
+          chmod +x "$bin/hadolint"
+          "$bin/hadolint" tools/agent-dev/Dockerfile
+          "$bin/actionlint"

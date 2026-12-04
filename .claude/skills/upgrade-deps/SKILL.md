@@ -64,8 +64,12 @@ The CI workflow pins each GitHub Action to a full commit SHA with a `# vX.Y.Z` c
 | Item | Pinned In | Upstream source |
 |------|-----------|-----------------|
 | actions/checkout | `.github/workflows/checks.yml` (`uses: actions/checkout@<sha> # vX.Y.Z`) | https://github.com/actions/checkout/releases |
+| hadolint | `.github/workflows/checks.yml` (`HADOLINT_VERSION`, `HADOLINT_SHA256`) | https://github.com/hadolint/hadolint/releases (asset `hadolint-linux-x86_64`) |
+| actionlint | `.github/workflows/checks.yml` (`ACTIONLINT_VERSION`, `ACTIONLINT_SHA256`) | https://github.com/rhysd/actionlint/releases (asset `actionlint_<version>_linux_amd64.tar.gz`) |
 
 Note: track the pinned major line (v5 → latest v5.x) by default; a new major (v5 → v6) needs confirmation, like Spring Boot.
+
+The two linters run in CI alone, outside the battery. A bump moves the version and the digest together. Read the digest from the release's asset list (`digest` in the GitHub releases API), never from a downloaded file. When both are installed on the host, run `hadolint tools/agent-dev/Dockerfile` and `actionlint` after a bump and report new findings; when not, say so and continue.
 
 ### Agent model pins
 

@@ -131,7 +131,7 @@ apply)
   # A fresh machine may have no transcripts yet — "No transcripts" is a healthy
   # empty state, not an install failure.
   crout="$("$dst/cache-report.sh" --list 2>&1 || true)"
-  if printf '%s\n' "$crout" | head -1 | grep -qE 'SESSION_ID|No transcripts'; then
+  if grep -qE 'SESSION_ID|No transcripts' <<<"${crout%%$'\n'*}"; then
     echo "smoke: cache-report OK"
   else
     echo "FAIL: cache-report smoke test — output was: $crout" >&2; exit 1

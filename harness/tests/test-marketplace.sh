@@ -251,7 +251,7 @@ install_sim() {
   if [ -e "$consumer/CLAUDE.md" ] || ! grep -q 'Always use specialized agents' "$consumer/AGENTS.md"; then
     echo "FAIL[$plugin]: setup.sh did not rename the legacy CLAUDE.md to AGENTS.md" >&2; fail=1; return
   fi
-  if ! printf '%s\n' "$mout" | grep -q 'rules file: CLAUDE.md → AGENTS.md'; then
+  if ! grep -q 'rules file: CLAUDE.md → AGENTS.md' <<<"$mout"; then
     echo "FAIL[$plugin]: setup.sh did not report the rules-file rename" >&2; fail=1; return
   fi
 
@@ -342,13 +342,13 @@ PY
   if [ -f "$consumer/scripts/score-change.py" ]; then
     echo "FAIL[$plugin]: setup.sh left the retired scripts/score-change.py in place" >&2; fail=1; return
   fi
-  if ! printf '%s' "$pout" | grep -q 'prune: removed scripts/score-change.py'; then
+  if ! grep -q 'prune: removed scripts/score-change.py' <<<"$pout"; then
     echo "FAIL[$plugin]: prune did not report the removal" >&2; fail=1; return
   fi
   if [ ! -f "$consumer/scripts/cc_accounting.py" ]; then
     echo "FAIL[$plugin]: prune deleted a declared extension at a retired path" >&2; fail=1; return
   fi
-  if ! printf '%s' "$pout" | grep -q 'prune: kept scripts/cc_accounting.py'; then
+  if ! grep -q 'prune: kept scripts/cc_accounting.py' <<<"$pout"; then
     echo "FAIL[$plugin]: prune did not report the kept extension" >&2; fail=1; return
   fi
   # Restore the pristine consumer for the checks below — the extension probe
@@ -383,7 +383,7 @@ PY
   if ! dout="$( cd "$consumer" && python3 scripts/doctor.py check 2>&1 )"; then
     echo "FAIL[$plugin]: doctor check exited non-zero" >&2; fail=1; return
   fi
-  if ! printf '%s' "$dout" | grep -q 'marketplace channel: no harness runtime files tracked'; then
+  if ! grep -q 'marketplace channel: no harness runtime files tracked' <<<"$dout"; then
     echo "FAIL[$plugin]: doctor missing marketplace untracked invariant" >&2; fail=1; return
   fi
 
@@ -418,7 +418,7 @@ if ! python3 "$harness/init.py" generic "$mis" mkt-mis "acceptance" "" claude co
   echo "FAIL[guardrail]: init (copy) failed" >&2; fail=1
 elif serr="$(bash "$tmp/cache-agent-team-generic/setup.sh" "$mis" 2>&1 >/dev/null)"; then
   echo "FAIL[guardrail]: setup.sh succeeded on a copy-declared target" >&2; fail=1
-elif ! printf '%s' "$serr" | grep -q 'declares channel = "copy"'; then
+elif ! grep -q 'declares channel = "copy"' <<<"$serr"; then
   echo "FAIL[guardrail]: channel warning did not fire on the mis-declared target" >&2; fail=1
 else
   echo "  [guardrail] warning fired, setup failed loud"
