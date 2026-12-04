@@ -28,9 +28,23 @@ The tools change constantly; what holds underneath changes slowly, and that is w
 
 **New to agentic coding?** The [primer](docs/agentic-coding-primer.md) defines the terms this page uses: agent, skill, subagent, hook, MCP, context window, TDD, DDD, ADR. **The idea in 40 minutes:** [the conference deck](https://woditschka.github.io/agentic-coding-reference/deck/) runs in the browser, with a lightning version and recorded eval runs (or [offline from a clone](docs/deck/)). **The idea in one run:** the [feature walkthrough](docs/feature-walkthrough.md) narrates a committed run record by record.
 
+### Install as a plugin
+
+The fastest path into your own project: no clone, run in the project's Claude Code session. This repository is the plugin marketplace.
+
+```bash
+> /plugin marketplace add woditschka/agentic-coding-reference
+> /plugin install agent-team-spring-boot@agent-team   # or agent-team-go / agent-team-generic
+# restart the tool — plugin skills load at session start
+> /agent-team:init                # new project only: scaffold the project-owned files
+> /agent-team:marketplace-setup   # install the engines; re-run after every plugin update
+```
+
+The project needs its build in place and `python3` 3.11 or later. Copilot CLI has its own entries, named with a `-copilot` suffix. Channels and upgrades: the [adoption guide](docs/adoption-guide.md#adopt-in-a-project).
+
 ### Try a reference implementation
 
-Needed once: one agent tool installed ([Claude Code](https://code.claude.com/docs/en/overview), [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli), [OpenCode](https://opencode.ai/docs/), or [Mistral Vibe](https://docs.mistral.ai/mistral-vibe/), an experimental target with no pipeline completed yet) and a clone of this repository. Two self-contained samples follow, explicit Go versus convention-driven Spring Boot; each sample's `AGENTS.md` is its authoritative guide.
+Needed once: one agent tool installed ([Claude Code](https://code.claude.com/docs/en/overview), [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli), [OpenCode](https://opencode.ai/docs/), or [Mistral Vibe](https://docs.mistral.ai/mistral-vibe/), an experimental target with one pipeline completed) and a clone of this repository. Two self-contained samples follow, explicit Go versus convention-driven Spring Boot; each sample's `AGENTS.md` is its authoritative guide.
 
 ```bash
 git clone https://github.com/woditschka/agentic-coding-reference.git
@@ -49,7 +63,7 @@ Two more samples: [`samples/generic/`](samples/generic/) carries no build toolch
 
 ### Use with an agent tool
 
-Open any sample directory. Configuration loads automatically; one `AGENTS.md` and one `.claude/skills/` tree serve all four tools. The Mistral Vibe target is experimental: it is built from Vibe 3.1.5's source and documentation and passes the battery, and no pipeline has completed on Vibe. Its known gaps are listed in the [cross-tool strategy](docs/cross-tool-strategy.md#mistral-vibe-is-experimental).
+Open any sample directory. Configuration loads automatically; one `AGENTS.md` and one `.claude/skills/` tree serve all four tools. The Mistral Vibe target is experimental: it is built from Vibe 3.1.5's source and documentation and passes the battery, and one pipeline has completed on Vibe, in a by-hand run. Its known gaps are listed in the [cross-tool strategy](docs/cross-tool-strategy.md#mistral-vibe-is-experimental).
 
 ```bash
 cd samples/go/                     # or samples/java-spring-boot/, samples/generic/

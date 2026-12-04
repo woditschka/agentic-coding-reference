@@ -262,10 +262,16 @@ class VibeSettings(unittest.TestCase):
         cfg = a_config(open_weight=an_ow_config(*models))
         return self.variables(cfg, open_weight=True)
 
-    def test_without_ow_the_update_check_and_the_flag_fetch_are_off(self):
+    def test_without_ow_the_update_check_the_flag_fetch_and_mouse_capture_are_off(
+        self,
+    ):
         self.assertEqual(
             self.variables(a_config(), open_weight=False),
-            {"VIBE_ENABLE_UPDATE_CHECKS": "false", "VIBE_EXPERIMENTS__ENABLE": "false"},
+            {
+                "VIBE_ENABLE_UPDATE_CHECKS": "false",
+                "VIBE_EXPERIMENTS__ENABLE": "false",
+                "VIBE_ENABLE_MOUSE_CAPTURE": "false",
+            },
         )
 
     def test_every_line_is_one_vibe_variable_assignment(self):
@@ -612,13 +618,34 @@ class VibeImageStage(unittest.TestCase):
     def test_the_word_latest_installs_the_newest_release(self):
         self.assertEqual(self.package_spec("latest"), "mistral-vibe")
 
-    def test_the_shipped_default_is_one_release_in_the_stage_and_the_profile(self):
-        # Vibe's variable names and config order were read from one release,
-        # and Vibe ignores a variable it does not know.
+    def test_a_bare_major_installs_the_newest_release_of_that_line(self):
+        self.assertEqual(self.package_spec("3"), "mistral-vibe==3.*")
+
+    def test_the_shipped_default_is_the_major_line_the_profile_was_read_on(self):
+        # A new major could drop a variable name or the config order
+        # unnoticed, so a build never floats across one.
         default = re.search(r"(?m)^ARG VIBE_VERSION=(\S+)$", self.stage())
         assert default is not None
-        self.assertRegex(default.group(1), r"^[0-9]+\.[0-9]+\.[0-9]+$")
         self.assertEqual(default.group(1), p.VIBE.default_version)
+        self.assertEqual(p.VIBE.default_version, p.VIBE_MAJOR)
+        self.assertRegex(p.VIBE_MAJOR, r"^[0-9]+$")
+
+    def test_the_build_checks_every_setting_the_launcher_declares(self):
+        # Vibe ignores an unknown setting, so a release that renamed one would
+        # run with it unset; the build's schema check is the only backstop.
+        cfg = a_config(open_weight=an_ow_config())
+        declared = [p.VIBE.telemetry_off]
+        for open_weight in (False, True):
+            text = p.vibe_session_settings(cfg, open_weight=open_weight)
+            declared.extend(text.split("\n"))
+        fields = {
+            line.split("=", 1)[0].removeprefix("VIBE_").split("__")[0].lower()
+            for line in declared
+        }
+        joined = self.stage().replace("\\\n", " ")
+        check = re.search(r"model_fields.*?'\s+((?:[a-z_]+\s*)+);", joined)
+        assert check is not None
+        self.assertEqual(set(check.group(1).split()), fields)
 
     def test_the_stage_ends_as_the_unprivileged_account(self):
         users = [

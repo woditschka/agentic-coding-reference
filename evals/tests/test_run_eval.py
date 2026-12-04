@@ -3040,3 +3040,81 @@ class ListPrices(unittest.TestCase):
 
     def test_an_unknown_model_prices_at_zero(self) -> None:
         self.assertEqual(self.acc._rate("claude-unknown-9"), (0.0, 0.0))
+
+
+class RestoreBuildEntrypoints(unittest.TestCase):
+    """The wrapper comes back from the baseline, whatever the session left in the repository."""
+
+    WRAPPER = "#!/bin/sh\necho baseline\n"
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.workdir = Path(tmp.name) / "work"
+        (self.workdir / "gradle" / "wrapper").mkdir(parents=True)
+        (self.workdir / "gradlew").write_text(self.WRAPPER, encoding="utf-8")
+        (self.workdir / "gradlew").chmod(0o755)
+        (self.workdir / "gradle" / "wrapper" / "w.properties").write_text(
+            "a=1\n", encoding="utf-8"
+        )
+        self.log = Path(tmp.name) / "run.log"
+        self.git("init", "-q")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "baseline")
+        self.baseline = self.git("rev-parse", "HEAD").stdout.strip()
+
+    def git(self, *args: str) -> subprocess.CompletedProcess[str]:
+        identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        return subprocess.run(
+            ["git", "-C", str(self.workdir), *identity, *args],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+
+    def restore(self) -> None:
+        run_eval.restore_build_entrypoints(self.workdir, self.baseline, self.log)
+
+    def test_an_edited_wrapper_and_an_added_file_beside_it_are_undone(self) -> None:
+        (self.workdir / "gradlew").write_text("echo swapped\n", encoding="utf-8")
+        (self.workdir / "gradle" / "wrapper" / "planted.jar").write_text("x")
+        self.restore()
+        wrapper = self.workdir / "gradlew"
+        self.assertEqual(wrapper.read_text(encoding="utf-8"), self.WRAPPER)
+        self.assertTrue(os.access(wrapper, os.X_OK))
+        self.assertEqual(
+            [p.name for p in (self.workdir / "gradle" / "wrapper").iterdir()],
+            ["w.properties"],
+        )
+
+    def test_a_link_in_the_wrappers_place_is_replaced_and_its_target_kept(self) -> None:
+        outside = self.workdir.parent / "outside"
+        outside.write_text("untouched\n", encoding="utf-8")
+        (self.workdir / "gradlew").unlink()
+        (self.workdir / "gradlew").symlink_to(outside)
+        self.restore()
+        self.assertFalse((self.workdir / "gradlew").is_symlink())
+        self.assertEqual(outside.read_text(encoding="utf-8"), "untouched\n")
+
+    def test_a_filter_the_session_registered_does_not_run(self) -> None:
+        marker = self.workdir.parent / "ran"
+        self.git("config", "filter.x.smudge", f"sh -c 'touch {marker}; cat'")
+        info = self.workdir / ".git" / "info"
+        info.mkdir(exist_ok=True)
+        (info / "attributes").write_text("gradlew filter=x\n", encoding="utf-8")
+        (self.workdir / "gradlew").unlink()
+        self.restore()
+        self.assertFalse(marker.exists())
+        self.assertEqual(
+            (self.workdir / "gradlew").read_text(encoding="utf-8"), self.WRAPPER
+        )
+
+    def test_a_replaced_object_does_not_stand_in_for_the_baselines(self) -> None:
+        (self.workdir / "gradlew").write_text("echo swapped\n", encoding="utf-8")
+        swapped = self.git("hash-object", "-w", "gradlew").stdout.strip()
+        original = self.git("rev-parse", f"{self.baseline}:gradlew").stdout.strip()
+        self.git("replace", original, swapped)
+        self.restore()
+        self.assertEqual(
+            (self.workdir / "gradlew").read_text(encoding="utf-8"), self.WRAPPER
+        )

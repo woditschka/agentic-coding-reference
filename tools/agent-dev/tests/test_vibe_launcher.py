@@ -4,7 +4,9 @@
 import http.server
 import os
 import pathlib
+import pty
 import re
+import select
 import shutil
 import subprocess
 import sys
@@ -26,6 +28,11 @@ SOME_HOST_ID = "testhost"
 SOME_ALIAS = "mistral-large-4-0"
 SOME_TAG = "glm-5.3:cloud"
 SOME_HOST_KEY = "host-key-that-must-stay-on-the-host"
+SOME_HELD_KEY = "held-key-for-every-project"
+SOME_TYPED_KEY = "key-typed-at-the-prompt"
+SOME_PROJECT_KEY = "key-of-this-project-alone"
+KEY_SERVICE = "vibe-dev"
+KEY_ACCOUNT = "mistral-api-key"
 # The shipped policy without its [open-weight] table, which is its last table.
 POLICY_WITHOUT_OW = POLICY.read_text().split("\n[open-weight]\n")[0] + "\n"
 OW_TABLE = f'\n[open-weight]\n[open-weight.models]\n"{SOME_ALIAS}" = "{SOME_TAG}"\n'
@@ -36,6 +43,7 @@ READ_WRITE = "shared from host"
 PLAIN_VARIABLES = {
     "VIBE_ENABLE_UPDATE_CHECKS": "false",
     "VIBE_EXPERIMENTS__ENABLE": "false",
+    "VIBE_ENABLE_MOUSE_CAPTURE": "false",
 }
 # The separators the stub engine writes between arguments and between calls.
 ARG_END = "\x1f"
@@ -72,6 +80,50 @@ def argv_stub() -> str:
         "fi\n"
         "exit 0\n"
     )
+
+
+def security_stub(item: pathlib.Path, log: pathlib.Path) -> str:
+    """Stand in for the macOS `security` tool: one item, held in a file, and a record of each call."""
+    # The real tool reads the user's own Keychain, which no test may touch.
+    return (
+        "#!/bin/sh\n"
+        f"item='{item}'\n"
+        f"{{ printf '%s\\037' \"$@\"; printf '\\036'; }} >> '{log}'\n"
+        'case "$1" in\n'
+        "  find-generic-password)\n"
+        '    [ -f "$item" ] || exit 44\n'
+        '    for a in "$@"; do [ "$a" = -w ] && { cat "$item"; exit 0; }; done\n'
+        "    exit 0;;\n"
+        f"  add-generic-password) printf '%s\\n' '{SOME_TYPED_KEY}' > \"$item\"; exit 0;;\n"
+        '  delete-generic-password) rm -f "$item"; exit 0;;\n'
+        "esac\n"
+        "exit 1\n"
+    )
+
+
+def key_seeing_stub() -> str:
+    """Record each call as argv_stub does, and the key variable each call's environment carries."""
+    return argv_stub().replace(
+        "exit 0\n",
+        'printf \'%s=%s\\n\' "$1" "${MISTRAL_API_KEY-}" >> "$DOCKER_LOG.keys"\nexit 0\n',
+    )
+
+
+def path_without(command: str, farm: pathlib.Path) -> str:
+    """Return PATH with the command hidden: its directories replaced by link farms that omit it."""
+    entries = []
+    for index, name in enumerate(os.environ.get("PATH", "/usr/bin:/bin").split(":")):
+        directory = pathlib.Path(name)
+        if not (directory / command).exists():
+            entries.append(name)
+            continue
+        links = farm / str(index)
+        links.mkdir(parents=True)
+        for tool in directory.iterdir():
+            if tool.name != command:
+                (links / tool.name).symlink_to(tool)
+        entries.append(str(links))
+    return ":".join(entries)
 
 
 def prepare_shells() -> list[str]:
@@ -144,7 +196,84 @@ class VibeLauncher(unittest.TestCase):
         agents = self.home / ".agents"
         (agents / "skills").mkdir(parents=True)
         (agents / "notes").mkdir()
+        # Every run finds this `security` first: an empty Keychain of the
+        # fixture's own, never the user's.
+        self.stubs = self.tmp / "stubs"
+        self.stubs.mkdir()
+        self.keychain_item = self.tmp / "keychain-item"
+        self.security_log = self.tmp / "security.log"
+        write_executable(
+            self.stubs / "security",
+            security_stub(self.keychain_item, self.security_log),
+        )
         self.write_policy()
+
+    def hold_in_keychain(self, key: str = SOME_HELD_KEY) -> None:
+        self.keychain_item.write_text(f"{key}\n")
+
+    def hold_in_file(self, key: str = SOME_HELD_KEY) -> pathlib.Path:
+        path = self.data / "auth" / KEY_ACCOUNT
+        path.parent.mkdir(mode=0o700)
+        path.write_text(f"{key}\n")
+        path.chmod(0o600)
+        return path
+
+    def project_shadow(self) -> pathlib.Path:
+        return self.data / "state" / "vibe-state" / project_key(self.project)
+
+    def hold_in_project(
+        self, text: str = f"MISTRAL_API_KEY={SOME_PROJECT_KEY}\n"
+    ) -> pathlib.Path:
+        """Write the key file of this project's own shadow and return its path."""
+        shadow = self.project_shadow()
+        shadow.mkdir(parents=True, exist_ok=True)
+        (shadow / ".env").write_text(text)
+        return shadow / ".env"
+
+    def hold_in_another_project(self, name: str = "another-0123456789abcdef"):
+        """Write a key file into the shadow of a project other than this one."""
+        shadow = self.data / "state" / "vibe-state" / name
+        shadow.mkdir(parents=True)
+        (shadow / ".env").write_text(f"MISTRAL_API_KEY={SOME_PROJECT_KEY}\n")
+        return shadow / ".env"
+
+    def answer_at_prompt(
+        self, prompt_end: bytes, typed: str, env: dict[str, str], *args: str
+    ) -> tuple[int, str]:
+        """Run the command on a pseudo-terminal, type one line at its prompt, return status and stderr."""
+        try:
+            master, slave = pty.openpty()
+        except OSError as error:
+            self.skipTest(f"no pseudo-terminal to type at: {error}")
+        self.addCleanup(os.close, master)
+        process = subprocess.Popen(
+            [str(LAUNCHER), *args],
+            cwd=str(self.project),
+            env=env,
+            stdin=slave,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+        )
+        self.addCleanup(process.stderr.close)
+        self.addCleanup(process.kill)
+        os.close(slave)
+        # The shell discards what was typed ahead of its prompt, as a terminal
+        # does for a hidden entry, so the line is typed once the prompt is out.
+        prompt = b""
+        while not prompt.endswith(prompt_end):
+            ready, _, _ = select.select([process.stderr], [], [], LAUNCH_TIMEOUT_S)
+            self.assertTrue(ready, f"no prompt within the timeout: {prompt!r}")
+            chunk = os.read(process.stderr.fileno(), 1024)
+            self.assertTrue(chunk, f"the command ended before its prompt: {prompt!r}")
+            prompt += chunk
+        os.write(master, f"{typed}\n".encode())
+        stderr = prompt.decode() + process.stderr.read().decode()
+        process.wait(timeout=LAUNCH_TIMEOUT_S)
+        return process.returncode, stderr
+
+    def security_calls(self) -> list[list[str]]:
+        text = self.security_log.read_text() if self.security_log.exists() else ""
+        return [c.split(ARG_END)[:-1] for c in text.split(CALL_END) if c.strip()]
 
     def write_policy(self, ow_table: str | None = None) -> None:
         """Install the shipped policy, or the shipped policy with this [open-weight] table in its place."""
@@ -153,7 +282,7 @@ class VibeLauncher(unittest.TestCase):
 
     def env(self) -> dict[str, str]:
         return {
-            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+            "PATH": f"{self.stubs}:{os.environ.get('PATH', '/usr/bin:/bin')}",
             "HOME": str(self.home),
             "VIBE_DEV_HOME": str(self.data),
             "TMPDIR": str(self.tmp),
@@ -163,11 +292,16 @@ class VibeLauncher(unittest.TestCase):
             "OPENCODE_DEV_HOME": str(self.tmp / "opencode-data"),
         }
 
-    def run_command(self, *args: str, cwd: pathlib.Path | None = None):
+    def run_command(
+        self, *args: str, cwd: pathlib.Path | None = None, **env_extra: str
+    ):
         return subprocess.run(
             [str(LAUNCHER), *args],
             cwd=str(cwd or self.project),
-            env=self.env(),
+            env={**self.env(), **env_extra},
+            # Never the caller's terminal: the key verb asks at one when
+            # projects hold keys of their own.
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             timeout=LAUNCH_TIMEOUT_S,
@@ -273,16 +407,332 @@ class Plan(VibeLauncher):
 
 
 class FirstRun(VibeLauncher):
-    """The key lives in the project's ~/.vibe shadow, so each project starts without one."""
+    """A session with no key anywhere is told how to store one for every project."""
 
-    def test_an_empty_project_shadow_prints_the_setup_hint(self):
+    def test_a_launch_with_no_key_stored_prints_the_key_hint(self):
         result = self.access()
-        self.assertIn("first run in this project", result.stderr)
-        self.assertIn("vibe-dev --setup", result.stderr)
-        self.assertIn("no key is read from the host", result.stderr)
+        self.assertIn("no Mistral key is stored", result.stderr)
+        self.assertIn("vibe-dev key", result.stderr)
+        self.assertIn("key: none stored", result.stdout)
 
-    def test_a_session_on_a_peer_prints_no_setup_hint(self):
-        self.assertNotIn("first run", self.access("--ow").stderr)
+    def test_a_held_key_prints_no_hint(self):
+        self.hold_in_keychain()
+        self.assertNotIn("no Mistral key is stored", self.access().stderr)
+
+    def test_a_session_on_a_peer_prints_no_hint_and_plans_no_key(self):
+        self.hold_in_keychain()
+        result = self.access("--ow")
+        self.assertNotIn("key is stored", result.stderr)
+        self.assertNotIn("\nkey:", result.stdout)
+
+
+class KeyPlan(VibeLauncher):
+    """The plan names the key the next session runs with, and never reads it."""
+
+    def test_a_keychain_item_is_named_by_service_and_account(self):
+        self.hold_in_keychain()
+        result = self.access()
+        self.assertIn("read from the macOS Keychain", result.stdout)
+        self.assertIn(f"service {KEY_SERVICE}, account {KEY_ACCOUNT}", result.stdout)
+        self.assertIn("passed as MISTRAL_API_KEY; never mounted", result.stdout)
+
+    def test_the_plan_asks_for_the_items_attributes_and_never_its_value(self):
+        self.hold_in_keychain()
+        result = self.access()
+        calls = self.security_calls()
+        self.assertTrue(calls)
+        for call in calls:
+            self.assertNotIn("-w", call)
+        self.assertNotIn(SOME_HELD_KEY, result.stdout + result.stderr)
+
+    def test_a_key_file_serves_where_the_keychain_holds_none(self):
+        self.hold_in_file()
+        result = self.access()
+        self.assertIn(
+            str(self.data / "auth" / KEY_ACCOUNT),
+            result.stdout,
+        )
+        self.assertNotIn(SOME_HELD_KEY, result.stdout + result.stderr)
+
+    def test_a_key_file_others_can_read_is_refused_and_named(self):
+        path = self.hold_in_file()
+        path.chmod(0o644)
+        result = self.access()
+        self.assertIn("readable by others and is not used", result.stderr)
+        self.assertNotIn("passed as MISTRAL_API_KEY", result.stdout)
+
+    def test_a_key_file_with_an_access_control_list_is_refused(self):
+        path = self.hold_in_file()
+        # `ls` marks a file that carries a list with a `+` after its mode.
+        write_executable(
+            self.stubs / "ls",
+            f"#!/bin/sh\necho '-rw-------+ 1 owner staff 27 Jan  1 00:00 {path}'\n",
+        )
+        result = self.access()
+        self.assertIn("readable by others and is not used", result.stderr)
+        self.assertIn("key: none stored", result.stdout)
+
+    def test_the_keychain_outranks_the_key_file(self):
+        self.hold_in_keychain()
+        self.hold_in_file("another-key")
+        self.assertIn("read from the macOS Keychain", self.access().stdout)
+
+    def test_a_projects_own_key_keeps_the_held_key_out(self):
+        self.hold_in_keychain()
+        shadow = self.project_shadow()
+        shadow.mkdir(parents=True)
+        for line in (
+            f"MISTRAL_API_KEY='{SOME_PROJECT_KEY}'",
+            f'export MISTRAL_API_KEY="{SOME_PROJECT_KEY}"',
+            f"MISTRAL_API_KEY = {SOME_PROJECT_KEY}",
+        ):
+            with self.subTest(line=line):
+                (shadow / ".env").write_text(f"{line}\n")
+                result = self.access()
+                self.assertIn("key: this project's own", result.stdout)
+                self.assertNotIn("Keychain", result.stdout)
+
+    def test_an_empty_key_line_in_the_project_shadow_is_no_project_key(self):
+        self.hold_in_keychain()
+        shadow = self.project_shadow()
+        shadow.mkdir(parents=True)
+        (shadow / ".env").write_text("MISTRAL_API_KEY=\nHTTPS_PROXY=http://x\n")
+        self.assertIn("read from the macOS Keychain", self.access().stdout)
+
+    def test_a_comment_or_a_reference_to_a_variable_is_no_project_key(self):
+        self.hold_in_keychain()
+        for line in ("MISTRAL_API_KEY= # none", "MISTRAL_API_KEY=${MISTRAL_API_KEY}"):
+            with self.subTest(line=line):
+                self.hold_in_project(f"{line}\n")
+                self.assertIn("read from the macOS Keychain", self.access().stdout)
+
+    def test_the_hosts_own_vibe_key_file_is_never_the_source(self):
+        # The fixture's ~/.vibe/.env holds a key; only the stores above count.
+        result = self.access()
+        self.assertIn("key: none stored", result.stdout)
+
+
+class KeyVerb(VibeLauncher):
+    """`vibe-dev key` stores one key for every project and `key --forget` removes it."""
+
+    def test_the_keychain_takes_the_key_with_the_value_asked_for_last(self):
+        result = self.run_command("key")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        (call,) = [c for c in self.security_calls() if c[0] == "add-generic-password"]
+        self.assertEqual(
+            call,
+            ["add-generic-password", "-U", "-s", KEY_SERVICE, "-a", KEY_ACCOUNT, "-w"],
+        )
+        self.assertIn("macOS Keychain", result.stderr)
+
+    def test_storing_in_the_keychain_removes_an_older_key_file(self):
+        path = self.hold_in_file()
+        self.run_command("key")
+        self.assertFalse(path.exists())
+
+    def test_forget_removes_the_item_and_the_file_and_leaves_a_projects_key(self):
+        self.hold_in_keychain()
+        path = self.hold_in_file()
+        shadow = self.project_shadow()
+        shadow.mkdir(parents=True)
+        (shadow / ".env").write_text(f"MISTRAL_API_KEY={SOME_PROJECT_KEY}\n")
+        result = self.run_command("key", "--forget")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.keychain_item.exists())
+        self.assertFalse(path.exists())
+        self.assertTrue((shadow / ".env").exists())
+
+    def test_forget_says_so_when_the_keychain_keeps_the_item(self):
+        self.hold_in_keychain()
+        stub = self.stubs / "security"
+        stub.write_text(stub.read_text().replace('rm -f "$item"; exit 0', "exit 1"))
+        result = self.run_command("key", "--forget")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("the key was not removed", result.stderr)
+
+    def test_an_argument_is_refused_by_name(self):
+        result = self.run_command("key", SOME_HELD_KEY)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("key takes no argument but --forget", result.stderr)
+        self.assertNotIn(SOME_HELD_KEY, result.stdout + result.stderr)
+        self.assertFalse(self.keychain_item.exists())
+
+    def test_without_a_keychain_a_typed_key_lands_in_an_owner_only_file(self):
+        env = self.env()
+        env["PATH"] = path_without("security", self.tmp / "farm")
+        status, stderr = self.answer_at_prompt(b"API key: ", SOME_TYPED_KEY, env, "key")
+        self.assertEqual(status, 0, stderr)
+        path = self.data / "auth" / KEY_ACCOUNT
+        self.assertEqual(path.read_text(), f"{SOME_TYPED_KEY}\n")
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(path.parent.stat().st_mode & 0o777, 0o700)
+        self.assertNotIn(SOME_TYPED_KEY, stderr)
+
+    def test_without_a_keychain_and_without_a_terminal_nothing_is_stored(self):
+        env = self.env()
+        env["PATH"] = path_without("security", self.tmp / "farm")
+        result = subprocess.run(
+            [str(LAUNCHER), "key"],
+            cwd=str(self.project),
+            env=env,
+            input=f"{SOME_TYPED_KEY}\n",
+            capture_output=True,
+            text=True,
+            timeout=LAUNCH_TIMEOUT_S,
+            check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("from a terminal", result.stderr)
+        self.assertFalse((self.data / "auth").exists())
+
+
+class ProjectKeys(VibeLauncher):
+    """A key a project holds itself keeps the held key out; the launcher names it and removes it on request."""
+
+    REMOVE_PROMPT = b"[y/N] "
+
+    def test_storing_a_key_names_each_project_that_holds_its_own(self):
+        self.hold_in_project()
+        self.hold_in_another_project("another-0123456789abcdef")
+        result = self.run_command("key")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(project_key(self.project), result.stderr)
+        self.assertIn("another-0123456789abcdef", result.stderr)
+        self.assertIn("key --forget-project", result.stderr)
+
+    def test_storing_a_key_without_a_terminal_removes_no_project_key(self):
+        path = self.hold_in_project()
+        self.run_command("key")
+        self.assertIn(SOME_PROJECT_KEY, path.read_text())
+
+    def test_storing_a_key_says_nothing_of_projects_when_none_holds_its_own(self):
+        self.hold_in_project("MISTRAL_API_KEY=\n")
+        result = self.run_command("key")
+        self.assertNotIn("key of their own", result.stderr)
+
+    def test_a_shadow_of_a_session_on_a_peer_is_not_named(self):
+        self.hold_in_another_project("another-0123456789abcdef.ow")
+        result = self.run_command("key")
+        self.assertNotIn("another-0123456789abcdef", result.stderr)
+
+    def test_a_yes_at_the_prompt_removes_every_projects_own_key(self):
+        own = self.hold_in_project()
+        other = self.hold_in_another_project()
+        status, stderr = self.answer_at_prompt(
+            self.REMOVE_PROMPT, "y", self.env(), "key"
+        )
+        self.assertEqual(status, 0, stderr)
+        self.assertFalse(own.exists())
+        self.assertFalse(other.exists())
+        self.assertIn("the project keys are removed", stderr)
+
+    def test_any_other_answer_keeps_every_projects_own_key(self):
+        own = self.hold_in_project()
+        status, stderr = self.answer_at_prompt(
+            self.REMOVE_PROMPT, "", self.env(), "key"
+        )
+        self.assertEqual(status, 0, stderr)
+        self.assertIn(SOME_PROJECT_KEY, own.read_text())
+        self.assertIn("the project keys stay", stderr)
+
+    def test_no_output_carries_a_projects_key(self):
+        self.hold_in_project()
+        result = self.run_command("key")
+        self.assertNotIn(SOME_PROJECT_KEY, result.stdout + result.stderr)
+
+    def test_forget_project_removes_this_projects_key_and_keeps_the_other_lines(self):
+        for line in (
+            f"MISTRAL_API_KEY='{SOME_PROJECT_KEY}'",
+            f'export MISTRAL_API_KEY="{SOME_PROJECT_KEY}"',
+            f"MISTRAL_API_KEY = {SOME_PROJECT_KEY}",
+        ):
+            with self.subTest(line=line):
+                path = self.hold_in_project(
+                    f"HTTPS_PROXY=http://x\n{line}\nNO_PROXY=y\n"
+                )
+                result = self.run_command("key", "--forget-project")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(path.read_text(), "HTTPS_PROXY=http://x\nNO_PROXY=y\n")
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+
+    def test_forget_project_removes_a_file_that_held_the_key_alone(self):
+        path = self.hold_in_project()
+        self.run_command("key", "--forget-project")
+        self.assertFalse(path.exists())
+        self.assertEqual([f.name for f in path.parent.iterdir()], [])
+
+    def test_forget_project_leaves_the_held_key_and_another_projects_key(self):
+        self.hold_in_keychain()
+        self.hold_in_project()
+        other = self.hold_in_another_project()
+        result = self.run_command("key", "--forget-project")
+        self.assertTrue(self.keychain_item.exists())
+        self.assertIn(SOME_PROJECT_KEY, other.read_text())
+        self.assertIn("uses the key held for every project", result.stderr)
+
+    def test_forget_project_names_the_key_verb_when_no_key_is_held(self):
+        self.hold_in_project()
+        result = self.run_command("key", "--forget-project")
+        self.assertIn("run: vibe-dev key", result.stderr)
+
+    def test_forget_project_in_a_project_without_a_key_removes_nothing(self):
+        other = self.hold_in_another_project()
+        result = self.run_command("key", "--forget-project")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("holds no Mistral key of its own", result.stderr)
+        self.assertTrue(other.exists())
+
+    def link_in_shadow(self) -> pathlib.Path:
+        """Plant a link at the shadow's key file, to a file outside it that names a key."""
+        target = self.tmp / "outside.env"
+        target.write_text(f"MISTRAL_API_KEY={SOME_HOST_KEY}\nOTHER=1\n")
+        shadow = self.project_shadow()
+        shadow.mkdir(parents=True)
+        (shadow / ".env").symlink_to(target)
+        return target
+
+    def test_a_link_in_the_shadow_is_no_project_key(self):
+        self.hold_in_keychain()
+        self.link_in_shadow()
+        self.assertIn("read from the macOS Keychain", self.access().stdout)
+        self.assertNotIn(project_key(self.project), self.run_command("key").stderr)
+
+    def test_forget_project_never_reads_or_writes_through_a_link(self):
+        target = self.link_in_shadow()
+        result = self.run_command("key", "--forget-project")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("holds no Mistral key of its own", result.stderr)
+        self.assertEqual(
+            target.read_text(), f"MISTRAL_API_KEY={SOME_HOST_KEY}\nOTHER=1\n"
+        )
+
+    def test_forget_project_creates_nothing_in_the_shadow_but_the_kept_lines(self):
+        path = self.hold_in_project(f"KEPT=1\nMISTRAL_API_KEY={SOME_PROJECT_KEY}\n")
+        self.run_command("key", "--forget-project")
+        self.assertEqual([f.name for f in path.parent.iterdir()], [".env"])
+        self.assertEqual(path.read_text(), "KEPT=1\n")
+
+    def test_forget_project_leaves_no_work_directory_behind(self):
+        self.hold_in_project()
+        self.run_command("key", "--forget-project")
+        self.assertEqual(list(self.data.glob("key-edit.*")), [])
+
+    def test_a_launch_says_so_when_a_projects_key_wins_over_a_held_one(self):
+        self.hold_in_keychain()
+        self.hold_in_project()
+        result = self.access()
+        self.assertIn("this project's own Mistral key is used", result.stderr)
+        self.assertIn("key --forget-project", result.stderr)
+
+    def test_a_projects_key_with_no_held_key_prints_no_notice(self):
+        self.hold_in_project()
+        self.assertNotIn("is used, not the one", self.access().stderr)
+
+    def test_after_forget_project_the_plan_names_the_held_key(self):
+        self.hold_in_keychain()
+        self.hold_in_project()
+        self.run_command("key", "--forget-project")
+        self.assertIn("read from the macOS Keychain", self.access().stdout)
 
 
 class OwPlan(VibeLauncher):
@@ -372,7 +822,7 @@ class Help(VibeLauncher):
         self.assertIn("--trust", out)
 
 
-class Launch(VibeLauncher):
+class LaunchFixture(VibeLauncher):
     """A launch driven to the session exec against a stub engine and a local listing."""
 
     def setUp(self):
@@ -437,6 +887,10 @@ class Launch(VibeLauncher):
     def volumes(self, run: list[str]) -> list[str]:
         return [run[i + 1] for i, arg in enumerate(run[:-1]) if arg == "-v"]
 
+
+class Launch(LaunchFixture):
+    """What a launch passes to the engine and the session."""
+
     def test_the_session_command_runs_the_prepare_step_then_vibe(self):
         # sh -c '<prepare>' sh vibe: the placeholder keeps $0 off the binary,
         # so the prepare step's `exec "$@"` still names it.
@@ -453,7 +907,9 @@ class Launch(VibeLauncher):
         _, calls = self.launch("--auto-approve")
         self.assertEqual(self.session_exec(calls)[-2:], ["vibe", "--auto-approve"])
 
-    def test_the_settings_variable_declares_two_lookups_off_and_nothing_else(self):
+    def test_the_settings_variable_declares_two_lookups_and_mouse_capture_off_and_nothing_else(
+        self,
+    ):
         _, calls = self.launch()
         self.assertEqual(self.document(calls), PLAIN_VARIABLES)
 
@@ -581,16 +1037,16 @@ class Launch(VibeLauncher):
         _, calls = self.launch("-p", "hi", "--trust")
         self.assertEqual(self.session_exec(calls)[-4:], ["vibe", "-p", "hi", "--trust"])
 
-    def test_a_build_installs_the_pinned_release_unless_the_variable_names_another(
+    def test_a_build_installs_the_major_line_unless_the_variable_names_a_release(
         self,
     ):
         _, calls = self.launch("build")
         build = next(c for c in calls if c[0] == "build")
-        self.assertIn(f"VIBE_VERSION={p.VIBE_VERSION}", build)
+        self.assertIn(f"VIBE_VERSION={p.VIBE_MAJOR}", build)
         _, calls = self.launch("build", VIBE_DEV_VIBE_VERSION="9.8.7")
         build = next(c for c in calls if c[0] == "build")
         self.assertIn("VIBE_VERSION=9.8.7", build)
-        self.assertNotIn(f"VIBE_VERSION={p.VIBE_VERSION}", build)
+        self.assertNotIn(f"VIBE_VERSION={p.VIBE_MAJOR}", build)
 
     def test_the_run_directory_is_removed_after_the_launch(self):
         self.launch()
@@ -671,6 +1127,93 @@ class PrepareStep(unittest.TestCase):
                 self.assertEqual(
                     result.stdout.splitlines(), [str(self.project), "a b|*"]
                 )
+
+
+class HeldKeyLaunch(LaunchFixture):
+    """The held key reaches the tool in the environment of one call, and nothing else carries it."""
+
+    def setUp(self):
+        super().setUp()
+        write_executable(self.bin_dir / "docker", key_seeing_stub())
+        self.keys_seen = pathlib.Path(f"{self.log}.keys")
+
+    def seen(self) -> list[tuple[str, str]]:
+        """Pair each docker call's verb with the key its environment carried."""
+        lines = self.keys_seen.read_text().splitlines()
+        return [tuple(line.split("=", 1)) for line in lines]
+
+    def tool_start(self) -> int:
+        """Index the call that starts the tool: the last exec, ahead of the cleanup calls."""
+        return max(i for i, (verb, _) in enumerate(self.seen()) if verb == "exec")
+
+    def key_at_tool_start(self) -> str:
+        return self.seen()[self.tool_start()][1]
+
+    def keys_elsewhere(self) -> list[str]:
+        """List the keys every other docker call's environment carried."""
+        start = self.tool_start()
+        return [key for i, (_, key) in enumerate(self.seen()) if i != start and key]
+
+    def launch(self, *flags: str, policy: str | None = None, **env_extra: str):
+        self.keys_seen.unlink(missing_ok=True)
+        return super().launch(*flags, policy=policy, **env_extra)
+
+    def test_the_session_exec_names_the_variable_and_its_environment_holds_the_key(
+        self,
+    ):
+        self.hold_in_keychain()
+        result, calls = self.launch()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        tool = self.session_exec(calls)
+        self.assertEqual(tool[1:4], ["-i", "-e", "MISTRAL_API_KEY"])
+        self.assertEqual(self.key_at_tool_start(), SOME_HELD_KEY)
+
+    def test_the_key_sits_in_no_argument_and_in_no_other_calls_environment(self):
+        self.hold_in_keychain()
+        _, calls = self.launch()
+        for call in calls:
+            for arg in call:
+                self.assertNotIn(SOME_HELD_KEY, arg)
+        self.assertEqual(self.keys_elsewhere(), [])
+
+    def test_a_key_file_reaches_the_tool_the_same_way(self):
+        self.hold_in_file()
+        _, calls = self.launch()
+        self.assertIn("MISTRAL_API_KEY", self.session_exec(calls))
+        self.assertEqual(self.key_at_tool_start(), SOME_HELD_KEY)
+
+    def test_a_session_on_a_peer_gets_no_key(self):
+        self.hold_in_keychain()
+        _, calls = self.launch("--ow")
+        self.assertNotIn("MISTRAL_API_KEY", self.session_exec(calls))
+        self.assertEqual(self.key_at_tool_start(), "")
+        self.assertEqual(self.keys_elsewhere(), [])
+
+    def test_a_projects_own_key_keeps_the_held_key_out_of_the_session(self):
+        self.hold_in_keychain()
+        shadow = self.project_shadow()
+        shadow.mkdir(parents=True)
+        (shadow / ".env").write_text(f"MISTRAL_API_KEY={SOME_PROJECT_KEY}\n")
+        _, calls = self.launch()
+        self.assertNotIn("MISTRAL_API_KEY", self.session_exec(calls))
+        self.assertEqual(self.key_at_tool_start(), "")
+        self.assertEqual(self.keys_elsewhere(), [])
+
+    def test_a_host_variable_is_not_forwarded_when_no_key_is_stored(self):
+        _, calls = self.launch(MISTRAL_API_KEY=SOME_HOST_KEY)
+        self.assertNotIn("MISTRAL_API_KEY", self.session_exec(calls))
+
+    def test_a_stored_key_outranks_a_host_variable(self):
+        self.hold_in_keychain()
+        self.launch(MISTRAL_API_KEY=SOME_HOST_KEY)
+        self.assertEqual(self.key_at_tool_start(), SOME_HELD_KEY)
+
+    def test_an_unreadable_item_starts_the_session_without_a_key_and_says_so(self):
+        self.keychain_item.write_text("")
+        result, calls = self.launch()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("MISTRAL_API_KEY", self.session_exec(calls))
+        self.assertIn("could not be read", result.stderr)
 
 
 if __name__ == "__main__":

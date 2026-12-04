@@ -161,8 +161,8 @@ each tool? Do tool permissions in the frontmatter match the body's needs? Can
 all four tools actually follow the instructions, or only Claude Code? The
 Mistral Vibe target is experimental
 ([`docs/cross-tool-strategy.md` § Mistral Vibe Is Experimental](../../../docs/cross-tool-strategy.md#mistral-vibe-is-experimental)).
-No pipeline has completed on Vibe, so a claim about its behaviour cites Vibe's
-source.
+One by-hand pipeline has completed on Vibe, so a claim about its behaviour
+cites that run or Vibe's source.
 
 **3. Consultation routing semantics.** Verify the roundtrip is described
 consistently across the samples:

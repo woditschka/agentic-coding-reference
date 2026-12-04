@@ -102,6 +102,17 @@ VIBE_TOOL = "vibe"
 VIBE_CONFIG = ".vibe/config.toml"
 VIBE_SKILLS_PATH = ".claude/skills"
 VIBE_ENGINE_COMMAND = "python3 scripts/handoff.py"
+# The project-owned hook file is never overwritten, so a project that chose
+# Vibe before a later hook shipped lacks its entry.
+VIBE_HOOKS = ".vibe/hooks.toml"
+# The message guard a Vibe project registers beyond the stop guard: its event
+# and the script it runs. Vibe's hooks fail open, so the entry denies only
+# when it is `strict`.
+VIBE_MESSAGE_GUARD_EVENT = "pre_tool"
+VIBE_MESSAGE_GUARD_SCRIPT = "sendmessage-continue-only.py"
+# The tool the guard is registered on. Vibe skips a hook whose `match` names no
+# tool and says nothing, so another value there is no guard.
+VIBE_MESSAGE_GUARD_MATCH = "agents_send_message"
 
 # The marketplace name before the agent-team rename; a settings key still on
 # it silently stops matching updates.
@@ -1916,7 +1927,11 @@ def check_vibe_config(manifest: Manifest, project: Project) -> list[Result]:
         config = tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
         return [failed("vibe-config", f"{VIBE_CONFIG} unreadable: {exc}")]
-    return [_vibe_skill_paths_result(config), _vibe_allowlist_result(config)]
+    return [
+        _vibe_skill_paths_result(config),
+        _vibe_allowlist_result(config),
+        *_vibe_hook_results(project.root),
+    ]
 
 
 def _vibe_skill_paths_result(config: Table) -> Result:
@@ -1929,6 +1944,47 @@ def _vibe_skill_paths_result(config: Table) -> Result:
         f"{VIBE_CONFIG} skill_paths lacks {VIBE_SKILLS_PATH!r} — Mistral Vibe "
         f'finds no harness skill; add skill_paths = ["{VIBE_SKILLS_PATH}"]',
     )
+
+
+def _vibe_hook_results(root: Path) -> list[Result]:
+    """Advise when the hooks file registers no strict message guard; a registered one draws no row."""
+    # A project file is untrusted input: only a regular file is read, and
+    # only to the bound.
+    path = root / VIBE_HOOKS
+    try:
+        raw = b""
+        if path.is_file():
+            with path.open("rb") as handle:
+                raw = handle.read(SETTINGS_READ_LIMIT + 1)
+        text = raw.decode("utf-8") if len(raw) <= SETTINGS_READ_LIMIT else ""
+        hooks = tomllib.loads(text).get("hooks")
+    except (OSError, ValueError, RecursionError):
+        hooks = None
+    entries = hooks if isinstance(hooks, list) else []
+    guarded = any(
+        isinstance(entry, dict)
+        and entry.get("type") == VIBE_MESSAGE_GUARD_EVENT
+        and entry.get("match") == VIBE_MESSAGE_GUARD_MATCH
+        and entry.get("strict") is True
+        and any(
+            word.rsplit("/", 1)[-1] == VIBE_MESSAGE_GUARD_SCRIPT
+            for word in str(entry.get("command", "")).split()
+        )
+        for entry in entries
+    )
+    if guarded:
+        return []
+    return [
+        warned(
+            "vibe-config",
+            f"{VIBE_HOOKS} registers no strict {VIBE_MESSAGE_GUARD_EVENT} hook on "
+            f"{VIBE_MESSAGE_GUARD_MATCH} running {VIBE_MESSAGE_GUARD_SCRIPT} — a Mistral "
+            "Vibe session can hand new work to an existing subagent by message; add "
+            f'a [[hooks]] entry with type = "{VIBE_MESSAGE_GUARD_EVENT}", '
+            f'match = "{VIBE_MESSAGE_GUARD_MATCH}", strict = true and '
+            f'command = "python3 .claude/hooks/{VIBE_MESSAGE_GUARD_SCRIPT}"',
+        )
+    ]
 
 
 def _vibe_allowlist_result(config: Table) -> Result:

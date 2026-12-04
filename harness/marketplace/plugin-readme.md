@@ -1,0 +1,39 @@
+# {{PLUGIN_NAMESPACE}}: {{STACK_LABEL}} agent harness for {{TOOL_LABEL}}
+
+The agent harness of the [Agentic Coding Reference](https://github.com/woditschka/agentic-coding-reference), packaged as a plugin for a {{STACK_LABEL}} project. It takes a feature from an open conversation to reviewed code through four loops: test-first inside, review around it, design and requirements around that, slice selection outside.
+
+## What the plugin carries
+
+- **Agents:** the pipeline specialists, from requirements and design triage to implementation and review.
+- **Skills:** the pipeline entry points and the briefs the agents read on demand.
+{{HOOKS_LINE}}- **Engine sliver:** the handoff, grading, and doctor scripts with their schemas, bundled under `_engine/`.
+
+## Setup
+
+1. Install the plugin and restart the tool. Plugin skills load at session start.
+2. New project only: run the `init` skill to scaffold the project-owned files.
+3. Run the `marketplace-setup` skill from the project root.
+4. Re-run `marketplace-setup` after every plugin update.
+
+In Claude Code both skills carry the plugin namespace: `/{{PLUGIN_NAMESPACE}}:init` and `/{{PLUGIN_NAMESPACE}}:marketplace-setup`.
+
+One harness plugin is enabled per project; two in one session shadow each other's skills.
+
+## What setup writes into the project
+
+The setup skill runs the bundled `setup.sh` through the shell, behind one permission prompt. The script writes inside the project only:
+
+- `scripts/`, `schemas/scratch/`, and `.claude/templates/`: the engine sliver, copied from `_engine/`.
+- `.gitignore`: one managed block that keeps the sliver untracked.
+- `AGENTS.md`: the harness-managed chapters, refreshed in place by heading. The other chapters stay untouched.
+
+The scripts are Python and need `python3` 3.11 or later on the path. They use the standard library only.
+
+## Documentation
+
+- [Adoption guide](https://github.com/woditschka/agentic-coding-reference/blob/main/docs/adoption-guide.md): channels, upgrades, and the project contract.
+- [The harness handbook](https://github.com/woditschka/agentic-coding-reference/blob/main/docs/agentic-harness.md): the loop model and the handoff contract.
+
+## License
+
+MIT. The full text is in `LICENSE` beside this file.

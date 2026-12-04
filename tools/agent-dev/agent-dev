@@ -129,6 +129,7 @@ BINARY=""; IMAGE_TARGET=""; BUILD_ARG=""; CACHE_BUST_ARG=""; VERSION_ENV=""; DEF
 CREDENTIAL_ENV=""; CREDENTIAL_OW_PATH=""; CREDENTIAL_FILE=""; LOGIN_HINT=""; TELEMETRY_OFF=""; PREPARE=""
 SETTINGS_FLAG=""; SETTINGS_ENV=""; MANDATORY_HOST=""; INFERENCE_ALLOW=""; INFERENCE_SHORT=""
 CREDENTIAL_VENDOR=""; PROFILE_IDE=0
+KEY_ENV=""; KEY_ACCOUNT=""; KEY_PROJECT_FILE=""; KEY_URL=""
 PROFILE_TEXT="$(config_py profile)" || exit 1
 # Split on the first '=' by hand: `IFS='=' read` drops a trailing '=' of the value.
 while IFS= read -r line; do
@@ -156,6 +157,10 @@ while IFS= read -r line; do
     INFERENCE_ALLOW)     INFERENCE_ALLOW="$v";;
     INFERENCE_SHORT)     INFERENCE_SHORT="$v";;
     CREDENTIAL_VENDOR)   CREDENTIAL_VENDOR="$v";;
+    KEY_ENV)             KEY_ENV="$v";;
+    KEY_ACCOUNT)         KEY_ACCOUNT="$v";;
+    KEY_PROJECT_FILE)    KEY_PROJECT_FILE="$v";;
+    KEY_URL)             KEY_URL="$v";;
     IDE)                 PROFILE_IDE="$v";;
     PERM_DEFAULT)        PERM_DEFAULT+=("$v");;
     PERM_OVERRIDE)       PERM_OVERRIDE+=("$v");;
@@ -190,6 +195,7 @@ RW=(); RO=(); EGRESS="allow-list"
 PROXY_PORT=3128
 TELEMETRY=0
 DO_BUILD=0; DO_UPDATE=0; DO_UPDATE_ALL=0; DO_ACCESS=0; DO_CLEANUP=0; DO_CLEANUP_ALL=0; TOOL_ARGS=(); EXTRA_ALLOW=()
+DO_KEY=0; DO_KEY_FORGET=0; DO_KEY_FORGET_PROJECT=0
 IDE=0
 # The [open-weight] table, as the config module reports it; OW_PEER empty = no table.
 OW=0; OW_PEER=""; OW_PORT=""; OW_PROXY_PORT=""; OW_TAGS=(); OW_TARGETS=()
@@ -239,7 +245,195 @@ case "${1:-}" in
   update) shift; if [ "${1:-}" = "--all" ]; then DO_UPDATE_ALL=1; shift; else DO_UPDATE=1; fi;;
   access) DO_ACCESS=1; shift;;
   cleanup) DO_CLEANUP=1; shift; if [ "${1:-}" = "--all" ]; then DO_CLEANUP_ALL=1; shift; fi;;
+  # A verb only for a tool that takes a launcher-held key; elsewhere the word
+  # reaches the tool as it always did.
+  key)    if [ -n "$KEY_ENV" ]; then
+            DO_KEY=1; shift
+            if [ "${1:-}" = "--forget" ]; then DO_KEY_FORGET=1; shift
+            elif [ "${1:-}" = "--forget-project" ]; then DO_KEY_FORGET_PROJECT=1; shift; fi
+          fi;;
 esac
+
+# ---- the launcher-held key: one API key for every project, kept on the host ----
+# A tool that reads its key from an environment variable can take it from the
+# launcher at each start, so no project needs a login of its own. The key sits
+# in the macOS Keychain where the `security` tool exists, and in one owner-only
+# file elsewhere. It is never mounted: the value crosses in the environment of
+# the one `docker exec` that starts the tool, never on a command line. Each
+# project's state shadow stays private, so no session can replace the key or
+# plant a setting for another project. A session can read the key it runs
+# with, as it can a key its project holds itself.
+KEY_STORE_DIR="$AGENT_HOME/auth"
+KEY_FILE="$KEY_STORE_DIR/$KEY_ACCOUNT"
+has_keychain(){ command -v security >/dev/null 2>&1; }
+# Which store holds a key: "keychain", "file", or nothing. The lookup asks
+# for the item's attributes alone, so it never reads the key itself.
+# The key file counts only while its mode grants the owner alone. A copy or
+# a restore can widen it, and a widened file is refused, never used. A `+`
+# after the mode is an access-control list, which can grant what the mode
+# withholds.
+key_file_is_private(){
+  case "$(ls -ld "$KEY_FILE" 2>/dev/null)" in
+    -r[w-]-------[!+]*) return 0;;
+    *) return 1;;
+  esac
+}
+held_key_store(){
+  if has_keychain && security find-generic-password -s "$CMD" -a "$KEY_ACCOUNT" >/dev/null 2>&1; then
+    printf 'keychain'
+  elif [ -f "$KEY_FILE" ] && [ ! -L "$KEY_FILE" ] && [ -s "$KEY_FILE" ]; then
+    if key_file_is_private; then
+      printf 'file'
+    else
+      echo "$CMD: the key file $KEY_FILE is readable by others and is not used; run '$CMD key' to store the key again" >&2
+    fi
+  fi
+}
+read_held_key(){
+  case "$1" in
+    keychain) security find-generic-password -s "$CMD" -a "$KEY_ACCOUNT" -w 2>/dev/null;;
+    file)     head -n 1 "$KEY_FILE";;
+  esac
+}
+
+# ---- a project's own key, and the held key it keeps out ----
+# A project's shadow can hold a key of its own, and the launcher then steps
+# aside. A held key stored later never reaches such a project, and a project
+# key the vendor has revoked fails there with the held key one step away. So
+# the `key` verb names each project that holds its own and removes those keys
+# on a yes, `key --forget-project` removes the current project's, and a launch
+# says which key it runs with when both exist.
+KEY_SHADOW_ROOT=""; KEY_SHADOW_REL=""
+for i in "${!ROOT_PATHS[@]}"; do
+  [ "${ROOT_LIFETIMES[$i]}" = project ] || continue
+  case "$KEY_PROJECT_FILE" in
+    "${ROOT_PATHS[$i]}"/*) KEY_SHADOW_ROOT="$AGENT_HOME/state/${ROOT_SHADOWS[$i]}"
+                           KEY_SHADOW_REL="${KEY_PROJECT_FILE#"${ROOT_PATHS[$i]}"/}";;
+  esac
+done
+# One pattern reads the file: the variable, an optional `export`, and a value
+# on the same line. A line that assigns nothing names no key, and neither does
+# one whose value opens a comment or refers to another variable. The session
+# writes the file, so a link there is never read through.
+KEY_LINE="^[[:space:]]*(export[[:space:]]+)?${KEY_ENV}[[:space:]]*="
+names_project_key(){ # <file>
+  [ -n "$1" ] && [ ! -L "$1" ] && [ -f "$1" ] \
+    && grep -Eq "${KEY_LINE}[[:space:]]*[\"']?[^\"'[:space:]#\$]" "$1" 2>/dev/null
+}
+# rename(2): replaces a link at the target itself and fails on a directory,
+# where `mv` would follow a link to one and move the file inside it.
+rename_onto(){ # <from> <to>
+  host_python -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' "$1" "$2"
+}
+# The shadows whose project holds a key of its own. A shadow under --ow is
+# left out: a session on a peer gets no held key, so nothing is kept out there.
+projects_with_own_key(){
+  local d
+  [ -n "$KEY_SHADOW_ROOT" ] || return 0
+  for d in "$KEY_SHADOW_ROOT"/*/; do
+    d="${d%/}"
+    case "$d" in *.ow) continue;; esac
+    if names_project_key "$d/$KEY_SHADOW_REL"; then printf '%s\n' "$d"; fi
+  done
+  return 0
+}
+# Removes every line that assigns the key and keeps the rest of the file. The
+# session writes its shadow, so nothing is read or written there by name. The
+# file is moved out to a directory only the host reaches, the kept lines are
+# written beside it, and one rename puts them back. A link planted in the
+# shadow is dropped or replaced, never read or written through.
+drop_project_key(){ # <shadow-dir>
+  local f="$1/$KEY_SHADOW_REL" hold rc=0
+  hold="$(mktemp -d "$AGENT_HOME/key-edit.XXXXXX")" || return 1
+  if mv "$f" "$hold/env" 2>/dev/null && [ -f "$hold/env" ] && [ ! -L "$hold/env" ]; then
+    ( umask 077; grep -Ev "$KEY_LINE" "$hold/env" > "$hold/kept" ) || rc=$?
+    # 0: other lines remain. 1: the key lines were the whole file. Above: the
+    # file was not read, and it goes back as it was.
+    case "$rc" in
+      0) rename_onto "$hold/kept" "$f" || rc=2;;
+      1) rc=0;;
+      *) rename_onto "$hold/env" "$f" || true;;
+    esac
+  fi
+  rm -rf "$hold"
+  [ "$rc" = 0 ] && ! names_project_key "$f"
+}
+# After a key is stored: name the projects it does not reach, and remove their
+# own keys on a yes. Without a terminal nothing is asked and nothing removed.
+offer_project_keys(){
+  local found=() d answer left=0
+  while IFS= read -r d; do [ -n "$d" ] && found+=("$d"); done < <(projects_with_own_key)
+  [ "${#found[@]}" -gt 0 ] || return 0
+  echo "$CMD: the stored key does not reach the projects that hold a key of their own:" >&2
+  for d in "${found[@]}"; do printf '  %s\n' "${d##*/}" >&2; done
+  if [ ! -t 0 ]; then
+    echo "$CMD: '$CMD key --forget-project', run in such a project, removes its key" >&2
+    return 0
+  fi
+  printf 'Remove these project keys, so the stored key serves every project? [y/N] ' >&2
+  IFS= read -r answer || answer=""
+  case "$answer" in
+    y|Y|yes|Yes|YES)
+      for d in "${found[@]}"; do
+        drop_project_key "$d" || { left=1; warn "the key of ${d##*/} was not removed"; }
+      done
+      [ "$left" = 1 ] || echo "$CMD: the project keys are removed; every project's next session uses the stored key" >&2;;
+    *) echo "$CMD: the project keys stay; '$CMD key --forget-project', run in such a project, removes its key" >&2;;
+  esac
+}
+if [ "$DO_KEY" = 1 ]; then
+  # The argument is not echoed: a key typed here by mistake stays out of
+  # the terminal's scrollback and any captured log.
+  [ $# -eq 0 ] || die "key takes no argument but --forget or --forget-project; the key is typed at the prompt"
+  if [ "$DO_KEY_FORGET_PROJECT" = 1 ]; then
+    [ -n "$KEY_SHADOW_ROOT" ] || die "this tool keeps no key per project"
+    OWN_KEY="$(config_py project-key "$WORKDIR")" || die "could not derive the project key"
+    [ -n "$OWN_KEY" ] || die "could not derive the project key"
+    if ! names_project_key "$KEY_SHADOW_ROOT/$OWN_KEY/$KEY_SHADOW_REL"; then
+      echo "$CMD: this project holds no $CREDENTIAL_VENDOR key of its own; nothing is removed" >&2
+      exit 0
+    fi
+    drop_project_key "$KEY_SHADOW_ROOT/$OWN_KEY" || die "this project's key was not removed from $KEY_SHADOW_ROOT/$OWN_KEY/$KEY_SHADOW_REL"
+    if [ -n "$(held_key_store)" ]; then
+      echo "$CMD: this project's own $CREDENTIAL_VENDOR key is removed; its next session uses the key held for every project" >&2
+    else
+      echo "$CMD: this project's own $CREDENTIAL_VENDOR key is removed, and none is held for every project; run: $CMD key" >&2
+    fi
+    exit 0
+  fi
+  if [ "$DO_KEY_FORGET" = 1 ]; then
+    if has_keychain; then security delete-generic-password -s "$CMD" -a "$KEY_ACCOUNT" >/dev/null 2>&1 || true; fi
+    rm -f "$KEY_FILE"
+    # A locked Keychain refuses the delete; the item is then still there.
+    [ -z "$(held_key_store)" ] || die "the key was not removed: the macOS Keychain still holds it (service $CMD, account $KEY_ACCOUNT)"
+    echo "$CMD: the $CREDENTIAL_VENDOR key held for every project is removed; a key a project holds itself stays" >&2
+    exit 0
+  fi
+  # Where a key comes from, ahead of the prompt that asks for it.
+  [ -z "$KEY_URL" ] || echo "$CMD: a $CREDENTIAL_VENDOR API key is created at $KEY_URL" >&2
+  if has_keychain; then
+    # With -w last, `security` asks for the value on the terminal itself.
+    security add-generic-password -U -s "$CMD" -a "$KEY_ACCOUNT" -w || die "the key was not stored"
+    rm -f "$KEY_FILE"
+    echo "$CMD: the $CREDENTIAL_VENDOR key is in the macOS Keychain (service $CMD, account $KEY_ACCOUNT); the next session of every project without a key of its own uses it" >&2
+  else
+    [ -t 0 ] || die "key reads the $CREDENTIAL_VENDOR key from a terminal"
+    printf '%s API key: ' "$CREDENTIAL_VENDOR" >&2
+    IFS= read -rs KEY_TYPED || KEY_TYPED=""
+    printf '\n' >&2
+    [ -n "$KEY_TYPED" ] || die "no key entered; nothing stored"
+    mkdir -p "$KEY_STORE_DIR" && chmod 700 "$KEY_STORE_DIR"
+    # printf is a shell builtin, so the value reaches no process's arguments.
+    # Removed first: a file left with a wider mode, or a link, is never
+    # written through.
+    rm -f "$KEY_FILE"
+    ( umask 077; printf '%s\n' "$KEY_TYPED" > "$KEY_FILE" )
+    unset KEY_TYPED
+    echo "$CMD: the $CREDENTIAL_VENDOR key is in $KEY_FILE (owner-only); the next session of every project without a key of its own uses it" >&2
+  fi
+  offer_project_keys
+  exit 0
+fi
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -583,6 +777,7 @@ root_names(){ # <root-path> <entry>...  -> prints the names that belong to the r
 }
 
 ROOT_MOUNTS=(); ROOT_PARENTS=(); FIRST_PROJECT_RUN=0
+KEY_PROJECT_SHADOW_FILE=""
 ROOT_DSTS=(); ROOT_NOTES=(); OVERLAY_DSTS=(); OVERLAY_SRCS=(); OVERLAY_NOTES=()
 for i in "${!ROOT_PATHS[@]}"; do
   rp="${ROOT_PATHS[$i]}"
@@ -593,6 +788,8 @@ for i in "${!ROOT_PATHS[@]}"; do
     *)          die "unknown root lifetime from the profile: ${ROOT_LIFETIMES[$i]}";;
   esac
   mkdir -p "$SHADOW"
+  # The file a project's own key would sit in, inside this root's shadow.
+  case "$KEY_PROJECT_FILE" in "$rp"/*) KEY_PROJECT_SHADOW_FILE="$SHADOW/${KEY_PROJECT_FILE#"$rp"/}";; esac
   # A tool that keeps its login in a project-lifetime root starts each project
   # without one: an empty shadow is that project's first run. A relocated
   # credential store is one login for every project and has its own hint.
@@ -664,7 +861,29 @@ for i in "${!ROOT_PATHS[@]}"; do
   done
 done
 
-if [ "$FIRST_PROJECT_RUN" = 1 ] && [ "$OW" = 0 ] && [ -n "$LOGIN_HINT" ]; then
+# ---- which key the session runs with ----
+# "project": the project's own shadow holds one, and the launcher steps aside,
+# because the tool lets an environment value win over its own file.
+# "keychain" or "file": the key held for every project. Empty: none. A session
+# on a peer gets no key at all.
+KEY_SOURCE=""
+if [ -n "$KEY_ENV" ] && [ "$OW" = 0 ]; then
+  if names_project_key "$KEY_PROJECT_SHADOW_FILE"; then
+    KEY_SOURCE=project
+  else
+    KEY_SOURCE="$(held_key_store)"
+  fi
+fi
+
+if [ -n "$KEY_ENV" ]; then
+  if [ -z "$KEY_SOURCE" ] && [ "$OW" = 0 ] && [ -n "$LOGIN_HINT" ]; then
+    echo "$CMD: no $CREDENTIAL_VENDOR key is stored — $LOGIN_HINT." >&2
+  elif [ "$KEY_SOURCE" = project ] && [ -n "$(held_key_store 2>/dev/null)" ]; then
+    # Both exist and the project's own wins. A project key the vendor revoked
+    # would otherwise fail with nothing naming the key in use.
+    echo "$CMD: this project's own $CREDENTIAL_VENDOR key is used, not the one held for every project; '$CMD key --forget-project' removes it." >&2
+  fi
+elif [ "$FIRST_PROJECT_RUN" = 1 ] && [ "$OW" = 0 ] && [ -n "$LOGIN_HINT" ]; then
   echo "$CMD: first run in this project — $LOGIN_HINT." >&2
 fi
 
@@ -869,6 +1088,15 @@ if [ "$DO_ACCESS" = 1 ]; then
   for i in "${!MODES[@]}"; do
     printf "%-3s %-${W}s  %s\n" "${MODES[$i]}" "${DSTS[$i]}" "${NOTES[$i]}"
   done
+  # The key the session would run with; the plan never reads the key itself.
+  if [ -n "$KEY_ENV" ] && [ "$OW" = 0 ]; then
+    case "$KEY_SOURCE" in
+      project)  printf '\nkey: this project'"'"'s own, in its private shadow; the key held for every project is not passed\n';;
+      keychain) printf '\nkey: the one held for every project, read from the macOS Keychain (service %s, account %s) and passed as %s; never mounted\n' "$CMD" "$KEY_ACCOUNT" "$KEY_ENV";;
+      file)     printf '\nkey: the one held for every project, read from %s and passed as %s; never mounted\n' "$(home_abbrev "$KEY_FILE")" "$KEY_ENV";;
+      *)        printf '\nkey: none stored; run: %s key\n' "$CMD";;
+    esac
+  fi
   # Allow rows: the effective list the launch would mount into the proxy, the
   # trailing entries being this invocation's --allow flags (the config module
   # appends them last). The deny row is the mode's standing policy.
@@ -1209,6 +1437,21 @@ done
 
 EXEC_FLAGS=(exec)
 if [ -t 0 ]; then EXEC_FLAGS+=(-it); else EXEC_FLAGS+=(-i); fi
+# The held key crosses by name: `-e NAME` takes its value from this one
+# command's environment, so it sits in no argument and in no container config.
+# A host variable of the same name is never forwarded: the flag is set only
+# for a key read from the store.
+KEY_VALUE=""
+case "$KEY_SOURCE" in
+  keychain|file)
+    KEY_VALUE="$(read_held_key "$KEY_SOURCE")" || KEY_VALUE=""
+    [ -n "$KEY_VALUE" ] || warn "the stored $CREDENTIAL_VENDOR key could not be read (a locked Keychain?); the session starts without it";;
+esac
 rc=0
-"${DOCKER[@]}" "${EXEC_FLAGS[@]}" "$SESSION_NAME" "${FINAL[@]}" || rc=$?
+if [ -n "$KEY_VALUE" ]; then
+  EXEC_FLAGS+=(-e "$KEY_ENV")
+  ( export "$KEY_ENV=$KEY_VALUE"; exec "${DOCKER[@]}" "${EXEC_FLAGS[@]}" "$SESSION_NAME" "${FINAL[@]}" ) || rc=$?
+else
+  "${DOCKER[@]}" "${EXEC_FLAGS[@]}" "$SESSION_NAME" "${FINAL[@]}" || rc=$?
+fi
 exit "$rc"

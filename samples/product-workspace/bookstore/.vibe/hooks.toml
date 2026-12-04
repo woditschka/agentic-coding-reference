@@ -1,7 +1,6 @@
 # Mistral Vibe project hooks. Vibe reads this file from a trusted folder only.
 # Project-owned: /init writes it once and never overwrites it.
-# The Mistral Vibe target is built from Vibe's source and documentation; no
-# pipeline has run on Vibe.
+# The Mistral Vibe target is experimental.
 
 # After each turn of the main agent, the guard asks the router. While the router
 # names agents to dispatch, the guard denies the turn's end once per ledger
@@ -15,3 +14,19 @@ name = "stop-guard"
 type = "post_agent"
 match = "main"
 command = "sh -c 'test -f .claude/hooks/intake-stop-guard.py || exit 0; exec python3 .claude/hooks/intake-stop-guard.py'"
+
+# Before a message reaches an existing subagent, the guard reads it. Only the
+# bare word "continue" passes, the resume of an interrupted subagent; any other
+# text is denied, so new work goes to a fresh subagent and agents exchange
+# content through the ledger alone. The script is the one Claude Code runs for
+# the same rule: it exits 2 with the reason, and `strict` turns that failure,
+# and any other, into a denial. The command runs the script with no check that
+# it exists: a missing script, or a working directory that is not the project
+# root, fails the hook and so denies every message. Deleting the entry removes
+# the guard.
+[[hooks]]
+name = "sendmessage-continue-only"
+type = "pre_tool"
+match = "agents_send_message"
+strict = true
+command = "python3 .claude/hooks/sendmessage-continue-only.py"

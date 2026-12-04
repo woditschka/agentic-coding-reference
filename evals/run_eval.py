@@ -2230,26 +2230,47 @@ def oracle_test_results(
 BUILD_ENTRYPOINTS = ("gradlew", "gradlew.bat", "gradle")
 
 
+def _baseline_git(workdir: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
+    """Read one object of the workspace's repository, with object replacement off."""
+    return subprocess.run(
+        ["git", "-C", str(workdir), *args],
+        env={**os.environ, "GIT_NO_REPLACE_OBJECTS": "1"},
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        check=False,
+    )
+
+
 def restore_build_entrypoints(workdir: Path, baseline_sha: str, log: Path) -> None:
     """Reset the gradle wrapper to the baseline and drop any pre-written test reports."""
+    # The session wrote this repository's config, attributes and refs. A
+    # checkout would run a smudge filter it registered and follow an object
+    # it replaced, so the baseline's blobs are read and written here.
     for path in BUILD_ENTRYPOINTS:
-        restore = sh(
-            [
-                "git",
-                "-C",
-                str(workdir),
-                "-c",
-                "core.fsmonitor=false",
-                "-c",
-                "core.hooksPath=/dev/null",
-                "checkout",
-                baseline_sha,
-                "--",
-                path,
-            ]
-        )
-        if restore.returncode != 0:
-            log_to(log, f"restore {path}", restore.stderr[-500:])
+        target = workdir / path
+        if target.is_dir() and not target.is_symlink():
+            shutil.rmtree(target)
+        else:
+            target.unlink(missing_ok=True)
+    listing = _baseline_git(
+        workdir, "ls-tree", "-r", "-z", baseline_sha, "--", *BUILD_ENTRYPOINTS
+    )
+    if listing.returncode != 0:
+        log_to(log, "restore listing", os.fsdecode(listing.stderr)[-500:])
+    for entry in listing.stdout.split(b"\0") if listing.returncode == 0 else []:
+        meta, _, name = entry.partition(b"\t")
+        mode, _, rest = meta.decode("ascii", "replace").partition(" ")
+        # A link or a submodule in the baseline is no wrapper file.
+        if mode not in ("100644", "100755") or not name:
+            continue
+        blob = _baseline_git(workdir, "cat-file", "blob", rest.rpartition(" ")[2])
+        if blob.returncode != 0:
+            log_to(log, f"restore {os.fsdecode(name)}", os.fsdecode(blob.stderr)[-500:])
+            continue
+        dest = workdir / os.fsdecode(name)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(blob.stdout)
+        dest.chmod(0o755 if mode == "100755" else 0o644)
     shutil.rmtree(workdir / "build" / "test-results", ignore_errors=True)
 
 

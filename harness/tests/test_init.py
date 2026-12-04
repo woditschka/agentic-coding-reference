@@ -226,20 +226,31 @@ class Scaffold(unittest.TestCase):
         for engine in engines:
             self.assertTrue((ROOT / "core/scripts" / engine).is_file(), engine)
 
-    def test_the_vibe_hooks_file_runs_a_shipped_hook_after_the_main_agent(self):
+    def test_the_vibe_hooks_file_runs_a_shipped_hook_at_each_registered_event(self):
         run_init(self.target, "generic", tools="claude, vibe")
-        (hook,) = tomllib.loads(self.read(VIBE_HOOKS))["hooks"]
-        self.assertEqual((hook["type"], hook["match"]), ("post_agent", "main"))
-        # The command guards on the script and then runs it: both name one path.
-        scripts = {
-            word.rstrip("';")
-            for word in hook["command"].split()
-            if word.endswith((".py", ".py'", ".py;"))
-        }
-        self.assertEqual(len(scripts), 1, hook["command"])
-        (script,) = scripts
-        self.assertIn(f"exec python3 {script}", hook["command"])
-        self.assertTrue((ROOT / "core" / script).is_file(), script)
+        hooks = tomllib.loads(self.read(VIBE_HOOKS))["hooks"]
+        events = [(hook["type"], hook.get("match")) for hook in hooks]
+        self.assertEqual(
+            events,
+            [
+                ("post_agent", "main"),
+                ("pre_tool", "agents_send_message"),
+            ],
+        )
+        for hook in hooks:
+            # A command names one script path, however often it repeats it.
+            scripts = {
+                word.rstrip("';")
+                for word in hook["command"].split()
+                if word.endswith((".py", ".py'", ".py;"))
+            }
+            self.assertEqual(len(scripts), 1, hook["command"])
+            (script,) = scripts
+            self.assertIn(f"python3 {script}", hook["command"])
+            self.assertTrue((ROOT / "core" / script).is_file(), script)
+            # A fail-open hook passes when its script is absent; the strict
+            # guard runs it unchecked, so an absent script denies.
+            self.assertEqual("test -f" in hook["command"], not hook.get("strict"))
 
     def test_an_omitted_tool_list_scaffolds_claude_alone(self):
         run_init(self.target, "generic")

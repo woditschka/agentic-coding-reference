@@ -74,7 +74,7 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-11-26 | [A Review Counts Only for Current Inputs, and Recovery Is Bounded](2026-11-26-review-reads-current-inputs.md) | Accepted |
 | 2026-11-26 | [The Routing Decision Is a Record](2026-11-26-the-routing-decision-is-a-record.md) | Accepted |
 | 2026-11-27 | [How the Harness Behaves Is Stated Once](2026-11-27-how-the-harness-behaves.md) | Accepted |
-| 2026-11-28 | [Mistral Vibe Is a Fourth Tool, Shipped Experimental](2026-11-28-mistral-vibe-as-a-fourth-tool.md) | Accepted |
+| 2026-11-28 | [Mistral Vibe Is a Fourth Tool, Shipped Experimental](2026-11-28-mistral-vibe-as-a-fourth-tool.md) | Accepted (one key held for every project by [2026-12-02](2026-12-02-vibe-dev-holds-one-key-for-every-project.md); the message guard added and the gap list superseded by [2026-12-03](2026-12-03-vibe-gets-the-message-guard-and-no-entry-text.md); the pinned release replaced by the 3.x line by [2026-12-04](2026-12-04-vibe-dev-follows-the-vibe-major-line.md); mouse capture declared off by [2026-12-04](2026-12-04-vibe-dev-leaves-selection-to-the-terminal.md)) |
 | 2026-11-28 | [Review Is Reduced Only on Proof](2026-11-28-review-is-reduced-only-on-proof.md) | Accepted |
 | 2026-11-28 | [The Bar Requires a Finished Pipeline](2026-11-28-the-bar-requires-a-finished-pipeline.md) | Accepted |
 | 2026-11-28 | [The Gate Always Runs in Full](2026-11-28-the-gate-always-runs-in-full.md) | Accepted |
@@ -82,3 +82,7 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-11-29 | [Instructions Are Rules and Steps](2026-11-29-instructions-are-rules-and-steps.md) | Accepted |
 | 2026-11-29 | [Producers Check What Reviewers Check](2026-11-29-producers-check-what-reviewers-check.md) | Accepted |
 | 2026-11-29 | [The Requirement States Intention](2026-11-29-the-requirement-states-intention.md) | Accepted |
+| 2026-12-02 | [vibe-dev Holds One Key for Every Project](2026-12-02-vibe-dev-holds-one-key-for-every-project.md) | Accepted |
+| 2026-12-03 | [Vibe Gets the Message Guard and No Entry Text](2026-12-03-vibe-gets-the-message-guard-and-no-entry-text.md) | Accepted |
+| 2026-12-04 | [vibe-dev Follows the Vibe Major Line](2026-12-04-vibe-dev-follows-the-vibe-major-line.md) | Accepted |
+| 2026-12-04 | [vibe-dev Leaves Selection to the Terminal](2026-12-04-vibe-dev-leaves-selection-to-the-terminal.md) | Accepted |

@@ -1,0 +1,526 @@
+#!/usr/bin/env python3
+"""run_vibe.py — run one frozen task on Mistral Vibe, outside the trend.
+
+run_eval.py drives Claude Code alone: the plugin install, the executor and the
+cost accounting are Claude Code's. This script repeats one cell of it for a
+Vibe root, so a Vibe run is the same steps every time: a workspace clone at
+the fixture's local branch head, the working tree's harness on the copy
+channel with the Vibe surface, the baseline commit, the seeded intake record,
+one headless `vibe-dev` session under a turn, price and time cap, the
+held-out oracle, a reading of the ledger and the session stream, and the
+token usage Vibe stored for the session and its subagents.
+
+The bench's routing sentences go in front of the task prompt, so the run is
+measured on the entry instruction Claude Code runs are measured with. Vibe
+has no option that appends to its system prompt, so the text arrives in the
+first user message.
+
+A run is local. It lands under the ignored evals/.runs/vibe/ as vibe-run.json,
+which is no bench result: it has another shape, carries no judge, and never
+joins the trend. Its cost is an estimate, token counts from Vibe's session
+store priced by the table below, and is absent when the store cannot be read.
+
+Usage:
+  run_vibe.py --task owners-page-param [--max-turns 250] [--max-price 20]
+              [--time-limit-minutes 60]
+
+Stdlib-only. Host tools required: git, vibe-dev, a JVM for the fixture's
+gradle build.
+"""
+
+import argparse
+import datetime
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from collections.abc import Iterator
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any, NamedTuple
+
+from run_eval import (
+    ERA_ENTRY_PROMPT,
+    REPO,
+    SCRATCH,
+    GradleBuild,
+    Task,
+    cell_gradle_home,
+    commit_baseline,
+    load_config,
+    load_tasks,
+    log_to,
+    make_workspace,
+    resolve_base,
+    restore_build_entrypoints,
+    run_oracle,
+    seed_intake,
+    sh,
+    write_json,
+)
+from summarize import MAX_LEDGER_BYTES
+
+VIBE_RUNS = SCRATCH / "vibe"
+STACK = "java-spring-boot"
+TOOLS = ("claude", "vibe")
+RULES_FILE = "AGENTS.md"
+MESSAGE_GUARD_HOOK = "sendmessage-continue-only"
+SPAWN_TOOL = "agents.spawn"
+MESSAGE_TOOL = "agents.send_message"
+# The review-plan engine's mark on a plan whose input it could not prove.
+FAIL_CLOSED = "fail-closed"
+# The session is killed this long after its own time limit, so a hung
+# container ends the run instead of holding it.
+KILL_GRACE_S = 600
+RUN_RECORD = "vibe-run.json"
+
+# vibe-dev keeps each project's Vibe home on the host, and Vibe keeps one
+# summary per session there, the root's and each subagent's. The layout is
+# Vibe's own and undocumented: a store that does not read as expected yields
+# no usage, never a partial sum.
+VIBE_DEV_HOME = Path(
+    os.environ.get("VIBE_DEV_HOME") or Path.home() / ".config" / "vibe-dev"
+)
+VIBE_STATE = VIBE_DEV_HOME / "state" / "vibe-state"
+SESSION_STORE = Path("logs") / "session" / "unified"
+SESSION_SUMMARY = "listing-summary.json"
+SESSION_META = "meta.json"
+MAX_SUMMARY_BYTES = 1 << 20
+SESSION_ID_RE = re.compile(r"[A-Za-z0-9-]+")
+TOKENS_PER_PRICE_UNIT = 1_000_000
+# Above any session a run can pay for; a larger stored count is not a count.
+MAX_SESSION_TOKENS = 10**12
+
+
+class Price(NamedTuple):
+    """USD per million tokens: uncached input, cached input, output."""
+
+    input: float
+    cached_input: float
+    output: float
+
+
+# Read from the model catalog bundled with Vibe 3.2.0 on 2026-12-04.
+PRICES: dict[str, Price] = {"mistral-large-4-0": Price(0.70, 0.07, 2.10)}
+SETUP_TIMEOUT_S = 600
+
+# The bench's entry text opens with how the plugin channel installs the
+# harness. A copy-channel workspace carries the runtime in the project, so
+# the Vibe form states that and keeps every routing sentence verbatim.
+_ROUTING_START = " Route every request"
+BENCH_ROUTING = ERA_ENTRY_PROMPT[ERA_ENTRY_PROMPT.index(_ROUTING_START) :]
+VIBE_ENTRY_HEAD = (
+    "The agent-team harness is installed in this project, and the project"
+    " rules file ({rules_file}) governs the workflow."
+)
+
+_CHANNEL_LINE = re.compile(r'^channel = "[a-z]+"$', re.MULTILINE)
+_TOOLS_LINE = re.compile(r"^tools = \[[^\]\n]*\]$", re.MULTILINE)
+
+
+def vibe_entry_prompt(rules_file: str) -> str:
+    """Return the bench's entry instruction in its copy-channel form."""
+    return VIBE_ENTRY_HEAD.format(rules_file=rules_file) + BENCH_ROUTING
+
+
+def session_prompt(task_prompt: str) -> str:
+    """Return the first user message of the session: the entry text, then the frozen prompt."""
+    return f"{vibe_entry_prompt(RULES_FILE)}\n\n{task_prompt}"
+
+
+def declare_copy_with_vibe(layout_text: str) -> str:
+    """Rewrite the layout's harness identity to the copy channel with the Vibe surface."""
+    tools = ", ".join(f'"{tool}"' for tool in TOOLS)
+    text, channels = _CHANNEL_LINE.subn('channel = "copy"', layout_text)
+    text, tool_lists = _TOOLS_LINE.subn(f"tools = [{tools}]", text)
+    if channels != 1 or tool_lists != 1:
+        raise RuntimeError(
+            f"layout declares {channels} channel line(s) and {tool_lists} tools"
+            " line(s); expected one of each"
+        )
+    return text
+
+
+@dataclass(frozen=True)
+class LedgerReading:
+    """What the ledger shows about entry and review."""
+
+    records: int
+    routed_first: bool
+    start_recorded: bool
+    review_plans: tuple[str, ...]
+    approvals: int
+    blocks: int
+    # The rule of the last routing decision; `feature-complete` closes a slice.
+    closing_rule: str | None
+
+
+def oversized(path: Path) -> bool:
+    """Report whether a file is past the bound a reading accepts."""
+    return path.is_file() and path.stat().st_size > MAX_LEDGER_BYTES
+
+
+def _json_lines(path: Path) -> Iterator[dict[str, Any]]:
+    """Yield each JSON object line of a file within the ledger size bound."""
+    if not path.is_file() or oversized(path):
+        return
+    with path.open(encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            try:
+                record = json.loads(line)
+            # Deeply nested JSON exhausts the parser's recursion.
+            except (ValueError, RecursionError):
+                continue
+            if isinstance(record, dict):
+                yield record
+
+
+def _plan_line(plan: dict[str, Any]) -> str:
+    """Return one review plan as risk, scope, roster size, and whether it failed closed."""
+    roster = plan.get("roster")
+    size = len(roster) if isinstance(roster, list) else 0
+    closed = " fail-closed" if FAIL_CLOSED in str(plan.get("rationale")) else ""
+    return f"{plan.get('risk')} {plan.get('scope')} {size}{closed}"
+
+
+def read_ledger(ledger: Path) -> LedgerReading:
+    """Read entry order, the slice start, and the review rounds from a ledger."""
+    records = list(_json_lines(ledger))
+    types = [str(record.get("type")) for record in records]
+    after_intake = [kind for kind in types if kind != "intake-decision"]
+    verdicts = [
+        str(record.get("verdict"))
+        for record in records
+        if record.get("type") == "review-feedback"
+    ]
+    return LedgerReading(
+        records=len(records),
+        routed_first=bool(after_intake) and after_intake[0] == "route-decision",
+        start_recorded=any(
+            record.get("type") == "route-decision" and "start" in record
+            for record in records
+        ),
+        review_plans=tuple(
+            _plan_line(record)
+            for record in records
+            if record.get("type") == "review-plan"
+        ),
+        approvals=verdicts.count("approved"),
+        blocks=len(verdicts) - verdicts.count("approved"),
+        closing_rule=next(
+            (
+                str(record.get("rule"))
+                for record in reversed(records)
+                if record.get("type") == "route-decision"
+            ),
+            None,
+        ),
+    )
+
+
+@dataclass(frozen=True)
+class SessionReading:
+    """What the session stream shows about how the root dispatched."""
+
+    spawned: tuple[str, ...]
+    messages: int
+    denied_messages: int
+
+
+def read_session(stream: Path) -> SessionReading:
+    """Read the root's agent starts, its attempted messages to agents, and the guard's denials among them."""
+    spawned: list[str] = []
+    messages = denied = 0
+    for event in _json_lines(stream):
+        raw_detail = event.get("detail")
+        detail: dict[str, Any] = raw_detail if isinstance(raw_detail, dict) else {}
+        if detail.get("hookName") == MESSAGE_GUARD_HOOK and str(
+            event.get("message", "")
+        ).startswith("Denied tool"):
+            denied += 1
+            continue
+        tool = detail.get("toolName")
+        if tool == SPAWN_TOOL:
+            spawned.append(str(detail.get("agentName")))
+        elif tool == MESSAGE_TOOL:
+            messages += 1
+    return SessionReading(tuple(spawned), messages, denied)
+
+
+@dataclass(frozen=True)
+class Usage:
+    """The tokens of one run, summed over the root session and its subagents."""
+
+    sessions: int
+    input_tokens: int
+    cached_input_tokens: int
+    output_tokens: int
+    model: str | None
+    cost_usd: float | None
+
+
+def root_session_id(stream: Path) -> str | None:
+    """Return the session id the stream's first event names, when it is a plain id."""
+    for event in _json_lines(stream):
+        session = event.get("sessionId")
+        if isinstance(session, str) and SESSION_ID_RE.fullmatch(session):
+            return session
+        return None
+    return None
+
+
+def _json_file(path: Path) -> dict[str, Any] | None:
+    """Return a small JSON object file's content; None when it is absent, large, or malformed."""
+    try:
+        if not path.is_file() or path.stat().st_size > MAX_SUMMARY_BYTES:
+            return None
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return None
+    return loaded if isinstance(loaded, dict) else None
+
+
+def _session_tokens(
+    summary: dict[str, Any], root_id: str
+) -> tuple[int, int, int] | None:
+    """Return one session's input, cached-input and output tokens; None when it is another run's or unreadable."""
+    entry = summary.get("entry")
+    session = entry.get("session") if isinstance(entry, dict) else None
+    if not isinstance(session, dict) or session.get("rootSessionId") != root_id:
+        return None
+    usage = session.get("tokenUsage")
+    if not isinstance(usage, dict):
+        return None
+    counts = [
+        usage.get(key) for key in ("inputTokens", "cachedInputTokens", "outputTokens")
+    ]
+    if not all(
+        isinstance(count, int) and 0 <= count <= MAX_SESSION_TOKENS for count in counts
+    ):
+        return None
+    return counts[0], counts[1], counts[2]
+
+
+def cost_usd(model: str | None, tokens: tuple[int, int, int]) -> float | None:
+    """Price a run's tokens by the model's table entry; None for a model the table lacks."""
+    price = PRICES.get(model or "")
+    if price is None:
+        return None
+    total_input, cached, output = tokens
+    dollars = (
+        (total_input - cached) * price.input
+        + cached * price.cached_input
+        + output * price.output
+    ) / TOKENS_PER_PRICE_UNIT
+    return round(dollars, 4)
+
+
+def read_usage(state: Path, root_id: str) -> Usage | None:
+    """Sum the stored token usage of a root session and its subagents; None when the store does not read whole."""
+    stores = [
+        found.parent
+        for found in state.glob(f"*/{SESSION_STORE}/{root_id}")
+        if found.is_dir()
+    ]
+    if len(stores) != 1:
+        return None
+    summaries = [_json_file(path) for path in stores[0].glob(f"*/{SESSION_SUMMARY}")]
+    # The store is one project's, and a run's project is fresh, so every
+    # session in it belongs to this root. One that does not read, or names
+    # another root, means the sum would be wrong.
+    counted = [
+        _session_tokens(summary, root_id) if summary is not None else None
+        for summary in summaries
+    ]
+    tokens = [count for count in counted if count is not None]
+    if not tokens or len(tokens) != len(counted):
+        return None
+    meta = _json_file(stores[0] / root_id / SESSION_META) or {}
+    config = meta.get("config")
+    model = config.get("active_model") if isinstance(config, dict) else None
+    model = model if isinstance(model, str) else None
+    total = (
+        sum(count[0] for count in tokens),
+        sum(count[1] for count in tokens),
+        sum(count[2] for count in tokens),
+    )
+    return Usage(
+        len(tokens), total[0], total[1], total[2], model, cost_usd(model, total)
+    )
+
+
+@dataclass(frozen=True)
+class Caps:
+    """The session's turn, price, and wall-clock limits."""
+
+    max_turns: int
+    max_price: float
+    time_limit_minutes: int
+
+
+def vibe_argv(prompt: str, caps: Caps) -> list[str]:
+    """Build the headless vibe-dev command for one session."""
+    return [
+        "vibe-dev",
+        "--trust",
+        "--auto-approve",
+        "--max-turns",
+        str(caps.max_turns),
+        "--max-price",
+        f"{caps.max_price:g}",
+        "--time-limit",
+        str(caps.time_limit_minutes * 60),
+        "--output",
+        "streaming",
+        "-p",
+        prompt,
+    ]
+
+
+def _must(proc: subprocess.CompletedProcess[str], step: str) -> str:
+    """Return a step's stdout, or raise with its stderr tail."""
+    if proc.returncode != 0:
+        raise RuntimeError(f"{step} failed: {(proc.stderr or proc.stdout)[-400:]}")
+    return proc.stdout
+
+
+def install_harness(workdir: Path, log: Path) -> None:
+    """Scaffold and materialize the working tree's harness with the Vibe surface."""
+    layout = workdir / "scripts" / "layout.toml"
+    layout.write_text(
+        declare_copy_with_vibe(layout.read_text(encoding="utf-8")), encoding="utf-8"
+    )
+    version = (REPO / "harness" / "VERSION").read_text(encoding="utf-8").split()[0]
+    init = sh(
+        [
+            sys.executable,
+            str(REPO / "harness" / "init.py"),
+            STACK,
+            str(workdir),
+            "spring-petclinic",
+            "Spring PetClinic sample",
+            version,
+            ",".join(TOOLS),
+            "copy",
+        ],
+        timeout=SETUP_TIMEOUT_S,
+    )
+    log_to(log, "init", _must(init, "init"))
+    materialize = sh(
+        [
+            sys.executable,
+            str(REPO / "harness" / "materialize.py"),
+            STACK,
+            str(workdir),
+            "--no-verify",
+        ],
+        timeout=SETUP_TIMEOUT_S,
+    )
+    log_to(log, "materialize", _must(materialize, "materialize"))
+    doctor = sh(
+        [sys.executable, "scripts/doctor.py", "check"],
+        cwd=workdir,
+        timeout=SETUP_TIMEOUT_S,
+    )
+    log_to(log, "doctor", _must(doctor, "doctor"))
+
+
+def run_session(
+    workdir: Path, out_dir: Path, prompt: str, caps: Caps
+) -> dict[str, Any]:
+    """Run the headless session and return its exit status and wall time."""
+    started = time.monotonic()
+    status = "completed"
+    code: int | None = None
+    with (
+        (out_dir / "session.jsonl").open("w", encoding="utf-8") as stream,
+        (out_dir / "session.err").open("w", encoding="utf-8") as errors,
+    ):
+        try:
+            code = subprocess.run(
+                vibe_argv(prompt, caps),
+                cwd=workdir,
+                stdin=subprocess.DEVNULL,
+                stdout=stream,
+                stderr=errors,
+                timeout=caps.time_limit_minutes * 60 + KILL_GRACE_S,
+                check=False,
+            ).returncode
+        except subprocess.TimeoutExpired:
+            status = "timeout"
+    if code not in (0, None):
+        status = "error"
+    return {
+        "status": status,
+        "exit": code,
+        "wall_seconds": round(time.monotonic() - started, 1),
+    }
+
+
+def run_task(task: Task, caps: Caps, out_dir: Path) -> dict[str, Any]:
+    """Run one task on Vibe and return the result record."""
+    cfg = load_config()
+    workdir, log = out_dir / "work", out_dir / "run.log"
+    make_workspace(cfg, resolve_base(cfg, offline=True), workdir)
+    install_harness(workdir, log)
+    # The baseline comes first, as in a bench cell: the router records a slice
+    # start only when HEAD was committed no later than the intake record.
+    baseline = commit_baseline(workdir)
+    seed_intake(task, workdir, log)
+    result: dict[str, Any] = {
+        "task": task.id,
+        "caps": asdict(caps),
+        "baseline": baseline,
+    }
+    result.update(run_session(workdir, out_dir, session_prompt(task.prompt), caps))
+    ledger = workdir / ".scratch" / "handoff.jsonl"
+    stream = out_dir / "session.jsonl"
+    # A file past the bound is not read. Its reading is absent, never the
+    # empty reading a quiet session would give.
+    result["ledger"] = None if oversized(ledger) else asdict(read_ledger(ledger))
+    result["session"] = None if oversized(stream) else asdict(read_session(stream))
+    root_id = root_session_id(stream)
+    usage = read_usage(VIBE_STATE, root_id) if root_id else None
+    result["usage"] = asdict(usage) if usage else None
+    if task.oracles:
+        restore_build_entrypoints(workdir, baseline, log)
+        build = GradleBuild(
+            workdir=workdir, log=log, gradle_home=cell_gradle_home(out_dir.name)
+        )
+        result["oracle"] = run_oracle(task, build)
+    return result
+
+
+def _parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Run one frozen eval task on Mistral Vibe, outside the trend."
+    )
+    parser.add_argument("--task", required=True, help="task id under evals/tasks/")
+    parser.add_argument("--max-turns", type=int, default=250)
+    parser.add_argument("--max-price", type=float, default=20.0)
+    parser.add_argument("--time-limit-minutes", type=int, default=60)
+    return parser.parse_args()
+
+
+def main() -> int:
+    """Run the task and print where the result lives."""
+    args = _parse_args()
+    tasks = load_tasks()
+    if args.task not in tasks:
+        print(f"run_vibe: unknown task {args.task}", file=sys.stderr)
+        return 2
+    stamp = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H%M%SZ")
+    out_dir = VIBE_RUNS / f"{stamp}-{args.task}"
+    out_dir.mkdir(parents=True)
+    caps = Caps(args.max_turns, args.max_price, args.time_limit_minutes)
+    print(f"run_vibe: {out_dir}", flush=True)
+    result = run_task(tasks[args.task], caps, out_dir)
+    write_json(out_dir / RUN_RECORD, result)
+    print(json.dumps(result, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

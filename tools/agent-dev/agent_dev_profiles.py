@@ -117,6 +117,14 @@ class Profile:
     inference_allow: str
     inference_short: str
     credential_vendor: str
+    # The env var the tool reads its API key from, the name the launcher stores
+    # one key for every project under, the home-relative file a project's own
+    # key sits in, and the vendor page a key is created on. All empty when the
+    # tool keeps its own login.
+    key_env: str
+    key_account: str
+    key_project_file: str
+    key_url: str
     # Whether the JetBrains IDE bridge is offered.
     ide: bool
     session_settings: SessionSettings
@@ -249,10 +257,16 @@ VIBE_SETTINGS_ENV = "VIBE_DEV_ENV"
 VIBE_OW_PROVIDER = "open-weight"
 # Vibe counts its request timeout in seconds.
 VIBE_OW_TIMEOUT_S = OW_TIMEOUT_MS // 1000
-# The mistral-vibe release every Vibe fact in this module was read from: the
-# variable names, the telemetry switch and the config layer order. Vibe ignores
-# a variable it does not know, so a later release could drop one unnoticed.
-VIBE_VERSION = "3.1.5"
+# The mistral-vibe major line the facts in this module were read on, last from
+# the 3.2.0 source: the variable names, the telemetry switch, the config layer
+# order and the key's precedence. The image stage reads a bare major as a pip
+# range and installs its newest release, so a build follows the line and never
+# crosses to the next major. Vibe ignores a variable it does not know, so a
+# release on the line could still drop one unnoticed.
+VIBE_MAJOR = "3"
+# The page a Mistral API key for Vibe is created on. It is opened on the host:
+# the session cannot reach it, and the launcher only names it.
+VIBE_KEY_URL = "https://chat.mistral.ai/code/extensions?focus=key"
 # Runs inside the session before vibe starts, as one line: the profile record
 # carries no newline. It exports each line of the settings document. The lines
 # are split on newlines with globbing off and exported as literal text: nothing
@@ -271,10 +285,14 @@ def vibe_session_settings(config: Config, *, open_weight: bool) -> str:
     # The image's baked version is authoritative, so the update check is off.
     # The experiments host is off the allow-list, so the flag fetch is off too.
     # Telemetry has its own declaration, which the policy's [telemetry] table
-    # lifts.
+    # lifts. Mouse capture is off: with it on, Vibe takes every drag for its
+    # own selection and copies through a host clipboard tool the session lacks
+    # or through OSC 52, which not every terminal acts on. Off, the terminal's
+    # own selection and copy work, and the wheel scrolls the terminal.
     env = {
         "VIBE_ENABLE_UPDATE_CHECKS": "false",
         "VIBE_EXPERIMENTS__ENABLE": "false",
+        "VIBE_ENABLE_MOUSE_CAPTURE": "false",
     }
     if open_weight:
         if config.open_weight is None:
@@ -388,6 +406,10 @@ CLAUDE = Profile(
     inference_allow="POST /v1/messages (and /count_tokens), plain query string only",
     inference_short="POST /v1/messages",
     credential_vendor="Anthropic",
+    key_env="",
+    key_account="",
+    key_project_file="",
+    key_url="",
     ide=True,
     session_settings=claude_session_settings,
 )
@@ -474,6 +496,10 @@ OPENCODE = Profile(
     inference_allow="POST /v1/chat/completions, plain query string only",
     inference_short="POST /v1/chat/completions",
     credential_vendor="provider",
+    key_env="",
+    key_account="",
+    key_project_file="",
+    key_url="",
     ide=False,
     session_settings=opencode_session_settings,
 )
@@ -486,7 +512,7 @@ VIBE = Profile(
     build_arg="VIBE_VERSION",
     cache_bust_arg="VIBE_CACHE_BUST",
     version_env="VIBE_DEV_VIBE_VERSION",
-    default_version=VIBE_VERSION,
+    default_version=VIBE_MAJOR,
     roots=(
         # Vibe keeps everything per user under ~/.vibe: config, hooks, agents,
         # skills, plugins, the API key, the trust file and one session store
@@ -530,15 +556,16 @@ VIBE = Profile(
     protected=(".vibe", ".agents"),
     replica="",
     replica_scrubber="",
-    # The key lives in ~/.vibe/.env, inside the project shadow: one per
-    # project, and none in the separate shadow --ow uses.
+    # No relocated store: the launcher holds one key for every project (the
+    # key_* fields below). A key in ~/.vibe/.env, inside the project shadow,
+    # is that project's own, and the separate shadow --ow uses holds none.
     credential_env="",
     credential_ow_path="",
     credential_file="",
     login_hint=(
-        "run 'vibe-dev --setup' once (it runs 'vibe --setup' inside) and enter a "
-        "Mistral API key; each project keeps its own, and no key is read from "
-        "the host"
+        f"create a Mistral API key at {VIBE_KEY_URL} and run 'vibe-dev key' "
+        "once to enter it; it serves every project. 'vibe-dev --setup' in a "
+        "project stores a key for that project alone"
     ),
     telemetry_off="VIBE_ENABLE_TELEMETRY=false",
     # Vibe's HTTP client reads HTTP_PROXY for a plain-HTTP request, and the
@@ -557,6 +584,13 @@ VIBE = Profile(
     inference_allow="POST /v1/chat/completions, plain query string only",
     inference_short="POST /v1/chat/completions",
     credential_vendor="Mistral",
+    # Vibe reads MISTRAL_API_KEY, and a value in the process environment wins
+    # over ~/.vibe/.env (read from the 3.2.0 source). The launcher therefore
+    # passes its held key only when the project's own .env names none.
+    key_env="MISTRAL_API_KEY",
+    key_account="mistral-api-key",
+    key_project_file=".vibe/.env",
+    key_url=VIBE_KEY_URL,
     ide=False,
     session_settings=vibe_session_settings,
 )
@@ -620,6 +654,10 @@ def shell_profile(profile: Profile) -> str:
         f"INFERENCE_ALLOW={profile.inference_allow}",
         f"INFERENCE_SHORT={profile.inference_short}",
         f"CREDENTIAL_VENDOR={profile.credential_vendor}",
+        f"KEY_ENV={profile.key_env}",
+        f"KEY_ACCOUNT={profile.key_account}",
+        f"KEY_PROJECT_FILE={profile.key_project_file}",
+        f"KEY_URL={profile.key_url}",
         f"IDE={'1' if profile.ide else '0'}",
         *(f"PERM_DEFAULT={flag}" for flag in profile.permission_default),
         *(f"PERM_OVERRIDE={flag}" for flag in profile.permission_overrides),

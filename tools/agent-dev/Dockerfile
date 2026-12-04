@@ -187,10 +187,17 @@ LABEL agent-dev.image=1 opencode-dev.image=1
 # ══ stage vibe: Mistral Vibe — LAST layer ══
 FROM base AS vibe
 
-# mistral-vibe from PyPI, TLS alone like Node and Go, at one pinned release.
-# The pin is deliberate: the launcher's settings for Vibe were read from that
-# release's source, and Vibe ignores a setting it does not know. Another
-# release: VIBE_DEV_VIBE_VERSION=<x.y.z> vibe-dev update (or `latest`).
+# mistral-vibe from PyPI, TLS alone like Node and Go: resolved to the newest
+# release of one major line at build time, refreshed by `vibe-dev update`. The
+# line is the one the launcher's settings for Vibe were read on, and Vibe
+# ignores a setting it does not know. A bare major becomes the pip range
+# `==<major>.*`. Another release: VIBE_DEV_VIBE_VERSION=<x.y.z> vibe-dev update
+# (or `latest`).
+# Vibe ignores a setting it does not know, and its telemetry has no allow-list
+# backstop. So the build reads the installed release's config schema and fails
+# when it no longer defines a setting the launcher declares: a release that
+# renames one never becomes an image. The names are the launcher's own, held
+# equal to the profile by its suite.
 # Read from the 3.1.5 source, not from a build: the package pins every one of
 # its dependencies, its wheel carries the client binary, and it needs Python
 # 3.12 or later. Debian 13 ships 3.13.
@@ -205,14 +212,17 @@ FROM base AS vibe
 RUN install -d -o dev -g dev /opt/vibe
 ENV PATH="${PATH}:/opt/vibe/bin"
 USER dev
-ARG VIBE_VERSION=3.1.5
+ARG VIBE_VERSION=3
 ARG VIBE_CACHE_BUST=0
 RUN set -eux; \
     echo "vibe cache-bust: ${VIBE_CACHE_BUST}"; \
     python3 -m venv /opt/vibe; \
-    if [ "${VIBE_VERSION}" = latest ]; then spec="mistral-vibe"; else spec="mistral-vibe==${VIBE_VERSION}"; fi; \
+    if [ "${VIBE_VERSION}" = latest ]; then spec="mistral-vibe"; elif [ -z "$(printf %s "${VIBE_VERSION}" | tr -d 0-9)" ]; then spec="mistral-vibe==${VIBE_VERSION}.*"; else spec="mistral-vibe==${VIBE_VERSION}"; fi; \
     /opt/vibe/bin/pip install --no-cache-dir "$spec"; \
     chmod -R a+rX /opt/vibe; \
+    /opt/vibe/bin/python -c 'import sys; from vibe.core.config.vibe_schema import VibeConfigSchema as S; gone = [n for n in sys.argv[1:] if n not in S.model_fields]; sys.exit("mistral-vibe no longer defines the settings: " + ", ".join(gone) if gone else 0)' \
+      enable_telemetry enable_update_checks experiments enable_mouse_capture \
+      enable_model_catalog providers models active_model api_timeout; \
     smoke="$(mktemp -d)"; HOME="$smoke" vibe --version; rm -rf "$smoke"
 
 # The stage already runs as dev: a direct `docker run` of this image never

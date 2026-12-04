@@ -103,11 +103,11 @@ The model pins name the same release in each tool's syntax on three tools. Mistr
 
 The Copilot pin is a two-entry fallback chain: Copilot silently substitutes its session default for an unavailable model, so the chain pins the fallback to the prior same-tier release. Running the pins on another provider is an operator-side mapping per tool with the pins untouched; [`open-weight-models.md`](open-weight-models.md#the-mapping) carries it, Copilot CLI's session-level own-provider variables included. Invocation differs per tool. Claude Code invokes skills with `/<skill>` and delegates via the Agent tool. OpenCode references `.claude/skills/<skill>/SKILL.md` and delegates with `@mention`. Copilot CLI uses `/fleet` for parallel review. Mistral Vibe loads a `user-invocable` skill with `/<skill>` and delegates through `agents.spawn`. Vibe rejects an agent file whose `active_model` names an alias the session does not define, and never falls back to the session's model.
 
-The tier ladder ([ADR 2026-09-01](adr/2026-06-11-model-tiering.md)) is tool-neutral: the deterministic router names `feature-implementer-routine` for `routine`-rated initial implementations and all-autofix fix rounds, and its decision is the same on every tool. Every recorded run executed on Claude Code; no run has measured Copilot CLI or OpenCode. On Mistral Vibe the dispatch of a named agent is untried. The variant pins the checklist tier's model, so the saving lands on Claude Code, Copilot CLI and OpenCode. On Mistral Vibe the variant stays as a file, so the router needs no per-tool branch, and it runs the same model as the plain implementer. The Claude Code copy also pins the tier's `effort`; the Copilot, OpenCode and Vibe mirrors carry no effort control. The battery fails a Vibe head on any other alias. Adherence is prompt-discipline like every dispatch. `handoff.py tier` re-derives the tier the ledger prescribes; which agent file a tool loaded is not recorded, so adherence shows in cost, never in the ledger.
+The tier ladder ([ADR 2026-09-01](adr/2026-06-11-model-tiering.md)) is tool-neutral: the deterministic router names `feature-implementer-routine` for `routine`-rated initial implementations and all-autofix fix rounds, and its decision is the same on every tool. Every recorded run executed on Claude Code; no run has measured Copilot CLI or OpenCode. On Mistral Vibe the dispatch of a named agent was observed once, by hand. The variant pins the checklist tier's model, so the saving lands on Claude Code, Copilot CLI and OpenCode. On Mistral Vibe the variant stays as a file, so the router needs no per-tool branch, and it runs the same model as the plain implementer. The Claude Code copy also pins the tier's `effort`; the Copilot, OpenCode and Vibe mirrors carry no effort control. The battery fails a Vibe head on any other alias. Adherence is prompt-discipline like every dispatch. `handoff.py tier` re-derives the tier the ledger prescribes; which agent file a tool loaded is not recorded, so adherence shows in cost, never in the ledger.
 
 ### What Holds on Each Tool
 
-The pipeline's guarantees sit in two places. The engine is `scripts/handoff.py` with its router, append gates and the doctor: any root that runs the commands gets it. The harness's hooks are registered on Claude Code, apart from one on Mistral Vibe. A guarantee the harness depends on belongs in the engine; a hook may add convenience on top.
+The pipeline's guarantees sit in two places. The engine is `scripts/handoff.py` with its router, append gates and the doctor: any root that runs the commands gets it. The harness's hooks are registered on Claude Code; two of them are also registered on Mistral Vibe. A guarantee the harness depends on belongs in the engine; a hook may add convenience on top.
 
 | Guarantee | Where it lives | Claude Code | Copilot CLI | OpenCode | Mistral Vibe |
 |---|---|---|---|---|---|
@@ -121,6 +121,7 @@ The pipeline's guarantees sit in two places. The engine is `scripts/handoff.py` 
 | The `handoff.py` commands on the default ledger, schemas and layout need no approval prompt | `PreToolUse` hook | Yes | by the tool's own pre-approval | by the tool's own pre-approval | Plain engine commands by the `[tools.bash] allowlist`, whose prefix entry also covers the engine's path options (`--file`, `--schemas`, `--layout`). A heredoc `append` is judged by the classifier under `smart-approve` and asks under `ask` or `accept-edits` |
 | A session whose rules file was displaced is told | `SessionStart` hook | Yes | No | No | No; an untrusted folder loads no rules file |
 | The root is held while the router names a dispatch | `Stop` hook; `post_agent` hook on Vibe | Yes | No | No | Built from source, not run |
+| A message to an existing agent carries only the bare `continue` | `PreToolUse` hook; `pre_tool` hook on Vibe | Yes | No | No | Yes; denied in one probe on 2026-12-03, on a registration that checked for the script first |
 | A truncated agent resumes in place | agent teams, `continue` filter | Yes | No; a fresh dispatch | No; a fresh dispatch | No; a fresh dispatch |
 | A turn cap per agent | frontmatter | `maxTurns` | none | `steps` | none |
 | An effort pin per agent | frontmatter | `effort` | none | none | none; `thinking` belongs to a `[[models]]` entry |
@@ -137,13 +138,14 @@ These statements bound the table.
 - The halt, the named start and the silent-dispatch count read recorded decisions. A slice whose root never ran `route --record` has none of the three.
 - The engine holds agents, not the human. A halt stops dispatches and leaves the conversation open, and it holds its own requirement only.
 - Mistral Vibe reads the project's `AGENTS.md`, `.vibe/agents/`, `.vibe/config.toml` and `.vibe/hooks.toml` from a trusted folder only. An interactive session asks once; a headless `vibe -p` run never asks and takes `--trust`.
-- The scaffolded `.vibe/config.toml` starts a session on `smart-approve`: a classifier model judges each call, and it is no sandbox. How it treats the heredoc `append` is unobserved.
+- The scaffolded `.vibe/config.toml` starts a session on `smart-approve`: a classifier model judges each call, and it is no sandbox. One headless host session appended a record under it without a prompt.
 - A headless Vibe run denies every call that still needs approval. An unattended pipeline on Vibe runs under `--approval-policy auto-approve` inside `vibe-dev`, where the container is the confinement.
 - The stop guard nudges the root once per ledger position, at most five times per session, while `route` names agents to dispatch. A halt, a finished feature and every malfunction let the session end.
 - On Claude Code the stop guard stands down when a human message is later than the latest record. Vibe's transcript rows carry no time, so that rule is Claude Code's.
 - Vibe 3.1.5 has nine hook types: `post_agent`, `pre_tool`, `post_tool`, `pre_agent`, `notification`, `session_start`, `session_end`, `pre_llm` and `post_llm`. `session_start` and `pre_agent` can add context, and `pre_tool` can refuse a tool call.
-- The harness uses one of the nine, `post_agent`, for the stop guard in the project-owned `.vibe/hooks.toml`. Vibe's hooks fail open by default, so the guard is a convenience that carries no guarantee.
-- The Vibe registration exits 0 when the script is not found from the working directory, so a turn that ends in a subdirectory is not refused.
+- The harness uses two of the nine in the project-owned `.vibe/hooks.toml`: `post_agent` for the stop guard and `pre_tool` for the message guard. Vibe's hooks fail open by default, so the stop guard is a convenience that carries no guarantee.
+- The message guard is registered `strict`, which turns a failing hook into a denial. It runs the script Claude Code runs, unchanged: the script exits 2 with its reason, and Vibe returns that reason to the root as the tool error.
+- The stop guard's registration exits 0 when the script is not found from the working directory, so a turn that ends in a subdirectory is not refused. The message guard's runs the script unchecked, so there it denies every message.
 - A Vibe agent has no tool-call budget and no turn cap. The Scoping Pre-Check's length estimate has nothing to compare against there, so only its scope check works.
 - Read from Vibe's source: the classifier gate exists only in the Unified Harness runtime (`vibe/core/experiments/active.py:55-57`, `vibe/core/agents/models.py:203-211`). Vibe 3.1.5 requires that runtime and refuses to start without it. On the legacy backend the policy carries no override, so every call would ask, as under `ask`.
 
@@ -151,15 +153,20 @@ Every recorded eval run executed on Claude Code. The Copilot CLI and OpenCode co
 
 #### Mistral Vibe Is Experimental
 
-The Mistral Vibe target is experimental: a consumer may select it, and it is not a supported path until the label drops. Proven: the target is built from Vibe 3.1.5's source and documentation and passes the battery. Not proven: no pipeline has completed on Vibe. The label drops when the by-hand run in [ADR 2026-11-28](adr/2026-11-28-mistral-vibe-as-a-fourth-tool.md#dropping-the-experimental-label) passes.
+The Mistral Vibe target is experimental: a consumer may select it, and it is not a supported path until the label drops. Proven: the target is built from Vibe 3.1.5's source and documentation and passes the battery, and one slice has run end to end on Vibe 3.2.0 (below). Not proven: two `vibe-dev` conditions, a session on a local-model peer and `cleanup --all` beside the other tools' images. The label drops when every condition of the by-hand run in [ADR 2026-11-28](adr/2026-11-28-mistral-vibe-as-a-fourth-tool.md#dropping-the-experimental-label) passes.
 
-The gaps below are read from one by-hand session on Mistral Vibe 3.1.5 (2026-11-29), in a fresh Go project installed with tools `claude` and `vibe`. This list is the canonical statement of the known gaps; other documents point here.
+The gaps below are read from three sources. One is a by-hand session on Mistral Vibe 3.1.5 (2026-11-29), in a fresh Go project installed with tools `claude` and `vibe`. One is a set of headless runs on Vibe 3.2.0 (2026-12-02) in a scratch copy of the generic sample. One is a set of runs of the eval task `owners-page-param` on Vibe 3.2.0 (2026-12-03 and 2026-12-04), the later ones through `evals/run_vibe.py`. This list is the canonical statement of the known gaps; other documents point here.
 
-- **The root does not enter the pipeline unasked.** In that session the root writes code directly and enters the pipeline only when asked. The rules file reaches the session, wrapped by Vibe with the line "this context may or may not be relevant to your tasks".
-- **Named dispatch is untried.** Starting a named agent from a Vibe root (`agents.spawn` with `config_name`) is untried, and the shipped text does not name that tool.
-- **The rules file in a subagent is untraced.** Whether a Vibe subagent receives the rules file is untraced.
-- **One of nine hook types is used.** The harness registers `post_agent` alone, and none that adds context at session start or refuses a tool call.
-- **`vibe-dev` is unverified beyond one session.** The launcher installs and prints its help. The image and a confined session have not been verified by a maintainer run beyond the owner's first session.
+- **A root on the rules file alone skips the pipeline.** Vibe wraps the rules file with the line "this context may or may not be relevant to your tasks". On one feature request, in runs cut at six turns, a root entered the pipeline in 0 of 5 runs. One ran on the rules file as shipped, four on two entry wordings the harness does not ship. The harness ships no entry text for Vibe. With the bench's entry instruction in front of the request, a root ran the router first and recorded its decision in 3 of 3 full runs ([ADR 2026-12-03](adr/2026-12-03-vibe-gets-the-message-guard-and-no-entry-text.md)).
+- **Named dispatch was observed once, and the shipped text does not name the call.** A root started `pipeline-coordinator` with `tools.agents.spawn`, called through `run_typescript`, with `config_name` set to the agent's name. It found the call in three or four discovery calls.
+- **A subagent reports no rules file.** One spawned agent reported no rules file in its prompt and read it from disk. The report is the agent's own; the prompt was not captured.
+- **A subagent is shown tools beyond its `enabled_tools`.** One spawned agent listed eight tools against the two its file grants. One call outside the list, to `skill`, was denied. No write outside the list has been attempted.
+- **A root without the message guard hands new work to a finished subagent.** Vibe keeps a subagent's name for the session and refuses a second start under it. In the run of 2026-12-03 the root then sent the next dispatch to the first-round subagent by `agents.send_message`, and did so for every later dispatch. With the guard, one probe session saw the message denied and the root start a subagent under a new name. A project whose `.vibe/hooks.toml` predates the guard lacks it, and the doctor says so.
+- **Two of nine hook types are used.** One refuses a tool call: the message guard.
+- **Two `vibe-dev` conditions are not run.** The image builds, `vibe --version` prints 3.2.0 inside it, and confined sessions ran with the read-only shares and the launcher-held key. A session on a local-model peer (`--ow`) and `cleanup --all` have not been run.
+- **A slice is slow and needs a resume.** The recorded slice took 99 minutes in two sessions. The first stopped at its 50-minute limit in review round 1, and a second continued it from the ledger. With the bench's entry instruction, the eval task took 41 minutes in one review round and 46 minutes in two, both on 2026-12-04, and passed its held-out test both times. Two Claude Code runs of the same task that day took 7 and 10 minutes.
+
+**The run of 2026-12-02.** One slice ran end to end on Vibe 3.2.0, confined in `vibe-dev`, headless under `auto-approve`, in a copy of the generic sample. The request was a small tool with a unit test, and the owner was declared absent. The ledger holds 76 records and ends on `feature-complete`. Every agent start follows a recorded routing decision that names it. The slice took four review rounds; all four reviewers approved in the last, and the grader recorded its verdict. In a separate confined session a reviewer agent called `edit`, a tool outside its `enabled_tools`, and Vibe denied the call.
 
 Vibe accepts one string as a skill's `compatibility` value and refuses a skill that carries a list. Every harness skill carries one string, and the battery requires that form.
 
@@ -290,7 +297,7 @@ Each tool's capabilities below are a snapshot; the `Status:` line at the top of 
 
 ### When to Use Mistral Vibe
 
-The target is experimental ([§ Mistral Vibe Is Experimental](#mistral-vibe-is-experimental)). This section states what Vibe's source at 3.1.5 shows. No pipeline has completed on Vibe.
+The target is experimental ([§ Mistral Vibe Is Experimental](#mistral-vibe-is-experimental)). This section states what Vibe's source at 3.1.5 shows. One pipeline has completed on Vibe, in a by-hand run.
 
 **Use it when:**
 - The team standardizes on Mistral models

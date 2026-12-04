@@ -11,6 +11,9 @@
 #   vibe-dev access [options]              print what the next session can access — bind mounts, egress, per-host traffic record — launch nothing
 #   vibe-dev cleanup [--all]               remove what this tool left behind: dead session objects, superseded images
 #                                          (--all: also engine-wide — every unused image, stopped container, network, volume, build cache)
+#   vibe-dev key [--forget]                store one Mistral API key for every project, typed at a hidden prompt
+#                                          (--forget: remove it)
+#   vibe-dev key --forget-project          remove this project's own key, so the one for every project serves it
 #   vibe-dev help                          show this help
 #
 # Options:
@@ -25,8 +28,8 @@
 #                    proxy gains a reverse port to it that admits POST
 #                    /v1/chat/completions only. The session gets a keyless
 #                    provider at that port and the [open-weight.models] map as
-#                    VIBE_* variables, and a ~/.vibe shadow apart from the one
-#                    that holds the project's API key. A :cloud tag is served
+#                    VIBE_* variables, no API key, and a ~/.vibe shadow apart
+#                    from the one a credentialed session uses. A :cloud tag is served
 #                    by the peer's vendor, outside this proxy's log.
 #   -h, --help
 #
@@ -47,7 +50,8 @@
 # read and never written. Read from the 3.1.5 source: a headless `-p` run
 # never asks and treats the folder as untrusted, and `--trust` trusts it for
 # that one run. A trusted project's hooks and MCP servers run inside with no
-# further prompt and can read the project's API key.
+# further prompt. Every command a session runs, trusted folder or not, can
+# read the API key the session runs with.
 #
 # Egress is default-deny: the session's only route out is a squid proxy that
 # allows CONNECT to :443 for the [egress] allow domains and refuses host, LAN
@@ -57,11 +61,22 @@
 # `vibe-dev access` (per-host counts), or the raw record:
 # grep TCP_DENIED ~/.config/vibe-dev/last-egress.log
 #
-# Login: run `vibe-dev --setup` once in each project and enter a Mistral API
-# key. Browser sign-in cannot complete inside the container. The key, the
-# session history and the session's own config.toml persist in that project's
-# private shadow of ~/.vibe, separate under --ow and never in a host path. No
-# key is read from the host: neither MISTRAL_API_KEY nor ~/.vibe/.env crosses.
+# Login: create a Mistral API key at
+# https://chat.mistral.ai/code/extensions?focus=key
+# and run `vibe-dev key` once to enter it. It serves every
+# project. The launcher keeps it in the macOS Keychain (service vibe-dev,
+# account mistral-api-key), or in one owner-only file under
+# ~/.config/vibe-dev/auth where no Keychain exists. Each launch passes it to
+# the tool as MISTRAL_API_KEY; it is never mounted, and a session on a peer
+# (--ow) gets none. `vibe-dev --setup` in a project stores a key for that
+# project alone, in its private shadow of ~/.vibe, and that key then wins.
+# `vibe-dev key` names each project that holds its own and removes those keys
+# on a yes; `vibe-dev key --forget-project` removes the current project's.
+# Browser sign-in cannot complete inside the container. The host's own Vibe
+# login is never read: neither a host MISTRAL_API_KEY nor ~/.vibe/.env crosses.
+# A session can read the key it runs with, so a dedicated key with a spending
+# limit is the control. The session history and the session's own config.toml
+# persist in the project's private shadow, separate under --ow.
 #
 # Sessions stay inside: read from the 3.1.5 source, Vibe keeps one session
 # store for every project, so the launcher shares none of it. A session started here resumes here, and a
@@ -77,9 +92,9 @@
 #   ~/.config/vibe-dev/last-egress.log   the proxy's access log, saved on exit
 #
 # Env: VIBE_DEV_HOME          data dir (default ~/.config/vibe-dev)
-#      VIBE_DEV_VIBE_VERSION  mistral-vibe version to build/update (default 3.1.5,
-#                             the release the launcher's settings were read from;
-#                             `latest` floats)
+#      VIBE_DEV_VIBE_VERSION  mistral-vibe version to build/update: a release,
+#                             a major line or `latest` (default 3, the newest
+#                             3.x release)
 # The engine also reads the data-dir variable of every other agent-dev tool,
 # only to keep that directory out of this session. VIBE_DEV_HOME relocates
 # the config, the Dockerfile and the engine and python modules this script runs

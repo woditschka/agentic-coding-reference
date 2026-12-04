@@ -94,6 +94,25 @@ REVIEWER_TOOL_DIRS = {
     "vibe": ".vibe/agents/{name}.toml",
 }
 VIBE_CONFIG = ".vibe/config.toml"
+VIBE_HOOKS = ".vibe/hooks.toml"
+A_HOOK_FILE_BEFORE_THE_MESSAGE_GUARD = """\
+[[hooks]]
+name = "stop-guard"
+type = "post_agent"
+match = "main"
+command = "python3 .claude/hooks/intake-stop-guard.py"
+"""
+A_CONFORMING_VIBE_HOOK_FILE = (
+    A_HOOK_FILE_BEFORE_THE_MESSAGE_GUARD
+    + """
+[[hooks]]
+name = "sendmessage-continue-only"
+type = "pre_tool"
+match = "agents_send_message"
+strict = true
+command = "python3 .claude/hooks/sendmessage-continue-only.py"
+"""
+)
 VIBE_SKILLS_ENTRY = 'skill_paths = [".claude/skills"]\n'
 VIBE_ALLOWLIST = '[tools.bash]\nallowlist = ["cat", "python3 scripts/handoff.py"]\n'
 A_CONFORMING_VIBE_CONFIG = VIBE_SKILLS_ENTRY + VIBE_ALLOWLIST
@@ -205,6 +224,7 @@ def materialize(root, harness=A_COPY_PROJECT, *, write_bodies=True):
         config = root / VIBE_CONFIG
         config.parent.mkdir(parents=True, exist_ok=True)
         config.write_text(A_CONFORMING_VIBE_CONFIG, encoding="utf-8")
+        (root / VIBE_HOOKS).write_text(A_CONFORMING_VIBE_HOOK_FILE, encoding="utf-8")
 
 
 class DoctorCase(unittest.TestCase):
@@ -1356,6 +1376,50 @@ class VibeConfig(DoctorCase):
     def test_an_unparseable_config_fails_without_a_crash(self):
         self.write_config("skill_paths = [\n")
         self.assert_failure_mentions(f"{VIBE_CONFIG} unreadable")
+
+    def test_a_hook_file_without_a_strict_message_guard_draws_one_advisory(self):
+        guard = A_CONFORMING_VIBE_HOOK_FILE
+        cases = (
+            (A_HOOK_FILE_BEFORE_THE_MESSAGE_GUARD, [doctor.WARN]),
+            (None, [doctor.WARN]),
+            ("[[hooks]\n", [doctor.WARN]),
+            (guard, []),
+            # The guard's script under another event guards no message.
+            (guard.replace('type = "pre_tool"', 'type = "post_agent"'), [doctor.WARN]),
+            # Vibe's hooks fail open: without `strict` the script's exit denies nothing.
+            (guard.replace("strict = true\n", ""), [doctor.WARN]),
+            # Vibe skips a hook whose match names no tool, without a word.
+            (guard.replace('match = "agents_send_message"\n', ""), [doctor.WARN]),
+            (
+                guard.replace('"agents_send_message"', '"agents.send_message"'),
+                [doctor.WARN],
+            ),
+            # The script's name inside another word runs another command.
+            (guard.replace("continue-only.py", "continue-only.py.bak"), [doctor.WARN]),
+            # A type that is no string is no registration, and no crash.
+            (guard.replace('type = "pre_tool"', 'type = ["pre_tool"]'), [doctor.WARN]),
+        )
+        for hooks, advisories in cases:
+            with self.subTest(hooks=hooks):
+                path = self.root / VIBE_HOOKS
+                path.unlink(missing_ok=True)
+                if hooks is not None:
+                    path.write_text(hooks, encoding="utf-8")
+                self.assertEqual(
+                    self.statuses("vibe-config"),
+                    [doctor.PASS, doctor.PASS, *advisories],
+                )
+                self.assertEqual(self.failures(), [])
+
+    def test_the_message_guard_advisory_names_its_script(self):
+        (self.root / VIBE_HOOKS).write_text(
+            A_HOOK_FILE_BEFORE_THE_MESSAGE_GUARD, encoding="utf-8"
+        )
+        details = [
+            row.detail for row in self.rows("vibe-config") if row.status == doctor.WARN
+        ]
+        self.assertEqual(len(details), 1)
+        self.assertIn("sendmessage-continue-only.py", details[0])
 
     def test_a_project_without_vibe_carries_no_row(self):
         shutil.rmtree(self.root)

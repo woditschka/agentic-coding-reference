@@ -109,8 +109,8 @@ enabled = false
 # reads method and path instead of tunnelling bytes. It admits
 # POST /v1/chat/completions only, with a plain query string, and logs each
 # request. A model pull, delete or push, a listing, any other method is
-# refused on that port. The session uses a ~/.vibe shadow apart from the one
-# that holds the project's API key.
+# refused on that port. The session gets no API key, and uses a ~/.vibe
+# shadow apart from the one a credentialed session uses.
 #
 # What the proxy cannot read is the request body, where the model name
 # travels. A peer signed in to a cloud registry serves cloud tags on demand;

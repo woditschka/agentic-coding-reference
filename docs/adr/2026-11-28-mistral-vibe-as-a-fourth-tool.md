@@ -1,6 +1,6 @@
 # Mistral Vibe Is a Fourth Tool, Shipped Experimental
 
-**Status:** Accepted
+**Status:** Accepted (one key held for every project by [2026-12-02](2026-12-02-vibe-dev-holds-one-key-for-every-project.md); the message guard added and the gap list superseded by [2026-12-03](2026-12-03-vibe-gets-the-message-guard-and-no-entry-text.md); the pinned release replaced by the 3.x line by [2026-12-04](2026-12-04-vibe-dev-follows-the-vibe-major-line.md); mouse capture declared off by [2026-12-04](2026-12-04-vibe-dev-leaves-selection-to-the-terminal.md))
 
 ## Context
 
@@ -119,6 +119,24 @@ For `vibe-dev`: the image builds, `vibe --version` runs, a session starts with t
 4. Whether a Vibe subagent receives the rules file is untraced.
 
 No pipeline has completed on Vibe. `vibe-dev`: the launcher installs and prints its help; the image and a confined session have not been verified by a maintainer run beyond the owner's first session.
+
+**Recorded 2026-12-02.** A run on Vibe 3.2.0 in a copy of the generic sample, confined in `vibe-dev`, with the owner's key from the launcher's store. The label stands: two `vibe-dev` conditions were not run.
+
+| Condition | Result |
+|---|---|
+| A pipeline completes on Vibe | Passed: 76 records, ending on `feature-complete` |
+| The agent types load with no warning, and the alias resolves | Passed |
+| `.vibe/config.toml` unchanged and accepted under strict mode; a skill loads from `.claude/skills` | Passed, on the host |
+| `validate` runs without a prompt; a headless heredoc `append` is denied under `accept-edits` and runs under `auto-approve` | Passed, on the host |
+| The root spawns `pipeline-coordinator` by name and the child runs `route` | Passed, on the host |
+| A reviewer agent is refused a tool outside its `enabled_tools` | Passed: `edit` denied "by approval policy", the file unchanged |
+| A `smart-approve` session appends a record without a prompt | Passed, on the host, headless |
+| One slice runs end to end under `auto-approve`, each start named by a recorded decision | Passed in two sessions: the first stopped at its 50-minute limit, and a second continued from the ledger. 99 minutes in all |
+| `vibe-dev`: the image builds, `vibe --version` runs, a session starts with the read-only shares | Passed |
+| `vibe-dev`: a local-model session reaches its peer | Not run |
+| `vibe-dev`: `cleanup --all` leaves the other tools' images | Not run |
+
+The findings of 2026-11-29 are answered in [`docs/cross-tool-strategy.md` § Mistral Vibe Is Experimental](../cross-tool-strategy.md#mistral-vibe-is-experimental), which holds the current list.
 
 ## Implementation
 

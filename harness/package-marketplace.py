@@ -51,6 +51,11 @@ MARKETPLACE_DESCRIPTION = (
     "installable plugins. Read by Claude Code and Copilot CLI."
 )
 AUTHOR = {"name": "Agentic Coding Reference"}
+# The SPDX id of the repository's LICENSE file, which every plugin also carries:
+# a plugin directory reads only the plugin's own folder, never the repo root.
+LICENSE_ID = "MIT"
+LICENSE_FILE = HERE.parent / "LICENSE"
+HOOKS_README_LINE = "- **Hooks:** guards over the handoff ledger, the rules file, and agent messaging.\n"
 
 # Every hook command must be exactly the project shape naming a shipped
 # non-test script; validating before the prefix rewrite also rejects a
@@ -163,6 +168,7 @@ def render_plugin(stack: str, tool: str, out: Path, release: Release) -> Plugin:
     _render_setup_bundle(stack, pdir, release)
     _render_skill(pdir / "skills/init", "init-skill.md", {"{{STACK}}": stack})
     _render_skill(pdir / "skills/marketplace-setup", "setup-skill.md", {})
+    _render_listing(stack, tool, pdir)
     description = (
         # A hard KeyError, never a fallback to the raw id as the marketplace label.
         f"{STACK_LABELS[stack]} agent harness for "
@@ -177,6 +183,7 @@ def render_plugin(stack: str, tool: str, out: Path, release: Release) -> Plugin:
         "description": description,
         "version": release.version,
         "author": AUTHOR,
+        "license": LICENSE_ID,
     }
     _write_json(pdir / ".claude-plugin/plugin.json", plugin_json)
     return Plugin(name, description)
@@ -293,6 +300,23 @@ def _render_skill(skill_dir: Path, template: str, replacements: dict[str, str]) 
         text = text.replace(token, value)
     write_guard.mkdir(skill_dir, parents=True, exist_ok=True)
     write_guard.write_text(skill_dir / "SKILL.md", text, encoding="utf-8")
+
+
+def _render_listing(stack: str, tool: str, plugin_dir: Path) -> None:
+    # What a reader of the plugin folder alone needs: what it is, how to set it
+    # up, what setup writes, and the license. A plugin directory lists a plugin
+    # from its folder, so neither may live only at the repository root.
+    text = (HERE / "marketplace/plugin-readme.md").read_text(encoding="utf-8")
+    replacements = {
+        "{{PLUGIN_NAMESPACE}}": PLUGIN_NAMESPACE,
+        "{{STACK_LABEL}}": STACK_LABELS[stack],
+        "{{TOOL_LABEL}}": TOOLS[tool]["label"],
+        "{{HOOKS_LINE}}": HOOKS_README_LINE if tool == "claude" else "",
+    }
+    for token, value in replacements.items():
+        text = text.replace(token, value)
+    write_guard.write_text(plugin_dir / "README.md", text, encoding="utf-8")
+    write_guard.copy(LICENSE_FILE, plugin_dir / "LICENSE")
 
 
 def _write_json(path: Path, payload: Mapping[str, object]) -> None:

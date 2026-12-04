@@ -111,6 +111,23 @@ for p in mkt.get("plugins", []):
         )
     if pj.get("version") != version:
         errors.append(f"[{name}] plugin.json version '{pj.get('version')}' != harness/VERSION '{version}'")
+    # A plugin directory lists a plugin from its own folder: the README and
+    # the license must sit inside it, never only at the repository root.
+    readme = os.path.join(pdir, "README.md")
+    if not os.path.isfile(readme):
+        errors.append(f"[{name}] missing README.md")
+    else:
+        text = open(readme, encoding="utf-8").read()
+        if len(text.split()) < 40:
+            errors.append(f"[{name}] README.md is under 40 words")
+        if "{{" in text:
+            errors.append(f"[{name}] README.md carries an unsubstituted placeholder")
+    lic = os.path.join(pdir, "LICENSE")
+    root_lic = open(os.path.join(root, "LICENSE"), "rb").read()
+    if not os.path.isfile(lic) or open(lic, "rb").read() != root_lic:
+        errors.append(f"[{name}] LICENSE missing or differs from the repository's")
+    if not pj.get("license"):
+        errors.append(f"[{name}] plugin.json carries no license")
     # A plugin with no agents ships silently useless — copy_agents produced nothing
     # (e.g. a PLUGIN_TOOLS entry whose case arm globs the wrong dir or suffix).
     agents_dir = os.path.join(pdir, "agents")

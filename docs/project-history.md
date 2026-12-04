@@ -202,3 +202,7 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-11-29** — State intention in the requirement: the implementer owns every test decision, and a coverage trace on each `build-pass` is gated at append.
 - **2026-11-29** — Write agent instructions as rules and steps, and close the procedure to briefs: the layout settings are the one way to change it.
 - **2026-11-30** — Release v0.6.0 on a measured arm: 15 of 15 runs clear the raised bar, cost 9.0% above v0.5.1, and a build now owes a coverage trace.
+- **2026-12-02** — Hold one Mistral API key for every `vibe-dev` project, in the macOS Keychain or an owner-only file, passed to the tool by environment.
+- **2026-12-02** — Complete a first pipeline on Mistral Vibe: one slice end to end on 3.2.0, confined in `vibe-dev`, 76 records in 99 minutes; the label stands on two unrun checks.
+- **2026-12-03** — Deny a message that hands new work to an existing subagent on Mistral Vibe, as on Claude Code, and ship no entry text for Vibe.
+- **2026-12-04** — Run one eval task on Mistral Vibe with `evals/run_vibe.py`: on the bench's entry instruction a Vibe root recorded its first dispatch in 3 of 3 runs.

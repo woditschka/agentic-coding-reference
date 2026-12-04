@@ -286,6 +286,22 @@ Cross-model comparison: sweep the versions under comparison once per model pin (
 
 Dev results are local-only. A dev row measures an untagged working tree, so a committed row would name code no tag can reproduce. `results/runs/dev-*/` and `results/TREND-dev.md` are gitignored, and the battery fails if either is ever tracked. The committed `TREND.md` carries the tagged series only. While any dev run folder is on disk, `summarize.py` renders the full table (dev rows beside the tagged rows, same format) to `results/TREND-dev.md`, the view release prep reads. Deleting the local dev folders retires the file on the next render.
 
+### A run on Mistral Vibe
+
+`run_eval.py` drives Claude Code alone. `run_vibe.py` repeats one cell of it for a Mistral Vibe root, outside the trend:
+
+```bash
+python3 evals/run_vibe.py --task owners-page-param
+```
+
+- **Workspace:** a clone at the fixture's local branch head, with the working tree's harness on the copy channel and the Vibe surface. The baseline is committed and the intake record seeded as in a bench cell.
+- **Session:** one headless `vibe-dev` session, capped at 250 turns, $20 and 60 minutes by default.
+- **Entry:** the bench's routing sentences go in front of the task prompt. Vibe has no option that appends to its system prompt, so the text arrives in the first user message.
+- **Result:** `evals/.runs/vibe/<stamp>-<task>/vibe-run.json`, with the session stream, the run log and the workspace beside it. It holds the wall time, the oracle verdict, two readings and the token usage. The ledger reading says whether the router was asked first, whether a slice start is recorded, how each review plan was scoped, and which rule the last routing decision named. After the session the host runs the Gradle wrapper and, through it, the workspace's build scripts. The wrapper is written back from the baseline's blobs with no checkout, so no filter or replaced object of the workspace's repository takes part. A ledger or stream past the size bound has no reading. The session reading lists each agent the root started and counts its messages to existing agents and the guard's denials.
+- **Usage:** input, cached-input and output tokens, summed over the root session and its subagents, and a cost estimate. The counts come from the session summaries Vibe stores under the `vibe-dev` state directory; the prices are a dated table in the script, read from Vibe's bundled model catalog. The store's layout is Vibe's own, so a store that does not read whole yields no usage, never a partial sum.
+
+`vibe-run.json` is no bench result. It has another shape than a run folder's `result.json`, carries no judge, and its entry text sits in another position than a bench run's. It is read beside a bench row, never entered into one.
+
 ## Adding a task
 
 1. Create `tasks/<id>/task.toml` (id, kind, title, req_prefix — a prefix the SUT PRD already carries — prompt, oracle table) and the oracle class under `tasks/<id>/oracle/`. A refusal task's exemptions: § Refusal tasks.
