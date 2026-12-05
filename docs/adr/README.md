@@ -87,3 +87,4 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-12-04 | [A Vibe Root Starts Agents From Their Definitions](2026-12-04-a-vibe-root-starts-agents-from-their-definitions.md) | Accepted |
 | 2026-12-04 | [vibe-dev Follows the Vibe Major Line](2026-12-04-vibe-dev-follows-the-vibe-major-line.md) | Accepted |
 | 2026-12-04 | [vibe-dev Leaves Selection to the Terminal](2026-12-04-vibe-dev-leaves-selection-to-the-terminal.md) | Accepted |
+| 2026-12-05 | [The Commit-and-Push Skill Is `ship-it`](2026-12-05-the-commit-and-push-skill-is-ship-it.md) | Accepted |

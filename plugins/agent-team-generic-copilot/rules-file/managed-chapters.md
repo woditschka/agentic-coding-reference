@@ -98,7 +98,7 @@ Pipeline logic lives in skills, not in agent definitions. All four tools read th
 | `doctor` | Deterministic blocking validation of the project against the harness-project API (brief roster, sections, slots, channel invariants, the rules file) |
 | `derive-briefs` | Draft the `docs/` briefs by surveying an existing codebase, marking every statement derived, confirmed, or not recoverable |
 | `audit-docs` | Audit `docs/` against the high bar — runs the doctor (structure) then the advisory judgment review, each doc individually and cross-document |
-| `ship` | Run quality gate, commit, and push in one step |
+| `ship-it` | Run quality gate, commit, and push in one step |
 | `prepare-ship` | Close a feature before it ships. Draft ADRs, those not yet on the default branch, fold into one per decision; unpushed commits regroup into one per concern after one confirmation; the whole-feature review closes it. Never rewrites a commit a remote holds, never pushes |
 | `next` | Reset scratch and rank the next requirement from the PRD, git history, and the tracker connector |
 
