@@ -2,7 +2,7 @@
 """Deny a redirect, a `tee`, or a write-tool call onto the handoff log, and defer everything else.
 
 A PreToolUse backstop over the write tools and Bash: the only sanctioned write
-is `python3 scripts/handoff.py append`, and a malformed payload defers. Other
+is `python3 scripts/agent-team/handoff.py append`, and a malformed payload defers. Other
 writers (`cp`, `mv`, `rm`, `sed -i`) and a quoted, escaped, or expanded
 spelling of the path are not read. The path is matched without regard to case,
 repeated slashes, or `.` segments. The deterministic control on every tool is
@@ -16,7 +16,7 @@ import sys
 
 DENY_REASON = (
     "Raw writes to .scratch/handoff.jsonl are prohibited. Append through the "
-    "logic layer instead: python3 scripts/handoff.py append <type> with the "
+    "logic layer instead: python3 scripts/agent-team/handoff.py append <type> with the "
     "record on stdin via a quoted heredoc (see the handoff-append skill)."
 )
 
@@ -56,7 +56,7 @@ TEE_WORD = re.compile(r"(?:\A|[;&|])tee\Z", re.IGNORECASE)
 # An operator or an input redirect ends the operands.
 OPERAND_END = re.compile(r"[;&|<]")
 
-SANCTIONED_PREFIX = "python3 scripts/handoff.py "
+SANCTIONED_PREFIX = "python3 scripts/agent-team/handoff.py "
 SANCTIONED_LINE_METACHARS = re.compile(r"[;&|>()$`]")
 
 # One left-to-right pass over a line: an escaped character, a heredoc

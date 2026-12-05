@@ -106,8 +106,8 @@ class RouteDecision(unittest.TestCase):
         workdir = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, workdir, ignore_errors=True)
         if script_body is not None:
-            (workdir / "scripts").mkdir()
-            (workdir / "scripts" / "handoff.py").write_text(
+            (workdir / "scripts" / "agent-team").mkdir(parents=True)
+            (workdir / "scripts" / "agent-team" / "handoff.py").write_text(
                 script_body, encoding="utf-8"
             )
         return workdir
@@ -124,6 +124,17 @@ class RouteDecision(unittest.TestCase):
     def test_a_refusing_engine_reads_none(self) -> None:
         workdir = self.a_workspace("import sys; sys.exit(2)")
         self.assertIsNone(run_eval.route_decision(workdir))
+
+    def test_a_version_from_before_the_engine_directory_is_routed_in_its_own_layout(
+        self,
+    ) -> None:
+        workdir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, workdir, ignore_errors=True)
+        (workdir / "scripts").mkdir()
+        (workdir / "scripts" / "handoff.py").write_text(
+            'print(\'{"decision": "dispatch"}\')', encoding="utf-8"
+        )
+        self.assertEqual(run_eval.route_decision(workdir), "dispatch")
 
     def test_non_json_output_reads_none(self) -> None:
         workdir = self.a_workspace('print("not json")')
@@ -778,15 +789,15 @@ class GateVocabularyCheck(unittest.TestCase):
         holder = tempfile.TemporaryDirectory()
         self.addCleanup(holder.cleanup)
         workdir = Path(holder.name)
-        (workdir / "scripts").mkdir()
+        (workdir / "scripts" / "agent-team").mkdir(parents=True)
         if isinstance(layout, bytes):
             (workdir / "scripts" / "layout.toml").write_bytes(layout)
         elif layout is not None:
             (workdir / "scripts" / "layout.toml").write_text(layout, encoding="utf-8")
         if manifest is not None:
-            (workdir / "scripts" / "doctor-expectations.toml").write_text(
-                manifest, encoding="utf-8"
-            )
+            (
+                workdir / "scripts" / "agent-team" / "doctor-expectations.toml"
+            ).write_text(manifest, encoding="utf-8")
         return workdir
 
     def test_a_layout_declaring_every_required_verb_is_checked_and_complete(
@@ -1447,9 +1458,9 @@ class LedgerTailPoll(unittest.TestCase):
         # The note comes from the workspace's own router derivation; a stub
         # handoff.py stands in for it here.
         ws = self.dir / "ws"
-        (ws / "scripts").mkdir(parents=True)
+        (ws / "scripts" / "agent-team").mkdir(parents=True)
         (ws / ".scratch").mkdir()
-        (ws / "scripts" / "handoff.py").write_text(
+        (ws / "scripts" / "agent-team" / "handoff.py").write_text(
             "import json\n"
             'print(json.dumps({"agent": "feature-implementer-routine",'
             ' "reason": "fix-round:all-autofix"}))\n'
@@ -1469,7 +1480,7 @@ class LedgerTailPoll(unittest.TestCase):
         )
 
     def test_a_failed_tier_derivation_renders_the_plain_line(self) -> None:
-        # No scripts/handoff.py behind this ledger: the note degrades to
+        # No scripts/agent-team/handoff.py behind this ledger: the note degrades to
         # nothing, the line still prints.
         self.append(
             '{"type": "dispatch-start", "author": "feature-implementer",'
@@ -1985,7 +1996,7 @@ class SeedIntake(unittest.TestCase):
         task = run_eval.load_tasks()[FEATURE_TASK_ID]
         run_eval.seed_intake(task, ws, log)
         proc = subprocess.run(
-            ["python3", "scripts/handoff.py", "route"],
+            ["python3", "scripts/agent-team/handoff.py", "route"],
             cwd=ws,
             capture_output=True,
             text=True,

@@ -29,10 +29,12 @@ gradle build.
 """
 
 import argparse
+import contextlib
 import datetime
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -74,6 +76,9 @@ FAIL_CLOSED = "fail-closed"
 # The session is killed this long after its own time limit, so a hung
 # container ends the run instead of holding it.
 KILL_GRACE_S = 600
+# On that deadline the session's process group is asked to end, so the
+# launcher's exit trap removes the container, and killed after this long.
+TERM_GRACE_S = 60
 RUN_RECORD = "vibe-run.json"
 
 # vibe-dev keeps each project's Vibe home on the host, and Vibe keeps one
@@ -420,41 +425,80 @@ def install_harness(workdir: Path, log: Path) -> None:
     )
     log_to(log, "materialize", _must(materialize, "materialize"))
     doctor = sh(
-        [sys.executable, "scripts/doctor.py", "check"],
+        [sys.executable, "scripts/agent-team/doctor.py", "check"],
         cwd=workdir,
         timeout=SETUP_TIMEOUT_S,
     )
     log_to(log, "doctor", _must(doctor, "doctor"))
 
 
+def _signal_group(pgid: int, sig: signal.Signals) -> None:
+    # A group whose last member has exited is the wanted end state.
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(pgid, sig)
+
+
+def _end_group(proc: subprocess.Popen[bytes], term_grace_s: float) -> bool:
+    """End the session's process group and return whether it ended on the first signal."""
+    # The launcher runs the tool as a child of its own, which outlives a kill
+    # of the launcher alone and keeps writing to the workspace. SIGTERM lets
+    # the launcher's exit trap remove the container; SIGKILL skips that trap.
+    _signal_group(proc.pid, signal.SIGTERM)
+    try:
+        proc.wait(timeout=term_grace_s)
+    except subprocess.TimeoutExpired:
+        _signal_group(proc.pid, signal.SIGKILL)
+        proc.wait()
+        return False
+    # The launcher has ended; a member of its group that ignored the first
+    # signal has not, and would write under the held-out test.
+    _signal_group(proc.pid, signal.SIGKILL)
+    return True
+
+
+class Deadline(NamedTuple):
+    """How long a session may run, and how long it has to end once asked."""
+
+    timeout_s: float
+    term_grace_s: float = TERM_GRACE_S
+
+
 def run_session(
-    workdir: Path, out_dir: Path, prompt: str, caps: Caps
+    argv: list[str], workdir: Path, out_dir: Path, deadline: Deadline
 ) -> dict[str, Any]:
-    """Run the headless session and return its exit status and wall time."""
+    """Run the headless session and return its exit status, wall time and whether it was stopped cleanly."""
     started = time.monotonic()
     status = "completed"
     code: int | None = None
+    stopped = True
     with (
         (out_dir / "session.jsonl").open("w", encoding="utf-8") as stream,
         (out_dir / "session.err").open("w", encoding="utf-8") as errors,
+        subprocess.Popen(
+            argv,
+            cwd=workdir,
+            stdin=subprocess.DEVNULL,
+            stdout=stream,
+            stderr=errors,
+            start_new_session=True,
+        ) as proc,
     ):
         try:
-            code = subprocess.run(
-                vibe_argv(prompt, caps),
-                cwd=workdir,
-                stdin=subprocess.DEVNULL,
-                stdout=stream,
-                stderr=errors,
-                timeout=caps.time_limit_minutes * 60 + KILL_GRACE_S,
-                check=False,
-            ).returncode
+            code = proc.wait(timeout=deadline.timeout_s)
         except subprocess.TimeoutExpired:
             status = "timeout"
+            stopped = _end_group(proc, deadline.term_grace_s)
+        except BaseException:
+            # The session has its own process group, so an interrupt of the
+            # runner does not reach it: end it here.
+            _end_group(proc, deadline.term_grace_s)
+            raise
     if code not in (0, None):
         status = "error"
     return {
         "status": status,
         "exit": code,
+        "stopped": stopped,
         "wall_seconds": round(time.monotonic() - started, 1),
     }
 
@@ -474,7 +518,14 @@ def run_task(task: Task, caps: Caps, out_dir: Path) -> dict[str, Any]:
         "caps": asdict(caps),
         "baseline": baseline,
     }
-    result.update(run_session(workdir, out_dir, session_prompt(task.prompt), caps))
+    result.update(
+        run_session(
+            vibe_argv(session_prompt(task.prompt), caps),
+            workdir,
+            out_dir,
+            Deadline(caps.time_limit_minutes * 60 + KILL_GRACE_S),
+        )
+    )
     ledger = workdir / ".scratch" / "handoff.jsonl"
     stream = out_dir / "session.jsonl"
     # A file past the bound is not read. Its reading is absent, never the
@@ -484,7 +535,9 @@ def run_task(task: Task, caps: Caps, out_dir: Path) -> dict[str, Any]:
     root_id = root_session_id(stream)
     usage = read_usage(VIBE_STATE, root_id) if root_id else None
     result["usage"] = asdict(usage) if usage else None
-    if task.oracles:
+    # A session that had to be killed ran no exit trap, so its container may
+    # still write to the workspace: the held-out test would read a moving tree.
+    if task.oracles and result["stopped"]:
         restore_build_entrypoints(workdir, baseline, log)
         build = GradleBuild(
             workdir=workdir, log=log, gradle_home=cell_gradle_home(out_dir.name)

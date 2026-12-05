@@ -7,6 +7,7 @@ import sys
 import tomllib
 from pathlib import Path
 
+import registry
 from registry import STACKS
 
 from verify_harness.battery import (
@@ -52,7 +53,7 @@ def _printable(text: str) -> str:
 def _tests_under(scripts: Path) -> set[str]:
     """Return the sample-relative test files under one scripts tree."""
     return {
-        "scripts/" + path.relative_to(scripts).as_posix()
+        f"{registry.ENGINE_DIR}/" + path.relative_to(scripts).as_posix()
         for path in (scripts / "tests").rglob("test_*.py")
     }
 
@@ -62,13 +63,16 @@ def _script_suites() -> tuple[str, ...]:
     # Core ships most suites; the layout pair ships from each stack
     # layer under the same path, so the intersection keeps only what every
     # sample receives. The floor keeps a shrunken source tree loud.
-    core = _tests_under(HERE / "core" / "scripts")
-    per_stack = [_tests_under(HERE / "stacks" / stack / "scripts") for stack in STACKS]
+    core = _tests_under(HERE / "core" / "scripts" / "agent-team")
+    per_stack = [
+        _tests_under(HERE / "stacks" / stack / "scripts" / "agent-team")
+        for stack in STACKS
+    ]
     suites = tuple(sorted(core | set.intersection(*per_stack)))
     if len(suites) < SCRIPT_SUITE_FLOOR:
         raise RuntimeError(
             f"derived scripts-suite roster holds {len(suites)} files under "
-            f"core+stacks scripts/tests — below the {SCRIPT_SUITE_FLOOR}-suite "
+            f"core+stacks scripts/agent-team/tests — below the {SCRIPT_SUITE_FLOOR}-suite "
             "floor; source tree broken?"
         )
     return suites
@@ -78,15 +82,15 @@ def _hook_suites() -> tuple[str, ...]:
     """Derive the hook-suite roster from the test siblings beside the shipped hooks."""
     suites = tuple(
         sorted(
-            f"{directory}/{path.name}"
-            for directory in (".claude/hooks", ".vibe/hooks")
+            f"{directory}{path.name}"
+            for directory in registry.HOOK_DIRS.values()
             for path in (HERE / "core" / directory).glob("test_*.py")
         )
     )
     if len(suites) < HOOK_SUITE_FLOOR:
         raise RuntimeError(
             f"derived hook-suite roster holds {len(suites)} files under "
-            f"core/.claude/hooks and core/.vibe/hooks — below the {HOOK_SUITE_FLOOR}-suite floor; "
+            f"the hook directories of core — below the {HOOK_SUITE_FLOOR}-suite floor; "
             "source tree broken?"
         )
     return suites
@@ -125,7 +129,10 @@ def _sample_suite_passes(b: Battery, stack: str) -> bool:
     # Discovery skips a non-package directory without error, so a run that
     # collects zero tests is a failure, not a pass.
     result = _run_suite(
-        b, DISCOVER, sample / "scripts", f"samples/{stack}/scripts test discovery"
+        b,
+        DISCOVER,
+        sample / registry.ENGINE_DIR,
+        f"samples/{stack}/{registry.ENGINE_DIR} test discovery",
     )
     if result is None:
         passing = False
@@ -227,7 +234,7 @@ def check_sample_doctors(b: Battery) -> None:
     results = [
         _run_suite(
             b,
-            (sys.executable, "scripts/doctor.py", "check"),
+            (sys.executable, "scripts/agent-team/doctor.py", "check"),
             ROOT / "samples" / stack,
             f"doctor failed in samples/{stack}:",
         )

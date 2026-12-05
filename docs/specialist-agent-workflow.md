@@ -108,29 +108,30 @@ Claiming the harness has reached the highest bar would contradict the project's 
 
 ## 3. Project Structure
 
-One layout serves all four tools. The Mistral Vibe target is experimental: it passes the battery, and one pipeline has completed on Vibe, in a by-hand run ([known gaps](cross-tool-strategy.md#mistral-vibe-is-experimental)). The tree is the canonical shape of an adopted project. It holds the project's rules file and briefs, the portable skills, the per-tool agent definitions, and the committed schemas and scripts the engines read. The gitignored `.scratch/` working state sits beside them. The per-tool tags mark which tool reads each surface.
+One layout serves all four tools. The Mistral Vibe target is experimental: it passes the battery, and one pipeline has completed on Vibe, in a headless run outside the eval bench ([known gaps](cross-tool-strategy.md#mistral-vibe-is-experimental)). The tree is the canonical shape of an adopted project. It holds the project's rules file and briefs, the portable skills, the per-tool agent definitions, and the committed schemas and scripts the engines read. The gitignored `.scratch/` working state sits beside them. The per-tool tags mark which tool reads each surface.
 
 ```text
 your-project/
 ├── AGENTS.md            # [CC][CP][OC][MV] Project rules — the single source of truth
 ├── .claude/
 │   ├── agents/          # [CC] The eleven pipeline agents (roster: agentic-harness.md § Specialist Agents)
-│   ├── hooks/           # [CC] Hook guards — handoff append + raw-write deny, resume channel, stop guard, rules-file shadow
 │   ├── skills/          # [CC][CP][OC][MV] The portable skills — every tool reads this one tree;
 │   │                    #   the sample AGENTS.md skills table is the battery-gated roster
+│   ├── hooks/           # [CC][MV] The five hook guards Claude Code runs; Vibe runs two of them
 │   └── settings.json    # [CC] Hooks, env vars, permissions
 ├── .github/agents/      # [CP] Same eleven agents, `.agent.md` suffix
 ├── .opencode/agents/    # [OC] Same eleven agents
 ├── .vibe/
 │   ├── agents/          # [MV] Same eleven agents, one `.toml` file each
-│   ├── hooks/           # [MV] The spawn guard script and its suite
 │   ├── config.toml      # [MV] Project-owned: the `.claude/skills` search path and the bash allow-list
-│   └── hooks.toml       # [MV] Project-owned: the stop guard, two strict guards, the roster notice
+│   ├── hooks.toml       # [MV] Project-owned: the stop guard, two strict guards, the roster notice
+│   └── hooks/           # [MV] The spawn guard script and its suite
 ├── .scratch/            # [ALL] Pipeline state, gitignored — handoff.jsonl, escalations.md, tmp/
 ├── schemas/scratch/     # [ALL] One <type>.schema.json per handoff record — committed;
 │                        #   the roster lives in the handoff-routing skill § State Files
-├── scripts/             # [ALL] Deterministic engines — handoff.py, grading.py, changeset.py,
-│                        #   accounting.py, doctor.py, their packages and mirror tests, layout.toml
+├── scripts/             # [ALL] Project-owned: layout.toml, backlog.sh, the project's own scripts
+│   └── agent-team/      # [ALL] Harness-owned engines — handoff.py, grading.py, changeset.py,
+│                        #   accounting.py, doctor.py, their packages and mirror tests
 ├── docs/                # [ALL] Project-owned briefs — the seven-file roster
 │                        #   (harness-project-api.md § File Roster) plus adr/
 └── src/                 # Application source code
@@ -180,7 +181,7 @@ skills:
 ```
 
 ```markdown
-You are the judgment arm of a two-part router. `python3 scripts/handoff.py
+You are the judgment arm of a two-part router. `python3 scripts/agent-team/handoff.py
 route` executes the Handoff Conditions table deterministically; root follows
 it without dispatching you. You are dispatched for what `route` cannot
 decide: classifying untriaged fresh intake, and every `escalate` decision it
@@ -248,7 +249,7 @@ The steps are the same for every additional tool: install and authenticate, veri
 |---|---|---|
 | OpenCode | `.opencode/agents/` | Per-agent model selection in `opencode.json` |
 | Copilot CLI | `.github/agents/` (`.agent.md`) | Optional: org-level agents in `.github-private` (Enterprise); path-specific `.instructions.md` under `.github/instructions/` |
-| Mistral Vibe | `.vibe/agents/` (`.toml`) | Trust the folder once; `.vibe/config.toml` names `.claude/skills` in `skill_paths` and pre-approves the handoff engine. Experimental: one pipeline has completed on Vibe, in a by-hand run ([known gaps](cross-tool-strategy.md#mistral-vibe-is-experimental)) |
+| Mistral Vibe | `.vibe/agents/` (`.toml`) | Trust the folder once; `.vibe/config.toml` names `.claude/skills` in `skill_paths` and pre-approves the handoff engine. Experimental: one pipeline has completed on Vibe, in a headless run outside the eval bench ([known gaps](cross-tool-strategy.md#mistral-vibe-is-experimental)) |
 
 ### What to Avoid at Every Phase
 

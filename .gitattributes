@@ -20,15 +20,12 @@ plugins/** linguist-generated=true
 # layout.toml, settings.json, stack.sh, build files) stay fully reviewable.
 samples/*/.claude/agents/** linguist-generated=true
 samples/*/.claude/skills/** linguist-generated=true
-samples/*/.claude/hooks/** linguist-generated=true
 samples/*/.claude/templates/** linguist-generated=true
 samples/*/.github/agents/** linguist-generated=true
 samples/*/.opencode/agents/** linguist-generated=true
 samples/*/.vibe/agents/** linguist-generated=true
 samples/*/schemas/** linguist-generated=true
-samples/*/scripts/*.py linguist-generated=true
-samples/*/scripts/gate.sh linguist-generated=true
-samples/*/scripts/doctor-expectations.toml linguist-generated=true
+samples/*/scripts/agent-team/** linguist-generated=true
 
 # The deck's vendored libraries are upstream release files, pinned by version
 # in their directory names; their diffs are noise. The casts bundle is

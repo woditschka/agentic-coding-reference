@@ -36,11 +36,22 @@ class ToolSpec(TypedDict):
     compat: str
 
 
+# Everything the harness owns under a project's scripts/ sits in one directory;
+# the files beside it are the project's. A tool's hook scripts sit in that
+# tool's directory, beside its agents. Claude Code protects .claude/hooks/
+# from a write by a sandboxed command; Vibe runs two of the scripts there and
+# the one in .vibe/hooks/, which it alone runs.
+ENGINE_DIR = "scripts/agent-team"
+HOOK_DIRS = {
+    "claude": ".claude/hooks/",
+    "vibe": ".vibe/hooks/",
+}
+
 TOOLS: dict[str, ToolSpec] = {
     "claude": {
         "agents_dir": ".claude/agents",
         "suffix": ".md",
-        "surfaces": (".claude/agents/", ".claude/hooks/"),
+        "surfaces": (".claude/agents/", HOOK_DIRS["claude"]),
         "plugin": True,
         "label": "Claude Code",
         "compat": "claude-code",
@@ -63,11 +74,11 @@ TOOLS: dict[str, ToolSpec] = {
     },
     # The .toml suffix selects the TOML mirror format in the renderer and the
     # battery. The project's .vibe/config.toml and .vibe/hooks.toml are
-    # project-owned, never a surface; .vibe/hooks/ holds the scripts Vibe alone runs.
+    # project-owned, never a surface.
     "vibe": {
         "agents_dir": ".vibe/agents",
         "suffix": ".toml",
-        "surfaces": (".vibe/agents/", ".vibe/hooks/"),
+        "surfaces": (".vibe/agents/", HOOK_DIRS["vibe"]),
         "plugin": False,
         "label": "Mistral Vibe",
         "compat": "mistral-vibe",
@@ -111,7 +122,7 @@ LEGACY_RULES_FILES = ("CLAUDE.md", ".claude/CLAUDE.md")
 
 # The distribution channels a project may declare in scripts/layout.toml
 # [harness].channel. The consumer-side copy lives in the doctor manifest
-# (core/scripts/doctor-expectations.toml channel_values); test_verify_harness
+# (core/scripts/agent-team/doctor-expectations.toml channel_values); test_verify_harness
 # gates the pair.
 CHANNELS = ("copy", "manifest", "marketplace")
 
@@ -120,7 +131,7 @@ CHANNELS = ("copy", "manifest", "marketplace")
 # sliver project-side, and package-marketplace.py bundles the same subtrees
 # into each plugin's _engine/ payload; one definition keeps the two channels
 # from drifting.
-ENGINE_SLIVER = ("scripts", "schemas/scratch", ".claude/templates")
+ENGINE_SLIVER = (ENGINE_DIR, "schemas/scratch", ".claude/templates")
 
 
 def mirror_surfaces() -> tuple[tuple[str, str], ...]:
@@ -138,8 +149,7 @@ def marketplace_excludes() -> tuple[str, ...]:
     """Return the tool-discovered surface prefixes the marketplace plugin delivers instead of an install."""
     return (
         ".claude/skills/",
-        ".claude/hooks/",
-        ".vibe/hooks/",
+        *HOOK_DIRS.values(),
         *(row["agents_dir"] + "/" for row in TOOLS.values()),
     )
 

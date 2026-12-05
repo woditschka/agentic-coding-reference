@@ -22,25 +22,25 @@ trap 'rm -rf "$T"' EXIT
 python3 "$harness/init.py" generic "$T" "Widget" "A service on an unsupported stack" "" "claude,copilot,opencode,vibe" >/dev/null
 python3 "$harness/materialize.py" generic "$T" --no-verify >/dev/null
 
-for f in scripts/gate.sh scripts/stack.sh scripts/layout.toml AGENTS.md \
+for f in scripts/agent-team/gate.sh scripts/stack.sh scripts/layout.toml AGENTS.md \
          .claude/skills/code-quality-gate/SKILL.md docs/testing-principles.md; do
   if [ -f "$T/$f" ]; then echo "ok   present: $f"; else echo "FAIL missing: $f"; fail=1; fi
 done
 
 # --- 2. fail-honest before binding ---
-if ( cd "$T" && ./scripts/gate.sh verify >/dev/null 2>&1 ); then
+if ( cd "$T" && ./scripts/agent-team/gate.sh verify >/dev/null 2>&1 ); then
   echo "FAIL stub gate passed — it must fail before the verbs are bound"; fail=1
 else
   echo "ok   stub gate fails honestly (unbound verbs)"
 fi
-if ( cd "$T" && ./scripts/gate.sh test >/dev/null 2>&1 ); then
+if ( cd "$T" && ./scripts/agent-team/gate.sh test >/dev/null 2>&1 ); then
   echo "FAIL stub verb 'test' passed — it must fail before binding"; fail=1
 else
   echo "ok   stub verb fails honestly"
 fi
 # a missing stack.sh must also fail, never pass
 mv "$T/scripts/stack.sh" "$T/scripts/stack.sh.bak"
-if ( cd "$T" && ./scripts/gate.sh verify >/dev/null 2>&1 ); then
+if ( cd "$T" && ./scripts/agent-team/gate.sh verify >/dev/null 2>&1 ); then
   echo "FAIL gate passed with no stack.sh — an unbound stack must fail"; fail=1
 else
   echo "ok   gate fails when stack.sh is absent"
@@ -56,7 +56,7 @@ verb_lint()   { return 0; }
 verb_test()   { return 0; }
 verb_build()  { return 0; }
 EOF
-if ( cd "$T" && ./scripts/gate.sh verify >/dev/null 2>&1 ); then
+if ( cd "$T" && ./scripts/agent-team/gate.sh verify >/dev/null 2>&1 ); then
   echo "ok   gate passes once every verb is bound"
 else
   echo "FAIL gate failed with all verbs bound green — dispatcher is broken"; fail=1
@@ -71,7 +71,7 @@ verb_lint()   { exit 0; }   # bad author: exit instead of return
 verb_test()   { false; }    # a real failure AFTER the exit-verb
 verb_build()  { return 0; }
 EOF
-if out="$( cd "$T" && ./scripts/gate.sh verify 2>&1 )"; then rc=0; else rc=$?; fi
+if out="$( cd "$T" && ./scripts/agent-team/gate.sh verify 2>&1 )"; then rc=0; else rc=$?; fi
 if [ "$rc" -ne 0 ] && grep -q '== test ==' <<<"$out" && grep -q '== build ==' <<<"$out"; then
   echo "ok   a verb's stray exit is contained; verify runs every verb"
 else
@@ -79,7 +79,7 @@ else
 fi
 
 # --- 4. doctor passes on the materialized briefs ---
-if ( cd "$T" && python3 scripts/doctor.py check >/dev/null 2>&1 ); then
+if ( cd "$T" && python3 scripts/agent-team/doctor.py check >/dev/null 2>&1 ); then
   echo "ok   doctor passes on the generic project"
 else
   echo "FAIL doctor failed on the generic project"; fail=1
@@ -125,13 +125,13 @@ if command -v git >/dev/null 2>&1; then
   python3 "$harness/init.py" generic "$T3" "Widget3" "manifest generic" "" "claude" "manifest" >/dev/null
   python3 "$harness/materialize.py" generic "$T3" --no-verify >/dev/null
   git -C "$T3" add -A 2>/dev/null || true
-  if git -C "$T3" check-ignore scripts/gate.sh >/dev/null 2>&1 \
-     && [ -z "$(git -C "$T3" ls-files -- scripts/gate.sh)" ]; then
+  if git -C "$T3" check-ignore scripts/agent-team/gate.sh >/dev/null 2>&1 \
+     && [ -z "$(git -C "$T3" ls-files -- scripts/agent-team/gate.sh)" ]; then
     echo "ok   manifest: gate.sh is gitignored and stays untracked"
   else
     echo "FAIL manifest: gate.sh is not gitignored — runtime leaks into git"; fail=1
   fi
-  if ( cd "$T3" && python3 scripts/doctor.py check >/dev/null 2>&1 ); then
+  if ( cd "$T3" && python3 scripts/agent-team/doctor.py check >/dev/null 2>&1 ); then
     echo "ok   manifest: doctor channel invariant passes with no runtime tracked"
   else
     echo "FAIL manifest: doctor failed on the manifest generic project"; fail=1
@@ -140,10 +140,10 @@ if command -v git >/dev/null 2>&1; then
   # -f` would) and assert the doctor's channel check CATCHES it. This guards the
   # RUNTIME_PATHS entry directly — the passing case above holds with or without
   # it, because the original bug was a silent false PASS.
-  git -C "$T3" add -f scripts/gate.sh 2>/dev/null || true
+  git -C "$T3" add -f scripts/agent-team/gate.sh 2>/dev/null || true
   # The doctor exits non-zero here by design, so capture then grep — piping into
   # grep under `set -o pipefail` would report the doctor's failure, not the match.
-  dout="$( cd "$T3" && python3 scripts/doctor.py check 2>&1 || true )"
+  dout="$( cd "$T3" && python3 scripts/agent-team/doctor.py check 2>&1 || true )"
   if grep -qi 'FAIL channel.*gate\.sh' <<<"$dout"; then
     echo "ok   manifest: doctor flags gate.sh when it is tracked (RUNTIME_PATHS covers it)"
   else

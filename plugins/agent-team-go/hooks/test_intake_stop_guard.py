@@ -15,7 +15,7 @@ from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
 _HOOK = _HERE / "intake-stop-guard.py"
-_ROUTER = _HERE.parents[1] / "scripts" / "handoff.py"
+_ROUTER = _HERE.parents[1] / "scripts" / "agent-team" / "handoff.py"
 _SCHEMAS = _HERE.parents[1] / "schemas" / "scratch"
 # The Vibe registration: the init skeleton in the harness source, the project's
 # own file in a consumer.
@@ -96,8 +96,8 @@ class _Project:
         self.transcript = self.root / "transcript.jsonl"
         self.ledger.parent.mkdir()
         self.ledger.write_text(json.dumps(A_RECORD) + "\n")
-        (self.root / "scripts").mkdir()
-        (self.root / "scripts" / "handoff.py").write_text("# stub\n")
+        (self.root / "scripts" / "agent-team").mkdir(parents=True)
+        (self.root / "scripts" / "agent-team" / "handoff.py").write_text("# stub\n")
         rows = [human_row(BEFORE)] if rows is None else rows
         self.transcript.write_text("".join(json.dumps(row) + "\n" for row in rows))
 
@@ -376,14 +376,14 @@ class SilentAgentReplay(unittest.TestCase):
             "import runpy\nimport sys\n\nsys.dont_write_bytecode = True\n"
             f"runpy.run_path({str(_ROUTER)!r}, run_name='__main__')\n"
         )
-        (self.proj.root / "scripts" / "handoff.py").write_text(shim)
+        (self.proj.root / "scripts" / "agent-team" / "handoff.py").write_text(shim)
         self.proj.ledger.write_text(
             json.dumps({**A_RECORD, "author": "product-requirements-expert"}) + "\n"
         )
 
     def route(self, *extra):
         proc = subprocess.run(
-            [sys.executable, "-B", "scripts/handoff.py", "route", *extra],
+            [sys.executable, "-B", "scripts/agent-team/handoff.py", "route", *extra],
             cwd=self.proj.root,
             capture_output=True,
             text=True,
@@ -465,7 +465,7 @@ class EndToEnd(unittest.TestCase):
     def test_each_tool_reads_its_own_form_of_the_nudge(self):
         stub = f"print({json.dumps(A_DISPATCH)!r})\n"
         with _Project() as proj:
-            (proj.root / "scripts" / "handoff.py").write_text(stub)
+            (proj.root / "scripts" / "agent-team" / "handoff.py").write_text(stub)
             stop = {"hook_event_name": "Stop", "session_id": "s1"}
             stop["transcript_path"] = str(proj.transcript)
             claude = self.run_hook(stop, str(proj.root))
@@ -511,7 +511,7 @@ class VibeRegistration(unittest.TestCase):
     def test_the_project_root_runs_the_guard(self):
         stub = f"print({json.dumps(A_DISPATCH)!r})\n"
         with _Project() as proj:
-            (proj.root / "scripts" / "handoff.py").write_text(stub)
+            (proj.root / "scripts" / "agent-team" / "handoff.py").write_text(stub)
             hooks = proj.root / ".claude" / "hooks"
             hooks.mkdir(parents=True)
             shutil.copy(_HOOK, hooks / _HOOK.name)

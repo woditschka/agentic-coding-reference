@@ -14,7 +14,7 @@ rgb = load("render_gitignore_block", "render-gitignore-block.py")
 RENDERED = 0
 DRIFT_EXIT = 1
 USAGE_EXIT = 2
-SOME_PATHS = [".claude/skills", "scripts/handoff.py", "schemas/scratch"]
+SOME_PATHS = [".claude/skills", "scripts/agent-team/handoff.py", "schemas/scratch"]
 
 
 class IgnoreLines(unittest.TestCase):
@@ -22,7 +22,10 @@ class IgnoreLines(unittest.TestCase):
         self.assertEqual(rgb.ignore_line(".claude/skills"), ".claude/skills/*")
 
     def test_a_file_is_ignored_by_name(self):
-        self.assertEqual(rgb.ignore_line("scripts/handoff.py"), "scripts/handoff.py")
+        self.assertEqual(
+            rgb.ignore_line("scripts/agent-team/handoff.py"),
+            "scripts/agent-team/handoff.py",
+        )
 
     def test_a_dotted_directory_segment_does_not_make_a_file(self):
         self.assertEqual(rgb.ignore_line(".claude/agents"), ".claude/agents/*")
@@ -35,7 +38,7 @@ class Rendering(unittest.TestCase):
         self.assertTrue(content.startswith(rgb.HEADER))
         self.assertEqual(
             content[len(rgb.HEADER) :].splitlines(),
-            [".claude/skills/*", "scripts/handoff.py", "schemas/scratch/*"],
+            [".claude/skills/*", "scripts/agent-team/handoff.py", "schemas/scratch/*"],
         )
 
     def test_the_ledger_line_leads_the_header(self):
@@ -46,7 +49,7 @@ class DoctorRoster(unittest.TestCase):
     def test_the_roster_reads_from_the_doctor(self):
         paths = rgb.runtime_paths(rgb.DOCTOR)
 
-        self.assertIn("scripts/handoff.py", paths)
+        self.assertIn("scripts/agent-team/handoff.py", paths)
         self.assertIn(".claude/skills", paths)
 
     def test_a_doctor_without_a_roster_is_an_error(self):

@@ -2,7 +2,7 @@
 name: handoff-append
 description: >-
   The writer contract for the handoff log: how every pipeline agent appends
-  records to .scratch/handoff.jsonl through scripts/handoff.py.
+  records to .scratch/handoff.jsonl through scripts/agent-team/handoff.py.
   Load when producing any handoff record — dispatch-start, a substantive
   record, or a consultation. The routing side lives in handoff-routing.
 compatibility: claude-code, github-copilot, opencode, mistral-vibe
@@ -15,17 +15,17 @@ The scratch-directory reference — the `.scratch/` layout, the record roster wi
 
 ## The One Sanctioned Write
 
-All writes to `.scratch/handoff.jsonl` go through `scripts/handoff.py` (Python 3 stdlib). Writing the file directly — shell redirection onto it (`>>`, `cat >>`, `echo >>`, `tee`), or a file-editing tool call — is prohibited. It skips validation and corrupts the log: a missing trailing newline glues two records onto one line, and the file stops parsing. Feeding a record to `append` on stdin is distinct from a raw write: a heredoc piped into `append` is the sanctioned input mechanism.
+All writes to `.scratch/handoff.jsonl` go through `scripts/agent-team/handoff.py` (Python 3 stdlib). Writing the file directly — shell redirection onto it (`>>`, `cat >>`, `echo >>`, `tee`), or a file-editing tool call — is prohibited. It skips validation and corrupts the log: a missing trailing newline glues two records onto one line, and the file stops parsing. Feeding a record to `append` on stdin is distinct from a raw write: a heredoc piped into `append` is the sanctioned input mechanism.
 
 Append the record by piping it to stdin through a **quoted** heredoc — the quotes (`<<'EOF'`) keep the body literal so nothing in the JSON is shell-expanded:
 
 ```bash
-python3 scripts/handoff.py append <type> <<'EOF'
+python3 scripts/agent-team/handoff.py append <type> <<'EOF'
 {"type":"<type>","req_id":"<req-id>","author":"<agent>", …}
 EOF
 ```
 
-**The heredoc must sit directly on the `python3` command, exactly as above.** The command line must *begin* with `python3 scripts/handoff.py append <type>`. Do not wrap it as `cat <<'EOF' | python3 …`, and do not feed the record with `echo …|`, `printf …|`, or `cat file |`. A producer before the pipe makes the command start with `cat`/`echo`/`printf`, which no tool's auto-allow matches — the append then stalls on a permission prompt. The temptation is strongest for large records, where `cat <<'EOF' |` looks convenient. The direct heredoc above is the one shape a tool's pre-approval covers, at any record size.
+**The heredoc must sit directly on the `python3` command, exactly as above.** The command line must *begin* with `python3 scripts/agent-team/handoff.py append <type>`. Do not wrap it as `cat <<'EOF' | python3 …`, and do not feed the record with `echo …|`, `printf …|`, or `cat file |`. A producer before the pipe makes the command start with `cat`/`echo`/`printf`, which no tool's auto-allow matches — the append then stalls on a permission prompt. The temptation is strongest for large records, where `cat <<'EOF' |` looks convenient. The direct heredoc above is the one shape a tool's pre-approval covers, at any record size.
 
 ## Validation and the Receipt
 
@@ -46,7 +46,7 @@ Every dispatched project-defined agent except `pipeline-coordinator` and the ter
 A `dispatch-start` refused as "not named by the routing decision" ends the dispatch. Do no work and append nothing more. Report the refusal as the final message. Never run `route` or `route-override`: both are root's.
 
 ```bash
-python3 scripts/handoff.py append dispatch-start <<'EOF'
+python3 scripts/agent-team/handoff.py append dispatch-start <<'EOF'
 {"type":"dispatch-start","req_id":"<active req>","author":"<your agent name>","responding_to":[<line>]}
 EOF
 ```
@@ -55,7 +55,7 @@ EOF
 
 ## Build-Pass Coverage Trace
 
-A `build-pass` carries `coverage`: the trace from what the slice owes to the tests that prove it. The slice owes each entry of the active `prd-entry`'s `acceptance_criteria` and each numbered edge case of the requirement's group in `docs/prd.md`. `python3 scripts/grading.py coverage-map --feature <req_id>` lists both with their numbers.
+A `build-pass` carries `coverage`: the trace from what the slice owes to the tests that prove it. The slice owes each entry of the active `prd-entry`'s `acceptance_criteria` and each numbered edge case of the requirement's group in `docs/prd.md`. `python3 scripts/agent-team/grading.py coverage-map --feature <req_id>` lists both with their numbers.
 
 | Item field | Value |
 |---|---|
@@ -84,12 +84,12 @@ Every `build-pass` of a fix round carries the full trace; the latest one counts.
 
 | Operation | Command |
 |---|---|
-| Append a record | `python3 scripts/handoff.py append <type>` — record JSON on stdin (canonical form above). A `build-pass` append also runs the review-plan engine and echoes its `review-plan: appended …` line; an engine warning leaves the append green (`route` fails closed to the full battery). It is refused while a `product-requirements-expert` consultation-response naming `docs/prd.md` in `memory_updates` has no `system-design-expert` consultation-response or `design-block` after it; the refusal names the line and the consultation to raise (`tdd-workflow` § TDD Cycle, step 2). It is also refused while its coverage trace leaves a criterion or an edge case open (§ Build-Pass Coverage Trace) |
-| Next retry counter | `python3 scripts/handoff.py next-retry --req-id <id>` — build-failure records for the `req_id` after the latest `design-block` line, plus one |
-| Anchor a response (`responding_to`, `in_response_to`) | `python3 scripts/handoff.py latest --type <type> [--req-id <id>]` |
-| Whole-file check | `python3 scripts/handoff.py validate` |
-| Human inspection (raw records) | `python3 scripts/handoff.py show [--last N]` |
-| Slice board | `python3 scripts/handoff.py view [--req-id <id>]` — the `handoff-board` skill |
+| Append a record | `python3 scripts/agent-team/handoff.py append <type>` — record JSON on stdin (canonical form above). A `build-pass` append also runs the review-plan engine and echoes its `review-plan: appended …` line; an engine warning leaves the append green (`route` fails closed to the full battery). It is refused while a `product-requirements-expert` consultation-response naming `docs/prd.md` in `memory_updates` has no `system-design-expert` consultation-response or `design-block` after it; the refusal names the line and the consultation to raise (`tdd-workflow` § TDD Cycle, step 2). It is also refused while its coverage trace leaves a criterion or an edge case open (§ Build-Pass Coverage Trace) |
+| Next retry counter | `python3 scripts/agent-team/handoff.py next-retry --req-id <id>` — build-failure records for the `req_id` after the latest `design-block` line, plus one |
+| Anchor a response (`responding_to`, `in_response_to`) | `python3 scripts/agent-team/handoff.py latest --type <type> [--req-id <id>]` |
+| Whole-file check | `python3 scripts/agent-team/handoff.py validate` |
+| Human inspection (raw records) | `python3 scripts/agent-team/handoff.py show [--last N]` |
+| Slice board | `python3 scripts/agent-team/handoff.py view [--req-id <id>]` — the `handoff-board` skill |
 
 Reading the whole log for context is fine. Routing decisions belong to the router — `route` and the coordinator (`handoff-routing` skill); writers read to anchor their own records, not to route.
 
@@ -97,4 +97,4 @@ Exit codes: 0 success, 1 validation or parse error, 2 usage error, 3 no matching
 
 ## Permission Setup (One-Time, Per Tool)
 
-`append` is pre-approved per tool at adoption time — one-time consumer setup, not dispatch-time work; the reference's Adoption Guide § Handoff Append Pre-Approval holds the per-tool table. What holds at runtime: `append` is the only sanctioned agent write to the log, a raw write is denied (Claude Code hooks) or caught deterministically — the quality gate runs `python3 scripts/handoff.py validate` (see the `code-quality-gate` skill), so a corrupted log fails the gate before review on every tool.
+`append` is pre-approved per tool at adoption time — one-time consumer setup, not dispatch-time work; the reference's Adoption Guide § Handoff Append Pre-Approval holds the per-tool table. What holds at runtime: `append` is the only sanctioned agent write to the log, a raw write is denied (Claude Code hooks) or caught deterministically — the quality gate runs `python3 scripts/agent-team/handoff.py validate` (see the `code-quality-gate` skill), so a corrupted log fails the gate before review on every tool.

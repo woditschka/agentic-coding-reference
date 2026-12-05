@@ -63,7 +63,7 @@ Two more samples: [`samples/generic/`](samples/generic/) carries no build toolch
 
 ### Use with an agent tool
 
-Open any sample directory. Configuration loads automatically; one `AGENTS.md` and one `.claude/skills/` tree serve all four tools. The Mistral Vibe target is experimental: it is built from Vibe 3.1.5's source and documentation and passes the battery, and one pipeline has completed on Vibe, in a by-hand run. Its known gaps are listed in the [cross-tool strategy](docs/cross-tool-strategy.md#mistral-vibe-is-experimental).
+Open any sample directory. Configuration loads automatically; one `AGENTS.md` and one `.claude/skills/` tree serve all four tools. The Mistral Vibe target is experimental: it is built from Vibe 3.1.5's source and documentation and passes the battery, and one pipeline has completed on Vibe, in a headless run outside the eval bench. Its known gaps are listed in the [cross-tool strategy](docs/cross-tool-strategy.md#mistral-vibe-is-experimental).
 
 ```bash
 cd samples/go/                     # or samples/java-spring-boot/, samples/generic/
@@ -71,7 +71,7 @@ claude                             # or copilot, opencode, vibe
 > Let's discuss the feature for rate-limiting the public API
 ```
 
-The session interviews you, then the specialists take over; every hop is appended to `.scratch/handoff.jsonl`. Watch it from a second terminal with `python3 scripts/handoff.py view`.
+The session interviews you, then the specialists take over; every hop is appended to `.scratch/handoff.jsonl`. Watch it from a second terminal with `python3 scripts/agent-team/handoff.py view`.
 
 ### Adopt in your own project
 
@@ -83,7 +83,7 @@ claude
 > /materialize ../my-service       # installs the runtime; project files are kept
 ```
 
-An upgrade replaces the runtime whole (`.claude/` skills, agents, hooks, schemas) and keeps every project-owned file. Those files, and the specialist whose opinion each brief carries:
+An upgrade replaces the runtime whole (skills, agents, schemas, `scripts/agent-team/`) and keeps every project-owned file. Those files, and the specialist whose opinion each brief carries:
 
 ```text
 my-service/
@@ -123,6 +123,7 @@ The steps, the three distribution channels, and the no-clone plugin install are 
 ### Go further
 
 - **Choose or configure an agent tool.** [`cross-tool-strategy.md`](docs/cross-tool-strategy.md) holds the rules-file, skill, and agent matrices, the IDE paths, and the tool-choice framework.
+- **Run it on Mistral Vibe.** [`mistral-vibe.md`](docs/mistral-vibe.md): an additional, experimental target on a Mistral model; what is shared, and the handling that exists there alone.
 - **Run it on open-weight models.** [`open-weight-models.md`](docs/open-weight-models.md) maps the two pinned tiers to a provider, per tool.
 - **Run it with more than one person.** [`human-teams.md`](docs/human-teams.md): one checkout and one slice per person; claims live in the team's tracker.
 - **Run one product across more than one repository.** [`product-workspace.md`](docs/product-workspace.md), partly built: the umbrella and its members, the tiers of truth, the cross-repository change set.

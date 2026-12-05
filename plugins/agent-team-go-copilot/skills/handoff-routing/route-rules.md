@@ -1,9 +1,9 @@
 # Route Rules — the generated decision inventory
 
-<!-- GENERATED from scripts/handoff/routing.py — do not edit by hand;
+<!-- GENERATED from scripts/agent-team/handoff/routing.py — do not edit by hand;
      regenerated and drift-gated upstream in the reference. -->
 
-Every rule `scripts/handoff.py route` can print, with its decision kind and
+Every rule `scripts/agent-team/handoff.py route` can print, with its decision kind and
 dispatch target. The decision JSON names the matched rule; this inventory is
 the lookup. The narrative contract is `route-spec.md`; the judgment-facing
 summaries are `SKILL.md`'s. A target of *(computed)* is resolved from the log

@@ -4,7 +4,7 @@
 Usage: harness/render-route-rules.py [--check]
 
 Walks the decision constructors in
-harness/core/scripts/handoff/routing.py (_dispatch, _bounce, _blocked,
+harness/core/scripts/agent-team/handoff/routing.py (_dispatch, _bounce, _blocked,
 _escalate) by AST and writes the complete rule inventory to
 harness/core/.claude/skills/handoff-routing/route-rules.md: every rule
 `route` can print, with its decision kind and dispatch target. --check
@@ -24,8 +24,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import write_guard  # noqa: E402
 
-ROUTING = HERE / "core" / "scripts" / "handoff" / "routing.py"
-RECORDS = HERE / "core" / "scripts" / "handoff" / "records.py"
+ROUTING = HERE / "core" / "scripts" / "agent-team" / "handoff" / "routing.py"
+RECORDS = HERE / "core" / "scripts" / "agent-team" / "handoff" / "records.py"
 OUTPUT = HERE / "core" / ".claude" / "skills" / "handoff-routing" / "route-rules.md"
 
 USAGE = "usage: harness/render-route-rules.py [--check]"
@@ -57,10 +57,10 @@ def constructor_name(func: ast.expr) -> str | None:
 HEADER = """\
 # Route Rules — the generated decision inventory
 
-<!-- GENERATED from scripts/handoff/routing.py — do not edit by hand;
+<!-- GENERATED from scripts/agent-team/handoff/routing.py — do not edit by hand;
      regenerated and drift-gated upstream in the reference. -->
 
-Every rule `scripts/handoff.py route` can print, with its decision kind and
+Every rule `scripts/agent-team/handoff.py route` can print, with its decision kind and
 dispatch target. The decision JSON names the matched rule; this inventory is
 the lookup. The narrative contract is `route-spec.md`; the judgment-facing
 summaries are `SKILL.md`'s. A target of *(computed)* is resolved from the log

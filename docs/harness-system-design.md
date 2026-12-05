@@ -8,7 +8,7 @@ Sections follow the transported system-design shape: package structure, contract
 
 ## Package Structure
 
-The Python lives in five trees with one direction of flow. The shipped runtime under `harness/core/scripts/` is what a consumer runs. The producer tooling under `harness/` renders that runtime into the samples and the marketplace and never ships. The battery under `harness/verify_harness/` reads both. The eval bench under `evals/` and the tools under `tools/` sit beside them, and one tools module is vendored into the runtime.
+The Python lives in five trees with one direction of flow. The shipped runtime under `harness/core/scripts/agent-team/` is what a consumer runs. The producer tooling under `harness/` renders that runtime into the samples and the marketplace and never ships. The battery under `harness/verify_harness/` reads both. The eval bench under `evals/` and the tools under `tools/` sit beside them, and one tools module is vendored into the runtime.
 
 ### Shipped Runtime
 
@@ -53,7 +53,7 @@ The Python lives in five trees with one direction of flow. The shipped runtime u
 | `.claude/hooks/*.py` | hooks | Five Claude Code backstops: the sanctioned append form, the ledger write guard, the stop guard, the continue-only resume, the rules-file guard. The stop guard holds the main session while `route` names a dispatch, and also answers Mistral Vibe's `post_agent` hook. The continue-only guard also answers Vibe's `pre_tool` hook on `agents.send_message`, unchanged. `.scratch/stop-guard.json` holds, per session id, its nudge count and the ledger position of its last nudge, keeping the newest 20 sessions. The ledger write guard denies `tee` with any options and operands before the log path. It matches the path without regard to case, repeated slashes or `.` segments. The append hook gives a glob spelling of a path option the normal prompt |
 | `.vibe/hooks/vibe_spawn_guard.py` | hooks | One Mistral Vibe guard behind two `.vibe/hooks.toml` entries. As a `session_start` hook it prints the spawn rule and the roster of `.vibe/agents/` as context. As a strict `pre_tool` hook on the spawn call it denies a spawn that names no configuration. |
 
-The stack slices under `harness/stacks/<stack>/scripts/` ship no Python: each carries a `layout-defaults.toml` and the stack-default tests ([ADR: vendored suites assert harness-owned facts](adr/2026-07-06-the-python-core.md)); the generic stack adds the verb dispatcher `gate.sh`.
+The stack slices under `harness/stacks/<stack>/scripts/agent-team/` ship no Python: each carries a `layout-defaults.toml` and the stack-default tests ([ADR: vendored suites assert harness-owned facts](adr/2026-07-06-the-python-core.md)); the generic stack adds the verb dispatcher `gate.sh`.
 
 Execution model, as it exists:
 
@@ -146,7 +146,7 @@ Run folders are ground truth and every view is derived; a development version's 
 | Route-rule inventory | Generated from the four decision constructors; drift fails battery step 3j; three rules live outside the inventory: the dirty-log and unreadable-layout blocks the CLI raises before routing, and `override`, which `route-override` records | `render-route-rules.py`, `route-rules.md` | [ADR](adr/2026-07-02-deterministic-routing-engines.md) |
 | Cost attribution | A subagent transcript is one dispatch. A step's window selects the transcripts it overlaps and sums each whole, exact while no two dispatches of one agent type overlap. The slice roll-up windows messages instead. A tier variant joins its base type; a transcript with no agent type or no placeable stamp is dropped; the mtime bound prunes on the last write | `accounting.py`, `handoff/cost.py` | [ADR](adr/2026-07-15-the-eval-bench.md), [ADR](adr/2026-07-06-the-python-core.md) |
 | Layout table | Each package reads only its own sections through its own reader; the schema resolves named keys; the routing core reads the extra reviewers and the grading switch | `scripts/layout.toml`, the three config modules | [ADR](adr/2026-06-12-docs-as-harness-project-api.md), [ADR](adr/2026-07-17-module-derivation.md) |
-| Stack defaults | Two tables only, merged key by key under the project's layout; a foreign key fails the load | `scripts/layout-defaults.toml`, `grading/config.py` | [ADR](adr/2026-06-18-the-reviewer-roster.md) |
+| Stack defaults | Two tables only, merged key by key under the project's layout; a foreign key fails the load | `scripts/agent-team/layout-defaults.toml`, `grading/config.py` | [ADR](adr/2026-06-18-the-reviewer-roster.md) |
 | Review plan | An engine-authored record per build pass naming risk, scope, basis, and roster; a gray plan defers to the planner; absent or invalid plans fail closed to the full roster | `grading.py`, `grading/planner.py` | [ADR](adr/2026-06-18-the-reviewer-roster.md), [ADR](adr/2026-06-11-model-tiering.md) |
 | Change set | One definition of the diff under review, shared by every reviewer and the grader; the snapshot never touches the real index. A product workspace yields one set per present member beside the project's, every path spelled from the project | `changeset/emit.py`, `changeset/git_facts.py` | [ADR](adr/2026-06-21-fresh-eyes-review-changeset.md) |
 | Grading facts | Six facts read from the ledger, every one null on an absent or unreadable log | `grading/handoff_facts.py` | [ADR](adr/2026-06-05-the-change-grader.md) |
@@ -208,7 +208,7 @@ Every input the harness's Python reads is bounded, and no path is hot: the cost 
 | One slice's handoff ledger (`.scratch/handoff.jsonl`) | Tens of records; the largest recorded eval ledger holds 62 lines | Per dispatch, bounded by the slice's retry and review caps | One appending process at a time; every reader loads the whole file | Read whole into a list of records; routing scans it once per call |
 | The recorded eval corpus (`evals/results/runs/`) | 307 committed ledgers, 7,338 lines in total | Per committed run | Read-only by the replay and summarize scripts | Loaded folder by folder; never indexed |
 | A fuzz run (`fuzz-handoff.py`, `fuzz-grading.py`) | 250 ledgers of up to 14 lines, and 25 projects of up to 10 records, by default | Per invocation, by flag | Generated and discarded in one process | Plain lists; the differential comparison is a per-ledger equality |
-| A change set (`scripts/changeset.py`) | The working tree's diff against the slice's starting commit: tens of files | Per slice | One reader | Read once through the git gateway; classified by a single pass over the paths |
+| A change set (`scripts/agent-team/changeset.py`) | The working tree's diff against the slice's starting commit: tens of files | Per slice | One reader | Read once through the git gateway; classified by a single pass over the paths |
 
 - **Hot paths:** none. Every script runs once per hook or dispatch over the bounded inputs above.
 - **Limits:** none imposed by the deployment beyond the sandbox's file allow-list. A hand-written structure appears nowhere in the tree; every collection is a standard-library type.
@@ -254,7 +254,7 @@ Boundaries validate; internal code trusts its contracts. Every input in the tabl
 | Terminal output | `handoff/schema.py`, `grading/conventions.py`, `grading/coverage.py` | One sanitizer drops control and direction characters from every string the handoff engine prints; route output is ASCII-escaped JSON; the two grading maps drop control bytes from every line they list |
 | Child processes | `handoff.py` | The engine child is a constant sibling path with list argv, an isolated interpreter, and a timeout; the battery's confinement steps gate every spawn and every write in the glue |
 
-One boundary the installers do not hold. The engines run from the project's `scripts/` directory and the hooks from `.claude/hooks/` and `.vibe/hooks/`, at install-time verification and in every session, so Python resolves imports there first. A file the repository plants in any of them under a standard-library name runs with the developer's privileges. Installing the harness into a repository therefore trusts those trees, as running its build does. An untrusted repository belongs in `claude-dev` ([tools/agent-dev](../tools/agent-dev/README.md)).
+One boundary the installers do not hold. The engines run from the project's `scripts/agent-team/` directory and the hooks from `.claude/hooks/` and `.vibe/hooks/`, at install-time verification and in every session, so Python resolves imports there first. A file the repository plants in one of them under a standard-library name runs with the developer's privileges. Installing the harness into a repository therefore trusts that tree, as running its build does. An untrusted repository belongs in `claude-dev` ([tools/agent-dev](../tools/agent-dev/README.md)).
 
 Guardrails with their decisions:
 

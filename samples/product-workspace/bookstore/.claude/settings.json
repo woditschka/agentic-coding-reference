@@ -67,6 +67,9 @@
       "../bookstore-api",
       "../bookstore-backend",
       "../bookstore-web"
+    ],
+    "ask": [
+      "Edit(/scripts/agent-team/**)"
     ]
   },
   "sandbox": {

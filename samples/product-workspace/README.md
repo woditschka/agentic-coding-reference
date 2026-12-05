@@ -26,7 +26,7 @@ samples/product-workspace/materialize-workspace.sh /tmp/bookstore-ws   # four re
 cd /tmp/bookstore-ws/bookstore                                          # every harness session starts here
 ```
 
-From there `scripts/changeset.py --name-only` lists a member's edit as `../bookstore-backend/...`, `scripts/grading.py review-plan` records the members map, and `scripts/gate.sh verify` runs every verb in each present member, the contract member first.
+From there `scripts/agent-team/changeset.py --name-only` lists a member's edit as `../bookstore-backend/...`, `scripts/agent-team/grading.py review-plan` records the members map, and `scripts/agent-team/gate.sh verify` runs every verb in each present member, the contract member first.
 
 ## Build and run
 

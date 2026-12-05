@@ -39,10 +39,16 @@ EXPECTED_PAIRS = {
 SOME_PROJECT_KEY = "MY_VAR"
 SOME_PROJECT_VALUE = "keep"
 SOME_HOOK_BODY = "#!/usr/bin/env python3\n"
+ENGINE_ASK_RULE = "Edit(/scripts/agent-team/**)"
+SOME_PROJECT_RULE = "Edit(/vendor/**)"
+
+
+def hook_path(name: str) -> str:
+    return f".claude/hooks/{name}"
 
 
 def hook_command(name: str, runner: str = "python3") -> str:
-    return f'{runner} "${{CLAUDE_PROJECT_DIR}}/.claude/hooks/{name}"'
+    return f'{runner} "${{CLAUDE_PROJECT_DIR}}/{hook_path(name)}"'
 
 
 def hook_entry(matcher: str, *names: str) -> dict:
@@ -69,10 +75,10 @@ class EnsurePresentRefresh(unittest.TestCase):
         self.settings = self.root / ".claude" / "settings.json"
 
     def deliver_hooks(self, names=HOOKS):
-        hooks_dir = self.root / ".claude" / "hooks"
-        hooks_dir.mkdir(exist_ok=True)
         for name in names:
-            (hooks_dir / name).write_text(SOME_HOOK_BODY, encoding="utf-8")
+            path = self.root / hook_path(name)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(SOME_HOOK_BODY, encoding="utf-8")
 
     def write_settings(self, settings: dict):
         self.settings.write_text(json.dumps(settings) + "\n", encoding="utf-8")
@@ -121,6 +127,35 @@ class EnsurePresentRefresh(unittest.TestCase):
         self.assertEqual(settings["env"][SOME_PROJECT_KEY], SOME_PROJECT_VALUE)
         self.assertEqual(set(registered_pairs(settings)), EXPECTED_PAIRS)
 
+    def test_the_engine_directory_ask_rule_is_added_beside_a_project_rule(self):
+        self.write_settings({"permissions": {"ask": [SOME_PROJECT_RULE]}})
+        result = self.run_refresh()
+        self.assertEqual(result.returncode, 0)
+        self.assertIn(f"permissions.ask:{ENGINE_ASK_RULE}", result.stdout)
+        self.assertEqual(
+            self.read_settings()["permissions"]["ask"],
+            [SOME_PROJECT_RULE, ENGINE_ASK_RULE],
+        )
+
+    def test_a_project_deny_of_the_engine_directory_stands_for_the_ask_rule(self):
+        self.write_settings({"permissions": {"deny": [ENGINE_ASK_RULE]}})
+        self.assertEqual(self.run_refresh().returncode, 0)
+        self.assertEqual(
+            self.read_settings()["permissions"], {"deny": [ENGINE_ASK_RULE]}
+        )
+
+    def test_a_project_allow_of_the_engine_directory_is_not_opposed(self):
+        self.write_settings({"permissions": {"allow": [ENGINE_ASK_RULE]}})
+        self.assertEqual(self.run_refresh().returncode, 0)
+        self.assertEqual(
+            self.read_settings()["permissions"], {"allow": [ENGINE_ASK_RULE]}
+        )
+
+    def test_a_permissions_value_that_is_no_object_is_left(self):
+        self.write_settings({"permissions": "none"})
+        self.assertEqual(self.run_refresh().returncode, 0)
+        self.assertEqual(self.read_settings()["permissions"], "none")
+
     def test_stop_event_hook_registers_when_delivered(self):
         self.deliver_hooks()
         self.write_settings({})
@@ -134,6 +169,22 @@ class EnsurePresentRefresh(unittest.TestCase):
         self.write_settings({})
         self.run_refresh()
         self.assertNotIn(STOP, self.read_settings().get("hooks", {}))
+
+    def test_a_hook_directory_outside_the_project_root_is_left(self):
+        self.deliver_hooks()
+        own = {
+            "matcher": "Bash",
+            "hooks": [
+                {
+                    "type": "command",
+                    "command": "python3 ~/.claude/hooks/handoff-allow.py",
+                }
+            ],
+        }
+        self.write_settings({"hooks": {PRE_TOOL_USE: [own]}})
+        self.run_refresh()
+        settings = json.loads(self.settings.read_text(encoding="utf-8"))
+        self.assertIn(own, settings["hooks"][PRE_TOOL_USE])
 
     def test_a_second_refresh_reports_no_change(self):
         self.deliver_hooks()

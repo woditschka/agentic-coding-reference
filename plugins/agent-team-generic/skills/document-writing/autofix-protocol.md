@@ -1,6 +1,6 @@
 # Autofix Eligibility on Owned Doc Paths
 
-The closed eligibility rules for `tag: "autofix"` findings on the expert-owned doc paths, shipped once from the harness core beside the stack's `review-checks.md`, whose checklist applies them. Root's apply procedure lives in the `handoff-routing` skill § Root-Applied Autofix on Doc Paths; `scripts/handoff.py audit-autofix` re-checks the bounds mechanically at gate time.
+The closed eligibility rules for `tag: "autofix"` findings on the expert-owned doc paths, shipped once from the harness core beside the stack's `review-checks.md`, whose checklist applies them. Root's apply procedure lives in the `handoff-routing` skill § Root-Applied Autofix on Doc Paths; `scripts/agent-team/handoff.py audit-autofix` re-checks the bounds mechanically at gate time.
 
 ## Autofix on Design-Doc Paths
 
@@ -16,7 +16,7 @@ A finding may carry `tag: "autofix"` on a design-doc path only when **every** co
 
 Findings that fail any of these conditions on a design-doc path must use `tag: "blocked"` or `tag: "clarify"` with `clarify_target: "system-design-expert"`. Coherence, PRD-boundary, and project-specific coherence findings on design-doc paths are **never** autofix-eligible — regardless of how mechanical the fix appears, they exercise architectural judgement and route to system-design-expert.
 
-The conditions are also re-checked mechanically at gate time by `python3 scripts/handoff.py audit-autofix` (the `code-quality-gate` skill's autofix audit) — if doc-reviewer mis-tags a finding, the gate fails closed.
+The conditions are also re-checked mechanically at gate time by `python3 scripts/agent-team/handoff.py audit-autofix` (the `code-quality-gate` skill's autofix audit) — if doc-reviewer mis-tags a finding, the gate fails closed.
 
 ## Autofix on the PRD Path
 

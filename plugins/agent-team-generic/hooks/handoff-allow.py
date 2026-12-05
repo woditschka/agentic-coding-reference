@@ -4,7 +4,7 @@
 A PreToolUse backstop: it never denies, and a malformed payload defers, so the
 worst case is the permission prompt the pipeline had before it existed. The
 approval assumes the project root as the working directory, where the relative
-`scripts/handoff.py` is the project's own engine. A command naming another
+`scripts/agent-team/handoff.py` is the project's own engine. A command naming another
 log, schema directory, or layout file defers.
 """
 
@@ -23,7 +23,7 @@ ALLOW_DECISION = json.dumps(
     separators=(",", ":"),
 )
 
-SANCTIONED_PREFIX = "python3 scripts/handoff.py "
+SANCTIONED_PREFIX = "python3 scripts/agent-team/handoff.py "
 
 # No chaining, output redirection, or substitution metacharacter may appear
 # on the command line.
@@ -43,7 +43,7 @@ PATH_OPTIONS = ("--file", "--schemas", "--layout")
 # substring test can tell the two apart, so only the canonical append line,
 # matched whole with the quoted delimiter as its tail, counts as a heredoc.
 HEREDOC_APPEND_LINE = re.compile(
-    r"^python3 scripts/handoff\.py append [A-Za-z0-9][A-Za-z0-9_-]* "
+    r"^python3 scripts/agent-team/handoff\.py append [A-Za-z0-9][A-Za-z0-9_-]* "
     r"<<(?P<quote>['\"])(?P<delim>[A-Za-z_][A-Za-z0-9_]*)(?P=quote)$"
 )
 

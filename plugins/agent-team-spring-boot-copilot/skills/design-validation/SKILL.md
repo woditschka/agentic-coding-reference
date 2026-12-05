@@ -165,7 +165,7 @@ Schema: [`schemas/scratch/consultation-response.schema.json`](../../../schemas/s
 
 ### Append-only discipline (both dispatch types)
 
-Append your record via `python3 scripts/handoff.py append <type>` — it validates against the schema and writes canonically (`handoff-append` skill). Never edit, reorder, or delete prior records — `supersedes_record_at` is how you correct a prior decision.
+Append your record via `python3 scripts/agent-team/handoff.py append <type>` — it validates against the schema and writes canonically (`handoff-append` skill). Never edit, reorder, or delete prior records — `supersedes_record_at` is how you correct a prior decision.
 
 ### Example Records
 

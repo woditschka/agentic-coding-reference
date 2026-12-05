@@ -4,7 +4,7 @@ The vocabulary a reader needs before the rest of this reference makes sense. It 
 
 ## The Tool
 
-An **agent tool** (Claude Code, GitHub Copilot CLI, OpenCode, Mistral Vibe) is a program that runs a language model in a loop against a repository. The model reads files, runs commands, edits code, and decides its own next step until the task is done or it needs a person. The person types goals; the tool does the legwork. This reference supports four. The Mistral Vibe target is experimental: it passes the battery, and one pipeline has completed on Vibe, in a by-hand run. The [cross-tool strategy](cross-tool-strategy.md) compares the four and [lists Vibe's known gaps](cross-tool-strategy.md#mistral-vibe-is-experimental).
+An **agent tool** (Claude Code, GitHub Copilot CLI, OpenCode, Mistral Vibe) is a program that runs a language model in a loop against a repository. The model reads files, runs commands, edits code, and decides its own next step until the task is done or it needs a person. The person types goals; the tool does the legwork. This reference supports four. The Mistral Vibe target is experimental: it passes the battery, and one pipeline has completed on Vibe, in a headless run outside the eval bench. The [cross-tool strategy](cross-tool-strategy.md) compares the four and [lists Vibe's known gaps](cross-tool-strategy.md#mistral-vibe-is-experimental).
 
 A **model** is the language model behind the tool. Models differ in capability and in price per token, and a tool can run different models for different roles. The harness pins two tiers. The judgment tier carries requirements, design, involved implementation, security review, and grading; the standard tier carries routine implementation, checklist review, and routing. [ADR 2026-06-11](adr/2026-06-11-model-tiering.md) holds the split and the cost math; [`open-weight-models.md`](open-weight-models.md) maps the tiers to a provider that serves open-weight models.
 
@@ -52,7 +52,7 @@ my-service/
 ├── .claude/
 │   ├── skills/            # the skills; all four tools read this one tree
 │   ├── agents/            # the agents, Claude Code form
-│   ├── hooks/             # the hooks; Claude Code, and the stop guard on Vibe
+│   ├── hooks/             # the hook scripts
 │   └── settings.json      # Claude Code settings: hook registration, permissions
 ├── .github/agents/        # the same agents, Copilot CLI form
 ├── .opencode/agents/      # the same agents, OpenCode form
@@ -60,7 +60,8 @@ my-service/
 ├── docs/                  # the durable specs: long-term memory (prd, system design, adr/, briefs)
 ├── .scratch/              # the handoff log: working memory, gitignored
 ├── schemas/               # one schema per handoff record type
-├── scripts/               # the engines the skills call, plus the project's layout.toml
+├── scripts/               # the project's layout.toml and its own scripts
+│   └── agent-team/        # the engines the skills call
 └── src/                   # the application
 ```
 

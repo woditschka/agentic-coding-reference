@@ -103,11 +103,11 @@ The model pins name the same release in each tool's syntax on three tools. Mistr
 
 The Copilot pin is a two-entry fallback chain: Copilot silently substitutes its session default for an unavailable model, so the chain pins the fallback to the prior same-tier release. Running the pins on another provider is an operator-side mapping per tool with the pins untouched; [`open-weight-models.md`](open-weight-models.md#the-mapping) carries it, Copilot CLI's session-level own-provider variables included. Invocation differs per tool. Claude Code invokes skills with `/<skill>` and delegates via the Agent tool. OpenCode references `.claude/skills/<skill>/SKILL.md` and delegates with `@mention`. Copilot CLI uses `/fleet` for parallel review. Mistral Vibe loads a `user-invocable` skill with `/<skill>` and delegates through `agents.spawn`. Vibe rejects an agent file whose `active_model` names an alias the session does not define, and never falls back to the session's model.
 
-The tier ladder ([ADR 2026-09-01](adr/2026-06-11-model-tiering.md)) is tool-neutral: the deterministic router names `feature-implementer-routine` for `routine`-rated initial implementations and all-autofix fix rounds, and its decision is the same on every tool. Every recorded run executed on Claude Code; no run has measured Copilot CLI or OpenCode. On Mistral Vibe the dispatch of a named agent was observed once, by hand. The variant pins the checklist tier's model, so the saving lands on Claude Code, Copilot CLI and OpenCode. On Mistral Vibe the variant stays as a file, so the router needs no per-tool branch, and it runs the same model as the plain implementer. The Claude Code copy also pins the tier's `effort`; the Copilot, OpenCode and Vibe mirrors carry no effort control. The battery fails a Vibe head on any other alias. Adherence is prompt-discipline like every dispatch. `handoff.py tier` re-derives the tier the ledger prescribes; which agent file a tool loaded is not recorded, so adherence shows in cost, never in the ledger.
+The tier ladder ([ADR 2026-09-01](adr/2026-06-11-model-tiering.md)) is tool-neutral: the deterministic router names `feature-implementer-routine` for `routine`-rated initial implementations and all-autofix fix rounds, and its decision is the same on every tool. Every recorded run executed on Claude Code; no run has measured Copilot CLI or OpenCode. On Mistral Vibe the dispatch of a named agent was observed in two interactive sessions. The variant pins the checklist tier's model, so the saving lands on Claude Code, Copilot CLI and OpenCode. On Mistral Vibe the variant stays as a file, so the router needs no per-tool branch, and it runs the same model as the plain implementer. The Claude Code copy also pins the tier's `effort`; the Copilot, OpenCode and Vibe mirrors carry no effort control. The battery fails a Vibe head on any other alias. Adherence is prompt-discipline like every dispatch. `handoff.py tier` re-derives the tier the ledger prescribes; which agent file a tool loaded is not recorded, so adherence shows in cost, never in the ledger.
 
 ### What Holds on Each Tool
 
-The pipeline's guarantees sit in two places. The engine is `scripts/handoff.py` with its router, append gates and the doctor: any root that runs the commands gets it. The harness's hooks are registered on Claude Code; two of them are also registered on Mistral Vibe, which has one guard of its own. A guarantee the harness depends on belongs in the engine; a hook may add convenience on top.
+The pipeline's guarantees sit in two places. The engine is `scripts/agent-team/handoff.py` with its router, append gates and the doctor: any root that runs the commands gets it. The harness's hooks are registered on Claude Code; two of them are also registered on Mistral Vibe, which has one guard of its own. A guarantee the harness depends on belongs in the engine; a hook may add convenience on top.
 
 | Guarantee | Where it lives | Claude Code | Copilot CLI | OpenCode | Mistral Vibe |
 |---|---|---|---|---|---|
@@ -156,6 +156,8 @@ These statements bound the table.
 Every recorded eval run executed on Claude Code. The Copilot CLI and OpenCode columns state what the engine does and what each tool's documentation says; no run has measured either. The Mistral Vibe column states what Vibe's source at 3.1.5 shows, apart from the findings below.
 
 #### Mistral Vibe Is Experimental
+
+[`mistral-vibe.md`](mistral-vibe.md) states what is shared, what the tool does differently, and the handling that exists on Vibe alone.
 
 The Mistral Vibe target is experimental: a consumer may select it, and it is not a supported path until the label drops. Proven: the target is built from Vibe 3.1.5's source and documentation and passes the battery, and one slice has run end to end on Vibe 3.2.0 (below). Not proven: two `vibe-dev` conditions, a session on a local-model peer and `cleanup --all` beside the other tools' images. The label drops when every condition of the by-hand run in [ADR 2026-11-28](adr/2026-11-28-mistral-vibe-as-a-fourth-tool.md#dropping-the-experimental-label) passes.
 
@@ -301,7 +303,7 @@ Each tool's capabilities below are a snapshot; the `Status:` line at the top of 
 
 ### When to Use Mistral Vibe
 
-The target is experimental ([§ Mistral Vibe Is Experimental](#mistral-vibe-is-experimental)). This section states what Vibe's source at 3.1.5 shows. One pipeline has completed on Vibe, in a by-hand run.
+The target is experimental ([§ Mistral Vibe Is Experimental](#mistral-vibe-is-experimental)). This section states what Vibe's source at 3.1.5 shows. One pipeline has completed on Vibe, in a headless run outside the eval bench.
 
 **Use it when:**
 - The team standardizes on Mistral models

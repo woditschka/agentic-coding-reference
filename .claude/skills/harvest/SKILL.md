@@ -34,7 +34,7 @@ Compare the source project's harness runtime against the materialized harness (c
 
 Source projects may be set up with any subset of the four supported tools (the `init` skill selects them via `[harness] tools`). For each category below, if the source project does not have the path, skip it — a partial-tool downstream is valid and not a harvest signal.
 
-Read `[harness] channel` from the source's `scripts/layout.toml` first. On the marketplace channel only the engine sliver lives in the tree (`scripts/`, `schemas/scratch/`, `.claude/templates/`) — compare only those categories. The brief realization row is channel-independent, because every channel carries `docs/`. Every absent skill, agent, or hook reflects the channel, not a deletion.
+Read `[harness] channel` from the source's `scripts/layout.toml` first. On the marketplace channel only the engine sliver lives in the tree (`scripts/agent-team/`, `schemas/scratch/`, `.claude/templates/`) — compare only those categories. The brief realization row is channel-independent, because every channel carries `docs/`. Every absent skill, agent, or hook reflects the channel, not a deletion.
 
 | Category | Source | Harness (core ∪ stacks/<stack>) |
 |---|---|---|
@@ -44,10 +44,9 @@ Read `[harness] channel` from the source's `scripts/layout.toml` first. On the m
 | OpenCode agents | `<project>/.opencode/agents/*.md` | `.opencode/agents/*.md` |
 | Mistral Vibe agents | `<project>/.vibe/agents/*.toml` (the head of top-level keys; the `instructions` string is the rendered body) | `.vibe/agents/*.toml` |
 | Templates | `<project>/.claude/templates/*.md` | `.claude/templates/*.md` |
-| Hooks | `<project>/.claude/hooks/*.py` (hooks and their test siblings) | `.claude/hooks/*.py` |
-| Mistral Vibe hook scripts | `<project>/.vibe/hooks/*.py` (scripts and their test siblings) | `.vibe/hooks/*.py` |
+| Hook scripts | `<project>/.claude/hooks/*.py` and `<project>/.vibe/hooks/*.py` (scripts and their test siblings) | the same path |
 | Scratch schemas | `<project>/schemas/scratch/*.json` | `schemas/scratch/*.json` |
-| Harness scripts | `<project>/scripts/*.py` | `scripts/*.py` |
+| Harness scripts | `<project>/scripts/agent-team/` (engines, packages, suites) | `scripts/agent-team/` |
 | Rules | `<project>/AGENTS.md` | *(stack-specific; compare against `stacks/<stack>` only if carried there)* |
 | Brief realization | `<project>/docs/<brief>.md` § Language Realization | `.claude/skills/doctor/templates/<brief>.realization.md` under `stacks/<stack>`, where the stack ships one; no fragment, no comparison |
 
@@ -162,9 +161,9 @@ Schemas carry both **structural** content (record types, required-field lists, t
 
 A schema that is structurally identical across stacks lives in `core/`; one that embeds a stack pattern lives in `stacks/<stack>/`. If a `core/` schema gains a language-specific pattern, split that schema to the stacks (see Layer moves).
 
-### Harness Scripts (`scripts/*.py`)
+### Harness Scripts (`scripts/agent-team/`)
 
-The engines `handoff.py`, `grading.py`, and `changeset.py` live in `core/scripts/`, their suites under `core/scripts/tests/` — shared by every stack. A logic improvement to any of them is harvested to `core/`. The per-stack grading suites (`tests/grading/test_config_layout.py`, `test_features_layout.py`, under `stacks/<stack>/scripts/tests/grading/`) pin the stack's shipped defaults and module strategies, never a downstream's layout; a downstream edit to them is the orphan case, not a harvest. The skeleton layout is pinned by `harness/tests/test_stack_layouts.py`, so a harvested skeleton change updates that table too. `scripts/layout.toml` is project configuration: never harvest its module rules. After a `core/` script change, run every stack's script-test suite via re-materialize, not just the source stack's.
+The engines `handoff.py`, `grading.py`, and `changeset.py` live in `core/scripts/agent-team/`, their suites under `core/scripts/agent-team/tests/` — shared by every stack. A logic improvement to any of them is harvested to `core/`. The per-stack grading suites (`tests/grading/test_config_layout.py`, `test_features_layout.py`, under `stacks/<stack>/scripts/agent-team/tests/grading/`) pin the stack's shipped defaults and module strategies, never a downstream's layout; a downstream edit to them is the orphan case, not a harvest. The skeleton layout is pinned by `harness/tests/test_stack_layouts.py`, so a harvested skeleton change updates that table too. `scripts/layout.toml` is project configuration: never harvest its module rules. After a `core/` script change, run every stack's script-test suite via re-materialize, not just the source stack's.
 
 ### ADR Files (`docs/adr/*.md`)
 

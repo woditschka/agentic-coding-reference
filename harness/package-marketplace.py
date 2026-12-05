@@ -23,6 +23,7 @@ import write_guard  # noqa: E402
 from registry import (  # noqa: E402
     ENGINE_SLIVER,
     FAILURE_EXIT,
+    HOOK_DIRS,
     PLUGIN_NAMESPACE,
     PLUGIN_TOOLS,
     STACKS,
@@ -66,6 +67,7 @@ HOOK_COMMAND_SHAPE = re.compile(
 )
 PROJECT_HOOK_PREFIX = "${CLAUDE_PROJECT_DIR}/.claude/hooks/"
 PLUGIN_HOOK_PREFIX = "${CLAUDE_PLUGIN_ROOT}/hooks/"
+PLUGIN_HOOK_SOURCE = HERE / "core" / HOOK_DIRS["claude"]
 # An agent body names an on-demand skill read by its backticked project path.
 # In a plugin the skills sit in the tool's cache: Claude Code substitutes the
 # variable when it loads the body; Copilot has no such variable, so its render
@@ -104,13 +106,17 @@ def report(message: str) -> None:
     print(message, file=sys.stderr)
 
 
-def copy_merged(stack: str, rel_src: str, dest: Path) -> None:
-    """Copy a merged core-then-stack subtree into dest, the stack winning on overlap."""
+def copy_merged(
+    stack: str, rel_src: str, dest: Path, skip: tuple[str, ...] = ()
+) -> None:
+    """Copy a merged core-then-stack subtree into dest, the stack winning on overlap; skip names subtrees left out."""
     for layer in ("core", f"stacks/{stack}"):
         src = HERE / layer / rel_src
         if not src.is_dir():
             continue
         for rel in runtime_files(src):
+            if f"{rel_src}/{rel}".startswith(skip):
+                continue
             target = dest / rel
             write_guard.mkdir(target.parent, parents=True, exist_ok=True)
             write_guard.copy(src / rel, target)
@@ -193,11 +199,11 @@ def _render_hooks(plugin_dir: Path) -> str:
     # The hooks are Claude-specific. The test_* siblings ship too, as every
     # shipped engine carries its tests. An empty glob is a renamed or gutted
     # hooks dir: fail loud, never a plugin whose hooks.json points at nothing.
-    hook_files = sorted((HERE / "core/.claude/hooks").glob("*.py"))
+    hook_files = sorted(PLUGIN_HOOK_SOURCE.glob("*.py"))
     if not hook_files:
         raise PackageError(
             "package-marketplace: no hooks under "
-            f"{HERE / 'core/.claude/hooks'} — dir renamed or gutted"
+            f"{PLUGIN_HOOK_SOURCE} — dir renamed or gutted"
         )
     hooks = plugin_dir / "hooks"
     write_guard.mkdir(hooks)
@@ -244,8 +250,9 @@ def _render_engine(stack: str, plugin_dir: Path) -> None:
     # project-relative path, so a consumer installs the sliver into the
     # project once through the setup skill.
     engine = plugin_dir / "_engine"
+    # The hook scripts run from the plugin root, never from the project.
     for sliver in ENGINE_SLIVER:
-        copy_merged(stack, sliver, engine / sliver)
+        copy_merged(stack, sliver, engine / sliver, skip=tuple(HOOK_DIRS.values()))
     write_guard.copy(
         HERE / "init/core/gitignore-runtime.txt", engine / ".gitignore-block"
     )

@@ -20,7 +20,7 @@ from _loader import ROOT, load
 _SCRIPT = ROOT / "materialize.py"
 
 materialize = load("materialize", "materialize.py")
-doctor = load("doctor", "core/scripts/doctor.py")
+doctor = load("doctor", "core/scripts/agent-team/doctor.py")
 refresh_chapters = load("refresh_chapters", "rules-file/refresh-chapters.py")
 registry = load("registry", "registry.py")
 
@@ -58,6 +58,7 @@ SLUGS_OUTSIDE_REGISTRY = ("java", "", "..", "../core", "/etc")
 MALFORMED_TOOLS_VALUES = ('"claude"', '["claude", 42]', "[]")
 RETIRED_NOTE = "  [retired — harness/retired-paths.txt]"
 A_RETIRED_ENGINE = "scripts/score-change.py"
+A_FORMER_HOOK = ".claude/hooks/handoff-allow.sh"
 A_RETIRED_SKILL = ".claude/skills/doc-review/SKILL.md"
 A_RETIRED_TOOL_SURFACE = ".junie"
 INSTALLED_SPEC_VERSION = "0.9.9"
@@ -71,9 +72,9 @@ TOOL_SURFACES = (
     ".vibe/agents",
 )
 ENGINE_SLIVER = (
-    "scripts/handoff.py",
-    "scripts/doctor.py",
-    "scripts/doctor-expectations.toml",
+    "scripts/agent-team/handoff.py",
+    "scripts/agent-team/doctor.py",
+    "scripts/agent-team/doctor-expectations.toml",
     "schemas/scratch/prd-entry.schema.json",
     ".claude/templates/escalations.md",
 )
@@ -145,7 +146,7 @@ class RosterParity(unittest.TestCase):
         self.assertEqual(dirs, expected)
         self.assertIn(".claude/skills", dirs)
         self.assertIn("schemas/scratch", dirs)
-        self.assertNotIn("scripts/handoff.py", dirs)
+        self.assertNotIn("scripts/agent-team/handoff.py", dirs)
 
     def test_gitignore_runtime_matches_doctor_runtime_paths(self):
         # .scratch/ is per-session state, deliberately absent from the doctor.
@@ -189,7 +190,9 @@ class RosterParity(unittest.TestCase):
     def test_the_doctor_tool_roster_matches_the_registry(self):
         # The doctor ships to consumers and cannot import the registry.
         manifest = tomllib.loads(
-            (ROOT / "core/scripts/doctor-expectations.toml").read_text(encoding="utf-8")
+            (ROOT / "core/scripts/agent-team/doctor-expectations.toml").read_text(
+                encoding="utf-8"
+            )
         )
         expected = {
             tool: f"{row['agents_dir']}/{{name}}{row['suffix']}"
@@ -202,7 +205,9 @@ class RosterParity(unittest.TestCase):
             self.assertIn(row["agents_dir"], doctor.MARKETPLACE_PLUGIN_PATHS, tool)
 
     def test_the_grading_planner_treats_every_tool_root_as_runtime(self):
-        with mock.patch.object(sys, "path", [str(ROOT / "core/scripts"), *sys.path]):
+        with mock.patch.object(
+            sys, "path", [str(ROOT / "core/scripts/agent-team"), *sys.path]
+        ):
             planner = importlib.import_module("grading.planner")
         for tool, row in registry.TOOLS.items():
             tool_root = row["agents_dir"].split("/", 1)[0] + "/"
@@ -223,14 +228,20 @@ class ExtrasDetection(unittest.TestCase):
         extras = (
             ".claude/skills/tdd-workflow/STALE.md",
             ".claude/skills/custom-x/SKILL.md",
-            "scripts/retired-engine.py",
-            "scripts/stack.sh",
+            "scripts/agent-team/retired-engine.py",
         )
-        project_owned = ("scripts/layout.toml", "scripts/backlog.sh")
+        project_owned = (
+            "scripts/layout.toml",
+            "scripts/backlog.sh",
+            "scripts/stack.sh",
+            "scripts/my-own-tool.py",
+        )
         for rel in extras:
             plant(target, rel)
         plant(target, "scripts/layout.toml", COPY_LAYOUT)
         plant(target, "scripts/backlog.sh")
+        plant(target, "scripts/stack.sh")
+        plant(target, "scripts/my-own-tool.py")
 
         reported = extras_of(run_materialize("go", target))
         for rel in extras:
@@ -239,15 +250,28 @@ class ExtrasDetection(unittest.TestCase):
             self.assertNotIn(rel, reported)
 
     def test_manifest_covered_extra_is_annotated_retired(self):
+        # The project is on the former layout: the engines sat in scripts/.
         target = a_target(self)
-        run_materialize("go", target)
         plant(target, A_RETIRED_ENGINE)
         plant(target, A_RETIRED_SKILL)
+        plant(target, A_FORMER_HOOK)
         plant(target, "scripts/my-own-tool.py")
         reported = extras_of(run_materialize("go", target))
         self.assertIn(A_RETIRED_ENGINE + RETIRED_NOTE, reported)
         self.assertIn(A_RETIRED_SKILL + RETIRED_NOTE, reported)
-        self.assertIn("scripts/my-own-tool.py", reported)
+        self.assertIn(A_FORMER_HOOK + RETIRED_NOTE, reported)
+        self.assertNotIn("scripts/my-own-tool.py", reported)
+
+    def test_a_retired_name_beside_the_engine_directory_is_the_projects(self):
+        # Once the engine directory exists, scripts/ holds the project's own
+        # files, and one of them may carry a name the harness once used.
+        target = a_target(self)
+        run_materialize("go", target)
+        plant(target, A_RETIRED_ENGINE)
+        plant(target, A_FORMER_HOOK)
+        reported = extras_of(run_materialize("go", target))
+        self.assertNotIn(A_RETIRED_ENGINE + RETIRED_NOTE, reported)
+        self.assertIn(A_FORMER_HOOK + RETIRED_NOTE, reported)
 
     def test_a_retired_directory_outside_the_runtime_dirs_is_reported(self):
         # A retired tool surface is no runtime dir any more, so the extras
@@ -458,12 +482,75 @@ class MarketplaceChannel(unittest.TestCase):
             self.assertTrue((target / engine).is_file(), engine)
 
 
+class VibePathMove(unittest.TestCase):
+    """The project's Vibe files follow the harness scripts to their new place."""
+
+    FORMER = 'allowlist = ["python3 scripts/handoff.py", "make test"]\n# my own note\n'
+
+    def test_a_former_path_moves_once_its_script_is_installed(self):
+        target = a_target(self)
+        plant(target, ".vibe/config.toml", self.FORMER)
+        plant(target, "scripts/agent-team/handoff.py")
+        self.assertIn(".vibe/config.toml", materialize.move_former_paths(target))
+        self.assertEqual(
+            (target / ".vibe/config.toml").read_text(encoding="utf-8"),
+            self.FORMER.replace("scripts/handoff.py", "scripts/agent-team/handoff.py"),
+        )
+        self.assertIn("no change", materialize.move_former_paths(target))
+
+    def test_a_former_path_stays_while_its_script_is_not_installed(self):
+        target = a_target(self)
+        plant(target, ".vibe/config.toml", self.FORMER)
+        self.assertIn("no change", materialize.move_former_paths(target))
+        self.assertEqual(
+            (target / ".vibe/config.toml").read_text(encoding="utf-8"), self.FORMER
+        )
+
+    def test_a_hook_command_that_names_an_engine_follows_it(self):
+        target = a_target(self)
+        former = 'command = "python3 scripts/handoff.py route"\n'
+        plant(target, ".vibe/hooks.toml", former)
+        plant(target, "scripts/agent-team/handoff.py")
+        materialize.move_former_paths(target)
+        self.assertEqual(
+            (target / ".vibe/hooks.toml").read_text(encoding="utf-8"),
+            'command = "python3 scripts/agent-team/handoff.py route"\n',
+        )
+
+    def test_a_longer_path_ending_in_a_former_name_stays(self):
+        target = a_target(self)
+        other = 'allowlist = ["python3 tools/scripts/handoff.py"]\n'
+        plant(target, ".vibe/config.toml", other)
+        plant(target, "scripts/agent-team/handoff.py")
+        self.assertIn("no change", materialize.move_former_paths(target))
+
+    def test_the_generic_gate_command_follows_its_dispatcher(self):
+        layout = '[gate]\ncommand = "scripts/gate.sh verify"\n'
+        target = a_target(self, layout)
+        plant(target, "scripts/agent-team/gate.sh")
+        self.assertIn("scripts/layout.toml", materialize.move_former_paths(target))
+        self.assertEqual(
+            (target / "scripts/layout.toml").read_text(encoding="utf-8"),
+            '[gate]\ncommand = "scripts/agent-team/gate.sh verify"\n',
+        )
+
+    def test_a_gate_command_behind_dot_slash_follows_too(self):
+        target = a_target(self, '[gate]\ncommand = "./scripts/gate.sh verify"\n')
+        plant(target, "scripts/agent-team/gate.sh")
+        materialize.move_former_paths(target)
+        self.assertEqual(
+            (target / "scripts/layout.toml").read_text(encoding="utf-8"),
+            '[gate]\ncommand = "./scripts/agent-team/gate.sh verify"\n',
+        )
+
+
 class SpecVersionRestamp(unittest.TestCase):
     """The one deterministic layout.toml write follows the installed doctor manifest."""
 
     def target_with_layout(self, body):
         target = a_target(self, body)
-        (target / "scripts" / "doctor-expectations.toml").write_text(
+        (target / "scripts" / "agent-team").mkdir()
+        (target / "scripts" / "agent-team" / "doctor-expectations.toml").write_text(
             f'spec_version = "{INSTALLED_SPEC_VERSION}"\n', encoding="utf-8"
         )
         return target
@@ -516,42 +603,49 @@ class VerifyRuntime(unittest.TestCase):
     def test_passing_suites_verify_clean(self):
         target = self._target(
             **{
-                "scripts/tests/__init__.py": "",
-                "scripts/tests/test_a.py": A_PASSING_SUITE,
+                "scripts/agent-team/tests/__init__.py": "",
+                "scripts/agent-team/tests/test_a.py": A_PASSING_SUITE,
                 ".claude/hooks/test_b.py": A_PASSING_HOOK_SUITE,
             }
         )
-        suites = ["scripts/tests/test_a.py", ".claude/hooks/test_b.py"]
+        suites = [
+            "scripts/agent-team/tests/test_a.py",
+            ".claude/hooks/test_b.py",
+        ]
         self.assertEqual(materialize.verify_runtime(target, suites), 0)
 
     def test_failing_suite_is_counted(self):
         target = self._target(
             **{
-                "scripts/tests/__init__.py": "",
-                "scripts/tests/test_a.py": A_PASSING_SUITE,
-                "scripts/tests/test_bad.py": A_FAILING_SUITE,
+                "scripts/agent-team/tests/__init__.py": "",
+                "scripts/agent-team/tests/test_a.py": A_PASSING_SUITE,
+                "scripts/agent-team/tests/test_bad.py": A_FAILING_SUITE,
             }
         )
-        suites = ["scripts/tests/test_a.py", "scripts/tests/test_bad.py"]
+        suites = [
+            "scripts/agent-team/tests/test_a.py",
+            "scripts/agent-team/tests/test_bad.py",
+        ]
         self.assertEqual(materialize.verify_runtime(target, suites), 1)
 
     def test_project_authored_test_is_never_executed(self):
         target = self._target(
             **{
-                "scripts/tests/__init__.py": "",
-                "scripts/tests/test_a.py": A_PASSING_SUITE,
-                "scripts/tests/test_project_own.py": A_FAILING_SUITE,
+                "scripts/agent-team/tests/__init__.py": "",
+                "scripts/agent-team/tests/test_a.py": A_PASSING_SUITE,
+                "scripts/agent-team/tests/test_project_own.py": A_FAILING_SUITE,
                 "scripts/test_project_root.py": A_FAILING_SUITE,
             }
         )
         self.assertEqual(
-            materialize.verify_runtime(target, ["scripts/tests/test_a.py"]), 0
+            materialize.verify_runtime(target, ["scripts/agent-team/tests/test_a.py"]),
+            0,
         )
 
     def test_installed_suites_filters_to_test_files(self):
         installed = {
-            "scripts/handoff.py",
-            "scripts/tests/test_handoff.py",
+            "scripts/agent-team/handoff.py",
+            "scripts/agent-team/tests/test_handoff.py",
             ".claude/hooks/test_handoff_allow.py",
             ".claude/hooks/handoff-allow.py",
             ".claude/skills/doctor/test_data.md",
@@ -559,48 +653,57 @@ class VerifyRuntime(unittest.TestCase):
         }
         self.assertEqual(
             sorted(materialize._installed_suites(installed)),
-            [".claude/hooks/test_handoff_allow.py", "scripts/tests/test_handoff.py"],
+            [
+                ".claude/hooks/test_handoff_allow.py",
+                "scripts/agent-team/tests/test_handoff.py",
+            ],
         )
 
     def test_nested_suite_runs_as_a_named_module(self):
         target = self._target(
             **{
-                "scripts/tests/__init__.py": "",
-                "scripts/tests/handoff/__init__.py": "",
-                "scripts/tests/handoff/test_bad.py": A_FAILING_SUITE,
+                "scripts/agent-team/tests/__init__.py": "",
+                "scripts/agent-team/tests/handoff/__init__.py": "",
+                "scripts/agent-team/tests/handoff/test_bad.py": A_FAILING_SUITE,
             }
         )
-        suites = ["scripts/tests/handoff/test_bad.py"]
+        suites = ["scripts/agent-team/tests/handoff/test_bad.py"]
         self.assertEqual(materialize.verify_runtime(target, suites), 1)
 
     def test_missing_suite_fails_instead_of_silently_skipping(self):
-        target = self._target(**{"scripts/tests/__init__.py": ""})
-        suites = ["scripts/tests/test_gone.py"]
+        target = self._target(**{"scripts/agent-team/tests/__init__.py": ""})
+        suites = ["scripts/agent-team/tests/test_gone.py"]
         self.assertEqual(materialize.verify_runtime(target, suites), 1)
 
     def test_scripts_root_suite_runs_as_a_named_module(self):
-        target = self._target(**{"scripts/test_top.py": A_FAILING_SUITE})
-        self.assertEqual(materialize.verify_runtime(target, ["scripts/test_top.py"]), 1)
+        suite = "scripts/agent-team/test_top.py"
+        target = self._target(**{suite: A_FAILING_SUITE})
+        self.assertEqual(materialize.verify_runtime(target, [suite]), 1)
 
     def test_truncated_suite_counts_as_failure(self):
         # An empty suite file imports clean and runs nothing; it must fail on
         # either branch (exit 5 on 3.12+, the zero-tests check on 3.11).
         target = self._target(
-            **{"scripts/tests/__init__.py": "", "scripts/tests/test_a.py": ""}
+            **{
+                "scripts/agent-team/tests/__init__.py": "",
+                "scripts/agent-team/tests/test_a.py": "",
+            }
         )
         self.assertEqual(
-            materialize.verify_runtime(target, ["scripts/tests/test_a.py"]), 1
+            materialize.verify_runtime(target, ["scripts/agent-team/tests/test_a.py"]),
+            1,
         )
 
     def test_all_skipped_suite_is_not_a_failure(self):
         target = self._target(
             **{
-                "scripts/tests/__init__.py": "",
-                "scripts/tests/test_a.py": AN_ALL_SKIPPED_SUITE,
+                "scripts/agent-team/tests/__init__.py": "",
+                "scripts/agent-team/tests/test_a.py": AN_ALL_SKIPPED_SUITE,
             }
         )
         self.assertEqual(
-            materialize.verify_runtime(target, ["scripts/tests/test_a.py"]), 0
+            materialize.verify_runtime(target, ["scripts/agent-team/tests/test_a.py"]),
+            0,
         )
 
     def test_forced_color_output_still_counts_runs_and_skips(self):
@@ -608,13 +711,16 @@ class VerifyRuntime(unittest.TestCase):
         # does not strip; the counters must read through the SGR escapes.
         target = self._target(
             **{
-                "scripts/tests/__init__.py": "",
-                "scripts/tests/test_a.py": AN_ALL_SKIPPED_SUITE,
+                "scripts/agent-team/tests/__init__.py": "",
+                "scripts/agent-team/tests/test_a.py": AN_ALL_SKIPPED_SUITE,
             }
         )
         with mock.patch.dict(os.environ, {"FORCE_COLOR": "1"}):
             self.assertEqual(
-                materialize.verify_runtime(target, ["scripts/tests/test_a.py"]), 0
+                materialize.verify_runtime(
+                    target, ["scripts/agent-team/tests/test_a.py"]
+                ),
+                0,
             )
 
     def test_stale_pycache_is_purged_before_the_run(self):
@@ -622,15 +728,16 @@ class VerifyRuntime(unittest.TestCase):
         # pre-existing cache artifact could stay import-valid across the install.
         target = self._target(
             **{
-                "scripts/tests/__init__.py": "",
-                "scripts/tests/test_a.py": A_PASSING_SUITE,
-                "scripts/tests/__pycache__/test_a.cpython-311.pyc": ANY_CONTENT,
+                "scripts/agent-team/tests/__init__.py": "",
+                "scripts/agent-team/tests/test_a.py": A_PASSING_SUITE,
+                "scripts/agent-team/tests/__pycache__/test_a.cpython-311.pyc": ANY_CONTENT,
             }
         )
         self.assertEqual(
-            materialize.verify_runtime(target, ["scripts/tests/test_a.py"]), 0
+            materialize.verify_runtime(target, ["scripts/agent-team/tests/test_a.py"]),
+            0,
         )
-        self.assertFalse((target / "scripts/tests/__pycache__").exists())
+        self.assertFalse((target / "scripts/agent-team/tests/__pycache__").exists())
 
     def test_caller_pythonpath_is_ignored(self):
         pythonpath_only = a_target(self)
@@ -639,14 +746,17 @@ class VerifyRuntime(unittest.TestCase):
         )
         target = self._target(
             **{
-                "scripts/tests/__init__.py": "",
-                "scripts/tests/test_a.py": "import helper_only_on_pythonpath\n"
+                "scripts/agent-team/tests/__init__.py": "",
+                "scripts/agent-team/tests/test_a.py": "import helper_only_on_pythonpath\n"
                 + A_PASSING_SUITE,
             }
         )
         with mock.patch.dict(os.environ, {"PYTHONPATH": str(pythonpath_only)}):
             self.assertEqual(
-                materialize.verify_runtime(target, ["scripts/tests/test_a.py"]), 1
+                materialize.verify_runtime(
+                    target, ["scripts/agent-team/tests/test_a.py"]
+                ),
+                1,
             )
 
     def test_diagnostic_tail_strips_control_characters(self):
@@ -657,14 +767,17 @@ class VerifyRuntime(unittest.TestCase):
         self.assertEqual(tail, ["early line", "AssertionError: boom ]0;ttail"])
         target = self._target(
             **{
-                "scripts/tests/__init__.py": "",
-                "scripts/tests/test_bad.py": A_FAILING_SUITE,
+                "scripts/agent-team/tests/__init__.py": "",
+                "scripts/agent-team/tests/test_bad.py": A_FAILING_SUITE,
             }
         )
         captured = io.StringIO()
         with contextlib.redirect_stderr(captured):
             self.assertEqual(
-                materialize.verify_runtime(target, ["scripts/tests/test_bad.py"]), 1
+                materialize.verify_runtime(
+                    target, ["scripts/agent-team/tests/test_bad.py"]
+                ),
+                1,
             )
         text = captured.getvalue()
         self.assertIn("FAILED", text)
@@ -896,7 +1009,7 @@ class RulesFileMigration(unittest.TestCase):
                 self.assertIn("nothing was installed", result.stderr)
                 self.assertNotIn("Traceback", result.stderr)
                 self.assertEqual(list(outside.iterdir()), [])
-                self.assertFalse((target / "scripts/handoff.py").exists())
+                self.assertFalse((target / "scripts/agent-team/handoff.py").exists())
 
     def test_a_self_referential_project_file_is_refused_without_a_traceback(self):
         target = a_target(self)
@@ -914,7 +1027,7 @@ class RulesFileMigration(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("nothing was installed", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
-        self.assertFalse((target / "scripts/handoff.py").exists())
+        self.assertFalse((target / "scripts/agent-team/handoff.py").exists())
 
     def test_a_project_without_a_legacy_file_reports_no_migration(self):
         target = a_target(self, COPY_LAYOUT)

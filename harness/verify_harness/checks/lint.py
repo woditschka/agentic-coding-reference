@@ -152,9 +152,9 @@ def check_ruff_lint(b: Battery) -> None:
 # mypy refuses a same-named file and package in one build, so each
 # composition-root entry is checked alone, after the pyproject scope.
 ENTRY_MODULES = (
-    "harness/core/scripts/handoff.py",
-    "harness/core/scripts/grading.py",
-    "harness/core/scripts/changeset.py",
+    "harness/core/scripts/agent-team/handoff.py",
+    "harness/core/scripts/agent-team/grading.py",
+    "harness/core/scripts/agent-team/changeset.py",
 )
 
 
@@ -183,7 +183,7 @@ def check_mypy(b: Battery) -> None:
 
 
 # The one-way import graph of the scripts composition root, keyed by path
-# relative to core/scripts; the value is the set of local modules a file may
+# relative to core/scripts/agent-team; the value is the set of local modules a file may
 # depend on. A file absent from the table fails loudly.
 IMPORT_LOCAL_ROOTS = {
     "changeset",
@@ -389,7 +389,7 @@ class ImportTree:
 def _gated_trees() -> tuple[ImportTree, ImportTree]:
     """Return the two gated trees under the current harness root."""
     scripts = ImportTree(
-        base=HERE / "core/scripts",
+        base=HERE / "core/scripts/agent-team",
         label="scripts",
         table_name="IMPORT_ALLOWED",
         table=IMPORT_ALLOWED,
@@ -463,6 +463,10 @@ def _file_import_problems(tree: ImportTree, file: Path) -> list[str]:
     return problems
 
 
+_ENGINE_PART = "agent-team"
+_HOOK_SUBDIRS = ("hooks", "claude", "vibe")
+
+
 def _import_tree_problems(tree: ImportTree) -> tuple[int, list[str]]:
     """Check one tree's import graph, returning its module count and the problems."""
     files = [
@@ -470,6 +474,8 @@ def _import_tree_problems(tree: ImportTree) -> tuple[int, list[str]]:
         for file in sorted(tree.base.rglob("*.py"))
         if "__pycache__" not in file.parts
         and "tests" not in file.relative_to(tree.base).parts
+        # A hook script is a standalone program beside the composition root.
+        and file.relative_to(tree.base).parts[0] not in _HOOK_SUBDIRS
     ]
     problems = [
         problem for file in files for problem in _file_import_problems(tree, file)
@@ -499,14 +505,18 @@ def check_import_boundaries(b: Battery) -> None:
 def _local_names(file: Path) -> set[str]:
     """Return the module names a shipped file resolves locally at runtime."""
     siblings = {path.stem for path in file.parent.glob("*.py")}
-    if "scripts" not in file.parts:
+    if _ENGINE_PART not in file.parts:
         return siblings
-    # A file under a scripts/ tree runs with the scripts root on sys.path, and
-    # a stack's scripts tree ships merged with core's, so core's root modules
-    # and packages are runtime siblings of a stack test.
-    roots = [Path(*file.parts[: file.parts.index("scripts") + 1])]
+    # A file under an engine tree runs with the engine root on sys.path, and
+    # a stack's engine tree ships merged with core's, so core's root modules
+    # and packages are runtime siblings of a stack test. A hook script runs
+    # from its own directory and resolves nothing above it.
+    engine_root = Path(*file.parts[: file.parts.index(_ENGINE_PART) + 1])
+    if file.parent.parent == engine_root and file.parent.name in _HOOK_SUBDIRS:
+        return siblings
+    roots = [engine_root]
     if HERE / "stacks" in file.parents:
-        roots.append(HERE / "core/scripts")
+        roots.append(HERE / "core/scripts/agent-team")
     for root in roots:
         siblings |= {path.stem for path in root.glob("*.py")}
         siblings |= {
@@ -605,7 +615,7 @@ LOADED_BY_PATH = ("doctor.py",)
 def check_annotation_evaluation(b: Battery) -> None:
     """Evaluate every shipped signature annotation on this interpreter."""
     b.note("annotation evaluation (shipped runtime)")
-    scripts = HERE / "core" / "scripts"
+    scripts = HERE / "core" / "scripts" / "agent-team"
     modules = sorted(
         path
         for path in scripts.rglob("*.py")

@@ -3,7 +3,7 @@
 
 Usage: harness/render-gitignore-block.py [--check]
 
-Reads RUNTIME_PATHS in harness/core/scripts/doctor.py and writes
+Reads RUNTIME_PATHS in harness/core/scripts/agent-team/doctor.py and writes
 harness/init/core/gitignore-runtime.txt: the fixed header, the .scratch/
 ledger line, then one line per runtime path, a directory in its /* form so a
 declared extension can be re-included beneath it. --check compares instead of
@@ -23,7 +23,7 @@ sys.path.insert(0, str(HERE))
 
 import write_guard  # noqa: E402
 
-DOCTOR = HERE / "core" / "scripts" / "doctor.py"
+DOCTOR = HERE / "core" / "scripts" / "agent-team" / "doctor.py"
 OUTPUT = HERE / "init" / "core" / "gitignore-runtime.txt"
 USAGE = "usage: harness/render-gitignore-block.py [--check]"
 CHECK_ARGV_LENGTH = 2

@@ -18,7 +18,7 @@ Clear the scratch directory, survey unimplemented PRD requirements, and recommen
 
 This skill drives the **outer loop** of the four-nested-loop pipeline (inner / middle / outer / architectural). Each `/next` run picks one REQ to work on next; the actual slice (`prd-entry` record) is authored by `product-requirements-expert` and may cover the full REQ or just a portion of it. See [`agentic-harness.md`](../handoff-routing/agentic-harness.md) for the loop model and the two-layer model (requirements vs slices).
 
-The candidate set is deterministic: `scripts/backlog.py candidates` computes it from the PRD, git history, and the project-owned connector `scripts/backlog.sh`. Solo work leaves the connector as shipped, unbound, and the set is PRD minus git. A team binds the connector to its tracker, and the same command adds the board's order and claims. The ranking judgment and the slicing tags below are this skill's; the set is the engine's.
+The candidate set is deterministic: `scripts/agent-team/backlog.py candidates` computes it from the PRD, git history, and the project-owned connector `scripts/backlog.sh`. Solo work leaves the connector as shipped, unbound, and the set is PRD minus git. A team binds the connector to its tracker, and the same command adds the board's order and claims. The ranking judgment and the slicing tags below are this skill's; the set is the engine's.
 
 ## Slicing Triage
 
@@ -42,7 +42,7 @@ A skill cannot invoke `/clear` — slash commands run in the harness, not Claude
 
 ## Instructions
 
-1. Reset scratch state — guarded. When `.scratch/handoff.jsonl` exists, run `python3 scripts/handoff.py route` first. `no-active-slice` clears the reset. Any other decision stops the reset: dispatch nothing the decision names, state the slice and what it owes, and ask the user to discard or resume it. The reset waits for that answer and takes `.scratch/` alone, never the working tree. A `blocked` `human-consultation` is a paused elicitation awaiting the human's answer, never stale state. Never wipe an in-flight slice. On a clear or confirmed reset:
+1. Reset scratch state — guarded. When `.scratch/handoff.jsonl` exists, run `python3 scripts/agent-team/handoff.py route` first. `no-active-slice` clears the reset. Any other decision stops the reset: dispatch nothing the decision names, state the slice and what it owes, and ask the user to discard or resume it. On discard, the user's word clears the reset. On resume, or when no reply can arrive, end this skill and follow the decision. The reset takes `.scratch/` alone, never the working tree. A `blocked` `human-consultation` is a paused elicitation awaiting the human's answer, never stale state. Never wipe an in-flight slice. On a clear or confirmed reset:
 
    ```bash
    rm -rf .scratch && mkdir -p .scratch/tmp
@@ -51,7 +51,7 @@ A skill cannot invoke `/clear` — slash commands run in the harness, not Claude
 2. Compute the candidate set:
 
    ```bash
-   python3 scripts/backlog.py candidates
+   python3 scripts/agent-team/backlog.py candidates
    ```
 
    The report's first line states the connector: `none` (no file), `unbound` (the shipped skeleton), `bound` with the board item count, or `skipped`. Then:
@@ -93,12 +93,12 @@ A skill cannot invoke `/clear` — slash commands run in the harness, not Claude
      - <board title>
    ```
 
-6. Stop and wait for the user to choose. A pick from the `claimed` list is a takeover: state the owner and ask for the reason once before proceeding. A confirmed pick exits through the intake contract: append an `intake-decision` for the pick's REQ (`author: "human"`; `request` quoting the pick as the owner stated it; `decisions` quoting any decisions stated with it; `source: "intake-discussion"`). Then run `python3 scripts/handoff.py route --record` — `intake-ready` dispatches `product-requirements-expert` to author the first `prd-entry`, carrying the slicing tag. The triage above already classified the intake, so the `pipeline-coordinator` hop would only re-derive it. If step 1 was skipped, run `route` before recording: `no-active-slice` clears the way; any other decision surfaces to the user. A `[depends-on]` pick starts with its dependency: re-run the triage for that REQ instead of dispatching. If the user chooses a `[bounce]` candidate, route to `product-requirements-expert` to revise the REQ in `docs/prd.md` first, not to the full pipeline.
+6. Stop and wait for the user to choose. A pick from the `claimed` list is a takeover: state the owner and ask for the reason once before proceeding. A confirmed pick exits through the intake contract: append an `intake-decision` for the pick's REQ (`author: "human"`; `request` quoting the pick as the owner stated it; `decisions` quoting any decisions stated with it; `source: "intake-discussion"`). Then run `python3 scripts/agent-team/handoff.py route --record` — `intake-ready` dispatches `product-requirements-expert` to author the first `prd-entry`, carrying the slicing tag. The triage above already classified the intake, so the `pipeline-coordinator` hop would only re-derive it. If step 1 was skipped, run `route` before recording: `no-active-slice` clears the way; any other decision is handled as step 1 states. A `[depends-on]` pick starts with its dependency: re-run the triage for that REQ instead of dispatching. If the user chooses a `[bounce]` candidate, route to `product-requirements-expert` to revise the REQ in `docs/prd.md` first, not to the full pipeline.
 
 7. Notify the board:
 
    ```bash
-   python3 scripts/backlog.py claim REQ-XX-NNN
+   python3 scripts/agent-team/backlog.py claim REQ-XX-NNN
    ```
 
    Runs after the pick is recorded and routed, so the ledger is the local truth and the board is told from it. Without a bound connector it prints that the claim is by hand. A failed claim prints the connector's message: relay it and continue — the pick stands, and the human moves the ticket by hand.

@@ -308,21 +308,37 @@ install_sim() {
   # and confirm the path is re-ensured while the project's own line survives (the
   # append-once freeze this replaces would have left the dropped path missing).
   printf 'my-own-secret/\n' >> "$consumer/.gitignore"
-  grep -vxF 'scripts/doctor.py' "$consumer/.gitignore" > "$consumer/.gitignore.x" \
+  grep -vxF 'scripts/agent-team/doctor.py' "$consumer/.gitignore" > "$consumer/.gitignore.x" \
     && mv "$consumer/.gitignore.x" "$consumer/.gitignore"
   if ! bash "$cache/setup.sh" "$consumer" >/dev/null 2>&1; then
     echo "FAIL[$plugin]: setup.sh re-run (gitignore re-ensure) exited non-zero" >&2; fail=1; return
   fi
-  if ! grep -qxF 'scripts/doctor.py' "$consumer/.gitignore"; then
+  if ! grep -qxF 'scripts/agent-team/doctor.py' "$consumer/.gitignore"; then
     echo "FAIL[$plugin]: setup.sh did not re-ensure a dropped runtime path (upgrade freeze)" >&2; fail=1; return
   fi
   if [ "$(grep -cxF 'my-own-secret/' "$consumer/.gitignore" || true)" != 1 ]; then
     echo "FAIL[$plugin]: setup.sh lost or duplicated a project .gitignore line" >&2; fail=1; return
   fi
 
-  # setup.sh must PRUNE retired engine files on re-run — the removal half of
-  # an upgrade. Plant a manifest-listed retired file plus one declared as a
-  # project extension: the first must be removed, the second kept and named.
+  # setup.sh must PRUNE retired engine files on the upgrade from the former
+  # layout — the removal half of an upgrade. Without the engine directory, and
+  # with the former router in scripts/, the project reads as one an older
+  # install wrote into scripts/ itself. Plant a manifest-listed retired file
+  # plus one declared as a project extension: the first must be removed, the
+  # second kept and named.
+  # A project's own scripts/handoff.py is no former router: with no engine
+  # directory beside it, a retired name under scripts/ still stays.
+  rm -rf "$consumer/scripts/agent-team"
+  printf 'the project wrote this\n' > "$consumer/scripts/handoff.py"
+  printf 'mine\n' > "$consumer/scripts/score-change.py"
+  if ! bash "$cache/setup.sh" "$consumer" >/dev/null 2>&1; then
+    echo "FAIL[$plugin]: setup.sh re-run (project-owned handoff.py) exited non-zero" >&2; fail=1; return
+  fi
+  if [ ! -f "$consumer/scripts/score-change.py" ] || [ ! -f "$consumer/scripts/handoff.py" ]; then
+    echo "FAIL[$plugin]: setup.sh pruned beside a handoff.py that is no former router" >&2; fail=1; return
+  fi
+  rm -rf "$consumer/scripts/agent-team"
+  printf 'DEFAULT_LOG = ".scratch/handoff.jsonl"\n' > "$consumer/scripts/handoff.py"
   printf 'stale\n' > "$consumer/scripts/score-change.py"
   printf 'mine\n' > "$consumer/scripts/cc_accounting.py"
   python3 - "$consumer/scripts/layout.toml" <<'PY'
@@ -351,6 +367,17 @@ PY
   if ! grep -q 'prune: kept scripts/cc_accounting.py' <<<"$pout"; then
     echo "FAIL[$plugin]: prune did not report the kept extension" >&2; fail=1; return
   fi
+
+  # Once the engine directory exists, a file beside it is the project's, and a
+  # retired name on it is a coincidence: the next run leaves it.
+  printf 'mine now\n' > "$consumer/scripts/score-change.py"
+  if ! bash "$cache/setup.sh" "$consumer" >/dev/null 2>&1; then
+    echo "FAIL[$plugin]: setup.sh re-run (project script at a retired name) exited non-zero" >&2; fail=1; return
+  fi
+  if [ ! -f "$consumer/scripts/score-change.py" ]; then
+    echo "FAIL[$plugin]: setup.sh pruned a project script beside the engine directory" >&2; fail=1; return
+  fi
+  rm -f "$consumer/scripts/score-change.py"
   # Restore the pristine consumer for the checks below — the extension probe
   # was scenario scaffolding, not part of the simulated project.
   rm -f "$consumer/scripts/cc_accounting.py"
@@ -367,7 +394,7 @@ PY
 
   # engines present and gitignored; project-owned files stay tracked.
   if ! ( cd "$consumer"
-    for f in scripts/handoff.py scripts/doctor.py schemas/scratch/prd-entry.schema.json; do
+    for f in scripts/agent-team/handoff.py scripts/agent-team/doctor.py schemas/scratch/prd-entry.schema.json; do
       [ -f "$f" ] || { echo "missing engine $f" >&2; exit 1; }
       git check-ignore -q "$f" || { echo "engine $f not gitignored" >&2; exit 1; }
     done
@@ -380,7 +407,7 @@ PY
 
   # doctor green AND reports the marketplace untracked invariant.
   local dout
-  if ! dout="$( cd "$consumer" && python3 scripts/doctor.py check 2>&1 )"; then
+  if ! dout="$( cd "$consumer" && python3 scripts/agent-team/doctor.py check 2>&1 )"; then
     echo "FAIL[$plugin]: doctor check exited non-zero" >&2; fail=1; return
   fi
   if ! grep -q 'marketplace channel: no harness runtime files tracked' <<<"$dout"; then
@@ -389,10 +416,10 @@ PY
 
   # handoff engine runs from the installed location: valid appends, invalid rejected.
   local rec='{"type":"prd-entry","req_id":"REQ-MKT-001","ts":"2026-06-14T00:00:00Z","author":"product-requirements-expert","title":"t","summary":"s","acceptance_criteria":["a"],"file_targets":["f"],"test_names":["__T__"]}'
-  if ! ( cd "$consumer" && printf '%s' "${rec/__T__/$vt}" | python3 scripts/handoff.py append prd-entry >/dev/null 2>&1 ); then
+  if ! ( cd "$consumer" && printf '%s' "${rec/__T__/$vt}" | python3 scripts/agent-team/handoff.py append prd-entry >/dev/null 2>&1 ); then
     echo "FAIL[$plugin]: valid record (test '$vt') was rejected" >&2; fail=1; return
   fi
-  if ( cd "$consumer" && printf '%s' "${rec/__T__/$it}" | python3 scripts/handoff.py append prd-entry >/dev/null 2>&1 ); then
+  if ( cd "$consumer" && printf '%s' "${rec/__T__/$it}" | python3 scripts/agent-team/handoff.py append prd-entry >/dev/null 2>&1 ); then
     echo "FAIL[$plugin]: invalid test name '$it' was accepted" >&2; fail=1; return
   fi
   echo "  [$plugin] init → setup → doctor → handoff ok"

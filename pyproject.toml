@@ -120,7 +120,7 @@ python_version = "3.11"
 # assert_never exhaustiveness of the typed-core ADR, while grading is still
 # annotated dict[str, Any] at its record boundary (typing the grading model is
 # a parked follow-up (ADR 2026-07-17, now in 2026-07-06-the-python-core)). The three composition-root
-# entries harness/core/scripts/handoff.py, grading.py, and changeset.py are
+# entries harness/core/scripts/agent-team/handoff.py, grading.py, and changeset.py are
 # DELIBERATELY absent: mypy refuses a same-named file and package in one build
 # ("Duplicate module named 'handoff'"), so the battery's mypy step (verify-harness
 # 1f) runs this pyproject scope first, then each entry alone.
@@ -133,12 +133,12 @@ python_version = "3.11"
 # handoff's record rigor. Brought in one script per tranche, foundation first
 # (registry, then the consumer mutators), so the gate stays green throughout.
 files = [
-    "harness/core/scripts/changeset",
-    "harness/core/scripts/handoff",
-    "harness/core/scripts/grading",
-    "harness/core/scripts/accounting.py",
-    "harness/core/scripts/backlog.py",
-    "harness/core/scripts/doctor.py",
+    "harness/core/scripts/agent-team/changeset",
+    "harness/core/scripts/agent-team/handoff",
+    "harness/core/scripts/agent-team/grading",
+    "harness/core/scripts/agent-team/accounting.py",
+    "harness/core/scripts/agent-team/backlog.py",
+    "harness/core/scripts/agent-team/doctor.py",
     # producer-side orchestration (widening tranche by tranche):
     "harness/registry.py",
     "harness/write_guard.py",

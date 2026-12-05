@@ -92,8 +92,8 @@ class GateVocabularyPins(unittest.TestCase):
         table = (
             "| Check | Verb | Command | What |\n"
             "| Build | `build` | `make build` | compiles |\n"
-            "| Log | `handoff-log` | `python3 scripts/handoff.py validate` | records |\n"
-            "| Audit | `autofix-audit` | `python3 scripts/handoff.py audit-autofix` (procedure below) | fixes |\n"
+            "| Log | `handoff-log` | `python3 scripts/agent-team/handoff.py validate` | records |\n"
+            "| Audit | `autofix-audit` | `python3 scripts/agent-team/handoff.py audit-autofix` (procedure below) | fixes |\n"
         )
         self.assertEqual(
             sync.engine_verbs_in_gate_table(table), {"handoff-log", "autofix-audit"}
@@ -688,7 +688,7 @@ class HandSyncedConstantParity(unittest.TestCase):
     def _load_handoff_pkg():
         import importlib
 
-        scripts = str(ROOT / "core/scripts")
+        scripts = str(ROOT / "core/scripts/agent-team")
         if scripts not in sys.path:
             sys.path.insert(0, scripts)
         return importlib.import_module("handoff")
@@ -698,7 +698,9 @@ class HandSyncedConstantParity(unittest.TestCase):
         import tomllib
 
         return tomllib.loads(
-            (ROOT / "core/scripts/doctor-expectations.toml").read_text(encoding="utf-8")
+            (ROOT / "core/scripts/agent-team/doctor-expectations.toml").read_text(
+                encoding="utf-8"
+            )
         )
 
     def test_reviewer_floor_agrees_across_router_grader_doctor(self):
@@ -1267,8 +1269,8 @@ class ImportBoundaries(unittest.TestCase):
         import shutil
 
         ignore = shutil.ignore_patterns("__pycache__")
-        scripts = Path(root) / "core/scripts"
-        shutil.copytree(lint.HERE / "core/scripts", scripts, ignore=ignore)
+        scripts = Path(root) / "core/scripts/agent-team"
+        shutil.copytree(lint.HERE / "core/scripts/agent-team", scripts, ignore=ignore)
         shutil.copytree(
             lint.HERE / "verify_harness", Path(root) / "verify_harness", ignore=ignore
         )
@@ -1304,7 +1306,7 @@ class ImportBoundaries(unittest.TestCase):
     def test_a_module_missing_from_the_table_fails(self):
         with tempfile.TemporaryDirectory() as td:
             self._copy_trees(td)
-            scripts = Path(td) / "core/scripts"
+            scripts = Path(td) / "core/scripts/agent-team"
             (scripts / "newthing.py").write_text("x = 1\n", encoding="utf-8")
             failed, err = self._run(td)
             self.assertTrue(failed)

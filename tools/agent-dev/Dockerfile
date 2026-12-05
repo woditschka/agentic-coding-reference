@@ -206,8 +206,9 @@ FROM base AS vibe
 # (or `latest`).
 # Vibe ignores a setting it does not know, and its telemetry has no allow-list
 # backstop. So the build reads the installed release's config schema and fails
-# when it no longer defines a setting the launcher declares: a release that
-# renames one never becomes an image. The names are the launcher's own, held
+# when it no longer defines the top-level table of a setting the launcher
+# declares: a release that renames one never becomes an image. A renamed key
+# inside a table is not caught. The names are the launcher's own, held
 # equal to the profile by its suite.
 # Read from the 3.1.5 source, not from a build: the package pins every one of
 # its dependencies, its wheel carries the client binary, and it needs Python

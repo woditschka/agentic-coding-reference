@@ -3,7 +3,7 @@ name: handoff-board
 description: >-
   The reader board for the handoff log: render each slice of
   .scratch/handoff.jsonl — header, review-convergence matrix, timeline —
-  to the terminal via scripts/handoff.py view. Load when the user asks
+  to the terminal via scripts/agent-team/handoff.py view. Load when the user asks
   where the pipeline stands, for a slice status, or for a review-progress
   summary. The writer side lives in handoff-append; routing lives in
   handoff-routing.
@@ -16,7 +16,7 @@ metadata:
 ## One Command
 
 ```bash
-python3 scripts/handoff.py view --markdown [--req-id <id>] [--verbose]
+python3 scripts/agent-team/handoff.py view --markdown [--req-id <id>] [--verbose]
 ```
 
 Renders one board per slice, each three sections top to bottom:
@@ -44,4 +44,4 @@ The terminal collapses long tool output, so the user never sees the raw run. Run
 
 ## Read-Only Discipline
 
-The board is display, never a routing input. Routing decisions come from `scripts/handoff.py route` per the `handoff-routing` skill; machine questions about single records use `latest`. Never parse board output — it is formatted for humans and its layout may change. For raw record inspection, `show` pretty-prints records as JSON.
+The board is display, never a routing input. Routing decisions come from `scripts/agent-team/handoff.py route` per the `handoff-routing` skill; machine questions about single records use `latest`. Never parse board output — it is formatted for humans and its layout may change. For raw record inspection, `show` pretty-prints records as JSON.

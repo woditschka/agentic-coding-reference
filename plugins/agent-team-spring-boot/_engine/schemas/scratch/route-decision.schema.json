@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "agentic-harness://schemas/scratch/route-decision.schema.json",
   "title": "Routing decision (route-decision)",
-  "description": "The decision scripts/handoff.py route printed, appended by the engine when root runs route --record, or by route-override for a dispatch a human or the coordinator orders off the table. It records who was dispatched together and why, so no later call has to infer it from agent records. Agents never append it: the append path refuses the type. The record is not substantive: the rows that route on agent records skip it. The append gate reads it and refuses a dispatch-start whose author the slice's latest decision does not name. The router reads it for the standing halt, for a dispatch repeated with no record between, and for an order to grade. See the handoff-routing skill's route-spec.md § Recorded decisions.",
+  "description": "The decision scripts/agent-team/handoff.py route printed, appended by the engine when root runs route --record, or by route-override for a dispatch a human or the coordinator orders off the table. It records who was dispatched together and why, so no later call has to infer it from agent records. Agents never append it: the append path refuses the type. The record is not substantive: the rows that route on agent records skip it. The append gate reads it and refuses a dispatch-start whose author the slice's latest decision does not name. The router reads it for the standing halt, for a dispatch repeated with no record between, and for an order to grade. See the handoff-routing skill's route-spec.md § Recorded decisions.",
   "type": "object",
   "required": [
     "type",

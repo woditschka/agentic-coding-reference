@@ -21,6 +21,8 @@ from pathlib import Path
 
 from _loader import ROOT
 
+RULES_FILE_GUARD = ".claude/hooks/rules-file-guard.py"
+PLUGIN_RULES_FILE_GUARD = "hooks/rules-file-guard.py"
 REPO = ROOT.parent
 # The last release whose rules file is CLAUDE.md, and an early one whose
 # scaffold predates the gate table; both upgrade to a clean doctor.
@@ -117,7 +119,9 @@ class UpgradeCase(unittest.TestCase):
         rules = (project / "AGENTS.md").read_text(encoding="utf-8")
         self.assertIn(OWNED_LINE, rules)
         self.assertIn("Never create `CLAUDE.md`", rules)
-        report = run(sys.executable, "-B", "scripts/doctor.py", "check", cwd=project)
+        report = run(
+            sys.executable, "-B", "scripts/agent-team/doctor.py", "check", cwd=project
+        )
         self.assertRegex(report.stdout, r"(?m)^\s*0 failure\(s\)", report.stdout[-600:])
         # The doctor that ran is the upgraded one: it holds the rules-file check.
         self.assertIn("rules-file-shadow", report.stdout)
@@ -179,11 +183,11 @@ class CopyAndManifest(UpgradeCase):
         self.assertIn("rules file: CLAUDE.md → AGENTS.md", result.stdout)
         self.assert_migrated(project)
         settings = (project / ".claude" / "settings.json").read_text(encoding="utf-8")
-        self.assertIn("rules-file-guard.py", settings)
+        # The hooks an older release registered stay where they are.
+        self.assertIn(RULES_FILE_GUARD, settings)
+        self.assertNotIn("}/scripts/agent-team/", settings)
         self.assert_hook_silent(
-            project / ".claude" / "hooks" / "rules-file-guard.py"
-            if channel == "copy"
-            else ROOT / "core" / ".claude" / "hooks" / "rules-file-guard.py",
+            (project if channel == "copy" else ROOT / "core") / RULES_FILE_GUARD,
             project,
         )
         # A second upgrade finds nothing left to migrate.
@@ -235,7 +239,7 @@ class Marketplace(UpgradeCase):
                 self.must(run("bash", old / "setup.sh", project))
                 self.add_project_text(project)
                 self.assert_unmigrated_notice(
-                    REPO / "plugins" / PLUGIN[stack] / "hooks" / "rules-file-guard.py",
+                    REPO / "plugins" / PLUGIN[stack] / PLUGIN_RULES_FILE_GUARD,
                     project,
                 )
                 result = self.must(
@@ -243,8 +247,8 @@ class Marketplace(UpgradeCase):
                 )
                 self.assertIn("rules file: CLAUDE.md → AGENTS.md", result.stdout)
                 self.assert_migrated(project)
-                plugin_hooks = REPO / "plugins" / PLUGIN[stack] / "hooks"
-                self.assert_hook_silent(plugin_hooks / "rules-file-guard.py", project)
+                plugin = REPO / "plugins" / PLUGIN[stack]
+                self.assert_hook_silent(plugin / PLUGIN_RULES_FILE_GUARD, project)
 
 
 if __name__ == "__main__":

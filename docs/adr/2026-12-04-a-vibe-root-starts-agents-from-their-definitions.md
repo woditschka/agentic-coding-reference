@@ -21,7 +21,7 @@ The ledger showed none of it. Each subagent wrote its canonical role as the reco
 
 The harness text says to dispatch an agent by name. On Claude Code, Copilot and OpenCode the name is the spawn argument. On Vibe the subagent's `name` is a session label, unrelated to the definition file of the same name. The documentation that ships in the Vibe 3.2.0 package states the rule (`vibe/plugins/builtins/vibe/skills/vibe/SKILL.md`, § Subagents). A custom subagent is spawned by its `config_name`, and one spawned with only a name inherits the main agent's configuration.
 
-[ADR 2026-12-03](2026-12-03-vibe-gets-the-message-guard-and-no-entry-text.md) decided that no hook adds context to a Vibe session. It rejected a `session_start` notice for two reasons: it is an instruction no other tool receives, and the bench's entry instruction did the same work. This record reverses the first reason for one fact. The spawn form is a fact of Vibe alone, so the other tools have nothing to receive, and no bench instruction states it. The second reason, measuring on unchanged text, holds for the shared text and no longer for a Vibe session.
+[ADR 2026-12-03](2026-12-03-vibe-gets-the-message-guard-and-no-entry-text.md) rejected a `session_start` notice that states the entry rule. Its two reasons: such a notice is an instruction no other tool receives, and the bench's entry instruction did the same work. Neither reason covers the spawn form. It is a fact of Vibe alone, so the other tools have nothing to receive, and no bench instruction states it. The shared text stays the text the recorded measurements ran on; a Vibe session reads one notice more.
 
 ## Options Considered
 
@@ -36,7 +36,7 @@ The harness text says to dispatch an agent by name. On Claude Code, Copilot and 
 **On Vibe, a spawn names a configuration, and the session is told so when it opens.**
 
 - **One script serves both hooks.** `.vibe/hooks/vibe_spawn_guard.py` reads the payload's `hook_event_name`.
-- **`.vibe/hooks/` is a harness-owned surface of the Vibe tool,** beside `.vibe/agents/`. A project that did not choose Vibe gets neither. `.claude/hooks/` stays Claude Code's: the doctor requires every script there to be registered in its settings.
+- **`.vibe/hooks/` is a harness-owned surface of the Vibe tool,** as `.vibe/agents/` is. A project that did not choose Vibe gets neither. [The layout decision](2026-12-04-harness-engines-sit-in-one-directory.md) keeps a tool's hook scripts in that tool's directory, so the doctor asks no Claude Code registration of it.
 - **The notice.** A `session_start` entry in the project-owned `.vibe/hooks.toml` prints the rule and the roster as `additional_context`. Vibe adds that text to the session's next user message. The entry carries no `match`, so it runs on `startup`, `resume`, `clear` and `fork`.
 - **The guard.** A `pre_tool` entry on `agents_spawn`, registered `strict`, denies a spawn whose `tool_input` has no `config_name`. The denial's reason is the same rule and roster, which Vibe returns to the root as the tool error.
 - **The roster is the directory.** The script lists the file names under `.vibe/agents/`. A project's own reviewer is listed once its definition is there, with no second registration.
@@ -44,13 +44,13 @@ The harness text says to dispatch an agent by name. On Claude Code, Copilot and 
 - **Vibe judges whether the configuration exists.** The guard requires a name and checks no further, so Vibe's built-in `explore` subagent and a plugin's agents stay usable.
 - **The doctor advises a Vibe project whose hook file lacks the guard,** as it does for the message guard. The notice draws no row.
 
-This amends ADR 2026-12-03 in one clause: a hook now adds context to a Vibe session, limited to the spawn form. The harness still ships no entry text for Vibe.
+The notice is the one context a hook adds to a Vibe session, and it states the spawn form alone. The harness ships no entry text for Vibe ([ADR 2026-12-03](2026-12-03-vibe-gets-the-message-guard-and-no-entry-text.md)).
 
 **A run through `evals/run_vibe.py` carries both entries.** Its workspace is scaffolded from the skeleton, so the notice shares the first user message with the bench's entry instruction, and every spawn passes the guard. The runs of 2026-12-03 and 2026-12-04 before this change had neither, and are not comparable on the spawn form.
 
 **The two entries are a workaround with a stated end.** They exist because a Vibe root chose the generic form on the shipped text. They go when a root on that text, with neither entry registered, starts every agent by `config_name` in three by-hand slices. The slices run when the pinned Vibe model changes, on an interactive session without the bench's instruction, and are read from the session log's `agentType`.
 
-**Removal runs in two releases, because the hooks file is project-owned.** The strict entry runs the script unchecked, so a project that keeps the entry after the script is gone is denied every spawn. The first release drops the two entries from the skeleton, and its doctor fails a hook file that still names the script. The second removes the script with its suite and the `.vibe/hooks/` surface. The surface is a row in the registry, the runtime paths, the gitignore block, and the suite directories of materialize and the battery. The cross-tool guide, the adoption guide, the system design and the doctor skill state it. A later Vibe release that binds a subagent's `name` to its definition file removes the need the same way.
+**Removal runs in two releases, because the hooks file is project-owned.** The strict entry runs the script unchecked, so a project that keeps the entry after the script is gone is denied every spawn. The first release drops the two entries from the skeleton, and its doctor fails a hook file that still names the script. The second removes the script with its suite. The `vibe/` directory then holds nothing and stays a surface for a later script. A later Vibe release that binds a subagent's `name` to its definition file removes the need the same way.
 
 ## Consequences
 
@@ -78,6 +78,6 @@ This amends ADR 2026-12-03 in one clause: a hook now adds context to a Vibe sess
 - `harness/core/.vibe/hooks/vibe_spawn_guard.py`, `test_vibe_spawn_guard.py`: the script and its suite.
 - `harness/registry.py`, `harness/materialize.py`, the battery's suite roster: the `.vibe/hooks/` surface and its suites.
 - `harness/init/core/.vibe/hooks.toml`: the `session_start` and `pre_tool` entries.
-- `harness/core/scripts/doctor.py`, `tests/test_doctor.py`: the advisory on a hook file without the guard, and the surface among the runtime paths.
+- `harness/core/scripts/agent-team/doctor.py`, `tests/test_doctor.py`: the advisory on a hook file without the guard, and the surface among the runtime paths.
 - `docs/cross-tool-strategy.md`: the hooks the harness uses on Vibe, and the gap as observed.
 - `docs/adoption-guide.md`, `harness/core/.claude/skills/doctor/SKILL.md`: the entries a Vibe project keeps.

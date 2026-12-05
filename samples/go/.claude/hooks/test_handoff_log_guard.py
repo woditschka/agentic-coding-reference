@@ -231,14 +231,14 @@ class HeredocHandling(unittest.TestCase):
 
     def test_a_sanctioned_append_with_a_forbidden_string_in_the_body_defers(self):
         self.assert_defers(
-            "python3 scripts/handoff.py append rec <<'EOF'\n"
+            "python3 scripts/agent-team/handoff.py append rec <<'EOF'\n"
             f'{{"note": "echo x >> {LOG}"}}\n'
             "EOF"
         )
 
     def test_a_redirect_chained_after_the_heredoc_closer_denies(self):
         self.assert_denies(
-            f"python3 scripts/handoff.py append rec <<'EOF'\n{{}}\nEOF\necho x >> {LOG}"
+            f"python3 scripts/agent-team/handoff.py append rec <<'EOF'\n{{}}\nEOF\necho x >> {LOG}"
         )
 
     def test_a_quoted_heredoc_body_of_any_command_is_inert(self):
@@ -251,13 +251,13 @@ class HeredocHandling(unittest.TestCase):
         self.assert_defers(f"cat <<-'DOC'\n\techo x >> {LOG}\n\tDOC")
 
     def test_a_sanctioned_line_with_metacharacters_stays_scanned(self):
-        self.assert_denies(f"python3 scripts/handoff.py latest x > {LOG}")
+        self.assert_denies(f"python3 scripts/agent-team/handoff.py latest x > {LOG}")
 
     def test_a_heredoc_marker_inside_quotes_opens_no_body(self):
         for first in (
             "echo \"<<'EOF'\"",
             "echo '<<\"EOF\"'",
-            "python3 scripts/handoff.py append rec \"<<'EOF'\"",
+            "python3 scripts/agent-team/handoff.py append rec \"<<'EOF'\"",
         ):
             with self.subTest(first=first):
                 self.assert_denies(f"{first}\necho x >> {LOG}\nEOF")

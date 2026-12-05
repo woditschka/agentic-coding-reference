@@ -15,7 +15,7 @@ Clear the `.scratch/` directory and start a fresh feature context.
 
 ## Instructions
 
-1. Guard the removal: when `.scratch/handoff.jsonl` exists, run `python3 scripts/handoff.py route` first — `no-active-slice` clears it. Any other decision stops the removal: dispatch nothing the decision names, state the slice and what it owes, and ask the user to discard or resume it. On discard, the user's word clears the removal and no further step of that slice runs. On resume, or when no reply can arrive, end this skill and follow the decision. A `blocked` `human-consultation` is a paused elicitation awaiting the human's answer, never stale state.
+1. Guard the removal: when `.scratch/handoff.jsonl` exists, run `python3 scripts/agent-team/handoff.py route` first — `no-active-slice` clears it. Any other decision stops the removal: dispatch nothing the decision names, state the slice and what it owes, and ask the user to discard or resume it. On discard, the user's word clears the removal and no further step of that slice runs. On resume, or when no reply can arrive, end this skill and follow the decision. A `blocked` `human-consultation` is a paused elicitation awaiting the human's answer, never stale state.
 2. Remove the entire `.scratch/` directory, and nothing else: the working tree and the git history stay as they are. Name uncommitted changes of a discarded slice in the report; never revert them.
 3. Recreate `.scratch/tmp/`. The `handoff.jsonl` file is created on first append by the product-requirements-expert; do not pre-create it.
 4. Report what was cleared and confirm the directory is ready.

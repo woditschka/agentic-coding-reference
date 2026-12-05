@@ -5,7 +5,7 @@ description: Set up or upgrade this harness plugin's project-side half. Installs
 
 # Marketplace setup
 
-This plugin ships the harness **surfaces** — skills, agents, and hooks — into your tool's read-only plugin cache. Its skills invoke deterministic **engines** by project-relative paths: `scripts/handoff.py`, `scripts/doctor.py`, `schemas/scratch/…`. Those engines must live in *your project*, not the cache. This step installs them and keeps them untracked — the marketplace channel keeps the harness runtime out of git.
+This plugin ships the harness **surfaces** — skills, agents, and hooks — into your tool's read-only plugin cache. Its skills invoke deterministic **engines** by project-relative paths: `scripts/agent-team/handoff.py`, `scripts/agent-team/doctor.py`, `schemas/scratch/…`. Those engines must live in *your project*, not the cache. This step installs them and keeps them untracked — the marketplace channel keeps the harness runtime out of git.
 
 Plugin skills load at session start, so **restart your tool after installing** before you invoke this. In Claude Code it carries the shared skill namespace: `/{{PLUGIN_NAMESPACE}}:marketplace-setup`.
 
@@ -29,7 +29,7 @@ Find `<plugin-install-dir>` in your tool's plugin cache — Claude exposes it as
 
 ## What it installs
 
-- `scripts/` — the engines (`handoff.py`, `doctor.py`, `grading.py`), their tests, and the doctor manifest.
+- `scripts/agent-team/` — the engines (`handoff.py`, `doctor.py`, `grading.py`), their tests, and the doctor manifest.
 - `schemas/scratch/` — the handoff record schemas.
 - `.claude/templates/` — the escalation template.
 
@@ -54,7 +54,7 @@ A plugin update advances only the cached surfaces; your project's engine sliver 
 3. Compare each brief's `## Language Realization` section with the fragment the plugin bundles for it, `skills/doctor/templates/<brief>.realization.md`, where one exists. Adopt what the fragment gained, or keep the project's own text as a deliberate divergence. This channel has no `/materialize`, so the comparison is this step.
 4. Run the plugin's `audit-docs` skill on the briefs, on the strongest model the project has configured, and show its findings to the owner. It proposes and the owner decides; nothing is rewritten unasked.
 
-The doctor surfaces a missed re-run: on this channel run it as `python3 scripts/doctor.py check --plugin-version-date <plugin-root>/VERSION-DATE` (Claude Code: `${CLAUDE_PLUGIN_ROOT}`; other tools: the plugin cache directory named above). A stamp/plugin mismatch reports an advisory `WARN version-skew` naming this skill.
+The doctor surfaces a missed re-run: on this channel run it as `python3 scripts/agent-team/doctor.py check --plugin-version-date <plugin-root>/VERSION-DATE` (Claude Code: `${CLAUDE_PLUGIN_ROOT}`; other tools: the plugin cache directory named above). A stamp/plugin mismatch reports an advisory `WARN version-skew` naming this skill.
 
 Re-runs also **prune retired files**: the plugin bundles the harness's cumulative retired-paths manifest, and setup removes listed paths — reporting each removal. Deletion stays inside the engine-sliver namespaces (`scripts/`, `schemas/scratch/`, `.claude/templates/`); a listed path elsewhere is reported for hand removal, never deleted. The guards on the rest:
 
@@ -66,4 +66,4 @@ Re-runs also **prune retired files**: the plugin bundles the harness's cumulativ
 
 **Upgrade note — the shared-namespace release (ADR 2026-08-01 in the reference).** Earlier plugins were installed under `<stack>-<tool>` entries and namespaced skills the same way (`/go-claude:marketplace-setup`). From this release one name covers everything: skills share the `{{PLUGIN_NAMESPACE}}` namespace — type `/{{PLUGIN_NAMESPACE}}:…` — entry names lead with it (`{{PLUGIN_NAMESPACE}}-<stack>` for Claude Code, `{{PLUGIN_NAMESPACE}}-<stack>-<tool>` for Copilot), and the marketplace itself registers as `{{PLUGIN_NAMESPACE}}`. A registration or install keyed by an old name (`agentic-harness`, `spring-boot-claude@agentic-harness`) no longer matches. Migrate once: uninstall the old entry, remove the `agentic-harness` marketplace, re-add the repo (it registers as `{{PLUGIN_NAMESPACE}}`), install the new entry, and move any `extraKnownMarketplaces` and `enabledPlugins` keys to the new names.
 
-**Upgrade note — the package-layout release (ADR 2026-07-17, now in 2026-07-06-the-python-core in the reference).** The flat engine layout retired; the engine internals now live in packages (`scripts/handoff/`, `scripts/grading/`, `scripts/changeset/`) behind unchanged `scripts/` launchers, and the suites in `scripts/tests/`. The release also renamed two engines: `score-change.py` became `grading.py` and `cc_accounting.py` became `accounting.py`. All the retired flat files are in the bundled retired-paths manifest, so re-running this setup removes any your `scripts/` still carries — no hand-deletion needed.
+**Upgrade note — the package-layout release (ADR 2026-07-17, now in 2026-07-06-the-python-core in the reference).** The flat engine layout retired; the engine internals now live in packages (`handoff/`, `grading/`, `changeset/`) behind unchanged launchers, and the suites in `tests/`. The release also renamed two engines: `score-change.py` became `grading.py` and `cc_accounting.py` became `accounting.py`. All the retired flat files are in the bundled retired-paths manifest, so re-running this setup removes any your `scripts/` still carries — no hand-deletion needed.

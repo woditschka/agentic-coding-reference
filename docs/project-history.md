@@ -206,4 +206,7 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-12-02** — Complete a first pipeline on Mistral Vibe: one slice end to end on 3.2.0, confined in `vibe-dev`, 76 records in 99 minutes; the label stands on two unrun checks.
 - **2026-12-03** — Deny a message that hands new work to an existing subagent on Mistral Vibe, as on Claude Code, and ship no entry text for Vibe.
 - **2026-12-04** — Run one eval task on Mistral Vibe with `evals/run_vibe.py`: on the bench's entry instruction a Vibe root recorded its first dispatch in 3 of 3 runs.
+- **2026-12-04** — Start every Mistral Vibe agent from its definition: a strict spawn guard and a roster notice, with a stated removal test.
+- **2026-12-04** — Ask the owner to discard or resume before `new-feature` or `next` drops a live slice; the reset takes `.scratch/` alone.
+- **2026-12-04** — Put everything the harness owns under `scripts/` into `scripts/agent-team/`, so every file beside it is the project's; the Claude Code hook scripts stay in `.claude/hooks/`.
 - **2026-12-05** — Rename the commit-and-push skill to `ship-it`, because Claude Code 2.1.337 reserves `/ship` and no longer loads a project skill of that name.

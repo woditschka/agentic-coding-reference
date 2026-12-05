@@ -16,11 +16,9 @@ rg = load("refresh_gitignore", "refresh-gitignore.py")
 COPY = "copy"
 MANIFEST = "manifest"
 OFFCOPY_CHANNELS = (MANIFEST, "marketplace")
-TEMPLATE = (
-    "# Handoff ledger\n.scratch/\n\n# runtime\n.claude/skills/*\nscripts/handoff.py\n"
-)
+TEMPLATE = "# Handoff ledger\n.scratch/\n\n# runtime\n.claude/skills/*\nscripts/agent-team/handoff.py\n"
 COPY_LINES = [".scratch/"]
-OFFCOPY_LINES = [".scratch/", ".claude/skills/*", "scripts/handoff.py"]
+OFFCOPY_LINES = [".scratch/", ".claude/skills/*", "scripts/agent-team/handoff.py"]
 
 
 class DesiredLines(unittest.TestCase):
@@ -42,7 +40,7 @@ class RefreshedText(unittest.TestCase):
         self.assertEqual(added, len(OFFCOPY_LINES))
         self.assertIn(rg.HEADER, out)
         self.assertIn(".scratch/\n", out)
-        self.assertTrue(out.endswith("scripts/handoff.py\n"))
+        self.assertTrue(out.endswith("scripts/agent-team/handoff.py\n"))
 
     def test_existing_lines_are_not_duplicated(self):
         first, _ = rg.refreshed_text("", TEMPLATE, MANIFEST)

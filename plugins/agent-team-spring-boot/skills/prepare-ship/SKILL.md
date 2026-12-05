@@ -165,7 +165,7 @@ the remote refs are current.
      source edit, report a finding and leave the file.
 
    The fold is the owner's edit at feature close, outside any slice, like the
-   commit `/ship` makes; the pipeline's ownership rules govern slices.
+   commit `/ship-it` makes; the pipeline's ownership rules govern slices.
 
    Then the bound ADR index: a merged or removed draft loses its row, a
    retitled one is retitled, or the project regenerates it. Then run the
@@ -267,7 +267,7 @@ the remote refs are current.
   `--force-with-lease`, `--no-verify`, `rebase`, `filter-branch`,
   `filter-repo`, `--amend`, `clean`, `stash`, `add -A`, `add .`, or
   `commit -a`.
-- The push is the user's: `git push` by hand. `/ship` stops on a clean tree.
+- The push is the user's: `git push` by hand. `/ship-it` stops on a clean tree.
 - The regroup is cherry-picks of whole commits in range order. A rebuild that
   stages by path loses rename sources and force-added ignored files.
 - Literal SHAs in every command. No shell variable crosses a tool call.
@@ -276,4 +276,4 @@ the remote refs are current.
 - The skill does not decide what a feature is. The fold range is the
   unpublished history, the regroup range the unpushed part of it; pushing more
   often makes smaller features. A consumer that pushes every commit to the
-  default branch through `/ship` has no range and nothing to fold.
+  default branch through `/ship-it` has no range and nothing to fold.

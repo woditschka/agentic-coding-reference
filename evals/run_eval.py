@@ -63,6 +63,8 @@ AGENT_BASH_ENV: dict[str, str] = {
 # The eval registers its pruned marketplace under its own name, so a real
 # `agent-team` registration on the operator's machine is never touched.
 EVAL_MARKETPLACE = "agent-team-eval"
+# Where a version keeps its engines in a workspace; see engine_dir.
+ENGINE_DIR = "scripts/agent-team"
 VERSION_LABEL_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 SESSION_ID_RE = re.compile(r"^[A-Za-z0-9-]+$")
 # Host-identity scrub, longest prefix first: the scratch tree sits inside the
@@ -949,12 +951,19 @@ def _install_engine_sliver(cell: CellRun, executed: list[str]) -> None:
     # A setup that renamed the base's rules file changed what the agent
     # reads, so the manifest names it beside the command.
     executed.extend(setup_rules_file_notes(proc.stdout))
-    handoff_engine = cell.workdir / "scripts" / "handoff.py"
+    handoff_engine = cell.workdir / engine_dir(cell.workdir) / "handoff.py"
     if not handoff_engine.is_file():
         raise RuntimeError(
-            "engine-sliver setup left no scripts/handoff.py in the workspace — "
+            "engine-sliver setup left no handoff.py engine in the workspace — "
             "the cell would run engine-less"
         )
+
+
+def engine_dir(workdir: Path) -> str:
+    """Return the workspace-relative directory the installed version keeps its engines in."""
+    # A version from before the engine directory installs its engines into
+    # scripts/ itself, and the bench runs every version in its own layout.
+    return ENGINE_DIR if (workdir / ENGINE_DIR).is_dir() else "scripts"
 
 
 class GateVocabulary(NamedTuple):
@@ -970,7 +979,7 @@ def gate_vocabulary(workdir: Path) -> GateVocabulary:
     # runs; the build-pass schema enumerates its verbs from the SUT's own
     # [gate].verbs, so a verb absent there cannot be recorded. Each way nothing
     # gets checked is named, so the prep note never claims a check it skipped.
-    manifest_path = workdir / "scripts" / "doctor-expectations.toml"
+    manifest_path = workdir / engine_dir(workdir) / "doctor-expectations.toml"
     layout_path = workdir / "scripts" / "layout.toml"
     absent = [
         reason
@@ -1099,7 +1108,12 @@ def seed_intake(task: Task, workdir: Path, log: Path) -> str | None:
     if "owner_present" in properties:
         record["owner_present"] = False
     proc = subprocess.run(
-        [sys.executable, "scripts/handoff.py", "append", "intake-decision"],
+        [
+            sys.executable,
+            f"{engine_dir(workdir)}/handoff.py",
+            "append",
+            "intake-decision",
+        ],
         cwd=workdir,
         input=json.dumps(record),
         capture_output=True,
@@ -1518,7 +1532,7 @@ class LedgerTail:
             proc = subprocess.run(
                 [
                     sys.executable,
-                    "scripts/handoff.py",
+                    f"{engine_dir(workspace)}/handoff.py",
                     "tier",
                     "--req-id",
                     record["req_id"],
@@ -1789,10 +1803,11 @@ def route_decision(workdir: Path) -> str | None:
     """Return the routing engine's post-session decision, or None when it cannot decide."""
     # `dispatch` marks a pipeline that ended with work still owed; `blocked`
     # marks a designed halt.
-    if not (workdir / "scripts" / "handoff.py").is_file():
+    engine = f"{engine_dir(workdir)}/handoff.py"
+    if not (workdir / engine).is_file():
         return None
     proc = subprocess.run(
-        [sys.executable, "scripts/handoff.py", "route"],
+        [sys.executable, engine, "route"],
         cwd=workdir,
         capture_output=True,
         text=True,

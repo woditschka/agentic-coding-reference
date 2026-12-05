@@ -83,7 +83,7 @@ The free tier is the default on every path: where the better form costs nothing 
 - [ ] No requirement ids, edge-case numbers, or handoff vocabulary in code comments; the test that covers the case carries the citation
 - [ ] Javadoc scope follows the brief; the default is public types and API only, one sentence of purpose. No `@param`/`@return` tags that restate the signature, no empty tags, no `@return` naming the wrong type
 - [ ] No narration comments on test methods (the brief's § Tests Are Specifications)
-- [ ] List every added comment block: `python3 scripts/grading.py conventions-map` (license headers excluded); each hit failing a bullet above is an `autofix` finding, severity `fixable`
+- [ ] List every added comment block: `python3 scripts/agent-team/grading.py conventions-map` (license headers excluded); each hit failing a bullet above is an `autofix` finding, severity `fixable`
 
 ### Records and Data Model
 - [ ] Records realize the value-object rule (immutable, equality by value) in `docs/architecture-principles.md`; used for data transfer between pipeline steps

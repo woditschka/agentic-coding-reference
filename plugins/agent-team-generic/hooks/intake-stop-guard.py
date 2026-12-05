@@ -69,7 +69,7 @@ def route_decision(
 ) -> dict[str, object] | None:
     """Return the parsed route decision, or None on any malfunction."""
     project = Path(project_dir)
-    script = project / "scripts" / "handoff.py"
+    script = project / "scripts" / "agent-team" / "handoff.py"
     if not ((project / LEDGER).is_file() and script.is_file()):
         return None
     try:

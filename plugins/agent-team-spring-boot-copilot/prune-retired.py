@@ -18,12 +18,16 @@ sys.dont_write_bytecode = True
 
 from pathlib import Path  # noqa: E402
 
-USAGE = "usage: prune-retired.py <plugin-root> <target-dir> [--dry-run]"
+USAGE = (
+    "usage: prune-retired.py <plugin-root> <target-dir> [--dry-run] [--former-layout]"
+)
 POSITIONAL_ARGS = 2
 USAGE_EXIT = 2
 _CTRL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 # The agent bodies of a copy-channel install never fall under a prune.
 _NEVER_PRUNED_PREFIX = ".claude/agents/"
+# The harness's own directory under scripts/.
+_ENGINE_PREFIX = "scripts/agent-team/"
 
 
 def _printable(text: str) -> str:
@@ -63,7 +67,10 @@ def engine_sliver(plugin_root: Path) -> tuple[str, ...] | None:
         from registry import ENGINE_SLIVER  # noqa: PLC0415
     except Exception:  # noqa: BLE001 — any import defect means report-only
         return None
-    return tuple(f"{p.rstrip('/')}/" for p in ENGINE_SLIVER)
+    # scripts/ as a whole stays a deletable namespace: the manifest retires the
+    # engines an older install left beside the engine directory. prune_file
+    # holds that to the run that creates the directory.
+    return ("scripts/", *(f"{p.rstrip('/')}/" for p in ENGINE_SLIVER))
 
 
 def declared_extensions(target: Path) -> list[str] | None:
@@ -119,9 +126,12 @@ def _candidates(target: Path, entry: str) -> list[Path]:
 class Pruner:
     """One prune over a target: the manifest, the plugin's produced set, and the guards."""
 
-    def __init__(self, plugin_root: Path, target: Path, *, dry_run: bool) -> None:
+    def __init__(
+        self, plugin_root: Path, target: Path, *, dry_run: bool, former_layout: bool
+    ) -> None:
         """Read the produced set, the sliver, and the target's declared extensions."""
         self.target = target
+        self.former_layout = former_layout
         self.target_resolved = target.resolve()
         self.dry_run = dry_run
         self.sliver = engine_sliver(plugin_root)
@@ -138,6 +148,14 @@ class Pruner:
         shown = _printable(rel)
         # A path the current plugin still produces wins over a stale manifest.
         if rel in self.produced or rel.startswith(_NEVER_PRUNED_PREFIX):
+            return
+        # Beside the engine directory a file is the project's once the
+        # directory exists; a retired name on it is a coincidence.
+        if (
+            rel.startswith("scripts/")
+            and not rel.startswith(_ENGINE_PREFIX)
+            and not self.former_layout
+        ):
             return
         if under(rel, self.extensions or []):
             print(f"prune: kept {shown} (declared extension)")
@@ -180,14 +198,16 @@ class Pruner:
             base.rmdir()
 
 
-def prune(plugin_root: Path, target: Path, *, dry_run: bool) -> int:
+def prune(
+    plugin_root: Path, target: Path, *, dry_run: bool, former_layout: bool = False
+) -> int:
     """Prune the target against the plugin's manifest and return the exit code."""
     manifest = plugin_root / "retired-paths.txt"
     if not manifest.is_file():
         print("prune: no bundled retired-paths.txt — nothing to prune")
         return 0
     entries = parse_manifest(manifest.read_text(encoding="utf-8"))
-    pruner = Pruner(plugin_root, target, dry_run=dry_run)
+    pruner = Pruner(plugin_root, target, dry_run=dry_run, former_layout=former_layout)
     if pruner.sliver is None:
         print(
             "prune: bundled registry unreadable — reporting only, removing "
@@ -213,12 +233,19 @@ def prune(plugin_root: Path, target: Path, *, dry_run: bool) -> int:
 
 def main(argv: list[str]) -> int:
     """Prune from the command line and return the exit code."""
-    args = [a for a in argv[1:] if a != "--dry-run"]
+    flags = {"--dry-run", "--former-layout"}
+    args = [a for a in argv[1:] if a not in flags]
     dry_run = "--dry-run" in argv[1:]
+    former_layout = "--former-layout" in argv[1:]
     if len(args) != POSITIONAL_ARGS:
         print(USAGE, file=sys.stderr)
         return USAGE_EXIT
-    return prune(Path(args[0]).resolve(), Path(args[1]).resolve(), dry_run=dry_run)
+    return prune(
+        Path(args[0]).resolve(),
+        Path(args[1]).resolve(),
+        dry_run=dry_run,
+        former_layout=former_layout,
+    )
 
 
 if __name__ == "__main__":

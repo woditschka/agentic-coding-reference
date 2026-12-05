@@ -120,8 +120,8 @@ enabled = false
 # peer that does not answer, or a local tag it does not list, ends the launch;
 # an unlisted cloud tag warns.
 #
-# Enabled by default: an Ollama daemon on this machine, with the harness's two
-# pins mapped to GLM tags. Without --ow the table changes nothing; it is
+# Enabled by default: an Ollama daemon on this machine, with the harness's one
+# pin mapped to a GLM tag. Without --ow the table changes nothing; it is
 # validated on every launch. Delete it to turn the flag off.
 #
 # The default tags are CLOUD tags: Ollama runs them on its own servers, so

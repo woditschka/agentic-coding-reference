@@ -36,6 +36,7 @@ A change to the harness holds this, or names what it trades. The four tests are 
 │   ├── backlog-connector.md       # How /next reads the tracker: the candidate set and the scripts/backlog.sh connector
 │   ├── product-workspace.md       # One product across repositories: umbrella, members, tiers, layout (design; the change set and review plan fan out, the rest is pending)
 │   ├── native-sandbox.md          # Claude Code sandbox config (version-stamped; update-research refreshes)
+│   ├── mistral-vibe.md            # The harness on Mistral Vibe: what is shared, what the tool does differently, the handling that exists there alone
 │   ├── open-weight-models.md      # Pinned-model mapping to open-weight providers (version-stamped; update-research refreshes)
 │   ├── ddd-principles.md
 │   ├── deck/                      # Conference slides (talk + lightning talk) and landing page, served by GitHub Pages from /docs
@@ -76,7 +77,7 @@ The `samples/go/`, `samples/java-spring-boot/`, and `samples/generic/` directori
 
 - Follow that project's `AGENTS.md` — it is the authoritative source for build commands, conventions, and agent workflow.
 - Do not apply Go conventions to Java or vice versa.
-- The per-tool runtime (`.claude/agents/`, `.claude/skills/`, `.github/agents/`, `.opencode/agents/`, `.vibe/agents/`, `.vibe/hooks/`) is materialized from `/harness` and committed on the copy channel. Edit the source in `/harness` and re-materialize; never hand-edit a sample's runtime copy.
+- The per-tool runtime (`.claude/agents/`, `.claude/skills/`, `.github/agents/`, `.opencode/agents/`, `.vibe/agents/`) and the engine directory `scripts/agent-team/` are materialized from `/harness` and committed on the copy channel. Edit the source in `/harness` and re-materialize; never hand-edit a sample's runtime copy.
 
 `samples/product-workspace/` is the bookstore, the product-workspace ADR's worked example: an umbrella and three sibling Spring Boot members over gRPC. The umbrella is a generic-stack consumer on the copy channel, materialized with the stack samples; its `scripts/layout.toml` declares the members and its `.claude/settings.json` carries the directory grants. The members carry no runtime and are ordinary Gradle projects. In this tree the four directories are one repository's subdirectories, so a harness run needs `materialize-workspace.sh`, which places them beside one another as four repositories in a scratch location. `bookstore/bookstore.sh` builds and runs the members from either place.
 
@@ -131,7 +132,7 @@ The pipeline runs as four concentric loops — inner (TDD cycle), middle (PRD + 
 
 ## Cross-Tool Compatibility
 
-The root project is maintained with **Claude Code only**. The sample projects under `samples/` support four AI coding tools, and the compatibility rules from [`docs/cross-tool-strategy.md`](docs/cross-tool-strategy.md) apply there. The Mistral Vibe target is experimental: it is built from Vibe 3.1.5's source and documentation and passes the battery, and one pipeline has completed on Vibe, in a by-hand run. Its known gaps are listed in [`docs/cross-tool-strategy.md` § Mistral Vibe Is Experimental](docs/cross-tool-strategy.md#mistral-vibe-is-experimental).
+The root project is maintained with **Claude Code only**. The sample projects under `samples/` support four AI coding tools, and the compatibility rules from [`docs/cross-tool-strategy.md`](docs/cross-tool-strategy.md) apply there. The Mistral Vibe target is experimental: it is built from Vibe 3.1.5's source and documentation and passes the battery, and one pipeline has completed on Vibe, in a headless run outside the eval bench. Its known gaps are listed in [`docs/cross-tool-strategy.md` § Mistral Vibe Is Experimental](docs/cross-tool-strategy.md#mistral-vibe-is-experimental).
 
 1. **`AGENTS.md` is the single rules file.** Do not create `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` beside it, here or in the samples: Claude Code then reads that file and skips `AGENTS.md`. The battery's layout step fails on one at the root, in a sample, or in a workspace member.
 2. **Skills live in `.claude/skills/` only.** Claude Code, Copilot CLI and OpenCode discover skills there. Mistral Vibe reads the same tree through the `skill_paths` entry of the project-owned `.vibe/config.toml`; the battery fails a `.vibe/skills/` directory in a sample.

@@ -204,7 +204,7 @@ GATE = {
         ],
     ),
     "generic": (
-        "scripts/gate.sh verify",
+        "scripts/agent-team/gate.sh verify",
         [
             "handoff-log",
             "test",
@@ -631,15 +631,24 @@ def install_runtime(
 ) -> None:
     """Copy the tree's shipped scripts and schemas into the repository, under the project's layout with its members located."""
     scripts = repo / "scripts"
+    subdir = differential.engine_subdir(tree)
+    scripts.mkdir(exist_ok=True)
     shutil.copytree(
-        tree / differential.SCRIPTS,
-        scripts,
+        differential.engine_source(tree),
+        scripts / subdir,
         ignore=shutil.ignore_patterns("tests", "__pycache__"),
+        dirs_exist_ok=True,
     )
     defaults = (
-        tree / "harness" / "stacks" / project.stack / "scripts" / "layout-defaults.toml"
+        tree
+        / "harness"
+        / "stacks"
+        / project.stack
+        / "scripts"
+        / subdir
+        / "layout-defaults.toml"
     )
-    shutil.copy2(defaults, scripts / "layout-defaults.toml")
+    shutil.copy2(defaults, scripts / subdir / "layout-defaults.toml")
     layout = project.layout.replace(MEMBER_ROOT, members_root)
     (scripts / "layout.toml").write_text(layout, encoding="utf-8")
     shutil.copytree(tree / "harness" / "core" / "schemas", repo / "schemas")
@@ -708,7 +717,9 @@ def run_project(
     outcomes = []
     for label, script, argv in commands(project, fixture):
         outcome = differential.run_script(
-            copy / "scripts" / f"{script}.py", argv, cwd=copy
+            copy / "scripts" / differential.engine_subdir(tree) / f"{script}.py",
+            argv,
+            cwd=copy,
         )
         outcomes.append((label, _unpath(outcome, copy)))
     ledger = (copy / ".scratch" / "handoff.jsonl").read_text(encoding="utf-8")

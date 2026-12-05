@@ -61,5 +61,10 @@
         ]
       }
     ]
+  },
+  "permissions": {
+    "ask": [
+      "Edit(/scripts/agent-team/**)"
+    ]
   }
 }

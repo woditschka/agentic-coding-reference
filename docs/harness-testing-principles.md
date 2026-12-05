@@ -1,6 +1,6 @@
 # Harness Testing Principles
 
-The harness ships a testing brief to every consumer and expects its tests to read as a specification. This document applies that brief to the harness's own suites. Those are the runtime tests under `scripts/tests/`, the hook tests, the producer tests under `harness/tests/`, the eval bench and tools suites, and the three bash end-to-end suites. The language-agnostic principles live in the transported [`testing-principles.md`](../harness/core/.claude/skills/doctor/templates/testing-principles.md) template and are not restated here. This document carries the Python realization, the suite layout, and the rules on what not to test.
+The harness ships a testing brief to every consumer and expects its tests to read as a specification. This document applies that brief to the harness's own suites. Those are the runtime tests under `scripts/agent-team/tests/`, the hook tests, the producer tests under `harness/tests/`, the eval bench and tools suites, and the three bash end-to-end suites. The language-agnostic principles live in the transported [`testing-principles.md`](../harness/core/.claude/skills/doctor/templates/testing-principles.md) template and are not restated here. This document carries the Python realization, the suite layout, and the rules on what not to test.
 
 The suites are the harness's executable specification. The battery runs them on every edit, so a test that asserts implementation detail taxes every later refactor. A rule with no test is a rule the next refactor is free to break. The brief therefore pushes in two directions at once: every rule the code enforces has one test that names it, and nothing else is tested.
 
@@ -112,15 +112,15 @@ Every decoder of agent-written input has one test per applicable shape, named af
 
 | Suite | Location | Loads the source how | Battery step |
 |---|---|---|---|
-| Runtime | `harness/core/scripts/tests/`, mirroring `handoff/`, `grading/`, `changeset/` | package import from the scripts root | 4, per materialized sample |
-| Stack slices | `harness/stacks/<stack>/scripts/tests/grading/` | same, on synthetic layouts and the stack's shipped defaults; the project's layout only through the loader | 4 |
-| Hooks | `harness/core/.claude/hooks/test_<hook>.py` | runs the hook as a subprocess on stdin JSON | 4 |
+| Runtime | `harness/core/scripts/agent-team/tests/`, mirroring `handoff/`, `grading/`, `changeset/` | package import from the engine directory | 4, per materialized sample |
+| Stack slices | `harness/stacks/<stack>/scripts/agent-team/tests/grading/` | same, on synthetic layouts and the stack's shipped defaults; the project's layout only through the loader | 4 |
+| Hooks | `harness/core/.claude/hooks/test_<hook>.py`, `harness/core/.vibe/hooks/test_<hook>.py` | runs the hook as a subprocess on stdin JSON | 4 |
 | Producer | `harness/tests/`, one file per script plus the skeleton-layout pin | `_loader.load` by path, since the scripts keep hyphenated names; the pin imports the core package | 6 |
 | Tools | `tools/agent-dev/tests/` | direct import | 6b |
 | Eval bench | `evals/tests/` | direct import | 6bc |
 | End-to-end | `harness/tests/test-*.sh` | installs a channel into a throwaway tree | 6c, 8, 9 |
 
-`tools/harness-stats/` ships no suite of its own, though it owns the canonical `accounting.py`. That module is covered by the vendored copy's suite, `harness/core/scripts/tests/test_accounting.py`, and battery step 2d holds the two copies byte-identical.
+`tools/harness-stats/` ships no suite of its own, though it owns the canonical `accounting.py`. That module is covered by the vendored copy's suite, `harness/core/scripts/agent-team/tests/test_accounting.py`, and battery step 2d holds the two copies byte-identical.
 
 Install-time verification in a consumer runs the exact installed module list, never discovery; the battery's steps run discovery. Both are described in [`harness-system-design.md`](harness-system-design.md#the-battery).
 

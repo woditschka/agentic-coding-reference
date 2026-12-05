@@ -52,7 +52,7 @@ When interpreting evaluation findings, fix in this order: (1) gaps that let code
 | **doc-reviewer** | Doc coherence, structure, writing | Sonnet | `.scratch/handoff.jsonl` (`review-feedback` record, `author: "doc-reviewer"`) |
 | **change-grader** | Grade passing changes for how much human attention they deserve before merge (terminal, advisory) | Opus | `.scratch/handoff.jsonl` (`grader-features`, `grader-verdict` records) |
 
-The Model column names the tier on Claude Code, GitHub Copilot and OpenCode. On Mistral Vibe every agent pins one model, so `feature-implementer-routine` runs the plain implementer's model there. A Vibe agent file carries no tool-call budget and no turn cap. The Mistral Vibe target is experimental: it is built from Vibe's source and documentation, and one pipeline has completed on Vibe, in a by-hand run.
+The Model column names the tier on Claude Code, GitHub Copilot and OpenCode. On Mistral Vibe every agent pins one model, so `feature-implementer-routine` runs the plain implementer's model there. A Vibe agent file carries no tool-call budget and no turn cap. The Mistral Vibe target is experimental: it is built from Vibe's source and documentation, and one pipeline has completed on Vibe, in a headless run outside the eval bench.
 
 ## Skills
 

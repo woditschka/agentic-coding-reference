@@ -34,7 +34,7 @@ allowlist = [
   "find", "fmt", "fold", "grep", "head", "join", "less", "ls", "md5sum", "more",
   "nl", "od", "paste", "pwd", "readlink", "sha1sum", "sha256sum", "shasum",
   "sort", "stat", "sum", "tac", "tail", "tr", "uname", "uniq", "wc", "which",
-  "python3 scripts/handoff.py",
-  "python3 scripts/grading.py",
-  "python3 scripts/changeset.py",
+  "python3 scripts/agent-team/handoff.py",
+  "python3 scripts/agent-team/grading.py",
+  "python3 scripts/agent-team/changeset.py",
 ]

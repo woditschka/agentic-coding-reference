@@ -7,8 +7,9 @@
 # and AGAIN after every plugin update: the plugin cache advances on update,
 # but the project-side engines and managed chapters advance only here.
 # The plugin (skills, agents, hooks) lives in the tool's read-only plugin cache;
-# its skills invoke deterministic engines by PROJECT-relative paths — scripts/
-# handoff.py, scripts/doctor.py, schemas/scratch/…. Those engines must
+# its skills invoke deterministic engines by PROJECT-relative paths —
+# scripts/agent-team/handoff.py, scripts/agent-team/doctor.py,
+# schemas/scratch/…. Those engines must
 # live in the project, not the cache, so the references resolve. This script
 # copies them — bundled in the plugin under _engine/ — into the project, then
 # ensures the gitignore block present so they stay untracked (the marketplace
@@ -59,8 +60,8 @@ fi
 # edits it. The check is advisory: a layout the parser rejects, or a python3
 # without tomllib, reports why and the install goes on; the doctor owns the
 # failure. python3 is already required by the chapter refresh below.
-if [ -f "$layout" ] && [ -f "$src/scripts/doctor-expectations.toml" ]; then
-  if missing="$(python3 -I - "$layout" "$src/scripts/doctor-expectations.toml" 2>&1 <<'PY'
+if [ -f "$layout" ] && [ -f "$src/scripts/agent-team/doctor-expectations.toml" ]; then
+  if missing="$(python3 -I - "$layout" "$src/scripts/agent-team/doctor-expectations.toml" 2>&1 <<'PY'
 import sys, warnings
 warnings.simplefilter("ignore")
 try:
@@ -136,6 +137,19 @@ if [ -f "$migrate" ]; then
   python3 "$migrate" "$target" --plan >/dev/null
 fi
 
+# Until the engine directory exists, scripts/ is the namespace an older
+# install wrote its engines into. Read before the copy creates it: the pruner
+# removes a retired engine beside the directory on this run alone. The former
+# router marks such an install, and every released router names the ledger
+# path. A project that never had one, or whose scripts/handoff.py is its own,
+# keeps every file under scripts/, whatever its name.
+former_layout=""
+if [ ! -d "$target/scripts/agent-team" ] &&
+  [ -f "$target/scripts/handoff.py" ] &&
+  grep -q -F '.scratch/handoff.jsonl' "$target/scripts/handoff.py"; then
+  former_layout="--former-layout"
+fi
+
 copied=0
 while IFS= read -r -d '' f; do
   f="${f#./}"
@@ -152,11 +166,13 @@ done < <(cd "$src" && find . -type f ! -name '.gitignore-block' -print0)
 # produces is never touched (reintroduction wins), a declared [harness]
 # extension is kept and reported, a path resolving outside the project via a
 # symlink is skipped, and an unparseable layout.toml prunes nothing. A pruner
-# failure warns and continues — cleanup must never abort an install (leftover
-# files stay gitignored and inert).
+# failure warns and continues — cleanup must never abort an install. The
+# warning carries the command that prunes by hand, since a later run no longer
+# reads scripts/ as the former layout.
 if [ -f "$here/prune-retired.py" ] && [ -f "$here/retired-paths.txt" ]; then
-  if ! python3 -B "$here/prune-retired.py" "$here" "$target"; then
-    echo "WARNING: retired-path pruning failed — continuing; leftover retired files stay gitignored and inert." >&2
+  # shellcheck disable=SC2086  # the flag is one word or nothing
+  if ! python3 -B "$here/prune-retired.py" "$here" "$target" $former_layout; then
+    echo "WARNING: retired-path pruning failed — continuing; the retired files stay in place. Remove them with: python3 -B '$here/prune-retired.py' '$here' '$target' $former_layout" >&2
   fi
 fi
 
@@ -180,7 +196,7 @@ echo "harness engines installed: $copied file(s) into $target (gitignored, untra
 # harness suites; the install verifies what it copied). The scripts suites run
 # as one `unittest` invocation naming exactly the sliver's own modules (ADR
 # 2026-08-16, now in 2026-06-11-materialize), so a project-authored test
-# module under scripts/tests/ is never run as a suite; the suites still import
+# module under scripts/agent-team/tests/ is never run as a suite; the suites still import
 # from the target tree, so the trust boundary on the target stands. A failure
 # means the installed runtime is broken on this host (broken copy, python
 # incompatibility) — fail loud now, not mid-pipeline.
@@ -188,24 +204,18 @@ fails=0
 suites=0
 script_count=0
 script_modules=()
-hook_suites=()
 while IFS= read -r -d '' f; do
   f="${f#./}"
   # Same suite contract as materialize.py's _installed_suites: a file under
-  # scripts/ or .claude/hooks/ whose NAME starts test_ and ends .py — the
+  # scripts/agent-team/ whose NAME starts test_ and ends .py — the
   # basename check keeps the two twins agreeing on nested paths.
-  case "$f" in scripts/*|.claude/hooks/*) ;; *) continue ;; esac
+  case "$f" in scripts/agent-team/*) ;; *) continue ;; esac
   case "${f##*/}" in test_*.py) ;; *) continue ;; esac
   suites=$((suites + 1))
-  case "$f" in
-    scripts/*)
-      # scripts/tests/handoff/test_x.py -> tests.handoff.test_x
-      m="${f#scripts/}"; m="${m%.py}"; m="${m//\//.}"
-      script_modules+=("$m")
-      script_count=$((script_count + 1))
-      ;;
-    .claude/hooks/*) hook_suites+=("$f") ;;
-  esac
+  # scripts/agent-team/tests/handoff/test_x.py -> tests.handoff.test_x
+  m="${f#scripts/agent-team/}"; m="${m%.py}"; m="${m//\//.}"
+  script_modules+=("$m")
+  script_count=$((script_count + 1))
 done < <(cd "$src" && find . -type f -print0)
 # Run from the scripts dir so `import handoff` and `import tests.*` resolve
 # (ADR 2026-07-17, now in 2026-07-06-the-python-core). A missing suite file is an import
@@ -223,14 +233,13 @@ done < <(cd "$src" && find . -type f -print0)
 # The interpreter must see only the bytes this install laid down: a stale
 # __pycache__ artifact can stay import-valid across the mtime-preserving
 # copy. Purge before running anything.
-for d in "$target/scripts" "$target/.claude/hooks"; do
-  if [ -d "$d" ]; then
-    # A linked cache is removed as the link, before the directories: the
-    # interpreter would otherwise read, and write, bytecode through it.
-    find "$d" -type l -name __pycache__ -exec rm -f {} +
-    find "$d" -type d -name __pycache__ -prune -exec rm -rf {} +
-  fi
-done
+engines="$target/scripts/agent-team"
+if [ -d "$engines" ]; then
+  # A linked cache is removed as the link, before the directories: the
+  # interpreter would otherwise read, and write, bytecode through it.
+  find "$engines" -type l -name __pycache__ -exec rm -f {} +
+  find "$engines" -type d -name __pycache__ -prune -exec rm -rf {} +
+fi
 if [ "$script_count" -gt 0 ]; then
   # Sort for a deterministic argv matching materialize.py's sorted() twin;
   # module names are dot/word characters, so line-splitting is safe. -E
@@ -240,28 +249,18 @@ if [ "$script_count" -gt 0 ]; then
   sorted_modules=()
   while IFS= read -r m; do sorted_modules+=("$m"); done \
     < <(printf '%s\n' "${script_modules[@]}" | sort)
-  if ! err="$( (cd "$target/scripts" && python3 -E -B -m unittest -- "${sorted_modules[@]}") 2>&1 >/dev/null )"; then
-    echo "verify: scripts/tests suite run FAILED" >&2
+  if ! err="$( (cd "$target/scripts/agent-team" && python3 -E -B -m unittest -- "${sorted_modules[@]}") 2>&1 >/dev/null )"; then
+    echo "verify: scripts/agent-team/tests suite run FAILED" >&2
     # Suite output is target-influenced; strip control characters (C0 minus
     # tab, and DEL) so a raw ESC cannot rewrite the operator's terminal.
     printf '%s\n' "$err" | tail -n 5 | tr -d '\000-\010\013-\037\177' | sed 's/^/  /' >&2
     fails=$((fails + 1))
   elif ! grep -Eq 'Ran [1-9][0-9]* tests?' <<<"$err" \
       && ! grep -Eq '\(skipped=[0-9]+\)' <<<"$err"; then
-    echo "verify: scripts/tests suite run ran zero tests — suites empty or truncated" >&2
+    echo "verify: scripts/agent-team/tests suite run ran zero tests — suites empty or truncated" >&2
     fails=$((fails + 1))
   fi
 fi
-# hook_suites may be empty (today's engine sliver ships no hooks); the guarded
-# expansion keeps `set -u` happy on bash 3.2 (stock macOS), where expanding an
-# empty array is an unbound-variable error.
-for f in ${hook_suites[@]+"${hook_suites[@]}"}; do
-  if ! err="$( (cd "$target" && python3 -E -B "$f") 2>&1 >/dev/null )"; then
-    echo "verify: $f FAILED" >&2
-    printf '%s\n' "$err" | tail -n 5 | tr -d '\000-\010\013-\037\177' | sed 's/^/  /' >&2
-    fails=$((fails + 1))
-  fi
-done
 if [ "$fails" -gt 0 ]; then
   echo "setup: $fails installed suite(s) failed — the runtime is not healthy on this host" >&2
   exit 1

@@ -86,7 +86,7 @@ Each is cheap to record now and expensive to reconstruct later, once the survey'
 
 ## Procedure
 
-1. **Confirm the roster is present and valid.** Run `python3 scripts/doctor.py check`. It validates structure, not emptiness. Materializing a missing roster file is the `doctor` skill's remedy, or a re-run of `/materialize` — never this skill's.
+1. **Confirm the roster is present and valid.** Run `python3 scripts/agent-team/doctor.py check`. It validates structure, not emptiness. Materializing a missing roster file is the `doctor` skill's remedy, or a re-run of `/materialize` — never this skill's.
 2. **Read what each brief already says.** Anything authored governs, under § Briefs that already carry content.
 3. **Survey in the order above**, reading the codebase directly. `scripts/layout.toml` names the production roots once the project has filled them; verify them against the tree. A survey that finds no production code stops here and says so.
 4. **Draft each brief**, marking every statement as the table requires and following the `document-writing` standards. `prd-authoring` owns the PRD's format; `adr-template` owns each ADR's.

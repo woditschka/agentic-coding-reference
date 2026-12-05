@@ -161,7 +161,7 @@ each tool? Do tool permissions in the frontmatter match the body's needs? Can
 all four tools actually follow the instructions, or only Claude Code? The
 Mistral Vibe target is experimental
 ([`docs/cross-tool-strategy.md` § Mistral Vibe Is Experimental](../../../docs/cross-tool-strategy.md#mistral-vibe-is-experimental)).
-One by-hand pipeline has completed on Vibe, so a claim about its behaviour
+One pipeline has completed on Vibe, headless and outside the eval bench, so a claim about its behaviour
 cites that run or Vibe's source.
 
 **3. Consultation routing semantics.** Verify the roundtrip is described
@@ -183,7 +183,7 @@ design-block context; `approved`/`blocked` stay valid for `review-feedback`.
 
 **5. Root doc and quality-gate alignment.**
 
-- Scratch-state names, record types, and agent names in root docs agree with the canonical homes: the `handoff-routing` skill and `schemas/scratch/`. The reviewer roster's canonical homes are `review-workflow` § Review Phase and `scripts/doctor-expectations.toml` — the doctor enforces the TOML floor; the two homes' agreement is this check's judgment. The `review-feedback` schema only shape-checks the `author` name.
+- Scratch-state names, record types, and agent names in root docs agree with the canonical homes: the `handoff-routing` skill and `schemas/scratch/`. The reviewer roster's canonical homes are `review-workflow` § Review Phase and `scripts/agent-team/doctor-expectations.toml` — the doctor enforces the TOML floor; the two homes' agreement is this check's judgment. The `review-feedback` schema only shape-checks the `author` name.
 - Skills-table row *descriptions* match what the skill actually does — in each sample's `AGENTS.md` and in the root `AGENTS.md` table (the README carries no skills table; it links out); the battery gates only the name rosters.
 - Per sample, the quality gate agrees across its three homes: the `AGENTS.md` Quality Gate chapter, the `code-quality-gate` skill, and the code-quality-reviewer's permitted commands. Java additionally carries `formatJava` and `checkJavaFormat` where each applies.
 - Bare path-shaped tokens outside markdown-link syntax (backticked paths in prose, fenced usage lines) resolve — the battery's link step checks markdown-link targets only.

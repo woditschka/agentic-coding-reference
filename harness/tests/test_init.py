@@ -16,7 +16,7 @@ from _loader import ROOT, load
 _INIT = ROOT / "init.py"
 
 init_mod = load("init_mod", "init.py")
-doctor = load("doctor", "core/scripts/doctor.py")
+doctor = load("doctor", "core/scripts/agent-team/doctor.py")
 
 SOME_PROJECT_NAME = "Widget"
 SOME_DESCRIPTION = "A demo service"
@@ -27,7 +27,7 @@ UNKNOWN_CHANNEL = "floppy"
 SLUGS_OUTSIDE_REGISTRY = ("java", "", "..", "../core", "/etc")
 LEGACY_LAYOUT = 'test_name_pattern = "^Test"\n'
 LEDGER_IGNORE = ".scratch/"
-A_RUNTIME_IGNORE = "scripts/doctor.py"
+A_RUNTIME_IGNORE = "scripts/agent-team/doctor.py"
 RUNTIME_SKILLS_IGNORE = ".claude/skills/*"
 MANAGED_CHAPTER = "## Agent Usage (Mandatory)"
 REALIZATION_HEADING = "## Language Realization"
@@ -42,7 +42,7 @@ HARNESS_TABLE_SPELLINGS = (
     'harness = { channel = "copy" }\n',
     'harness.channel = "copy"\n',
 )
-ENGINE_PREFIX = "python3 scripts/"
+ENGINE_PREFIX = "python3 scripts/agent-team/"
 A_PROJECT_EDIT = "# kept by the project\n"
 SCAFFOLDED_FILES = (
     "AGENTS.md",
@@ -101,7 +101,7 @@ class Scaffold(unittest.TestCase):
 
     def test_shipped_backlog_skeleton_is_unbound(self) -> None:
         spec = importlib.util.spec_from_file_location(
-            "backlog_engine", ROOT / "core" / "scripts" / "backlog.py"
+            "backlog_engine", ROOT / "core" / "scripts" / "agent-team" / "backlog.py"
         )
         assert spec is not None and spec.loader is not None
         engine = importlib.util.module_from_spec(spec)
@@ -203,7 +203,7 @@ class Scaffold(unittest.TestCase):
         run_init(self.target, "generic", tools="claude, vibe")
         config = self.read(VIBE_CONFIG)
         self.assertIn(VIBE_SKILLS_BRIDGE, config)
-        self.assertIn('"python3 scripts/handoff.py"', config)
+        self.assertIn('"python3 scripts/agent-team/handoff.py"', config)
 
     def test_the_scaffolded_vibe_config_satisfies_the_doctor(self):
         run_init(self.target, "generic", tools="claude, vibe")
@@ -224,7 +224,9 @@ class Scaffold(unittest.TestCase):
         ]
         self.assertEqual(engines, ["handoff.py", "grading.py", "changeset.py"])
         for engine in engines:
-            self.assertTrue((ROOT / "core/scripts" / engine).is_file(), engine)
+            self.assertTrue(
+                (ROOT / "core/scripts/agent-team" / engine).is_file(), engine
+            )
 
     def test_the_vibe_hooks_file_runs_a_shipped_hook_at_each_registered_event(self):
         run_init(self.target, "generic", tools="claude, vibe")
@@ -351,7 +353,8 @@ class Scaffold(unittest.TestCase):
     def test_copy_settings_keep_the_hook_matchers(self):
         run_init(self.target, "go")
         self.assertIn(
-            ".claude/hooks/handoff-allow.py", self.read(".claude/settings.json")
+            ".claude/hooks/handoff-allow.py",
+            self.read(".claude/settings.json"),
         )
 
     def test_conflicting_channel_argument_fails_loud(self):

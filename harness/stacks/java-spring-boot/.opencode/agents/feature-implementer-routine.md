@@ -90,7 +90,7 @@ The handoff records are the map of the code. Do not re-derive it. Each redundant
 You may ONLY write to these locations:
 - the production source roots declared in `scripts/layout.toml` — production code, entry points, and resources
 - the test sources per the test classification in `scripts/layout.toml` — the tests you write first
-- `.scratch/handoff.jsonl` — append-only `build-failure`, `build-pass`, and `consultation-request` records, via `python3 scripts/handoff.py append` only (`handoff-append` skill). Never modify or delete prior records.
+- `.scratch/handoff.jsonl` — append-only `build-failure`, `build-pass`, and `consultation-request` records, via `python3 scripts/agent-team/handoff.py append` only (`handoff-append` skill). Never modify or delete prior records.
 - `.scratch/escalations.md` — escalated items
 
 Do NOT modify any files under `docs/`. Documentation updates belong to the `system-design-expert` and `product-requirements-expert` agents; a mid-slice need for one is a `consultation-request`.
@@ -99,7 +99,7 @@ Do NOT modify any files under `docs/`. Documentation updates belong to the `syst
 
 If the final quality gate fails, append a `build-failure` record to `.scratch/handoff.jsonl` with the error output, the retry count, and the cycles this dispatch ran (`cycles`), then exit. The retry and re-triage that follow are `route`'s. On the final gate's success, append a `build-pass` record naming the gate verbs that ran (`gate_checks_run`) and the red-green-refactor cycles this dispatch ran (`cycles`), then proceed to reviewers. The record carries the coverage trace (`coverage`): each acceptance criterion and each edge case with the tests that prove it (`handoff-append` skill § Build-Pass Coverage Trace). One test may prove several items only where they overlap (rule 5). The append is refused while the trace has a gap. Append-only: never delete a prior build-failure record — the retry trail is the diagnostic.
 
-**Computing `retry`:** run `python3 scripts/handoff.py next-retry --req-id <id>` — it implements the counting rule (`handoff-routing` § Build-Failure Recovery; pinned in that skill's `route-spec.md` § Retry rules).
+**Computing `retry`:** run `python3 scripts/agent-team/handoff.py next-retry --req-id <id>` — it implements the counting rule (`handoff-routing` § Build-Failure Recovery; pinned in that skill's `route-spec.md` § Retry rules).
 
 ## Wrong-Shape Slice Abort
 

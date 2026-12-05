@@ -31,14 +31,14 @@ You are dispatched once. Inside that one dispatch you run the whole protocol. Th
 1. **Extract.** Run the deterministic extractor:
 
    ```
-   python3 scripts/grading.py extract --feature <REQ-ID>
+   python3 scripts/agent-team/grading.py extract --feature <REQ-ID>
    ```
 
-   By default the extractor snapshots the live working tree: staged, unstaged, and untracked changes. It diffs the snapshot against the commit the slice started from, which the slice's first `route-decision` records. That delta is the change under review, whatever was committed since the slice began. A slice with no usable recorded start diffs against the merge base with the default branch. It is the same change set a reviewer reads through `python3 scripts/changeset.py --feature <req_id>`, so your row and their view agree. It appends one `grader-features` record to `.scratch/handoff.jsonl` (the structural row, carrying `head_kind: "worktree"`). Pass `--base <ref>`/`--head <ref>` only to grade an already-committed range after the fact. Add `--churn` when commit/author history is wanted and the clone is complete. The script holds **no verdict logic** — it extracts facts and persists one record; you decide.
+   By default the extractor snapshots the live working tree: staged, unstaged, and untracked changes. It diffs the snapshot against the commit the slice started from, which the slice's first `route-decision` records. That delta is the change under review, whatever was committed since the slice began. A slice with no usable recorded start diffs against the merge base with the default branch. It is the same change set a reviewer reads through `python3 scripts/agent-team/changeset.py --feature <req_id>`, so your row and their view agree. It appends one `grader-features` record to `.scratch/handoff.jsonl` (the structural row, carrying `head_kind: "worktree"`). Pass `--base <ref>`/`--head <ref>` only to grade an already-committed range after the fact. Add `--churn` when commit/author history is wanted and the clone is complete. The script holds **no verdict logic** — it extracts facts and persists one record; you decide.
 
-2. **Grade by reading the diff.** Read the `grader-features` record *and* the raw diff at the coordinates it flags, through `python3 scripts/changeset.py --feature <req_id>`, the change set the reviewers read. Form the five facet notes, the rationale, and the verdict — in that order (§ Output).
+2. **Grade by reading the diff.** Read the `grader-features` record *and* the raw diff at the coordinates it flags, through `python3 scripts/agent-team/changeset.py --feature <req_id>`, the change set the reviewers read. Form the five facet notes, the rationale, and the verdict — in that order (§ Output).
 
-3. **Record the verdict.** Append one `grader-verdict` record via `python3 scripts/handoff.py append grader-verdict` (heredoc form per the `handoff-append` skill; summary, facets, rationale, verdict, `responding_to` the grader-features line), then return the change-grade report (§ Surface the verdict to the session) as your final message.
+3. **Record the verdict.** Append one `grader-verdict` record via `python3 scripts/agent-team/handoff.py append grader-verdict` (heredoc form per the `handoff-append` skill; summary, facets, rationale, verdict, `responding_to` the grader-features line), then return the change-grade report (§ Surface the verdict to the session) as your final message.
 
 Both records are ephemeral per-feature working state. There is no calibration log in this version (§ Scope and non-goals).
 
@@ -76,7 +76,7 @@ This is the one place generic LLM-judge guidance does not transfer, because the 
 
 ## Output: facet notes, then rationale, then verdict — in that order
 
-Reasoning before the verdict improves judgment, so the per-facet notes and the rationale are the reasoning that *produces* the verdict, written before it — not a justification written after. Append one `grader-verdict` record via `python3 scripts/handoff.py append grader-verdict` (schema: `schemas/scratch/grader-verdict.schema.json`):
+Reasoning before the verdict improves judgment, so the per-facet notes and the rationale are the reasoning that *produces* the verdict, written before it — not a justification written after. Append one `grader-verdict` record via `python3 scripts/agent-team/handoff.py append grader-verdict` (schema: `schemas/scratch/grader-verdict.schema.json`):
 
 ```json
 {
@@ -155,7 +155,7 @@ The feature row is a pure function of pinned inputs: the resolved base ref, the 
 
 Classification is `scripts/layout.toml` — per-project globs for test/prod/sensitive and module-derivation rules. A changed file matching no test/prod rule is kind `unknown`: recorded, never coerced to prod. Fix misclassification in the shared layout/engine so the fix helps every project.
 
-The engine's module strategies are pinned on synthetic layouts by `scripts/tests/grading/test_features_layout.py` (stdlib `unittest`, run from the scripts dir with `python3 -m unittest tests.grading.test_features_layout`); the stack-agnostic engine pins live in `scripts/tests/grading/test_features.py`. No installed suite asserts this project's own `scripts/layout.toml` beyond loading it, so a project that reshapes its layout keeps a green install. The doctor validates the layout's shape; the classification the layout produces is read from the grader's records. The suite is not wired into the project build: the vendored runtime changes only at install time, and the install (materialize, or the marketplace setup) verifies every suite it copies. Run it manually when investigating a classification.
+The engine's module strategies are pinned on synthetic layouts by `scripts/agent-team/tests/grading/test_features_layout.py` (stdlib `unittest`, run from `scripts/agent-team/` with `python3 -m unittest tests.grading.test_features_layout`); the stack-agnostic engine pins live in `scripts/agent-team/tests/grading/test_features.py`. No installed suite asserts this project's own `scripts/layout.toml` beyond loading it, so a project that reshapes its layout keeps a green install. The doctor validates the layout's shape; the classification the layout produces is read from the grader's records. The suite is not wired into the project build: the vendored runtime changes only at install time, and the install (materialize, or the marketplace setup) verifies every suite it copies. Run it manually when investigating a classification.
 
 ## Scope and non-goals
 

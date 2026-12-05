@@ -13,10 +13,12 @@ import sys
 from pathlib import Path
 from typing import NamedTuple
 
-SCRIPTS = Path("harness") / "core" / "scripts"
-HANDOFF = SCRIPTS / "handoff.py"
-GRADING = SCRIPTS / "grading.py"
-CHANGESET = SCRIPTS / "changeset.py"
+# The engines sit in the engine directory of a project's scripts/. A baseline
+# tree from before that layout holds them in scripts/ itself.
+ENGINE_SUBDIR = "agent-team"
+_CORE_SCRIPTS = Path("harness") / "core" / "scripts"
+HANDOFF = "handoff.py"
+GRADING = "grading.py"
 SAMPLE = Path("samples") / "java-spring-boot"
 LEDGER_ROOT = Path("evals") / "results" / "runs"
 _STAMP = re.compile(r'"ts": "\d{4}-\d\d-\d\dT[0-9:.+Zz-]+"')
@@ -47,8 +49,20 @@ class Difference(NamedTuple):
 
 
 def run_handoff(tree: Path, argv: list[str], stdin: str | None = None) -> Outcome:
-    """Run `scripts/handoff.py argv` from a tree, in its Java sample, and normalize the outcome."""
-    return run_script(tree / HANDOFF, argv, cwd=tree / SAMPLE, stdin=stdin)
+    """Run `scripts/agent-team/handoff.py argv` from a tree, in its Java sample, and normalize the outcome."""
+    return run_script(
+        engine_source(tree) / HANDOFF, argv, cwd=tree / SAMPLE, stdin=stdin
+    )
+
+
+def engine_subdir(tree: Path) -> str:
+    """Return the directory under scripts/ a tree keeps its engines in: the engine directory, or none before it."""
+    return ENGINE_SUBDIR if (tree / _CORE_SCRIPTS / ENGINE_SUBDIR).is_dir() else ""
+
+
+def engine_source(tree: Path) -> Path:
+    """Return the directory a tree ships its core engines from."""
+    return tree / _CORE_SCRIPTS / engine_subdir(tree)
 
 
 def run_script(
@@ -93,9 +107,9 @@ def report(difference: Difference) -> str:
     )
 
 
-def resolve_tree(argument: str, entry: Path = HANDOFF) -> Path:
-    """Return the tree a --baseline argument names, or raise when it holds no such entry."""
+def resolve_tree(argument: str, entry: str = HANDOFF) -> Path:
+    """Return the tree a --baseline argument names, or raise when it ships no such engine."""
     tree = Path(argument).expanduser().resolve()
-    if not (tree / entry).is_file():
-        raise ValueError(f"{tree} holds no {entry}")
+    if not (engine_source(tree) / entry).is_file():
+        raise ValueError(f"{tree} holds no {_CORE_SCRIPTS / entry}")
     return tree

@@ -73,8 +73,8 @@ class Covered(unittest.TestCase):
 class ConsumerPathMapping(unittest.TestCase):
     def test_core_and_stack_files_map_to_consumer_paths(self):
         self.assertEqual(
-            retired_paths._consumer_path("harness/core/scripts/handoff.py"),
-            "scripts/handoff.py",
+            retired_paths._consumer_path("harness/core/scripts/agent-team/handoff.py"),
+            "scripts/agent-team/handoff.py",
         )
         self.assertEqual(
             retired_paths._consumer_path(
@@ -101,17 +101,17 @@ class LiveManifest(unittest.TestCase):
 
     def test_the_worktree_produced_set_is_consumer_relative(self):
         produced = retired_paths.produced_paths(None)
-        self.assertIn("scripts/handoff.py", produced)
+        self.assertIn("scripts/agent-team/handoff.py", produced)
         self.assertIn(".claude/skills/handoff-routing/SKILL.md", produced)
         self.assertFalse(any(p.startswith("harness/") for p in produced))
 
 
 class ProducedAtRef(unittest.TestCase):
     LS_TREE = (
-        "100644 blob aaaa\tharness/core/scripts/handoff.py\n"
-        "120000 blob bbbb\tharness/core/scripts/link.py\n"
-        "100644 blob cccc\tharness/core/scripts/__pycache__/x.pyc\n"
-        "100644 blob dddd\tharness/core/scripts/stale.pyc\n"
+        "100644 blob aaaa\tharness/core/scripts/agent-team/handoff.py\n"
+        "120000 blob bbbb\tharness/core/scripts/agent-team/link.py\n"
+        "100644 blob cccc\tharness/core/scripts/agent-team/__pycache__/x.pyc\n"
+        "100644 blob dddd\tharness/core/scripts/agent-team/stale.pyc\n"
         "100644 blob eeee\tharness/stacks/go/.claude/skills/x/SKILL.md\n"
         "040000 tree ffff\tharness/stacks/go\n"
     )
@@ -125,7 +125,7 @@ class ProducedAtRef(unittest.TestCase):
             produced = retired_paths.produced_paths(SOME_TAG)
         self.assertEqual(
             produced,
-            {"scripts/handoff.py", ".claude/skills/x/SKILL.md"},
+            {"scripts/agent-team/handoff.py", ".claude/skills/x/SKILL.md"},
         )
 
     def test_a_dash_prefixed_or_empty_ref_is_refused(self):

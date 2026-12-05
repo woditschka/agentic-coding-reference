@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Project-owned backlog connector — how `/next` reaches the team's tracker.
 #
-# The harness-owned engine (scripts/backlog.py) sources this file and calls
+# The harness-owned engine (scripts/agent-team/backlog.py) sources this file and calls
 # the two functions below. Nothing else in the harness names the tracker.
 # Solo work needs no edit: the file ships with neither function defined,
 # /next reports the connector as unbound, and ranks from the PRD and git

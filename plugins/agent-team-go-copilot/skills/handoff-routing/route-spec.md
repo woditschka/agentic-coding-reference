@@ -1,9 +1,9 @@
 # Route Spec — the deterministic routing contract
 
-The normative definition of what `python3 scripts/handoff.py route` decides:
+The normative definition of what `python3 scripts/agent-team/handoff.py route` decides:
 the Handoff Conditions table, the validation gates' field checks, Build-Failure
 Recovery, and Truncation Recovery. `route` executes this spec and
-`scripts/tests/handoff/test_routing.py` pins each rule to a decision — editing this file
+`scripts/agent-team/tests/handoff/test_routing.py` pins each rule to a decision — editing this file
 means extending `route` and its tests in the same change.
 
 No dispatched agent preloads this file. The `handoff-routing` skill
@@ -91,7 +91,7 @@ paused. Retirement is permanent for the slice (`routine-retired`): a
 `build-failure` inside a routine-predicted window, a mixed round on a routine
 initial's pass, or any substantive dissent on a routine fix's pass; a window
 the fold cannot attribute retires it too. The decision's `tier_reason`
-context names the basis; `python3 scripts/handoff.py tier` prints the
+context names the basis; `python3 scripts/agent-team/handoff.py tier` prints the
 derivation on demand.
 
 ## Validation Gates
@@ -257,9 +257,9 @@ The gates are structural: required fields present, types correct, patterns match
 
 ### Gate 5: build-pass → reviewers via `review-plan` (roster resolution)
 
-The reviewer dispatch after a `build-pass` is proportional to a logged risk estimate. The `build-pass` append itself runs the engine — `scripts/handoff.py` composes `scripts/grading.py review-plan` at the same tree state — so a `review-plan` record (author `review-plan-engine`) exists by construction; the command also stays runnable by hand. `route` reads the record to resolve the roster for this pass. Schema: [`schemas/scratch/review-plan.schema.json`](../../../schemas/scratch/review-plan.schema.json). Resolution, from the latest `review-plan` after the current `build-pass`. Every engine-authored plan of the pass adds its reviewers to the governing one, so a later plan never subtracts. A project whose `[review] mode` is `always-full` gets the full roster whatever a plan says. The append command refuses a `review-plan` authored `review-plan-engine` and every `grader-features` record: the engine commands alone write them.
+The reviewer dispatch after a `build-pass` is proportional to a logged risk estimate. The `build-pass` append itself runs the engine — `scripts/agent-team/handoff.py` composes `scripts/agent-team/grading.py review-plan` at the same tree state — so a `review-plan` record (author `review-plan-engine`) exists by construction; the command also stays runnable by hand. `route` reads the record to resolve the roster for this pass. Schema: [`schemas/scratch/review-plan.schema.json`](../../../schemas/scratch/review-plan.schema.json). Resolution, from the latest `review-plan` after the current `build-pass`. Every engine-authored plan of the pass adds its reviewers to the governing one, so a later plan never subtracts. A project whose `[review] mode` is `always-full` gets the full roster whatever a plan says. The append command refuses a `review-plan` authored `review-plan-engine` and every `grader-features` record: the engine commands alone write them.
 
-**Review baseline.** The first `route-decision` of a requirement carries `start`: the `HEAD` commit of the project, and of each checked-out workspace member. It is recorded only when the requirement holds its `intake-decision` and nothing else, and `HEAD` was committed no later than its first record. A refactor sibling opens with the designer's `prd-entry`, so it records no start and takes the full roster. The review plan, the change set `scripts/changeset.py` emits, and the reviewed surface of a fix round all compare against that commit, whatever is committed since. A requirement with no recorded start, a start git cannot resolve, or a start `HEAD` no longer descends from fails closed. The plan is the full roster with the trigger `no-slice-start`, `slice-start-unreachable`, or `slice-start-not-ancestor`, and the change set starts at the merge base with the default branch. Every ledger recorded before the field existed takes that path. A git command that fails while the start or the layout is compared also keeps the full roster, with the trigger `git-failed`.
+**Review baseline.** The first `route-decision` of a requirement carries `start`: the `HEAD` commit of the project, and of each checked-out workspace member. It is recorded only when the requirement holds its `intake-decision` and nothing else, and `HEAD` was committed no later than its first record. A refactor sibling opens with the designer's `prd-entry`, so it records no start and takes the full roster. The review plan, the change set `scripts/agent-team/changeset.py` emits, and the reviewed surface of a fix round all compare against that commit, whatever is committed since. A requirement with no recorded start, a start git cannot resolve, or a start `HEAD` no longer descends from fails closed. The plan is the full roster with the trigger `no-slice-start`, `slice-start-unreachable`, or `slice-start-not-ancestor`, and the change set starts at the merge base with the default branch. Every ledger recorded before the field existed takes that path. A git command that fails while the start or the layout is compared also keeps the full roster, with the trigger `git-failed`.
 
 The cases:
 
@@ -286,7 +286,7 @@ A review cycle buys at most 3 fix rounds. Review removes defects; a cycle still 
 - `pass-churn` — a reviewer's third substantive dissent record within one pass. Within-pass loops (root-applied doc rounds, an outstanding dissenter re-raising) never cross a `build-pass`, so this ceiling bounds what the round counter cannot.
 - `truncation-run` — three consecutive passes of truncation-only dissent, mirroring § Truncation Recovery's ladder: the reviewer budget does not fit the surface.
 
-At any stop the human decides: overrule the findings and approve, apply them by hand, or dispatch `system-design-expert` for a deliberate re-triage. The superseding `design-block` resets both this counter and the review cycle. Render the open findings with `python3 scripts/handoff.py view` — the board shows the ladder round and each record's findings.
+At any stop the human decides: overrule the findings and approve, apply them by hand, or dispatch `system-design-expert` for a deliberate re-triage. The superseding `design-block` resets both this counter and the review cycle. Render the open findings with `python3 scripts/agent-team/handoff.py view` — the board shows the ladder round and each record's findings.
 
 ## Build-Failure Recovery
 
@@ -309,7 +309,7 @@ When the feature-implementer runs the quality gate and it fails (build error, te
    - The latest `design-block` record (the original design).
    - The active `prd-entry` record (the acceptance criteria the slice owes).
    - The working tree (what already landed).
-   - Instruction: "Fix the build failure described in the latest `build-failure` record, then run `python3 scripts/grading.py coverage-map --feature <req_id>` and finish the criteria and edge cases it marks owed. This is retry N of 3."
+   - Instruction: "Fix the build failure described in the latest `build-failure` record, then run `python3 scripts/agent-team/grading.py coverage-map --feature <req_id>` and finish the criteria and edge cases it marks owed. This is retry N of 3."
 3. If `retry == 3`, route back to system-design-expert for re-triage with this prompt context:
    - All `build-failure` records for the active `req_id` since the latest `design-block` (the failure trail).
    - The latest `design-block` record.
@@ -319,7 +319,7 @@ When the feature-implementer runs the quality gate and it fails (build error, te
 
 ### Retry rules
 
-- The implementer increments `retry` in each new `build-failure` record (1, 2, 3). Compute the next value by counting `build-failure` records for the active `req_id` appended *after* the latest `design-block` line, then setting `retry = count + 1`. `python3 scripts/handoff.py next-retry --req-id <id>` implements exactly this counting rule. The first failure after a fresh `design-block` is `retry: 1`, whether the latest is the original or a record with `supersedes_record_at` set.
+- The implementer increments `retry` in each new `build-failure` record (1, 2, 3). Compute the next value by counting `build-failure` records for the active `req_id` appended *after* the latest `design-block` line, then setting `retry = count + 1`. `python3 scripts/agent-team/handoff.py next-retry --req-id <id>` implements exactly this counting rule. The first failure after a fresh `design-block` is `retry: 1`, whether the latest is the original or a record with `supersedes_record_at` set.
 - Count `build-failure` records, **not** `dispatch-start` records. Every implementer dispatch writes a `dispatch-start` — fresh dispatch, review-feedback processing, retry, consultation resume. A dispatch-start count would inflate `retry` on a normal slice that goes through review cycles and escalate it spuriously.
 - `retry` bounds gate-failure retries; the continue-truncate loop is bounded separately by § Truncation Recovery's consecutive-truncation count. Append-only — never edit a prior record.
 - On success, the implementer appends a `build-pass` record. Prior `build-failure` records remain in the file as the diagnostic retry trail.
@@ -356,7 +356,7 @@ Detection reads `.scratch/handoff.jsonl` alone; `route` fires the implementer's 
    - The latest `design-block` record (the original design).
    - The active `prd-entry` record (the acceptance criteria the slice owes).
    - The instruction to re-derive progress from the working tree; an earlier dispatch's partial `build-failure`, if any, is history the tree supersedes.
-   - Instruction: "Continue the slice. Run `python3 scripts/grading.py coverage-map --feature <req_id>` to see what the slice owes, read the working tree to see which tests already landed, finish the remaining work, and reach the quality gate. This is continuation N of 3."
+   - Instruction: "Continue the slice. Run `python3 scripts/agent-team/grading.py coverage-map --feature <req_id>` to see what the slice owes, read the working tree to see which tests already landed, finish the remaining work, and reach the quality gate. This is continuation N of 3."
    Where the runtime offers in-place `continue`, root may use it as the fast-path instead of a fresh re-dispatch — same continuation, same ledger trail.
 4. If the consecutive-truncation count `== 3` (non-convergence — a run of three truncated dispatches produced no record), route to system-design-expert for re-triage, the same destination § Build-Failure Recovery reaches at `retry == 3`. The re-triage decides among three outcomes: a superseding `design-block`; a genuine re-split via a new `prd-entry` from product-requirements-expert if the slice is multi-behavior after all; or, for a single behavior that is legitimately wider than one dispatch, the signal that the agent's `toolCallBudget` is mis-calibrated for that behavior — a budget-tuning decision, not a re-split (a single behavior has nothing to split). **Re-split is one non-convergence outcome, not the first response.**
 

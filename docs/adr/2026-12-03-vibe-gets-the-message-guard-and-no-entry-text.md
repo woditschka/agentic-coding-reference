@@ -1,6 +1,6 @@
 # Vibe Gets the Message Guard and No Entry Text
 
-**Status:** Accepted (a hook adds the spawn-form notice to a Vibe session by [2026-12-04](2026-12-04-a-vibe-root-starts-agents-from-their-definitions.md))
+**Status:** Accepted
 
 ## Context
 
@@ -41,7 +41,7 @@ One fact about the bench bounds the reading. Every recorded Claude Code run carr
 - **Agents exchange content through the ledger alone,** on Vibe as on Claude Code.
 - **The doctor advises a Vibe project whose hook file lacks the entry.** The `vibe-config` check warns on a hook file with no `strict` `pre_tool` entry on that match running the script, and never fails on it.
 
-**The harness ships no entry text for Vibe.** The rules file is the text v0.6.0 was measured with, and no hook adds context to a Vibe session.
+**The harness ships no entry text for Vibe.** The rules file is the text v0.6.0 was measured with, and no hook adds entry text to a Vibe session. The one notice a hook adds states the spawn form, by [ADR 2026-12-04](2026-12-04-a-vibe-root-starts-agents-from-their-definitions.md), and names no entry.
 
 **A Vibe run is measured with the bench's entry instruction.** `evals/run_vibe.py` repeats one bench cell for a Vibe root and puts the bench's routing sentences in front of the task prompt. Vibe has no option that appends to its system prompt.
 
@@ -51,7 +51,7 @@ This amends [ADR 2026-11-28](2026-11-28-mistral-vibe-as-a-fourth-tool.md). The h
 
 **Positive**
 
-- The rules file and every agent definition are the text v0.6.0 shipped, so no recorded measurement is put in question.
+- This decision changes no rules file and no agent definition, so it puts no recorded measurement in question.
 - In one run the guard denied the root's message, and the root started every later subagent under a new name.
 - A Vibe run and a Claude Code run are measured on the same entry instruction.
 
@@ -62,16 +62,15 @@ This amends [ADR 2026-11-28](2026-11-28-mistral-vibe-as-a-fourth-tool.md). The h
 - The entry instruction reaches Vibe in the first user message and Claude Code in the system prompt.
 - The evidence for entry on Vibe is three runs of one task. Their run folders are local, as dev runs are, and no committed record holds them.
 - The one observed denial came from an earlier registration, which checked that the script exists. The shipped command, which runs it unchecked, has not run on Vibe.
-- The script reads the message from the payload shape Claude Code sends. Only the denial is observed on Vibe: a bare `continue` passing there is not.
-- Nothing protects `.claude/hooks` on Vibe. A root that moves the script is denied every message; one that edits it or the hooks file removes the guard.
-- The guard's allow side rests on one probe: a bare `continue` passed the hook. Its denial text names Claude Code's tools.
+- The script reads the message from the payload shape Claude Code sends. Only the denial is observed on Vibe: a bare `continue` passing there is not. The denial text names Claude Code's tools.
+- Nothing protects the guard's script on Vibe. A root that moves the script is denied every message; one that edits it or the hooks file removes the guard.
 - `.vibe/hooks.toml` is project-owned and never overwritten. A project that installed the Vibe target before this change adds the guard's entry by hand, and the doctor says so.
 - Whether a bare `continue` resumes a finished Vibe subagent is untested.
 
 ## Implementation
 
 - `harness/init/core/.vibe/hooks.toml` — the `pre_tool` entry.
-- `harness/core/scripts/doctor.py`, `tests/test_doctor.py` — the advisory on a hook file without the entry.
+- `harness/core/scripts/agent-team/doctor.py`, `tests/test_doctor.py` — the advisory on a hook file without the entry.
 - `evals/run_vibe.py`, `evals/tests/test_run_vibe.py` — the Vibe run and its readings.
 - `docs/cross-tool-strategy.md` — the hooks the harness uses on Vibe, and the gaps as observed.
 - `docs/harness-system-design.md`, `docs/adoption-guide.md` — the guard's second caller.

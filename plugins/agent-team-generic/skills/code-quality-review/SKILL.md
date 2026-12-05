@@ -65,7 +65,7 @@ The free tier is the default on every path: where the better form costs nothing 
 This checklist is structurally complete and language-agnostic. The principles below hold in any language; the **Stack-specific rules** slot under each heading is where this project records the conventions its language and tools impose, or points to `docs/architecture-principles.md` and `AGENTS.md`. A reviewer decides pass or fail on the principles. An empty slot means the stack has not recorded its specifics yet — not that anything goes.
 
 ### Formatting
-- [ ] Code passes the project's formatter (`scripts/gate.sh format` is clean)
+- [ ] Code passes the project's formatter (`scripts/agent-team/gate.sh format` is clean)
 - [ ] Long lines are refactored for clarity, not split arbitrarily
 - [ ] Layout is tool-enforced — no hand-formatting the formatter would undo
 - [ ] **Stack-specific rules:** {{FILL: formatter, line conventions}}
@@ -82,7 +82,7 @@ This checklist is structurally complete and language-agnostic. The principles be
 ### Documentation
 - [ ] Every public name carries a doc comment that starts with the name
 - [ ] Comments explain non-obvious intent; they never restate the code
-- [ ] A comment a better name would make redundant is a rename; no requirement ids or edge-case numbers in code comments, the covering test carries the citation (`legible-cold`). `python3 scripts/grading.py conventions-map` lists every added comment block
+- [ ] A comment a better name would make redundant is a rename; no requirement ids or edge-case numbers in code comments, the covering test carries the citation (`legible-cold`). `python3 scripts/agent-team/grading.py conventions-map` lists every added comment block
 - [ ] Concurrency-safety, ownership, and cleanup requirements are documented where they apply
 - [ ] **Stack-specific rules:** {{FILL: doc-comment format, public-API doc rules}}
 
@@ -95,7 +95,7 @@ The brief's Pattern Catalog row "Construction and update" binds as written; a pr
 
 ### Imports and Dependencies
 - [ ] Imports are grouped and ordered consistently
-- [ ] No unused imports or dependencies (`scripts/gate.sh deps` is clean)
+- [ ] No unused imports or dependencies (`scripts/agent-team/gate.sh deps` is clean)
 - [ ] New dependencies are justified against `docs/system-design.md` § Dependency Policy
 - [ ] **Stack-specific rules:** {{FILL: import grouping, dependency conventions}}
 

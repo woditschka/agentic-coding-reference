@@ -20,7 +20,7 @@ BUNDLED_REGISTRY = (
 RETIRED_SCRIPT = "scripts/score-change.py"
 RETIRED_DIR = "schemas/scratch/"
 OUTSIDE_SLIVER_DIR = ".claude/skills/doc-review/"
-PRODUCED_SCRIPT = "scripts/handoff.py"
+PRODUCED_SCRIPT = "scripts/agent-team/handoff.py"
 EXTENSION_SCRIPT = "scripts/cc_accounting.py"
 EXTENSION_FILE = "schemas/scratch/mine.json"
 CONTROL_CHARACTER_NAME = "name\x1b[31mred.json"
@@ -42,7 +42,7 @@ def make_fixture(
 ) -> tuple[Path, Path]:
     plugin = tmp / "plugin"
     target = tmp / "target"
-    (plugin / "_engine" / "scripts").mkdir(parents=True)
+    (plugin / "_engine" / "scripts" / "agent-team").mkdir(parents=True)
     (plugin / "_engine" / PRODUCED_SCRIPT).write_text(SOME_CONTENT)
     (plugin / "retired-paths.txt").write_text(manifest)
     if with_registry:
@@ -54,7 +54,14 @@ def make_fixture(
 
 def run_prune(plugin: Path, target: Path, *flags: str) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [sys.executable, "-B", str(SCRIPT), str(plugin), str(target), *flags],
+        [
+            sys.executable,
+            "-B",
+            str(SCRIPT),
+            str(plugin),
+            str(target),
+            *(flags or ("--former-layout",)),
+        ],
         capture_output=True,
         text=True,
         cwd=plugin.parent,
@@ -125,6 +132,7 @@ class Guards(unittest.TestCase):
     def test_produced_path_wins_over_manifest(self):
         with tempfile.TemporaryDirectory() as td:
             plugin, target = make_fixture(Path(td), f"{PRODUCED_SCRIPT}\n")
+            (target / PRODUCED_SCRIPT).parent.mkdir()
             (target / PRODUCED_SCRIPT).write_text(SOME_CONTENT)
             run_prune(plugin, target)
             self.assertTrue((target / PRODUCED_SCRIPT).exists())
@@ -162,12 +170,31 @@ class Guards(unittest.TestCase):
             self.assertIn("no retired files removed", result.stdout)
 
 
+class ProjectScripts(unittest.TestCase):
+    """Beside the engine directory, a file is the project's once the directory exists."""
+
+    def test_a_retired_name_stays_once_the_engine_directory_exists(self):
+        with tempfile.TemporaryDirectory() as td:
+            plugin, target = make_fixture(Path(td), f"{RETIRED_SCRIPT}\n")
+            (target / "scripts" / "agent-team").mkdir()
+            (target / RETIRED_SCRIPT).write_text(SOME_CONTENT)
+            result = subprocess.run(
+                [sys.executable, "-B", str(SCRIPT), str(plugin), str(target)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn(RETIRED_SCRIPT, result.stdout)
+            self.assertTrue((target / RETIRED_SCRIPT).exists())
+
+
 class OutputAndCleanup(unittest.TestCase):
     def test_dry_run_removes_nothing_and_reports(self):
         with tempfile.TemporaryDirectory() as td:
             plugin, target = make_fixture(Path(td), f"{RETIRED_SCRIPT}\n")
             (target / RETIRED_SCRIPT).write_text(SOME_CONTENT)
-            result = run_prune(plugin, target, "--dry-run")
+            result = run_prune(plugin, target, "--dry-run", "--former-layout")
             self.assertTrue((target / RETIRED_SCRIPT).exists())
             self.assertIn(f"would remove {RETIRED_SCRIPT}", result.stdout)
 

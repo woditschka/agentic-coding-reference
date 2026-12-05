@@ -18,7 +18,7 @@ from _loader import ROOT, load
 _SCRIPT = ROOT / "rules-file/migrate-rules-file.py"
 
 migrate = load("migrate_rules_file", "rules-file/migrate-rules-file.py")
-doctor = load("doctor", "core/scripts/doctor.py")
+doctor = load("doctor", "core/scripts/agent-team/doctor.py")
 guard = load("rules_file_guard", "core/.claude/hooks/rules-file-guard.py")
 registry = load("registry", "registry.py")
 

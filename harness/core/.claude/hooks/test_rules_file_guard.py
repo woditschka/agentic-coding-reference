@@ -157,7 +157,7 @@ class Silent(GuardCase):
     def test_an_installed_doctor_marks_a_consumer_without_a_layout(self):
         # The plugin setup installs the doctor; only init writes the layout.
         (self.project / "scripts" / "layout.toml").unlink()
-        self.plant("scripts/doctor.py", "")
+        self.plant("scripts/agent-team/doctor.py", "")
         self.plant("CLAUDE.md")
         self.assertIn(DISPLACED, self.notice())
 

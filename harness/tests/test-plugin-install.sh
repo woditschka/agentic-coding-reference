@@ -87,8 +87,8 @@ if ! python3 "$harness/init.py" go "$consumer" "real-install" "real cli install"
 elif ! bash "$cache/setup.sh" "$consumer" >/dev/null 2>&1; then
   echo "FAIL: installed setup.sh failed" >&2; fail=1
 elif ! ( cd "$consumer" \
-         && git check-ignore -q scripts/handoff.py \
-         && python3 scripts/doctor.py check >/dev/null 2>&1 ); then
+         && git check-ignore -q scripts/agent-team/handoff.py \
+         && python3 scripts/agent-team/doctor.py check >/dev/null 2>&1 ); then
   echo "FAIL: post-install engines not gitignored, or doctor failed" >&2; fail=1
 fi
 

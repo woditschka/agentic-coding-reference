@@ -24,7 +24,7 @@ One harness plugin is enabled per project; two in one session shadow each other'
 
 The setup skill runs the bundled `setup.sh` through the shell, behind one permission prompt. The script writes inside the project only:
 
-- `scripts/`, `schemas/scratch/`, and `.claude/templates/`: the engine sliver, copied from `_engine/`.
+- `scripts/agent-team/`, `schemas/scratch/`, and `.claude/templates/`: the engine sliver, copied from `_engine/`.
 - `.gitignore`: one managed block that keeps the sliver untracked.
 - `AGENTS.md`: the harness-managed chapters, refreshed in place by heading. The other chapters stay untouched.
 

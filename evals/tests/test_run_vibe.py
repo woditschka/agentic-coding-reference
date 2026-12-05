@@ -2,16 +2,22 @@
 rewrites, the command line, the ledger and session readings, and the token usage."""
 
 import json
+import os
+import subprocess
+import sys
 import tempfile
+import time
 import tomllib
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from run_eval import ERA_ENTRY_PROMPT
 from run_vibe import (
     MAX_LEDGER_BYTES,
     SESSION_STORE,
     Caps,
+    Deadline,
     cost_usd,
     declare_copy_with_vibe,
     oversized,
@@ -19,6 +25,7 @@ from run_vibe import (
     read_session,
     read_usage,
     root_session_id,
+    run_session,
     session_prompt,
     vibe_argv,
     vibe_entry_prompt,
@@ -296,6 +303,108 @@ class TokenUsage(unittest.TestCase):
         stream.write_text(json.dumps({"sessionId": "../../etc"}), encoding="utf-8")
 
         self.assertIsNone(root_session_id(stream))
+
+
+# A stand-in for the launcher: it starts a child of its own, records the
+# child's pid, and outlives the session's time limit.
+A_SESSION_WITH_A_CHILD = (
+    "import subprocess, sys, time\n"
+    "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+    "open('child.pid', 'w').write(str(child.pid))\n"
+    "time.sleep(60)\n"
+)
+A_SESSION_DEAF_TO_TERM = (
+    "import signal, time\n"
+    "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+    "time.sleep(60)\n"
+)
+# A stand-in whose child ignores the first signal while it ends itself.
+A_SESSION_WITH_A_DEAF_CHILD = (
+    "import subprocess, sys, time\n"
+    "deaf = 'import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(60)'\n"
+    "child = subprocess.Popen([sys.executable, '-c', deaf])\n"
+    "open('child.pid', 'w').write(str(child.pid))\n"
+    "time.sleep(60)\n"
+)
+A_SHORT_LIMIT_S = 2.0
+A_SHORT_GRACE_S = 1.0
+
+
+def is_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+class SessionTimeout(unittest.TestCase):
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.addCleanup(self.td.cleanup)
+        self.work = Path(self.td.name)
+
+    def run_script(self, script: str):
+        return run_session(
+            [sys.executable, "-c", script],
+            self.work,
+            self.work,
+            Deadline(A_SHORT_LIMIT_S, A_SHORT_GRACE_S),
+        )
+
+    def test_a_timed_out_session_takes_its_child_with_it(self):
+        result = self.run_script(A_SESSION_WITH_A_CHILD)
+        child = int((self.work / "child.pid").read_text(encoding="utf-8"))
+        deadline = time.monotonic() + 5
+        while is_alive(child) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        self.assertEqual((result["status"], result["stopped"]), ("timeout", True))
+        self.assertFalse(is_alive(child))
+
+    def child_is_gone(self) -> bool:
+        child = int((self.work / "child.pid").read_text(encoding="utf-8"))
+        deadline = time.monotonic() + 5
+        while is_alive(child) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        return not is_alive(child)
+
+    def test_a_child_that_ignores_the_first_signal_does_not_outlive_the_session(self):
+        result = self.run_script(A_SESSION_WITH_A_DEAF_CHILD)
+        self.assertEqual((result["status"], result["stopped"]), ("timeout", True))
+        self.assertTrue(self.child_is_gone())
+
+    def test_an_interrupted_runner_takes_the_session_with_it(self):
+        real_wait = subprocess.Popen.wait
+        interrupted = []
+
+        def interrupted_once(proc, timeout=None):
+            if interrupted:
+                return real_wait(proc, timeout=timeout)
+            interrupted.append(True)
+            pid_file = self.work / "child.pid"
+            deadline = time.monotonic() + 5
+            while not pid_file.exists() and time.monotonic() < deadline:
+                time.sleep(0.05)
+            time.sleep(0.2)
+            raise KeyboardInterrupt
+
+        with (
+            mock.patch.object(subprocess.Popen, "wait", interrupted_once),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            self.run_script(A_SESSION_WITH_A_CHILD)
+        self.assertTrue(self.child_is_gone())
+
+    def test_a_session_that_ignores_the_first_signal_is_killed_and_reported(self):
+        result = self.run_script(A_SESSION_DEAF_TO_TERM)
+        self.assertEqual((result["status"], result["stopped"]), ("timeout", False))
+
+    def test_a_session_that_ends_in_time_is_completed(self):
+        result = self.run_script("print('done')")
+        self.assertEqual(
+            (result["status"], result["exit"], result["stopped"]),
+            ("completed", 0, True),
+        )
 
 
 if __name__ == "__main__":

@@ -5,9 +5,10 @@
 
 The marker-free analogue of the chapter refresh for settings: ownership is
 the shipped template, and the operation is ensure-present only. Every env key
-the template declares and every hook matcher whose script the install
-delivered are added when absent; a project value, a project matcher, and the
-rest of the file are never rewritten or removed. Stdlib only.
+the template declares, every permission rule it declares, and every hook
+matcher whose script the install delivered are added when absent; a project
+value, a project rule, a project matcher, and the rest of the file are never
+rewritten or removed. Stdlib only.
 """
 
 import json
@@ -23,6 +24,7 @@ FAILURE_EXIT = 1
 # .sh is parsed too, so a legacy matcher forms a recognized pair and a re-run
 # stays idempotent on it; the stale entry lingers for a human to prune.
 HOOK_RE = re.compile(r"\.claude/hooks/([A-Za-z0-9._-]+\.(?:py|sh))")
+HOOK_PATH_RE = re.compile(r"\.claude/hooks/[A-Za-z0-9._-]+\.py")
 
 Settings = dict[str, Any]
 
@@ -31,6 +33,12 @@ def hook_filename(command: str | None) -> str | None:
     """Return the hook script a matcher command names, or None."""
     m = HOOK_RE.search(command or "")
     return m.group(1) if m else None
+
+
+def hook_path(command: str | None) -> str | None:
+    """Return the project-relative path of the hook script a template command names, or None."""
+    m = HOOK_PATH_RE.search(command or "")
+    return m.group(0) if m else None
 
 
 def registered_hooks(pre_entries: list[Any]) -> set[tuple[str, str]]:
@@ -83,6 +91,38 @@ def _ensure_env(target: Settings, template: Settings) -> list[str]:
     return changed
 
 
+def _ensure_permissions(target: Settings, template: Settings) -> list[str]:
+    # The template's rules ask before an edit of the engine directory. A rule the project already holds under deny is the
+    # stricter form and stands for it; one it holds under allow is its stated
+    # decision and stays unopposed. A project's non-object permissions, or a
+    # non-list under a rule kind, is left alone.
+    permissions = target.get("permissions")
+    if permissions is not None and not isinstance(permissions, dict):
+        return []
+    permissions = permissions if isinstance(permissions, dict) else {}
+    decided = [
+        rule
+        for kind in ("deny", "allow")
+        if isinstance(permissions.get(kind), list)
+        for rule in permissions[kind]
+    ]
+    changed: list[str] = []
+    for kind, rules in template.get("permissions", {}).items():
+        held = permissions.get(kind)
+        if held is not None and not isinstance(held, list):
+            continue
+        held = held if isinstance(held, list) else []
+        for rule in rules:
+            if rule not in held and rule not in decided:
+                held.append(rule)
+                changed.append(f"permissions.{kind}:{rule}")
+        if held:
+            permissions[kind] = held
+    if changed:
+        target["permissions"] = permissions
+    return changed
+
+
 def _ensure_hooks(target: Settings, template: Settings, root: Path) -> list[str]:
     # Per event type the template declares; a matcher-less event keys its
     # pairs on the empty matcher. Registering only a script the target
@@ -126,7 +166,8 @@ def _add_missing_matchers(
             name = hook_filename(hook.get("command", ""))
             if not name or (matcher, name) in already:
                 continue
-            if not (root / ".claude" / "hooks" / name).is_file():
+            path = hook_path(hook.get("command", ""))
+            if not path or not (root / path).is_file():
                 continue
             missing.append(hook)
             already.add((matcher, name))
@@ -169,7 +210,11 @@ def main(argv: list[str]) -> int:
     target = _read_target(target_path)
     if target is None:
         return 0
-    changed = _ensure_env(target, template) + _ensure_hooks(target, template, root)
+    changed = (
+        _ensure_env(target, template)
+        + _ensure_permissions(target, template)
+        + _ensure_hooks(target, template, root)
+    )
     if changed:
         target_path.write_text(json.dumps(target, indent=2) + "\n", encoding="utf-8")
     print("settings: " + (", ".join(changed) if changed else "no change"))

@@ -39,35 +39,35 @@ path = "harness/core/.claude/hooks/intake-stop-guard.py"
 why  = ".scratch/stop-guard.json, the session, its nudge count and the ledger position of the last nudge"
 
 [[sanctioned_writer]]
-path = "harness/core/scripts/changeset/git_facts.py"
+path = "harness/core/scripts/agent-team/changeset/git_facts.py"
 why  = ".scratch/tmp throwaway git index"
 
 [[sanctioned_writer]]
-path = "harness/core/scripts/grading/handoff_facts.py"
+path = "harness/core/scripts/agent-team/grading/handoff_facts.py"
 why  = ".scratch/handoff.jsonl append"
 
 [[sanctioned_writer]]
-path = "harness/core/scripts/handoff.py"
+path = "harness/core/scripts/agent-team/handoff.py"
 why  = ".scratch/handoff.jsonl (--file caller-directed by design)"
 
 # spawners
 [[sanctioned_spawner]]
-path   = "harness/core/scripts/changeset/git_facts.py"
+path   = "harness/core/scripts/agent-team/changeset/git_facts.py"
 spawns = ["git"]
 why    = "the shipped git gateway — runtime git funnels here (import gate 1g)"
 
 [[sanctioned_spawner]]
-path   = "harness/core/scripts/doctor.py"
+path   = "harness/core/scripts/agent-team/doctor.py"
 spawns = ["git"]
 why    = "git ls-files — validates the committed runtime roster"
 
 [[sanctioned_spawner]]
-path   = "harness/core/scripts/backlog.py"
+path   = "harness/core/scripts/agent-team/backlog.py"
 spawns = ["git", "bash"]
 why    = "the outer loop's candidate set: git log for delivered ids, and bash to source the project-owned scripts/backlog.sh connector (argv-passed path and id, never interpolated)"
 
 [[sanctioned_spawner]]
-path   = "harness/core/scripts/handoff/repository.py"
+path   = "harness/core/scripts/agent-team/handoff/repository.py"
 spawns = ["git"]
 why    = "the handoff package's git gateway behind the Repository protocol (import gate 1g funnels to it): HEAD state, the PRD at HEAD, the dirty design docs, the docs baseline"
 
@@ -77,14 +77,14 @@ spawns = ["sys.executable"]
 why    = "the contract nets' runner: replay-ledgers, fuzz-handoff, and fuzz-grading run a shipped script from two checkouts and compare what each prints"
 
 [[sanctioned_spawner]]
-path   = "harness/core/scripts/handoff.py"
+path   = "harness/core/scripts/agent-team/handoff.py"
 spawns = ["sys.executable"]
 why    = "a build-pass append composes the sibling grading.py at the same tree state: the coverage check before the record lands, the review-plan engine after (route-spec § Gate 3, § Gate 5)"
 
 [[sanctioned_spawner]]
 path   = "harness/core/.claude/hooks/intake-stop-guard.py"
 spawns = ["sys.executable"]
-why    = "stop guard runs the deterministic router (scripts/handoff.py route) to catch a main session ending while a dispatch is owed"
+why    = "stop guard runs the deterministic router (scripts/agent-team/handoff.py route) to catch a main session ending while a dispatch is owed"
 
 # === Producer (loose harness/) ================================================
 

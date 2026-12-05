@@ -51,11 +51,11 @@ PH_ALLOW = re.compile(
     r"|harness/init/"
     r"|plugins/[a-z-]+/init/"
     r"|harness/core/\.claude/skills/doctor/"
-    r"|harness/core/scripts/tests/test_doctor\.py$"
+    r"|harness/core/scripts/agent-team/tests/test_doctor\.py$"
     r"|plugins/[a-z-]+/skills/doctor/"
-    r"|plugins/[a-z-]+/_engine/scripts/tests/test_doctor\.py$"
+    r"|plugins/[a-z-]+/_engine/scripts/agent-team/tests/test_doctor\.py$"
     r"|samples/[a-z-]+/(?:[a-z-]+/)?\.claude/skills/doctor/"
-    r"|samples/[a-z-]+/(?:[a-z-]+/)?scripts/tests/test_doctor\.py$"
+    r"|samples/[a-z-]+/(?:[a-z-]+/)?scripts/agent-team/tests/test_doctor\.py$"
     r"|samples/[a-z-]+/(?:[a-z-]+/)?AGENTS\.md$"
     r"|samples/[a-z-]+/(?:[a-z-]+/)?docs/(prd|system-design)\.md$"
     r"|samples/go/Makefile$"
@@ -1069,7 +1069,7 @@ def check_accounting_sync(b: Battery) -> None:
     """Hold the vendored accounting module byte-identical to its canonical home."""
     b.note("accounting vendored-copy sync")
     canonical = ROOT / "tools/harness-stats/accounting.py"
-    vendored = HERE / "core/scripts/accounting.py"
+    vendored = HERE / "core/scripts/agent-team/accounting.py"
     try:
         identical = canonical.read_bytes() == vendored.read_bytes()
     except OSError as exc:
@@ -1088,7 +1088,7 @@ def check_accounting_sync(b: Battery) -> None:
 def check_spec_version_sync(b: Battery) -> None:
     """Hold the docs' stated spec version equal to the doctor expectations."""
     b.note("spec-version sync (docs vs doctor-expectations)")
-    expectations = HERE / "core/scripts/doctor-expectations.toml"
+    expectations = HERE / "core/scripts/agent-team/doctor-expectations.toml"
     spec_version = tomllib.loads(read_text(expectations))["spec_version"]
     surfaces = {
         ROOT / "docs/harness-project-api.md": f"**Version:** {spec_version} ",
@@ -1553,19 +1553,19 @@ def _displaced_rules_file_problems() -> list[str]:
 def _hook_registration_problems() -> list[str]:
     """Match the hooks the settings skeleton registers against the hooks core ships."""
     skeleton = read_text(HERE / "init/core/.claude/settings.json")
-    registered = set(re.findall(r"\.claude/hooks/([A-Za-z0-9_-]+\.py)", skeleton))
+    registered = set(re.findall(r"\.claude/hooks/[A-Za-z0-9_-]+\.py", skeleton))
     shipped = {
-        path.name
-        for path in (HERE / "core/.claude/hooks").glob("*.py")
+        path.relative_to(HERE / "core").as_posix()
+        for path in (HERE / "core" / registry.HOOK_DIRS["claude"]).glob("*.py")
         if not path.name.startswith("test_")
     }
     problems = [
-        f"init settings skeleton registers .claude/hooks/{name}, which "
+        f"init settings skeleton registers {name}, which "
         "core does not ship — a missing hook script blocks its tool"
         for name in sorted(registered - shipped)
     ]
     problems.extend(
-        f"core ships .claude/hooks/{name} but the init settings skeleton "
+        f"core ships {name} but the init settings skeleton "
         "never registers it — a delivered-but-unregistered hook never runs"
         for name in sorted(shipped - registered)
     )
@@ -2131,7 +2131,7 @@ def _build_record_problems() -> list[str]:
 
 def required_gate_verbs() -> frozenset[str]:
     """Return the manifest's `[gate] required_verbs`: the engine checks every stack's gate skill runs."""
-    manifest = HERE / "core" / "scripts" / "doctor-expectations.toml"
+    manifest = HERE / "core" / "scripts" / "agent-team" / "doctor-expectations.toml"
     verbs = tomllib.loads(read_text(manifest)).get("gate", {}).get("required_verbs", [])
     return frozenset(v for v in verbs if isinstance(v, str))
 

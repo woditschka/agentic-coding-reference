@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _loader import ROOT
 
 # The skeletons are plain data; the runtime that reads them is the core package.
-sys.path.insert(0, str(ROOT / "core" / "scripts"))
+sys.path.insert(0, str(ROOT / "core" / "scripts" / "agent-team"))
 from grading import config, features
 
 # (path, kind, module, sensitive) per stack. Module ids follow the skeleton's
@@ -29,7 +29,7 @@ CASES = {
         ("src/main/java/com/example/apikeys/Signer.java", "prod", "src", True),
         ("src/main/java/com/example/apitoken/Mint.java", "prod", "src", True),
         ("docs/prd.md", "unknown", None, False),
-        ("scripts/grading.py", "unknown", None, False),
+        ("scripts/agent-team/grading.py", "unknown", None, False),
     ],
     "go": [
         ("internal/report/summary.go", "prod", "internal/report", False),
@@ -44,7 +44,7 @@ CASES = {
         ("internal/apikeys/signer.go", "prod", "internal/apikeys", True),
         ("internal/apitoken/mint.go", "prod", "internal/apitoken", True),
         ("docs/prd.md", "unknown", None, False),
-        ("scripts/grading.py", "unknown", None, False),
+        ("scripts/agent-team/grading.py", "unknown", None, False),
         ("main_test.go", "test", None, False),
     ],
     "generic": [

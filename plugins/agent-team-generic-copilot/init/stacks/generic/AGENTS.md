@@ -44,12 +44,12 @@ Fill in the tools, versions, and install steps this stack depends on. The pipeli
 The quality gate runs through one project API — the lifecycle verbs, never a tool name:
 
 ```bash
-scripts/gate.sh verify    # run the whole gate: deps, format, lint, test, build
-scripts/gate.sh test      # run a single verb
-scripts/gate.sh list      # print the canonical verb surface
+scripts/agent-team/gate.sh verify    # run the whole gate: deps, format, lint, test, build
+scripts/agent-team/gate.sh test      # run a single verb
+scripts/agent-team/gate.sh list      # print the canonical verb surface
 ```
 
-Bind each verb to this stack's real commands by editing the `verb_*` functions in [`scripts/stack.sh`](scripts/stack.sh). `scripts/gate.sh` is harness-owned and replaced on upgrade; do not edit it.
+Bind each verb to this stack's real commands by editing the `verb_*` functions in [`scripts/stack.sh`](scripts/stack.sh). `scripts/agent-team/gate.sh` is harness-owned and replaced on upgrade; do not edit it.
 
 ## Architecture
 
@@ -67,7 +67,7 @@ See [`docs/testing-principles.md`](docs/testing-principles.md) for test structur
 
 ## Quality Gate
 
-Before code review, run `scripts/gate.sh verify`. Every lifecycle verb must pass, plus the design-doc sync (`python3 scripts/grading.py contracts-sync --feature <req_id>`), the conventions map (`python3 scripts/grading.py conventions-map`), the autofix audit (`python3 scripts/handoff.py audit-autofix`) and the handoff-log validation (`python3 scripts/handoff.py validate`), before invoking reviewers — the `code-quality-gate` skill owns the procedure. An unbound verb fails the gate by design — bind it in `scripts/stack.sh`.
+Before code review, run `scripts/agent-team/gate.sh verify`. Every lifecycle verb must pass, plus the design-doc sync (`python3 scripts/agent-team/grading.py contracts-sync --feature <req_id>`), the conventions map (`python3 scripts/agent-team/grading.py conventions-map`), the autofix audit (`python3 scripts/agent-team/handoff.py audit-autofix`) and the handoff-log validation (`python3 scripts/agent-team/handoff.py validate`), before invoking reviewers — the `code-quality-gate` skill owns the procedure. An unbound verb fails the gate by design — bind it in `scripts/stack.sh`.
 
 ## Documentation Updates
 

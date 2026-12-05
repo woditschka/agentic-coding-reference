@@ -20,8 +20,13 @@ ALLOW_EXIT = 0
 
 RULES_FILE = "AGENTS.md"
 # The layout is init's file and the doctor is the installer's; either marks
-# a harness consumer.
-CONSUMER_MARKERS = ("scripts/layout.toml", "scripts/doctor.py")
+# a harness consumer. The doctor of an install from before the engine
+# directory sits in scripts/ itself.
+CONSUMER_MARKERS = (
+    "scripts/layout.toml",
+    "scripts/agent-team/doctor.py",
+    "scripts/doctor.py",
+)
 # The names Claude Code reads in place of the rules file.
 SHADOWING_RULES_FILES = ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md")
 ROOT_LEGACY_RULES_FILE = "CLAUDE.md"

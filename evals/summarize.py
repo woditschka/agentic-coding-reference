@@ -3153,7 +3153,9 @@ def ledger_records(out_dir: Path) -> list[dict[str, object]]:
     return records
 
 
-HANDOFF_VIEW = EVALS.parent / "harness" / "core" / "scripts" / "handoff.py"
+HANDOFF_VIEW = (
+    EVALS.parent / "harness" / "core" / "scripts" / "agent-team" / "handoff.py"
+)
 
 
 WINDOW_TIER_AGENTS = frozenset({"feature-implementer", "feature-implementer-routine"})
@@ -3974,7 +3976,7 @@ def _pipeline_lines(board: str | None, approved: tuple[Approval, ...]) -> list[s
         lines.append(
             f"Board over {EMBED_MAX_LINES} lines — too large to"
             " embed; render it from [`handoff.jsonl`](handoff.jsonl) with"
-            " `scripts/handoff.py view --markdown --verbose`."
+            " `scripts/agent-team/handoff.py view --markdown --verbose`."
         )
     return lines + approved_lines(approved)
 

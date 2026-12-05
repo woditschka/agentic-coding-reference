@@ -28,7 +28,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import write_guard  # noqa: E402
 from registry import (  # noqa: E402
+    ENGINE_DIR,
     FAILURE_EXIT,
+    HOOK_DIRS,
     RULES_FILE,
     STACKS,
     TOOLS,
@@ -104,7 +106,7 @@ def runtime_dirs() -> list[str]:
     # wholly harness-owned, so scanning them for extras never touches a
     # project-owned file.
     spec = importlib.util.spec_from_file_location(
-        "doctor", HERE / "core" / "scripts" / "doctor.py"
+        "doctor", HERE / "core" / "scripts" / "agent-team" / "doctor.py"
     )
     if spec is None or spec.loader is None:
         raise MaterializeError(
@@ -253,7 +255,12 @@ def show_plan(plan: Install) -> int:
     # candidates only.
     created, overwritten = plan_install(plan.stack, plan.target, plan.prefixes)
     produced = set(created) | set(overwritten)
-    extras = sorted(scan_present(plan.target, plan.stack, runtime_dirs()) - produced)
+    extras = sorted(
+        scan_present(
+            plan.target, runtime_dirs(), former_layout=on_former_layout(plan.target)
+        )
+        - produced
+    )
     print(
         f"plan stack={plan.stack} channel={plan.channel} tools={' '.join(plan.tools)} "
         f"→ {plan.target} (dry run — nothing written)"
@@ -296,8 +303,16 @@ def _extra_line(rel: str, retired: list[str]) -> str:
     return f"{_printable(rel)}{note}"
 
 
-def scan_present(target: Path, stack: str, dirs: list[str]) -> set[str]:
-    """Return every file under the runtime dirs, the retired dirs, and scripts/ minus the project-owned files."""
+def on_former_layout(target: Path) -> bool:
+    """Return whether the project still keeps the harness engines in scripts/ itself."""
+    # Read before an install: until the engine directory exists, scripts/ is
+    # the namespace an older install wrote its engines into. Afterwards every
+    # file beside the engine directory is the project's, whatever its name.
+    return not (target / ENGINE_DIR).is_dir()
+
+
+def scan_present(target: Path, dirs: list[str], *, former_layout: bool) -> set[str]:
+    """Return every file under the runtime dirs, the retired dirs and the engine directory, and each retired file."""
     # __pycache__ artifacts are excluded by the runtime walk, matching the
     # doctor. A retired directory is no longer a runtime dir, so it is
     # scanned on its own, or a retired tool surface would persist unreported.
@@ -310,16 +325,20 @@ def scan_present(target: Path, stack: str, dirs: list[str]) -> set[str]:
     for entry in read_manifest():
         if entry.endswith("/") and (target / entry).is_dir():
             present.update(f"{entry}{rel}" for rel in runtime_files(target / entry))
-    scripts = target / "scripts"
-    if scripts.is_dir():
-        skip = {"scripts/layout.toml", "scripts/backlog.sh"}
-        if stack == "generic":
-            skip.add("scripts/stack.sh")
-        present.update(
-            p
-            for p in (f"scripts/{rel}" for rel in runtime_files(scripts))
-            if p not in skip
-        )
+    # Under scripts/ the harness owns the engine directory alone.
+    engines = target / ENGINE_DIR
+    if engines.is_dir():
+        present.update(f"{ENGINE_DIR}/{rel}" for rel in runtime_files(engines))
+    # A file the manifest retires by name is an older install's leftover,
+    # wherever it sits. Beside the engine directory that holds only on the
+    # install that creates the directory: later, a file there is the
+    # project's, and a retired name on it is a coincidence.
+    for entry in read_manifest():
+        if entry.endswith("/") or not (target / entry).is_file():
+            continue
+        if entry.startswith("scripts/") and not former_layout:
+            continue
+        present.add(entry)
     return present
 
 
@@ -343,8 +362,8 @@ def _diagnostic_tail(stderr: str, count: int = DIAGNOSTIC_LINES) -> list[str]:
 
 
 # The directories whose test_ siblings run one file at a time, beside the
-# script each covers: Claude Code's hooks, and the scripts Mistral Vibe alone runs.
-HOOK_SUITE_DIRS = (".claude/hooks/", ".vibe/hooks/")
+# hook script each covers.
+HOOK_SUITE_DIRS = tuple(HOOK_DIRS.values())
 
 
 def verify_runtime(target: Path, suites: list[str]) -> int:
@@ -354,7 +373,7 @@ def verify_runtime(target: Path, suites: list[str]) -> int:
     # target's whole tests tree, so a project-authored test never runs as a
     # suite.
     _purge_bytecode(target)
-    script_suites = [r for r in suites if r.startswith("scripts/")]
+    script_suites = [r for r in suites if not r.startswith(HOOK_SUITE_DIRS)]
     hook_suites = [r for r in suites if r.startswith(HOOK_SUITE_DIRS)]
     failures = _run_script_suites(target, script_suites)
     failures += sum(_run_hook_suite(target, rel) for rel in sorted(hook_suites))
@@ -367,7 +386,7 @@ def _purge_bytecode(target: Path) -> None:
     # The guarded copy preserves mtime and size, exactly the pyc invalidation
     # key, so a pre-existing artifact would stay import-valid across the install.
     with write_guard.write_scope(target):
-        for root in (target / "scripts", target / ".claude" / "hooks"):
+        for root in (target / ENGINE_DIR, *(target / d for d in HOOK_SUITE_DIRS)):
             if not root.is_dir():
                 continue
             for cache in sorted(root.rglob("__pycache__")):
@@ -387,18 +406,18 @@ def _run_script_suites(target: Path, script_suites: list[str]) -> int:
     if not script_suites:
         return 0
     modules = sorted(
-        rel.removeprefix("scripts/").removesuffix(".py").replace("/", ".")
+        rel.removeprefix(f"{ENGINE_DIR}/").removesuffix(".py").replace("/", ".")
         for rel in script_suites
     )
     result = subprocess.run(
         [sys.executable, "-E", "-B", "-m", "unittest", "--", *modules],
-        cwd=target / "scripts",
+        cwd=target / ENGINE_DIR,
         capture_output=True,
         text=True,
         check=False,
     )
     if result.returncode != 0:
-        report("verify: scripts/tests suite run FAILED")
+        report(f"verify: {ENGINE_DIR}/tests suite run FAILED")
         for line in _diagnostic_tail(result.stderr):
             report(f"  {line}")
         return 1
@@ -410,7 +429,7 @@ def _run_script_suites(target: Path, script_suites: list[str]) -> int:
         r"\(skipped=\d+\)", plain
     ):
         report(
-            "verify: scripts/tests suite run ran zero tests — suites empty or truncated"
+            f"verify: {ENGINE_DIR}/tests suite run ran zero tests — suites empty or truncated"
         )
         return 1
     return 0
@@ -438,7 +457,7 @@ def _installed_suites(installed: set[str]) -> list[str]:
         for rel in installed
         if rel.endswith(".py")
         and Path(rel).name.startswith("test_")
-        and rel.startswith(("scripts/", *HOOK_SUITE_DIRS))
+        and rel.startswith((f"{ENGINE_DIR}/", *HOOK_SUITE_DIRS))
     ]
 
 
@@ -446,7 +465,7 @@ def restamp_spec_version(target: Path) -> str:
     """Follow the installed manifest's spec_version in the project's layout, and report the outcome."""
     # The one harness-contract value inside the project-owned layout; a
     # missing file or declaration is reported and left to /init.
-    manifest = target / "scripts" / "doctor-expectations.toml"
+    manifest = target / "scripts" / "agent-team" / "doctor-expectations.toml"
     layout = target / "scripts" / "layout.toml"
     try:
         spec = str(tomllib.loads(manifest.read_text(encoding="utf-8"))["spec_version"])
@@ -463,6 +482,55 @@ def restamp_spec_version(target: Path) -> str:
     with write_guard.write_scope(target):
         write_guard.write_text(layout, new_text)
     return f"spec_version: restamped to {spec}"
+
+
+# Where a project-owned file named a harness script before the engines moved
+# under the engine directory, and where each sits now.
+VIBE_PROJECT_FILES = (".vibe/config.toml", ".vibe/hooks.toml")
+LAYOUT_FILE = "scripts/layout.toml"
+# The generic stack's gate command names the dispatcher the harness ships.
+MOVED_GATE = {"scripts/gate.sh": f"{ENGINE_DIR}/gate.sh"}
+MOVED_SCRIPTS = {
+    "scripts/handoff.py": f"{ENGINE_DIR}/handoff.py",
+    "scripts/grading.py": f"{ENGINE_DIR}/grading.py",
+    "scripts/changeset.py": f"{ENGINE_DIR}/changeset.py",
+}
+
+
+def _former_path(old: str) -> re.Pattern[str]:
+    # The path as its own word from the project root: a longer path that ends
+    # in the same name (tools/scripts/handoff.py, ~/.claude/hooks/x.py) is
+    # another file, and stays. A leading ./ names the same root.
+    return re.compile(
+        rf"(?:(?<=(?<![\w./~-])\./)|(?<![\w./~-])){re.escape(old)}(?![\w-])"
+    )
+
+
+def move_former_paths(target: Path) -> str:
+    """Rewrite the former script paths in the project's Vibe files and its gate command, and report the outcome."""
+    # Vibe pre-approves a command by its path and runs a hook by its path, so
+    # a former path prompts on every engine call or denies through a strict
+    # hook; a gate command at the former path runs nothing. Only a path whose
+    # script is installed at its new place moves, and nothing else in a file
+    # changes.
+    moved: list[str] = []
+    plans = [(rel, MOVED_SCRIPTS) for rel in VIBE_PROJECT_FILES]
+    plans.append((LAYOUT_FILE, MOVED_GATE))
+    with write_guard.write_scope(target):
+        for rel, moves in plans:
+            path = target / rel
+            try:
+                text = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            new_text = text
+            for old, new in moves.items():
+                if (target / new).is_file():
+                    new_text = _former_path(old).sub(new, new_text)
+            if new_text != text:
+                write_guard.write_text(path, new_text)
+                moved.append(rel)
+    return "former paths: " + (f"moved in {', '.join(moved)}" if moved else "no change")
 
 
 def record_extension(target: Path, ext_path: str) -> int:
@@ -694,6 +762,7 @@ def materialize(request: Request) -> int:
     if request.dry_run:
         return show_plan(plan)
     migration, planned = plan_rules_file(plan.target)
+    former_layout = on_former_layout(plan.target)
     with write_guard.write_scope(plan.target):
         installed, copied = install(plan.stack, plan.target, plan.prefixes)
     print(
@@ -705,7 +774,7 @@ def materialize(request: Request) -> int:
         print(f"rules file: {line}")
     _refresh_managed_chapters(plan.target)
     _refresh_project_files(plan)
-    _report_extras(plan, installed)
+    _report_extras(plan, installed, former_layout=former_layout)
     if request.verify and verify_runtime(plan.target, _installed_suites(installed)):
         report("materialize: the installed runtime is not healthy on this host")
         return FAILURE_EXIT
@@ -720,6 +789,7 @@ REFRESHED_PROJECT_FILES = (
     ".gitignore",
     ".claude/settings.json",
     "scripts/layout.toml",
+    *VIBE_PROJECT_FILES,
 )
 
 
@@ -789,12 +859,16 @@ def _refresh_project_files(plan: Install) -> None:
         )
     )
     print(restamp_spec_version(plan.target))
+    print(move_former_paths(plan.target))
 
 
-def _report_extras(plan: Install, installed: set[str]) -> None:
+def _report_extras(plan: Install, installed: set[str], *, former_layout: bool) -> None:
     # One path per line between the markers, so the /materialize skill can
     # parse them.
-    extras = sorted(scan_present(plan.target, plan.stack, runtime_dirs()) - installed)
+    extras = sorted(
+        scan_present(plan.target, runtime_dirs(), former_layout=former_layout)
+        - installed
+    )
     retired = read_manifest()
     print(f"--- extras: {len(extras)} file(s) not produced by the harness ---")
     for path in extras:

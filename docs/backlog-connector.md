@@ -1,6 +1,6 @@
 # Backlog Connector
 
-`/next` picks the next requirement from a candidate set the engine `scripts/backlog.py` computes. The set is every requirement in the PRD, minus what git history records as delivered, minus what the PRD declines or retires. A project-owned script, `scripts/backlog.sh`, is the one hook into that computation. It tells the engine what git cannot know: the team's order and who holds what. Solo work never edits it. A team binds two shell functions to its tracker, and every person's `/next` reads the same board.
+`/next` picks the next requirement from a candidate set the engine `scripts/agent-team/backlog.py` computes. The set is every requirement in the PRD, minus what git history records as delivered, minus what the PRD declines or retires. A project-owned script, `scripts/backlog.sh`, is the one hook into that computation. It tells the engine what git cannot know: the team's order and who holds what. Solo work never edits it. A team binds two shell functions to its tracker, and every person's `/next` reads the same board.
 
 The people side of the same problem, who takes which slice and how the merges stay small, is [`human-teams.md`](human-teams.md). The skill itself is [`next`](../harness/core/.claude/skills/next/SKILL.md); the loop it drives is the outer loop in [`agentic-harness.md`](agentic-harness.md#nested-feedback-loops-drive-design-discovery).
 
@@ -8,7 +8,7 @@ The people side of the same problem, who takes which slice and how the merges st
 
 | Half | Owner | Holds |
 |---|---|---|
-| `scripts/backlog.py` | Harness; replaced on every upgrade | The candidate set: PRD ids, git-delivered ids, Non-Goals, the Superseded list, and the fold of the board into them |
+| `scripts/agent-team/backlog.py` | Harness; replaced on every upgrade | The candidate set: PRD ids, git-delivered ids, Non-Goals, the Superseded list, and the fold of the board into them |
 | `scripts/backlog.sh` | Project; scaffolded once by `init`, never overwritten | Two functions: `backlog_items` (read the board) and `backlog_claim` (mark a pick taken) |
 | The `next` skill | Harness | The judgment: slicing tags, dependency checks, the ranking heuristics, and the pick conversation |
 
@@ -37,7 +37,7 @@ The engine calls the functions through `bash`, so any tracker with a command-lin
 
 ## What the Report Says
 
-`python3 scripts/backlog.py candidates` prints one report; `--json` gives the same content as data.
+`python3 scripts/agent-team/backlog.py candidates` prints one report; `--json` gives the same content as data.
 
 ```text
 connector: scripts/backlog.sh (5 board items)
@@ -66,7 +66,7 @@ Each section answers one question a team asks at pick time:
 
 The last two sections make the reconciliation between the two backlogs mechanical. The PRD as the harness sees it and the board as the team runs it drift, and the report shows the drift instead of hiding it.
 
-Git history is the authority for delivered work. A requirement id in a commit subject or body counts as done, whatever the PRD says beside it. A squash merge that drops the id from the message re-opens the requirement on every teammate's next run. The `/ship` skill puts the id in the subject; a squash policy keeps it in the squashed message.
+Git history is the authority for delivered work. A requirement id in a commit subject or body counts as done, whatever the PRD says beside it. A squash merge that drops the id from the message re-opens the requirement on every teammate's next run. The `/ship-it` skill puts the id in the subject; a squash policy keeps it in the squashed message.
 
 ## Failure Is Asymmetric
 

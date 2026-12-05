@@ -90,7 +90,7 @@ The free tier is the default on every path: where the better form costs nothing 
 - [ ] Package comments immediately above package clause (no blank line)
 - [ ] Doc comment sentences capitalized and punctuated; fragments need not be
 - [ ] Target 80 characters for comment line length
-- [ ] Comments explain WHY; a comment a better name would make redundant is a rename; no requirement ids or edge-case numbers in code comments, the covering test carries the citation (`legible-cold`). `python3 scripts/grading.py conventions-map` lists every added comment block
+- [ ] Comments explain WHY; a comment a better name would make redundant is a rename; no requirement ids or edge-case numbers in code comments, the covering test carries the citation (`legible-cold`). `python3 scripts/agent-team/grading.py conventions-map` lists every added comment block
 - [ ] Runnable examples in test files, not production source
 - [ ] Document error-prone or non-obvious fields; skip obvious ones
 - [ ] Document when operations are NOT safe for concurrent use
