@@ -439,7 +439,7 @@
   <img src="../images/pipeline-slide-routing.drawio.png" alt="The agent-team opened. A slim long-term memory band on top. The specialist flow runs left to right: a feature request pill, then product requirements expert, system design expert, feature implementer, reviewers, and change grader, then a human-merges pill. Four nested loop bands named TDD, review, slice, and codebase hold the specialists; the request pill sits outside them and the merge pill inside the outermost. Dashed accent return arrows carry consultation and rework. Below the flow, a router layer reads a slim short-term memory band.">
   <aside class="notes">
     The theorem's second half, proved: the loops, in code. Inner to outer: TDD, review, slice, codebase.
-    The stop condition is code: three review rounds, then escalation to a human. Consultation returns to the requester. The demo's catch was this loop.
+    The stop condition is code: three fix rounds, then escalation to a human. Consultation returns to the requester. The demo's catch was this loop.
     The human benefit, paid off: verdicts instead of lines, and no one is the router.
   </aside>
 </section>
@@ -495,6 +495,53 @@
   <aside class="notes">
     Default: real objects, mocks at the boundary, no framework. Mine.
     Click: team agrees on Mockito. Click: one paragraph, nothing else. Click: reviewer now holds your rule.
+  </aside>
+</section>
+
+<section id="knowledge" class="content" data-variants="talk">
+  <p class="kicker">Where the knowledge lives</p>
+  <h2>An agent is a role. A skill is the know-how.</h2>
+  <table class="pairs">
+    <tr><th>An agent carries</th><th>A skill carries</th></tr>
+    <tr class="fragment" data-fragment-index="0"><td>a role and a character</td><td>the procedure</td></tr>
+    <tr class="fragment" data-fragment-index="1"><td>what it may write</td><td>the checks and their reasons</td></tr>
+    <tr class="fragment" data-fragment-index="2"><td>its model and budget</td><td>loaded when the step needs it</td></tr>
+    <tr class="fragment" data-fragment-index="3"><td>11 agents, under 130 lines each</td><td>about 25 skills, about 6,000 lines</td></tr>
+  </table>
+  <ul>
+    <li class="fragment" data-fragment-index="4">Hard rules only where a mistake is costly.</li>
+    <li class="fragment" data-fragment-index="5">Everywhere else, a principle with its reason.</li>
+  </ul>
+  <p class="source">The rule-and-judgment split adapts the principles-over-rules idea in Anthropic's <a href="https://www.anthropic.com/news/claude-new-constitution">Claude constitution</a>.</p>
+  <aside class="notes">
+    The mocks change touched one brief and no agent file. That is by design; now why it is built this way.
+    Agent file: who. Persona, what it may write, which model. Skills: how. One place, every tool reads it; a new tool needs new agent files, no new procedure.
+    Two kinds of text inside. Contracts: bare rules. Judgment: one reason attached, so an agent handles a case no list named. Idea adapted from the Claude constitution.
+  </aside>
+</section>
+
+<section id="code" class="content" data-variants="talk">
+  <p class="kicker">From prose to code</p>
+  <h2>What a script can check, a script checks.</h2>
+  <table class="pairs">
+    <tr><th>In code</th><th>What it settles</th></tr>
+    <tr class="fragment" data-fragment-index="0"><td>Routing</td><td>who works next</td></tr>
+    <tr class="fragment" data-fragment-index="1"><td>Handoffs</td><td>one format, checked on write</td></tr>
+    <tr class="fragment" data-fragment-index="2"><td>Quality gate</td><td>build, lint and tests, every round</td></tr>
+    <tr class="fragment" data-fragment-index="3"><td>Review size</td><td>reviewers matched to the change</td></tr>
+    <tr class="fragment" data-fragment-index="4"><td>Stop rule</td><td>three fix rounds, then a human</td></tr>
+  </table>
+  <ul>
+    <li class="fragment" data-fragment-index="5">And more: requirement coverage, write guards, setup checks.</li>
+    <li class="fragment" data-fragment-index="6">About two thirds of the harness is code, tests not counted.</li>
+    <li class="fragment" data-fragment-index="7">Deterministic and tested: same input, same answer, over 2,000 tests.</li>
+  </ul>
+  <p class="source">Line counts: harness core plus one stack.</p>
+  <aside class="notes">
+    Each row: something the agents no longer decide. Deterministic feedback: same input, same answer, no model in the loop.
+    Routing: a script picks the next hop. Handoffs: a bad record never lands. Gate: the project's own build, lint and tests, and the failure goes back to its author. Review size: the diff decides the reviewers. Stop: three fix rounds, then the human decides.
+    March: prose only. June: first scripts. July: routing in code. November: every routing decision recorded. No code at launch; about 18,000 lines of Python now, plus over 25,000 lines of tests. Unasked: an expert ran although the router had not named it, in 25 of 97 runs.
+    Why Python: already on every machine, nothing to install, typed and tested. What it bought: failure classes closed. Not a measured saving in cost or time.
   </aside>
 </section>
 

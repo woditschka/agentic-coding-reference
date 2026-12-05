@@ -687,6 +687,13 @@ body,
   font-weight: 600;
 }
 
+/* A short list under a pair table: set apart from the last row, at the
+   table's size. */
+.reveal table.pairs + ul {
+  margin-top: 1.2em;
+  font-size: 0.85em;
+}
+
 .reveal .columns {
   display: grid;
   grid-template-columns: 1fr 1fr;
