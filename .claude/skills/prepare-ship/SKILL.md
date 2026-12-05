@@ -41,6 +41,7 @@ root's own docs need
 | the green gate at HEAD | the battery, green at every commit under the maintainer loop's tier 0 and enforced at push. Tier 1 on the substantive commits is the owner's (maintainer loop step 3) |
 | the `next` skill's REQ ids | none; the root has no PRD |
 | the attribution trailer | the `Co-Authored-By` line the root commit convention requires |
+| the push, the user's own | `scripts/push.sh`, never a bare `git push`: it lists the range and the release tags, asks once, runs the battery, then pushes |
 | the whole-feature review | `/audit-harness <B>..HEAD`, tier 1 over the range; `/audit-harness full <B>..HEAD` when the range retires, renames, or changes a default |
 
 ## Root Additions

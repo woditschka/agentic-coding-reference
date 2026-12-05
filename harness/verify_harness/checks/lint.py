@@ -13,7 +13,7 @@ from verify_harness.text import HERE, ROOT, read_text, rel
 
 # samples/ and plugins/ are byte-identical materialized copies, formatted by
 # propagation and gated by faithfulness, never scanned here.
-RUFF_TARGETS = ("harness", "tools", "evals")
+RUFF_TARGETS = ("harness", "tools", "evals", "scripts")
 SHOWN_IMPORT_HITS = 10
 DEPENDENCY_MANIFESTS = (
     "requirements*.txt",
@@ -73,6 +73,7 @@ def check_shellcheck(b: Battery) -> None:
         *shell_scripts(ROOT / "harness"),
         *shell_scripts(ROOT / "tools"),
         *shell_scripts(ROOT / ".githooks"),
+        *shell_scripts(ROOT / "scripts"),
         workspace / "materialize-workspace.sh",
         workspace / "bookstore" / "bookstore.sh",
     ]
@@ -92,7 +93,7 @@ def check_shellcheck(b: Battery) -> None:
 
 def check_bandit(b: Battery) -> None:
     """Run bandit at medium severity over the maintainer and source Python."""
-    b.note("bandit (python security, harness/ + tools/ + evals/)")
+    b.note("bandit (python security, harness/ + tools/ + evals/ + scripts/)")
     if not _tool_available(b, "bandit", "pipx install bandit"):
         return
     # --ignore-nosec keeps suppression a review decision, never a source-file
@@ -108,6 +109,7 @@ def check_bandit(b: Battery) -> None:
             str(ROOT / "harness"),
             str(ROOT / "tools"),
             str(ROOT / "evals"),
+            str(ROOT / "scripts"),
             "-x",
             str(ROOT / "evals" / ".runs"),
         ],

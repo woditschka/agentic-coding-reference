@@ -36,15 +36,17 @@ re-enumerating:
 Failures aggregate and the run exits non-zero once at the end. The sole
 abort is a materialize-samples crash in step 3, since the sample checks that
 follow read the tree it produces. Tier 0 of the maintainer loop runs it after
-every edit, via propagate-harness.sh after a /harness edit; the pre-push hook
-and the GitHub Actions workflow run it with --strict.
+every edit, via propagate-harness.sh after a /harness edit; scripts/push.sh
+and the GitHub Actions workflow run it with --strict, and the pre-push hook
+refuses a tree with no recorded pass.
 
     harness/verify-harness.py [--quick] [--strict]
 
 --quick is tier 0 for an edit that touches none of harness/, samples/,
-plugins/, or .claude-plugin/. It refuses to run while any of those trees is
-dirty against HEAD; only then does it skip, with a loud SKIP line each, the
-steps that re-render or execute those trees (2c, 3, 4, 5, 6, 6c, 7, 8, 9).
+plugins/, .claude-plugin/, scripts/, or .githooks/. It refuses to run while
+any of those trees is dirty against HEAD; only then does it skip, with a loud
+SKIP line each, the steps that re-render or execute those trees (2c, 3, 4, 5,
+6, 6c, 7, 8, 9).
 Every static check still runs. The tools/ and evals/ suites (6b, 6bc) run
 whenever either tree carries a pending change and skip jointly when both are
 clean; a gitignored dev-run artifact still has its derived views validated
@@ -120,7 +122,15 @@ from verify_harness.checks.sync import (  # noqa: E402
 )
 
 FLAGS = ("--quick", "--strict")
-GUARDED_TREES = ("harness/", "samples/", "plugins/", ".claude-plugin/")
+GUARDED_TREES = (
+    "harness/",
+    "samples/",
+    "plugins/",
+    ".claude-plugin/",
+    # The push script and the hook are exercised by a harness unit suite.
+    "scripts/",
+    ".githooks/",
+)
 SHOWN_DIRTY_LINES = 10
 USAGE_EXIT = 2
 

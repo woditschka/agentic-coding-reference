@@ -24,5 +24,9 @@ evals/results/TREND-dev.md
 # macOS Finder metadata; never committed, never published by Pages.
 .DS_Store
 
+# The push gate's record of the last tree the battery passed on (scripts/push.sh
+# writes it, .githooks/pre-push reads it); per checkout, never committed.
+/.battery-pass
+
 # The owner's private ideas list (the ideas skill); never committed.
 /ideas.md

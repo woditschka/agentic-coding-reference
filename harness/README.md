@@ -73,7 +73,7 @@ harness/
 │                    bans raw writes everywhere else (ADR 2026-07-19, now in 2026-07-02-tiered-maintainer-workflow).
 ├── confinement-policy.toml  The one explicit manifest of every sanctioned exception
 │                    to the confinement gates (steps 1h/1i): writers, spawners,
-│                    egress, network files — each entry with its why.
+│                    egress, shell egress, network files — each entry with its why.
 ├── handbook-delta.expected  The pinned, reviewed delta between docs/agentic-harness.md
 │                    and the installed copy; verify-harness step 3e fails on any other delta.
 ├── enforcer-tactics.expected  The judged set of stack-enforcer checklist lines naming a
@@ -104,8 +104,10 @@ harness/
                      plugin install; the step list lives in the script header. Tier 0
                      of the maintainer loop and the mechanical layer of /audit-harness;
                      tier scoping and --quick semantics live in the root AGENTS.md
-                     maintainer loop, never restated here. Enforced at push by
-                     .githooks/pre-push and the .github/workflows/checks.yml CI workflow.
+                     maintainer loop, never restated here. Enforced at push:
+                     scripts/push.sh at the repo root runs it before the push,
+                     .githooks/pre-push refuses a tree with no recorded pass, and
+                     the .github/workflows/checks.yml CI workflow runs it again.
 ```
 
 ## The two operations

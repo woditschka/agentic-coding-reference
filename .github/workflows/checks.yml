@@ -1,11 +1,13 @@
 # Server-side mirror of the local deterministic battery (harness/verify-harness.py).
 # Runs the full gate on every push to main and every pull request, then reports
-# the result — a public attestation that the pushed code passed. The local
-# .githooks/pre-push hook is what *prevents* an unscanned push; this workflow is
-# the visible record, and it gates a merge only where branch protection requires
-# this check. Both run --strict, so a missing linter (shellcheck, bandit, ruff,
-# mypy) fails the gate rather than skipping it.
-# See docs/adr/2026-07-02-tiered-maintainer-workflow.md.
+# the result — a public attestation that the pushed code passed. Locally,
+# scripts/push.sh runs the same battery before it pushes, and the
+# .githooks/pre-push hook refuses a tree that run did not record; this workflow
+# is the visible record, and it gates a merge only where branch protection
+# requires this check. Both runs are --strict, so a missing linter (shellcheck,
+# bandit, ruff, mypy) fails the gate rather than skipping it.
+# See docs/adr/2026-07-02-tiered-maintainer-workflow.md and
+# docs/adr/2026-12-05-a-push-runs-the-battery-before-it-connects.md.
 # This workflow is "checks" — file, display name, and badge label all match, the
 # public-facing word for the gate. It runs the deterministic battery
 # (harness/verify-harness.py); "battery" stays the internal term for that suite.

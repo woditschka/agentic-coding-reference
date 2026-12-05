@@ -1,16 +1,71 @@
 #!/bin/sh
-# Local push-time gate: run the full deterministic battery before every push,
-# so no unscanned harness code reaches the remote. Mirror of the server-side
-# GitHub Actions workflow (.github/workflows/checks.yml).
+# Local push-time gate: a push leaves only from a committed tree that
+# scripts/push.sh recorded a green battery run for. It catches the push that
+# forgot the battery; the server-side GitHub Actions workflow
+# (.github/workflows/checks.yml) is the attestation that a push passed.
 #
 # Install once (not committed — git config is per-clone):
 #   git config core.hooksPath .githooks
 # Maintainer override for a known-good push:
 #   git push --no-verify
 #
-# See docs/adr/2026-07-02-tiered-maintainer-workflow.md.
+# See docs/adr/2026-12-05-a-push-runs-the-battery-before-it-connects.md.
 #
-# --strict makes a missing linter (shellcheck, bandit, ruff, mypy) a hard
-# failure, so a push cannot skip those steps silently. Install the linters, or
-# override a known-good push with `git push --no-verify`.
-exec harness/verify-harness.py --strict
+# The hook runs no battery. Git opens the connection before it runs a
+# pre-push hook, and the remote closes a connection left idle for the length
+# of a battery run. scripts/push.sh runs the battery first, with no connection
+# open, and records the pass in .battery-pass at the repo root. The hook reads
+# that record: it passes a recorded tree at once and refuses any other.
+#
+# The record is the hash of the committed tree, which covers every file the
+# battery reads, the battery included. A tree with pending changes matches no
+# record. The file is ignored by git: it stays in this checkout, and it
+# never counts as a pending change. The record does not cover the installed
+# linters. It is a note the checkout leaves for itself, not proof: any process
+# that can write the checkout can write it.
+set -eu
+
+cd "$(git rev-parse --show-toplevel)"
+record=".battery-pass"
+
+refuse() {
+  echo "pre-push: $1" >&2
+  echo "pre-push: push with scripts/push.sh, which runs the battery and then pushes" >&2
+  exit 1
+}
+
+if [ -n "$(git status --porcelain)" ]; then
+  refuse "the tree has pending changes, so no battery pass covers it"
+fi
+# A tracked or linked record is content a commit chose, not a pass.
+if [ -L "$record" ] || git ls-files --error-unmatch -- "$record" >/dev/null 2>&1; then
+  refuse "$record is tracked or a link, so it records no pass"
+fi
+head="$(git rev-parse HEAD)"
+if [ ! -f "$record" ] || [ "$(cat "$record")" != "$(git rev-parse 'HEAD^{tree}')" ]; then
+  refuse "no battery pass is recorded for this tree"
+fi
+
+# Git names each pushed ref on stdin: local ref, local hash, remote ref,
+# remote hash. The pass covers the checked-out commit alone, so a branch is
+# pushed at that commit or refused. A release tag may sit on an earlier
+# commit of the same history, which an earlier push carried. A deletion
+# pushes no code; its local hash is all zeros.
+while read -r _ local_hash remote_ref _; do
+  case "$local_hash" in
+    *[!0]*) ;;
+    *) continue ;;
+  esac
+  commit="$(git rev-parse --verify -q "$local_hash^{commit}")" ||
+    refuse "$remote_ref does not name a commit"
+  case "$remote_ref" in
+    refs/tags/*)
+      git merge-base --is-ancestor "$commit" "$head" 2>/dev/null ||
+        refuse "$remote_ref is not part of the checked-out history"
+      ;;
+    *)
+      [ "$commit" = "$head" ] ||
+        refuse "$remote_ref would not be the checked-out commit, the only one the recorded pass covers"
+      ;;
+  esac
+done

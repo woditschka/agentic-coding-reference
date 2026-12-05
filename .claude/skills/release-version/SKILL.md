@@ -7,7 +7,7 @@ description: >-
   harness/release-version.sh, which stamps harness/VERSION (+ release date),
   runs propagate-harness.sh (propagate + full battery), then creates the local
   chore(release) commit and the annotated v<VERSION> tag. It STOPS there and
-  prints the push commands; it never pushes or publishes unasked. Run on a
+  prints the push command; it never pushes or publishes unasked. Run on a
   clean tree once the feature work is committed. Root-only (Claude Code).
 compatibility: claude-code
 metadata:
@@ -77,9 +77,10 @@ plan-file ADR of 2026-10-20 is the form such an arm takes.
    propagation wholesale (mechanics in the script), then aborts with nothing
    committed — fix at source, re-run the same version.
 
-5. **Stop.** Relay the push commands the script prints — do not execute them
-   ([push requires approval](../../../AGENTS.md)). After the tag is pushed, a
-   GitHub Release can be promoted from it later.
+5. **Stop.** Relay the push command the script prints — do not execute it
+   ([push requires approval](../../../AGENTS.md)). `scripts/push.sh` lists the
+   release commit and the tag, asks once, runs the battery, then pushes both.
+   After the tag is pushed, a GitHub Release can be promoted from it later.
 
 ## Verdict format
 
@@ -91,12 +92,12 @@ Bump:      <current> → <new> (<major|minor|patch>) — <one-line reason>
 Propagate: propagate-harness PASS | FAIL (<step>)
 Created:   commit chore(release): v<new>  +  tag v<new>  (local, unpushed)
 
-Next (run manually): git push origin <branch> && git push origin v<new>
+Next (run manually): scripts/push.sh
 ```
 
 ## What it does NOT do
 
-- **Does not push or publish.** The script creates the commit and the local tag, then prints the push commands.
+- **Does not push or publish.** The script creates the commit and the local tag, then prints the push command.
 - **Does not bump to `1.0.0` on its own** — that is a deliberate stability decision.
 - **Does not run on a dirty tree** — the script enforces this.
 - **Does not re-stamp project-owned sample briefs** — those carry their `init`-time version by the decoupled-version rule; the restamp covers only the harness-owned runtime and the plugins.

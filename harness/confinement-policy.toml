@@ -9,7 +9,8 @@
 # auditor sees the whole sanctioned surface at a glance.
 #
 # Sections are the scanned tiers — shipped runtime (harness/core), producer
-# (loose harness/), tools/ — sorted by path within. The exception kinds:
+# (loose harness/), tools/, the repo-level scripts/ — sorted by path within.
+# The exception kinds:
 #   sanctioned_writer   raw filesystem writes allowed (every other scanned file
 #                       routes writes through write_guard's runtime guard)
 #   sanctioned_spawner  may import subprocess (banned everywhere else — alias-
@@ -18,6 +19,12 @@
 #                       "sys.executable" is the running interpreter
 #   sanctioned_egress   (git subcommand, url-prefix) pairs producer git may
 #                       reach — git is not a raw socket, it reaches a git remote
+#   sanctioned_shell_egress  git network subcommands one shell script may run;
+#                       every other shell script runs none, and a network CLI
+#                       (curl, wget, ssh) has no sanction at all. The entry
+#                       names subcommands, not destinations: the gate cannot
+#                       read which remote a shell variable holds. It refuses a
+#                       command-running git option on a sanctioned command
 #   sanctioned_network  network access IS the file's function; exempt from the
 #                       network-IMPORT check only, still barred from spawning a
 #                       network CLI; path-exact, nothing else inherits it
@@ -26,7 +33,8 @@
 # is a battery-gated, reviewed diff: the record and the enforcement move together,
 # and an unexplained exception cannot land silently. The gates also fail a STALE
 # entry — a writer with no raw write left, a spawner with no subprocess import, a
-# network file with no network-module import, an egress pair no call exercises —
+# network file with no network-module import, an egress pair no call exercises,
+# a shell subcommand its script no longer runs —
 # so this file records the exact sanctioned surface, never an accumulating one.
 # A change that moves the trust surface (a new network destination, a new tier)
 # also amends ADR 2026-07-19, now in 2026-07-02-tiered-maintainer-workflow. Paths are relative to the repo root.
@@ -174,3 +182,11 @@ why  = "the MCP loopback preflight probe — reaching the IDE's localhost MCP se
 [[sanctioned_network]]
 path = "tools/agent-dev/open_weight_preflight.py"
 why  = "the [open-weight] peer preflight — asking the model server for its listing before a --ow launch is its function (ADR 2026-10-06, now in 2026-07-16-confined-agent-tools)"
+
+# === Repo-level scripts (scripts/) ============================================
+
+# shell egress
+[[sanctioned_shell_egress]]
+path        = "scripts/push.sh"
+subcommands = ["ls-remote", "push"]
+why         = "the maintainer's push command — reading what the remote holds and pushing to it is its function; the destination is the branch's configured push remote, which review holds and the gate cannot check"

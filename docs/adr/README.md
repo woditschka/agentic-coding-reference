@@ -54,7 +54,7 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-06-21 | [Fresh-Eyes Review Over a Canonical Change Set](2026-06-21-fresh-eyes-review-changeset.md) | Accepted (the `scripts/changeset.sh` verb retired by the [2026-07-17 amendment](2026-07-06-the-python-core.md); callers invoke `python3 scripts/changeset.py`, and the one-definition rule stands; plan file retired by [2026-10-20](2026-10-20-slice-sizing-and-the-checkpoint.md); base moved to the slice's start by [2026-11-28](2026-11-28-review-is-reduced-only-on-proof.md)) |
 | 2026-06-26 | [Open-Closed DDD: An Opinionated Default Over a Closed Kernel](2026-06-26-ddd-open-closed.md) | Accepted |
 | 2026-07-02 | [Pipeline Contracts Are Executed by Deterministic Engines](2026-07-02-deterministic-routing-engines.md) | Accepted |
-| 2026-07-02 | [The Maintainer Workflow Is Tiered: a Deterministic Battery Under One Judgment Skill](2026-07-02-tiered-maintainer-workflow.md) | Accepted |
+| 2026-07-02 | [The Maintainer Workflow Is Tiered: a Deterministic Battery Under One Judgment Skill](2026-07-02-tiered-maintainer-workflow.md) | Accepted (the pre-push hook's battery run replaced by a push command, and the bash scan extended to `scripts/` and `.githooks/`, by [2026-12-05](2026-12-05-a-push-runs-the-battery-before-it-connects.md)) |
 | 2026-07-06 | [The Harness Core Is Typed, Stdlib-Only Python in Domain Packages](2026-07-06-the-python-core.md) | Accepted |
 | 2026-07-12 | [Improvement Proposals Are Judged by Enforcement, With Cost as Tiebreaker](2026-07-12-resilience-first-improvement-doctrine.md) | Accepted |
 | 2026-07-14 | [Review Convergence: Delta-Sized Fix Rounds, Bounded at Three, Scope Locked to the Owner's Words](2026-07-14-review-convergence.md) | Accepted (fix-round roster, approved findings and baseline amended by [2026-11-28](2026-11-28-review-is-reduced-only-on-proof.md)) |
@@ -89,4 +89,5 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-12-04 | [Harness Engines Sit in One Directory](2026-12-04-harness-engines-sit-in-one-directory.md) | Accepted |
 | 2026-12-04 | [vibe-dev Follows the Vibe Major Line](2026-12-04-vibe-dev-follows-the-vibe-major-line.md) | Accepted |
 | 2026-12-04 | [vibe-dev Leaves Selection to the Terminal](2026-12-04-vibe-dev-leaves-selection-to-the-terminal.md) | Accepted |
+| 2026-12-05 | [A Push Runs the Battery Before It Connects](2026-12-05-a-push-runs-the-battery-before-it-connects.md) | Accepted |
 | 2026-12-05 | [The Commit-and-Push Skill Is `ship-it`](2026-12-05-the-commit-and-push-skill-is-ship-it.md) | Accepted |

@@ -211,3 +211,4 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-12-04** — Put everything the harness owns under `scripts/` into `scripts/agent-team/`, so every file beside it is the project's; the Claude Code hook scripts stay in `.claude/hooks/`.
 - **2026-12-05** — Rename the commit-and-push skill to `ship-it`, because Claude Code 2.1.337 reserves `/ship` and no longer loads a project skill of that name.
 - **2026-12-05** — Drop the experimental label from the Mistral Vibe target and state its evidence: one pipeline, one eval task passed in 3 of 3 local runs.
+- **2026-12-05** — Run the battery before a push connects: `scripts/push.sh` checks and pushes, and the pre-push hook accepts only a recorded pass ([ADR](adr/2026-12-05-a-push-runs-the-battery-before-it-connects.md)).

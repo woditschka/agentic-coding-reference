@@ -5,7 +5,7 @@ import functools
 import re
 import tomllib
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
@@ -42,6 +42,7 @@ class ConfinementPolicy:
     egress: frozenset[tuple[str, str]]
     network: Mapping[str, str]
     spawners: Mapping[str, frozenset[str]]
+    shell_egress: Mapping[str, frozenset[str]]
 
 
 def _sanctioned_egress(data: Any, path: Path) -> frozenset[tuple[str, str]]:  # noqa: ANN401
@@ -66,6 +67,29 @@ def _sanctioned_egress(data: Any, path: Path) -> frozenset[tuple[str, str]]:  # 
     return pairs
 
 
+def _sanctioned_shell_egress(data: Any, path: Path) -> Mapping[str, frozenset[str]]:  # noqa: ANN401
+    """Parse the per-script git network subcommands, refusing an empty or unknown set."""
+    entries = {
+        str(entry["path"]): (
+            frozenset(str(s) for s in entry["subcommands"]),
+            str(entry["why"]),
+        )
+        for entry in data.get("sanctioned_shell_egress", [])
+    }
+    for relpath, (subcommands, _why) in entries.items():
+        # An empty set sanctions nothing, and a name outside the scanned set
+        # is one the gate never reports.
+        if not subcommands or not subcommands <= GIT_NETWORK_SUBCOMMANDS:
+            raise RuntimeError(
+                f"confinement policy malformed ({path}): shell egress for "
+                f"{relpath!r} names {sorted(subcommands)} — it must be a "
+                f"non-empty subset of {sorted(GIT_NETWORK_SUBCOMMANDS)}"
+            )
+    return MappingProxyType(
+        {relpath: subcommands for relpath, (subcommands, _why) in entries.items()}
+    )
+
+
 def _load_confinement_policy(path: Path | None = None) -> ConfinementPolicy:
     """Parse the confinement manifest into a policy, raising on any malformed entry."""
     path = path or HERE / "confinement-policy.toml"
@@ -88,6 +112,7 @@ def _load_confinement_policy(path: Path | None = None) -> ConfinementPolicy:
                 }
             ),
             egress=_sanctioned_egress(data, path),
+            shell_egress=_sanctioned_shell_egress(data, path),
             spawners=MappingProxyType(
                 {
                     str(entry["path"]): frozenset(str(s) for s in entry["spawns"])
@@ -143,15 +168,23 @@ def _gate_targets() -> tuple[list[Path], list[Path]]:
         if path.relative_to(HERE).parts[0] not in UNSCANNED_TOP_DIRS
     ]
     producer.extend(path for tool in _tool_dirs() for path in _python_under(tool))
+    producer.extend(_python_under(ROOT / "scripts"))
     return sorted(set(shipped)), sorted(set(producer))
 
 
-# A git network subcommand in one bash pipeline segment, after any options
-# and arguments; quotes are stripped before the search.
-GIT_NETWORK_RE = re.compile(
-    r"(?<![\w-])git\b[^|;&]*?(?<![\w-])("
-    + "|".join(sorted(GIT_NETWORK_SUBCOMMANDS))
-    + r")(?![\w-])"
+# One git command in a bash pipeline segment, and the network subcommand
+# words inside it. A word is judged wherever it stands in the command, so an
+# option argument spelled like a sanctioned subcommand cannot hide a second
+# one; quotes are stripped before the search.
+GIT_COMMAND_RE = re.compile(r"(?<![\w-])git\b[^|;&]*")
+# A dot on either side marks a config key (`remote.pushDefault`), not a word.
+GIT_NETWORK_WORD_RE = re.compile(
+    r"(?<![\w.-])(" + "|".join(sorted(GIT_NETWORK_SUBCOMMANDS)) + r")(?![\w.-])"
+)
+# Options that make git run a command or read configuration from its argv. A
+# sanction names subcommands; none of these rides along with one.
+GIT_COMMAND_OPTION_RE = re.compile(
+    r"(?<![\w-])(--upload-pack|--receive-pack|--exec|--config-env|-c)(?![\w-])"
 )
 # Escape-aware for double quotes; bash single quotes admit no escapes.
 _QUOTED_RE = re.compile(r'"(?:\\.|[^"\\])*"|\'[^\']*\'')
@@ -190,8 +223,42 @@ def _uncommented(line: str) -> tuple[str, str]:
     return masked, line
 
 
-def _bash_line_hits(script: Path, lineno: int, line: str) -> list[str]:
-    """List the network CLIs and git network subcommands one bash line executes."""
+@dataclass
+class ShellSanction:
+    """The git network subcommands one script may run, and the ones its scan has met."""
+
+    allowed: frozenset[str] = frozenset()
+    used: set[str] = field(default_factory=set)
+
+
+def _git_command_hits(
+    script: Path, lineno: int, command: str, sanction: ShellSanction | None
+) -> list[str]:
+    """List what one git command reaches beyond the script's sanction."""
+    hits = []
+    sanctioned = False
+    for subcommand in GIT_NETWORK_WORD_RE.findall(command):
+        if sanction is not None and subcommand in sanction.allowed:
+            sanction.used.add(subcommand)
+            sanctioned = True
+            continue
+        hits.append(
+            f"{rel(script)}:{lineno}: shell git subcommand {subcommand!r} "
+            "reaches the network"
+        )
+    if sanctioned:
+        hits.extend(
+            f"{rel(script)}:{lineno}: git option {option!r} on a sanctioned "
+            "network command runs a command or sets configuration"
+            for option in GIT_COMMAND_OPTION_RE.findall(command)
+        )
+    return hits
+
+
+def _bash_line_hits(
+    script: Path, lineno: int, line: str, sanction: ShellSanction | None = None
+) -> list[str]:
+    """List the network CLIs and unsanctioned git network subcommands one bash line executes."""
     # A quoted string is data, but a substitution executes even inside
     # double quotes, so its content is scanned before the quotes go. The
     # ceiling: a quoted command word reaching execution (`"curl" url`, eval,
@@ -207,12 +274,8 @@ def _bash_line_hits(script: Path, lineno: int, line: str) -> list[str]:
         tool = NETWORK_TOOL_RE.search(segment)
         if tool:
             hits.append(f"{rel(script)}:{lineno}: shell network tool {tool.group(1)!r}")
-        git = GIT_NETWORK_RE.search(segment)
-        if git:
-            hits.append(
-                f"{rel(script)}:{lineno}: shell git subcommand {git.group(1)!r} "
-                "reaches the network"
-            )
+        for command in GIT_COMMAND_RE.findall(segment):
+            hits.extend(_git_command_hits(script, lineno, command, sanction))
     return list(dict.fromkeys(hits))
 
 
@@ -265,16 +328,38 @@ def _file_network_hits(
     return hits
 
 
-def _bash_network_hits() -> list[str]:
-    """Scan every harness and tools shell script for network CLIs and git network subcommands."""
-    hits = []
-    for base in [HERE, *_tool_dirs()]:
+def _shell_gate_targets() -> list[Path]:
+    """List every maintained shell script: harness, tools, the repo-level scripts, the git hooks."""
+    targets = []
+    for base in [HERE, *_tool_dirs(), ROOT / "scripts", ROOT / ".githooks"]:
         for script in shell_scripts(base):
             # init/ holds project-owned skeletons, not harness glue.
             if base == HERE and "init" in script.relative_to(HERE).parts:
                 continue
-            for lineno, line in _folded_lines(read_text(script)):
-                hits.extend(_bash_line_hits(script, lineno, line))
+            targets.append(script)
+    return targets
+
+
+def _bash_network_hits(policy: ConfinementPolicy) -> list[str]:
+    """Scan every maintained shell script, then probe the shell sanctions for staleness."""
+    hits = []
+    used: dict[str, set[str]] = {}
+    for script in _shell_gate_targets():
+        relpath = script.relative_to(ROOT).as_posix()
+        sanction = ShellSanction(policy.shell_egress.get(relpath, frozenset()))
+        used[relpath] = sanction.used
+        for lineno, line in _folded_lines(read_text(script)):
+            hits.extend(_bash_line_hits(script, lineno, line, sanction))
+    hits.extend(
+        _dead_sanction_hits(
+            list(policy.shell_egress), set(used), "sanctioned_shell_egress"
+        )
+    )
+    hits.extend(
+        f"{relpath}: stale sanctioned_shell_egress — no git {subcommand!r} left"
+        for relpath, subcommands in sorted(policy.shell_egress.items())
+        for subcommand in sorted(subcommands - used.get(relpath, subcommands))
+    )
     return hits
 
 
@@ -311,7 +396,7 @@ def check_no_network(b: Battery) -> None:
         f"({subcommand!r}, {prefix!r}) — no call exercises it"
         for subcommand, prefix in sorted(policy.egress - used_egress)
     )
-    hits.extend(_bash_network_hits())
+    hits.extend(_bash_network_hits(policy))
     if hits:
         _report_hits(b, "network egress is not permitted from the harness glue:", hits)
     else:

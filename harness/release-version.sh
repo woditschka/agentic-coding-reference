@@ -2,7 +2,7 @@
 # Cut one lockstep harness version: stamp VERSION (+ its release date), run
 # propagate-harness.sh (propagate + full battery), then create the release commit and
 # the annotated v<VERSION> tag. Stops there — it never pushes; it prints the
-# push commands instead. The /release-version skill is the interactive
+# push command instead. The /release-version skill is the interactive
 # front-end: it evaluates the semver bump and confirms with the user, then
 # calls this with the agreed version.
 #
@@ -76,8 +76,6 @@ git add -A
 git commit -m "chore(release): v$new"
 git tag -a "v$new" -m "harness v$new"
 
-branch="$(git rev-parse --abbrev-ref HEAD)"
-[ "$branch" = "HEAD" ] && branch="<branch>"
 echo
 echo "Created: commit chore(release): v$new  +  tag v$new  (local, unpushed)"
-echo "Next (run manually): git push origin $branch && git push origin v$new"
+echo "Next (run manually): scripts/push.sh"

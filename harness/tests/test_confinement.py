@@ -20,7 +20,9 @@ from verify_harness.checks import confinement, confinement_ast
 SOME_FILE = Path("harness/x.py")
 SOME_SCRIPT = Path("harness/x.sh")
 SOME_LINE_NO = 1
+PUSH_SCRIPT = "scripts/push.sh"
 GIT_ONLY = frozenset({"git"})
+PUSH_ONLY = frozenset({"push"})
 SYS_EXECUTABLE_ONLY = frozenset({"sys.executable"})
 GITHUB_LS_REMOTE = frozenset({("ls-remote", "https://github.com/")})
 SPAWNER_FLAGS: dict[str, object] = {"is_spawner": True, "allowed": GIT_ONLY}
@@ -478,6 +480,10 @@ class BashLineRules(unittest.TestCase):
     def test_substitution_inside_quotes_still_executes(self):
         self.assertTrue(self._hits('x="$(git push)"'))
 
+    def test_a_config_key_is_no_subcommand(self):
+        self.assertFalse(self._hits("git config remote.pushDefault"))
+        self.assertTrue(self._hits("git remote add origin x"))
+
     def test_local_git_is_clean(self):
         self.assertFalse(
             self._hits('BRANCH=$(git -C "$CWD" branch --show-current || true)')
@@ -498,6 +504,77 @@ class BashLineRules(unittest.TestCase):
         self.assertTrue(self._hits('msg="hello `curl http://other.example`"'))
         self.assertTrue(self._hits("x=`git push`"))
 
+    def test_a_sanctioned_git_subcommand_is_recorded_not_reported(self):
+        sanction = confinement.ShellSanction(PUSH_ONLY)
+        hits = confinement._bash_line_hits(
+            SOME_SCRIPT, SOME_LINE_NO, "git push origin main", sanction
+        )
+        self.assertEqual(hits, [])
+        self.assertEqual(sanction.used, {"push"})
+
+    def test_a_sanction_covers_only_its_own_subcommand(self):
+        hits = confinement._bash_line_hits(
+            SOME_SCRIPT,
+            SOME_LINE_NO,
+            "git fetch origin",
+            confinement.ShellSanction(PUSH_ONLY),
+        )
+        self.assertTrue(any("'fetch'" in h for h in hits))
+
+    def test_a_sanctioned_subcommand_cannot_hide_a_second_one(self):
+        hits = confinement._bash_line_hits(
+            SOME_SCRIPT,
+            SOME_LINE_NO,
+            "git push origin && git fetch origin",
+            confinement.ShellSanction(PUSH_ONLY),
+        )
+        self.assertTrue(any("'fetch'" in h for h in hits))
+
+    def test_an_option_argument_cannot_hide_a_second_subcommand(self):
+        for line in ("git -C push fetch origin", "git --git-dir=x push origin fetch"):
+            with self.subTest(line=line):
+                hits = confinement._bash_line_hits(
+                    SOME_SCRIPT,
+                    SOME_LINE_NO,
+                    line,
+                    confinement.ShellSanction(PUSH_ONLY),
+                )
+                self.assertTrue(any("'fetch'" in h for h in hits))
+
+    def test_a_command_running_option_fails_a_sanctioned_command(self):
+        for option in (
+            "--upload-pack='curl x'",
+            "--receive-pack=x",
+            "--exec=x",
+            "-c core.sshCommand=x",
+        ):
+            with self.subTest(option=option):
+                hits = confinement._bash_line_hits(
+                    SOME_SCRIPT,
+                    SOME_LINE_NO,
+                    f'git {option} push "$remote"',
+                    confinement.ShellSanction(PUSH_ONLY),
+                )
+                self.assertTrue(any("git option" in h for h in hits), hits)
+
+    def test_a_local_git_command_keeps_its_config_option(self):
+        hits = confinement._bash_line_hits(
+            SOME_SCRIPT,
+            SOME_LINE_NO,
+            "git -c user.name=x commit -m y",
+            confinement.ShellSanction(PUSH_ONLY),
+        )
+        self.assertEqual(hits, [])
+
+    def test_a_git_sanction_opens_no_network_cli(self):
+        hits = confinement._bash_line_hits(
+            SOME_SCRIPT,
+            SOME_LINE_NO,
+            "curl http://example.com",
+            confinement.ShellSanction(PUSH_ONLY),
+        )
+        self.assertTrue(hits)
+
     def test_continuation_folds_into_one_logical_line(self):
         folded = confinement._folded_lines('git -C "$d" \\\n  push origin\necho ok\n')
         self.assertEqual(folded, [(1, 'git -C "$d"    push origin'), (3, "echo ok")])
@@ -516,6 +593,8 @@ class StaleSanctions(unittest.TestCase):
     CLEAN = "harness/registry.py"
     # A real file the gate never scans: a sanction on it would be dead.
     UNSCANNED = "harness/tests/test_write_guard.py"
+    # A real, scanned shell script that runs no git network subcommand.
+    CLEAN_SCRIPT = ".githooks/pre-push"
 
     def _run(self, check, **overrides):
         base = confinement._load_confinement_policy()
@@ -524,6 +603,7 @@ class StaleSanctions(unittest.TestCase):
             egress=base.egress | overrides.get("egress", set()),
             network=dict(base.network) | overrides.get("network", {}),
             spawners=dict(base.spawners) | overrides.get("spawners", {}),
+            shell_egress=dict(base.shell_egress) | overrides.get("shell_egress", {}),
         )
         return quiet_battery(check, lambda: fake)
 
@@ -554,6 +634,28 @@ class StaleSanctions(unittest.TestCase):
         )
         self.assertTrue(failed)
         self.assertIn("stale sanctioned_egress", err)
+
+    def test_stale_shell_egress_fails(self):
+        failed, err = self._run(
+            confinement.check_no_network, shell_egress={self.CLEAN_SCRIPT: PUSH_ONLY}
+        )
+        self.assertTrue(failed)
+        self.assertIn("stale sanctioned_shell_egress", err)
+
+    def test_shell_egress_sanction_on_unscanned_file_fails(self):
+        failed, err = self._run(
+            confinement.check_no_network, shell_egress={self.UNSCANNED: PUSH_ONLY}
+        )
+        self.assertTrue(failed)
+        self.assertIn("outside the gate's scan targets", err)
+
+    def test_the_push_script_fails_the_gate_without_its_sanction(self):
+        failed, err = self._run(
+            confinement.check_no_network,
+            shell_egress={PUSH_SCRIPT: frozenset({"ls-remote"})},
+        )
+        self.assertTrue(failed)
+        self.assertRegex(err, rf"{PUSH_SCRIPT}:\d+: shell git subcommand 'push'")
 
     def test_writer_sanction_on_unscanned_file_fails(self):
         failed, err = self._run(
@@ -588,6 +690,20 @@ class ConfinementGateLiveTree(unittest.TestCase):
 class ConfinementGateScope(unittest.TestCase):
     """The user-level tools are scanned on the producer tier with one recorded network exception."""
 
+    def test_the_repo_level_scripts_and_git_hooks_are_scanned(self):
+        rels = {
+            p.relative_to(confinement.ROOT).as_posix()
+            for p in confinement._shell_gate_targets()
+        }
+        self.assertIn(PUSH_SCRIPT, rels)
+        self.assertIn(".githooks/pre-push", rels)
+
+    def test_the_push_script_is_the_only_shell_egress(self):
+        self.assertEqual(
+            dict(confinement._policy().shell_egress),
+            {PUSH_SCRIPT: frozenset({"ls-remote", "push"})},
+        )
+
     def test_both_tools_are_scanned(self):
         _shipped, producer = confinement._gate_targets()
         rels = {p.relative_to(confinement.ROOT).as_posix() for p in producer}
@@ -619,6 +735,7 @@ class ConfinementPolicyManifest(unittest.TestCase):
             list(confinement._policy().writers)
             + list(confinement._policy().network)
             + list(confinement._policy().spawners)
+            + list(confinement._policy().shell_egress)
         )
         for relp in paths:
             self.assertTrue((confinement.ROOT / relp).is_file(), relp)
@@ -632,6 +749,31 @@ class ConfinementPolicyManifest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             bad = Path(td) / "confinement-policy.toml"
             bad.write_text('[[sanctioned_writer]]\npath = "x"\n')  # 'why' missing
+            with self.assertRaises(RuntimeError):
+                confinement._load_confinement_policy(bad)
+
+    def test_empty_or_unknown_shell_egress_raises(self):
+        # An empty list sanctions nothing; "status" is no network subcommand.
+        for subcommands in ("[]", '["status"]'):
+            with tempfile.TemporaryDirectory() as td:
+                bad = Path(td) / "confinement-policy.toml"
+                bad.write_text(
+                    "[[sanctioned_shell_egress]]\n"
+                    'path = "scripts/x.sh"\n'
+                    f"subcommands = {subcommands}\n"
+                    'why = "x"\n'
+                )
+                with self.assertRaises(RuntimeError, msg=subcommands):
+                    confinement._load_confinement_policy(bad)
+
+    def test_shell_egress_without_a_reason_raises(self):
+        with tempfile.TemporaryDirectory() as td:
+            bad = Path(td) / "confinement-policy.toml"
+            bad.write_text(
+                "[[sanctioned_shell_egress]]\n"
+                'path = "scripts/x.sh"\n'
+                'subcommands = ["push"]\n'
+            )
             with self.assertRaises(RuntimeError):
                 confinement._load_confinement_policy(bad)
 

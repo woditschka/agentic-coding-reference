@@ -1,6 +1,6 @@
 # The Maintainer Workflow Is Tiered: a Deterministic Battery Under One Judgment Skill
 
-**Status:** Accepted
+**Status:** Accepted (the pre-push hook's battery run replaced by a push command, and the bash scan extended to `scripts/` and `.githooks/`, by [2026-12-05](2026-12-05-a-push-runs-the-battery-before-it-connects.md))
 
 ## Context
 
