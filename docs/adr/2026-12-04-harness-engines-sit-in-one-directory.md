@@ -19,7 +19,7 @@ Claude Code protects that directory by itself. An edit under `.claude/` meets it
 ## Options Considered
 
 1. **Keep `scripts/` mixed and mark ownership in a README.** Rejected: the tooling still cannot tell ownership by location, which is where the three costs come from.
-2. **One harness-owned directory under `scripts/`, with every hook script below it by who runs it.** Built first, then rejected. It took the hook scripts out of the directory Claude Code protects. A permission rule made Claude Code ask before an edit, and a script a session runs could still overwrite a hook. The sandbox setting `sandbox.filesystem.denyWrite` might have closed that; it was not tested, and a project could drop it from its settings.
+2. **One harness-owned directory under `scripts/`, with every hook script below it by who runs it.** Rejected: it takes the hook scripts out of the directory Claude Code protects. A permission rule makes Claude Code ask before an edit, but a script a session runs could still overwrite a hook. The sandbox setting `sandbox.filesystem.denyWrite` might close that; it is untested, and a project could drop it from its settings.
 3. **Move the engines, and leave the hooks Claude Code runs in `.claude/hooks/`.** Chosen. The cost is a second harness-owned place, and two scripts Vibe also runs filed under Claude Code's directory.
 4. **Forwarding stubs at the former paths for one release.** Rejected: the stubs are the mixing this decision removes, and the harness has few installed projects.
 
@@ -41,20 +41,21 @@ scripts/
 
 - **The name is the harness's public name.** `agent-team` is the plugin namespace a marketplace consumer already types.
 - **The hooks Claude Code runs stay in `.claude/hooks/`.** These are the append form, the ledger write guard, the rules-file guard, the stop guard and the message guard. Vibe runs the last two from the same directory, as before. The protection is Claude Code's own and depends on no setting of the project.
-- **The spawn guard sits in `.vibe/hooks/`.** Vibe alone runs it, and a project that did not choose Vibe receives no such directory. A tool's hook scripts sit in that tool's directory, beside its agents. No write protection by Vibe for its directory is known. The three directories of the rejected option, `hooks/`, `claude/` and `vibe/` under `scripts/agent-team/`, reached no tagged release. The retired-paths manifest lists them for a project installed from an untagged tree.
+- **The spawn guard sits in `.vibe/hooks/`.** Vibe alone runs it, and a project that did not choose Vibe receives no such directory. A tool's hook scripts sit in that tool's directory, beside its agents. No write protection by Vibe for its directory is known.
 - **Claude Code asks before an edit of the engine directory.** The settings skeleton carries `Edit(/scripts/agent-team/**)` under `permissions.ask`, and `/materialize` adds the rule to a project that lacks it. A project's `deny` or `allow` of the same path stands for it. The rule asks and does not deny: a project evolves its installed harness in place before a harvest, as it does under `.claude/`. The rule binds the edit tools alone. A command a session runs writes the directory without a prompt, and Claude Code's protection of `.claude/` from a sandboxed command does not extend to it.
 - **The project's layout stays where it is.** `scripts/layout.toml` is project-owned, and the engines read it from the directory above their own.
 - **A plugin carries its hooks as before.** The scripts sit in `hooks/` under the plugin root, beside `hooks/hooks.json`. The engine payload a marketplace project installs holds no hook script.
 - **The review planner follows the layout.** `.claude/hooks/` is harness runtime, as before. Under `scripts/` the harness owns the engine directory, every file in it, whatever the roster in the working tree says. The two project files the engines run, `stack.sh` and `backlog.sh`, stay trust surface. Any other project script is ordinary project code. A tree whose roster cannot be read keeps the broad reading: every path under `scripts/` counts.
 
-**The break is clean, and materialize carries the migration.** No stub answers at a former path. Two project-owned files name the former engine paths, and materialize rewrites exactly those names:
+**The break is clean, and materialize carries the migration.** No stub answers at a former path. Project-owned files name the former engine paths, and materialize rewrites exactly those names:
 
 | File | What moves | Left unmoved, the consequence |
 |---|---|---|
 | `.vibe/config.toml` | the pre-approved engine commands | a prompt on every engine call |
+| `.vibe/hooks.toml` | an engine command a project's own hook entry names | that hook fails on a missing file |
 | `scripts/layout.toml`, generic stack | the `[gate] command` naming `gate.sh` | every gate run fails on a missing file |
 
-A name moves only when its script is installed at the new place and the path stands at the project root. Nothing else in a file changes. `.claude/settings.json` and `.vibe/hooks.toml` need no rewrite: the hook commands name the paths they named before. A former path in the project's `AGENTS.md` or briefs is prose, and the materialize skill proposes each fix.
+A name moves only when its script is installed at the new place and the path stands at the project root. Nothing else in a file changes. The hook commands in `.claude/settings.json` and `.vibe/hooks.toml` need no rewrite: they name the paths they named before. A former path in the project's `AGENTS.md` or briefs is prose, and the materialize skill proposes each fix.
 
 **A former engine is removed on one install only.** The former engine files are recorded in the retired-paths manifest. The install that creates the engine directory lists each one as retired, and the marketplace setup prunes the engines on that run, when the former router `scripts/handoff.py` is present and names the ledger path, as every released router does. A prune that fails on that run is not repeated: the setup prints the command that removes the files by hand. On every later install a file beside the engine directory is the project's, whatever its name.
 
@@ -96,7 +97,7 @@ Recorded ledgers and earlier decision records keep the paths they were written w
 - `harness/core/scripts/agent-team/doctor.py`: the runtime paths and the hook registration check.
 - `harness/init/core/.claude/settings.json`, `harness/refresh-settings.py`: the ask rule and its ensure-present refresh.
 - `harness/core/scripts/agent-team/grading/planner.py`: the ownership rule.
-- `harness/retired-paths.txt`: the former engine paths, and the three hook directories no tag carried.
+- `harness/retired-paths.txt`: the former engine paths.
 - `harness/differential.py`, `harness/fuzz-grading.py`: the two-layout read of a baseline tree.
 - `evals/run_eval.py`: the engine directory resolved per workspace.
 - Every agent body, skill, skeleton and guide that names an engine path.

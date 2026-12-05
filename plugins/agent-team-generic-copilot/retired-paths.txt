@@ -149,19 +149,5 @@ scripts/tests/test_grading.py
 scripts/tests/test_handoff.py
 scripts/tests/test_review_baseline.py
 
-# retired before any tag carried them (the hook scripts' place under the engine directory)
-scripts/agent-team/claude/handoff-allow.py
-scripts/agent-team/claude/handoff-log-guard.py
-scripts/agent-team/claude/rules-file-guard.py
-scripts/agent-team/claude/test_handoff_allow.py
-scripts/agent-team/claude/test_handoff_log_guard.py
-scripts/agent-team/claude/test_rules_file_guard.py
-scripts/agent-team/hooks/intake-stop-guard.py
-scripts/agent-team/hooks/sendmessage-continue-only.py
-scripts/agent-team/hooks/test_intake_stop_guard.py
-scripts/agent-team/hooks/test_sendmessage_continue_only.py
-scripts/agent-team/vibe/test_vibe_spawn_guard.py
-scripts/agent-team/vibe/vibe_spawn_guard.py
-
 # retired after v0.6.0 (ship renamed ship-it: Claude Code holds the name ship)
 .claude/skills/ship/SKILL.md

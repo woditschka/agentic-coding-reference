@@ -108,7 +108,7 @@ Claiming the harness has reached the highest bar would contradict the project's 
 
 ## 3. Project Structure
 
-One layout serves all four tools. The Mistral Vibe target is experimental: it passes the battery, and one pipeline has completed on Vibe, in a headless run outside the eval bench ([known gaps](cross-tool-strategy.md#mistral-vibe-is-experimental)). The tree is the canonical shape of an adopted project. It holds the project's rules file and briefs, the portable skills, the per-tool agent definitions, and the committed schemas and scripts the engines read. The gitignored `.scratch/` working state sits beside them. The per-tool tags mark which tool reads each surface.
+One layout serves all four tools. The Mistral Vibe target is built from Vibe 3.1.5's source and documentation and passes the battery. One slice has run end to end on Vibe, in a headless session, and one eval task passed its held-out test in three of three local runs outside the trend ([known gaps](cross-tool-strategy.md#mistral-vibe-known-gaps)). The tree is the canonical shape of an adopted project. It holds the project's rules file and briefs, the portable skills, the per-tool agent definitions, and the committed schemas and scripts the engines read. The gitignored `.scratch/` working state sits beside them. The per-tool tags mark which tool reads each surface.
 
 ```text
 your-project/
@@ -249,7 +249,7 @@ The steps are the same for every additional tool: install and authenticate, veri
 |---|---|---|
 | OpenCode | `.opencode/agents/` | Per-agent model selection in `opencode.json` |
 | Copilot CLI | `.github/agents/` (`.agent.md`) | Optional: org-level agents in `.github-private` (Enterprise); path-specific `.instructions.md` under `.github/instructions/` |
-| Mistral Vibe | `.vibe/agents/` (`.toml`) | Trust the folder once; `.vibe/config.toml` names `.claude/skills` in `skill_paths` and pre-approves the handoff engine. Experimental: one pipeline has completed on Vibe, in a headless run outside the eval bench ([known gaps](cross-tool-strategy.md#mistral-vibe-is-experimental)) |
+| Mistral Vibe | `.vibe/agents/` (`.toml`) | Trust the folder once; `.vibe/config.toml` names `.claude/skills` in `skill_paths` and pre-approves the handoff engine. One slice has run end to end on Vibe, and one eval task passed in three of three local runs ([known gaps](cross-tool-strategy.md#mistral-vibe-known-gaps)) |
 
 ### What to Avoid at Every Phase
 

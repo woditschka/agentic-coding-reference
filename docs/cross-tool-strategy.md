@@ -1,7 +1,7 @@
 # Cross-Tool Strategy: Compatibility, IDE Paths, and Tool Choice
 
-**Status:** Version-stamped snapshot — model names, GA dates, provider counts, and version pins reflect each tool's state as of mid-2026. `update-research` refreshes this document; the durable architecture lives in [`specialist-agent-workflow.md`](specialist-agent-workflow.md). The Mistral Vibe columns are read from Vibe's source at Mistral Vibe 3.1.5 (2026-11-24). The Mistral Vibe target is experimental ([§ Mistral Vibe Is Experimental](#mistral-vibe-is-experimental)).
-**Primary Tool:** Claude Code · **Secondary:** GitHub Copilot CLI, OpenCode, Mistral Vibe (experimental)
+**Status:** Version-stamped snapshot — model names, GA dates, provider counts, and version pins reflect each tool's state as of mid-2026. `update-research` refreshes this document; the durable architecture lives in [`specialist-agent-workflow.md`](specialist-agent-workflow.md). The Mistral Vibe columns are read from Vibe's source at Mistral Vibe 3.1.5 (2026-11-24). The Mistral Vibe target's known gaps are listed under [§ Mistral Vibe Known Gaps](#mistral-vibe-known-gaps).
+**Primary Tool:** Claude Code · **Secondary:** GitHub Copilot CLI, OpenCode, Mistral Vibe ([known gaps](#mistral-vibe-known-gaps))
 
 > **Scope note:** This guide describes cross-tool support for the sample projects (`samples/go/`, `samples/java-spring-boot/`, and `samples/generic/`). The root of this reference monorepo is itself maintained with Claude Code only. The multi-tool layout (`.github/agents/`, `.opencode/`, `.vibe/`) lives inside each sample, not at the root.
 
@@ -155,11 +155,13 @@ These statements bound the table.
 
 Every recorded eval run executed on Claude Code. The Copilot CLI and OpenCode columns state what the engine does and what each tool's documentation says; no run has measured either. The Mistral Vibe column states what Vibe's source at 3.1.5 shows, apart from the findings below.
 
-#### Mistral Vibe Is Experimental
+#### Mistral Vibe Known Gaps
+
+<a id="mistral-vibe-is-experimental"></a>
 
 [`mistral-vibe.md`](mistral-vibe.md) states what is shared, what the tool does differently, and the handling that exists on Vibe alone.
 
-The Mistral Vibe target is experimental: a consumer may select it, and it is not a supported path until the label drops. Proven: the target is built from Vibe 3.1.5's source and documentation and passes the battery, and one slice has run end to end on Vibe 3.2.0 (below). Not proven: two `vibe-dev` conditions, a session on a local-model peer and `cleanup --all` beside the other tools' images. The label drops when every condition of the by-hand run in [ADR 2026-11-28](adr/2026-11-28-mistral-vibe-as-a-fourth-tool.md#dropping-the-experimental-label) passes.
+A consumer may select the Mistral Vibe target. Proven: the target is built from Vibe 3.1.5's source and documentation and passes the battery, and one slice has run end to end on Vibe 3.2.0 (below). The eval task `owners-page-param` ran three times on Vibe and passed its held-out test 3 of 3. Those runs are local, outside the trend, and carry no judged quality score. Not proven: two `vibe-dev` conditions, a session on a local-model peer and `cleanup --all` beside the other tools' images. Both are conditions of [ADR 2026-11-28 § Dropping the Experimental Label](adr/2026-11-28-mistral-vibe-as-a-fourth-tool.md#dropping-the-experimental-label); the label was dropped without them.
 
 The gaps below are read from four sources. One is a by-hand session on Mistral Vibe 3.1.5 (2026-11-29), in a fresh Go project installed with tools `claude` and `vibe`. One is a set of headless runs on Vibe 3.2.0 (2026-12-02) in a scratch copy of the generic sample. One is a set of runs of the eval task `owners-page-param` on Vibe 3.2.0 (2026-12-03 and 2026-12-04), the later ones through `evals/run_vibe.py`. One is a pair of interactive `vibe-dev` sessions on Vibe 3.2.0 (2026-12-04) in a Go project. This list is the canonical statement of the known gaps; other documents point here.
 
@@ -170,6 +172,7 @@ The gaps below are read from four sources. One is a by-hand session on Mistral V
 - **A root without the message guard hands new work to a finished subagent.** Vibe keeps a subagent's name for the session and refuses a second start under it. In the run of 2026-12-03 the root then sent the next dispatch to the first-round subagent by `agents.send_message`, and did so for every later dispatch. With the guard, one probe session saw the message denied and the root start a subagent under a new name. A project whose `.vibe/hooks.toml` predates the guard lacks it, and the doctor says so.
 - **Three of nine hook types are used.** Two entries refuse a tool call: the message guard and the spawn guard.
 - **Two `vibe-dev` conditions are not run.** The image builds, `vibe --version` prints 3.2.0 inside it, and confined sessions ran with the read-only shares and the launcher-held key. A session on a local-model peer (`--ow`) and `cleanup --all` have not been run. The terminal copy with mouse capture off is unconfirmed as well.
+- **Four behaviours are not yet observed.** A spawn-guard denial, and whether `enabled_tools` binds after `config_name`. The stop guard firing on Vibe. Whether a bare `continue` resumes a finished subagent. An interactive entry without the bench instruction.
 - **A slice is slow and needs a resume.** The recorded slice took 99 minutes in two sessions. The first stopped at its 50-minute limit in review round 1, and a second continued it from the ledger. With the bench's entry instruction, the eval task took 41 minutes in one review round and 46 minutes in two, both on 2026-12-04, and passed its held-out test both times. Two Claude Code runs of the same task that day took 7 and 10 minutes.
 
 **The run of 2026-12-02.** One slice ran end to end on Vibe 3.2.0, confined in `vibe-dev`, headless under `auto-approve`, in a copy of the generic sample. The request was a small tool with a unit test, and the owner was declared absent. The ledger holds 76 records and ends on `feature-complete`. Every agent start follows a recorded routing decision that names it. The slice took four review rounds; all four reviewers approved in the last, and the grader recorded its verdict. In a separate confined session a reviewer agent called `edit`, a tool outside its `enabled_tools`, and Vibe denied the call.
@@ -303,7 +306,7 @@ Each tool's capabilities below are a snapshot; the `Status:` line at the top of 
 
 ### When to Use Mistral Vibe
 
-The target is experimental ([§ Mistral Vibe Is Experimental](#mistral-vibe-is-experimental)). This section states what Vibe's source at 3.1.5 shows. One pipeline has completed on Vibe, in a headless run outside the eval bench.
+This section states what Vibe's source at 3.1.5 shows. One slice has run end to end on Vibe, in a headless session, and one eval task passed its held-out test in three of three local runs outside the trend. The known gaps are listed under [§ Mistral Vibe Known Gaps](#mistral-vibe-known-gaps).
 
 **Use it when:**
 - The team standardizes on Mistral models
@@ -322,7 +325,7 @@ The target is experimental ([§ Mistral Vibe Is Experimental](#mistral-vibe-is-e
 - An agent file has no turn-cap key, and the thinking level belongs to a `[[models]]` entry, not to the agent
 - A heredoc never passes on the allow-list, so each ledger append rests on the approval policy
 - Hooks fail open unless a hook sets `strict = true`
-- The known gaps of the harness target are listed under [§ Mistral Vibe Is Experimental](#mistral-vibe-is-experimental)
+- The known gaps of the harness target are listed under [§ Mistral Vibe Known Gaps](#mistral-vibe-known-gaps)
 
 ### When to Use GitHub Copilot CLI
 

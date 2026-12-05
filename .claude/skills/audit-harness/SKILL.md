@@ -159,10 +159,11 @@ Then re-materialize and re-run to confirm the finding clears.
 per-tool bodies are *identical*; judge what identical bytes cannot show. Does the model mapping fit
 each tool? Do tool permissions in the frontmatter match the body's needs? Can
 all four tools actually follow the instructions, or only Claude Code? The
-Mistral Vibe target is experimental
-([`docs/cross-tool-strategy.md` § Mistral Vibe Is Experimental](../../../docs/cross-tool-strategy.md#mistral-vibe-is-experimental)).
-One pipeline has completed on Vibe, headless and outside the eval bench, so a claim about its behaviour
-cites that run or Vibe's source.
+Mistral Vibe target's known gaps are listed in
+[`docs/cross-tool-strategy.md` § Mistral Vibe Known Gaps](../../../docs/cross-tool-strategy.md#mistral-vibe-known-gaps).
+One slice has run end to end on Vibe, in a headless session, and one eval task
+passed its held-out test in three of three local runs outside the trend. A claim about its behaviour
+cites those runs or Vibe's source.
 
 **3. Consultation routing semantics.** Verify the roundtrip is described
 consistently across the samples:

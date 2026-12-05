@@ -50,7 +50,7 @@ The notice is the one context a hook adds to a Vibe session, and it states the s
 
 **The two entries are a workaround with a stated end.** They exist because a Vibe root chose the generic form on the shipped text. They go when a root on that text, with neither entry registered, starts every agent by `config_name` in three by-hand slices. The slices run when the pinned Vibe model changes, on an interactive session without the bench's instruction, and are read from the session log's `agentType`.
 
-**Removal runs in two releases, because the hooks file is project-owned.** The strict entry runs the script unchecked, so a project that keeps the entry after the script is gone is denied every spawn. The first release drops the two entries from the skeleton, and its doctor fails a hook file that still names the script. The second removes the script with its suite. The `vibe/` directory then holds nothing and stays a surface for a later script. A later Vibe release that binds a subagent's `name` to its definition file removes the need the same way.
+**Removal runs in two releases, because the hooks file is project-owned.** The strict entry runs the script unchecked, so a project that keeps the entry after the script is gone is denied every spawn. The first release drops the two entries from the skeleton, and its doctor fails a hook file that still names the script. The second removes the script with its suite. `.vibe/hooks/` then holds nothing and stays a surface for a later script. A later Vibe release that binds a subagent's `name` to its definition file removes the need the same way.
 
 ## Consequences
 

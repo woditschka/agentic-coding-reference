@@ -4,7 +4,7 @@ Mistral Vibe is an additional target of the harness, beside Copilot CLI and Open
 
 The pipeline is the same on Vibe: one rules file, one skills tree, the same agent bodies, engines and ledger. Two things differ. The tool has its own formats for agents, hooks and permissions. And a Vibe root session on Mistral Large 4 showed three behaviours that Claude Code did not, each answered by one measure registered for Vibe alone. The sections below state both, then the model pin, the measurements, and the procedure for a different model.
 
-The target is experimental. [`cross-tool-strategy.md` § Mistral Vibe Is Experimental](cross-tool-strategy.md#mistral-vibe-is-experimental) owns the tool comparison, the version stamps and the list of known gaps; [`open-weight-models.md`](open-weight-models.md) owns the model mapping; [`tools/agent-dev/README.md`](../tools/agent-dev/README.md) owns `vibe-dev`, the confined launcher. Every observation here was made on Vibe 3.1.5 or 3.2.0 with Mistral Large 4 as the root model.
+The evidence for the target is under [§ What Has Been Measured](#what-has-been-measured). [`cross-tool-strategy.md` § Mistral Vibe Known Gaps](cross-tool-strategy.md#mistral-vibe-known-gaps) owns the tool comparison, the version stamps and the list of known gaps; [`open-weight-models.md`](open-weight-models.md) owns the model mapping; [`tools/agent-dev/README.md`](../tools/agent-dev/README.md) owns `vibe-dev`, the confined launcher. Every observation here was made on Vibe 3.1.5 or 3.2.0 with Mistral Large 4 as the root model.
 
 ## What Is the Same
 
@@ -95,13 +95,7 @@ One eval task, `owners-page-param`, ran three times on each tool.
 
 The Vibe runs reached the same pass rate through the same gates, at about two thirds of the cost and six to eight times the wall time. The comparison is one task, and the Vibe runs carry no judged quality score. They are local and stay out of the trend ([`evals/README.md`](../evals/README.md)).
 
-Not yet run or observed:
-
-- a spawn-guard denial, and whether `enabled_tools` binds after `config_name`;
-- the stop guard firing on Vibe;
-- whether a bare `continue` resumes a finished subagent;
-- an interactive entry without the bench instruction;
-- an `--ow` session on a local peer.
+What has not been run or observed is in the list of known gaps: [`cross-tool-strategy.md` § Mistral Vibe Known Gaps](cross-tool-strategy.md#mistral-vibe-known-gaps).
 
 ## Trying Another Model
 

@@ -41,7 +41,7 @@ One fact about the bench bounds the reading. Every recorded Claude Code run carr
 - **Agents exchange content through the ledger alone,** on Vibe as on Claude Code.
 - **The doctor advises a Vibe project whose hook file lacks the entry.** The `vibe-config` check warns on a hook file with no `strict` `pre_tool` entry on that match running the script, and never fails on it.
 
-**The harness ships no entry text for Vibe.** The rules file is the text v0.6.0 was measured with, and no hook adds entry text to a Vibe session. The one notice a hook adds states the spawn form, by [ADR 2026-12-04](2026-12-04-a-vibe-root-starts-agents-from-their-definitions.md), and names no entry.
+**The harness ships no entry text for Vibe.** The rules file carries the routing text v0.6.0 was measured with, and no hook adds entry text to a Vibe session. The one notice a hook adds states the spawn form, by [ADR 2026-12-04](2026-12-04-a-vibe-root-starts-agents-from-their-definitions.md), and names no entry.
 
 **A Vibe run is measured with the bench's entry instruction.** `evals/run_vibe.py` repeats one bench cell for a Vibe root and puts the bench's routing sentences in front of the task prompt. Vibe has no option that appends to its system prompt.
 

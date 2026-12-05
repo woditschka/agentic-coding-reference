@@ -1,6 +1,8 @@
 # Mistral Vibe Is a Fourth Tool, Shipped Experimental
 
-**Status:** Accepted (one key held for every project by [2026-12-02](2026-12-02-vibe-dev-holds-one-key-for-every-project.md); the message guard added and the gap list superseded by [2026-12-03](2026-12-03-vibe-gets-the-message-guard-and-no-entry-text.md); the pinned release replaced by the 3.x line by [2026-12-04](2026-12-04-vibe-dev-follows-the-vibe-major-line.md); mouse capture declared off by [2026-12-04](2026-12-04-vibe-dev-leaves-selection-to-the-terminal.md))
+**Status:** Accepted (one key held for every project by [2026-12-02](2026-12-02-vibe-dev-holds-one-key-for-every-project.md); the message guard added and the gap list superseded by [2026-12-03](2026-12-03-vibe-gets-the-message-guard-and-no-entry-text.md); the pinned release replaced by the 3.x line by [2026-12-04](2026-12-04-vibe-dev-follows-the-vibe-major-line.md); mouse capture declared off by [2026-12-04](2026-12-04-vibe-dev-leaves-selection-to-the-terminal.md); the experimental label dropped by the 2026-12-05 amendment)
+
+> Amendment 2026-12-05: the experimental label is dropped, by the owner's decision, and each surface that carried it states the evidence instead. The target is built from Vibe 3.1.5's source and documentation and passes the battery. One pipeline has completed on Vibe, in a headless run outside the eval bench. One eval task, `owners-page-param`, ran three times on Vibe and passed its held-out test 3 of 3. Those runs are local, outside the trend, with no judged quality score. The known gaps, the two `vibe-dev` conditions not run among them, stay listed in [`cross-tool-strategy.md` § Mistral Vibe Known Gaps](../cross-tool-strategy.md#mistral-vibe-known-gaps). That heading replaces § Mistral Vibe Is Experimental, which the text below names. This overrides § Dropping the Experimental Label: two of its `vibe-dev` conditions, a local-model session and `cleanup --all`, were not run. Claude Code stays the main tool.
 
 ## Context
 
@@ -136,7 +138,7 @@ No pipeline has completed on Vibe. `vibe-dev`: the launcher installs and prints 
 | `vibe-dev`: a local-model session reaches its peer | Not run |
 | `vibe-dev`: `cleanup --all` leaves the other tools' images | Not run |
 
-The findings of 2026-11-29 are answered in [`docs/cross-tool-strategy.md` § Mistral Vibe Is Experimental](../cross-tool-strategy.md#mistral-vibe-is-experimental), which holds the current list.
+The findings of 2026-11-29 are answered in [`docs/cross-tool-strategy.md` § Mistral Vibe Known Gaps](../cross-tool-strategy.md#mistral-vibe-known-gaps), which holds the current list.
 
 ## Implementation
 

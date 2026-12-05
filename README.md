@@ -30,7 +30,7 @@ The tools change constantly; what holds underneath changes slowly, and that is w
 
 ### Install as a plugin
 
-The fastest path into your own project: no clone, run in the project's Claude Code session. This repository is the plugin marketplace.
+A path into your own project with no clone: run in the project's Claude Code session. This repository is the plugin marketplace.
 
 ```bash
 > /plugin marketplace add woditschka/agentic-coding-reference
@@ -44,7 +44,7 @@ The project needs its build in place and `python3` 3.11 or later. Copilot CLI ha
 
 ### Try a reference implementation
 
-Needed once: one agent tool installed ([Claude Code](https://code.claude.com/docs/en/overview), [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli), [OpenCode](https://opencode.ai/docs/), or [Mistral Vibe](https://docs.mistral.ai/mistral-vibe/), an experimental target with one pipeline completed) and a clone of this repository. Two self-contained samples follow, explicit Go versus convention-driven Spring Boot; each sample's `AGENTS.md` is its authoritative guide.
+Needed once: one agent tool installed ([Claude Code](https://code.claude.com/docs/en/overview), [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli), [OpenCode](https://opencode.ai/docs/), or [Mistral Vibe](https://docs.mistral.ai/mistral-vibe/), a target with one slice run end to end and one eval task passed in three of three local runs) and a clone of this repository. Two self-contained samples follow, explicit Go versus convention-driven Spring Boot; each sample's `AGENTS.md` is its authoritative guide.
 
 ```bash
 git clone https://github.com/woditschka/agentic-coding-reference.git
@@ -63,7 +63,7 @@ Two more samples: [`samples/generic/`](samples/generic/) carries no build toolch
 
 ### Use with an agent tool
 
-Open any sample directory. Configuration loads automatically; one `AGENTS.md` and one `.claude/skills/` tree serve all four tools. The Mistral Vibe target is experimental: it is built from Vibe 3.1.5's source and documentation and passes the battery, and one pipeline has completed on Vibe, in a headless run outside the eval bench. Its known gaps are listed in the [cross-tool strategy](docs/cross-tool-strategy.md#mistral-vibe-is-experimental).
+Open any sample directory. Configuration loads automatically; one `AGENTS.md` and one `.claude/skills/` tree serve all four tools. The Mistral Vibe target is built from Vibe 3.1.5's source and documentation and passes the battery. One slice has run end to end on Vibe, in a headless session, and one eval task passed its held-out test in three of three local runs outside the trend. Its known gaps are listed in the [cross-tool strategy](docs/cross-tool-strategy.md#mistral-vibe-known-gaps).
 
 ```bash
 cd samples/go/                     # or samples/java-spring-boot/, samples/generic/
@@ -123,7 +123,7 @@ The steps, the three distribution channels, and the no-clone plugin install are 
 ### Go further
 
 - **Choose or configure an agent tool.** [`cross-tool-strategy.md`](docs/cross-tool-strategy.md) holds the rules-file, skill, and agent matrices, the IDE paths, and the tool-choice framework.
-- **Run it on Mistral Vibe.** [`mistral-vibe.md`](docs/mistral-vibe.md): an additional, experimental target on a Mistral model; what is shared, and the handling that exists there alone.
+- **Run it on Mistral Vibe.** [`mistral-vibe.md`](docs/mistral-vibe.md): an additional target on a Mistral model, measured on one eval task; what is shared, and the handling that exists there alone.
 - **Run it on open-weight models.** [`open-weight-models.md`](docs/open-weight-models.md) maps the two pinned tiers to a provider, per tool.
 - **Run it with more than one person.** [`human-teams.md`](docs/human-teams.md): one checkout and one slice per person; claims live in the team's tracker.
 - **Run one product across more than one repository.** [`product-workspace.md`](docs/product-workspace.md), partly built: the umbrella and its members, the tiers of truth, the cross-repository change set.
