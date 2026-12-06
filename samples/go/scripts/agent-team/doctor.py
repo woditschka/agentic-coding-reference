@@ -110,6 +110,8 @@ MARKETPLACE_PLUGIN_PATHS = (
 # command outside its allow-list. The project-owned config file bridges both:
 # it names the skills tree and pre-approves the handoff engine.
 VIBE_TOOL = "vibe"
+# The one tool a marketplace plugin serves.
+PLUGIN_TOOL = "claude"
 VIBE_CONFIG = ".vibe/config.toml"
 VIBE_SKILLS_PATH = ".claude/skills"
 VIBE_ENGINE_COMMAND = "python3 scripts/agent-team/handoff.py"
@@ -1922,6 +1924,24 @@ def check_req_acceptance(manifest: Manifest, root: Path) -> list[Result]:
     ]
 
 
+def check_marketplace_tools(project: Project) -> list[Result]:
+    """Warn when a marketplace project declares a tool no plugin serves."""
+    declared = lookup(project.layout, "harness.tools")
+    if project.channel != "marketplace" or not _is_string_list(declared):
+        return []
+    unserved = sorted(tool for tool in declared if tool != PLUGIN_TOOL)
+    if not unserved:
+        return []
+    return [
+        warned(
+            "marketplace-tools",
+            "marketplace channel: the plugins serve Claude Code alone, so no "
+            f"agents are installed for {', '.join(unserved)} — a project that "
+            "uses another tool takes the copy or the manifest channel",
+        )
+    ]
+
+
 def check_vibe_config(manifest: Manifest, project: Project) -> list[Result]:
     """Check the project config Mistral Vibe needs to reach the skills and the handoff engine."""
     spec = manifest.reviewers
@@ -2140,6 +2160,7 @@ def run(
     results.extend(check_reviewer_roster(manifest, project))
     results.extend(check_reviewer_fresh_eyes(manifest, root))
     results.extend(check_hook_registration(root, project.channel))
+    results.extend(check_marketplace_tools(project))
     results.extend(check_vibe_config(manifest, project))
     results.extend(check_required_chapters(root))
     results.extend(check_harness_stamp(root))

@@ -351,10 +351,6 @@ class OpencodePermissionProblems(unittest.TestCase):
 
 class SkillReach(unittest.TestCase):
     RULE = sync.ON_DEMAND_RULE + "\n"
-    COPILOT = (
-        "- A skill not preloaded is read on demand: its `SKILL.md` and supporting "
-        "files sit under the installed plugin's `skills/<name>/`.\n"
-    )
 
     def _agent(self, core, name, *, skills=("handoff-append",), body=None):
         fm = "---\nname: x\nskills:\n" + "".join(f"  - {s}\n" for s in skills) + "---\n"
@@ -366,14 +362,10 @@ class SkillReach(unittest.TestCase):
         core = Path(td) / "core"
         (core / ".claude/skills/handoff-append").mkdir(parents=True)
         plugins = Path(td) / "plugins"
-        for plugin, suffix, content in (
-            ("agent-team-x", ".md", "`${CLAUDE_PLUGIN_ROOT}/skills/a/`"),
-            ("agent-team-x-copilot", ".agent.md", self.COPILOT),
-        ):
-            (plugins / plugin / "agents").mkdir(parents=True)
-            (plugins / plugin / "agents" / f"a{suffix}").write_text(
-                content, encoding="utf-8"
-            )
+        (plugins / "agent-team-x" / "agents").mkdir(parents=True)
+        (plugins / "agent-team-x" / "agents" / "a.md").write_text(
+            "`${CLAUDE_PLUGIN_ROOT}/skills/a/`", encoding="utf-8"
+        )
         return core, plugins
 
     def _problems(self, core, plugins):
@@ -408,20 +400,15 @@ class SkillReach(unittest.TestCase):
             self.assertIn("rel-link.md: agents-dir-relative skill link", problems)
             self.assertIn("ghost.md: preloads 'ghost', not a shipped skill", problems)
 
-    def test_plugin_forms_are_held_per_tool(self):
+    def test_a_project_skill_path_left_in_a_plugin_is_named(self):
         with tempfile.TemporaryDirectory() as td:
             core, plugins = self._tree(td)
             self._agent(core, "good.md")
             (plugins / "agent-team-x/agents/a.md").write_text(
                 "`.claude/skills/a/`", encoding="utf-8"
             )
-            (plugins / "agent-team-x-copilot/agents/a.agent.md").write_text(
-                "`${CLAUDE_PLUGIN_ROOT}/skills/a/` " + self.RULE, encoding="utf-8"
-            )
             problems = self._problems(core, plugins)
             self.assertIn("survives the claude plugin render", problems)
-            self.assertIn("plugin-root variable in a copilot plugin", problems)
-            self.assertIn("copilot render of the on-demand rule is missing", problems)
 
     def test_an_empty_tree_fails_instead_of_passing(self):
         with tempfile.TemporaryDirectory() as td:

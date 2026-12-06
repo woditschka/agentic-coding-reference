@@ -49,7 +49,7 @@ Scaffolding from a reference clone (`/init <your-project-path> marketplace`) rem
 
 A plugin update advances only the cached surfaces; your project's engine sliver and managed chapters stay at the old version until this setup re-runs. After every plugin update:
 
-1. Update the plugin from the marketplace — for Claude Code refresh the marketplace, then update the plugin; other tools use their update command — and restart the tool.
+1. Update the plugin from the marketplace: refresh the marketplace, then update the plugin, and restart the tool.
 2. Re-run this skill (or `setup.sh` by hand, § Run it).
 3. Compare each brief's `## Language Realization` section with the fragment the plugin bundles for it, `skills/doctor/templates/<brief>.realization.md`, where one exists. Adopt what the fragment gained, or keep the project's own text as a deliberate divergence. This channel has no `/materialize`, so the comparison is this step.
 4. Run the plugin's `audit-docs` skill on the briefs, on the strongest model the project has configured, and show its findings to the owner. It proposes and the owner decides; nothing is rewritten unasked.
@@ -61,7 +61,7 @@ A plugin update advances only the cached surfaces; your project's engine sliver 
 3. List the files under `scripts/`, `schemas/scratch/` and `.claude/templates/` that the fresh install did not write. For each, say whether it looks like a file an older harness left, and propose its removal. Remove nothing without a yes.
 4. Run the doctor and report what the project-owned files lack.
 
-The doctor surfaces a missed re-run: on this channel run it as `python3 scripts/agent-team/doctor.py check --plugin-version-date <plugin-root>/VERSION-DATE` (Claude Code: `${CLAUDE_PLUGIN_ROOT}`; other tools: the plugin cache directory named above). A stamp/plugin mismatch reports an advisory `WARN version-skew` naming this skill.
+The doctor surfaces a missed re-run: on this channel run it as `python3 scripts/agent-team/doctor.py check --plugin-version-date <plugin-root>/VERSION-DATE` (`${CLAUDE_PLUGIN_ROOT}`). A stamp/plugin mismatch reports an advisory `WARN version-skew` naming this skill.
 
 Re-runs also **prune retired files**: the plugin bundles the harness's retired-paths manifest, and setup removes listed paths — reporting each removal. Deletion stays inside the engine-sliver namespaces (`scripts/`, `schemas/scratch/`, `.claude/templates/`); a listed path elsewhere is reported for hand removal, never deleted. The guards on the rest:
 

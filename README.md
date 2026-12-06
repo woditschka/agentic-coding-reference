@@ -40,7 +40,7 @@ A path into your own project with no clone: run in the project's Claude Code ses
 > /agent-team:marketplace-setup   # install the engines; re-run after every plugin update
 ```
 
-The project needs its build in place and `python3` 3.11 or later. Copilot CLI has its own entries, named with a `-copilot` suffix. Channels and upgrades: the [adoption guide](docs/adoption-guide.md#adopt-in-a-project).
+The project needs its build in place and `python3` 3.11 or later. The plugins serve Claude Code; a project on Copilot CLI, OpenCode or Mistral Vibe installs through `/materialize`. Channels and upgrades: the [adoption guide](docs/adoption-guide.md#adopt-in-a-project).
 
 ### Try a reference implementation
 

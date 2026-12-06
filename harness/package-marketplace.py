@@ -49,7 +49,7 @@ PLUGIN_STACK_TOKENS = {"java-spring-boot": "spring-boot"}
 
 MARKETPLACE_DESCRIPTION = (
     "Production agent configurations from the Agentic Coding Reference, as "
-    "installable plugins. Read by Claude Code and Copilot CLI."
+    "installable plugins for Claude Code."
 )
 AUTHOR = {"name": "Agentic Coding Reference"}
 # The SPDX id of the repository's LICENSE file, which every plugin also carries:
@@ -70,15 +70,9 @@ PLUGIN_HOOK_PREFIX = "${CLAUDE_PLUGIN_ROOT}/hooks/"
 PLUGIN_HOOK_SOURCE = HERE / "core" / HOOK_DIRS["claude"]
 # An agent body names an on-demand skill read by its backticked project path.
 # In a plugin the skills sit in the tool's cache: Claude Code substitutes the
-# variable when it loads the body; Copilot has no such variable, so its render
-# names the installed plugin's own skills directory and drops the no-search
-# clause, since locating the install is that tool's own step.
+# variable when it loads the body.
 SKILL_PATH_REWRITES: dict[str, tuple[tuple[str, str], ...]] = {
     "claude": (("`.claude/skills/", "`${CLAUDE_PLUGIN_ROOT}/skills/"),),
-    "copilot": (
-        ("`.claude/skills/", "the installed plugin's `skills/"),
-        ("read on demand, never searched for:", "read on demand:"),
-    ),
 }
 BUNDLED_PRODUCER_MODULES = (
     "init.py",

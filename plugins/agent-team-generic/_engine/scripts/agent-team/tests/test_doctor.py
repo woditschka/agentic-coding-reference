@@ -1186,6 +1186,26 @@ class MarketplaceTree(DoctorCase):
         self.assertIn("--plugin-version-date", rows[0].detail)
 
 
+class MarketplaceTools(unittest.TestCase):
+    def rows(self, channel, tools):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        materialize(root, HarnessTable(channel=channel, tools=tools))
+        return [r for r in doctor.run(root, MANIFEST) if r.check == "marketplace-tools"]
+
+    def test_a_tool_no_plugin_serves_warns_by_name_and_never_fails(self):
+        rows = self.rows("marketplace", ("claude", "copilot", "opencode"))
+        self.assertEqual([r.status for r in rows], [doctor.WARN])
+        self.assertIn("copilot, opencode", rows[0].detail)
+        self.assertIn("copy or the manifest channel", rows[0].detail)
+
+    def test_claude_code_alone_on_marketplace_has_no_row(self):
+        self.assertEqual(self.rows("marketplace", ("claude",)), [])
+
+    def test_another_channel_has_no_row(self):
+        self.assertEqual(self.rows("copy", ("claude", "copilot")), [])
+
+
 class ReviewerRoster(DoctorCase):
     def test_a_missing_floor_body_fails(self):
         (self.root / f".claude/agents/{A_FLOOR_REVIEWER}.md").unlink()

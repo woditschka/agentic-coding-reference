@@ -60,7 +60,7 @@ TOOLS: dict[str, ToolSpec] = {
         "agents_dir": ".github/agents",
         "suffix": ".agent.md",
         "surfaces": (".github/agents/",),
-        "plugin": True,
+        "plugin": False,
         "label": "Copilot CLI",
         "compat": "github-copilot",
     },

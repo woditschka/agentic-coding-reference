@@ -45,7 +45,7 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-06-11 | [Judgment Roles Run the Premium Tier; the Ledger Routes Routine Work to the Checklist Tier](2026-06-11-model-tiering.md) | Accepted |
 | 2026-06-12 | [The Project's Docs Are the Harness–Project API](2026-06-12-docs-as-harness-project-api.md) | Accepted |
 | 2026-06-13 | [Documentation Standards Ship as Runtime, With a Budget, Provenance, and Stack Fragments](2026-06-13-documentation-standards.md) | Accepted |
-| 2026-06-14 | [Three Distribution Channels Deliver One Agent-Team](2026-06-14-distribution-channels.md) | Accepted (Mistral Vibe added as a fourth tool, not a plugin target, by [2026-11-28](2026-11-28-mistral-vibe-as-a-fourth-tool.md)) |
+| 2026-06-14 | [Three Distribution Channels Deliver One Agent-Team](2026-06-14-distribution-channels.md) | Accepted (Mistral Vibe added as a fourth tool, not a plugin target, by [2026-11-28](2026-11-28-mistral-vibe-as-a-fourth-tool.md); the Copilot plugins retired by [2026-12-06](2026-12-06-the-marketplace-serves-claude-code-alone.md)) |
 | 2026-06-14 | [layout.toml Declares the Project; Engines and Schemas Read It](2026-06-14-layout-declares-the-project.md) | Accepted |
 | 2026-06-14 | [The Doctor Is a Project-Side Engine; audit-docs Runs It First](2026-06-14-the-doctor.md) | Accepted |
 | 2026-06-16 | [The Nine-Clause Bar Carries Security and Workload Fit as Producer Law](2026-06-16-the-nine-clause-bar.md) | Accepted |
@@ -92,3 +92,4 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-12-05 | [A Push Runs the Battery Before It Connects](2026-12-05-a-push-runs-the-battery-before-it-connects.md) | Accepted |
 | 2026-12-05 | [The Commit-and-Push Skill Is `ship-it`](2026-12-05-the-commit-and-push-skill-is-ship-it.md) | Accepted |
 | 2026-12-06 | [An Upgrade Moves One Minor Line at a Time](2026-12-06-an-upgrade-moves-one-minor-line-at-a-time.md) | Accepted |
+| 2026-12-06 | [The Marketplace Serves Claude Code Alone](2026-12-06-the-marketplace-serves-claude-code-alone.md) | Accepted |

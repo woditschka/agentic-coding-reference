@@ -1,8 +1,10 @@
 # Three Distribution Channels Deliver One Agent-Team
 
-**Status:** Accepted (Mistral Vibe added as a fourth tool, not a plugin target, by [2026-11-28](2026-11-28-mistral-vibe-as-a-fourth-tool.md))
+**Status:** Accepted (Mistral Vibe added as a fourth tool, not a plugin target, by [2026-11-28](2026-11-28-mistral-vibe-as-a-fourth-tool.md); the Copilot plugins retired by [2026-12-06](2026-12-06-the-marketplace-serves-claude-code-alone.md))
 
 > Amendment 2026-11-28 ([Mistral Vibe as a fourth tool](2026-11-28-mistral-vibe-as-a-fourth-tool.md)): "Three tools, two of them plugin-capable" no longer holds. Mistral Vibe is a fourth tool and not a plugin target, so two of four are plugin-capable. The three channels stand.
+>
+> Amendment 2026-12-06 ([the marketplace serves Claude Code alone](2026-12-06-the-marketplace-serves-claude-code-alone.md)): the Copilot plugins are retired, so one of four tools is a plugin target. Copilot CLI stays on copy and manifest. The three channels stand.
 
 ## Context
 

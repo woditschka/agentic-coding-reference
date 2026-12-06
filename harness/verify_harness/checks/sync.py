@@ -943,11 +943,6 @@ ON_DEMAND_RULE = (
 )
 PROJECT_SKILL_PATH = "`.claude/skills/"
 PLUGIN_SKILL_PATH = "`${CLAUDE_PLUGIN_ROOT}/skills/"
-# The Copilot render of the rule: no plugin-root variable exists there, so the
-# packager names the installed plugin's own skills directory and drops the
-# no-search clause (package-marketplace.py SKILL_PATH_REWRITES).
-COPILOT_RULE_START = "read on demand: its `SKILL.md`"
-COPILOT_SKILL_PATH = "the installed plugin's `skills/"
 SKILLS_SECTION = re.compile(r"^## Skills\n(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
 
 
@@ -1005,14 +1000,6 @@ def _plugin_reach_problems(path: Path, tool: str, content: str) -> list[str]:
     if tool != "claude" and PLUGIN_SKILL_PATH in content:
         problems.append(
             f"{rel(path)}: Claude-only plugin-root variable in a {tool} plugin"
-        )
-    if tool == "copilot" and (
-        "never searched for" in content
-        or COPILOT_RULE_START not in content
-        or COPILOT_SKILL_PATH not in content
-    ):
-        problems.append(
-            f"{rel(path)}: the copilot render of the on-demand rule is missing"
         )
     return problems
 
