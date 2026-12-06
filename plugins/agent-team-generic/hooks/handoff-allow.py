@@ -8,10 +8,21 @@ approval assumes the project root as the working directory, where the relative
 log, schema directory, or layout file defers.
 """
 
+import sys
+
+# This check runs on an interpreter older than the code targets. Everything
+# down to the exit stays within what such an interpreter parses and imports.
+if sys.version_info < (3, 11):  # noqa: UP036  # pragma: no cover
+    sys.stderr.write(
+        "handoff-allow.py: needs Python 3.11 or later, found "
+        f"{sys.version.split()[0]} at {sys.executable}. "
+        "Install Python 3.11 or later and put it first on the PATH.\n"
+    )
+    raise SystemExit(1)
+
 import json
 import re
 import shlex
-import sys
 
 ALLOW_DECISION = json.dumps(
     {

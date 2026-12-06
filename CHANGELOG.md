@@ -11,6 +11,7 @@ A release upgrades a project from its own minor line or the line before; an olde
 - A project installed from v0.5.0 or later upgrades as before. An older project stops before anything is written and is offered a fresh install, which replaces the harness runtime and keeps every project-owned file.
 - The upgrade no longer cleans up files that releases before v0.5.0 left behind. After a fresh install the skill lists them and proposes each removal.
 - The doctor's `legacy-keys` warning is gone, with the setup warning about the marketplace name used before v0.2.0.
+- A `python3` older than 3.11 is named in one line: the version found, its path, and the version needed. The harness scripts, the hooks and the marketplace setup all answer this way; before, they ended in a traceback.
 - This changelog is new.
 
 **To upgrade:** run `/materialize`, or `marketplace-setup` after the plugin update.

@@ -9,10 +9,21 @@ repeated slashes, or `.` segments. The deterministic control on every tool is
 `handoff.py validate` in the quality gate.
 """
 
+import sys
+
+# This check runs on an interpreter older than the code targets. Everything
+# down to the exit stays within what such an interpreter parses and imports.
+if sys.version_info < (3, 11):  # noqa: UP036  # pragma: no cover
+    sys.stderr.write(
+        "handoff-log-guard.py: needs Python 3.11 or later, found "
+        f"{sys.version.split()[0]} at {sys.executable}. "
+        "Install Python 3.11 or later and put it first on the PATH.\n"
+    )
+    raise SystemExit(1)
+
 import json
 import os.path
 import re
-import sys
 
 DENY_REASON = (
     "Raw writes to .scratch/handoff.jsonl are prohibited. Append through the "

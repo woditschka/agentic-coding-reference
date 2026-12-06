@@ -4,14 +4,8 @@ The anti-corruption layer for the one layout section the change set owns; the
 grading reader validates the other sections.
 """
 
-import sys
+import tomllib
 from pathlib import Path
-
-try:
-    import tomllib
-except ModuleNotFoundError:  # pragma: no cover
-    sys.stderr.write("changeset.py requires Python 3.11+ (tomllib)\n")
-    raise SystemExit(2) from None
 
 
 class ChangeSetError(ValueError):

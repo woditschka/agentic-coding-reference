@@ -10,11 +10,22 @@ list retired, folded with what the project-owned connector prints. Runs from
 the project root or --root; stdlib only.
 """
 
+import sys
+
+# This check runs on an interpreter older than the code targets. Everything
+# down to the exit stays within what such an interpreter parses and imports.
+if sys.version_info < (3, 11):  # noqa: UP036  # pragma: no cover
+    sys.stderr.write(
+        "backlog.py: needs Python 3.11 or later, found "
+        f"{sys.version.split()[0]} at {sys.executable}. "
+        "Install Python 3.11 or later and put it first on the PATH.\n"
+    )
+    raise SystemExit(2)
+
 import argparse
 import json
 import re
 import subprocess
-import sys
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -371,17 +382,17 @@ def render(report: Report, connector: Path) -> str:
 
 
 def _connector_line(report: Report, connector: Path) -> str:
-    match report.connector:
-        case "bound":
-            return f"connector: {connector} ({report.board_items} board items)"
-        case "skipped":
-            return "connector: skipped (--no-connector); ranking from git alone"
-        case "unbound":
-            return f"connector: {connector} unbound (solo); ranking from git alone"
-        case "none":
-            return "connector: none (solo); ranking from git alone"
-        case _:
-            assert_never(report.connector)
+    # An if chain, not a match: this file must parse on an interpreter older
+    # than the code targets, so that its version check can answer there.
+    if report.connector == "bound":
+        return f"connector: {connector} ({report.board_items} board items)"
+    if report.connector == "skipped":
+        return "connector: skipped (--no-connector); ranking from git alone"
+    if report.connector == "unbound":
+        return f"connector: {connector} unbound (solo); ranking from git alone"
+    if report.connector == "none":
+        return "connector: none (solo); ranking from git alone"
+    assert_never(report.connector)
 
 
 def _open_line(candidate: Candidate, report: Report) -> str:

@@ -6,9 +6,20 @@ malformed input included, exits 2 with the reason on stderr, so no phrasing can
 smuggle new work through the resume channel.
 """
 
+import sys
+
+# This check runs on an interpreter older than the code targets. Everything
+# down to the exit stays within what such an interpreter parses and imports.
+if sys.version_info < (3, 11):  # noqa: UP036  # pragma: no cover
+    sys.stderr.write(
+        "sendmessage-continue-only.py: needs Python 3.11 or later, found "
+        f"{sys.version.split()[0]} at {sys.executable}. "
+        "Install Python 3.11 or later and put it first on the PATH.\n"
+    )
+    raise SystemExit(1)
+
 import json
 import re
-import sys
 
 ALLOW_EXIT = 0
 # Claude Code surfaces the stderr of exit 2 to the model and treats any other

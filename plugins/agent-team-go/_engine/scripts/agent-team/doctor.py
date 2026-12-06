@@ -6,23 +6,29 @@ data slots, naming conventions, and channel invariants. Judgment checks live in
 the audit-docs skill.
 """
 
+import sys
+
+# This check runs on an interpreter older than the code targets. Everything
+# down to the exit stays within what such an interpreter parses and imports.
+if sys.version_info < (3, 11):  # noqa: UP036  # pragma: no cover
+    sys.stderr.write(
+        "doctor.py: needs Python 3.11 or later, found "
+        f"{sys.version.split()[0]} at {sys.executable}. "
+        "Install Python 3.11 or later and put it first on the PATH.\n"
+    )
+    raise SystemExit(2)
+
 import argparse
 import fnmatch
 import json
 import os
 import re
 import subprocess
-import sys
+import tomllib
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final, Literal, NamedTuple, TypeAlias, TypeGuard
-
-try:
-    import tomllib
-except ModuleNotFoundError:  # pragma: no cover
-    sys.stderr.write("doctor requires Python 3.11+ (tomllib)\n")
-    sys.exit(2)
 
 # The layout checks reuse the engine's own validators, so the doctor and the
 # engine cannot disagree on what is accepted. The package is absent when a

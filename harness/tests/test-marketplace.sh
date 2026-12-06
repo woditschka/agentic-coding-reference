@@ -271,6 +271,21 @@ install_sim() {
   # An install older than the upgrade floor must stop setup BEFORE the engine
   # lands, with exit 3 and the way forward; --fresh installs over it and
   # stamps the release date.
+  # A python3 older than the engines need must stop setup BEFORE the first
+  # write, with the version and the path it found. The stub answers the two
+  # questions setup.sh asks an interpreter and nothing else.
+  local oldpy="$tmp/oldpy-$plugin" old_target="$tmp/old-$plugin" old_rc=0 old_out
+  mkdir -p "$oldpy" "$old_target"
+  printf '#!/bin/sh\ncase "$2" in *print*) echo "3.9.6 at %s/python3";; *) exit 1;; esac\n' "$oldpy" > "$oldpy/python3"
+  chmod +x "$oldpy/python3"
+  old_out="$(PATH="$oldpy:$PATH" bash "$cache/setup.sh" "$old_target" 2>&1)" || old_rc=$?
+  if [ "$old_rc" -ne 1 ] || ! grep -q "needs Python 3.11 or later, found 3.9.6 at $oldpy/python3" <<<"$old_out"; then
+    echo "FAIL[$plugin]: setup.sh did not name the old python3 it found (rc=$old_rc): $old_out" >&2; fail=1; return
+  fi
+  if [ -n "$(ls -A "$old_target")" ]; then
+    echo "FAIL[$plugin]: setup.sh wrote into the project under an old python3" >&2; fail=1; return
+  fi
+
   local aged="$tmp/aged-$plugin" aged_rc=0 aged_out
   mkdir -p "$aged"
   printf '<!-- harness: 2026-01-01 -->\n# Rules\n' > "$aged/AGENTS.md"

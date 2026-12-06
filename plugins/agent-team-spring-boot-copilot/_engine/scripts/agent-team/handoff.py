@@ -6,22 +6,28 @@ form only. Exit codes: 0 success, 1 a validation, parse, or I/O failure, 2 usage
 3 no matching record. Route and view report their state in the output, not the code.
 """
 
+import sys
+
+# This check runs on an interpreter older than the code targets. Everything
+# down to the exit stays within what such an interpreter parses and imports.
+if sys.version_info < (3, 11):  # noqa: UP036  # pragma: no cover
+    sys.stderr.write(
+        "handoff.py: needs Python 3.11 or later, found "
+        f"{sys.version.split()[0]} at {sys.executable}. "
+        "Install Python 3.11 or later and put it first on the PATH.\n"
+    )
+    raise SystemExit(2)
+
 import argparse
 import dataclasses
-import importlib.util
 import json
 import os
 import re
 import subprocess
-import sys
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, TypeAlias
-
-if importlib.util.find_spec("tomllib") is None:  # pragma: no cover
-    sys.stderr.write("handoff.py requires Python 3.11+ (tomllib)\n")
-    raise SystemExit(2)
 
 # A load by path from another working directory has no entry for this
 # directory on sys.path; the package imports below need one.

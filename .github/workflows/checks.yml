@@ -23,6 +23,45 @@ permissions:
   contents: read
 
 jobs:
+  # The engines run on the python3 of the project's machine. This job runs
+  # their suites on the floor, the oldest Python they accept, and on the
+  # newest release, and proves the one-line refusal on a Python below the
+  # floor. The battery job below runs on the runner's own python3.
+  python-floor:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.15"]
+    env:
+      PYTHON_UNDER_TEST: ${{ matrix.python }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Two steps, the older first: the later one puts its python3 first on
+      # the PATH and leaves python3.9 reachable by name.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.9"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Confirm the interpreters under test
+        run: |
+          set -euo pipefail
+          [ "$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')" = "$PYTHON_UNDER_TEST" ]
+          python3.9 --version
+      - name: Run the engine and hook suites
+        working-directory: samples/generic
+        run: |
+          set -euo pipefail
+          (cd scripts/agent-team && python3 -B -m unittest discover -s tests -t .)
+          for suite in .claude/hooks/test_*.py; do python3 -B "$suite"; done
+      - name: Refuse a Python below the floor in one line
+        working-directory: harness/tests
+        run: python3 -B test_python_floor.py
+
   verify-harness:
     runs-on: ubuntu-latest
     steps:

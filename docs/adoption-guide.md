@@ -33,6 +33,24 @@ Complete replacement of the harness-owned runtime makes onboarding and upgrading
 | `/materialize <project-path>` | Reference → project | Detect the stack; scaffold project-owned files via `/init` if missing; **completely replace** the runtime from `/harness`; remove stale orphans; keep project extensions (ask when unsure); fold a legacy `CLAUDE.md` into `AGENTS.md`; respect the project's declared channel; verify the installed suites; validate with the doctor. |
 | `/harvest <project-path>` | Project → reference | Diff a real project against the materialized harness. Classify each change as **harvest** (generic improvement), **skip** (domain-specific), or **ask** (ambiguous). Auto-generalize domain patterns on the way back (`REQ-DL-*` → `REQ-XX-*`, `internal/render/render.go` → `internal/example/handler.go`); route language-agnostic improvements to `core/`, stack-specific ones to `stacks/<stack>/`, and a brief's Language Realization rules to the stack's fragment. |
 
+### What the machine needs
+
+| Need | Why |
+|---|---|
+| `python3` 3.11 or later, first on the `PATH` | The harness scripts and hooks run on it. They use the standard library only. |
+| `git` and `bash` | The change set is read from git; the gate and the setup script are shell. |
+| The project's own build | The harness adopts a project that already builds. |
+
+Python 3.11 is the floor: the oldest Python that still receives upstream security fixes. The floor moves when that Python reaches the end of upstream support, October 2027 for 3.11. CI runs the engine suites on the floor and on the newest release, 3.11 and 3.15.
+
+An older `python3` is refused in one line, by the marketplace setup before it writes and by every script and hook at start:
+
+```
+handoff.py: needs Python 3.11 or later, found 3.9.6 at /usr/bin/python3. Install Python 3.11 or later and put it first on the PATH.
+```
+
+The stock `python3` of macOS is 3.9. `python3 --version` shows what a session runs.
+
 ### Onboard or upgrade: the steps
 
 Step 1 runs in the shell; every later step is a skill, run inside Claude Code from the monorepo root via `/skill-name <args>`. The same command onboards a new project and upgrades an existing one.

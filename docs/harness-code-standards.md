@@ -79,6 +79,8 @@ Comments explain why. A comment that restates what the code does is deleted; a c
 
 The code targets Python 3.11 and uses its idiom where the idiom is clearer than the alternative, not for its own sake.
 
+One place stays below the target. A script a project or its tool starts directly opens with the version check, and the file parses on Python 3.8. An older interpreter then reaches the check and prints one line, not a syntax error. Such a file carries no `match` statement; the packages it imports are free to. `harness/tests/test_python_floor.py` holds the roster and the form.
+
 - `match` for dispatch over a record union; `if`/`elif` for two or three arms.
 - `tomllib` for TOML, `json` for JSON, both at the boundary module only.
 - `dataclasses.replace` for a modified copy; no hand-written `with_` methods on records.

@@ -15,10 +15,21 @@ stops before the first write; --fresh installs over it and migrates nothing.
 Stdlib only.
 """
 
+import sys
+
+# This check runs on an interpreter older than the code targets. Everything
+# down to the exit stays within what such an interpreter parses and imports.
+if sys.version_info < (3, 11):  # noqa: UP036  # pragma: no cover
+    sys.stderr.write(
+        "materialize.py: needs Python 3.11 or later, found "
+        f"{sys.version.split()[0]} at {sys.executable}. "
+        "Install Python 3.11 or later and put it first on the PATH.\n"
+    )
+    raise SystemExit(2)
+
 import importlib.util
 import re
 import subprocess
-import sys
 import tomllib
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass

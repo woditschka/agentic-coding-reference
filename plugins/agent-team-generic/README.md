@@ -28,7 +28,7 @@ The setup skill runs the bundled `setup.sh` through the shell, behind one permis
 - `.gitignore`: one managed block that keeps the sliver untracked.
 - `AGENTS.md`: the harness-managed chapters, refreshed in place by heading. The other chapters stay untouched.
 
-The scripts are Python and need `python3` 3.11 or later on the path. They use the standard library only.
+The scripts are Python and need `python3` 3.11 or later, first on the `PATH`. They use the standard library only. `setup.sh` and every script name an older `python3` in one line: the version found, its path, and the version needed.
 
 ## Upgrading
 

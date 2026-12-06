@@ -7,19 +7,13 @@ change-set layer's own loader; each validates only its own sections.
 
 import ast
 import re
-import sys
+import tomllib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, NamedTuple, TypeAlias
 
 from .conventions import Conventions
-
-try:
-    import tomllib
-except ModuleNotFoundError:  # pragma: no cover
-    sys.stderr.write("grading.py requires Python 3.11+ (tomllib)\n")
-    raise SystemExit(2) from None
 
 Raw: TypeAlias = dict[str, Any]
 Table: TypeAlias = Mapping[str, object]

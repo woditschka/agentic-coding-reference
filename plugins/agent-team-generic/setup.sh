@@ -36,6 +36,18 @@ target="$(cd "$target_arg" && pwd)"
 src="$here/_engine"
 [ -d "$src" ] || { echo "setup: bundled engine payload not found at $src" >&2; exit 1; }
 
+# The engines and this script's helpers need Python 3.11 or later. An older
+# python3, or none, stops here with what was found, before the first write.
+command -v python3 >/dev/null 2>&1 || {
+  echo "setup: needs Python 3.11 or later, found no python3 on the PATH. Install Python 3.11 or later and put it first on the PATH. Nothing was installed." >&2
+  exit 1
+}
+python3 -c 'import sys; raise SystemExit(sys.version_info < (3, 11))' || {
+  found="$(python3 -c 'import sys; print(sys.version.split()[0] + " at " + sys.executable)' 2>/dev/null || echo "a python3 that does not run")"
+  echo "setup: needs Python 3.11 or later, found $found. Install Python 3.11 or later and put it first on the PATH. Nothing was installed." >&2
+  exit 1
+}
+
 # The upgrade window: this release upgrades an install of its own minor line
 # or the line before, named by the bundled UPGRADE-FLOOR. The project's rules
 # file carries the release date of its installed harness. An older install
