@@ -16,7 +16,9 @@ if sys.version_info < (3, 11):  # noqa: UP036  # pragma: no cover
         f"{sys.version.split()[0]} at {sys.executable}. "
         "Install Python 3.11 or later and put it first on the PATH.\n"
     )
-    raise SystemExit(1)
+    # The deny code: this guard fails closed, and any other non-zero exit
+    # lets the call through.
+    raise SystemExit(2)
 
 import json
 import re

@@ -40,7 +40,7 @@ git push
 ## Rules
 
 - Never commit if the quality gate is red.
-- Never use `--no-verify`, `--amend`, or `git push --force` unless the user explicitly asks.
+- Never use `--no-verify`, `--amend`, or a forced push (`--force`, `--force-with-lease`) unless the user explicitly asks.
 - Never stage files that look like secrets (`.env`, credentials, keys). Warn the user if they are present.
 - One commit per invocation. If the change set spans unrelated concerns, flag it and ask whether to split before committing.
 - If the working tree is clean, report it and stop — do not create empty commits.

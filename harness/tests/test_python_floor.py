@@ -20,6 +20,10 @@ OLDER_INTERPRETERS = ("python3.9", "python3.10", "/usr/bin/python3")
 RUN_TIMEOUT_S = 30
 ENGINE_EXIT = 2
 HOOK_EXIT = 1
+# A guard that fails closed owes the deny code: Claude Code lets a call
+# through on any other non-zero exit.
+FAIL_CLOSED_HOOKS = frozenset({"sendmessage-continue-only.py"})
+DENY_EXIT = 2
 MESSAGE_RE = (
     r"^{name}: needs Python 3\.11 or later, found (\d+\.\d+\.\d+\S*) at (\S.*)\. "
     r"Install Python 3\.11 or later and put it first on the PATH\.\n$"
@@ -30,7 +34,7 @@ def entry_scripts() -> list[tuple[Path, int]]:
     """Return every script a project or its tool starts directly, with the exit code its check owes."""
     engines = [(path, ENGINE_EXIT) for path in sorted(ENGINES.glob("*.py"))]
     hooks = [
-        (path, HOOK_EXIT)
+        (path, DENY_EXIT if path.name in FAIL_CLOSED_HOOKS else HOOK_EXIT)
         for path in sorted(HOOKS.glob("*.py"))
         if not path.name.startswith("test_")
     ]
@@ -82,6 +86,13 @@ class Check(unittest.TestCase):
                     ast.unparse(check.body[-1]), f"raise SystemExit({code})"
                 )
                 self.assertIn(f'"{path.name}: needs Python', path.read_text("utf-8"))
+
+    def test_a_guard_that_fails_closed_denies_on_an_older_interpreter(self):
+        codes = {path.name: code for path, code in entry_scripts()}
+        for name in FAIL_CLOSED_HOOKS:
+            with self.subTest(hook=name):
+                self.assertEqual(codes[name], DENY_EXIT)
+                self.assertIn("fails closed", (HOOKS / name).read_text("utf-8"))
 
     def test_every_entry_script_parses_on_an_older_interpreter(self):
         for path, _ in entry_scripts():
