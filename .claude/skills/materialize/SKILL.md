@@ -96,6 +96,14 @@ The stack is detected from the target's build marker — the same detection `/in
    ```
    The files stay on disk, and the removal is committed with the upgrade. On no answer, continue: the install prints `suites: undeclared` and changes nothing about them. A declared key is never rewritten, and the manifest and marketplace channels are not asked.
 
+   **Under `suites = "committed"`, read the project's own engine changes before they are replaced.** The declaration says the project changes the engines and keeps them as its own, and step 4 overwrites them:
+   ```bash
+   harness/own_changes.py <stack> <target> --into <new-scratch-dir>
+   ```
+   It names the release the project was installed from, by the date in its rules file, and lists each engine and hook file that differs from that release. The installed form of each changed file lands under the scratch directory. For each listed file, show the user `diff -u <scratch-dir>/<path> <target>/<path>`: that diff is the project's change. Keep the diffs for the step after the install. A `missing` file is one the project deleted; name it and ask whether it stays deleted.
+
+   When the command exits 1, it says why: no release date in the rules file, or no tag of that date in this reference (`git fetch --tags`). Tell the user that the project's changes could not be read, and ask before step 4 overwrites the engines. Under `ignored`, or with no file listed, skip this and the carry-over.
+
 4. **Replace the runtime.** Preview first when the overwrite matters: `harness/materialize.py <stack> <target> --dry-run` prints the plan — files to create or overwrite, surfaces excluded, extras kept, the rules-file migration, the managed-chapter refresh — and writes nothing. On a gitignored-runtime channel it is the only preview of the overwrite, since no `git diff` exists. Then run the install:
    ```bash
    harness/materialize.py <stack> <target>
@@ -128,6 +136,17 @@ The stack is detected from the target's build marker — the same detection `/in
    The install ends with **verification**: it runs the test suites it just copied and prints `verified: N vendored suite(s) pass on this host`. A failure prints its cause plus the error tail and exits 1 — `verify: scripts/agent-team/tests suite run FAILED` for the engine suites, `verify: <suite> FAILED` per hook suite. The installed runtime is broken on this host (broken copy, python incompatibility). Re-run the materialize; a persistent failure is a harness defect to report upstream, never the project's brief debt. The suite list is the install's own file set, so a project-authored `test_*.py` is never run as a suite. (`--no-verify` skips the run; it exists for harness-internal callers only.)
 
    The first three refreshes are **ensure-present and additive**; the fourth rewrites a former path and nothing else. Harness-owned lines and keys are matched against the shipped template — no markers, no baseline. A project's own ignores, keys, hooks, and chapters are never rewritten, and nothing is removed. Removals and deeper divergence are what step 8's diff-check exists to catch — the residual an additive pass cannot safely decide.
+
+   **Carry the project's own engine changes over.** When step 3 listed changed files, the install has replaced them with the new release's. For each kept diff, in turn:
+   1. Read the new file and say whether the change still applies: as it was, adapted to code that moved, or no longer needed because the release now does it.
+   2. Show the edit proposed for the new file and ask. Apply it only after a yes. A no leaves the release's file.
+   3. A change that touches a test goes the same way: the project's suites are its own under `committed`.
+
+   Then run the suites over the result, since the install's verification ran before the changes returned:
+   ```bash
+   (cd <target>/scripts/agent-team && python3 -B -m unittest discover -s tests -t .)
+   ```
+   A failure is reported with the change that caused it, and the user decides: adapt the change, or drop it. Never re-run `materialize.py` to verify: it would replace the files again. A change that is not specific to the project is a candidate for `/harvest`; say so once.
 
 5. **Classify each extra.** Check the declared extensions first, then the retired-paths manifest; harness *history* is the fallback for whatever the manifest predates:
    - **Already a declared extension** (the path is under a `[harness] extensions` entry) → **keep**, no further checks. These are the project's own, recorded.
@@ -220,6 +239,7 @@ Beyond wholesale **replacement** of the **runtime**, materialize keeps harness-o
 - **Pre-select an optional tool.** A project with no harness yet answers the tool question before scaffolding, and a bare target gets `claude` alone.
 - **Rewrite a declared `tools` list, or write a missing one unasked.** `record-tools` adds the line only to a `[harness]` table that lacks it, and only after the user's yes. The line names the surfaces already on disk.
 - **Rewrite a declared `suites` key, or untrack a suite unasked.** `record-suites` adds the key only where it is missing. The index removal runs only when the user answered `ignored`.
+- **Re-apply a project's engine change unasked.** Each change returns to the new engines only after its own yes, and the suites run over the result.
 - **Build files.** `go.mod`, `Makefile`, `build.gradle`, `pom.xml`, wrappers — the target brings its own (they are how the stack is detected).
 - **Change the distribution channel.** It respects whatever `[harness] channel` declares and never flips it. Switching copy↔manifest is a manual, documented step (see `/init`'s "Channel: detect, never prompt"). On the copy channel it stages orphan deletions with a scoped `git rm` (orphan paths only), leaving the commit to the user; it never untracks the whole runtime.
 

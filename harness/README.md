@@ -55,6 +55,8 @@ harness/
 │                    the changelog,
 │                    propagate-harness, create commit + tag. The first release of
 │                    a minor line also moves UPGRADE-FLOOR and trims the manifest.
+├── own_changes.py   What a project changed in its engines since the release it was
+│                    installed from: the list, and the installed form for a diff.
 ├── retired_paths.py  The retired-paths manifest module: parse/coverage helpers and
 │                    the `update` subcommand release-version.sh runs to append each
 │                    cycle's retirements (runtime the last tag produced minus now),

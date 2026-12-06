@@ -87,6 +87,7 @@ Every import edge under `core/scripts` is declared in the battery's allow table 
 | `write_guard.py` | library | The confined-write choke point: every tree-rewriting write passes through a declared scope |
 | `retired_paths.py` | library and CLI | The retired-paths manifest: parse, coverage, the release-time update, and the trim to the upgrade floor |
 | `changelog.py` | library and CLI | The changelog's release headings: the check against the stamped release, and the stamp of the unreleased notes at a cut |
+| `own_changes.py` | library and CLI | The engine and hook files a project changed since its installed release, read from that release's tag before an upgrade replaces them |
 | `upgrade_floor.py` | library and CLI | The upgrade-window check: a project's stamped release date against `UPGRADE-FLOOR`, before an install writes |
 | `materialize.py` | application | Copy core then the stack slice into a target, channel- and tool-aware; report extras; delete only a symlink between the two rules-file names |
 | `init.py` | application | Scaffold the project-owned files; never overwrite |

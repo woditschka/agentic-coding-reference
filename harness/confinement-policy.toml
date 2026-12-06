@@ -155,6 +155,11 @@ spawns = ["git"]
 why    = "local git ls-tree of the last tag's runtime — the retired-set derivation"
 
 [[sanctioned_spawner]]
+path   = "harness/own_changes.py"
+spawns = ["git"]
+why    = "local git tag, show and archive of the release a project was installed from"
+
+[[sanctioned_spawner]]
 path   = "harness/init.py"
 spawns = ["git", "sys.executable"]
 why    = "spawns refresh-chapters.py (setup.sh's own path) + local git queries"

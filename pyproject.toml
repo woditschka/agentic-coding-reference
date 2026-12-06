@@ -153,6 +153,7 @@ files = [
     "harness/render-agent-mirrors.py",
     "harness/package-marketplace.py",
     "harness/deps-report.py",
+    "harness/own_changes.py",
     "harness/retired_paths.py",
     "harness/upgrade_floor.py",
     "harness/changelog.py",
