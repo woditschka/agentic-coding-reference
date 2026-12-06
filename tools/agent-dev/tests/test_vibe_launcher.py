@@ -11,7 +11,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import termios
 import threading
+import time
 import unittest
 
 import agent_dev_profiles as p
@@ -23,6 +25,7 @@ TOOLS_DIR = pathlib.Path(__file__).resolve().parent.parent
 LAUNCHER = TOOLS_DIR / "vibe-dev"
 POLICY = TOOLS_DIR / "vibe-dev.toml"
 LAUNCH_TIMEOUT_S = 60
+HIDDEN_ENTRY_POLL_S = 0.01
 
 SOME_HOST_ID = "testhost"
 SOME_ALIAS = "mistral-large-4-0"
@@ -238,9 +241,17 @@ class VibeLauncher(unittest.TestCase):
         return shadow / ".env"
 
     def answer_at_prompt(
-        self, prompt_end: bytes, typed: str, env: dict[str, str], *args: str
+        self,
+        prompt_end: bytes,
+        typed: str,
+        env: dict[str, str],
+        *args: str,
+        hidden: bool = False,
     ) -> tuple[int, str]:
-        """Run the command on a pseudo-terminal, type one line at its prompt, return status and stderr."""
+        """Run the command on a pseudo-terminal, type one line at its prompt, return status and stderr.
+
+        A hidden prompt is answered once the terminal's echo is off.
+        """
         try:
             master, slave = pty.openpty()
         except OSError as error:
@@ -257,8 +268,6 @@ class VibeLauncher(unittest.TestCase):
         self.addCleanup(process.stderr.close)
         self.addCleanup(process.kill)
         os.close(slave)
-        # The shell discards what was typed ahead of its prompt, as a terminal
-        # does for a hidden entry, so the line is typed once the prompt is out.
         prompt = b""
         while not prompt.endswith(prompt_end):
             ready, _, _ = select.select([process.stderr], [], [], LAUNCH_TIMEOUT_S)
@@ -266,10 +275,29 @@ class VibeLauncher(unittest.TestCase):
             chunk = os.read(process.stderr.fileno(), 1024)
             self.assertTrue(chunk, f"the command ended before its prompt: {prompt!r}")
             prompt += chunk
+        if hidden:
+            self.wait_for_hidden_entry(master, process)
         os.write(master, f"{typed}\n".encode())
-        stderr = prompt.decode() + process.stderr.read().decode()
-        process.wait(timeout=LAUNCH_TIMEOUT_S)
-        return process.returncode, stderr
+        try:
+            _, rest = process.communicate(timeout=LAUNCH_TIMEOUT_S)
+        except subprocess.TimeoutExpired:
+            self.fail(f"the command did not end after the typed line: {prompt!r}")
+        return process.returncode, prompt.decode() + rest.decode()
+
+    def wait_for_hidden_entry(self, master: int, process: subprocess.Popen) -> None:
+        """Return once the command reads its hidden entry: the terminal's echo is off.
+
+        The shell prints its prompt, then turns the echo off, and that switch
+        discards what was typed before it. A line typed on the prompt alone is
+        lost whenever it arrives between the two.
+        """
+        deadline = time.monotonic() + LAUNCH_TIMEOUT_S
+        while termios.tcgetattr(master)[3] & termios.ECHO:
+            self.assertIsNone(process.poll(), "the command ended at its prompt")
+            self.assertLess(
+                time.monotonic(), deadline, "the prompt never hid its entry"
+            )
+            time.sleep(HIDDEN_ENTRY_POLL_S)
 
     def security_calls(self) -> list[list[str]]:
         text = self.security_log.read_text() if self.security_log.exists() else ""
@@ -573,7 +601,9 @@ class KeyVerb(VibeLauncher):
     def test_without_a_keychain_a_typed_key_lands_in_an_owner_only_file(self):
         env = self.env()
         env["PATH"] = path_without("security", self.tmp / "farm")
-        status, stderr = self.answer_at_prompt(b"API key: ", SOME_TYPED_KEY, env, "key")
+        status, stderr = self.answer_at_prompt(
+            b"API key: ", SOME_TYPED_KEY, env, "key", hidden=True
+        )
         self.assertEqual(status, 0, stderr)
         path = self.data / "auth" / KEY_ACCOUNT
         self.assertEqual(path.read_text(), f"{SOME_TYPED_KEY}\n")
