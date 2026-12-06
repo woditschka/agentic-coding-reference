@@ -42,6 +42,7 @@ from registry import (  # noqa: E402
     LEGACY_RULES_FILES,
     RULES_FILE,
     STACKS,
+    SUITES_GITIGNORE_BLOCK,
     TOOLS,
     USAGE_EXIT,
     LayoutError,
@@ -60,6 +61,8 @@ DEFAULT_CHANNEL = "copy"
 DEFAULT_TOOLS_CSV = "claude"
 DEFAULT_SPEC_VERSION = "0.2.0"
 GITIGNORE_BLOCK = "gitignore-runtime.txt"
+# Ignore blocks the installers read; neither is a file of the project.
+GITIGNORE_BLOCKS = (GITIGNORE_BLOCK, SUITES_GITIGNORE_BLOCK)
 # The token init and refresh-gitignore share, so whichever runs first, the
 # other recognizes the block and never appends it twice.
 GITIGNORE_SENTINEL = "harness runtime"
@@ -395,7 +398,7 @@ def _overlay_skeletons(plan: Plan, tally: Tally) -> None:
             continue
         for path in sorted(p for p in src.rglob("*") if p.is_file()):
             rel = path.relative_to(src).as_posix()
-            if rel == GITIGNORE_BLOCK or not _tool_skeleton_applies(plan, rel):
+            if rel in GITIGNORE_BLOCKS or not _tool_skeleton_applies(plan, rel):
                 continue
             dest = plan.target / rel
             if dest.exists() or _legacy_rules_file_stands_in(plan.target, rel):

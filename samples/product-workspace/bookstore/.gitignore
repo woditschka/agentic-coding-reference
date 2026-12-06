@@ -1,3 +1,8 @@
 
 # Handoff ledger (per-session, never committed)
 .scratch/
+
+# harness runtime (harness-owned; kept current on upgrade)
+scripts/agent-team/tests/
+.claude/hooks/test_*.py
+.vibe/hooks/test_*.py

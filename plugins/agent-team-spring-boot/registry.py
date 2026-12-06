@@ -125,6 +125,13 @@ LEGACY_RULES_FILES = ("CLAUDE.md", ".claude/CLAUDE.md")
 # (core/scripts/agent-team/doctor-expectations.toml channel_values); test_verify_harness
 # gates the pair.
 CHANNELS = ("copy", "manifest", "marketplace")
+# What a copy-channel project does with the harness test suites an install
+# lays down: keep them out of git, or commit them beside the engines it owns.
+SUITES_IGNORED = "ignored"
+SUITES_COMMITTED = "committed"
+SUITE_MODES = (SUITES_IGNORED, SUITES_COMMITTED)
+# The ignore lines for the suites, beside the runtime block.
+SUITES_GITIGNORE_BLOCK = "gitignore-suites.txt"
 
 # The engine sliver — the runtime subtrees that are NOT tool-discovered
 # surfaces. Under the marketplace channel materialize.py installs exactly this
@@ -218,6 +225,8 @@ class HarnessLayout:
     channel_declared: bool
     tools: list[str] | None
     extensions: tuple[str, ...]
+    # None when the project has not said; the installer then changes nothing.
+    suites: str | None = None
 
 
 def unsafe_extension_path(ext_path: str) -> bool:
@@ -272,7 +281,13 @@ def read_harness_layout(target: str | Path) -> HarnessLayout:
 
     tools = _declared_tools(lt, harness.get("tools"))
     extensions = _declared_extensions(lt, harness.get("extensions", []))
-    return HarnessLayout(channel, channel_declared, tools, extensions)
+    suites = harness.get("suites")
+    if suites is not None and suites not in SUITE_MODES:
+        raise LayoutError(
+            f"{lt} [harness] suites {suites!r} is not one of "
+            f"{', '.join(SUITE_MODES)} — fix the declaration or remove the key"
+        )
+    return HarnessLayout(channel, channel_declared, tools, extensions, suites)
 
 
 def _declared_tools(layout: Path, raw_tools: object) -> list[str] | None:

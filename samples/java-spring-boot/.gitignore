@@ -35,3 +35,6 @@ __pycache__/
 # Harness runtime — materialized from /harness (copy channel), committed into
 # the repo. The runtime is tracked; only genuinely ephemeral state (.scratch/,
 # build output, __pycache__) is ignored above.
+scripts/agent-team/tests/
+.claude/hooks/test_*.py
+.vibe/hooks/test_*.py

@@ -1206,6 +1206,68 @@ class MarketplaceTools(unittest.TestCase):
         self.assertEqual(self.rows("copy", ("claude", "copilot")), [])
 
 
+class Suites(unittest.TestCase):
+    A_SUITE = "scripts/agent-team/tests/test_handoff.py"
+
+    def project(self, mode, channel="copy"):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        materialize(root, HarnessTable(channel=channel))
+        layout = root / "scripts/layout.toml"
+        if mode is not None:
+            text = layout.read_text(encoding="utf-8").replace(
+                "[harness]\n", f'[harness]\nsuites = "{mode}"\n', 1
+            )
+            layout.write_text(text, encoding="utf-8")
+        return root
+
+    def rows(self, root):
+        return [r for r in doctor.run(root, MANIFEST) if r.check == "suites"]
+
+    def git(self, root, *argv):
+        subprocess.run(["git", "-C", str(root), *argv], check=True, capture_output=True)
+
+    def test_a_layout_without_the_key_has_no_row(self):
+        self.assertEqual(self.rows(self.project(None)), [])
+
+    def test_another_channel_has_no_row(self):
+        self.assertEqual(self.rows(self.project("ignored", channel="manifest")), [])
+
+    def test_committed_passes(self):
+        self.assertEqual(
+            [r.status for r in self.rows(self.project("committed"))], [doctor.PASS]
+        )
+
+    def test_a_value_outside_the_two_fails(self):
+        rows = self.rows(self.project("sometimes"))
+        self.assertEqual([r.status for r in rows], [doctor.FAIL])
+        self.assertIn("ignored, committed", rows[0].detail)
+
+    def test_ignored_with_a_tracked_suite_warns_with_the_command(self):
+        root = self.project("ignored")
+        suite = root / self.A_SUITE
+        suite.parent.mkdir(parents=True, exist_ok=True)
+        suite.write_text("", encoding="utf-8")
+        self.git(root, "init", "-q")
+        self.git(root, "add", "-f", self.A_SUITE)
+        rows = self.rows(root)
+        self.assertEqual([r.status for r in rows], [doctor.WARN])
+        self.assertIn("1 suite file(s) are tracked", rows[0].detail)
+        self.assertIn("git rm -r --cached", rows[0].detail)
+
+    def test_ignored_with_none_tracked_passes(self):
+        root = self.project("ignored")
+        self.git(root, "init", "-q")
+        self.assertEqual([r.status for r in self.rows(root)], [doctor.PASS])
+
+    def test_ignored_outside_a_git_work_tree_skips(self):
+        root = self.project("ignored")
+        if (root / ".git").exists():
+            self.skipTest("the fixture is a git work tree")
+        statuses = [r.status for r in self.rows(root)]
+        self.assertIn(statuses, ([doctor.SKIP], [doctor.PASS]))
+
+
 class ReviewerRoster(DoctorCase):
     def test_a_missing_floor_body_fails(self):
         (self.root / f".claude/agents/{A_FLOOR_REVIEWER}.md").unlink()

@@ -88,6 +88,7 @@ web     = { path = "../bookstore-web",     stack = "java-spring-boot", depends_o
 # /materialize respects whatever is declared here and never flips it.
 channel = "copy"
 spec_version = "0.2.0"
+suites = "ignored"
 # Tool surfaces installed (claude is always on; copilot, opencode, vibe optional).
 # materialize installs only these and never adds one on upgrade. Re-run /materialize
 # after editing.

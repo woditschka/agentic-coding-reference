@@ -4,6 +4,7 @@
     harness/materialize.py <stack> <target-dir> [--no-verify] [--fresh] [--dry-run | --show-plan]
     harness/materialize.py record-extension <target-dir> <runtime-path>
     harness/materialize.py record-tools <target-dir> [--show]
+    harness/materialize.py record-suites <target-dir> <ignored|committed> [--show]
 
 The producer-side installer: a byte-identical copy of harness/core/ then
 harness/stacks/<stack>/, limited to the tool surfaces and the channel the
@@ -47,8 +48,12 @@ from registry import (  # noqa: E402
     HOOK_DIRS,
     RULES_FILE,
     STACKS,
+    SUITE_MODES,
+    SUITES_GITIGNORE_BLOCK,
+    SUITES_IGNORED,
     TOOLS,
     USAGE_EXIT,
+    HarnessLayout,
     LayoutError,
     logical_abspath,
     marketplace_excludes,
@@ -62,11 +67,13 @@ USAGE = (
     "usage: materialize.py <stack> <target-dir> [--no-verify] [--fresh] "
     "[--dry-run | --show-plan]\n"
     "       materialize.py record-extension <target-dir> <runtime-path>\n"
-    "       materialize.py record-tools <target-dir> [--show]"
+    "       materialize.py record-tools <target-dir> [--show]\n"
+    "       materialize.py record-suites <target-dir> <ignored|committed> [--show]"
 )
 MATERIALIZE_ARGS = 3
 RECORD_EXTENSION_ARGS = 4
 RECORD_TOOLS_ARGS = (3, 4)
+RECORD_SUITES_ARGS = (4, 5)
 HARNESS_HEADER = re.compile(r"^[ \t]*\[[ \t]*harness[ \t]*\][ \t]*(#.*)?$")
 TABLE_HEADER = re.compile(r"^[ \t]*\[")
 HARNESS_ANCHOR_KEY = re.compile(r"^[ \t]*(channel|spec_version)[ \t]*=")
@@ -113,6 +120,9 @@ class Install:
     channel: str
     tools: list[str]
     prefixes: list[str]
+    # What the project said about the installed test suites; None when it
+    # has not, and then nothing about them changes.
+    suites: str | None = None
 
 
 def runtime_dirs() -> list[str]:
@@ -134,13 +144,17 @@ def runtime_dirs() -> list[str]:
 
 def read_layout(target: Path) -> tuple[list[str] | None, str]:
     """Read the declared tools and channel from the target's layout; an unreadable layout fails loud."""
+    layout = _harness_layout(target)
+    return layout.tools, layout.channel
+
+
+def _harness_layout(target: Path) -> HarnessLayout:
     # Defaulting silently would install the full runtime into a marketplace
     # or single-tool project whose declaration just went unreadable.
     try:
-        layout = read_harness_layout(target)
+        return read_harness_layout(target)
     except LayoutError as exc:
         raise MaterializeError(FAILURE_EXIT, f"materialize: {exc}") from None
-    return layout.tools, layout.channel
 
 
 def resolve_tools(target: Path, declared: list[str] | None) -> list[str]:
@@ -646,6 +660,48 @@ def record_tools(target: Path, *, show: bool) -> int:
     return 0
 
 
+def record_suites(target: Path, mode: str, *, show: bool) -> int:
+    """Write the missing `suites` key of a [harness] table; show prints the line only."""
+    layout = target / "scripts" / "layout.toml"
+    if not layout.is_file():
+        report(f"materialize: no {layout} — run /init first")
+        return FAILURE_EXIT
+    declared = _harness_layout(target).suites
+    if declared is not None:
+        print(f"record-suites: suites already declared ({declared}) — unchanged")
+        return 0
+    # Read without newline translation, so the file keeps its line ending.
+    text = layout.read_bytes().decode("utf-8")
+    line = f'suites = "{mode}"'
+    by_hand = f"add `{line}` to its [harness] table by hand"
+    lines = text.splitlines(keepends=True)
+    position = _tools_line_position(lines)
+    if position is None:
+        print("record-suites: no [harness] table in layout.toml — left for /init")
+        return 0
+    if show:
+        print(f"record-suites would add to {layout} [harness]: {line}")
+        return 0
+    new_text = _with_line(lines, position, line, "\r\n" if "\r\n" in text else "\n")
+    # The edited text is parsed before it lands, so a layout the insertion
+    # would break stays as the project wrote it.
+    try:
+        written = tomllib.loads(new_text).get("harness", {}).get("suites")
+    except tomllib.TOMLDecodeError as exc:
+        raise MaterializeError(
+            FAILURE_EXIT,
+            f"materialize: adding the suites line would break {layout}: {exc} — {by_hand}",
+        ) from None
+    if written != mode:
+        raise MaterializeError(
+            FAILURE_EXIT,
+            f"materialize: {layout} [harness] did not take the suites line — {by_hand}",
+        )
+    write_guard.write_text(layout, new_text, encoding="utf-8")
+    print(f"record-suites: added {line}")
+    return 0
+
+
 def _with_line(lines: list[str], position: int, line: str, newline: str) -> str:
     before = lines[:position]
     if before and not before[-1].endswith("\n"):
@@ -765,7 +821,12 @@ def resolve_install(request: Request) -> Install:
     declared, channel = read_layout(target)
     tools = resolve_tools(target, declared)
     plan = Install(
-        request.stack, target, channel, tools, excluded_prefixes(tools, channel)
+        request.stack,
+        target,
+        channel,
+        tools,
+        excluded_prefixes(tools, channel),
+        _harness_layout(target).suites,
     )
     # Every destination of the copy, before the first one is written.
     _refuse_escaping_paths(
@@ -884,6 +945,7 @@ def _refresh_project_files(plan: Install) -> None:
             plan.channel,
         )
     )
+    _refresh_suites(plan)
     print(
         run_refresh(
             HERE / "refresh-settings.py",
@@ -894,6 +956,29 @@ def _refresh_project_files(plan: Install) -> None:
     )
     print(restamp_spec_version(plan.target))
     print(move_former_paths(plan.target))
+
+
+def _refresh_suites(plan: Install) -> None:
+    # The suites are laid down and run on every install. Only a copy-channel
+    # project commits its runtime, so only there does the key decide.
+    if plan.channel != "copy":
+        return
+    if plan.suites is None:
+        print(
+            "suites: undeclared — the installed suites stay as the project "
+            "tracks them; record-suites writes the key"
+        )
+        return
+    if plan.suites != SUITES_IGNORED:
+        print(f"suites: {plan.suites}")
+        return
+    status = run_refresh(
+        HERE / "refresh-gitignore.py",
+        plan.target / ".gitignore",
+        HERE / "init" / "core" / SUITES_GITIGNORE_BLOCK,
+        "suites",
+    )
+    print(f"suites: {plan.suites} ({status})")
 
 
 def _report_extras(plan: Install, installed: set[str], *, former_layout: bool) -> None:
@@ -937,13 +1022,37 @@ def record_tools_command(argv: list[str]) -> int:
         return record_tools(target, show=show)
 
 
+def record_suites_command(argv: list[str]) -> int:
+    """Run the record-suites verb from the command line."""
+    show = "--show" in argv[4:]
+    if (
+        len(argv) not in RECORD_SUITES_ARGS
+        or argv[3] not in SUITE_MODES
+        or (len(argv) > RECORD_SUITES_ARGS[0] and not show)
+    ):
+        raise MaterializeError(USAGE_EXIT, USAGE)
+    target = logical_abspath(argv[2])
+    if not target.is_dir():
+        raise MaterializeError(
+            FAILURE_EXIT, f"materialize: no such target directory {argv[2]}"
+        )
+    with write_guard.write_scope(target):
+        return record_suites(target, argv[3], show=show)
+
+
+VERBS = {
+    "record-extension": record_extension_command,
+    "record-tools": record_tools_command,
+    "record-suites": record_suites_command,
+}
+
+
 def main(argv: list[str]) -> int:
     """Run materialize from the command line and return the exit code."""
     try:
-        if len(argv) >= VERB_ARGS and argv[1] == "record-extension":
-            return record_extension_command(argv)
-        if len(argv) >= VERB_ARGS and argv[1] == "record-tools":
-            return record_tools_command(argv)
+        verb = VERBS.get(argv[1]) if len(argv) >= VERB_ARGS else None
+        if verb is not None:
+            return verb(argv)
         return materialize(parse_request(argv))
     except MaterializeError as exc:
         if exc.verbatim:

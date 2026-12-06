@@ -1629,6 +1629,13 @@ def _agents_readme_problems(stack: str, agents_readme: str) -> list[str]:
     ]
 
 
+def _as_scaffolded(sample: bytes) -> bytes:
+    """Return a sample's owned file with its one declared choice reset to the skeleton's default."""
+    # One sample commits its suites so the committed form stays under test;
+    # the key's value is the only byte a sample may differ in.
+    return sample.replace(b'suites = "committed"', b'suites = "ignored"')
+
+
 def _owned_file_problems(stack: str) -> list[str]:
     """Check presence of every project-owned file and byte-identity of the verbatim ones."""
     owned = [
@@ -1656,7 +1663,7 @@ def _owned_file_problems(stack: str) -> list[str]:
             )
         elif (
             target in VERBATIM_OWNED_FILES
-            and sample_file.read_bytes() != source.read_bytes()
+            and _as_scaffolded(sample_file.read_bytes()) != source.read_bytes()
         ):
             problems.append(
                 f"samples/{stack}/{target} differs from its init skeleton "

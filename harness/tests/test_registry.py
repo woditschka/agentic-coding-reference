@@ -69,6 +69,23 @@ class ReaderGrammarParity(unittest.TestCase):
             (DEFAULT_CHANNEL, False, None, ()),
         )
 
+    def test_the_suites_key_reads_as_declared_and_is_none_when_absent(self):
+        declared = SINGLE_LINE_LAYOUT + 'suites = "committed"\n'
+        with tempfile.TemporaryDirectory() as td:
+            layout = registry.read_harness_layout(_target_with_layout(td, declared))
+        self.assertEqual(layout.suites, "committed")
+        with tempfile.TemporaryDirectory() as td:
+            layout = registry.read_harness_layout(
+                _target_with_layout(td, SINGLE_LINE_LAYOUT)
+            )
+        self.assertIsNone(layout.suites)
+
+    def test_a_suites_value_outside_the_two_is_refused(self):
+        with tempfile.TemporaryDirectory() as td:
+            target = _target_with_layout(td, SINGLE_LINE_LAYOUT + 'suites = "no"\n')
+            with self.assertRaises(registry.LayoutError):
+                registry.read_harness_layout(target)
+
     def test_an_empty_channel_takes_the_default_without_counting_as_declared(self):
         with tempfile.TemporaryDirectory() as td:
             layout = registry.read_harness_layout(

@@ -3,7 +3,9 @@
 
     refresh-gitignore.py <target-gitignore> <block-source> <channel>
 
-The marker-free analogue of the chapter refresh: ownership is exact match
+The channel word `copy` ensures the ledger line alone; any other word ensures
+every line of the block, as the suites block needs on the copy channel. The
+marker-free analogue of the chapter refresh: ownership is exact match
 against the shipped block, so no sentinel and no recorded version enter the
 project file. Ensure-present only: a missing line is appended, and a
 project's own ignores and re-includes are never touched. Stdlib only.

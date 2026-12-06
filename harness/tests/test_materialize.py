@@ -506,6 +506,86 @@ class UndeclaredTools(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
 
 
+class Suites(unittest.TestCase):
+    """A copy-channel project says once what it does with the installed suites."""
+
+    SUITE_LINES = (
+        "scripts/agent-team/tests/",
+        ".claude/hooks/test_*.py",
+        ".vibe/hooks/test_*.py",
+    )
+
+    def with_suites(self, mode):
+        return KEYLESS_LAYOUT.replace(
+            "extensions = []\n", f'extensions = []\nsuites = "{mode}"\n'
+        )
+
+    def gitignore(self, target):
+        path = target / ".gitignore"
+        return path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+
+    def test_an_undeclared_key_changes_nothing_and_names_the_verb(self):
+        target = a_target(self, KEYLESS_LAYOUT)
+        out = run_materialize("go", target)
+        self.assertIn("suites: undeclared", out)
+        self.assertIn("record-suites", out)
+        self.assertTrue((target / "scripts/agent-team/tests").is_dir())
+        self.assertFalse(set(self.SUITE_LINES) & set(self.gitignore(target)))
+
+    def test_ignored_lays_the_suites_down_and_ignores_them(self):
+        target = a_target(self, self.with_suites("ignored"))
+        out = run_materialize("go", target)
+        self.assertIn("suites: ignored (gitignore: 3 path(s) added)", out)
+        self.assertTrue((target / "scripts/agent-team/tests").is_dir())
+        self.assertLessEqual(set(self.SUITE_LINES), set(self.gitignore(target)))
+        self.assertIn(
+            "suites: ignored (gitignore: 0 path(s) added)",
+            run_materialize("go", target),
+        )
+
+    def test_committed_writes_no_ignore_line(self):
+        target = a_target(self, self.with_suites("committed"))
+        self.assertIn("suites: committed", run_materialize("go", target))
+        self.assertFalse(set(self.SUITE_LINES) & set(self.gitignore(target)))
+
+    def test_another_channel_has_no_suites_line(self):
+        layout = self.with_suites("ignored").replace('"copy"', '"manifest"')
+        target = a_target(self, layout)
+        self.assertNotIn("suites:", run_materialize("go", target))
+
+    def test_an_unknown_value_stops_the_install(self):
+        target = a_target(self, self.with_suites("sometimes"))
+        result = run_script("go", str(target))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            "suites 'sometimes' is not one of ignored, committed", result.stderr
+        )
+        self.assertFalse((target / ".claude/skills").exists())
+
+    def test_record_suites_writes_the_missing_key_inside_the_table(self):
+        target = a_target(self, KEYLESS_LAYOUT)
+        shown = run_script("record-suites", str(target), "ignored", "--show")
+        self.assertIn("would add", shown.stdout)
+        self.assertEqual(
+            (target / "scripts/layout.toml").read_text(encoding="utf-8"), KEYLESS_LAYOUT
+        )
+        result = run_script("record-suites", str(target), "ignored")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(registry.read_harness_layout(target).suites, "ignored")
+
+    def test_record_suites_never_rewrites_a_declared_key(self):
+        target = a_target(self, self.with_suites("committed"))
+        result = run_script("record-suites", str(target), "ignored")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("already declared (committed)", result.stdout)
+        self.assertEqual(registry.read_harness_layout(target).suites, "committed")
+
+    def test_record_suites_refuses_a_value_outside_the_two(self):
+        target = a_target(self, KEYLESS_LAYOUT)
+        result = run_script("record-suites", str(target), "sometimes")
+        self.assertEqual(result.returncode, materialize.USAGE_EXIT)
+
+
 class MarketplaceChannel(unittest.TestCase):
     def test_marketplace_installs_the_engine_sliver_and_no_tool_surface(self):
         target = a_target(self, MARKETPLACE_LAYOUT)

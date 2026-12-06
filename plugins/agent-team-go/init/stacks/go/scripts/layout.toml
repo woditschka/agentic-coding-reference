@@ -90,6 +90,10 @@ tools = ["claude", "copilot", "opencode", "vibe"]
 # them and the doctor excludes them from the untracked-runtime check. /materialize
 # adds an entry when it finds a skill the harness does not own.
 extensions = []
+# The harness test suites every /materialize lays down and runs. "ignored"
+# keeps them out of git. "committed" tracks them: the choice of a project
+# that changes the engines and keeps them as its own.
+suites = "ignored"
 # Extra reviewers (additive). The four-reviewer floor — code-quality, test,
 # security, doc — always gates and cannot be dropped. Names here ADD to that
 # floor: each must have an agent body in every tool surface above and be listed

@@ -4,11 +4,12 @@ import ast
 import re
 import subprocess
 import sys
+import tempfile
 import tomllib
 from pathlib import Path
 
 import registry
-from registry import STACKS
+from registry import ALL_TOOLS, STACKS
 
 from verify_harness.battery import (
     Battery,
@@ -153,15 +154,72 @@ def _sample_suite_passes(b: Battery, stack: str) -> bool:
     return passing
 
 
+def _commits_suites(stack: str) -> bool:
+    """Say whether a sample declares its suites committed; any other sample holds none in git."""
+    layout = ROOT / "samples" / stack / "scripts" / "layout.toml"
+    try:
+        harness = tomllib.loads(read_text(layout)).get("harness", {})
+    except (OSError, tomllib.TOMLDecodeError):
+        return False
+    return isinstance(harness, dict) and harness.get("suites") == "committed"
+
+
+def _scratch_install_passes(b: Battery, stack: str) -> bool:
+    """Install one stack into an empty directory, every tool surface on, and let the install run its suites."""
+    with tempfile.TemporaryDirectory() as scratch:
+        for label, argv in (
+            (
+                "init",
+                (
+                    sys.executable,
+                    str(HERE / "init.py"),
+                    stack,
+                    scratch,
+                    "scratch",
+                    "the suites of a scratch install",
+                    "",
+                    ",".join(ALL_TOOLS),
+                    "copy",
+                ),
+            ),
+            (
+                "materialize",
+                (sys.executable, str(HERE / "materialize.py"), stack, scratch),
+            ),
+        ):
+            if (
+                _run_suite(b, argv, ROOT, f"scratch install of {stack}: {label}")
+                is None
+            ):
+                return False
+    return True
+
+
 def check_sample_suites(b: Battery) -> None:
-    """Run every shipped suite inside every sample."""
+    """Run every shipped suite: in place where a sample commits them, through a scratch install elsewhere."""
     b.note("sample test suites")
     if b.quick:
         b.skip("--quick: samples/ proven untouched by the guard")
         return
-    passing = [_sample_suite_passes(b, stack) for stack in STACKS]
+    committed = [stack for stack in STACKS if _commits_suites(stack)]
+    if not committed:
+        b.fail(
+            'no sample declares [harness] suites = "committed" — one sample '
+            "keeps the committed form under test"
+        )
+        return
+    passing = [
+        _sample_suite_passes(b, stack)
+        if stack in committed
+        else _scratch_install_passes(b, stack)
+        for stack in STACKS
+    ]
     if all(passing):
-        b.record_pass("all suites pass")
+        scratch = [stack for stack in STACKS if stack not in committed]
+        b.record_pass(
+            f"all suites pass (committed: {', '.join(committed)}; "
+            f"scratch install: {', '.join(scratch) or 'none'})"
+        )
 
 
 def _build_file_references(build_file: Path) -> list[str]:

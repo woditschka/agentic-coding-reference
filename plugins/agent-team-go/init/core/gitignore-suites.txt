@@ -1,0 +1,5 @@
+# Harness test suites: every /materialize lays them down and runs them, and
+# they stay out of git ([harness] suites = "ignored" in scripts/layout.toml).
+scripts/agent-team/tests/
+.claude/hooks/test_*.py
+.vibe/hooks/test_*.py

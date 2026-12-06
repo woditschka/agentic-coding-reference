@@ -55,6 +55,8 @@ them on a new project, and /materialize respects them on an upgrade:
   • tools = ["claude", ...]   surfaces installed; claude always on, copilot,
             opencode, vibe optional — never added on upgrade
   • extensions = [paths]      project-owned skills/agents/scripts kept, never pruned
+  • suites = "ignored"        copy channel: the installed test suites stay out of git
+           | "committed"      tracked; for a project that changes the engines
 
 Preview only: add --dry-run (or --show-plan) to print the plan — files to
 create or overwrite, surfaces excluded, extras kept — and write nothing.
@@ -83,6 +85,16 @@ The stack is detected from the target's build marker — the same detection `/in
    harness/materialize.py record-tools <target> --show
    ```
    It prints the line it would add: the surfaces present on disk, `claude` first. The list is detected from the agent directories present, so a `.github/agents/` another tool created reads as the Copilot surface. Show the line to the user, say how it was detected, and ask; the user corrects it by editing the line after the write, or by answering no and adding the right one by hand. On a yes, run the same command without `--show`. The line lands inside the `[harness]` table; comments, order and every other line stay as the project wrote them. On a no, continue: the install and the doctor both fall back to the surfaces on disk. A declared list is never rewritten, and a layout with no `[harness]` table is step 2's.
+
+   **A copy-channel `[harness]` table without `suites` gets the key written, after one question.** Every install lays the harness test suites down and runs them; the key says whether the project commits them. Ask once:
+   - `ignored` (the default): the suites stay on the installing machine and out of git. A fresh clone holds none, and the next `/materialize` lays them down again.
+   - `committed`: the suites are tracked. It is the choice of a project that changes the engines and keeps them as its own.
+
+   On an answer, run `harness/materialize.py record-suites <target> <ignored|committed>`; `--show` prints the line first. A project that holds committed suites and answers `ignored` has them removed from git's index under the same yes, after the install of step 4 has written the ignore lines:
+   ```bash
+   git -C <target> rm -r -q --cached --ignore-unmatch -- scripts/agent-team/tests '.claude/hooks/test_*.py' '.vibe/hooks/test_*.py'
+   ```
+   The files stay on disk, and the removal is committed with the upgrade. On no answer, continue: the install prints `suites: undeclared` and changes nothing about them. A declared key is never rewritten, and the manifest and marketplace channels are not asked.
 
 4. **Replace the runtime.** Preview first when the overwrite matters: `harness/materialize.py <stack> <target> --dry-run` prints the plan — files to create or overwrite, surfaces excluded, extras kept, the rules-file migration, the managed-chapter refresh — and writes nothing. On a gitignored-runtime channel it is the only preview of the overwrite, since no `git diff` exists. Then run the install:
    ```bash
@@ -207,6 +219,7 @@ Beyond wholesale **replacement** of the **runtime**, materialize keeps harness-o
 - **Add a tool surface on upgrade.** It installs only the project's declared (or already-present) tools; opting into a new tool is an explicit `[harness] tools` edit, then a re-run.
 - **Pre-select an optional tool.** A project with no harness yet answers the tool question before scaffolding, and a bare target gets `claude` alone.
 - **Rewrite a declared `tools` list, or write a missing one unasked.** `record-tools` adds the line only to a `[harness]` table that lacks it, and only after the user's yes. The line names the surfaces already on disk.
+- **Rewrite a declared `suites` key, or untrack a suite unasked.** `record-suites` adds the key only where it is missing. The index removal runs only when the user answered `ignored`.
 - **Build files.** `go.mod`, `Makefile`, `build.gradle`, `pom.xml`, wrappers — the target brings its own (they are how the stack is detected).
 - **Change the distribution channel.** It respects whatever `[harness] channel` declares and never flips it. Switching copy↔manifest is a manual, documented step (see `/init`'s "Channel: detect, never prompt"). On the copy channel it stages orphan deletions with a scoped `git rm` (orphan paths only), leaving the commit to the user; it never untracks the whole runtime.
 

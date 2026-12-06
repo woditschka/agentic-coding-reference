@@ -854,6 +854,53 @@ def _tracked_runtime(root: Path) -> list[str] | None:
     return [line for line in listing.splitlines() if line.strip()]
 
 
+# What a copy-channel project does with the installed test suites, and where
+# they sit. The pathspecs match the ignore lines an install writes.
+SUITE_MODES = ("ignored", "committed")
+SUITE_PATHSPECS = (
+    "scripts/agent-team/tests",
+    ".claude/hooks/test_*.py",
+    ".vibe/hooks/test_*.py",
+)
+
+
+def check_suites(project: Project) -> list[Result]:
+    """Hold a copy-channel project to what it declared about the installed test suites."""
+    mode = lookup(project.layout, "harness.suites")
+    if project.channel != "copy" or mode is None:
+        return []
+    if mode not in SUITE_MODES:
+        return [
+            failed(
+                "suites",
+                f"harness.suites must be one of {', '.join(SUITE_MODES)}, got {mode!r}",
+            )
+        ]
+    if mode == "committed":
+        return [passed("suites", "committed with the runtime")]
+    try:
+        listing = subprocess.run(
+            ["git", "ls-files", "--", *SUITE_PATHSPECS],
+            cwd=project.root,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return [skipped("suites", "not a git work tree — tracked suites not checked")]
+    tracked = [line for line in listing.splitlines() if line.strip()]
+    if tracked:
+        return [
+            warned(
+                "suites",
+                f"{len(tracked)} suite file(s) are tracked though harness.suites "
+                'is "ignored" — untrack them: git rm -r --cached --ignore-unmatch '
+                "-- " + " ".join(f"'{spec}'" for spec in SUITE_PATHSPECS),
+            )
+        ]
+    return [passed("suites", "ignored, none tracked")]
+
+
 def check_reviewer_roster(manifest: Manifest, project: Project) -> list[Result]:
     """Check the reviewer roster: the floor's bodies, each declared extra, and undeclared bodies."""
     spec = manifest.reviewers
@@ -2161,6 +2208,7 @@ def run(
     results.extend(check_reviewer_fresh_eyes(manifest, root))
     results.extend(check_hook_registration(root, project.channel))
     results.extend(check_marketplace_tools(project))
+    results.extend(check_suites(project))
     results.extend(check_vibe_config(manifest, project))
     results.extend(check_required_chapters(root))
     results.extend(check_harness_stamp(root))
