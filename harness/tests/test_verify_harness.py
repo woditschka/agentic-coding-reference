@@ -12,6 +12,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from _loader import ROOT, load
 
@@ -31,7 +32,7 @@ CLEAN_TREE = ""
 SOME_MYPY_PATH = "/usr/bin/mypy"
 SOME_DEV_VIEW = "evals/results/TREND-dev.md"
 SOME_DEV_RUN = "evals/results/runs/dev-x"
-SEED_RETIRED_PATH = "scripts/score-change.py"
+A_RETIRED_PATH = "scripts/accounting.py"
 PYPROJECT_RUFF_PIN = "0.15.22"
 MISMATCHED_RUFF_PIN = "9.9.9"
 CONFINEMENT_BINARIES = ("squid", "socat")
@@ -880,7 +881,7 @@ class RetiredPathsCheck(unittest.TestCase):
 
     def test_a_reproduced_manifest_entry_fails(self):
         failed, out = self._run(
-            strict=False, produced_now={SEED_RETIRED_PATH}, retired=set()
+            strict=False, produced_now={A_RETIRED_PATH}, retired=set()
         )
         self.assertTrue(failed)
         self.assertIn("reintroduced", out)
@@ -915,6 +916,109 @@ class RetiredPathsCheck(unittest.TestCase):
         )
         self.assertFalse(failed)
         self.assertIn("not checked", out)
+
+
+class UpgradeFloorCheck(unittest.TestCase):
+    """The upgrade-floor check holds the shipped floor to the first release of the previous minor line."""
+
+    TAGS = ("v0.4.13", "v0.5.1", "v0.5.0", "v0.6.0", "v0.6.1", "v0.10.0")
+
+    def test_the_floor_is_the_first_release_of_the_line_before(self):
+        self.assertEqual(sync.expected_floor("0.6.1", list(self.TAGS)), "v0.5.0")
+
+    def test_a_patch_release_keeps_the_floor_and_a_new_line_moves_it(self):
+        self.assertEqual(sync.expected_floor("0.6.2", list(self.TAGS)), "v0.5.0")
+        self.assertEqual(sync.expected_floor("0.7.0", list(self.TAGS)), "v0.6.0")
+
+    def test_a_skipped_line_number_takes_the_nearest_line_below(self):
+        self.assertEqual(sync.expected_floor("0.9.0", list(self.TAGS)), "v0.6.0")
+        self.assertEqual(sync.expected_floor("1.0.0", list(self.TAGS)), "v0.10.0")
+
+    def test_no_earlier_line_gives_no_floor(self):
+        self.assertIsNone(sync.expected_floor("0.4.14", ["v0.4.13"]))
+
+    def _run(self, strict, tag_lines, date_lines):
+        b = battery.Battery(quick=False, strict=strict)
+        sink = io.StringIO()
+
+        def git_lines(*argv):
+            return tag_lines if argv[0] == "tag" else date_lines
+
+        with (
+            mock.patch.object(sync, "_git_lines", side_effect=git_lines),
+            contextlib.redirect_stdout(sink),
+            contextlib.redirect_stderr(sink),
+        ):
+            sync.check_upgrade_floor(b)
+        return b.failed, sink.getvalue()
+
+    def _shipped(self):
+        date, release = (ROOT / "UPGRADE-FLOOR").read_text(encoding="utf-8").split()
+        version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+        return date, release, f"v{version}"
+
+    def test_the_shipped_floor_passes_against_its_own_tag(self):
+        date, release, current = self._shipped()
+        failed, _ = self._run(False, [release, current], [date])
+        self.assertFalse(failed)
+
+    def test_a_floor_that_names_another_date_fails(self):
+        _, release, current = self._shipped()
+        failed, out = self._run(False, [release, current], ["1999-01-01"])
+        self.assertTrue(failed)
+        self.assertIn("UPGRADE-FLOOR holds", out)
+
+    def test_a_tagless_checkout_fails_only_under_strict(self):
+        failed, out = self._run(True, None, None)
+        self.assertTrue(failed)
+        self.assertIn("fetch-depth", out)
+        failed, out = self._run(False, None, None)
+        self.assertFalse(failed)
+        self.assertIn("not checked", out)
+
+
+class ReleaseListCheck(unittest.TestCase):
+    """The changelog's newest release section must be the stamped version and date."""
+
+    def _run(self, text):
+        b = battery.Battery(quick=False, strict=False)
+        sink = io.StringIO()
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "CHANGELOG.md"
+            if text is not None:
+                path.write_text(text, encoding="utf-8")
+            with (
+                mock.patch.object(sync.changelog, "CHANGELOG", path),
+                contextlib.redirect_stdout(sink),
+                contextlib.redirect_stderr(sink),
+            ):
+                sync.check_release_list(b)
+        return b.failed, sink.getvalue()
+
+    def _current_heading(self):
+        version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+        date = (ROOT / "VERSION-DATE").read_text(encoding="utf-8").strip()
+        return f"## [{version}] - {date}\n"
+
+    def test_a_changelog_headed_by_the_current_release_passes(self):
+        failed, _ = self._run("## [Unreleased]\n\n" + self._current_heading())
+        self.assertFalse(failed)
+
+    def test_a_changelog_without_the_current_release_fails(self):
+        failed, out = self._run("## [Unreleased]\n\n## [0.0.1] - 2026-01-01\n")
+        self.assertTrue(failed)
+        self.assertIn("release-version.sh stamps", out)
+
+    def test_a_missing_changelog_fails(self):
+        failed, out = self._run(None)
+        self.assertTrue(failed)
+        self.assertIn("CHANGELOG.md missing", out)
+
+    def test_the_committed_changelog_passes(self):
+        b = battery.Battery(quick=False, strict=False)
+        with contextlib.redirect_stdout(io.StringIO()):
+            sync.check_release_list(b)
+        self.assertFalse(b.failed)
 
 
 class StrictToolPresence(unittest.TestCase):

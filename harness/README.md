@@ -51,15 +51,31 @@ harness/
 ├── package-marketplace.py  Render /harness into the per-stack, per-tool plugins.
 ├── propagate-harness.sh  Propagate + verify: render agent mirrors and the gitignore
 │                    block, materialize the samples, package-marketplace, then the battery.
-├── release-version.sh  Cut a version: guard, record retirements, stamp VERSION,
-│                    propagate-harness, create commit + tag.
+├── release-version.sh  Cut a version: guard, record retirements, stamp VERSION and
+│                    the changelog,
+│                    propagate-harness, create commit + tag. The first release of
+│                    a minor line also moves UPGRADE-FLOOR and trims the manifest.
 ├── retired_paths.py  The retired-paths manifest module: parse/coverage helpers and
 │                    the `update` subcommand release-version.sh runs to append each
-│                    cycle's retirements (runtime the last tag produced minus now).
-├── retired-paths.txt  The cumulative manifest itself — consumer-relative paths the
-│                    harness once produced and no longer does. Battery step 3k gates
-│                    it both ways (deletions covered; no entry produced again);
-│                    materialize annotates listed extras, setup.sh prunes them.
+│                    cycle's retirements (runtime the last tag produced minus now),
+│                    and the `trim` subcommand that removes the sections older
+│                    than the upgrade floor.
+├── retired-paths.txt  The manifest itself — consumer-relative paths the harness
+│                    produced inside the upgrade window and no longer does. Battery
+│                    step 3k gates it (no section below the floor; deletions
+│                    covered; no entry produced again); materialize annotates
+│                    listed extras, setup.sh prunes them.
+├── changelog.py     The root CHANGELOG.md's release headings: the battery's check
+│                    (newest section equals VERSION and VERSION-DATE) and the
+│                    `release` subcommand release-version.sh runs to stamp the
+│                    notes written under Unreleased. A cut without notes stops.
+├── upgrade_floor.py  The upgrade-window check: compares the release date in a
+│                    project's rules file with UPGRADE-FLOOR. materialize.py
+│                    imports it and setup.sh runs it before the first write;
+│                    an older install exits 3, and --fresh installs over it.
+├── UPGRADE-FLOOR    The date and name of the first release of the previous minor
+│                    line: the oldest install this release upgrades. Written by
+│                    release-version.sh, held to the tags by battery step 3k.
 ├── deps-report.py   Collect every pinned tool/plugin version the upgrade-deps skill
 │                    tracks (init skeletons included); fail on intra-item drift.
 │                    Flags and battery wiring in the script header.

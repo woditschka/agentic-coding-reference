@@ -140,10 +140,6 @@ VIBE_GUARDS = (
     ),
 )
 
-# The marketplace name before the agent-team rename; a settings key still on
-# it silently stops matching updates.
-LEGACY_MARKETPLACE = "agentic-harness"
-
 # Harness runtime content: never tracked by git on the manifest and
 # marketplace channels. The consumer .gitignore block is rendered from this list.
 RUNTIME_PATHS = [
@@ -2048,46 +2044,6 @@ def _vibe_allowlist_result(config: Table) -> Result:
     )
 
 
-def check_legacy_plugin_keys(root: Path) -> list[Result]:
-    """Warn when a settings file still registers the plugin under the retired marketplace name."""
-    findings = [
-        finding
-        for name in ("settings.json", "settings.local.json")
-        for finding in _legacy_keys(root / ".claude" / name)
-    ]
-    if not findings:
-        return [passed("legacy-keys", "no pre-v0.2.0 registration keys")]
-    return [
-        warned(
-            "legacy-keys",
-            f"pre-v0.2.0 key(s): {'; '.join(findings)} — migrate once: remove "
-            f"the {LEGACY_MARKETPLACE} marketplace, add agent-team, reinstall "
-            "the plugin, re-run marketplace-setup (adoption guide § Upgrading)",
-        )
-    ]
-
-
-def _legacy_keys(settings: Path) -> list[str]:
-    try:
-        data = json.loads(settings.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return []
-    if not isinstance(data, dict):
-        return []
-    findings: list[str] = []
-    enabled = data.get("enabledPlugins")
-    if isinstance(enabled, dict):
-        findings.extend(
-            f"{settings.name}: {key}"
-            for key in enabled
-            if isinstance(key, str) and key.endswith("@" + LEGACY_MARKETPLACE)
-        )
-    markets = data.get("extraKnownMarketplaces")
-    if isinstance(markets, dict) and LEGACY_MARKETPLACE in markets:
-        findings.append(f"{settings.name}: extraKnownMarketplaces.{LEGACY_MARKETPLACE}")
-    return findings
-
-
 def check_version_skew(root: Path, version_date_file: Path) -> list[Result]:
     """Warn when the AGENTS.md stamp and the plugin's VERSION-DATE disagree."""
     try:
@@ -2179,7 +2135,6 @@ def run(
     results.extend(check_reviewer_fresh_eyes(manifest, root))
     results.extend(check_hook_registration(root, project.channel))
     results.extend(check_vibe_config(manifest, project))
-    results.extend(check_legacy_plugin_keys(root))
     results.extend(check_required_chapters(root))
     results.extend(check_harness_stamp(root))
     results.extend(check_rules_file_shadow(root))

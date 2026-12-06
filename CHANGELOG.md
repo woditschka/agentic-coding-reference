@@ -1,0 +1,423 @@
+# Changelog
+
+What each release means for a project that uses the harness, newest first. Each section lists what changed and closes with what the upgrade asks of the project. A project finds its installed release by the date in the first line of its `AGENTS.md`: `<!-- harness: <date> -->`.
+
+A release upgrades a project from its own minor line or the line before; an older install is offered a fresh one. The rule and both ways forward: [adoption guide § The upgrade window](docs/adoption-guide.md#the-upgrade-window).
+
+<!-- Entry style: AGENTS.md § Changelog Entries. -->
+
+## [Unreleased]
+
+- A project installed from v0.5.0 or later upgrades as before. An older project stops before anything is written and is offered a fresh install, which replaces the harness runtime and keeps every project-owned file.
+- The upgrade no longer cleans up files that releases before v0.5.0 left behind. After a fresh install the skill lists them and proposes each removal.
+- The doctor's `legacy-keys` warning is gone, with the setup warning about the marketplace name used before v0.2.0.
+- This changelog is new.
+
+**To upgrade:** run `/materialize`, or `marketplace-setup` after the plugin update.
+
+## [0.6.1] - 2026-12-05
+
+- `/ship` is now `/ship-it`. Claude Code reserves the name `/ship` and no longer loads the old skill.
+- The harness's scripts moved from `scripts/` to `scripts/agent-team/`. Every file left beside that directory is the project's.
+- `/new-feature` and `/next` ask before they drop a slice in progress.
+- Mistral Vibe is a supported tool.
+
+**To upgrade:** run `/materialize`, or `marketplace-setup` after the plugin update. It lists the old scripts and the old `ship` skill for removal ([details](docs/adoption-guide.md#distribution-channels)).
+
+## [0.6.0] - 2026-11-30
+
+- A build must record a coverage trace; one without it is refused.
+- A requirement with more than twelve acceptance criteria is refused. Split it into slices.
+- The gate always runs in full.
+- A review covers everything since the slice started, including work committed mid-slice.
+- The main session waits while a dispatched agent still owes a result.
+- Mistral Vibe arrives as a fourth tool, marked experimental.
+
+**To upgrade:** run `/materialize` or `marketplace-setup`. A slice in progress records its coverage trace on the next build.
+
+## [0.5.1] - 2026-11-28
+
+- A halt that asks for a human decision holds until someone answers.
+- A review counts only for the inputs it read; changed inputs are reviewed again.
+
+**To upgrade:** run `/materialize` or `marketplace-setup`.
+
+## [0.5.0] - 2026-11-26
+
+- `AGENTS.md` is the one rules file. `CLAUDE.md` is retired.
+
+**To upgrade:** run `/materialize` or `marketplace-setup`; it renames a `CLAUDE.md` for the project. Claude Code 2.1.281 or later is needed on every machine that opens the project. Two authored rules files stop the upgrade, so merge them first ([details](docs/adoption-guide.md#upgrading-across-the-rules-file-rename)).
+
+<!-- Sections before 0.5.0 were written on 2026-12-06 from the commit history. -->
+
+## [0.4.13] - 2026-11-04
+
+- An unattended run no longer stops for the owner. When the intake records the owner as absent, a question for the human resumes the requester once; a second one halts the run.
+- With the owner absent, the run records its open points. The pauses before a push and a destructive git command still hold.
+- A split requirement records its position in `slice_of` on the `prd-entry`. When one slice closes, the pipeline dispatches the product expert for the next.
+- A requirement that owes more than twelve test names is too big. The product expert splits it, and the implementer aborts on the same measure.
+
+## [0.4.12] - 2026-10-30
+
+- The doctor fails its `layout-gate-verbs` check when `[gate].verbs` in `scripts/layout.toml` lacks a required verb: `handoff-log`, `autofix-audit`, `contracts-sync` or `conventions-map`. The remedy is adding the named verb.
+- `/materialize` proposes the insertion, and the marketplace setup prints a warning naming the missing verbs.
+
+## [0.4.11] - 2026-10-30
+
+- `conventions-map` is a required check of the final quality gate and joins `[gate].verbs` in `scripts/layout.toml`.
+- A reviewer's clearance carries its evidence, and the change grader reads a missing entry as a hedge.
+- Every OpenCode agent denies questions to the user, so a dispatched agent asks only through the handoff log.
+- The statusline, the cache report and the handoff board price Sonnet 5.5 cache reads at the listed rate.
+
+## [0.4.10] - 2026-10-25
+
+- The implementer keeps no plan file. `.claude/templates/implementation-plan.md` is retired; the first test comes from the requirement's test list, and progress is the working tree.
+- `/prepare-ship` is a new skill. It folds a feature's draft ADRs into one per decision and regroups the unpushed commits into one per concern after one confirmation.
+- On a slice of two or more cycles the implementer runs the full quality gate at its planned checkpoint.
+- The implementer opens each file before its first edit and checks the callers after a rename.
+- A project that moves its roots or test globs in `scripts/layout.toml` keeps a passing install-time verification.
+
+## [0.4.9] - 2026-10-08
+
+- `opencode-dev` is a new command: OpenCode in the same container and proxy confinement as `claude-dev`.
+- `claude-dev --ow` runs the confined session on a local or LAN model server declared under `[open-weight]` in `claude-dev.toml`. No Anthropic credential is mounted in that mode.
+- `claude-dev` keeps its `~/.claude` shadow per project. The earlier shared state directory is no longer read.
+- On the marketplace channel every agent reaches the skills it cites by a stated path.
+- A reviewer fix that adds a business rule is never an autofix. The design expert decides where the rule lives.
+
+## [0.4.8] - 2026-09-30
+
+- Implementation the design expert rates routine runs on `feature-implementer-routine`, pinned to `claude-sonnet-5-5`. A mixed review round or a build failure returns the work to the Opus implementer.
+- Several agents' effort pins move to medium.
+
+## [0.4.7] - 2026-09-29
+
+- The judgment agents pin `claude-opus-5-5`: the two experts, the implementer, the security reviewer and the change grader.
+- The checklist agents pin `claude-sonnet-5-5`: the coordinator, the review planner and the code-quality, test and doc reviewers.
+- The Copilot agents list the 5.5 model first with its predecessor as fallback.
+
+## [0.4.6] - 2026-09-21
+
+- The architecture and security brief templates carry a `## Language Realization` section. `/init` fills it from the stack's fragment, and `/materialize` proposes the fragment to an existing project.
+- The Spring Boot default changes to orchestration-only beans in role-named sub-packages.
+- The marketplace upgrade procedure compares each brief's `## Language Realization` section with the fragment the plugin bundles.
+
+## [0.4.5] - 2026-09-19
+
+- A product split across repositories is supported: an umbrella declares its members under `[workspace.members]` in `scripts/layout.toml`. The change set, the grading and the review plan cover every member that is checked out.
+- A member's files are listed by their real relative path, `../<member>/...`. A single repository behaves as before.
+- `/ship` drafts a commit subject that names the capability, never the mechanism.
+- `samples/product-workspace` holds a worked example: an umbrella and three Spring Boot members over gRPC.
+
+## [0.4.4] - 2026-09-17
+
+- The system-design template gains a `## Scale and Load` section. The design expert writes one row per scaling path at triage.
+- The implementer chooses data structures and algorithms against that row, and the code-quality reviewer judges them.
+
+## [0.4.3] - 2026-09-17
+
+- A malformed `scripts/layout.toml` is refused at load with one error line.
+- A source file in an encoding other than UTF-8 no longer crashes the change-set and review-plan commands.
+- The security reviewers and the product expert lose their web grants.
+
+## [0.4.2] - 2026-09-13
+
+- `scripts/changeset.sh` is removed; agents and skills call `python3 scripts/changeset.py`. `/materialize` and the marketplace setup delete the old file.
+- A fix round that touches a file the security probe hit sends the change back to the security reviewer.
+- The change grader reads the same change set as the reviewers, untracked files included.
+
+## [0.4.1] - 2026-09-12
+
+- `/next` reads the team's tracker through the project-owned `scripts/backlog.sh`. `backlog_items` lists the open items in rank order, and `backlog_claim` marks the pick in progress.
+- Without those functions `/next` ranks from git alone. A failed tracker read blocks `/next`; a failed claim warns and the pick stands.
+- A `build-pass` is refused while a PRD change made in consultation has not reached the design doc.
+- A reviewer fix that changes behavior on a route the slice does not name is never an autofix.
+
+## [0.4.0] - 2026-09-11
+
+- Junie CLI is no longer a supported tool; Claude Code, Copilot CLI and OpenCode remain. `.junie/` is a retired path: `/materialize` removes it, and the marketplace setup reports it for removal by hand.
+- Each stack ships `scripts/layout-defaults.toml` with its security-surface probe and conventions-map shapes. A key declared in the project's `scripts/layout.toml` wins.
+- The review planner leaves the security reviewer off a change the probe does not hit. A secret or dependency change keeps the reviewer on.
+- Consistency with neighboring code never passes an unsecured path: extending a neighbor's weakness is a finding.
+
+## [0.3.10] - 2026-09-08
+
+- The change grader's verdict words are `skim` and `scrutinize`, replacing `clear` and `concern`. The verdict names the reading depth a human owes the change before merging.
+- The security reviewer no longer runs on every high-risk review. It runs on a sensitive or unclassifiable path, a prior critical finding, or a hit of the `security_surface` probe under `[review]` in `scripts/layout.toml`.
+- The implementer reads the testing and architecture briefs in full before its first edit. Where a brief speaks, it binds over the host file's idiom.
+- `grading.py conventions-map` lists added comment blocks, raw constructions and literal-bearing test lines per changed file, driven by a `[conventions]` table in `scripts/layout.toml`.
+
+## [0.3.9] - 2026-09-04
+
+- The design triage rates each slice's implementation work as `routine` or `involved`. A fix round of autofixes on a routine slice runs the `feature-implementer-routine` agent.
+- A critical finding confined to docs, tests or config is re-read by its raiser and that surface's reviewers, not the full roster. Production code and security criticals keep the full read.
+- `grading.py coverage-map --feature <req_id>` lists the requirement's Done-when bullets, declared test names and edge cases. It gates nothing.
+- The code-quality reviewer checks design placement, scope and vocabulary. The test reviewer checks test placement against the design doc.
+- A new requirement id reuses its capability area's prefix.
+
+## [0.3.8] - 2026-08-21
+
+- Recording a `build-pass` runs the review plan itself. The separate `grading.py review-plan` step after a green gate is no longer required.
+
+## [0.3.7] - 2026-08-21
+
+- The harness ships `retired-paths.txt`, a list of runtime paths it once produced and no longer does. The marketplace `setup.sh` removes those files from the project on each run.
+- On the copy channel, `/materialize` marks such leftovers as retired and removes them.
+
+## [0.3.6] - 2026-08-18
+
+- `/agent-team:marketplace-setup` runs `setup.sh` through one Bash permission prompt. The earlier auto-run block aborted every invocation.
+- `setup.sh` takes the working directory as its target when no argument is given. The skill ships no pre-approved tool grant.
+
+## [0.3.5] - 2026-08-17
+
+- The main session never writes an answer in a human's name. Without a reply from the human, the recorded pause is the end of the run.
+- A question addressed to the human holds the pipeline until the reply is recorded. A new request id does not release it.
+
+## [0.3.4] - 2026-08-16
+
+- Install-time verification runs the harness's own test modules by name. A project-authored `test_*.py` under `scripts/` is never run as a harness suite.
+- The handoff-routing skill ships `route-rules.md`, a generated list of every rule `route` can print.
+- Each ledger append reports its exact line, also under concurrent writers.
+
+## [0.3.3] - 2026-08-15
+
+- The gate gains the `contracts-sync` check: it fails when the slice's requirement id is absent from `docs/prd.md` or `docs/system-design.md`. The layout skeletons' `[gate] verbs` list carries the new verb.
+- A `contracts-sync` failure routes to the system-design-expert. The implementer never edits `docs/`.
+- `claude-dev` mounts a writable `plugins/data` directory. Before this, plugin hooks did not run in a `claude-dev` marketplace session.
+
+## [0.3.2] - 2026-08-15
+
+- A Stop hook, `.claude/hooks/intake-stop-guard.py`, blocks a session from ending once while an intake still waits to be routed.
+- A scope conflict in an unattended run ends as a recorded conflict, never as a decline in the final message only.
+- A change that is over the size threshold through test lines alone goes to the review planner instead of drawing the full reviewer roster.
+
+## [0.3.1] - 2026-08-14
+
+- A request enters through the new `intake` skill and is recorded as an `intake-decision` on the ledger, in the human's words.
+- A question for the human goes to the expert that owns the document in question, as a discussion in the session.
+- `claude-dev cleanup` removes dead session containers and networks and superseded `claude-dev` images.
+
+## [0.3.0] - 2026-08-11
+
+- The `security-review` skill is now `security-checks`. Claude Code's bundled skill of the same name replaced the harness skill on the marketplace channel.
+- A review cycle holds at most 3 fix rounds. From round 3 a reviewer's dissent needs a critical finding, and a cycle past the limit halts for the human.
+
+## [0.2.4] - 2026-08-10
+
+- On Gradle and Maven layouts a production file and its test count as one module. A small change reaches a narrowed reviewer roster; before, every such pair drew all reviewers.
+- The implementer's self-review walks seven classes of test finding. The three stacks' test-review checklists name the same classes.
+
+## [0.2.3] - 2026-08-10
+
+- The OpenCode agents use OpenCode's documented frontmatter keys. The earlier keys lay outside its schema, so the agents' grants had no effect.
+- The Go layout skeleton lists a top-level `main.go` under `prod_roots`, so a root entry point counts as production code.
+- `claude-dev` builds its image with BuildKit.
+
+## [0.2.2] - 2026-08-08
+
+- A Non-Goals row in `docs/prd.md` changes only under the owner's quoted decision, recorded in the `prd-entry` as `scope_overrides`. The request itself never counts as the decision.
+- An unattended run that meets a scope conflict records a consultation request and halts as a resumable pause.
+- `/next` and `/new-feature` run `route` before they reset `.scratch/`. A pending pause surfaces to the user instead of being wiped.
+
+## [0.2.1] - 2026-08-07
+
+- The gate's command and verbs are declared once, in a `[gate]` table in `scripts/layout.toml`. A recorded gate verb outside that list fails validation.
+- Each plugin ships `/agent-team:init`, so a marketplace project scaffolds its own files without a clone of the reference.
+- The doctor fails on runtime files that sit in the project beside an installed plugin.
+- A design record written mid-slice no longer restarts the review with all reviewers; only a superseding design block does.
+
+## [0.2.0] - 2026-08-01
+
+- Plugin skills are typed `/agent-team:…` on every stack and tool. The earlier per-plugin prefixes, such as `/go-claude:…`, no longer resolve.
+- Marketplace entries are renamed to `agent-team-<stack>` for Claude Code and `agent-team-<stack>-copilot` for Copilot. The marketplace registers as `agent-team`, formerly `agentic-harness`.
+- An installed project migrates once: remove the old marketplace registration, add it again, install the new entry, and move committed `enabledPlugins` and `extraKnownMarketplaces` keys.
+- The copy channel is unaffected; its skills carry no prefix.
+
+## [0.1.30] - 2026-07-31
+
+- `/derive-briefs` is new: it surveys an existing codebase and drafts the project's `docs/` briefs. Every statement carries a mark: derived, confirmed, or not recoverable.
+- `/derive-briefs` writes `docs/` only and never rewrites authored content. A defect it finds becomes a Known Defects entry in the PRD, not a code edit.
+- The editing and review stages keep the marks. Code that contradicts a confirmed statement is recorded as a defect, never synced into the brief.
+
+## [0.1.29] - 2026-07-31
+
+- `claude-pod` is now `claude-dev`, installed by `/install-claude-dev` into `~/.config/claude-dev`. Its policy file is `claude-dev.toml`.
+- `claude-dev` sessions start in auto permission mode.
+- The `claude-dev` container reaches the internet only through an allow-listing proxy. `claude-dev access` prints the mounts and the egress rules without starting a container.
+- The agents are pinned to `claude-opus-5` and `claude-sonnet-5` on every tool. Each Copilot agent pins a fallback model of the same tier.
+- The `document-writing` standards ban second-person address in all prose, code comments included.
+
+## [0.1.28] - 2026-07-19
+
+- Harness scripts in `scripts/` are renamed: `score-change.py` is `grading.py`, `brief_doctor.py` is `doctor.py`, `cc_accounting.py` is `accounting.py`, and `brief-expectations.toml` is `doctor-expectations.toml`. Their tests move to `scripts/tests/`.
+- The user-level install skills are now `/install-harness-statusline` and `/install-claude-pod`. The statusline script in `~/.claude/` is `harness-statusline.sh`.
+- A reviewer's doc-only fix to `docs/prd.md` is applied in the current review round and logged as a `prd-autofix` record. The slice no longer goes back through design triage.
+- `scripts/layout.toml` module rules accept `regex:<pattern>` and the named layouts `maven` and `gradle`. A broken `test_name_pattern` reports a diagnostic instead of a traceback.
+- `materialize.py --dry-run` prints the files to create and overwrite and the extras kept, then writes nothing.
+- `claude-pod` forwards `--resume` and `--continue` to Claude Code.
+
+## [0.1.27] - 2026-07-17
+
+- On the marketplace channel, setup is re-run after every plugin update. `setup.sh` warns when the declared channel is not `marketplace`.
+- The doctor accepts `--plugin-version-date` and warns when the project's `CLAUDE.md` stamp trails the plugin.
+- `init` and `materialize` reject unknown tool names and invalid channel values.
+- `claude-pod` denies traffic to the host by default. `claude-pod --ide` opens one port to a running JetBrains IDE.
+- The IDE skills no longer use `build_project`; agents call `get_file_problems` first.
+
+## [0.1.26] - 2026-07-15
+
+- `handoff.py view --markdown` renders the board as Markdown. The `handoff-board` skill relays it verbatim, so the user sees the whole board.
+- A board step's cost covers its whole dispatch.
+
+## [0.1.25] - 2026-07-14
+
+- A fix round is reviewed by the size and risk of the fix, not of the whole slice.
+- Reviewers search the whole review surface for every class of finding before they record, so one round reports all instances.
+- `scripts/layout.toml` accepts `[review.surface_reviewers]` to choose reviewers per change surface; production code is not overridable.
+- `handoff.py audit-autofix` audits every autofix the main session applied.
+
+## [0.1.24] - 2026-07-13
+
+- Project builds no longer run the harness's own test suites. `materialize` and the marketplace `setup.sh` run them once at install and fail loudly.
+- `handoff.py append` stamps each record's `ts` from the system clock and overwrites any supplied value.
+- The handoff board shows implement sessions, step durations and per-step cost, with a whole-slice total. Cost appears on Claude Code only.
+- `materialize` and `init` reject an unknown stack name instead of installing the core layer alone.
+
+## [0.1.23] - 2026-07-12
+
+- On the marketplace channel the doctor checks declared extra reviewers: a missing body, a missing `extensions` entry or an undeclared reviewer body fails.
+- An empty or all-unknown `[harness] tools` list fails the doctor on every channel.
+- Every `claude-pod` run drops all Linux capabilities.
+
+## [0.1.22] - 2026-07-11
+
+- Requirements and architecture conversations run in the main session. The specialist is dispatched once, with the decisions, to write the document.
+- A specialist that needs a human answer records a `consultation-request` addressed to the human. The pipeline halts, the main session asks, and the logged answer resumes the specialist.
+- A confirmed `/next` pick dispatches the product-requirements-expert directly, without the coordinator hop.
+- Each dispatch loads less fixed context: lookup tables move to a reference file, and the IDE skills load only when needed.
+
+## [0.1.21] - 2026-07-10
+
+- Review is sized to the change. A docs-only change draws only the doc-reviewer; a sensitive, multi-module or oversize change draws all four reviewers.
+- A new `review-planner` agent decides the roster for a small, clean production change. A fix round re-dispatches only the dissenting and implicated reviewers.
+- The handoff board renders every slice by default and shows fix dispatches; `--req-id` narrows to one slice.
+- `/materialize` keeps a reviewer agent declared in `[harness] extra_reviewers` instead of removing it as an orphan.
+- `claude-pod` is new: a container-confined Claude Code runner, installed at user level.
+
+## [0.1.20] - 2026-07-07
+
+- The `handoff-view` skill is now `handoff-board`. The command stays `handoff.py view`.
+- The route spec moves to `handoff-routing/route-spec.md`, which no agent preloads, and the installed handbook is shorter. The release estimated 8,000 to 9,000 fewer tokens per pipeline run.
+
+## [0.1.19] - 2026-07-06
+
+- `scripts/layout.toml` accepts `[harness] auto_grade`. Set to `false`, an approved slice ends without the automatic change-grader run; the grader stays runnable by hand.
+- `handoff.py view --color` forces colored output when the board runs through a pipe.
+
+## [0.1.18] - 2026-07-06
+
+- The three hooks in `.claude/hooks/` are Python files, replacing the `.sh` versions: `handoff-allow.py`, `handoff-log-guard.py` and `sendmessage-continue-only.py`.
+- `handoff.py route` decides the next step of a slice: dispatch, blocked or escalate. The main session follows it; the `pipeline-coordinator` handles only escalations and fresh intake.
+- A blocked decision always halts for the human, and a failed gate sends the errors back to the upstream agent.
+- `handoff.py view` and the `handoff-view` skill are new: a terminal board for one slice, with a reviewers-by-rounds matrix and the records in order.
+- `materialize` fails on an unparseable `scripts/layout.toml` instead of installing the full runtime.
+
+## [0.1.17] - 2026-07-05
+
+- The `pipeline-handoff` skill is split into `handoff-append` for agents that write records and `handoff-routing` for routing. `review-checklist` is now `review-workflow`.
+- A new hook, `.claude/hooks/handoff-log-guard.sh`, denies direct writes onto `.scratch/handoff.jsonl`. Records enter through `scripts/handoff.py` only.
+- The quality gate requires `python3 scripts/handoff.py validate` to pass, so a corrupted log fails the gate on every tool.
+- The doctor flags requirement ids that nearly match the `REQ` pattern, before the first pipeline append fails on them.
+
+## [0.1.16] - 2026-07-03
+
+- The reference gains an adoption guide, a glossary and a cross-tool strategy document. The marketplace setup skill states how to scaffold a project and declare `[harness] channel = "marketplace"`.
+
+## [0.1.15] - 2026-07-03
+
+- The Java review skills no longer hardcode a test-naming school or a no-mocks policy; both follow the project's briefs.
+- `cache-report.sh` finds the sessions of a project whose path contains a dot or an underscore. It reported "No sessions found" for such a path before.
+
+## [0.1.14] - 2026-07-02
+
+- The pipeline coordinator no longer writes files. The feature-implementer records an escalate finding in `.scratch/escalations.md`; the root session records aborts and reviewer stalls.
+- A reviewer that stops at its checkpoint tags the partial record `truncation`. The pipeline no longer halts on it, and the reviewer is re-invoked for the unreviewed surface.
+- A reviewer declared in `extra_reviewers` can append its `dispatch-start` record; the schema rejected it before.
+- The doctor reports a missing or unparseable `scripts/layout.toml` as a failure instead of crashing.
+- The statusline has an installer, `tools/harness-stats/install.sh`, which keeps existing `statusLine` settings.
+
+## [0.1.13] - 2026-07-01
+
+- An upgrade updates two project files that `/init` wrote once. Missing harness runtime paths are added to `.gitignore`, and each delivered hook is registered in `.claude/settings.json`.
+- Both updates only add: project ignore rules and other settings stay as they are. On the marketplace channel only the `.gitignore` update runs.
+- On the copy and manifest channels `/materialize` compares the other template-seeded files with their templates and proposes changes. A deliberate project change is kept.
+- On the manifest and marketplace channels the generic stack's `scripts/gate.sh` counts as harness runtime: it is ignored by git, and the doctor fails a tracked copy.
+
+## [0.1.12] - 2026-06-30
+
+- `docs/architecture-principles.md` is the only place a project states its tactical DDD and architecture rules. The review skills check the change against the brief as written.
+- The fixed "one aggregate per module" rule is gone from `design-validation`.
+
+## [0.1.11] - 2026-06-27
+
+- `CLAUDE.md` carries the harness release date on line 1, as `<!-- harness: YYYY-MM-DD -->`. Every materialize and marketplace setup refreshes it.
+- The doctor's `harness-stamp` check fails a `CLAUDE.md` with no stamp, a malformed stamp, or more than one.
+- Each brief's first line carries the same date stamp.
+
+## [0.1.10] - 2026-06-26
+
+- The `docs/architecture-principles.md` template ships a default DDD style: a domain core, an application service that owns the transaction, and a choice of persistence mappings.
+- A project adapts the style by editing that brief. The `design-validation` skills hold a fixed set of core checks and otherwise enforce the brief as written.
+
+## [0.1.9] - 2026-06-24
+
+- Five chapters of `CLAUDE.md` belong to the harness: Agent Usage, Memory, Writing Standards, Scratch Directory, and Documentation Updates. Every init, materialize and marketplace setup rewrites them in place, so project edits inside them are lost.
+- The doctor's `required-chapter` check fails a `CLAUDE.md` in which a managed chapter is missing or empty.
+- The orchestrator relays a pass or a routing hop in one line. A reviewer's findings and the change-grade report still reach the human in full.
+
+## [0.1.8] - 2026-06-22
+
+- The PRD format changes to narrative prose with inline `[REQ-XX-NNN]` tags and one "Done when" bullet per requirement. The per-requirement `Status` field is retired.
+- The doctor fails a PRD over 18,000 words or a system design over 12,000. `prd_max_words` and `system_design_max_words` under `[harness]` in `scripts/layout.toml` override the ceilings.
+- The doctor also fails a requirement id with no "Done when" bullet.
+- The Go stack gains the `goland` and `goland-doctor` skills: GoLand serves the agents as a read-only code oracle, as IntelliJ IDEA does for Java.
+
+## [0.1.7] - 2026-06-21
+
+- Reviewers no longer read the implementer's plan. They judge the change set against the durable `docs/`.
+- The new `scripts/changeset.sh` defines the change set once: the uncommitted tree against `HEAD`, untracked files included. The four reviewers and the change-grader read the same set.
+
+## [0.1.6] - 2026-06-21
+
+- Internal and documentation work; nothing a project notices.
+
+## [0.1.5] - 2026-06-20
+
+- Claude Code no longer prompts for the handoff log append. The new hook `.claude/hooks/handoff-allow.sh` allows a command that is solely a `scripts/handoff.py` call.
+- The hook must be registered in the project's `.claude/settings.json`. The doctor fails a delivered hook that is not registered, and `/materialize` proposes the entry.
+- The product-requirements-expert acts as a discussion partner: it pushes back once on a requirement it doubts, then records what the human decides.
+
+## [0.1.4] - 2026-06-18
+
+- A project can add reviewers to the four mandatory ones through `extra_reviewers` under `[harness]` in `scripts/layout.toml`.
+- An extra reviewer is named `*-reviewer` and is listed in `extensions`, so `/materialize` keeps it across upgrades.
+- The doctor fails a project in which one of the four mandatory reviewers is missing.
+
+## [0.1.3] - 2026-06-17
+
+- A generic stack serves a project that is neither Go nor Java Spring Boot. Init and materialize fall back to it when they recognize no build marker.
+- The project binds its toolchain in `scripts/stack.sh`, which holds five verbs: deps, format, lint, test, build. The harness-owned `scripts/gate.sh` runs them and fails while a verb is unbound.
+
+## [0.1.2] - 2026-06-16
+
+- Security becomes the ninth clause of the quality bar, `secure-by-design`.
+- A new project-owned brief, `docs/security-principles.md`, holds the project's trust-boundary map and its stack defaults. The `security-review` skill reads it.
+
+## [0.1.1] - 2026-06-14
+
+- The first tagged release ships the harness for two stacks, Go and Java Spring Boot, and four tools: Claude Code, Copilot CLI, OpenCode and Junie CLI. One `CLAUDE.md` is the rules file for all four.
+- Nine specialist agents build one slice at a time: a coordinator, a product-requirements-expert, a system-design-expert, a feature-implementer, four reviewers and a change-grader. Each appends a schema-validated record to `.scratch/handoff.jsonl`.
+- The pipeline's skills are `/new-feature`, `/next` and `/ship`. `/doctor` checks the project's `docs/` briefs and `scripts/layout.toml`.
+- A project installs through one of three channels, declared as `channel` in `scripts/layout.toml`: copy (runtime committed), manifest (runtime ignored by git), or marketplace (plugins).
+- `/init` scaffolds the project-owned files and `/materialize` installs or upgrades the runtime by complete replacement. Both run from the reference repository.

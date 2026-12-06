@@ -7,11 +7,24 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from _loader import load
+from _loader import ROOT, load
 
 retired_paths = load("retired_paths", "retired_paths.py")
 
-SEED_FLOOR = 24
+A_FLOOR = "v0.5.0"
+SECTIONED = (
+    "# header\n"
+    "\n"
+    "# retired after v0.4.9 (a label)\n"
+    "scripts/older.py\n"
+    "\n"
+    "# retired after v0.5.0 (on the floor)\n"
+    "scripts/kept.py\n"
+    "\n"
+    "# retired after v0.10.0 (a two-digit line)\n"
+    "# a comment inside the section\n"
+    "scripts/newer.py\n"
+)
 SOME_TAG = "v0.0.1"
 SOME_LABEL = "test"
 
@@ -94,10 +107,11 @@ class ConsumerPathMapping(unittest.TestCase):
 
 
 class LiveManifest(unittest.TestCase):
-    def test_the_live_manifest_is_well_formed_and_holds_the_seed_floor(self):
-        # The manifest is append-only, so the seed's count never shrinks.
-        entries = retired_paths.read_manifest()
-        self.assertGreaterEqual(len(entries), SEED_FLOOR)
+    def test_the_live_manifest_is_well_formed_and_inside_the_window(self):
+        self.assertTrue(retired_paths.read_manifest())
+        floor = (ROOT / "UPGRADE-FLOOR").read_text(encoding="utf-8").split()[1]
+        text = retired_paths.MANIFEST.read_text(encoding="utf-8")
+        self.assertEqual(retired_paths.window_problems(text, floor), [])
 
     def test_the_worktree_produced_set_is_consumer_relative(self):
         produced = retired_paths.produced_paths(None)
@@ -155,6 +169,41 @@ class Update(unittest.TestCase):
                 self.assertEqual(
                     retired_paths.update(SOME_TAG, SOME_LABEL, manifest), []
                 )
+
+
+class Window(unittest.TestCase):
+    def test_a_section_below_the_floor_is_a_problem(self):
+        problems = retired_paths.window_problems(SECTIONED, A_FLOOR)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("retired after v0.4.9", problems[0])
+
+    def test_releases_compare_as_numbers(self):
+        self.assertEqual(retired_paths.window_problems(SECTIONED, "v0.9.0")[2:], [])
+        self.assertEqual(len(retired_paths.window_problems(SECTIONED, "v0.9.0")), 2)
+
+    def test_an_entry_above_the_first_section_is_a_problem(self):
+        problems = retired_paths.window_problems("scripts/loose.py\n", A_FLOOR)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("scripts/loose.py", problems[0])
+
+    def test_a_malformed_floor_is_refused(self):
+        with self.assertRaises(SystemExit):
+            retired_paths.window_problems(SECTIONED, "0.5.0")
+
+    def test_trim_removes_the_sections_below_the_floor_and_nothing_else(self):
+        with tempfile.TemporaryDirectory() as td:
+            manifest = Path(td) / "retired-paths.txt"
+            manifest.write_text(SECTIONED)
+            self.assertEqual(retired_paths.trim(A_FLOOR, manifest), ["v0.4.9"])
+            text = manifest.read_text()
+            self.assertEqual(
+                retired_paths.read_manifest(manifest),
+                ["scripts/kept.py", "scripts/newer.py"],
+            )
+            self.assertTrue(text.startswith("# header\n\n# retired after v0.5.0"))
+            self.assertIn("# a comment inside the section\n", text)
+            self.assertEqual(retired_paths.trim(A_FLOOR, manifest), [])
+            self.assertEqual(manifest.read_text(), text)
 
 
 if __name__ == "__main__":

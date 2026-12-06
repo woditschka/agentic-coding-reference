@@ -1517,47 +1517,5 @@ class VibeConfig(DoctorCase):
         self.assertEqual(self.statuses("vibe-config"), [doctor.SKIP])
 
 
-class LegacyPluginKeys(unittest.TestCase):
-    def setUp(self):
-        self.root = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.root)
-
-    def rows(self):
-        return doctor.check_legacy_plugin_keys(self.root)
-
-    def write_settings(self, name, payload):
-        (self.root / ".claude").mkdir(parents=True, exist_ok=True)
-        (self.root / ".claude" / name).write_text(payload, encoding="utf-8")
-
-    def test_no_settings_file_passes(self):
-        self.assertEqual(self.rows()[0].status, doctor.PASS)
-
-    def test_current_keys_pass(self):
-        self.write_settings(
-            "settings.json",
-            '{"enabledPlugins":{"agent-team-spring-boot@agent-team":true}}',
-        )
-        self.assertEqual(self.rows()[0].status, doctor.PASS)
-
-    def test_a_legacy_enabled_plugin_warns_with_the_migration(self):
-        self.write_settings(
-            "settings.json",
-            '{"enabledPlugins":{"spring-boot-claude@agentic-harness":true}}',
-        )
-        row = self.rows()[0]
-        self.assertEqual(row.status, doctor.WARN)
-        self.assertIn("spring-boot-claude@agentic-harness", row.detail)
-        self.assertIn("marketplace-setup", row.detail)
-
-    def test_a_legacy_marketplace_entry_in_the_local_layer_warns(self):
-        self.write_settings(
-            "settings.local.json",
-            '{"extraKnownMarketplaces":{"agentic-harness":{}}}',
-        )
-        row = self.rows()[0]
-        self.assertEqual(row.status, doctor.WARN)
-        self.assertIn("settings.local.json", row.detail)
-
-
 if __name__ == "__main__":
     unittest.main(verbosity=2)

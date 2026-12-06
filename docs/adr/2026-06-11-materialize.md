@@ -1,6 +1,8 @@
 # Materialize Is a Complete Replacement Run From the Root
 
-**Status:** Accepted
+**Status:** Accepted (the retired-paths manifest bounded to the upgrade window by [2026-12-06](2026-12-06-an-upgrade-moves-one-minor-line-at-a-time.md))
+
+> Amendment 2026-12-06: the manifest no longer holds every retirement since the first release. It holds the sections retired after the upgrade floor, and an install older than the floor is offered a fresh install. The orphan classification, the install-time verification and the rest of this record stand.
 
 ## Context
 

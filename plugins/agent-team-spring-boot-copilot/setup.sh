@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install the harness engine sliver into the consuming project.
 #
-#   bash <plugin>/setup.sh [target-project-dir]   # default: $PWD
+#   bash <plugin>/setup.sh [target-project-dir] [--fresh]   # default: $PWD
 #
 # Run this after installing an agent-team plugin from the marketplace,
 # and AGAIN after every plugin update: the plugin cache advances on update,
@@ -23,10 +23,30 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-target_arg="${1:-$PWD}"
+fresh=""
+target_arg=""
+for arg in "$@"; do
+  case "$arg" in
+    --fresh) fresh="--fresh" ;;
+    *) target_arg="$arg" ;;
+  esac
+done
+target_arg="${target_arg:-$PWD}"
 target="$(cd "$target_arg" && pwd)"
 src="$here/_engine"
 [ -d "$src" ] || { echo "setup: bundled engine payload not found at $src" >&2; exit 1; }
+
+# The upgrade window: this release upgrades an install of its own minor line
+# or the line before, named by the bundled UPGRADE-FLOOR. The project's rules
+# file carries the release date of its installed harness. An older install
+# stops here, before the first write, with exit 3; --fresh installs over it
+# and migrates nothing. The marketplace-setup skill makes that offer.
+# shellcheck disable=SC2086  # the flag is one word or nothing
+python3 -I -B "$here/upgrade_floor.py" check "$target" "$here/UPGRADE-FLOOR" $fresh || {
+  rc=$?
+  [ "$rc" -eq 3 ] || echo "setup: the upgrade-window check failed; nothing was installed" >&2
+  exit "$rc"
+}
 
 # Channel sanity: this script is the marketplace channel's installer. A
 # layout.toml declaring another channel means a later /materialize would
@@ -86,16 +106,6 @@ PY
     echo "WARNING: gate-vocabulary check skipped — the doctor reports the layout: ${missing:-no detail}" >&2
   fi
 fi
-
-# Pre-v0.2.0 registration keys: the agent-team rename made any settings entry
-# keyed on the old agentic-harness marketplace dead config — updates silently
-# stop matching. Advisory; the doctor's legacy-keys check repeats it.
-for settings in "$target/.claude/settings.json" "$target/.claude/settings.local.json"; do
-  if [ -f "$settings" ] && grep -q 'agentic-harness' "$settings"; then
-    echo "WARNING: $settings still references the pre-v0.2.0 'agentic-harness' marketplace." >&2
-    echo "         Migrate once: remove that marketplace, add agent-team, reinstall the plugin, re-run this setup (adoption guide § Upgrading)." >&2
-  fi
-done
 
 # Every file setup writes must land inside the project: the engine files, and
 # the two project files it refreshes in place, .gitignore and AGENTS.md. A
@@ -159,7 +169,7 @@ while IFS= read -r -d '' f; do
 done < <(cd "$src" && find . -type f ! -name '.gitignore-block' -print0)
 
 # Retired-path pruning — the removal half of the upgrade. The bundled
-# retired-paths.txt is the cumulative manifest of consumer-relative paths the
+# retired-paths.txt is the manifest of consumer-relative paths the
 # harness once produced and no longer does; prune-retired.py removes those
 # inside the engine-sliver namespaces this channel's installs own, and only
 # reports the rest for hand removal. Guards: a path the current _engine still

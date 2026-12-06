@@ -61,13 +61,41 @@ plan-file ADR of 2026-10-20 is the form such an arm takes.
    arm with its recorded result; a pending arm stops here. Ask the user to
    confirm or override.
 
-4. **Run the script** with the agreed version:
+   **A new minor line closes the upgrade window by one line**
+   ([ADR](../../../docs/adr/2026-12-06-an-upgrade-moves-one-minor-line-at-a-time.md)).
+   When the proposed or the overriding version starts a line, say so before
+   the confirmation: name the line whose installs are no longer upgraded, the
+   new floor, and the upgrade aids that leave with it. The script moves
+   `harness/UPGRADE-FLOOR` and trims `harness/retired-paths.txt`; any other
+   aid introduced two lines back is removed in a commit before the cut. A
+   patch release keeps the window, whatever it carries.
+
+4. **Write the changelog notes.** `CHANGELOG.md` at the root says what each
+   release means for a project that uses the harness. The notes of this
+   release sit under `## [Unreleased]`; the script stamps them and refuses a
+   cut without any.
+   - The style is stated once, in the root `AGENTS.md` § Changelog Entries:
+     one flat list of what a project notices, in its terms, closed by one
+     `**To upgrade:**` line. Follow it; the battery fails a section that
+     leaves the form.
+   - Read what is already under the heading, then the commits since the
+     baseline. Add a line for each change a project notices that has none,
+     and order the list with the most disruptive first.
+   - Check every line against the tree: the rule it names exists in this
+     release, under the name written.
+   - Show the section to the user and apply their wording. Commit it as
+     `docs: write the changelog notes for <version>` before the cut, so the
+     tree is clean.
+
+5. **Run the script** with the agreed version:
    ```bash
    harness/release-version.sh <new-version>
    ```
    It guards: MAJOR.MINOR.PATCH shape, strictly greater than `harness/VERSION`,
-   clean tree. It records the cycle's runtime retirements
-   (`harness/retired_paths.py update`), stamps `VERSION` + `VERSION-DATE` (and
+   clean tree, changelog notes waiting. It stamps those notes as the
+   release's section, records the cycle's runtime retirements
+   (`harness/retired_paths.py update`), moves the upgrade floor and trims the
+   manifest at the first release of a minor line, stamps `VERSION` + `VERSION-DATE` (and
    the adoption guide's team-pinning `ref` example), runs
    `propagate-harness.sh`, then creates the `chore(release)` commit and the
    annotated tag.
@@ -77,7 +105,7 @@ plan-file ADR of 2026-10-20 is the form such an arm takes.
    propagation wholesale (mechanics in the script), then aborts with nothing
    committed — fix at source, re-run the same version.
 
-5. **Stop.** Relay the push command the script prints — do not execute it
+6. **Stop.** Relay the push command the script prints — do not execute it
    ([push requires approval](../../../AGENTS.md)). `scripts/push.sh` lists the
    release commit and the tag, asks once, runs the battery, then pushes both.
    After the tag is pushed, a GitHub Release can be promoted from it later.

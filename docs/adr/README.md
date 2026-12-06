@@ -41,7 +41,7 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-06-04 | [The Dispatch Lifecycle Is Observable From the Ledger Alone](2026-06-04-dispatch-lifecycle.md) | Accepted (stop guard widened to every owed dispatch by [2026-11-28](2026-11-28-the-root-is-held-while-a-dispatch-is-owed.md)) |
 | 2026-06-05 | [The Change-Grader: A Terminal Advisory Read That Names the Reading Depth](2026-06-05-the-change-grader.md) | Accepted |
 | 2026-06-07 | [The Decision Log Lives at the Root, Is Rewritable Until Published, and Is Compacted at a Boundary](2026-06-07-the-decision-log.md) | Accepted |
-| 2026-06-11 | [Materialize Is a Complete Replacement Run From the Root](2026-06-11-materialize.md) | Accepted |
+| 2026-06-11 | [Materialize Is a Complete Replacement Run From the Root](2026-06-11-materialize.md) | Accepted (the retired-paths manifest bounded to the upgrade window by [2026-12-06](2026-12-06-an-upgrade-moves-one-minor-line-at-a-time.md)) |
 | 2026-06-11 | [Judgment Roles Run the Premium Tier; the Ledger Routes Routine Work to the Checklist Tier](2026-06-11-model-tiering.md) | Accepted |
 | 2026-06-12 | [The Project's Docs Are the Harness–Project API](2026-06-12-docs-as-harness-project-api.md) | Accepted |
 | 2026-06-13 | [Documentation Standards Ship as Runtime, With a Budget, Provenance, and Stack Fragments](2026-06-13-documentation-standards.md) | Accepted |
@@ -91,3 +91,4 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-12-04 | [vibe-dev Leaves Selection to the Terminal](2026-12-04-vibe-dev-leaves-selection-to-the-terminal.md) | Accepted |
 | 2026-12-05 | [A Push Runs the Battery Before It Connects](2026-12-05-a-push-runs-the-battery-before-it-connects.md) | Accepted |
 | 2026-12-05 | [The Commit-and-Push Skill Is `ship-it`](2026-12-05-the-commit-and-push-skill-is-ship-it.md) | Accepted |
+| 2026-12-06 | [An Upgrade Moves One Minor Line at a Time](2026-12-06-an-upgrade-moves-one-minor-line-at-a-time.md) | Accepted |

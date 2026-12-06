@@ -268,6 +268,30 @@ install_sim() {
     echo "FAIL[$plugin]: setup.sh installed before refusing two authored rules files" >&2; fail=1; return
   fi
 
+  # An install older than the upgrade floor must stop setup BEFORE the engine
+  # lands, with exit 3 and the way forward; --fresh installs over it and
+  # stamps the release date.
+  local aged="$tmp/aged-$plugin" aged_rc=0 aged_out
+  mkdir -p "$aged"
+  printf '<!-- harness: 2026-01-01 -->\n# Rules\n' > "$aged/AGENTS.md"
+  aged_out="$(bash "$cache/setup.sh" "$aged" 2>&1)" || aged_rc=$?
+  if [ "$aged_rc" -ne 3 ] || ! grep -q -- '--fresh' <<<"$aged_out"; then
+    echo "FAIL[$plugin]: setup.sh did not stop an install below the upgrade floor with exit 3 (got $aged_rc)" >&2; fail=1; return
+  fi
+  if [ -e "$aged/scripts" ] || [ -e "$aged/.gitignore" ]; then
+    echo "FAIL[$plugin]: setup.sh installed before stopping at the upgrade floor" >&2; fail=1; return
+  fi
+  if ! bash "$cache/setup.sh" "$aged" --fresh >/dev/null 2>&1; then
+    echo "FAIL[$plugin]: setup.sh --fresh did not install over an older harness" >&2; fail=1; return
+  fi
+  if [ ! -f "$aged/scripts/agent-team/handoff.py" ] ||
+    ! grep -q -F "harness: $(cat "$cache/VERSION-DATE")" <<<"$(head -n 1 "$aged/AGENTS.md")"; then
+    echo "FAIL[$plugin]: setup.sh --fresh left no engine or no release date" >&2; fail=1; return
+  fi
+  if ! bash "$cache/setup.sh" "$aged" >/dev/null 2>&1; then
+    echo "FAIL[$plugin]: setup.sh stopped an upgrade inside the window" >&2; fail=1; return
+  fi
+
   # A symlinked .claude must stop setup BEFORE the engine lands: the copy would
   # otherwise write the engine's templates into whatever the link points at.
   local linked="$tmp/linked-$plugin" outside="$tmp/outside-$plugin"
@@ -330,24 +354,24 @@ install_sim() {
   # directory beside it, a retired name under scripts/ still stays.
   rm -rf "$consumer/scripts/agent-team"
   printf 'the project wrote this\n' > "$consumer/scripts/handoff.py"
-  printf 'mine\n' > "$consumer/scripts/score-change.py"
+  printf 'mine\n' > "$consumer/scripts/accounting.py"
   if ! bash "$cache/setup.sh" "$consumer" >/dev/null 2>&1; then
     echo "FAIL[$plugin]: setup.sh re-run (project-owned handoff.py) exited non-zero" >&2; fail=1; return
   fi
-  if [ ! -f "$consumer/scripts/score-change.py" ] || [ ! -f "$consumer/scripts/handoff.py" ]; then
+  if [ ! -f "$consumer/scripts/accounting.py" ] || [ ! -f "$consumer/scripts/handoff.py" ]; then
     echo "FAIL[$plugin]: setup.sh pruned beside a handoff.py that is no former router" >&2; fail=1; return
   fi
   rm -rf "$consumer/scripts/agent-team"
   printf 'DEFAULT_LOG = ".scratch/handoff.jsonl"\n' > "$consumer/scripts/handoff.py"
-  printf 'stale\n' > "$consumer/scripts/score-change.py"
-  printf 'mine\n' > "$consumer/scripts/cc_accounting.py"
+  printf 'stale\n' > "$consumer/scripts/accounting.py"
+  printf 'mine\n' > "$consumer/scripts/backlog.py"
   python3 - "$consumer/scripts/layout.toml" <<'PY'
 import sys
 p = sys.argv[1]
 t = open(p).read()
 assert "\nextensions = []\n" in t, "skeleton extensions line moved"
 t = t.replace(
-    "\nextensions = []\n", '\nextensions = ["scripts/cc_accounting.py"]\n', 1
+    "\nextensions = []\n", '\nextensions = ["scripts/backlog.py"]\n', 1
 )
 open(p, "w").write(t)
 PY
@@ -355,39 +379,39 @@ PY
   if ! pout="$(bash "$cache/setup.sh" "$consumer" 2>&1)"; then
     echo "FAIL[$plugin]: setup.sh re-run (retired prune) exited non-zero" >&2; fail=1; return
   fi
-  if [ -f "$consumer/scripts/score-change.py" ]; then
-    echo "FAIL[$plugin]: setup.sh left the retired scripts/score-change.py in place" >&2; fail=1; return
+  if [ -f "$consumer/scripts/accounting.py" ]; then
+    echo "FAIL[$plugin]: setup.sh left the retired scripts/accounting.py in place" >&2; fail=1; return
   fi
-  if ! grep -q 'prune: removed scripts/score-change.py' <<<"$pout"; then
+  if ! grep -q 'prune: removed scripts/accounting.py' <<<"$pout"; then
     echo "FAIL[$plugin]: prune did not report the removal" >&2; fail=1; return
   fi
-  if [ ! -f "$consumer/scripts/cc_accounting.py" ]; then
+  if [ ! -f "$consumer/scripts/backlog.py" ]; then
     echo "FAIL[$plugin]: prune deleted a declared extension at a retired path" >&2; fail=1; return
   fi
-  if ! grep -q 'prune: kept scripts/cc_accounting.py' <<<"$pout"; then
+  if ! grep -q 'prune: kept scripts/backlog.py' <<<"$pout"; then
     echo "FAIL[$plugin]: prune did not report the kept extension" >&2; fail=1; return
   fi
 
   # Once the engine directory exists, a file beside it is the project's, and a
   # retired name on it is a coincidence: the next run leaves it.
-  printf 'mine now\n' > "$consumer/scripts/score-change.py"
+  printf 'mine now\n' > "$consumer/scripts/accounting.py"
   if ! bash "$cache/setup.sh" "$consumer" >/dev/null 2>&1; then
     echo "FAIL[$plugin]: setup.sh re-run (project script at a retired name) exited non-zero" >&2; fail=1; return
   fi
-  if [ ! -f "$consumer/scripts/score-change.py" ]; then
+  if [ ! -f "$consumer/scripts/accounting.py" ]; then
     echo "FAIL[$plugin]: setup.sh pruned a project script beside the engine directory" >&2; fail=1; return
   fi
-  rm -f "$consumer/scripts/score-change.py"
+  rm -f "$consumer/scripts/accounting.py"
   # Restore the pristine consumer for the checks below — the extension probe
   # was scenario scaffolding, not part of the simulated project.
-  rm -f "$consumer/scripts/cc_accounting.py"
+  rm -f "$consumer/scripts/backlog.py"
   python3 - "$consumer/scripts/layout.toml" <<'PY'
 import sys
 p = sys.argv[1]
 t = open(p).read()
 open(p, "w").write(
     t.replace(
-        '\nextensions = ["scripts/cc_accounting.py"]\n', "\nextensions = []\n", 1
+        '\nextensions = ["scripts/backlog.py"]\n', "\nextensions = []\n", 1
     )
 )
 PY

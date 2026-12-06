@@ -85,7 +85,9 @@ Every import edge under `core/scripts` is declared in the battery's allow table 
 |---|---|---|
 | `registry.py` | library | The rosters: stacks, tools and their agent surfaces, channels, the engine sliver, the stack markers, the one layout reader |
 | `write_guard.py` | library | The confined-write choke point: every tree-rewriting write passes through a declared scope |
-| `retired_paths.py` | library and CLI | The retired-paths manifest: parse, coverage, and the release-time update |
+| `retired_paths.py` | library and CLI | The retired-paths manifest: parse, coverage, the release-time update, and the trim to the upgrade floor |
+| `changelog.py` | library and CLI | The changelog's release headings: the check against the stamped release, and the stamp of the unreleased notes at a cut |
+| `upgrade_floor.py` | library and CLI | The upgrade-window check: a project's stamped release date against `UPGRADE-FLOOR`, before an install writes |
 | `materialize.py` | application | Copy core then the stack slice into a target, channel- and tool-aware; report extras; delete only a symlink between the two rules-file names |
 | `init.py` | application | Scaffold the project-owned files; never overwrite |
 | `refresh-settings.py`, `refresh-gitignore.py`, `rules-file/refresh-chapters.py` | applications | Ensure-present refreshers of the three project-owned files the harness co-owns |
@@ -159,7 +161,7 @@ Run folders are ground truth and every view is derived; a development version's 
 | Registry rosters | One definition of stacks, tools, channels, and the engine sliver, imported by every producer script and bundled into every plugin | `registry.py` | [ADR](adr/2026-06-14-distribution-channels.md) |
 | Write guard | A context-scoped allowlist of roots; a write outside it fails closed; delete verbs never follow symlinks | `write_guard.py` | [ADR](adr/2026-07-02-tiered-maintainer-workflow.md) |
 | Confinement policy | One manifest of sanctioned writers, spawners, egress, and network; a stale sanction fails | `confinement-policy.toml`, `verify_harness/checks/confinement.py` | same ADR |
-| Retired-paths manifest | Cumulative and append-only; the release script appends the set difference between the last tag and the working tree | `retired-paths.txt`, `retired_paths.py` | [ADR](adr/2026-06-11-materialize.md) |
+| Retired-paths manifest | Holds the upgrade window; the release script appends the set difference between the last tag and the working tree, and removes the sections below the floor at the first release of a minor line | `retired-paths.txt`, `retired_paths.py` | [ADR](adr/2026-12-06-an-upgrade-moves-one-minor-line-at-a-time.md) |
 | Managed chapters | The harness-owned chapters of a consumer's rules file, replaced heading to heading; the stamp line is the reserved token | `rules-file/refresh-chapters.py` | [ADR](adr/2026-06-12-docs-as-harness-project-api.md) |
 | Handbook delta | The pinned line-set difference between the root handbook and the shipped copy | `handbook-delta.expected` | [ADR](adr/2026-07-02-tiered-maintainer-workflow.md) |
 | Enforcer tactic pin | The judged set of stack-enforcer checklist lines naming a building block or annotation without citing the brief; a new line fails until judged | `enforcer-tactics.expected` | [ADR](adr/2026-06-13-documentation-standards.md) |

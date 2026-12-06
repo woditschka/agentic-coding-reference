@@ -2,10 +2,12 @@
 """Upgrade a consumer scaffolded by a past release with the current tree, on every stack and channel.
 
 The consumer is built by the release's own scaffolder and installer, read out of
-git, so the test holds the upgrade a real project goes through: the rules file
-renamed to AGENTS.md with the project's text kept, the managed chapters
-refreshed, the session-start hook silent, and the installed doctor free of
-failures.
+git, so the test holds the upgrade a real project goes through. A release older
+than the upgrade floor stops before the first write and installs with
+--fresh: the rules file renamed to AGENTS.md with the project's text kept,
+the managed chapters refreshed, the session-start hook silent, and the
+installed doctor free of failures. The floor release itself upgrades with no
+flag.
 """
 
 import io
@@ -28,6 +30,10 @@ REPO = ROOT.parent
 # scaffold predates the gate table; both upgrade to a clean doctor.
 LAST_CLAUDE_MD_RELEASE = "v0.4.13"
 EARLY_RELEASE = "v0.2.0"
+# The oldest release the current tree upgrades, as the tree itself ships it.
+FLOOR_RELEASE = (ROOT / "UPGRADE-FLOOR").read_text(encoding="utf-8").split()[1]
+OUTSIDE_WINDOW_EXIT = 3
+FRESH = "--fresh"
 STACKS = ("go", "java-spring-boot", "generic")
 BUILD_MARKER = {"go": "go.mod", "java-spring-boot": "build.gradle"}
 PLUGIN = {
@@ -52,7 +58,7 @@ def setUpModule():
         )
     holder = tempfile.TemporaryDirectory()
     _holders.append(holder)
-    for tag in (LAST_CLAUDE_MD_RELEASE, EARLY_RELEASE):
+    for tag in (LAST_CLAUDE_MD_RELEASE, EARLY_RELEASE, FLOOR_RELEASE):
         archive = subprocess.run(
             [git, "-C", str(REPO), "archive", tag, "harness", "plugins"],
             capture_output=True,
@@ -93,6 +99,15 @@ class UpgradeCase(unittest.TestCase):
     def must(self, result):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result
+
+    def assert_stopped_untouched(self, result, project):
+        # An install older than the floor stops before the first write.
+        self.assertEqual(result.returncode, OUTSIDE_WINDOW_EXIT, result.stderr)
+        self.assertIn("CLAUDE.md records a harness of", result.stderr)
+        self.assertIn(FRESH, result.stderr)
+        self.assertFalse((project / "AGENTS.md").exists())
+        self.assertIn(OWNED_LINE, (project / "CLAUDE.md").read_text(encoding="utf-8"))
+        self.assertFalse((project / "scripts" / "agent-team").exists())
 
     def assert_unmigrated_notice(self, hook, project):
         # Before the upgrade the new hook names the file still to rename.
@@ -170,6 +185,17 @@ class CopyAndManifest(UpgradeCase):
             )
         )
         self.add_project_text(project)
+        self.assert_stopped_untouched(
+            run(
+                sys.executable,
+                "-B",
+                ROOT / "materialize.py",
+                stack,
+                project,
+                "--no-verify",
+            ),
+            project,
+        )
         result = self.must(
             run(
                 sys.executable,
@@ -178,6 +204,7 @@ class CopyAndManifest(UpgradeCase):
                 stack,
                 project,
                 "--no-verify",
+                FRESH,
             )
         )
         self.assertIn("rules file: CLAUDE.md → AGENTS.md", result.stdout)
@@ -190,7 +217,7 @@ class CopyAndManifest(UpgradeCase):
             (project if channel == "copy" else ROOT / "core") / RULES_FILE_GUARD,
             project,
         )
-        # A second upgrade finds nothing left to migrate.
+        # A second upgrade is inside the window and finds nothing left to migrate.
         again = self.must(
             run(
                 sys.executable,
@@ -203,13 +230,59 @@ class CopyAndManifest(UpgradeCase):
         )
         self.assertNotIn("rules file:", again.stdout)
 
-    def test_every_stack_and_channel_upgrades_from_the_last_claude_md_release(self):
+    def test_every_stack_and_channel_upgrades_from_the_floor_release(self):
+        old = _releases[FLOOR_RELEASE] / "harness"
+        for stack in STACKS:
+            for channel in ("copy", "manifest"):
+                with self.subTest(stack=stack, channel=channel):
+                    project = self.a_project(stack)
+                    self.must(
+                        run(
+                            sys.executable,
+                            "-B",
+                            old / "init.py",
+                            stack,
+                            project,
+                            SOME_NAME,
+                            SOME_DESCRIPTION,
+                            "",
+                            "claude",
+                            channel,
+                        )
+                    )
+                    self.must(
+                        run(
+                            sys.executable,
+                            "-B",
+                            old / "materialize.py",
+                            stack,
+                            project,
+                            "--no-verify",
+                        )
+                    )
+                    self.must(
+                        run(
+                            sys.executable,
+                            "-B",
+                            ROOT / "materialize.py",
+                            stack,
+                            project,
+                            "--no-verify",
+                        )
+                    )
+                    self.assertTrue(
+                        (project / "scripts" / "agent-team" / "doctor.py").is_file()
+                    )
+
+    def test_every_stack_and_channel_installs_fresh_over_the_last_claude_md_release(
+        self,
+    ):
         for stack in STACKS:
             for channel in ("copy", "manifest"):
                 with self.subTest(stack=stack, channel=channel):
                     self.upgrade(LAST_CLAUDE_MD_RELEASE, stack, channel)
 
-    def test_every_stack_and_channel_upgrades_from_an_early_release(self):
+    def test_every_stack_and_channel_installs_fresh_over_an_early_release(self):
         for stack in STACKS:
             for channel in ("copy", "manifest"):
                 with self.subTest(stack=stack, channel=channel):
@@ -217,7 +290,7 @@ class CopyAndManifest(UpgradeCase):
 
 
 class Marketplace(UpgradeCase):
-    def test_every_stack_upgrades_through_the_plugin_setup(self):
+    def test_every_stack_installs_fresh_through_the_plugin_setup(self):
         for stack in STACKS:
             with self.subTest(stack=stack):
                 old = _releases[LAST_CLAUDE_MD_RELEASE] / "plugins" / PLUGIN[stack]
@@ -242,9 +315,9 @@ class Marketplace(UpgradeCase):
                     REPO / "plugins" / PLUGIN[stack] / PLUGIN_RULES_FILE_GUARD,
                     project,
                 )
-                result = self.must(
-                    run("bash", REPO / "plugins" / PLUGIN[stack] / "setup.sh", project)
-                )
+                setup = REPO / "plugins" / PLUGIN[stack] / "setup.sh"
+                self.assert_stopped_untouched(run("bash", setup, project), project)
+                result = self.must(run("bash", setup, project, FRESH))
                 self.assertIn("rules file: CLAUDE.md → AGENTS.md", result.stdout)
                 self.assert_migrated(project)
                 plugin = REPO / "plugins" / PLUGIN[stack]

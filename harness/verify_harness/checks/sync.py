@@ -15,8 +15,10 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
+import changelog
 import registry
 import retired_paths
+import upgrade_floor
 from registry import STACKS, TOOLS
 
 from verify_harness.battery import Battery, RenderCheck, check_render_faithful
@@ -2661,12 +2663,97 @@ def _live_manifest_entries(entries: list[str], produced: set[str]) -> list[str]:
     )
 
 
+def expected_floor(version: str, tags: list[str]) -> str | None:
+    """Return the first release of the minor line before the version's own, or None when no tag names one."""
+    own = retired_paths.release_key(f"v{version}")[:2]
+    earlier = [tag for tag in tags if retired_paths.release_key(tag)[:2] < own]
+    if not earlier:
+        return None
+    line = max(retired_paths.release_key(tag)[:2] for tag in earlier)
+    return min(
+        (tag for tag in earlier if retired_paths.release_key(tag)[:2] == line),
+        key=retired_paths.release_key,
+    )
+
+
+def _git_lines(*argv: str) -> list[str] | None:
+    proc = subprocess.run(
+        ["git", *argv], capture_output=True, text=True, cwd=ROOT, check=False
+    )
+    return proc.stdout.split() if proc.returncode == 0 else None
+
+
+def check_upgrade_floor(b: Battery) -> None:
+    """Hold harness/UPGRADE-FLOOR to the first release of the previous minor line, and the manifest to the floor."""
+    try:
+        floor = upgrade_floor.read_floor(HERE / "UPGRADE-FLOOR")
+    except upgrade_floor.FloorError as exc:
+        b.fail(f"harness/UPGRADE-FLOOR: {exc}")
+        return
+    outside = retired_paths.window_problems(
+        retired_paths.MANIFEST.read_text(encoding="utf-8"), floor.release
+    )
+    for problem in outside:
+        b.fail(f"retired-paths.txt: {problem}")
+    if outside:
+        return
+    version = (HERE / "VERSION").read_text(encoding="utf-8").strip()
+    tags = [
+        tag
+        for tag in _git_lines("tag", "--list", "v*") or []
+        if re.fullmatch(r"v\d+\.\d+\.\d+", tag)
+    ]
+    expected = expected_floor(version, tags)
+    if expected is None:
+        if b.strict:
+            b.fail(
+                "no v* tag of an earlier minor line reachable — the upgrade "
+                "floor cannot be checked (CI: checkout fetch-depth: 0)"
+            )
+        else:
+            b.skip("no v* tag of an earlier minor line — upgrade floor not checked")
+        return
+    dated = _git_lines("show", f"{expected}:harness/VERSION-DATE") or []
+    shipped = f"{floor.date.isoformat()} {floor.release}"
+    wanted = f"{''.join(dated)} {expected}"
+    if shipped != wanted:
+        b.fail(
+            f"harness/UPGRADE-FLOOR holds '{shipped}', but the first release of "
+            f"the line before v{version} is '{wanted}'"
+        )
+        return
+    b.record_pass(f"v{version} upgrades an install of {wanted} or later")
+
+
+def check_release_list(b: Battery) -> None:
+    """Hold the changelog's newest release section to the stamped version and release date."""
+    version = (HERE / "VERSION").read_text(encoding="utf-8").strip()
+    date = (HERE / "VERSION-DATE").read_text(encoding="utf-8").strip()
+    if not changelog.CHANGELOG.is_file():
+        b.fail("CHANGELOG.md missing")
+        return
+    text = changelog.CHANGELOG.read_text(encoding="utf-8")
+    found = changelog.problems(text, version, date)
+    for problem in found:
+        b.fail(f"CHANGELOG.md: {problem}")
+    if not found:
+        b.record_pass(
+            f"changelog: {len(changelog.releases(text))} releases, newest v{version}"
+        )
+
+
 def check_retired_paths(b: Battery) -> None:
-    """Hold the retired-paths manifest current in both directions."""
-    b.note("retired-paths manifest (deletions covered; no live entry)")
+    """Hold the retired-paths manifest inside the upgrade window and current in both directions."""
+    b.note("retired-paths manifest (upgrade window; deletions covered; no live entry)")
     if not retired_paths.MANIFEST.is_file():
         b.fail("harness/retired-paths.txt missing")
         return
+    check_upgrade_floor(b)
+    check_release_list(b)
+    _check_manifest_coverage(b)
+
+
+def _check_manifest_coverage(b: Battery) -> None:
     entries, problems = retired_paths.parse_manifest(
         retired_paths.MANIFEST.read_text(encoding="utf-8")
     )

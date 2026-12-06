@@ -83,7 +83,7 @@ claude
 > /materialize ../my-service       # installs the runtime; project files are kept
 ```
 
-An upgrade replaces the runtime whole (skills, agents, schemas, `scripts/agent-team/`) and keeps every project-owned file. Those files, and the specialist whose opinion each brief carries:
+An upgrade replaces the runtime whole (skills, agents, schemas, `scripts/agent-team/`) and keeps every project-owned file. It works from the current or the previous minor line; an older install is offered a fresh one ([the upgrade window](docs/adoption-guide.md#the-upgrade-window)). What each release asks of your project is in the [changelog](CHANGELOG.md). Those files, and the specialist whose opinion each brief carries:
 
 ```text
 my-service/

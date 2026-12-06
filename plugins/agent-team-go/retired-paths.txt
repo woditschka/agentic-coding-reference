@@ -1,4 +1,4 @@
-# Retired runtime paths — consumer-relative, cumulative, append-only.
+# Retired runtime paths — consumer-relative, held for the upgrade window.
 #
 # Every path here was once produced by the harness runtime (core ∪ stack) and
 # no longer is. One path per line; a trailing slash retires a whole directory.
@@ -11,7 +11,13 @@
 # release-version.sh runs it on every cut, and the battery's retired-paths
 # check (step 3k) fails when a deletion is missing here — or when an entry is
 # reintroduced without being removed from this list. Never rewrite or reorder
-# existing entries; append only. Comments are whole-line only.
+# an entry inside a section. Comments are whole-line only.
+#
+# Every section opens with `# retired after v<release> (<label>)`. A release
+# upgrades an install of the floor in harness/UPGRADE-FLOOR or later, so a
+# section retired after a release older than the floor serves no supported
+# install: `harness/retired_paths.py trim` removes it at the first release of
+# a minor line, and the battery fails on one that stays.
 #
 # Channel scope: the marketplace pruner deletes only inside the engine-sliver
 # namespaces (scripts/, schemas/scratch/, .claude/templates/) and never under
@@ -19,46 +25,6 @@
 # /materialize skill removes them on the copy and manifest channels. A path
 # one stack retires while another still ships it never enters this list —
 # that stack's consumers keep the judgment path for it.
-
-# seed (recorded 2026-08-20): retirements across v0.1.1..v0.3.6, derived from
-# the tagged runtime trees; whole retired skills listed as directories
-.claude/hooks/handoff-allow.sh
-.claude/hooks/handoff-log-guard.sh
-.claude/hooks/sendmessage-continue-only.sh
-.claude/skills/doc-review/
-.claude/skills/handoff-view/
-.claude/skills/pipeline-handoff/
-.claude/skills/review-checklist/
-.claude/skills/security-review/
-scripts/brief-expectations.toml
-scripts/brief_doctor.py
-scripts/cc_accounting.py
-scripts/score-change.py
-scripts/test_brief_doctor.py
-scripts/test_cc_accounting.py
-scripts/test_handoff.py
-scripts/test_score_change.py
-
-# seed (recorded 2026-08-20): the pre-package flat engine layout (ADR
-# 2026-07-17 runtime-package-layout) — retired between tags, documented in the
-# marketplace setup skill's upgrade note
-scripts/handoff_records.py
-scripts/handoff_route.py
-scripts/handoff_schema.py
-scripts/handoff_view.py
-scripts/test_handoff_records.py
-scripts/test_handoff_route.py
-scripts/test_handoff_schema.py
-scripts/test_handoff_view.py
-# retired 2026-09-10 (retire-the-junie-target): the Junie CLI tool surface —
-# config and agents, report-only on the marketplace channel (ADR 2026-09-10)
-.junie/
-
-# retired after v0.4.1 (retire-the-changeset-wrapper)
-scripts/changeset.sh
-
-# retired after v0.4.9 (the-implementer-keeps-no-plan-file)
-.claude/templates/implementation-plan.md
 
 # retired after v0.6.0 (agent-team layout: engines move under scripts/agent-team/)
 scripts/accounting.py

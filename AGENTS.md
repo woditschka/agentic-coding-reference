@@ -67,6 +67,7 @@ A change to the harness holds this, or names what it trades. The four tests are 
 │   │   └── ...
 │   ├── generic/                   # Materialized generic-stack instance (no build toolchain; binds via scripts/stack.sh)
 │   └── product-workspace/         # Bookstore: a materialized generic umbrella + three sibling Spring members over gRPC; the product-workspace ADR's worked example
+├── CHANGELOG.md                   # What each release means for a project, newest first; notes collect under Unreleased, release-version.sh stamps them
 ├── .claude-plugin/                # Generated: marketplace.json (the reference IS a marketplace)
 ├── plugins/                       # Generated: per-tool plugins, rendered by package-marketplace.py
 └── README.md
@@ -93,6 +94,7 @@ At the monorepo root, work is limited to:
 - **Running evals** — `evals/run_eval.py` measures harness versions against the spring-petclinic SUT (fixed coordinates, epoch-resolved base); `/run-eval` runs a sweep and reports it through `evals/progress.py`; committed run folders and `TREND.md` land under `evals/results/`. `evals/run_vibe.py` runs one task on Mistral Vibe, local and outside the trend. Methodology, tiers, and epoch rules: `evals/README.md`.
 - **Editing `scripts/` and `.githooks/`** — The repo-level maintainer commands: the push command and the hook that reads its record. The battery lints both and scans them for network use.
 - **Editing `README.md`** — The project overview and navigation.
+- **Editing `CHANGELOG.md`** — A change a project notices gets one line under `## [Unreleased]`, in the commit that makes it. Style: [§ Changelog Entries](#changelog-entries).
 - **Editing this file** — Monorepo-level instructions.
 - **Cross-project consistency** — Ensuring patterns described in `docs/` are reflected in the sample implementations.
 
@@ -104,7 +106,7 @@ The root carries the canonical harness *source* (`harness/`) but never *runs* th
 |-------|---------|
 | `audit-harness` | Hold the reference to a high bar: the deterministic battery (`verify-harness.py`), then the six-check consistency audit (`/audit-agents` depth, cross-tool parity, routing semantics, triage verdicts, root-doc alignment, samples-reflect-handbook), then an adversarial review of the diff. Default run scopes judgment to the diff, or to a commit range when given; `full` runs all six checks across the samples. One verdict |
 | `review-harness` | Find where the bar could move: five parallel read-only research agents (tooling, docs, runtime cost, duplication, consumer surface), each carrying the challenge charter. Synthesis is judged by the resilience-first doctrine (ADR 2026-07-12); settled decisions are rebuttable, a skeptic pass vets structural findings, structural dispositions land as ADRs. The `challenge` arg drops the ADR anchoring for a zero-based outside look. One prioritized report; never edits |
-| `release-version` | Cut one lockstep version: evaluate the semver bump from commits since the last `v*` tag, confirm with the user, then run `harness/release-version.sh`. The script stamps `harness/VERSION` (restamps all plugins), runs propagate-harness, and creates the `chore(release)` commit plus annotated `v<VERSION>` tag. An ADR since the last tag with a pending acceptance arm stops the cut. Stops before push |
+| `release-version` | Cut one lockstep version: evaluate the semver bump from commits since the last `v*` tag, confirm with the user, write the release's `CHANGELOG.md` notes with them, then run `harness/release-version.sh`. The script stamps `harness/VERSION` (restamps all plugins) and the changelog notes, runs propagate-harness, and creates the `chore(release)` commit plus annotated `v<VERSION>` tag. An ADR since the last tag with a pending acceptance arm stops the cut. Stops before push |
 | `prepare-ship` | Close a feature before its push: fold the unpushed range (`origin/main..HEAD`) into the shape it ships in. Front-end for the core `prepare-ship` skill, bound to the root's tools. ADR drafts fold to one ADR per decision; the commits regroup, whole commits in contiguous runs, into one per concern after one confirmation; `/audit-harness` over the range closes with the feature verdict. Never rewrites a pushed commit, never pushes |
 | `run-eval` | Run an eval sweep and report it while it runs: size it from the recorded trend and ask first, run the cells one at a time, keep a watch armed, report each cell beside the recorded range through `evals/progress.py`, and read each ledger. Running and reporting only; a dev arm stays local |
 | `update-research` | Check upstream tool docs for drift in the version-stamped surfaces: `docs/cross-tool-strategy.md`, `docs/native-sandbox.md`, `docs/open-weight-models.md`, and the workflow doc's stamped sections |
@@ -148,6 +150,28 @@ All documentation must follow the [`document-writing` skill](harness/core/.claud
 - Replace adjectives with data. No prohibited words without supporting measurements.
 
 The root `README.md` invokes the pitch exception from Voice and Register: its reader address is deliberate — never rewrite it to third person. ADRs keep their decision-time voice as written.
+
+### Changelog Entries
+
+`CHANGELOG.md` is written for a person whose project uses the harness, not for a maintainer. This section is the one statement of its style; the `release-version` skill and the battery follow it.
+
+- **One flat list per release.** One line per change, the most disruptive first. No category headings: a rename or a refusal is a change and sits in the list.
+- **Only what a project notices.** A command, a file in the project, a refusal, a rename, a supported tool. The deck, the eval bench, the battery and the maintainer tooling stay in the milestone timeline.
+- **The project's terms.** A line says what the reader sees or does. The mechanism behind it belongs in the docs, behind a link when steps exist.
+- **One closing `**To upgrade:**` line.** The command, then anything the upgrade asks beyond it. Every release from 0.5.0 on has one, also when the command is all. The sections before 0.5.0 were written from the commit history and carry the list alone.
+- **Short.** One or two sentences per line. A release with two lines is complete.
+- **Written when the change is made.** The line goes under `## [Unreleased]` in the commit that makes the change. The release headings are stamped by `harness/release-version.sh`, never by hand.
+
+```markdown
+## [0.6.1] - 2026-12-05
+
+- `/ship` is now `/ship-it`. Claude Code reserves the name `/ship` and no longer loads the old skill.
+- `/new-feature` and `/next` ask before they drop a slice in progress.
+
+**To upgrade:** run `/materialize`, or `marketplace-setup` after the plugin update. It lists the old `ship` skill for removal.
+```
+
+The battery fails a release section with a sub-heading, with prose above the upgrade line, or without that line.
 
 ## Python Code Standards
 

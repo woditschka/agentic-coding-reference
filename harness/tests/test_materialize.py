@@ -57,10 +57,10 @@ UNKNOWN_TOOL = "copilott"
 SLUGS_OUTSIDE_REGISTRY = ("java", "", "..", "../core", "/etc")
 MALFORMED_TOOLS_VALUES = ('"claude"', '["claude", 42]', "[]")
 RETIRED_NOTE = "  [retired — harness/retired-paths.txt]"
-A_RETIRED_ENGINE = "scripts/score-change.py"
-A_FORMER_HOOK = ".claude/hooks/handoff-allow.sh"
-A_RETIRED_SKILL = ".claude/skills/doc-review/SKILL.md"
-A_RETIRED_TOOL_SURFACE = ".junie"
+A_RETIRED_ENGINE = "scripts/accounting.py"
+A_RETIRED_SKILL = ".claude/skills/ship/SKILL.md"
+A_RETIRED_DIRECTORY = ".former-tool/"
+A_STAMP_BELOW_THE_FLOOR = "<!-- harness: 2026-01-01 -->\n# Rules\n"
 INSTALLED_SPEC_VERSION = "0.9.9"
 STALE_SPEC_VERSION = "0.1.0"
 TOOL_SURFACES = (
@@ -254,12 +254,10 @@ class ExtrasDetection(unittest.TestCase):
         target = a_target(self)
         plant(target, A_RETIRED_ENGINE)
         plant(target, A_RETIRED_SKILL)
-        plant(target, A_FORMER_HOOK)
         plant(target, "scripts/my-own-tool.py")
         reported = extras_of(run_materialize("go", target))
         self.assertIn(A_RETIRED_ENGINE + RETIRED_NOTE, reported)
         self.assertIn(A_RETIRED_SKILL + RETIRED_NOTE, reported)
-        self.assertIn(A_FORMER_HOOK + RETIRED_NOTE, reported)
         self.assertNotIn("scripts/my-own-tool.py", reported)
 
     def test_a_retired_name_beside_the_engine_directory_is_the_projects(self):
@@ -268,25 +266,26 @@ class ExtrasDetection(unittest.TestCase):
         target = a_target(self)
         run_materialize("go", target)
         plant(target, A_RETIRED_ENGINE)
-        plant(target, A_FORMER_HOOK)
+        plant(target, A_RETIRED_SKILL)
         reported = extras_of(run_materialize("go", target))
         self.assertNotIn(A_RETIRED_ENGINE + RETIRED_NOTE, reported)
-        self.assertIn(A_FORMER_HOOK + RETIRED_NOTE, reported)
+        self.assertIn(A_RETIRED_SKILL + RETIRED_NOTE, reported)
 
     def test_a_retired_directory_outside_the_runtime_dirs_is_reported(self):
         # A retired tool surface is no runtime dir any more, so the extras
         # scan must walk it from the manifest or the leftover tree persists.
         target = a_target(self)
-        run_materialize("go", target)
-        leftovers = (
-            f"{A_RETIRED_TOOL_SURFACE}/agents/x.md",
-            f"{A_RETIRED_TOOL_SURFACE}/config.json",
-        )
+        leftovers = {
+            f"{A_RETIRED_DIRECTORY}agents/x.md",
+            f"{A_RETIRED_DIRECTORY}config.json",
+        }
         for rel in leftovers:
             plant(target, rel)
-        reported = extras_of(run_materialize("go", target))
-        for rel in leftovers:
-            self.assertIn(rel + RETIRED_NOTE, reported)
+        with mock.patch.object(
+            materialize, "read_manifest", return_value=[A_RETIRED_DIRECTORY]
+        ):
+            present = materialize.scan_present(target, [], former_layout=False)
+        self.assertEqual(present, leftovers)
 
     def test_generic_stack_owns_its_stack_sh(self):
         target = a_target(self)
@@ -295,6 +294,46 @@ class ExtrasDetection(unittest.TestCase):
         self.assertNotIn(
             "scripts/stack.sh", extras_of(run_materialize("generic", target))
         )
+
+
+class UpgradeWindow(unittest.TestCase):
+    def test_an_install_below_the_floor_stops_before_the_first_write(self):
+        target = a_target(self)
+        plant(target, "AGENTS.md", A_STAMP_BELOW_THE_FLOOR)
+        result = run_script("go", str(target), "--no-verify")
+        self.assertEqual(result.returncode, 3)
+        self.assertIn("materialize: AGENTS.md records", result.stderr)
+        self.assertIn("--fresh", result.stderr)
+        self.assertEqual(sorted(p.name for p in target.iterdir()), ["AGENTS.md"])
+        self.assertEqual(
+            (target / "AGENTS.md").read_text(encoding="utf-8"),
+            A_STAMP_BELOW_THE_FLOOR,
+        )
+
+    def test_the_plan_of_an_install_below_the_floor_stops_as_well(self):
+        target = a_target(self)
+        plant(target, "AGENTS.md", A_STAMP_BELOW_THE_FLOOR)
+        result = run_script("go", str(target), "--dry-run")
+        self.assertEqual(result.returncode, 3)
+
+    def test_fresh_installs_over_it_and_stamps_the_release_date(self):
+        target = a_target(self)
+        plant(target, "AGENTS.md", A_STAMP_BELOW_THE_FLOOR)
+        result = run_script("go", str(target), "--no-verify", "--fresh")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((target / registry.ENGINE_DIR / "handoff.py").is_file())
+        release_date = (ROOT / "VERSION-DATE").read_text(encoding="utf-8").strip()
+        self.assertTrue(
+            (target / "AGENTS.md")
+            .read_text(encoding="utf-8")
+            .startswith(f"<!-- harness: {release_date} -->")
+        )
+
+    def test_an_upgrade_inside_the_window_needs_no_flag(self):
+        target = a_target(self)
+        plant(target, "AGENTS.md", A_STAMP_BELOW_THE_FLOOR)
+        run_script("go", str(target), "--no-verify", "--fresh")
+        run_materialize("go", target)
 
 
 class LayoutParsing(unittest.TestCase):

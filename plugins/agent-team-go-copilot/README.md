@@ -29,6 +29,10 @@ The setup skill runs the bundled `setup.sh` through the shell, behind one permis
 
 The scripts are Python and need `python3` 3.11 or later on the path. They use the standard library only.
 
+## Upgrading
+
+A release upgrades a project from its own minor line or the line before: v0.6.x upgrades an install of v0.5.0 or later. Setup reads the release date in the first line of `AGENTS.md`. An older install stops before anything is written, and the setup skill offers a fresh install. A fresh install replaces the engine sliver and keeps every project-owned file. The [adoption guide](https://github.com/woditschka/agentic-coding-reference/blob/main/docs/adoption-guide.md#the-upgrade-window) lists both ways forward, and the [changelog](https://github.com/woditschka/agentic-coding-reference/blob/main/CHANGELOG.md) says what each release asks of a project.
+
 ## Documentation
 
 - [Adoption guide](https://github.com/woditschka/agentic-coding-reference/blob/main/docs/adoption-guide.md): channels, upgrades, and the project contract.

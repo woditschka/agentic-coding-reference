@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Materialize the harness runtime into a consumer project, and report what the install did not produce.
 
-    harness/materialize.py <stack> <target-dir> [--no-verify] [--dry-run | --show-plan]
+    harness/materialize.py <stack> <target-dir> [--no-verify] [--fresh] [--dry-run | --show-plan]
     harness/materialize.py record-extension <target-dir> <runtime-path>
     harness/materialize.py record-tools <target-dir> [--show]
 
@@ -10,7 +10,9 @@ harness/stacks/<stack>/, limited to the tool surfaces and the channel the
 target declares, followed by the refreshes of the harness-owned lines in the
 project's files. A legacy CLAUDE.md is folded into AGENTS.md: planned before
 the install, renamed after it. It never deletes otherwise: extras are reported for the /materialize skill to
-classify. Stdlib only.
+classify. A project whose installed harness is older than the upgrade floor
+stops before the first write; --fresh installs over it and migrates nothing.
+Stdlib only.
 """
 
 import importlib.util
@@ -26,6 +28,7 @@ from typing import Protocol
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import upgrade_floor  # noqa: E402
 import write_guard  # noqa: E402
 from registry import (  # noqa: E402
     ENGINE_DIR,
@@ -45,7 +48,8 @@ from registry import (  # noqa: E402
 from retired_paths import covered, read_manifest  # noqa: E402
 
 USAGE = (
-    "usage: materialize.py <stack> <target-dir> [--no-verify] [--dry-run | --show-plan]\n"
+    "usage: materialize.py <stack> <target-dir> [--no-verify] [--fresh] "
+    "[--dry-run | --show-plan]\n"
     "       materialize.py record-extension <target-dir> <runtime-path>\n"
     "       materialize.py record-tools <target-dir> [--show]"
 )
@@ -708,6 +712,7 @@ class Request:
     target_arg: str
     verify: bool
     dry_run: bool
+    fresh: bool
 
 
 def parse_request(argv: list[str]) -> Request:
@@ -717,9 +722,11 @@ def parse_request(argv: list[str]) -> Request:
     # is the one preview on a gitignored-runtime channel, where no git diff exists.
     verify = "--no-verify" not in argv
     dry_run = "--dry-run" in argv or "--show-plan" in argv
-    positional = [
-        a for a in argv if a not in ("--no-verify", "--dry-run", "--show-plan")
-    ]
+    # --fresh installs over a harness older than the upgrade floor: the
+    # runtime is replaced and no aid for the skipped releases runs.
+    fresh = upgrade_floor.FRESH_FLAG in argv
+    flags = ("--no-verify", "--dry-run", "--show-plan", upgrade_floor.FRESH_FLAG)
+    positional = [a for a in argv if a not in flags]
     if len(positional) != MATERIALIZE_ARGS:
         raise MaterializeError(USAGE_EXIT, USAGE)
     stack, target_arg = positional[1], positional[2]
@@ -732,7 +739,7 @@ def parse_request(argv: list[str]) -> Request:
             f"materialize: unknown stack {stack!r} — no harness/stacks/{stack}/ "
             f"(valid: {', '.join(sorted(STACKS))})",
         )
-    return Request(stack, target_arg, verify=verify, dry_run=dry_run)
+    return Request(stack, target_arg, verify=verify, dry_run=dry_run, fresh=fresh)
 
 
 def resolve_install(request: Request) -> Install:
@@ -759,6 +766,9 @@ def resolve_install(request: Request) -> Install:
 def materialize(request: Request) -> int:
     """Install the runtime, refresh the harness-owned lines, report the extras, and verify."""
     plan = resolve_install(request)
+    # Before the plan is shown as well: a preview of an install that would
+    # stop is no preview.
+    _refuse_outside_window(plan.target, fresh=request.fresh)
     if request.dry_run:
         return show_plan(plan)
     migration, planned = plan_rules_file(plan.target)
@@ -791,6 +801,19 @@ REFRESHED_PROJECT_FILES = (
     "scripts/layout.toml",
     *VIBE_PROJECT_FILES,
 )
+
+
+def _refuse_outside_window(target: Path, *, fresh: bool) -> None:
+    try:
+        floor = upgrade_floor.read_floor(HERE / "UPGRADE-FLOOR")
+    except upgrade_floor.FloorError as exc:
+        raise MaterializeError(FAILURE_EXIT, f"materialize: {exc}") from exc
+    verdict = upgrade_floor.check(target, floor, fresh=fresh)
+    if not verdict.proceed:
+        raise MaterializeError(
+            upgrade_floor.OUTSIDE_WINDOW_EXIT,
+            "\n".join(f"materialize: {line}" for line in verdict.lines),
+        )
 
 
 def _stays_inside(target: Path, rel: str, root: Path) -> bool:

@@ -154,6 +154,8 @@ files = [
     "harness/package-marketplace.py",
     "harness/deps-report.py",
     "harness/retired_paths.py",
+    "harness/upgrade_floor.py",
+    "harness/changelog.py",
     "harness/render-adr-index.py",
     "harness/marketplace/prune-retired.py",
     # The battery: the verify_harness package plus its launcher. The hyphenated

@@ -80,7 +80,12 @@ SKILL_PATH_REWRITES: dict[str, tuple[tuple[str, str], ...]] = {
         ("read on demand, never searched for:", "read on demand:"),
     ),
 }
-BUNDLED_PRODUCER_MODULES = ("init.py", "registry.py", "write_guard.py")
+BUNDLED_PRODUCER_MODULES = (
+    "init.py",
+    "registry.py",
+    "upgrade_floor.py",
+    "write_guard.py",
+)
 
 
 class PackageError(Exception):
@@ -261,8 +266,9 @@ def _render_engine(stack: str, plugin_dir: Path) -> None:
 def _render_setup_bundle(stack: str, plugin_dir: Path, release: Release) -> None:
     # Everything setup.sh and a plugin upgrade need beside it, cache-side: the
     # managed chapters and their writer, the gitignore refresh, the retired
-    # paths and their pruner, the release date, and the scaffolder with this
-    # stack's skeletons. Nothing here is copied wholesale into the project.
+    # paths and their pruner, the release date, the upgrade floor and its
+    # check, and the scaffolder with this stack's skeletons. Nothing here is
+    # copied wholesale into the project.
     write_guard.copy(HERE / "marketplace/setup.sh", plugin_dir / "setup.sh")
     rules_file = plugin_dir / "rules-file"
     write_guard.mkdir(rules_file)
@@ -278,6 +284,7 @@ def _render_setup_bundle(stack: str, plugin_dir: Path, release: Release) -> None
     )
     write_guard.copy(HERE / "refresh-gitignore.py", plugin_dir / "refresh-gitignore.py")
     write_guard.copy(HERE / "retired-paths.txt", plugin_dir / "retired-paths.txt")
+    write_guard.copy(HERE / "UPGRADE-FLOOR", plugin_dir / "UPGRADE-FLOOR")
     write_guard.copy(
         HERE / "marketplace/prune-retired.py", plugin_dir / "prune-retired.py"
     )

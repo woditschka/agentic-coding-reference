@@ -54,16 +54,19 @@ A plugin update advances only the cached surfaces; your project's engine sliver 
 3. Compare each brief's `## Language Realization` section with the fragment the plugin bundles for it, `skills/doctor/templates/<brief>.realization.md`, where one exists. Adopt what the fragment gained, or keep the project's own text as a deliberate divergence. This channel has no `/materialize`, so the comparison is this step.
 4. Run the plugin's `audit-docs` skill on the briefs, on the strongest model the project has configured, and show its findings to the owner. It proposes and the owner decides; nothing is rewritten unasked.
 
+**The upgrade window.** A release upgrades a project from its own minor line or the line before. Setup reads the release date in the first line of `AGENTS.md` and compares it with the floor the plugin bundles (`UPGRADE-FLOOR`). An install older than the floor stops before the first write, with exit code 3 and both dates. So does a rules file with no date beside installed engines. When setup stops this way:
+
+1. Show the user the message, and say that a fresh install replaces the engines and runs no cleanup for the skipped releases.
+2. Ask once whether to install fresh. After a yes, run setup again with `--fresh` appended.
+3. List the files under `scripts/`, `schemas/scratch/` and `.claude/templates/` that the fresh install did not write. For each, say whether it looks like a file an older harness left, and propose its removal. Remove nothing without a yes.
+4. Run the doctor and report what the project-owned files lack.
+
 The doctor surfaces a missed re-run: on this channel run it as `python3 scripts/agent-team/doctor.py check --plugin-version-date <plugin-root>/VERSION-DATE` (Claude Code: `${CLAUDE_PLUGIN_ROOT}`; other tools: the plugin cache directory named above). A stamp/plugin mismatch reports an advisory `WARN version-skew` naming this skill.
 
-Re-runs also **prune retired files**: the plugin bundles the harness's cumulative retired-paths manifest, and setup removes listed paths — reporting each removal. Deletion stays inside the engine-sliver namespaces (`scripts/`, `schemas/scratch/`, `.claude/templates/`); a listed path elsewhere is reported for hand removal, never deleted. The guards on the rest:
+Re-runs also **prune retired files**: the plugin bundles the harness's retired-paths manifest, and setup removes listed paths — reporting each removal. Deletion stays inside the engine-sliver namespaces (`scripts/`, `schemas/scratch/`, `.claude/templates/`); a listed path elsewhere is reported for hand removal, never deleted. The guards on the rest:
 
 - a path the current engine still produces is never touched (reintroduction wins);
 - a declared `[harness] extensions` entry is kept and reported;
 - nothing under `.claude/agents/` is pruned;
 - a path resolving outside the project (a symlink) is skipped;
 - an unparseable `layout.toml` prunes nothing. A removal is permanent — retired paths are gitignored and no longer shipped — so declare a file of the project's own in `[harness] extensions` before re-running setup.
-
-**Upgrade note — the shared-namespace release (ADR 2026-08-01 in the reference).** Earlier plugins were installed under `<stack>-<tool>` entries and namespaced skills the same way (`/go-claude:marketplace-setup`). From this release one name covers everything: skills share the `{{PLUGIN_NAMESPACE}}` namespace — type `/{{PLUGIN_NAMESPACE}}:…` — entry names lead with it (`{{PLUGIN_NAMESPACE}}-<stack>` for Claude Code, `{{PLUGIN_NAMESPACE}}-<stack>-<tool>` for Copilot), and the marketplace itself registers as `{{PLUGIN_NAMESPACE}}`. A registration or install keyed by an old name (`agentic-harness`, `spring-boot-claude@agentic-harness`) no longer matches. Migrate once: uninstall the old entry, remove the `agentic-harness` marketplace, re-add the repo (it registers as `{{PLUGIN_NAMESPACE}}`), install the new entry, and move any `extraKnownMarketplaces` and `enabledPlugins` keys to the new names.
-
-**Upgrade note — the package-layout release (ADR 2026-07-17, now in 2026-07-06-the-python-core in the reference).** The flat engine layout retired; the engine internals now live in packages (`handoff/`, `grading/`, `changeset/`) behind unchanged launchers, and the suites in `tests/`. The release also renamed two engines: `score-change.py` became `grading.py` and `cc_accounting.py` became `accounting.py`. All the retired flat files are in the bundled retired-paths manifest, so re-running this setup removes any your `scripts/` still carries — no hand-deletion needed.

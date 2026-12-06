@@ -2,11 +2,14 @@
 """Keep the retired-paths manifest: the consumer-relative runtime paths the harness once produced and no longer does.
 
     harness/retired_paths.py update <since-tag> <label>
+    harness/retired_paths.py trim <floor-release>
 
-The manifest is cumulative and append-only, so orphan classification becomes
-set arithmetic: present minus produced minus extensions minus retired. The
-update verb appends exactly the paths a tag produced that the working tree no
-longer does; the release script runs it on every cut. Stdlib only.
+The manifest holds the upgrade window, so orphan classification becomes set
+arithmetic: present minus produced minus extensions minus retired. The update
+verb appends exactly the paths a tag produced that the working tree no longer
+does; the release script runs it on every cut. The trim verb removes each
+section retired after a release older than the floor; the release script runs
+it at the first release of a minor line. Stdlib only.
 """
 
 import re
@@ -21,8 +24,12 @@ from registry import USAGE_EXIT, runtime_files  # noqa: E402
 
 ROOT = HERE.parent
 MANIFEST = HERE / "retired-paths.txt"
-USAGE = "usage: harness/retired_paths.py update <since-tag> <label>"
+USAGE = (
+    "usage: harness/retired_paths.py update <since-tag> <label>\n"
+    "       harness/retired_paths.py trim <floor-release>"
+)
 UPDATE_ARGS = 4
+TRIM_ARGS = 3
 
 # Only core/ and stacks/ are runtime source: init/ scaffolds project-owned
 # files, and marketplace/ is producer machinery.
@@ -32,6 +39,9 @@ _REF_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*")
 # A long-format ls-tree row, kept to blobs with a regular-file mode: a
 # committed symlink never materializes, so it must not count as produced.
 _BLOB_RE = re.compile(r"^100\d{3} blob [0-9a-f]+\t(.+)$")
+# The line that opens a section and names the release its paths retired after.
+_SECTION_RE = re.compile(r"^# retired after (v\d+\.\d+\.\d+) \(")
+_RELEASE_RE = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
 
 
 def parse_manifest(text: str) -> tuple[list[str], list[str]]:
@@ -161,8 +171,72 @@ def update(tag: str, label: str, path: Path = MANIFEST) -> list[str]:
     return missing
 
 
+def release_key(release: str) -> tuple[int, int, int]:
+    """Return a v<MAJOR.MINOR.PATCH> name as a sortable key."""
+    match = _RELEASE_RE.fullmatch(release)
+    if match is None:
+        raise SystemExit(f"retired-paths: {release!r} is no v<MAJOR.MINOR.PATCH>")
+    major, minor, patch = (int(part) for part in match.groups())
+    return (major, minor, patch)
+
+
+def split_sections(text: str) -> tuple[str, list[tuple[str, str]]]:
+    """Split manifest text into its header and its sections, each with the release it names."""
+    header: list[str] = []
+    sections: list[tuple[str, list[str]]] = []
+    for line in text.splitlines(keepends=True):
+        opener = _SECTION_RE.match(line)
+        if opener is not None:
+            sections.append((opener.group(1), [line]))
+        elif sections:
+            sections[-1][1].append(line)
+        else:
+            header.append(line)
+    return "".join(header), [(release, "".join(body)) for release, body in sections]
+
+
+def window_problems(text: str, floor_release: str) -> list[str]:
+    """List what the manifest holds outside the upgrade window: an unlabelled entry, or a section below the floor."""
+    header, sections = split_sections(text)
+    problems = [
+        f"entry {line.strip()!r} sits above the first '# retired after v<release> (' line"
+        for line in header.splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    floor = release_key(floor_release)
+    problems.extend(
+        f"section 'retired after {release}' is older than the upgrade floor "
+        f"{floor_release} — remove it: python3 harness/retired_paths.py trim {floor_release}"
+        for release, _ in sections
+        if release_key(release) < floor
+    )
+    return problems
+
+
+def trim(floor_release: str, path: Path = MANIFEST) -> list[str]:
+    """Remove each section retired after a release older than the floor, and return the releases removed."""
+    floor = release_key(floor_release)
+    header, sections = split_sections(path.read_text(encoding="utf-8"))
+    removed = [release for release, _ in sections if release_key(release) < floor]
+    if not removed:
+        return []
+    kept = "".join(body for release, body in sections if release_key(release) >= floor)
+    with write_guard.write_scope(path.parent):
+        write_guard.write_text(path, header + kept, encoding="utf-8")
+    return removed
+
+
 def main(argv: list[str]) -> int:
-    """Run the update verb from the command line and return the exit code."""
+    """Run the update or the trim verb from the command line and return the exit code."""
+    if len(argv) == TRIM_ARGS and argv[1] == "trim":
+        removed = trim(argv[2])
+        if removed:
+            print(f"retired-paths: removed {len(removed)} section(s) below {argv[2]}:")
+            for release in removed:
+                print(f"  retired after {release}")
+        else:
+            print(f"retired-paths: no section is older than {argv[2]}")
+        return 0
     if len(argv) != UPDATE_ARGS or argv[1] != "update":
         print(USAGE, file=sys.stderr)
         return USAGE_EXIT
