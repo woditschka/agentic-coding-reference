@@ -85,6 +85,11 @@ spawns = ["sys.executable"]
 why    = "the contract nets' runner: replay-ledgers, fuzz-handoff, and fuzz-grading run a shipped script from two checkouts and compare what each prints"
 
 [[sanctioned_spawner]]
+path   = "harness/marketplace/verify-install.py"
+spawns = ["sys.executable"]
+why    = "the marketplace install check starts the copied engines under the running interpreter: one child imports every engine module, one per engine command asks for --help"
+
+[[sanctioned_spawner]]
 path   = "harness/core/scripts/agent-team/handoff.py"
 spawns = ["sys.executable"]
 why    = "a build-pass append composes the sibling grading.py at the same tree state: the coverage check before the record lands, the review-plan engine after (route-spec § Gate 3, § Gate 5)"

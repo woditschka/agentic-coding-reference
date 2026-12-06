@@ -27,6 +27,8 @@ The setup skill runs the bundled `setup.sh` through the shell, behind one permis
 - `.gitignore`: one managed block that keeps the sliver untracked.
 - `AGENTS.md`: the harness-managed chapters, refreshed in place by heading. The other chapters stay untouched.
 
+The plugin carries no test suite; the suites run at the source before each release. Setup compares each copied file with the checksum in `engine.sha256` and starts every engine once.
+
 The scripts are Python and need `python3` 3.11 or later, first on the `PATH`. They use the standard library only. `setup.sh` and every script name an older `python3` in one line: the version found, its path, and the version needed.
 
 ## Upgrading

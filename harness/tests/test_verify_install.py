@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""The marketplace install check: the copied engines match the plugin's checksums, and they start."""
+
+import contextlib
+import hashlib
+import io
+import tempfile
+import unittest
+from pathlib import Path
+
+from _loader import load
+
+verify = load("verify_install", "marketplace/verify-install.py")
+
+ENGINES = "scripts/agent-team"
+A_COMMAND = f"{ENGINES}/tool.py"
+A_PACKAGE_INIT = f"{ENGINES}/pkg/__init__.py"
+A_MODULE = f"{ENGINES}/pkg/part.py"
+A_SCHEMA = "schemas/scratch/record.json"
+COMMAND_SOURCE = (
+    "import argparse\n"
+    "from pkg import part\n"
+    "if __name__ == '__main__':\n"
+    "    argparse.ArgumentParser().parse_args()\n"
+)
+HEALTHY = {
+    A_COMMAND: COMMAND_SOURCE,
+    A_PACKAGE_INIT: "",
+    A_MODULE: "VALUE = 1\n",
+    A_SCHEMA: "{}\n",
+}
+
+
+class InstallCase(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.plugin = Path(tmp.name) / "plugin"
+        self.target = Path(tmp.name) / "project"
+        self.plugin.mkdir()
+        self.install(HEALTHY)
+
+    def install(self, files):
+        """Lay the files into the project and write the plugin's manifest over them."""
+        lines = []
+        for rel, text in files.items():
+            path = self.target / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+            lines.append(f"{hashlib.sha256(text.encode()).hexdigest()}  {rel}\n")
+        (self.plugin / verify.MANIFEST).write_text("".join(lines), encoding="utf-8")
+
+    def run_check(self):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = verify.main(
+                ["verify-install.py", str(self.plugin), str(self.target)]
+            )
+        return code, out.getvalue(), err.getvalue()
+
+
+class HealthyInstall(InstallCase):
+    def test_a_matching_copy_that_starts_passes_and_says_what_was_checked(self):
+        code, out, err = self.run_check()
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("4 engine file(s) match the plugin", out)
+        self.assertIn("3 module(s) import and 1 command(s) answer --help", out)
+
+    def test_the_check_leaves_no_bytecode_in_the_project(self):
+        self.run_check()
+        self.assertEqual(list(self.target.rglob("__pycache__")), [])
+
+
+class DamagedCopy(InstallCase):
+    def test_a_changed_engine_file_is_named(self):
+        (self.target / A_MODULE).write_text("VALUE = 2\n", encoding="utf-8")
+        code, _, err = self.run_check()
+        self.assertEqual(code, verify.FAILURE_EXIT)
+        self.assertIn(f"{A_MODULE}: differs from the plugin's copy", err)
+
+    def test_a_missing_engine_file_is_named(self):
+        (self.target / A_SCHEMA).unlink()
+        code, _, err = self.run_check()
+        self.assertEqual(code, verify.FAILURE_EXIT)
+        self.assertIn(f"{A_SCHEMA}: missing", err)
+
+    def test_a_long_list_of_problems_is_cut_with_the_count_of_the_rest(self):
+        many = {f"{ENGINES}/m{n}.py": "" for n in range(verify.SHOWN_PROBLEMS + 2)}
+        self.install(HEALTHY | many)
+        for rel in many:
+            (self.target / rel).unlink()
+        _, _, err = self.run_check()
+        self.assertIn("and 2 more", err)
+
+
+class EnginesThatDoNotStart(InstallCase):
+    def test_a_module_that_does_not_import_is_named(self):
+        self.install(HEALTHY | {A_MODULE: "import a_module_that_is_not_there\n"})
+        code, _, err = self.run_check()
+        self.assertEqual(code, verify.FAILURE_EXIT)
+        self.assertIn("do not start on this machine", err)
+        self.assertIn("import pkg.part: ModuleNotFoundError", err)
+
+    def test_a_command_that_refuses_help_is_named(self):
+        self.install(HEALTHY | {A_COMMAND: "raise SystemExit('no help here')\n"})
+        code, _, err = self.run_check()
+        self.assertEqual(code, verify.FAILURE_EXIT)
+        self.assertIn("tool.py --help: no help here", err)
+
+
+class Manifest(InstallCase):
+    def write_manifest(self, text):
+        (self.plugin / verify.MANIFEST).write_text(text, encoding="utf-8")
+
+    def test_a_missing_manifest_fails(self):
+        (self.plugin / verify.MANIFEST).unlink()
+        code, _, err = self.run_check()
+        self.assertEqual(code, verify.FAILURE_EXIT)
+        self.assertIn("unreadable", err)
+
+    def test_an_empty_manifest_fails_instead_of_passing(self):
+        self.write_manifest("")
+        code, _, err = self.run_check()
+        self.assertEqual(code, verify.FAILURE_EXIT)
+        self.assertIn("lists no engine file", err)
+
+    def test_a_path_that_leaves_the_project_is_refused(self):
+        for rel in ("../outside.py", "/etc/passwd"):
+            with self.subTest(rel=rel):
+                self.write_manifest(f"{'0' * 64}  {rel}\n")
+                code, _, err = self.run_check()
+                self.assertEqual(code, verify.FAILURE_EXIT)
+                self.assertIn("malformed line", err)
+
+    def test_a_wrong_argument_count_is_a_usage_error(self):
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            code = verify.main(["verify-install.py", str(self.plugin)])
+        self.assertEqual(code, verify.USAGE_EXIT)
+        self.assertIn("usage:", err.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

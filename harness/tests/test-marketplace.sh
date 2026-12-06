@@ -222,8 +222,41 @@ install_sim() {
   if ! python3 "$cache/init.py" "$stack" "$consumer" "mkt-$plugin" "acceptance" "" "claude" marketplace >/dev/null 2>&1; then
     echo "FAIL[$plugin]: bundled init (marketplace) failed" >&2; fail=1; return
   fi
+  # A plugin carries no test suite, and its install check is the checksum
+  # comparison and the start of every engine.
+  if [ -n "$(find "$cache" \( -name 'test_*.py' -o -type d -name tests \) -print -quit)" ]; then
+    echo "FAIL[$plugin]: the plugin carries a test suite" >&2; fail=1; return
+  fi
+  local first_out
+  if ! first_out="$(bash "$cache/setup.sh" "$consumer" 2>&1)"; then
+    echo "FAIL[$plugin]: setup.sh failed: $first_out" >&2; fail=1; return
+  fi
+  if ! grep -q 'engine file(s) match the plugin' <<<"$first_out"; then
+    echo "FAIL[$plugin]: setup.sh did not report the checksum comparison" >&2; fail=1; return
+  fi
+
+  # The suites an earlier release installed go on the next setup, and a
+  # damaged engine in the plugin cache fails the install by name.
+  mkdir -p "$consumer/scripts/agent-team/tests"
+  : > "$consumer/scripts/agent-team/tests/test_left_behind.py"
+  : > "$consumer/scripts/agent-team/test_left_behind.py"
   if ! bash "$cache/setup.sh" "$consumer" >/dev/null 2>&1; then
-    echo "FAIL[$plugin]: setup.sh failed" >&2; fail=1; return
+    echo "FAIL[$plugin]: setup.sh re-run (earlier suites) exited non-zero" >&2; fail=1; return
+  fi
+  if [ -n "$(find "$consumer/scripts/agent-team" \( -name 'test_*.py' -o -type d -name tests \) -print -quit)" ]; then
+    echo "FAIL[$plugin]: setup.sh left an earlier release's suites in place" >&2; fail=1; return
+  fi
+  local damaged="$tmp/damaged-$plugin" damaged_out
+  cp -R "$cache" "$damaged"
+  echo '# damaged' >> "$damaged/_engine/scripts/agent-team/handoff.py"
+  if damaged_out="$(bash "$damaged/setup.sh" "$consumer" 2>&1)"; then
+    echo "FAIL[$plugin]: setup.sh accepted an engine that differs from its checksum" >&2; fail=1; return
+  fi
+  if ! grep -q 'scripts/agent-team/handoff.py: differs from the plugin' <<<"$damaged_out"; then
+    echo "FAIL[$plugin]: setup.sh did not name the damaged engine: $damaged_out" >&2; fail=1; return
+  fi
+  if ! bash "$cache/setup.sh" "$consumer" >/dev/null 2>&1; then
+    echo "FAIL[$plugin]: setup.sh could not restore the engines after the damaged copy" >&2; fail=1; return
   fi
 
   # setup.sh must REFRESH the harness-managed chapters, not just install engines.
@@ -471,12 +504,10 @@ install_sim agent-team-spring-boot java-spring-boot shouldComputeTotal BadStart
 # is the one invalid probe it can reject.
 install_sim agent-team-generic     generic          runs_end_to_end    ""
 
-# 5. Channel guardrail — a target declaring another channel gets the advisory
-#    WARNING before install and verify. The vendored suites enforce channel
-#    invariants inside the target, so setup fails on such a tree; the warning,
-#    not the suite failure, must name the actual cause. Reuses the plugin
+# 5. Channel guardrail — a target declaring another channel stops setup
+#    before the first write, with the declaration named. Reuses the plugin
 #    cache install_sim agent-team-generic created above.
-note "channel guardrail (mis-declared target warns before verify)"
+note "channel guardrail (mis-declared target stops before the install)"
 mis="$tmp/c-misdeclared"
 mkdir -p "$mis"
 git -C "$mis" init -q
@@ -485,9 +516,11 @@ if ! python3 "$harness/init.py" generic "$mis" mkt-mis "acceptance" "" claude co
 elif serr="$(bash "$tmp/cache-agent-team-generic/setup.sh" "$mis" 2>&1 >/dev/null)"; then
   echo "FAIL[guardrail]: setup.sh succeeded on a copy-declared target" >&2; fail=1
 elif ! grep -q 'declares channel = "copy"' <<<"$serr"; then
-  echo "FAIL[guardrail]: channel warning did not fire on the mis-declared target" >&2; fail=1
+  echo "FAIL[guardrail]: setup did not name the mis-declared channel" >&2; fail=1
+elif [ -e "$mis/scripts/agent-team" ]; then
+  echo "FAIL[guardrail]: setup installed engines into a copy-declared target" >&2; fail=1
 else
-  echo "  [guardrail] warning fired, setup failed loud"
+  echo "  [guardrail] declaration named, nothing installed"
 fi
 
 echo

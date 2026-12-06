@@ -101,6 +101,7 @@ Every import edge under `core/scripts` is declared in the battery's allow table 
 | `fuzz-handoff.py` | contract net | Run identical synthetic ledgers through both trees and diff every handoff command, then the append each tree made |
 | `fuzz-grading.py` | contract net | Run identical synthetic projects through both trees and diff the change-set verb and every grading command |
 | `marketplace/prune-retired.py` | consumer-shipped application | Remove retired engine files from a marketplace consumer, bounded to the engine sliver |
+| `marketplace/verify-install.py` | consumer-shipped application | Compare the copied engines with the plugin's checksums, then import every engine module and ask each command for its help |
 | `render-gitignore-block.py` | renderer | The consumer `.gitignore` block, rendered from the doctor's runtime roster and drift-gated |
 | `verify-harness.py` and `verify_harness/` | launcher and package | The battery; see [The Battery](#the-battery) |
 | `*.sh` | orchestrators | `propagate-harness.sh` sequences render, materialize, package, battery; `materialize-samples.sh`, `release-version.sh`, `marketplace/setup.sh` sequence their one operation each. `registry.sh` is the sourced helper library, roster-free by a producer test. `review-survey.sh` prints the size, churn, and overlap measurements the `/review-harness` agents anchor on |

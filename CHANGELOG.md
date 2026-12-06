@@ -8,6 +8,8 @@ A release upgrades a project from its own minor line or the line before; an olde
 
 ## [Unreleased]
 
+- The plugins carry no test suites. `marketplace-setup` checks its copy by checksum and starts every engine once, and removes the suites an earlier release left under `scripts/agent-team/`.
+- `marketplace-setup` stops before it writes when `scripts/layout.toml` declares another channel than `marketplace`; before, it warned and failed later.
 - The three Copilot plugins, `agent-team-<stack>-copilot`, are gone. Copilot CLI stays supported on the copy and manifest channels; the [adoption guide](docs/adoption-guide.md#leaving-a-copilot-plugin) has the three steps for a project that installed one.
 - On the marketplace channel the doctor warns when `[harness] tools` names a tool other than Claude Code: no agents are installed for it there.
 - A project installed from v0.5.0 or later upgrades as before. An older project stops before anything is written and is offered a fresh install, which replaces the harness runtime and keeps every project-owned file.

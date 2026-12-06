@@ -10,11 +10,12 @@ generation on every run, so an unchanged source renders an identical tree.
 Stdlib only.
 """
 
+import hashlib
 import json
 import re
 import sys
-from collections.abc import Mapping
-from pathlib import Path
+from collections.abc import Callable, Mapping
+from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
 HERE = Path(__file__).resolve().parent
@@ -74,6 +75,8 @@ PLUGIN_HOOK_SOURCE = HERE / "core" / HOOK_DIRS["claude"]
 SKILL_PATH_REWRITES: dict[str, tuple[tuple[str, str], ...]] = {
     "claude": (("`.claude/skills/", "`${CLAUDE_PLUGIN_ROOT}/skills/"),),
 }
+# The checksums of a plugin's engine files, read by its verify-install.py.
+ENGINE_CHECKSUMS = "engine.sha256"
 BUNDLED_PRODUCER_MODULES = (
     "init.py",
     "registry.py",
@@ -105,16 +108,27 @@ def report(message: str) -> None:
     print(message, file=sys.stderr)
 
 
+def is_suite_path(rel: str) -> bool:
+    """Say whether a runtime path belongs to a test suite: a file in a tests package, or a test_*.py module."""
+    path = PurePosixPath(rel)
+    return "tests" in path.parts[:-1] or (
+        path.name.startswith("test_") and path.suffix == ".py"
+    )
+
+
 def copy_merged(
-    stack: str, rel_src: str, dest: Path, skip: tuple[str, ...] = ()
+    stack: str,
+    rel_src: str,
+    dest: Path,
+    leave_out: Callable[[str], bool] | None = None,
 ) -> None:
-    """Copy a merged core-then-stack subtree into dest, the stack winning on overlap; skip names subtrees left out."""
+    """Copy a merged core-then-stack subtree into dest, the stack winning on overlap; leave_out names runtime paths to omit."""
     for layer in ("core", f"stacks/{stack}"):
         src = HERE / layer / rel_src
         if not src.is_dir():
             continue
         for rel in runtime_files(src):
-            if f"{rel_src}/{rel}".startswith(skip):
+            if leave_out is not None and leave_out(f"{rel_src}/{rel}"):
                 continue
             target = dest / rel
             write_guard.mkdir(target.parent, parents=True, exist_ok=True)
@@ -195,10 +209,12 @@ def render_plugin(stack: str, tool: str, out: Path, release: Release) -> Plugin:
 
 
 def _render_hooks(plugin_dir: Path) -> str:
-    # The hooks are Claude-specific. The test_* siblings ship too, as every
-    # shipped engine carries its tests. An empty glob is a renamed or gutted
+    # The hooks are Claude-specific. Their test_* siblings stay in the source:
+    # a plugin carries no test suite. An empty glob is a renamed or gutted
     # hooks dir: fail loud, never a plugin whose hooks.json points at nothing.
-    hook_files = sorted(PLUGIN_HOOK_SOURCE.glob("*.py"))
+    hook_files = sorted(
+        f for f in PLUGIN_HOOK_SOURCE.glob("*.py") if not is_suite_path(f.name)
+    )
     if not hook_files:
         raise PackageError(
             "package-marketplace: no hooks under "
@@ -213,7 +229,7 @@ def _render_hooks(plugin_dir: Path) -> str:
     skeleton = json.loads(
         (HERE / "init/core/.claude/settings.json").read_text(encoding="utf-8")
     )
-    runnable = {f.name for f in hook_files if not f.name.startswith("test_")}
+    runnable = {f.name for f in hook_files}
     _check_hook_commands(skeleton["hooks"], runnable)
     rendered = json.dumps({"hooks": skeleton["hooks"]}, indent=2) + "\n"
     rendered = rendered.replace(PROJECT_HOOK_PREFIX, PLUGIN_HOOK_PREFIX)
@@ -244,14 +260,32 @@ def _check_hook_commands(
                     )
 
 
+def _sha256(path: Path) -> str:
+    with path.open("rb") as handle:
+        return hashlib.file_digest(handle, "sha256").hexdigest()
+
+
+def _not_in_the_sliver(rel: str) -> bool:
+    # The hook scripts run from the plugin root, never from the project.
+    return rel.startswith(tuple(HOOK_DIRS.values())) or is_suite_path(rel)
+
+
 def _render_engine(stack: str, plugin_dir: Path) -> None:
     # The plugin cache is read-only and the skills call engines by
     # project-relative path, so a consumer installs the sliver into the
     # project once through the setup skill.
     engine = plugin_dir / "_engine"
-    # The hook scripts run from the plugin root, never from the project.
+    # A plugin carries no test suite: the suites stay in the source, where
+    # the battery runs them. The install checks the copy by checksum instead.
     for sliver in ENGINE_SLIVER:
-        copy_merged(stack, sliver, engine / sliver, skip=tuple(HOOK_DIRS.values()))
+        copy_merged(stack, sliver, engine / sliver, _not_in_the_sliver)
+    lines = [
+        f"{_sha256(path)}  {path.relative_to(engine).as_posix()}\n"
+        for path in sorted(p for p in engine.rglob("*") if p.is_file())
+    ]
+    write_guard.write_text(
+        plugin_dir / ENGINE_CHECKSUMS, "".join(lines), encoding="utf-8"
+    )
     write_guard.copy(
         HERE / "init/core/gitignore-runtime.txt", engine / ".gitignore-block"
     )
@@ -281,6 +315,9 @@ def _render_setup_bundle(stack: str, plugin_dir: Path, release: Release) -> None
     write_guard.copy(HERE / "UPGRADE-FLOOR", plugin_dir / "UPGRADE-FLOOR")
     write_guard.copy(
         HERE / "marketplace/prune-retired.py", plugin_dir / "prune-retired.py"
+    )
+    write_guard.copy(
+        HERE / "marketplace/verify-install.py", plugin_dir / "verify-install.py"
     )
     write_guard.write_text(
         plugin_dir / "VERSION-DATE", release.date + "\n", encoding="utf-8"

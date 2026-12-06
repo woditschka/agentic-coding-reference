@@ -158,6 +158,7 @@ files = [
     "harness/changelog.py",
     "harness/render-adr-index.py",
     "harness/marketplace/prune-retired.py",
+    "harness/marketplace/verify-install.py",
     # The battery: the verify_harness package plus its launcher. The hyphenated
     # launcher cannot clash with the package — verify-harness.py is not a valid
     # module name (ADR 2026-07-18, now in 2026-07-06-the-python-core).

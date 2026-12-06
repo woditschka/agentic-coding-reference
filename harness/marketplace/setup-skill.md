@@ -29,7 +29,7 @@ Find `<plugin-install-dir>` in your tool's plugin cache — Claude exposes it as
 
 ## What it installs
 
-- `scripts/agent-team/` — the engines (`handoff.py`, `doctor.py`, `grading.py`), their tests, and the doctor manifest.
+- `scripts/agent-team/` — the engines (`handoff.py`, `doctor.py`, `grading.py`) and the doctor manifest. The plugin carries no test suite: setup compares each copied file with the plugin's checksum and starts every engine once.
 - `schemas/scratch/` — the handoff record schemas.
 - `.claude/templates/` — the escalation template.
 
