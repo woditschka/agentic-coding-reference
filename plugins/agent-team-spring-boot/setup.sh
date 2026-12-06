@@ -216,7 +216,13 @@ echo "harness engines installed: $copied file(s) into $target (gitignored, untra
 # everything under scripts/agent-team/ is the harness's own, so they go.
 engines="$target/scripts/agent-team"
 if [ -d "$engines" ] && [ ! -L "$engines" ]; then
-  rm -rf "$engines/tests"
+  # The suite directory goes whole, its helpers and caches included: a link
+  # as the link, a directory as its entries first and then itself.
+  find "$engines" -maxdepth 1 -type l -name tests -exec rm -f {} +
+  if [ -d "$engines/tests" ]; then
+    find "$engines/tests" ! -type d -exec rm -f {} +
+    find "$engines/tests" -depth -type d -exec rmdir {} +
+  fi
   find "$engines" -type f -name 'test_*.py' -exec rm -f {} +
   # The interpreter must see only the bytes this install laid down: a stale
   # __pycache__ artifact can stay import-valid across the mtime-preserving

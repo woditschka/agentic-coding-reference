@@ -210,6 +210,7 @@ IMPORT_ALLOWED: dict[str, set[str]] = {
     },
     "handoff/scope_lock.py": {"handoff.ledger", "handoff.records"},
     "handoff/repository.py": {"handoff.timestamps"},
+    "handoff/grading_engine.py": set(),
     "handoff/non_goals.py": {"handoff.repository"},
     "handoff/autofix.py": {
         "handoff.ledger",
@@ -292,6 +293,7 @@ IMPORT_ALLOWED: dict[str, set[str]] = {
         "handoff.gates",
         "handoff.non_goals",
         "handoff.repository",
+        "handoff.grading_engine",
         "handoff.ledger",
         "handoff.routing",
         "handoff.board",

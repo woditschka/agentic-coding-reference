@@ -23,7 +23,6 @@ import dataclasses
 import json
 import os
 import re
-import subprocess
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -46,6 +45,11 @@ from handoff.gates import (
     responding_to_dangling,
     review_anchor_missing,
     start_unnamed,
+)
+from handoff.grading_engine import (
+    ENGINE_TIMEOUT_SECONDS,
+    EngineTimeoutError,
+    run_grading_engine,
 )
 from handoff.ledger import (
     STANDING_HALTS,
@@ -114,7 +118,6 @@ DEFAULT_LOG = ".scratch/handoff.jsonl"
 DEFAULT_SCHEMAS = "schemas/scratch"
 DEFAULT_LAYOUT = "scripts/layout.toml"
 NO_MATCH_EXIT = 3
-ENGINE_TIMEOUT_SECONDS = 120
 ENGINE_TAIL_LINES = 3
 # A full trace names at most a few dozen obligations; the cap bounds a runaway child.
 COVERAGE_GAP_LINES = 60
@@ -225,11 +228,11 @@ def _coverage_trace_gate(args: argparse.Namespace, record: dict[str, Any]) -> No
         )
     ledger = str(Path(args.file).resolve())
     try:
-        result = _run_engine(
+        result = run_grading_engine(
             ["coverage-check", "--feature", req_id, "--ledger", ledger],
             stdin=json.dumps(record),
         )
-    except subprocess.TimeoutExpired as exc:
+    except EngineTimeoutError as exc:
         raise AppendRefusedError(
             _check_not_run(f"timed out after {ENGINE_TIMEOUT_SECONDS} seconds")
         ) from exc
@@ -258,21 +261,6 @@ def _check_not_run(cause: str) -> str:
     return (
         f"build-pass refused: the coverage check could not run: {sanitize(cause)} "
         "— nothing appended; the trace itself was not judged"
-    )
-
-
-def _run_engine(
-    argv: Sequence[str], stdin: str | None = None
-) -> subprocess.CompletedProcess[str]:
-    """Run one command of the grading engine beside this script as a child."""
-    engine = Path(__file__).resolve().parent / "grading.py"
-    return subprocess.run(
-        [sys.executable, "-E", "-B", str(engine), *argv],
-        input=stdin,
-        capture_output=True,
-        text=True,
-        timeout=ENGINE_TIMEOUT_SECONDS,
-        check=False,
     )
 
 
@@ -434,8 +422,8 @@ def _run_review_plan_engine(record: dict[str, Any]) -> None:
         )
         return
     try:
-        result = _run_engine(["review-plan", "--feature", req_id])
-    except (OSError, subprocess.TimeoutExpired) as exc:
+        result = run_grading_engine(["review-plan", "--feature", req_id])
+    except (OSError, EngineTimeoutError) as exc:
         report(
             f"review-plan engine did not run ({exc}) — route falls back to the full battery"
         )

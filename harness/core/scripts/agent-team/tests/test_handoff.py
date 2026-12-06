@@ -762,7 +762,7 @@ class BuildPassPlanEngine(HandoffCase):
 
     def _append_default_file(self, rtype, spawn):
         with unittest.mock.patch.object(
-            entry.subprocess, "run", side_effect=spawn
+            subprocess, "run", side_effect=spawn
         ) as spawned:
             code, out, err = self.run_cli(
                 "append",
@@ -808,7 +808,7 @@ class BuildPassPlanEngine(HandoffCase):
 
     def test_a_file_redirected_append_never_spawns(self):
         other = self.log.parent / "redirected.jsonl"
-        with unittest.mock.patch.object(entry.subprocess, "run") as spawned:
+        with unittest.mock.patch.object(subprocess, "run") as spawned:
             code, _, err = self.run_cli(
                 "append",
                 "build-pass",
@@ -831,7 +831,7 @@ class BuildPassPlanEngine(HandoffCase):
             [], 0, stdout=f"review-plan: appended low plan for {A_SLICE}\n", stderr=""
         )
         with unittest.mock.patch.object(
-            entry.subprocess, "run", side_effect=lambda *a, **k: ok
+            subprocess, "run", side_effect=lambda *a, **k: ok
         ) as spawned:
             code, _, err = self.run_cli(
                 "append",
@@ -890,7 +890,7 @@ class BuildPassPlanEngine(HandoffCase):
         gaps = subprocess.CompletedProcess(
             [], entry.TRACE_GAPS_EXIT, stdout="", stderr="coverage-check: a gap\n"
         )
-        with unittest.mock.patch.object(entry.subprocess, "run", return_value=gaps):
+        with unittest.mock.patch.object(subprocess, "run", return_value=gaps):
             code, _, err = self.run_cli(
                 "append",
                 "build-pass",
@@ -949,7 +949,7 @@ class BuildPassPlanEngine(HandoffCase):
     def test_an_unclean_req_id_on_an_owing_slice_is_refused_before_any_child(self):
         unclean = "--flag"
         self.write_log({"type": "prd-entry", "req_id": unclean})
-        with unittest.mock.patch.object(entry.subprocess, "run") as spawned:
+        with unittest.mock.patch.object(subprocess, "run") as spawned:
             code, _, err = self.run_cli(
                 "append",
                 "build-pass",
@@ -990,7 +990,7 @@ class BuildPassPlanEngine(HandoffCase):
         # including the trailing newline a `$` pattern tolerates.
         for req in (f"{A_SLICE}\n", "--flag", f"{A_SLICE} extra", A_NON_STRING):
             with self.subTest(req=req):
-                with unittest.mock.patch.object(entry.subprocess, "run") as spawned:
+                with unittest.mock.patch.object(subprocess, "run") as spawned:
                     code, out, err = self.run_cli(
                         "append",
                         "build-pass",
@@ -2496,7 +2496,7 @@ class ScopeLockDelta(RouteCase):
 
     def test_an_unavailable_git_fails_closed(self):
         with unittest.mock.patch.object(
-            entry.subprocess, "run", side_effect=OSError("no git")
+            subprocess, "run", side_effect=OSError("no git")
         ):
             decision = self.route()
         self.assertEqual(decision["rule"], "prd-gate-failed")
@@ -2523,7 +2523,7 @@ class RecordedRefactorCase(RouteCase):
         def answer(argv, **kwargs):
             return passed if "coverage-check" in argv else spawn(argv, **kwargs)
 
-        child = unittest.mock.patch.object(entry.subprocess, "run", side_effect=answer)
+        child = unittest.mock.patch.object(subprocess, "run", side_effect=answer)
         child.start()
         self.addCleanup(child.stop)
 

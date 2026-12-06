@@ -26,6 +26,7 @@ The Python lives in five trees with one direction of flow. The shipped runtime u
 | `handoff/scope_lock.py` | leaf | Gate 1's scope lock over the Non-Goals delta and the overrides' cited sources |
 | `handoff/repository.py` | gateway | The repository reads the gates and the audit make, behind one protocol: HEAD state, the PRD at HEAD and in the tree, the dirty design docs, the docs baseline |
 | `handoff/non_goals.py` | leaf | The PRD's Non-Goals table and the rows changed against HEAD |
+| `handoff/grading_engine.py` | gateway | The one start of the grading engine as a child: its command, its timeout, and the isolated interpreter flags |
 | `handoff/autofix.py` | leaf | The autofix audit: the allowlist bounds, the content checks, supersession, and the design-doc coverage over an injected repository |
 | `handoff/gates.py` | leaf | The append-time gates: the review anchor, the design sync, the responding-to pointers, the design-block coverage, the named start, the answered halt, the criteria bound, the owed coverage trace |
 | `handoff/routing.py` | middle | The routing core: the decision record and its constructors, the rows, the gates, and the phases composed from the routing leaves |
@@ -72,6 +73,7 @@ Execution model, as it exists:
 | Ledger | `handoff/ledger.py` | the schema and records leaves |
 | Routing leaves | `handoff/findings.py`, `handoff/tiers.py`, `handoff/roster.py`, `handoff/ladder.py`, `handoff/scope_lock.py` | the ledger and the leaves; the ladder adds findings and the roster, the tiers add findings |
 | Repository gateway | `handoff/repository.py`, `handoff/non_goals.py` | the timestamps leaf; the Non-Goals delta reads through the gateway's protocol |
+| Grading engine gateway | `handoff/grading_engine.py` | nothing in the package; the entry script alone imports it |
 | Append gates and the audit | `handoff/autofix.py`, `handoff/gates.py` | the ledger, the leaves, and the repository gateway; the gates add the audit |
 | Middle | `handoff/routing.py`, `handoff/cost.py`, `handoff/board.py`, `handoff/view.py` | the ledger and the leaves; the routing core adds the routing leaves, the cost overlay adds the vendored `accounting`, the board adds the overlay, the view adds the board and the overlay's figures record |
 | Gateways and models | `changeset/git_facts.py`, `changeset/baseline.py`, `changeset/emit.py`, `grading/features.py`, `grading/handoff_facts.py`, `grading/planner.py` | their own package's leaves, the layout layer, and the change-set gateway |

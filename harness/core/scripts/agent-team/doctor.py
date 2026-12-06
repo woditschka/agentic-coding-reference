@@ -176,6 +176,7 @@ RUNTIME_PATHS = [
     "scripts/agent-team/handoff/ladder.py",
     "scripts/agent-team/handoff/scope_lock.py",
     "scripts/agent-team/handoff/repository.py",
+    "scripts/agent-team/handoff/grading_engine.py",
     "scripts/agent-team/handoff/non_goals.py",
     "scripts/agent-team/handoff/autofix.py",
     "scripts/agent-team/handoff/gates.py",

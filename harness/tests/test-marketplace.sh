@@ -237,8 +237,10 @@ install_sim() {
 
   # The suites an earlier release installed go on the next setup, and a
   # damaged engine in the plugin cache fails the install by name.
-  mkdir -p "$consumer/scripts/agent-team/tests"
+  mkdir -p "$consumer/scripts/agent-team/tests/handoff"
   : > "$consumer/scripts/agent-team/tests/test_left_behind.py"
+  : > "$consumer/scripts/agent-team/tests/support.py"
+  : > "$consumer/scripts/agent-team/tests/handoff/__init__.py"
   : > "$consumer/scripts/agent-team/test_left_behind.py"
   if ! bash "$cache/setup.sh" "$consumer" >/dev/null 2>&1; then
     echo "FAIL[$plugin]: setup.sh re-run (earlier suites) exited non-zero" >&2; fail=1; return
