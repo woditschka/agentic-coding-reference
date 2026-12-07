@@ -19,7 +19,10 @@ harness/
 │   ├── core/        Project-owned files identical across stacks (settings.json, .vibe/config.toml, .vibe/hooks.toml, scripts/backlog.sh, gitignore block).
 │   └── stacks/<stack>/  Project-owned files per stack (AGENTS.md, scripts/layout.toml).
 ├── rules-file/      Managed AGENTS.md chapters and their refresher; the legacy CLAUDE.md migration.
-├── marketplace/     Producer-side marketplace assets (setup.sh, materialize skill, engines notice); hooks.json renders from the settings skeleton plus the notice.
+├── marketplace/     Producer-side marketplace assets (setup.sh, materialize skill, engines notice, the scan account: SECURITY.md source, baseline source, scan-record.json); hooks.json renders from the settings skeleton plus the notice.
+├── scan-record.py   Sum a set of SkillSpector reports and compare the sum with
+│                    marketplace/scan-record.json; the scan-plugins skill runs the scanner.
+│                    --scanned checks the plugins against the record's digests.
 ├── registry.py      Source of the stack rosters, the TOOLS registry (every
 │                    tool→directory mapping derives from it), and shared helpers
 │                    (detect_stack, read_stamp) for the Python tooling.
@@ -39,8 +42,6 @@ harness/
 │                    base and prune orphaned mirrors (propagate-harness step 1).
 ├── render-route-rules.py  Render the route-rule inventory (route-rules.md) from the
 │                    routing source; the battery gates the rendered copy against it.
-├── scan-record.py   Sum a set of SkillSpector reports and compare the sum with
-│                    marketplace/scan-record.json; the scan-plugins skill runs the scanner.
 ├── render-adr-index.py  Render the ADR index table in docs/adr/README.md from each
 │                    ADR's filename, H1, and status line; battery step 3l gates it.
 ├── render-gitignore-block.py  Render init/core/gitignore-runtime.txt from the doctor's

@@ -2,7 +2,9 @@
 name: new-feature
 description: >-
   Clear the scratch directory and start a fresh feature context.
-  Load when starting a new feature or resetting pipeline state.
+  Load when the user invokes /new-feature, or asks in those words to start a
+  new feature or to reset the pipeline state. A feature mentioned in passing
+  is not a request to clear anything.
 compatibility: claude-code, github-copilot, opencode, mistral-vibe
 metadata:
   version: "1.0"

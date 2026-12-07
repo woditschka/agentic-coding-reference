@@ -20,9 +20,9 @@ metadata:
 
 # scan-plugins
 
-A team that installs a plugin may scan it first. This skill runs that scan before they do, so a release never ships a finding nobody has read. The rule for a finding is the decision record's ([a scanner finding is fixed or explained](../../../docs/adr/2026-12-07-a-scanner-finding-is-fixed-or-explained.md)): a defect is fixed, a capability is explained in the shipped baseline, and no harness text changes to satisfy a pattern.
+A team that installs a plugin may scan it first. This skill runs that scan before they do, so a release never ships a finding nobody has read. The rule for a finding is the decision record's ([a scanner finding is fixed or explained](../../../docs/adr/2026-12-07-a-scanner-finding-is-fixed-or-explained.md)). A defect is fixed. A capability is explained in the shipped baseline. No harness text changes to satisfy a pattern.
 
-**Usage:** `/scan-plugins` runs the static stage and asks about the model stage. `/scan-plugins static` skips the question. `/scan-plugins model [<model>]` runs both stages; the model defaults to `claude-opus-5-5`.
+**Usage:** `/scan-plugins` runs the static stage and asks about the model stage. `/scan-plugins static` skips the question. `/scan-plugins model [<model>]` runs both stages; the model defaults to `claude-opus-5-5`. A model name holds letters, digits, dots and hyphens only. Check the argument against that before building a command, and stop on any other name.
 
 ## Two stages
 
@@ -38,7 +38,8 @@ A team that installs a plugin may scan it first. This skill runs that scan befor
 ## Precondition
 
 - `skillspector --version` answers. A missing scanner stops the skill: name the tool and ask. Never install it unasked.
-- The plugins match the source: `harness/verify-harness.py --quick` is green, or the tree is clean after a propagate. A scan of stale plugins measures the wrong files.
+- The plugins match the source: the tree is clean after a green `harness/propagate-harness.sh` or full battery. The quick battery skips the marketplace comparison and proves nothing here. A scan of stale plugins measures the wrong files.
+- No `__pycache__` folder under `plugins/`: `find plugins -name __pycache__` prints nothing. A script run from a plugin folder leaves one, git ignores it, and the scanner reports each bytecode file as a high finding. Remove the folders before the scan.
 - The model stage also needs `claude --version` and a logged-in CLI. Ask before it starts, and name the model.
 
 ## Process
@@ -60,25 +61,29 @@ A team that installs a plugin may scan it first. This skill runs that scan befor
    harness/scan-record.py <OUT>
    ```
 
-   It prints one summary line per plugin, then one line per difference: a new finding, a gone one, a changed count, score or advice, a new open finding under the baseline, a changed scanner version. Exit 0 means no difference. Exit 1 means differences, or no record yet.
+   It prints one summary line per plugin, then one line per difference. A difference is a new or gone finding, a changed count, severity, score or advice, or a new open finding under the baseline. A file newly or no longer inspected in part and a changed scanner version are differences too. Exit 0 means no difference. Exit 1 means differences, or no readable record. Exit 2 means the reports cannot be summed or recorded. A report is missing, unreadable, or of another scanner version or stage. A plugin folder is missing. Or `--write` met a model-stage scan or a plugin file newer than its reports.
 
 4. **Read every difference.** For each new finding, open the report entry and the file it names, and classify it:
 
    - **A defect** in the shipped text or code: propose the fix at the source under `/harness`.
-   - **A capability** the harness needs: propose a `[[rules]]` entry for `harness/marketplace/skillspector-baseline.toml`, with the rule id, the file or folder, a pattern for the matched text, and one sentence of reason.
+   - **A capability** the harness needs: propose a `[[rules]]` entry for `harness/marketplace/skillspector-baseline.toml`. It names the rule id, the file or folder, a pattern for the matched text, and one sentence of reason.
    - **A scanner change**: a new version reports what the old one did not. Say so; the classification above still applies to each finding.
 
    A gone finding is checked the other way: a baseline entry no plugin holds fails the packager, so name the entry to remove. No finding is expected to stay open under the baseline: every one carries its reason, the hook file's among them. The advice under the baseline is still "caution", since the scanner inspects some files only in part; a change in that count is a difference to read like any other.
 
-   Show the proposals to the owner. Apply each only after a yes. A baseline or source edit is a `/harness` edit: `harness/propagate-harness.sh` follows, then steps 2 and 3 again.
+   A line `files changed since the recorded scan` means the plugin was edited after the record was written. When it is the only difference of a plugin, no figure changes and `--write` refreshes the digest without a question. `harness/release-version.sh` refuses a cut while a plugin differs from its recorded digest.
 
-5. **Record the scan**, after the owner has read the differences and said yes:
+   The hook file's one baseline entry covers every hook, so a new or changed hook shows in no scan. `SECURITY.md` describes each hook, and the battery fails when its hook counts differ from the registered hooks.
+
+   Show the proposals to the owner, with the changed figures of step 5. One yes covers the proposals, the record and the figures. Apply nothing before it. A baseline or source edit is a `/harness` edit: `harness/propagate-harness.sh` follows, then steps 2 and 3 again.
+
+5. **Record the scan and its figures**, under that yes:
 
    ```bash
    harness/scan-record.py <OUT> --write
    ```
 
-   Then compare the figures in `harness/marketplace/plugin-security.md` with the summary lines: the scanner version, the finding counts per stack, the severities, the score and advice, the open count and score under the baseline, and the files inspected in part. Propose the edit where a figure differs, and apply it after a yes. The adoption guide's § What a Security Scanner Reports and the scanner decision record's context state the same figures; the guide follows the edit, the record keeps its decision-time figures.
+   Four texts state the record's figures. `harness/marketplace/plugin-security.md` carries the scanner version, the finding counts, the result under the baseline, and the table of files inspected in part. `harness/marketplace/plugin-readme.md` carries the count of those files, and the adoption guide's § What a Security Scanner Reports carries the table per plugin. Edit each where a figure differs. The battery suite `harness/tests/test_scan_account.py` holds most of them to the record: the finding counts, the severities, the scanner version, the result under the baseline, the files inspected in part, and the guide's table. The top score in the prose is read by hand. `harness/propagate-harness.sh` closes the step, and regenerates the plugins: scan and record once more after it, since the record refuses a plugin newer than its reports. The scanner decision record keeps its decision-time figures.
 
 6. **The model stage**, after a yes that names the model:
 
@@ -116,6 +121,6 @@ Differences:
 - **Does not install the scanner or log the CLI in.** Both are the owner's.
 - **Does not start the model stage unasked.** It spends model usage.
 - **Does not change harness text to quiet a finding.** A capability is explained; only a defect is fixed.
-- **Does not write the record, the baseline or `SECURITY.md` without a yes.**
+- **Does not write the baseline, the stated figures, or a record with a changed figure without a yes.**
 - **Does not gate on the model stage.** Two runs differ; its findings are read, not counted.
 - **Does not commit or push.**

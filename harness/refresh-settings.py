@@ -23,8 +23,19 @@ USAGE_EXIT = 2
 FAILURE_EXIT = 1
 # .sh is parsed too, so a legacy matcher forms a recognized pair and a re-run
 # stays idempotent on it; the stale entry lingers for a human to prune.
-HOOK_RE = re.compile(r"\.claude/hooks/([A-Za-z0-9._-]+\.(?:py|sh))")
-HOOK_PATH_RE = re.compile(r"\.claude/hooks/[A-Za-z0-9._-]+\.py")
+# A hook command names the project's own hook directory when the path stands
+# alone, behind "./", or behind the tool's project variable. A path behind "~",
+# "$HOME" or another directory (~/.claude/hooks/x.py, tools/.claude/hooks/x.py)
+# is a hook of somebody else and is neither counted nor checked.
+# The doctor carries the same rule (doctor.py, _AT_PROJECT_ROOT).
+AT_PROJECT_ROOT = (
+    r"(?:(?<=\$\{CLAUDE_PROJECT_DIR\}/)|(?<=\$CLAUDE_PROJECT_DIR/)"
+    r'|(?<=\$\{CLAUDE_PROJECT_DIR\}"/)|(?<=\$CLAUDE_PROJECT_DIR"/)'
+    r'|(?<=\$\{CLAUDE_PROJECT_DIR\}\\"/)|(?<=\$CLAUDE_PROJECT_DIR\\"/)'
+    r"|(?<![\w~/.}$\\-])(?:\./)?)"
+)
+HOOK_RE = re.compile(AT_PROJECT_ROOT + r"\.claude/hooks/([A-Za-z0-9._-]+\.(?:py|sh))")
+HOOK_PATH_RE = re.compile(AT_PROJECT_ROOT + r"(\.claude/hooks/[A-Za-z0-9._-]+\.py)")
 
 Settings = dict[str, Any]
 
@@ -38,7 +49,7 @@ def hook_filename(command: str | None) -> str | None:
 def hook_path(command: str | None) -> str | None:
     """Return the project-relative path of the hook script a template command names, or None."""
     m = HOOK_PATH_RE.search(command or "")
-    return m.group(0) if m else None
+    return m.group(1) if m else None
 
 
 def registered_hooks(pre_entries: list[Any]) -> set[tuple[str, str]]:

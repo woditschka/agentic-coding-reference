@@ -63,6 +63,8 @@ The score sums matches and subtracts nothing for a precondition, a confirmation 
 
 ## Amendment 2026-12-07: The Hooks Are Explained Too
 
-The hook file gets a baseline entry. Hooks that run without being called are a capability like every other entry, and the owner's rule is that every finding carries its reason. The limit stated above holds: the scanner reports the hooks as one finding, so the entry cannot tell six hooks from a seventh. Each plugin's `SECURITY.md` lists every hook, and the battery holds that roster to the registered hooks.
+The hook file gets a baseline entry. Hooks that run without being called are a capability like every other entry, and the owner's rule is that every finding carries its reason. The limit stated above holds: the scanner reports the hooks as one finding, so the entry cannot tell six hooks from a seventh. Each plugin's `SECURITY.md` describes every hook. The battery fails when the hook counts it states, in total and per event, differ from the hooks a plugin registers. A changed hook that keeps its event is not caught, nor is a registered hook placed under a further matcher.
 
 Under the baseline no finding stays open and the score is 0. The rating stays "caution": the scanner inspects nine files only in part, and the harness does not reshape working code to fit a scanner's parser.
+
+The first item under Not Decided is decided since: [a release scans its plugins first](2026-12-07-a-release-scans-its-plugins-first.md).

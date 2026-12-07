@@ -142,6 +142,19 @@ class Scaffold(unittest.TestCase):
             init_mod.fill(p, {"PROJECT_NAME": SOME_PROJECT_NAME})
         self.assertEqual(p.stat().st_mode & 0o777, EXECUTABLE_MODE)
 
+    @unittest.skipIf(os.geteuid() == 0, "root writes through chmod 555")
+    def test_a_refused_write_stops_with_one_line_and_no_traceback(self):
+        protected = self.target / ".claude"
+        protected.mkdir()
+        protected.chmod(0o555)
+        self.addCleanup(protected.chmod, 0o755)
+
+        result = init_result(self.target, "generic")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertIn("init: stopped", result.stderr)
+
     def test_unknown_stack_fails_loud_and_scaffolds_nothing(self):
         # "", "..", and an absolute slug are the pathlib traps membership
         # must also reject.

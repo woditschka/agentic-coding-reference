@@ -74,7 +74,7 @@ A step a channel marks "does not apply" is skipped with its reason said once to 
 
 8. **Compare every template-seeded file with its shipped template (advisory).** Step 4's refresh made the harness-owned additions current. This step catches what an additive pass cannot decide, and covers the files step 4 does not touch. For each file in the table, diff the shipped template against the project's file, classify every difference, and propose each change. Apply one only after the user's yes.
 
-   **Classify each difference by intent, and protect both sides.** No marker is written and no version is stamped: the shipped template is the reference, and judgment stands in for a baseline.
+   **Classify each difference by intent, and protect both sides.** The comparison reads no marker and no recorded version: the shipped template is the reference, and judgment stands in for a baseline.
    - **A deliberate project change**: a customized value, a section removed on purpose, a rule of its own. The project's version is coherent and specific to it. Protect it. Do not propose reverting it.
    - **A harness migration**: the template gained a section, a better default or a key, and the project predates it. Propose adopting it.
    - **A collision**: the project customized what the harness also changed. Show both versions and let the user decide. Never resolve one alone.
@@ -86,7 +86,7 @@ A step a channel marks "does not apply" is skipped with its reason said once to 
    | `.gitignore` | `<SRC>/init/core/gitignore-runtime.txt` | The runtime-path lines and the `.scratch/` ledger. The project's own ignores and the `!<extension>/` re-includes are its own |
    | `.claude/settings.json` | `<SRC>/init/core/.claude/settings.json` | The agent-teams `env` flag, the `permissions.ask` rule on `scripts/agent-team/`, and the hook entries the channel's skill names. Every other key and hook is the project's |
    | `scripts/layout.toml` | `<SRC>/init/stacks/<stack>/scripts/layout.toml` | The `[harness]` table structure, any key the template gained, and the guiding comments. The classification data, the globs, the module rules and `extensions`, are the project's |
-   | `docs/*.md` roster briefs | `<BRIEF-TEMPLATES>/<brief>.md`, with the stack's `<brief>.realization.md` where one ships, as the `## Language Realization` section | The skeleton: required headings, new sections, and the stack's realization. The prose is the project's |
+   | `docs/*.md` roster briefs | `<BRIEF-TEMPLATES>/<brief>.md`, with the stack's `<brief>.realization.md` where one ships, as the `## Language Realization` section. `docs/adr/README.md` compares with `adr-README.md` | The skeleton: required headings, new sections, and the stack's realization. The prose is the project's |
 
    - **`.gitignore`**: a path the template dropped that still lingers is proposed for removal. So is a runtime path ignored on the copy channel, where the runtime is committed.
    - **`.claude/settings.json`**: a hook entry whose script the harness renamed or dropped is inert and proposed for removal. A harness key the project overrode with another value is shown.
@@ -95,7 +95,7 @@ A step a channel marks "does not apply" is skipped with its reason said once to 
 
    A declined proposal is not stored. It returns at the next run, and a run with no template change and no divergence proposes nothing. A declined proposal for a section a brief requires, or for a `[harness]` key, also fails the doctor in step 10.
 
-9. **Review `AGENTS.md` after the refresh (advisory).** The refresh overwrites each managed chapter from its heading to the next `## `. That is right for the chapter and blind to the rest of the file. In a git project, read `git diff -- AGENTS.md`, and read the whole file once. An empty diff means nothing to review. Otherwise check five things and propose every fix; `AGENTS.md` is the project's:
+9. **Review `AGENTS.md` after the refresh (advisory).** The refresh overwrites each managed chapter from its heading to the next `## `. That is right for the chapter and blind to the rest of the file. In a git project, read `git diff -- AGENTS.md`, and read the whole file once. An empty diff of a file git tracks means nothing to review. A file git does not track yet has no diff: read it against the stack's skeleton. Otherwise check five things and propose every fix; `AGENTS.md` is the project's:
    - **Loss.** A removed line that was the project's own content inside a managed chapter. Propose moving it to a chapter of the project's own.
    - **Repetition.** A managed chapter's doctrine appearing a second time outside its chapter. Propose removing the duplicate.
    - **Contradiction.** A project chapter that states a managed rule differently. Propose reconciling it.
@@ -111,13 +111,13 @@ A step a channel marks "does not apply" is skipped with its reason said once to 
     - **kept**: the project's units kept, or "none".
     - **removed**: the leftovers removed, or "none".
     - **proposals**: each change of steps 7 to 9 with the user's answer.
-    - **docs audit**: after every install or upgrade, run the `audit-docs` skill on the briefs, on the strongest model the project has configured, and show its findings to the owner. It proposes and the owner decides.
+    - **docs audit**: after every install or upgrade, run the `audit-docs` skill on the briefs and show its findings to the owner. It proposes and the owner decides.
     - **doctor**: the pass or fail line. A roster failure is the project's own brief debt: point the user at the `audit-docs` skill, and at the `derive-briefs` skill for a codebase whose briefs nobody has written. The channel's skill says what a `hook-registration` failure means there.
 
 ## What the Procedure Never Does
 
 - **Rewrite authored content unasked.** Brief prose, `layout.toml` rule data, a project's own settings keys, ignores and `AGENTS.md` chapters change only through a proposal the user accepted. Two exceptions hold. The refresh of step 4 touches harness-owned content alone. The rules-file fold renames a legacy file or removes a symlink between the two names, and changes no content.
-- **Write a marker into a project file.** Harness-owned content is found by comparing with the shipped template.
+- **Write a marker into a project file.** Harness-owned content is found by comparing with the shipped template. The release date in the first line of `AGENTS.md`, kept by the refresh of step 4, records the release and marks no ownership.
 - **Delete what the project added.** A unit the harness never owned is kept, and at most shown for a decision.
 - **Change the declared channel.**
 - **Touch build files.** The project brings its own; they are how the stack is detected.

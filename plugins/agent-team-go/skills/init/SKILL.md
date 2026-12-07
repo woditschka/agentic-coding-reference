@@ -11,7 +11,7 @@ In Claude Code it carries the shared skill namespace: `/agent-team:init`.
 
 ## Process
 
-1. Confirm the target is this plugin's stack (go): the build marker must already exist — this scaffolder adopts a project, it never generates build files. A different stack means a different `agent-team-*` plugin.
+1. Confirm the target is this plugin's stack (go). A stack with a build marker needs the marker present: this scaffolder adopts a project, it never generates build files. The generic stack has no marker, and no other stack's marker may be present. A different stack means a different `agent-team-*` plugin.
 2. Gather identity, inferring where possible and asking only on a miss: the project name (build files, or the directory name — confirm it) and a one-line description.
 3. The tool surface is Claude Code: the plugins serve it alone, so the tools-csv is `claude`. A project that also runs another tool installs from the copy or the manifest channel.
 4. Run the bundled scaffolder — the channel argument is pinned to `marketplace`, never inferred:

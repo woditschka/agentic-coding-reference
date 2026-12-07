@@ -37,8 +37,9 @@ _scope: ContextVar[tuple[Path, ...]] = ContextVar("write_scope", default=())
 @contextmanager
 def write_scope(*roots: Path) -> Iterator[None]:
     """Declare the directory roots the enclosed code may write under."""
-    # An inner scope replaces the outer roots until exit, narrowing rather
-    # than widening; a write outside them raises WriteOutsideScopeError.
+    # An inner scope replaces the outer roots until exit; nothing holds it
+    # inside them. Each entry point opens one scope, so none is nested today.
+    # A write outside the roots in force raises WriteOutsideScopeError.
     resolved = tuple(root.resolve() for root in roots)
     token = _scope.set(resolved)
     try:

@@ -30,7 +30,7 @@ Claude Code expands `${CLAUDE_PLUGIN_ROOT}` when the skill loads. The plugin's f
 
 ## Step 1 in the plugin
 
-This plugin serves the go stack, so the procedure's detection is not run. The init skill's first step checks the project's build marker against it. A project whose marker names another stack needs that stack's plugin: say so and stop.
+This plugin serves the go stack, so the procedure's detection is not run. On a project without the harness, the init skill's first step checks the build marker against it. A set-up project skips that skill, so look at the root once: a project whose marker names another stack needs that stack's plugin. Say so and stop.
 
 ## Step 2 in the plugin
 
@@ -54,7 +54,7 @@ Run the installer through the Bash tool, from the project root:
 bash "${CLAUDE_PLUGIN_ROOT}/setup.sh"
 ```
 
-The script defaults its target to the working directory. The run costs one permission prompt. It is not an injected auto-run: an injected command aborts the whole invocation on any permission check short of allow. The skill ships no `allowed-tools` pre-approval either: a standing grant from a plugin would bypass the user's own permission review.
+The script defaults its target to the working directory. The run costs one permission prompt, and § Writes the Sandbox Refuses names the others. It is not an injected auto-run: an injected command aborts the whole invocation on any permission check short of allow. The skill ships no `allowed-tools` pre-approval either: a standing grant from a plugin would bypass the user's own permission review.
 
 It installs, all gitignored:
 
@@ -76,13 +76,13 @@ The installer prints no list of leftovers, so build it from three sources:
 - **`scripts/` itself, after a fresh install.** A release older than the upgrade window kept its engines directly in `scripts/`, and the manifest does not reach that far back. List the files in `scripts/`, outside `scripts/agent-team/`, that carry the name of an engine the plugin ships or that the project's git history does not hold. On any other run a file in `scripts/` is the project's and is not listed.
 - **The runtime of another channel.** A project that moved from the copy or the manifest channel can still hold `.claude/skills/`, `.claude/agents/` and `.claude/hooks/` units the harness installed there. The plugin delivers those from its cache, and the doctor's channel check fails on them. List each unit whose name the plugin also ships under `${CLAUDE_PLUGIN_ROOT}/skills/`, `agents/` or `hooks/`.
 
-A unit of the third source that the plugin ships is a leftover: propose its removal. One the plugin does not ship is the project's own extension. The plugin has no history to consult: for any other file the manifest does not name, say what it looks like and ask.
+A unit of the third source that the plugin ships is a leftover: propose its removal. One the plugin does not ship is the project's own extension. The plugin has no history to consult: for any other file the checksum list does not name, say what it looks like and ask.
 
 ## Step 6 in the plugin
 
-A confirmed leftover in the three engine directories is removed with `rm`; they are gitignored, so git holds nothing to stage. A removal there is permanent. A leftover that git tracks is removed with `git rm -r --ignore-unmatch <paths>`, the listed paths only, which stages the deletion for the project's next commit.
+A confirmed leftover that git does not track is removed with `rm`, and that removal is permanent. The engine files are gitignored by name, so most leftovers there are untracked. A leftover that git tracks is removed with `git rm -r --ignore-unmatch <paths>`, the listed paths only, which stages the deletion for the project's next commit.
 
-A file the user keeps from the engine directories is moved out of them, beside `scripts/agent-team/` for a script. A skill or agent of the project's own is kept where it is and declared: add its path to `[harness] extensions` in `scripts/layout.toml`, after a yes. The pruner and the doctor both honour the entry.
+A file the user keeps from the engine directories is moved out of them, beside `scripts/agent-team/` for a script. A skill or agent of the project's own is kept where it is and declared, after a yes. Add its path to `[harness] extensions` in `scripts/layout.toml`, and one line to `.gitignore` below the runtime block, so git tracks it: `!<path>/` for a folder, `!<path>` for a file. The pruner and the doctor both honour the entry.
 
 ## Step 7 in the plugin
 
@@ -97,6 +97,18 @@ The installer runs no settings refresh. The comparison of `.claude/settings.json
 ## Step 10 in the plugin
 
 A `hook-registration` failure names a leftover hook entry in `.claude/settings.json`. Remove it as step 8 describes; running the installer again changes nothing about it.
+
+The `audit-docs` skill runs the doctor without the plugin's release date, so its `version-skew` row reads skipped. The row of this step's own doctor run is the one that counts.
+
+## Writes the Sandbox Refuses
+
+Claude Code's sandbox refuses a command that writes `.claude/settings.json`, `.claude/skills/` or `.claude/hooks/`. Three steps write there:
+
+- **Step 2**, on a project without the harness: the scaffolder creates `.claude/settings.json`.
+- **Step 6**: the removal of another channel's skills and hooks.
+- **Step 8**: an accepted change to `.claude/settings.json`. Make it with the file-edit tool, which asks the user and runs outside the sandbox.
+
+Steps 2 and 6 each ask the user to approve one command outside the sandbox. Where the approval is refused or cannot be given, print the exact commands and the settings change for the user to apply by hand, and go on. The doctor of step 10 fails on a leftover until it is removed, and the summary says so.
 
 ## After a Plugin Update
 

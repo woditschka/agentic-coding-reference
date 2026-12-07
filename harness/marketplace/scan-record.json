@@ -3,6 +3,7 @@
   "plugins": {
     "agent-team-generic": {
       "advice": "DO_NOT_INSTALL",
+      "digest": "7f2e6eb394bdd67a38903ad65a31b1c6e2b5229ac476e34a90bed5180eae1e16",
       "findings": {
         "AS1 skills/audit-agents/SKILL.md": 1,
         "AS1 skills/materialize/procedure.md": 1,
@@ -33,7 +34,17 @@
       "open": {},
       "open_advice": "CAUTION",
       "open_score": 0,
-      "partial_files": 9,
+      "partial_files": [
+        "_engine/scripts/agent-team/backlog.py",
+        "_engine/scripts/agent-team/doctor.py",
+        "_engine/scripts/agent-team/handoff.py",
+        "_engine/scripts/agent-team/handoff/gates.py",
+        "_engine/scripts/agent-team/handoff/records.py",
+        "hooks/hooks.json",
+        "prune-retired.py",
+        "rules-file/migrate-rules-file.py",
+        "rules-file/refresh-chapters.py"
+      ],
       "score": 100,
       "severities": {
         "HIGH": 16,
@@ -43,6 +54,7 @@
     },
     "agent-team-go": {
       "advice": "DO_NOT_INSTALL",
+      "digest": "b93aeec3f35d5a93325fc0300ed9102dd389067d74c6f1b76c347156720942dd",
       "findings": {
         "AS1 skills/audit-agents/SKILL.md": 1,
         "AS1 skills/materialize/procedure.md": 1,
@@ -74,7 +86,17 @@
       "open": {},
       "open_advice": "CAUTION",
       "open_score": 0,
-      "partial_files": 9,
+      "partial_files": [
+        "_engine/scripts/agent-team/backlog.py",
+        "_engine/scripts/agent-team/doctor.py",
+        "_engine/scripts/agent-team/handoff.py",
+        "_engine/scripts/agent-team/handoff/gates.py",
+        "_engine/scripts/agent-team/handoff/records.py",
+        "hooks/hooks.json",
+        "prune-retired.py",
+        "rules-file/migrate-rules-file.py",
+        "rules-file/refresh-chapters.py"
+      ],
       "score": 100,
       "severities": {
         "HIGH": 16,
@@ -84,6 +106,7 @@
     },
     "agent-team-spring-boot": {
       "advice": "DO_NOT_INSTALL",
+      "digest": "0af89ec813ba81042de8eb4b0e1b5e7aa0019145346adbfdec1d68a68f6e790a",
       "findings": {
         "AS1 skills/audit-agents/SKILL.md": 1,
         "AS1 skills/materialize/procedure.md": 1,
@@ -115,7 +138,17 @@
       "open": {},
       "open_advice": "CAUTION",
       "open_score": 0,
-      "partial_files": 9,
+      "partial_files": [
+        "_engine/scripts/agent-team/backlog.py",
+        "_engine/scripts/agent-team/doctor.py",
+        "_engine/scripts/agent-team/handoff.py",
+        "_engine/scripts/agent-team/handoff/gates.py",
+        "_engine/scripts/agent-team/handoff/records.py",
+        "hooks/hooks.json",
+        "prune-retired.py",
+        "rules-file/migrate-rules-file.py",
+        "rules-file/refresh-chapters.py"
+      ],
       "score": 100,
       "severities": {
         "HIGH": 16,

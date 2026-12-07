@@ -10,8 +10,8 @@
 #
 # Guards: dotted-numeric format, strictly greater than harness/VERSION
 # (forward-only), clean working tree (the release commit must hold only this
-# run's bump and propagation), notes waiting under the changelog's
-# Unreleased heading. The first release of a minor line also moves
+# run's bump and propagation), plugins unchanged since the recorded scan,
+# notes waiting under the changelog's Unreleased heading. The first release of a minor line also moves
 # harness/UPGRADE-FLOOR and trims the retired-paths manifest to it.
 set -euo pipefail
 
@@ -36,6 +36,15 @@ fi
 
 if [ -n "$(git status --porcelain)" ]; then
   echo "FAIL: working tree not clean — commit or stash first; the release commit holds only this run's bump and propagation" >&2
+  exit 1
+fi
+
+# A plugin that changed after its recorded scan stops the cut: the figures and
+# reasons each plugin ships are those of that scan. The check hashes the
+# plugin files on disk, the ones this script writes left out, and needs no
+# scanner.
+if ! python3 "$here/scan-record.py" --scanned >&2; then
+  echo "FAIL: the plugins are not the ones the recorded scan read — run /scan-plugins, commit the record, then cut" >&2
   exit 1
 fi
 

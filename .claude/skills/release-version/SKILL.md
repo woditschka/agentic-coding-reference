@@ -3,7 +3,8 @@ name: release-version
 description: >-
   Cut a new harness version. Evaluates the semantic-version bump from the
   conventional commits since the last v* tag, proposes it with reasoning, and
-  asks you to confirm or override (forward-only). On confirmation it runs
+  asks you to confirm or override (forward-only). Requires a plugin scan
+  (/scan-plugins static) without a difference first. On confirmation it runs
   harness/release-version.sh, which stamps harness/VERSION (+ release date),
   runs propagate-harness.sh (propagate + full battery), then creates the local
   chore(release) commit and the annotated v<VERSION> tag. It STOPS there and
@@ -34,12 +35,16 @@ No **pending acceptance arm**. An ADR since the last tag that declares an
 acceptance arm names a recorded result, or the cut waits for the result. The
 plan-file ADR of 2026-10-20 is the form such an arm takes.
 
-A **current plugin scan**. `/scan-plugins static` reports no difference from
-`harness/marketplace/scan-record.json` on the tree to be released. A
+A **current plugin scan**. Run `/scan-plugins static` here, unless this
+session already ran it on this commit: it reports no difference from
+`harness/marketplace/scan-record.json`. The script holds the other half:
+it refuses a cut when a plugin's files differ from the digest the record
+carries, so a plugin changed after its scan never ships. A
 difference is read and closed there, in a commit before the cut: a defect
 fixed, a capability explained in the shipped baseline, the record and the
 plugins' `SECURITY.md` figures written. A machine without the scanner stops
-here and says so; the owner decides whether the cut goes on without it. Offer
+here and says so. With plugins unchanged since the record the owner decides
+whether the cut goes on; with a changed plugin the script refuses it. Offer
 the model stage once (`/scan-plugins model`): its findings are read before the
 cut and never block it.
 
@@ -101,7 +106,8 @@ cut and never block it.
    harness/release-version.sh <new-version>
    ```
    It guards: MAJOR.MINOR.PATCH shape, strictly greater than `harness/VERSION`,
-   clean tree, changelog notes waiting. It stamps those notes as the
+   clean tree, plugins unchanged since the recorded scan, changelog notes
+   waiting. It stamps those notes as the
    release's section, records the cycle's runtime retirements
    (`harness/retired_paths.py update`), moves the upgrade floor and trims the
    manifest at the first release of a minor line, stamps `VERSION` + `VERSION-DATE` (and

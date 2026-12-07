@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from _loader import ROOT
+from _loader import ROOT, load
 
 _SCRIPT = ROOT / "refresh-settings.py"
 _TEMPLATE = ROOT / "init/core/.claude/settings.json"
@@ -186,6 +186,29 @@ class EnsurePresentRefresh(unittest.TestCase):
         settings = json.loads(self.settings.read_text(encoding="utf-8"))
         self.assertIn(own, settings["hooks"][PRE_TOOL_USE])
 
+    def test_a_hook_of_the_same_name_outside_the_root_does_not_stand_in(self):
+        self.deliver_hooks()
+        own = {
+            "matcher": "Bash",
+            "hooks": [
+                {
+                    "type": "command",
+                    "command": "python3 ~/.claude/hooks/handoff-allow.py",
+                }
+            ],
+        }
+        self.write_settings({"hooks": {PRE_TOOL_USE: [own]}})
+        self.run_refresh()
+        commands = [
+            hook["command"]
+            for entry in self.read_settings()["hooks"][PRE_TOOL_USE]
+            if entry["matcher"] == "Bash"
+            for hook in entry["hooks"]
+        ]
+        self.assertIn(
+            'python3 "${CLAUDE_PROJECT_DIR}/.claude/hooks/handoff-allow.py"', commands
+        )
+
     def test_a_second_refresh_reports_no_change(self):
         self.deliver_hooks()
         self.write_settings({})
@@ -263,6 +286,14 @@ class EnsurePresentRefresh(unittest.TestCase):
         result = self.run_refresh()
         self.assertEqual(result.returncode, 0)
         self.assertEqual(set(registered_pairs(self.read_settings())), EXPECTED_PAIRS)
+
+
+class OneRootRule(unittest.TestCase):
+    def test_the_doctor_carries_the_same_project_root_pattern(self):
+        refresh = load("refresh_settings", "refresh-settings.py")
+        doctor = load("harness_doctor", "core/scripts/agent-team/doctor.py")
+
+        self.assertEqual(refresh.AT_PROJECT_ROOT, doctor._AT_PROJECT_ROOT)
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@ A release upgrades a project from its own minor line or the line before; an olde
 - A `python3` older than 3.11 is refused in one line: the version found, its path, and the version needed. The harness scripts, the hooks and the plugin's install all answer this way; before, they ended in a traceback.
 - The plugin's install stops before it writes when `scripts/layout.toml` declares another channel than `marketplace`; before, it warned and failed later.
 - The upgrade no longer cleans up files that releases before v0.5.0 left behind. After a fresh install the skill lists them and proposes each removal.
+- A hook registered only outside the project, such as `~/.claude/hooks/handoff-log-guard.py`, no longer counts as the project's own. A registration counts when it names `.claude/hooks/<name>` behind `${CLAUDE_PROJECT_DIR}/`, behind `./`, or as the bare relative path. A hook registered by absolute path is registered a second time: remove the old entry. The doctor reports any other as unregistered, and `/materialize` registers the harness's hooks.
 - The doctor's `legacy-keys` warning is gone, with the plugin install's warning about the marketplace name used before v0.2.0.
 - A copy-channel project chooses whether it commits the harness test suites: `/materialize` asks once and writes `suites = "ignored"` or `"committed"` to `scripts/layout.toml`. Under `ignored` the suites leave git and still run at every install; the doctor warns when git and the key disagree.
 - A project that changed the engines keeps its changes across an upgrade. Under `suites = "committed"`, `/materialize` shows the project's own changes before it replaces the runtime and proposes each one again afterwards.
@@ -21,11 +22,12 @@ A release upgrades a project from its own minor line or the line before; an olde
 - On the marketplace channel the tool is Claude Code: the plugin's `init` no longer asks for others, and the doctor warns when `[harness] tools` names one.
 - A new Go project's `AGENTS.md` names golangci-lint as a prerequisite and links upstream's install page. It carries no download command.
 - The `claude-dev`, `opencode-dev` and `vibe-dev` images carry golangci-lint v2.15.0.
+- `/new-feature` loads on its command or on a request in those words. A feature mentioned in passing no longer matches its description.
+- `/init` answers a refused write in one line; before, it ended in a traceback.
 - `/ship-it` refuses `--force-with-lease` as it refuses `--force`, unless the user asks for it.
-- Each plugin has a `SECURITY.md`: why a pattern scanner rates the harness poorly, and the reason for each finding of a SkillSpector scan. Each plugin carries the same reasons as `.skillspector-baseline.yaml`, which the scanner applies only on request.
+- Each plugin has a `SECURITY.md`: why a pattern scanner rates the harness poorly, and the reason for each finding of a SkillSpector scan. Each plugin carries the same reasons as `.skillspector-baseline.yaml`, which the scanner applies only on request. Under that baseline no finding stays open, and `SECURITY.md` says why the rating stays at "caution".
 - This changelog is new.
 - A plugin says at session start when the project's engines are missing or the project is behind the plugin, and names the command. It writes nothing.
-- A SkillSpector scan under the plugin's shipped baseline now leaves no finding open. Each plugin's `SECURITY.md` says why the rating stays at "caution".
 
 **To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update, with a `python3` of 3.11 or later. On the copy channel `/materialize` asks once about the suites. An install older than v0.5.0 takes the fresh install it is offered, and a project on a Copilot plugin follows the [three steps](docs/adoption-guide.md#leaving-a-copilot-plugin). For the linter in a dev image, run the command's `/install-<command>` skill, then `<command> update`.
 

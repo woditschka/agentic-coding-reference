@@ -21,7 +21,7 @@ One harness plugin is enabled per project; two in one session shadow each other'
 
 ## What the install writes into the project
 
-The `materialize` skill runs the bundled `setup.sh` through the shell, behind one permission prompt. The script writes inside the project only:
+The `materialize` skill runs the bundled `setup.sh` through the shell, behind one permission prompt. A first install and the removal of another channel's files ask once more each, for a write under `.claude/`. The script writes inside the project only:
 
 - `scripts/agent-team/`, `schemas/scratch/`, and `.claude/templates/`: the engine sliver, copied from `_engine/`.
 - `.gitignore`: one managed block that keeps the sliver untracked.

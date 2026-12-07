@@ -645,6 +645,15 @@ def main(argv: list[str]) -> int:
         else:
             report(exc.message)
         return exc.code
+    except OSError as exc:
+        # A refused write, as a sandbox gives for a protected settings file,
+        # or any other file error of the scaffold.
+        where = f" at {exc.filename}" if exc.filename else ""
+        report(
+            f"init: stopped{where}: {exc.strerror or exc}. Files scaffolded "
+            "before it stay, and a second run keeps each as it is."
+        )
+        return FAILURE_EXIT
     tracked_note = tracked_runtime_note(plan)
     # A token init was asked to fill must not survive into a consumer's docs.
     if tally.leaks:

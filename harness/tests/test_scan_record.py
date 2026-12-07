@@ -2,6 +2,7 @@
 """The scan record: what a set of scanner reports sums to, and how it differs from the recorded one."""
 
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -18,12 +19,20 @@ def a_finding(rule, file, severity="HIGH"):
     return {"id": rule, "severity": severity, "location": {"file": file}}
 
 
-def a_report(findings, *, score=100, advice="DO_NOT_INSTALL", llm=False):
+def a_report(findings, **parts):
     return {
-        "risk_assessment": {"score": score, "recommendation": advice},
+        "risk_assessment": {
+            "score": parts.get("score", 100),
+            "recommendation": parts.get("advice", "DO_NOT_INSTALL"),
+        },
         "issues": findings,
-        "metadata": {"skillspector_version": A_VERSION, "llm_requested": llm},
-        "analysis_completeness": {"partially_inspected_files": 0},
+        "metadata": {
+            "skillspector_version": A_VERSION,
+            "llm_requested": parts.get("llm", False),
+        },
+        "analysis_completeness": {
+            "ledger_exceptions": [{"path": path} for path in parts.get("partial", ())]
+        },
     }
 
 
@@ -34,15 +43,32 @@ class ScanRecordCase(unittest.TestCase):
         self.reports = Path(holder.name) / "reports"
         self.reports.mkdir()
         self.record = Path(holder.name) / "scan-record.json"
+        self.plugins = Path(holder.name) / "plugins"
+
+    def a_plugin_file(self, name, text, plugin=A_PLUGIN):
+        path = self.plugins / plugin / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def summed(self):
+        return scan_record.summarize(self.reports, self.plugins)
 
     def a_scan(self, plain, baselined, plugin=A_PLUGIN):
+        (self.plugins / plugin).mkdir(parents=True, exist_ok=True)
         for suffix, report in (("", plain), ("-baseline", baselined)):
             path = self.reports / f"{plugin}{suffix}.json"
             path.write_text(json.dumps(report), encoding="utf-8")
 
     def run_main(self, *flags):
         return scan_record.main(
-            ["scan-record.py", str(self.reports), *flags], record=self.record
+            ["scan-record.py", str(self.reports), *flags],
+            record=self.record,
+            plugins=self.plugins,
+        )
+
+    def run_scanned(self):
+        return scan_record.main(
+            ["scan-record.py", "--scanned"], record=self.record, plugins=self.plugins
         )
 
 
@@ -53,9 +79,9 @@ class Summary(ScanRecordCase):
                 a_finding("TM1", "skills/a/SKILL.md"),
                 a_finding("TM1", "skills/a/SKILL.md"),
                 a_finding("BH1", "hooks/hooks.json", "MEDIUM"),
-            ]
+            ],
+            partial=("init.py", "hooks/hooks.json", "init.py"),
         )
-        plain["analysis_completeness"]["partially_inspected_files"] = 9
         self.a_scan(
             plain,
             a_report(
@@ -65,7 +91,7 @@ class Summary(ScanRecordCase):
             ),
         )
 
-        summary = scan_record.summarize(self.reports)
+        summary = self.summed()
 
         self.assertEqual(summary["scanner"], A_VERSION)
         plugin = summary["plugins"][A_PLUGIN]
@@ -76,14 +102,14 @@ class Summary(ScanRecordCase):
         self.assertEqual((plugin["score"], plugin["advice"]), (100, "DO_NOT_INSTALL"))
         self.assertEqual(plugin["open"], {"BH1 hooks/hooks.json": 1})
         self.assertEqual((plugin["open_score"], plugin["open_advice"]), (9, "CAUTION"))
-        self.assertEqual(plugin["partial_files"], 9)
+        self.assertEqual(plugin["partial_files"], ["hooks/hooks.json", "init.py"])
 
     def test_a_plugin_without_its_baselined_report_is_refused(self):
         self.a_scan(a_report([]), a_report([]))
         (self.reports / f"{A_PLUGIN}-baseline.json").unlink()
 
         with self.assertRaises(scan_record.ScanRecordError) as refusal:
-            scan_record.summarize(self.reports)
+            self.summed()
 
         self.assertIn(f"{A_PLUGIN}-baseline.json", str(refusal.exception))
 
@@ -94,11 +120,28 @@ class Summary(ScanRecordCase):
         )
 
         with self.assertRaises(scan_record.ScanRecordError):
-            scan_record.summarize(self.reports)
+            self.summed()
 
     def test_an_empty_folder_is_refused(self):
         with self.assertRaises(scan_record.ScanRecordError):
-            scan_record.summarize(self.reports)
+            self.summed()
+
+    def test_a_baselined_report_without_its_plain_report_is_refused(self):
+        self.a_scan(a_report([]), a_report([]))
+        (self.reports / "agent-team-go-old-baseline.json").write_text(
+            json.dumps(a_report([])), encoding="utf-8"
+        )
+
+        with self.assertRaises(scan_record.ScanRecordError) as refusal:
+            self.summed()
+
+        self.assertIn("agent-team-go-old.json", str(refusal.exception))
+
+    def test_a_mode_that_is_no_boolean_is_refused(self):
+        self.a_scan(a_report([], llm="false"), a_report([], llm="false"))
+
+        with self.assertRaises(scan_record.ScanRecordError):
+            self.summed()
 
 
 class Comparison(ScanRecordCase):
@@ -124,7 +167,7 @@ class Comparison(ScanRecordCase):
         )
 
         differences = scan_record.differences(
-            scan_record.read_record(self.record), scan_record.summarize(self.reports)
+            scan_record.read_record(self.record), self.summed()
         )
 
         self.assertIn(f"{A_PLUGIN}: new finding AS1 skills/b/SKILL.md (1)", differences)
@@ -138,11 +181,15 @@ class Comparison(ScanRecordCase):
         self.a_scan(a_report([]), a_report([]))
 
         differences = scan_record.differences(
-            scan_record.read_record(self.record), scan_record.summarize(self.reports)
+            scan_record.read_record(self.record), self.summed()
         )
 
         self.assertEqual(
-            differences, [f"{A_PLUGIN}: gone finding TM1 skills/a/SKILL.md (1)"]
+            differences,
+            [
+                f"{A_PLUGIN}: gone finding TM1 skills/a/SKILL.md (1)",
+                f"{A_PLUGIN}: gone severity HIGH (1)",
+            ],
         )
 
     def test_a_changed_count_score_or_scanner_is_named(self):
@@ -156,7 +203,7 @@ class Comparison(ScanRecordCase):
         self.a_scan(changed, unchanged)
 
         differences = scan_record.differences(
-            scan_record.read_record(self.record), scan_record.summarize(self.reports)
+            scan_record.read_record(self.record), self.summed()
         )
 
         self.assertIn("scanner: 2.13.9 recorded, 2.14.0 scanned", differences)
@@ -166,6 +213,50 @@ class Comparison(ScanRecordCase):
         )
         self.assertIn(f"{A_PLUGIN}: score 40 recorded, 60 scanned", differences)
 
+    def test_a_changed_severity_is_named(self):
+        self.recorded(a_report([a_finding("TM1", "skills/a/SKILL.md")]), a_report([]))
+        self.a_scan(
+            a_report([a_finding("TM1", "skills/a/SKILL.md", "LOW")]), a_report([])
+        )
+
+        differences = scan_record.differences(
+            scan_record.read_record(self.record), self.summed()
+        )
+
+        self.assertEqual(
+            differences,
+            [
+                f"{A_PLUGIN}: gone severity HIGH (1)",
+                f"{A_PLUGIN}: new severity LOW (1)",
+            ],
+        )
+
+    def test_a_changed_file_inspected_in_part_is_named(self):
+        self.recorded(a_report([], partial=("init.py",)), a_report([]))
+        self.a_scan(a_report([], partial=("doctor.py",)), a_report([]))
+
+        differences = scan_record.differences(
+            scan_record.read_record(self.record), self.summed()
+        )
+
+        self.assertEqual(
+            differences,
+            [
+                f"{A_PLUGIN}: now inspected in part doctor.py",
+                f"{A_PLUGIN}: no longer inspected in part init.py",
+            ],
+        )
+
+    def test_a_record_with_a_damaged_entry_fails_the_comparison(self):
+        self.a_scan(a_report([]), a_report([]))
+        for damaged in ({A_PLUGIN: []}, {A_PLUGIN: {"findings": []}}):
+            self.record.write_text(
+                json.dumps({"model_stage": False, "plugins": damaged}),
+                encoding="utf-8",
+            )
+
+            self.assertEqual(self.run_main(), 1)
+
     def test_a_plugin_added_or_dropped_is_named(self):
         self.recorded(a_report([]), a_report([]))
         self.a_scan(a_report([]), a_report([]), plugin="agent-team-generic")
@@ -173,7 +264,7 @@ class Comparison(ScanRecordCase):
             path.unlink()
 
         differences = scan_record.differences(
-            scan_record.read_record(self.record), scan_record.summarize(self.reports)
+            scan_record.read_record(self.record), self.summed()
         )
 
         self.assertEqual(
@@ -190,6 +281,129 @@ class Comparison(ScanRecordCase):
         self.assertEqual(self.run_main(), 1)
 
 
+class ScannedFiles(ScanRecordCase):
+    def recorded(self):
+        self.a_plugin_file("skills/a/SKILL.md", "as scanned")
+        self.a_plugin_file(
+            ".claude-plugin/plugin.json", '{"name": "a", "version": "0.1.0"}'
+        )
+        self.a_plugin_file("VERSION", "0.1.0")
+        self.a_scan(a_report([]), a_report([]))
+        self.assertEqual(self.run_main("--write"), 0)
+
+    def test_the_scanned_plugins_pass(self):
+        self.recorded()
+
+        self.assertEqual(self.run_scanned(), 0)
+
+    def test_a_restamped_file_is_no_change(self):
+        self.recorded()
+        self.a_plugin_file("VERSION", "0.2.0")
+        self.a_plugin_file("VERSION-DATE", "2026-12-07")
+        self.a_plugin_file(
+            ".claude-plugin/plugin.json", '{"version": "0.2.0", "name": "a"}'
+        )
+
+        self.assertEqual(self.run_scanned(), 0)
+
+    def test_a_manifest_key_added_after_the_scan_fails(self):
+        self.recorded()
+        self.a_plugin_file(
+            ".claude-plugin/plugin.json",
+            '{"name": "a", "version": "0.1.0", "hooks": {}}',
+        )
+
+        self.assertEqual(self.run_scanned(), 1)
+
+    def test_a_manifest_that_is_no_object_counts_whole(self):
+        self.recorded()
+        self.a_plugin_file(".claude-plugin/plugin.json", "[]")
+
+        self.assertEqual(self.run_scanned(), 1)
+
+    def test_a_file_changed_after_the_scan_fails(self):
+        self.recorded()
+        self.a_plugin_file("skills/a/SKILL.md", "edited")
+
+        self.assertEqual(self.run_scanned(), 1)
+        self.assertEqual(
+            scan_record.differences(
+                scan_record.read_record(self.record), self.summed()
+            ),
+            [f"{A_PLUGIN}: files changed since the recorded scan"],
+        )
+
+    def test_a_file_added_or_renamed_after_the_scan_fails(self):
+        self.recorded()
+        self.a_plugin_file("hooks/new.py", "")
+
+        self.assertEqual(self.run_scanned(), 1)
+
+    def test_a_restamped_name_deeper_in_the_plugin_is_a_change(self):
+        self.recorded()
+        self.a_plugin_file("skills/a/VERSION", "smuggled")
+
+        self.assertEqual(self.run_scanned(), 1)
+
+    def test_a_renamed_file_fails(self):
+        self.recorded()
+        skill = self.plugins / A_PLUGIN / "skills/a"
+        (skill / "SKILL.md").rename(skill / "OTHER.md")
+
+        self.assertEqual(self.run_scanned(), 1)
+
+    def test_a_symlink_counts_by_its_target_and_is_not_followed(self):
+        outside = self.plugins.parent / "outside.sh"
+        outside.write_text("first", encoding="utf-8")
+        self.recorded()
+        link = self.plugins / A_PLUGIN / "hook.sh"
+
+        link.symlink_to(outside)
+        added = scan_record.plugin_digest(self.plugins / A_PLUGIN)
+        outside.write_text("second", encoding="utf-8")
+        link.unlink()
+        link.symlink_to(self.plugins.parent)
+
+        self.assertEqual(self.run_scanned(), 1)
+        self.assertNotEqual(added, scan_record.plugin_digest(self.plugins / A_PLUGIN))
+
+    def test_a_file_a_machine_leaves_behind_is_no_change(self):
+        self.recorded()
+        self.a_plugin_file(".DS_Store", "x")
+        self.a_plugin_file("hooks/__pycache__/guard.pyc", "x")
+
+        self.assertEqual(self.run_scanned(), 0)
+
+    def test_a_recorded_plugin_that_is_gone_fails(self):
+        self.recorded()
+        self.a_scan(a_report([]), a_report([]), plugin="agent-team-generic")
+        self.assertEqual(self.run_main("--write"), 0)
+        (self.plugins / "agent-team-generic").rmdir()
+
+        self.assertEqual(self.run_scanned(), 1)
+
+    def test_a_plugin_edited_after_its_scan_is_not_recorded(self):
+        self.recorded()
+        before = self.record.read_text(encoding="utf-8")
+        self.a_plugin_file("skills/a/SKILL.md", "edited after the scan")
+        later = (self.reports / f"{A_PLUGIN}.json").stat().st_mtime + 60
+        os.utime(self.plugins / A_PLUGIN / "skills/a/SKILL.md", (later, later))
+
+        self.assertEqual(self.run_main("--write"), 2)
+        self.assertEqual(self.record.read_text(encoding="utf-8"), before)
+
+    def test_a_plugin_that_was_never_scanned_fails(self):
+        self.recorded()
+        self.a_plugin_file("README.md", "", plugin="agent-team-generic")
+
+        self.assertEqual(self.run_scanned(), 1)
+
+    def test_a_missing_record_fails(self):
+        self.a_plugin_file("README.md", "")
+
+        self.assertEqual(self.run_scanned(), 1)
+
+
 class ModelStage(ScanRecordCase):
     def test_a_scan_with_the_model_stage_is_never_recorded(self):
         self.a_scan(a_report([], llm=True), a_report([], llm=True))
@@ -201,7 +415,7 @@ class ModelStage(ScanRecordCase):
         self.a_scan(a_report([], llm=True), a_report([]))
 
         with self.assertRaises(scan_record.ScanRecordError):
-            scan_record.summarize(self.reports)
+            self.summed()
 
 
 class ShownText(ScanRecordCase):
@@ -210,12 +424,24 @@ class ShownText(ScanRecordCase):
             a_report([a_finding("TM1", "skills/a\x1b[31m/SKILL.md")]), a_report([])
         )
 
-        summary = scan_record.summarize(self.reports)
+        summary = self.summed()
 
         self.assertEqual(
             list(summary["plugins"][A_PLUGIN]["findings"]),
             ["TM1 skills/a?[31m/SKILL.md"],
         )
+
+    def test_a_control_character_in_a_rating_is_not_printed(self):
+        finding = a_finding("TM1", "skills/a/SKILL.md", "\x1b[31mHIGH")
+        self.a_scan(
+            a_report([finding], advice="\x1b]0;x\x07"),
+            a_report([], advice="\x1b]0;x\x07"),
+        )
+
+        plugin = self.summed()["plugins"][A_PLUGIN]
+
+        self.assertEqual(plugin["severities"], {"?[31mHIGH": 1})
+        self.assertEqual(plugin["advice"], "?]0;x?")
 
 
 if __name__ == "__main__":

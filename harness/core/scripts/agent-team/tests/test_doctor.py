@@ -509,6 +509,44 @@ class HookRegistration(DoctorCase):
         self.write_settings("settings.json", elsewhere)
         self.assertEqual(self.failures(), [])
 
+    def test_a_hook_registered_only_in_a_hook_directory_elsewhere_fails(self):
+        self.write_hook()
+        for elsewhere in (
+            "~/.claude/hooks",
+            "$HOME/.claude/hooks",
+            "tools/.claude/hooks",
+            "$NOT_CLAUDE_PROJECT_DIR/.claude/hooks",
+            "~\\\\.claude/hooks",
+        ):
+            with self.subTest(elsewhere=elsewhere):
+                self.write_settings(
+                    "settings.json",
+                    matcher_for(HOOK).replace(
+                        f"${{CLAUDE_PROJECT_DIR}}/{HOOK_DIR}", elsewhere
+                    ),
+                )
+                self.assert_failure_mentions(
+                    f"{HOOK_DIR}/{HOOK} present but not registered"
+                )
+
+    def test_another_hook_in_a_hook_directory_elsewhere_is_left_alone(self):
+        self.write_hook()
+        elsewhere = matcher_for(HOOK) + matcher_for(SHELL_HOOK).replace(
+            f"${{CLAUDE_PROJECT_DIR}}/{HOOK_DIR}", "~/.claude/hooks"
+        )
+        self.write_settings("settings.json", elsewhere)
+        self.assertEqual(self.failures(), [])
+
+    def test_a_hook_registered_behind_the_quoted_project_variable_passes(self):
+        self.write_hook()
+        self.write_settings(
+            "settings.json",
+            matcher_for(HOOK)
+            .replace('\\"${CLAUDE_PROJECT_DIR}/', '\\"$CLAUDE_PROJECT_DIR\\"/')
+            .replace(f'{HOOK}\\"', HOOK),
+        )
+        self.assertEqual(self.failures(), [])
+
     def test_a_hook_registered_by_its_bare_relative_path_passes(self):
         self.write_hook()
         self.write_settings(
@@ -1174,6 +1212,14 @@ class MarketplaceTree(DoctorCase):
         (stale / "SKILL.md").write_text("# stale copy\n", encoding="utf-8")
         details = [r.detail for r in self.rows("channel") if r.status == doctor.FAIL]
         self.assertTrue(any("load twice" in d for d in details), details)
+
+    def test_a_leftover_hook_and_its_matcher_draw_no_pass_row(self):
+        hooks = self.root / HOOK_DIR
+        hooks.mkdir(parents=True, exist_ok=True)
+        (hooks / HOOK).write_text("#!/usr/bin/env python3\n", encoding="utf-8")
+        self.write_settings("settings.json", matcher_for(HOOK))
+
+        self.assertEqual(self.statuses("hook-registration"), [doctor.FAIL])
 
     def test_a_declared_extension_on_disk_stays_healthy(self):
         materialize(

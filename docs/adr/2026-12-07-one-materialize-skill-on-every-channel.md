@@ -56,7 +56,7 @@ The repository already holds one procedure under two front-ends: `prepare-ship` 
 - A breaking rename for every plugin user: the old command is gone after the plugin update, and the changelog line is the only notice.
 - The root skill's text is restructured around a shared file. Its steps keep their meaning, and no eval measures an install, so the check is the owner's read and one upgrade of each sample kind by hand.
 - The procedure file ships in the plugin and is linked from the root, so it sits under the packager's rendering and the root skill's link check at once.
-- The plugin skill grows from 72 lines to about 240 with the procedure, and a run on an up-to-date project loads all of it. No short path exists for a project with nothing due.
+- The plugin skill grows from 72 lines to about 240 with the procedure, and a run on an up-to-date project loads all of it. No short path exists for a project with nothing due. The clone's skill grows from 250 lines to 333 with the procedure.
 - The plugin gains four judgment steps on a channel with no harness history to consult. A removal in its gitignored engine directories is permanent; the safeguard is the yes before each one. These steps have not run in a live plugin session.
 - The notice compares the date committed in the rules file, not the engines on the machine. A clone with old engines gets no notice once another clone has committed the upgrade; the doctor's `version-skew` check has the same blind spot.
 - No battery check holds the two bindings to the procedure's step numbers and binding names. The packager's faithfulness check covers the plugin's copy of the file alone.

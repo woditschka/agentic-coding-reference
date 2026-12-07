@@ -70,7 +70,17 @@ _COMMAND_WORD_BREAK = re.compile(r"[\s;&|()]+")
 # The directory whose scripts Claude Code's settings register. Claude Code
 # protects it from a write by a sandboxed command.
 CLAUDE_HOOK_DIRS = (".claude/hooks",)
-_HOOK_MATCHER_RE = re.compile(r"\.claude/hooks/[\w.-]+")
+# A hook command names the project's own hook directory when the path stands
+# alone, behind "./", or behind the tool's project variable. A path behind "~",
+# "$HOME" or another directory (~/.claude/hooks/x.py, tools/.claude/hooks/x.py)
+# is a hook of somebody else and is neither counted nor checked.
+_AT_PROJECT_ROOT = (
+    r"(?:(?<=\$\{CLAUDE_PROJECT_DIR\}/)|(?<=\$CLAUDE_PROJECT_DIR/)"
+    r'|(?<=\$\{CLAUDE_PROJECT_DIR\}"/)|(?<=\$CLAUDE_PROJECT_DIR"/)'
+    r'|(?<=\$\{CLAUDE_PROJECT_DIR\}\\"/)|(?<=\$CLAUDE_PROJECT_DIR\\"/)'
+    r"|(?<![\w~/.}$\\-])(?:\./)?)"
+)
+_HOOK_MATCHER_RE = re.compile(_AT_PROJECT_ROOT + r"(\.claude/hooks/[\w.-]+)")
 # Any REQ-shaped token, so a near-miss id fails here rather than at the first
 # ledger append the record schemas reject.
 _REQ_TOKEN_RE = re.compile(r"\bREQ-[A-Z]+-[0-9]+\b")
@@ -1199,6 +1209,10 @@ def check_hook_registration(root: Path, channel: str | None) -> list[Result]:
             )
         ]
     results = [_registration_result(rel, registrations) for rel in scripts]
+    if channel == "marketplace":
+        # A registered script is a leftover here, and its matcher row fails:
+        # a pass row beside that failure would contradict it.
+        results = [row for row in results if row.status != PASS]
     results.extend(_matcher_results(registrations, scripts, channel))
     if results:
         return results
@@ -1233,13 +1247,14 @@ def _settings_text(root: Path) -> str:
 def _registration_result(rel: str, registrations: str) -> Result:
     # The whole path, so allow.py is not masked by handoff-allow.py.
     name = rel.rsplit("/", 1)[-1]
-    if re.search(rf"(?<![\w.-]){re.escape(rel)}(?![\w.-])", registrations):
+    if re.search(rf"{_AT_PROJECT_ROOT}{re.escape(rel)}(?![\w.-])", registrations):
         return passed("hook-registration", f"{name} registered")
     return failed(
         "hook-registration",
         f"{rel} present but not registered in "
-        ".claude/settings.json — the hook never runs; run /materialize, "
-        "which registers it under its event (or remove the script)",
+        ".claude/settings.json — the hook never runs. A registration names "
+        f"it as ${{CLAUDE_PROJECT_DIR}}/{rel}, ./{rel} or {rel}; "
+        "/materialize registers the harness's own hooks (or remove the script)",
     )
 
 

@@ -10,7 +10,7 @@ rules:
   - id: "BH1"
     path: "hooks/hooks.json"
     message: "*hooks*"
-    reason: "The hooks guard the handoff log, the resume message and the rules file, hold a session that owes a dispatch, and say when the project is behind the plugin. SECURITY.md lists what each one reads and writes."
+    reason: "The hooks guard the handoff log, the resume message and the rules file, approve the engine command, hold a session that owes a dispatch, and say when the project is behind the plugin. The entry covers every hook in the file: SECURITY.md counts and describes each one."
   - id: "P2"
     path: "skills/doctor/templates/prd.md"
     message: "*This PRD is narrative prose*"
