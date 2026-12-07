@@ -1,4 +1,4 @@
-.PHONY: all fmt vet lint lint-fix test test-race build clean tidy ci security deps-check help hooks init podman-build podman-push podman podman-clean
+.PHONY: all fmt vet lint lint-tool lint-fix test test-race build clean tidy ci security deps-check help hooks init podman-build podman-push podman podman-clean
 
 BINARY := reference
 BIN_DIR := bin
@@ -7,9 +7,11 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo "dev
 COMMIT  := $(shell git rev-parse --short HEAD 2>/dev/null || echo "unknown")
 LDFLAGS := -ldflags "-X main.version=$(VERSION) -X main.commit=$(COMMIT)"
 
-# golangci-lint (binary install, recommended by upstream)
+# golangci-lint is a prerequisite at this version (AGENTS.md, Toolchain)
 GOLANGCI_LINT_VERSION ?= v2.15.0
-GOLANGCI_LINT := $(shell go env GOPATH)/bin/golangci-lint
+# The binary under the Go path when one exists, the one on the PATH otherwise.
+GOLANGCI_LINT_HOME := $(shell go env GOPATH)/bin/golangci-lint
+GOLANGCI_LINT ?= $(or $(wildcard $(GOLANGCI_LINT_HOME)),$(shell command -v golangci-lint),$(GOLANGCI_LINT_HOME))
 
 # Container settings
 IMAGE ?= reference
@@ -26,14 +28,24 @@ fmt-check:
 vet:
 	go vet ./...
 
-$(GOLANGCI_LINT):
-	mkdir -p $(shell go env GOPATH)/bin
-	curl -sfL https://raw.githubusercontent.com/golangci/golangci-lint/$(GOLANGCI_LINT_VERSION)/install.sh | sed -e '/install -d/d' | sh -s -- -b $(shell go env GOPATH)/bin $(GOLANGCI_LINT_VERSION)
+# One fix for both cases: upstream's install page, with the place and version to use.
+define GOLANGCI_LINT_FIX
+echo "  Install $(GOLANGCI_LINT_VERSION) into $(dir $(GOLANGCI_LINT)) (binary install):" >&2; \
+echo "  https://golangci-lint.run/docs/welcome/install/local/" >&2
+endef
 
-lint: $(GOLANGCI_LINT)
+lint-tool:
+	@test -x $(GOLANGCI_LINT) || { \
+		echo "golangci-lint $(GOLANGCI_LINT_VERSION) is required and $(GOLANGCI_LINT) does not exist." >&2; \
+		$(GOLANGCI_LINT_FIX); exit 1; }
+	@found=$$($(GOLANGCI_LINT) version --short 2>/dev/null); test "v$$found" = "$(GOLANGCI_LINT_VERSION)" || { \
+		echo "golangci-lint $(GOLANGCI_LINT_VERSION) is required and $(GOLANGCI_LINT) is v$$found." >&2; \
+		$(GOLANGCI_LINT_FIX); exit 1; }
+
+lint: lint-tool
 	$(GOLANGCI_LINT) run
 
-lint-fix: $(GOLANGCI_LINT)
+lint-fix: lint-tool
 	$(GOLANGCI_LINT) run --fix
 
 test:

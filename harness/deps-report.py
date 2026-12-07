@@ -57,6 +57,7 @@ ITEMS: dict[str, list[tuple[str, str]]] = {
         ("samples/go/README.md", r"^\| golangci-lint \| ([^|]+?) \|"),
         ("samples/go/AGENTS.md", r"^\| golangci-lint \| ([^|]+?) \|"),
         ("harness/init/stacks/go/AGENTS.md", r"^\| golangci-lint \| ([^|]+?) \|"),
+        ("tools/agent-dev/Dockerfile", r"^ARG GOLANGCI_LINT_VERSION=(\S+)"),
     ],
     "java": [
         ("samples/java-spring-boot/build.gradle", r"JavaLanguageVersion\.of\((\d+)\)"),

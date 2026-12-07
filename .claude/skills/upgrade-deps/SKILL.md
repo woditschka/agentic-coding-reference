@@ -33,7 +33,7 @@ metadata:
 | Item | Pinned In | Upstream source |
 |------|-----------|-----------------|
 | Go release line | `samples/go/go.mod` (`go` directive), `samples/go/README.md`, `samples/go/AGENTS.md`, `harness/init/stacks/go/AGENTS.md` | https://go.dev/doc/devel/release |
-| golangci-lint | `samples/go/Makefile` (`GOLANGCI_LINT_VERSION`), `samples/go/README.md`, `samples/go/AGENTS.md`, `harness/init/stacks/go/AGENTS.md` | https://github.com/golangci/golangci-lint/releases |
+| golangci-lint | `samples/go/Makefile` (`GOLANGCI_LINT_VERSION`), `samples/go/README.md`, `samples/go/AGENTS.md`, `harness/init/stacks/go/AGENTS.md`, `tools/agent-dev/Dockerfile` (`ARG GOLANGCI_LINT_VERSION`; the dev images need a rebuild after the bump) | https://github.com/golangci/golangci-lint/releases |
 | Direct Go modules | `samples/go/go.mod` (require block) | `go list -m -u all` |
 | Container base images | `samples/go/deploy/Dockerfile` (`FROM ...`) | Image registry (Docker Hub / gcr.io) |
 
@@ -170,7 +170,7 @@ Rules:
 1. **Always run the verify command, even for "trivial" patch bumps.** A Spotless point release has broken formatting rules before; a Spring Boot patch has shifted a transitive BOM version before. Build verification is the only check that catches these.
 2. **If both projects were edited, run both verify commands** — never assume one result covers the other.
 3. **Use `clean` on Gradle** to force plugin and BOM resolution against the new versions; Gradle's configuration cache can otherwise reuse stale metadata.
-4. **For `golangci-lint` bumps**, remove the installed binary first (`rm -f $(go env GOPATH)/bin/golangci-lint`) so the Makefile reinstalls at the new pinned version. The Makefile's install target only fires when the binary is missing. Then run `make ci`.
+4. **For `golangci-lint` bumps**, the linter is a prerequisite the Makefile never installs. After the pin moves, `make lint` fails until the binary at `$(go env GOPATH)/bin/golangci-lint` is the new version. Ask the user to install it per upstream's binary method, then run `make ci`.
 5. **For Gradle wrapper bumps**, use `./gradlew wrapper --gradle-version <new-version>` (run twice — once to update `gradle-wrapper.properties`, again to regenerate `gradle-wrapper.jar`). Then run the full verify. Commit both the properties file and the jar.
 6. **On failure, do not "fix forward" silently.** Report the failure with the exact output, identify which bump caused it (bisect if multiple), and either revert that single bump or propose a follow-up code change (e.g., a starter rename). Do not ship a half-working update.
 7. **Do not skip hooks or checks** (`--no-verify`, `-x test`, `-x spotlessCheck`) to make a bump appear to succeed.

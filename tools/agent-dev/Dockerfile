@@ -1,4 +1,5 @@
-# agent-dev image — Debian 13 slim + Amazon Corretto 25 + Node 24 + current Go,
+# agent-dev image — Debian 13 slim + Amazon Corretto 25 + Node 24 + current Go
+# + golangci-lint,
 # then one stage per agent tool: `claude` is Claude Code, `opencode` is
 # OpenCode and `vibe` is Mistral Vibe. Each command builds its own stage with
 # --target, so the toolchain layers are cached once.
@@ -13,7 +14,8 @@
 # piped-to-shell installer, and a battery tripwire fails the idiom returning.
 # Debian and Corretto packages are apt-signature-verified. Node and Go ride
 # TLS alone, resolved to latest at build time; `claude-dev update --all`
-# refreshes them. The base choice and the no-pins trade live in the ADR.
+# refreshes them. golangci-lint is pinned and checked against its release's
+# checksum file. The base choice and the no-pins trade live in the ADR.
 FROM debian:13-slim AS base
 ARG DEBIAN_FRONTEND=noninteractive
 
@@ -97,6 +99,25 @@ RUN set -eux; \
     tar -C /usr/local -xzf /tmp/go.tar.gz; \
     rm -f /tmp/go-version /tmp/go.tar.gz
 ENV PATH="/usr/local/go/bin:${PATH}"
+
+# ── golangci-lint (pinned: a Go project's `make lint` asks for one exact version) ──
+# The release archive is compared with the release's checksum file before it is
+# unpacked. The step stops when the line or the archive layout differs.
+ARG GOLANGCI_LINT_VERSION=v2.15.0
+RUN set -eux; \
+    arch="$(dpkg --print-architecture)"; \
+    ver="${GOLANGCI_LINT_VERSION#v}"; \
+    file="golangci-lint-${ver}-linux-${arch}.tar.gz"; \
+    url="https://github.com/golangci/golangci-lint/releases/download/${GOLANGCI_LINT_VERSION}"; \
+    curl -fsSL -o "/tmp/${file}" "${url}/${file}"; \
+    curl -fsSL -o /tmp/golangci-checksums "${url}/golangci-lint-${ver}-checksums.txt"; \
+    sha256sum "/tmp/${file}" > /tmp/golangci-sum; \
+    read -r sum _ < /tmp/golangci-sum; \
+    grep -q "^${sum}  ${file}\$" /tmp/golangci-checksums; \
+    tar -C /usr/local/bin --strip-components=1 -xzf "/tmp/${file}" "golangci-lint-${ver}-linux-${arch}/golangci-lint"; \
+    chown root:root /usr/local/bin/golangci-lint; \
+    rm -f "/tmp/${file}" /tmp/golangci-checksums /tmp/golangci-sum; \
+    test "v$(golangci-lint version --short)" = "${GOLANGCI_LINT_VERSION}"
 
 # ══ stage claude: Claude Code — LAST layer ══
 FROM base AS claude

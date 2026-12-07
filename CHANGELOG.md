@@ -11,6 +11,7 @@ A release upgrades a project from its own minor line or the line before; an olde
 - A project that changed the engines keeps its changes across an upgrade. Under `suites = "committed"`, `/materialize` shows the project's own changes before it replaces the runtime and proposes each one again afterwards.
 - A copy-channel project no longer commits the harness test suites by default. `/materialize` asks once and writes `suites = "ignored"` or `"committed"` to `scripts/layout.toml`; under `ignored` it adds three `.gitignore` lines and removes the suites from git's index. The suites still run at every install.
 - The plugins carry no test suites. `marketplace-setup` checks its copy by checksum and starts every engine once, and removes the suites an earlier release left under `scripts/agent-team/`.
+- A new Go project's `AGENTS.md` names golangci-lint as a prerequisite and links upstream's install page. It no longer carries a download command.
 - `marketplace-setup` stops before it writes when `scripts/layout.toml` declares another channel than `marketplace`; before, it warned and failed later.
 - The three Copilot plugins, `agent-team-<stack>-copilot`, are gone. Copilot CLI stays supported on the copy and manifest channels; the [adoption guide](docs/adoption-guide.md#leaving-a-copilot-plugin) has the three steps for a project that installed one.
 - On the marketplace channel the doctor warns when `[harness] tools` names a tool other than Claude Code: no agents are installed for it there.
