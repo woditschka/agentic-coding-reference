@@ -8,6 +8,8 @@ A release upgrades a project from its own minor line or the line before; an olde
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-07
+
 - The plugin's `marketplace-setup` skill is replaced by `/agent-team:materialize`, which runs the steps `/materialize` runs from a clone. It scaffolds a new project, installs, proposes the removal of what an older release left, compares the briefs with their templates, and runs the doctor.
 - The three Copilot plugins, `agent-team-<stack>-copilot`, are gone. Copilot CLI stays supported on the copy and manifest channels; the [adoption guide](docs/adoption-guide.md#leaving-a-copilot-plugin) has the three steps for a project that installed one.
 - A project installed from v0.5.0 or later upgrades as before. An older project stops before anything is written and is offered a fresh install, which replaces the harness runtime and keeps every project-owned file.
