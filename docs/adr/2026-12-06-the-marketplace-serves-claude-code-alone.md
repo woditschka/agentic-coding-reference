@@ -31,7 +31,7 @@ The three Copilot plugins are 561 of the 1,155 files under `plugins/` and 7.6 of
 
 **Positive**
 
-- Everything the marketplace publishes is installed for real before a release.
+- One plugin, the Go one, is installed for real with the Claude Code CLI on a maintainer's machine before a release; the acceptance script installs the other two from its own copy.
 - The published surface halves, to 594 files and 7.9 MB.
 - One install form per tool: a plugin for Claude Code, `/materialize` for the others.
 

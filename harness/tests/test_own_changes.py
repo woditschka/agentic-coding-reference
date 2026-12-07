@@ -18,6 +18,12 @@ AN_ENGINE = "scripts/agent-team/handoff.py"
 A_HOOK = ".claude/hooks/handoff-allow.py"
 A_SUITE = "scripts/agent-team/tests/test_handoff.py"
 A_HOOK_SUITE = ".claude/hooks/test_handoff_allow.py"
+A_VIBE_HOOK = ".vibe/hooks/vibe_spawn_guard.py"
+# The engines sat directly under scripts/ up to this release.
+AN_EARLIER_RELEASE = "v0.6.0"
+AN_EARLIER_DATE = "2026-11-30"
+AN_EARLIER_ENGINE = "scripts/handoff.py"
+AN_EARLIER_SUITE = "scripts/tests/test_handoff.py"
 INSTALLED = b"installed\n"
 BASELINE = own_changes.Baseline(
     A_RELEASE,
@@ -37,14 +43,14 @@ def a_project(case, files):
     return target
 
 
-def has_release_tag():
+def has_release_tag(release=A_RELEASE):
     result = subprocess.run(
-        ["git", "-C", str(ROOT), "tag", "--list", A_RELEASE],
+        ["git", "-C", str(ROOT), "tag", "--list", release],
         capture_output=True,
         text=True,
         check=False,
     )
-    return result.stdout.strip() == A_RELEASE
+    return result.stdout.strip() == release
 
 
 class Differences(unittest.TestCase):
@@ -65,6 +71,36 @@ class Differences(unittest.TestCase):
         self.assertEqual(
             own_changes.differences(target, BASELINE),
             [(own_changes.MISSING, AN_ENGINE)],
+        )
+
+    def test_a_hook_of_a_tool_the_project_never_installed_is_not_missing(self):
+        baseline = own_changes.Baseline(
+            A_RELEASE, A_DATE, dict.fromkeys((A_HOOK, A_VIBE_HOOK), INSTALLED)
+        )
+        target = a_project(self, {A_HOOK: INSTALLED})
+        self.assertEqual(own_changes.differences(target, baseline), [])
+
+    def test_a_missing_hook_of_an_installed_tool_is_listed(self):
+        baseline = own_changes.Baseline(
+            A_RELEASE, A_DATE, dict.fromkeys((A_HOOK, A_VIBE_HOOK), INSTALLED)
+        )
+        target = a_project(self, {A_HOOK: INSTALLED, ".vibe/hooks/other.py": b""})
+        self.assertEqual(
+            own_changes.differences(target, baseline),
+            [(own_changes.MISSING, A_VIBE_HOOK)],
+        )
+
+    def test_an_earlier_layout_keeps_its_suites_out_of_the_missing_list(self):
+        baseline = own_changes.Baseline(
+            AN_EARLIER_RELEASE,
+            AN_EARLIER_DATE,
+            dict.fromkeys((AN_EARLIER_ENGINE, AN_EARLIER_SUITE), INSTALLED),
+            engines="scripts/",
+        )
+        target = a_project(self, {AN_EARLIER_ENGINE: b"mine\n"})
+        self.assertEqual(
+            own_changes.differences(target, baseline),
+            [(own_changes.CHANGED, AN_EARLIER_ENGINE)],
         )
 
     def test_a_changed_suite_is_listed(self):
@@ -135,6 +171,33 @@ class CommandLine(unittest.TestCase):
             self.assertIn("1 file(s) differ", out)
             self.assertIn(f"changed {AN_ENGINE}", out)
             self.assertEqual((into / AN_ENGINE).read_bytes(), baseline.files[AN_ENGINE])
+
+    @unittest.skipUnless(
+        has_release_tag(AN_EARLIER_RELEASE),
+        f"this clone holds no {AN_EARLIER_RELEASE} tag",
+    )
+    def test_an_edit_to_an_engine_of_the_earlier_layout_is_the_one_change(self):
+        baseline = own_changes.baseline_of("go", AN_EARLIER_DATE)
+        self.assertEqual(baseline.release, AN_EARLIER_RELEASE)
+        self.assertIn(AN_EARLIER_ENGINE, baseline.files)
+        files = dict(baseline.files) | {
+            "AGENTS.md": f"<!-- harness: {AN_EARLIER_DATE} -->\n".encode(),
+            AN_EARLIER_ENGINE: baseline.files[AN_EARLIER_ENGINE] + b"# mine\n",
+        }
+        target = a_project(self, files)
+        code, out, err = self.run_main("go", str(target))
+        self.assertEqual(code, 0, err)
+        self.assertIn("1 file(s) differ", out)
+        self.assertIn(f"changed {AN_EARLIER_ENGINE}", out)
+
+    @unittest.skipUnless(has_release_tag(), f"this clone holds no {A_RELEASE} tag")
+    def test_the_report_says_what_an_install_from_a_later_commit_shows(self):
+        baseline = own_changes.baseline_of("go", A_DATE)
+        files = dict(baseline.files) | {
+            "AGENTS.md": f"<!-- harness: {A_DATE} -->\n".encode()
+        }
+        _, out, _ = self.run_main("go", str(a_project(self, files)))
+        self.assertIn(f"a commit after {A_RELEASE}", out)
 
 
 if __name__ == "__main__":

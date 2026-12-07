@@ -97,7 +97,7 @@ Every import edge under `core/scripts` is declared in the battery's allow table 
 | `rules-file/migrate-rules-file.py` | application | Fold a legacy `CLAUDE.md` into `AGENTS.md`: one rename, refused when two authored files exist |
 | `render-agent-mirrors.py` | application | Render the per-tool agent bodies from each `.claude` base; prune orphans |
 | `render-route-rules.py`, `render-adr-index.py` | applications | Generate the route-rule inventory and the ADR index from their sources; `--check` detects drift |
-| `package-marketplace.py` | application | Render the per-(stack, tool) plugins and the marketplace manifest, deterministic and self-cleaning |
+| `package-marketplace.py` | application | Render one plugin per stack and the marketplace manifest, deterministic and self-cleaning |
 | `deps-report.py` | application | Collect every pinned version the upgrade skill tracks; fail on intra-item drift |
 | `differential.py` | library | The differential oracle the contract nets share: one shipped command through two trees, comparing exit code, stdout, and stderr with the stamped timestamps masked |
 | `replay-ledgers.py` | contract net | Route every prefix of each recorded eval ledger and render the whole log through both trees |
@@ -261,6 +261,8 @@ Boundaries validate; internal code trusts its contracts. Every input in the tabl
 | Child processes | `handoff.py` | The engine child is a constant sibling path with list argv, an isolated interpreter, and a timeout; the battery's confinement steps gate every spawn and every write in the glue |
 
 One boundary the installers do not hold. The engines run from the project's `scripts/agent-team/` directory and the hooks from `.claude/hooks/` and `.vibe/hooks/`, at install-time verification and in every session, so Python resolves imports there first. A file the repository plants in one of them under a standard-library name runs with the developer's privileges. Installing the harness into a repository therefore trusts that tree, as running its build does. An untrusted repository belongs in `claude-dev` ([tools/agent-dev](../tools/agent-dev/README.md)).
+
+One folder is the harness's as a whole. `scripts/agent-team/` holds the engines and nothing of the project's: setup and `/materialize` replace and remove files in it without asking, a test file of unknown origin included. A project's own script or test lives in `scripts/` beside it. The hook folders are shared, and there the name `test_*.py` is the harness's.
 
 Guardrails with their decisions:
 

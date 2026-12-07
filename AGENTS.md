@@ -69,7 +69,7 @@ A change to the harness holds this, or names what it trades. The four tests are 
 │   └── product-workspace/         # Bookstore: a materialized generic umbrella + three sibling Spring members over gRPC; the product-workspace ADR's worked example
 ├── CHANGELOG.md                   # What each release means for a project, newest first; notes collect under Unreleased, release-version.sh stamps them
 ├── .claude-plugin/                # Generated: marketplace.json (the reference IS a marketplace)
-├── plugins/                       # Generated: per-tool plugins, rendered by package-marketplace.py
+├── plugins/                       # Generated: one plugin per stack, rendered by package-marketplace.py
 └── README.md
 ```
 

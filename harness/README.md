@@ -48,7 +48,7 @@ harness/
 │                    handoff commands over synthetic ledgers, and the change-set and
 │                    grading commands over synthetic projects. Run before a refactor
 │                    commit; a behavior-preserving change prints no difference.
-├── package-marketplace.py  Render /harness into the per-stack, per-tool plugins.
+├── package-marketplace.py  Render /harness into one plugin per stack.
 ├── propagate-harness.sh  Propagate + verify: render agent mirrors and the gitignore
 │                    block, materialize the samples, package-marketplace, then the battery.
 ├── release-version.sh  Cut a version: guard, record retirements, stamp VERSION and
@@ -137,7 +137,7 @@ A greenfield setup runs both. The `/init` and `/materialize` skills are the inte
 | `init.py <stack> <target> <name> <description> [harness-version] [tools-csv] [channel]` | project-owned files; an omitted tools-csv means `claude` alone | yes (committed) |
 | `materialize.py record-tools <target> [--show]` | the missing `tools` line of a `[harness]` table, from the surfaces on disk | yes (committed) |
 | `materialize.py record-suites <target> <ignored\|committed> [--show]` | the missing `suites` key of a `[harness]` table; `--show` prints the line only | the project's `scripts/layout.toml` |
-| `materialize.py <stack> <target> [--no-verify] [--dry-run \| --show-plan]` | the runtime, verified by its installed suites | yes under the copy channel (default); no under manifest (gitignored) |
+| `materialize.py <stack> <target> [--fresh] [--no-verify] [--dry-run \| --show-plan]` | the runtime, verified by its installed suites | yes under the copy channel (default); no under manifest (gitignored) |
 
 ## Adding a stack or a tool
 

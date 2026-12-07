@@ -5,9 +5,9 @@ description: Set up or upgrade this harness plugin's project-side half. Installs
 
 # Marketplace setup
 
-This plugin ships the harness **surfaces** — skills, agents, and hooks — into your tool's read-only plugin cache. Its skills invoke deterministic **engines** by project-relative paths: `scripts/agent-team/handoff.py`, `scripts/agent-team/doctor.py`, `schemas/scratch/…`. Those engines must live in *your project*, not the cache. This step installs them and keeps them untracked — the marketplace channel keeps the harness runtime out of git.
+This plugin ships the harness **surfaces** — skills, agents, and hooks — into Claude Code's read-only plugin cache. Its skills invoke deterministic **engines** by project-relative paths: `scripts/agent-team/handoff.py`, `scripts/agent-team/doctor.py`, `schemas/scratch/…`. Those engines must live in *your project*, not the cache. This step installs them and keeps them untracked — the marketplace channel keeps the harness runtime out of git.
 
-Plugin skills load at session start, so **restart your tool after installing** before you invoke this. In Claude Code it carries the shared skill namespace: `/{{PLUGIN_NAMESPACE}}:marketplace-setup`.
+Plugin skills load at session start, so **restart Claude Code after installing** before you invoke this. It carries the shared skill namespace: `/{{PLUGIN_NAMESPACE}}:marketplace-setup`.
 
 ## Run it (Claude Code)
 
@@ -19,13 +19,13 @@ bash "${CLAUDE_PLUGIN_ROOT}/setup.sh"
 
 Claude Code expands `${CLAUDE_PLUGIN_ROOT}` when the skill loads; the script defaults its target to the working directory. The run costs one permission prompt. Not an injected auto-run on purpose: an injected command aborts the whole invocation on any permission check short of allow. The skill also ships no `allowed-tools` pre-approval: a plugin-shipped standing grant would bypass the user's own permission review.
 
-## Run it (any tool)
+## Run it
 
 From your project root, run the bundled installer with the plugin's install directory:
 
     bash <plugin-install-dir>/setup.sh
 
-Find `<plugin-install-dir>` in your tool's plugin cache — Claude exposes it as `$CLAUDE_PLUGIN_ROOT`. Cache directories are keyed by the **marketplace entry name** (e.g. `{{PLUGIN_NAMESPACE}}/agent-team-go/<version>`), never by the shared skill namespace. The script self-locates, copies its bundled `_engine/` into your project, and appends the gitignore block.
+`<plugin-install-dir>` is the plugin's folder in Claude Code's plugin cache, exposed as `$CLAUDE_PLUGIN_ROOT`. Cache directories are keyed by the **marketplace entry name** (e.g. `{{PLUGIN_NAMESPACE}}/agent-team-go/<version>`), never by the shared skill namespace. The script self-locates, copies its bundled `_engine/` into your project, and appends the gitignore block.
 
 ## What it installs
 
@@ -69,4 +69,4 @@ Re-runs also **prune retired files**: the plugin bundles the harness's retired-p
 - a declared `[harness] extensions` entry is kept and reported;
 - nothing under `.claude/agents/` is pruned;
 - a path resolving outside the project (a symlink) is skipped;
-- an unparseable `layout.toml` prunes nothing. A removal is permanent — retired paths are gitignored and no longer shipped — so declare a file of the project's own in `[harness] extensions` before re-running setup.
+- an unparseable `layout.toml` prunes nothing. A removal is permanent: retired paths are gitignored and no longer shipped. A skill or agent of the project's own is declared in `[harness] extensions` before setup re-runs. `scripts/agent-team/` is the harness's as a whole; a script or test of the project's own lives in `scripts/` beside it.

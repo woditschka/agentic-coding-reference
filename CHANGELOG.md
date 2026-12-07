@@ -8,23 +8,23 @@ A release upgrades a project from its own minor line or the line before; an olde
 
 ## [Unreleased]
 
-- A project that changed the engines keeps its changes across an upgrade. Under `suites = "committed"`, `/materialize` shows the project's own changes before it replaces the runtime and proposes each one again afterwards.
-- A copy-channel project no longer commits the harness test suites by default. `/materialize` asks once and writes `suites = "ignored"` or `"committed"` to `scripts/layout.toml`; under `ignored` it adds three `.gitignore` lines and removes the suites from git's index. The suites still run at every install.
-- The plugins carry no test suites. `marketplace-setup` checks its copy by checksum and starts every engine once, and removes the suites an earlier release left under `scripts/agent-team/`.
-- `marketplace-setup` stops before it writes when `scripts/layout.toml` declares another channel than `marketplace`; before, it warned and failed later.
 - The three Copilot plugins, `agent-team-<stack>-copilot`, are gone. Copilot CLI stays supported on the copy and manifest channels; the [adoption guide](docs/adoption-guide.md#leaving-a-copilot-plugin) has the three steps for a project that installed one.
-- On the marketplace channel the doctor warns when `[harness] tools` names a tool other than Claude Code: no agents are installed for it there.
 - A project installed from v0.5.0 or later upgrades as before. An older project stops before anything is written and is offered a fresh install, which replaces the harness runtime and keeps every project-owned file.
+- A `python3` older than 3.11 is refused in one line: the version found, its path, and the version needed. The harness scripts, the hooks and the marketplace setup all answer this way; before, they ended in a traceback.
+- `marketplace-setup` stops before it writes when `scripts/layout.toml` declares another channel than `marketplace`; before, it warned and failed later.
 - The upgrade no longer cleans up files that releases before v0.5.0 left behind. After a fresh install the skill lists them and proposes each removal.
 - The doctor's `legacy-keys` warning is gone, with the setup warning about the marketplace name used before v0.2.0.
-- A `python3` older than 3.11 is named in one line: the version found, its path, and the version needed. The harness scripts, the hooks and the marketplace setup all answer this way; before, they ended in a traceback.
+- A copy-channel project chooses whether it commits the harness test suites: `/materialize` asks once and writes `suites = "ignored"` or `"committed"` to `scripts/layout.toml`. Under `ignored` the suites leave git and still run at every install; the doctor warns when git and the key disagree.
+- A project that changed the engines keeps its changes across an upgrade. Under `suites = "committed"`, `/materialize` shows the project's own changes before it replaces the runtime and proposes each one again afterwards.
+- The plugins carry no test suites. `marketplace-setup` checks its copy by checksum and starts every engine once, and removes test files an earlier release left under `scripts/agent-team/`.
+- On the marketplace channel the tool is Claude Code: the plugin's `init` no longer asks for others, and the doctor warns when `[harness] tools` names one.
 - A new Go project's `AGENTS.md` names golangci-lint as a prerequisite and links upstream's install page. It carries no download command.
-- The `claude-dev`, `opencode-dev` and `vibe-dev` images carry golangci-lint v2.15.0. An installed command gets it from its `/install-<command>` skill, then `<command> update`.
+- The `claude-dev`, `opencode-dev` and `vibe-dev` images carry golangci-lint v2.15.0.
 - `/ship-it` refuses `--force-with-lease` as it refuses `--force`, unless the user asks for it.
 - Each plugin has a `SECURITY.md`: why a pattern scanner rates the harness poorly, and the reason for each finding of a SkillSpector scan. Each plugin carries the same reasons as `.skillspector-baseline.yaml`, which the scanner applies only on request.
 - This changelog is new.
 
-**To upgrade:** run `/materialize`, or `marketplace-setup` after the plugin update.
+**To upgrade:** run `/materialize`, or `marketplace-setup` after the plugin update, with a `python3` of 3.11 or later. On the copy channel `/materialize` asks once about the suites. An install older than v0.5.0 takes the fresh install it is offered, and a project on a Copilot plugin follows the [three steps](docs/adoption-guide.md#leaving-a-copilot-plugin). For the linter in a dev image, run the command's `/install-<command>` skill, then `<command> update`.
 
 ## [0.6.1] - 2026-12-05
 

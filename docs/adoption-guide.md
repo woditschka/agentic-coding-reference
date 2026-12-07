@@ -165,14 +165,14 @@ Facts enforced by judgment live in briefs. Facts consumed by deterministic engin
 The contract holds on every distribution channel; only the delivery of the runtime differs, and the project-owned files stay committed on all of them. The section serves four situations: choosing a channel (the table), installing from the marketplace, switching channels, and upgrading a marketplace install.
 
 <p align="center">
-  <img src="images/harness-lifecycle.drawio.png" width="720" alt="One /harness source fans into three channels — copy, manifest, and per-stack-per-tool marketplace plugins — feeding a consumer project, with a harvest return path back to the source.">
+  <img src="images/harness-lifecycle.drawio.png" width="720" alt="One /harness source fans into three channels — copy, manifest, and one marketplace plugin per stack — feeding a consumer project, with a harvest return path back to the source.">
 </p>
 
 | Channel | Runtime delivery | Git state | When |
 |---|---|---|---|
 | **Copy** *(default)* | committed into the project | runtime tracked | The default. Self-contained, version-controlled, diffable in code review — the mode all three samples use. |
 | **Manifest** | materialized from the `/harness` source into the project's native tool locations | runtime gitignored, doctor-enforced untracked | Opt in to keep the repo lean and pin the runtime to a single source. |
-| **Marketplace** | tool surfaces (skills, agents, hooks) ship as a plugin; the plugin bundles the engine sliver (scripts, schemas, templates) and a `marketplace-setup` skill installs it project-side | runtime gitignored, doctor-enforced untracked | `harness/package-marketplace.py` renders the runtime into per-tool plugins under one `.claude-plugin/marketplace.json`. Read by Claude Code and Copilot CLI. |
+| **Marketplace** | tool surfaces (skills, agents, hooks) ship as a plugin; the plugin bundles the engine sliver (scripts, schemas, templates) and a `marketplace-setup` skill installs it project-side | runtime gitignored, doctor-enforced untracked | `harness/package-marketplace.py` renders the runtime into one plugin per stack under one `.claude-plugin/marketplace.json`. Read by Claude Code. |
 
 `/init` **resolves the channel; it does not prompt.** It uses an explicit invocation argument (`/init <path> marketplace`) or an existing `[harness] channel` declaration; marketplace arrives only those two ways. Failing both, it infers from git state (committed runtime → copy, gitignored → manifest), and a greenfield target defaults to **copy**. `/materialize` then respects whatever is declared and never flips it.
 
@@ -209,9 +209,9 @@ Plugin skills carry the **shared `agent-team` namespace**: a consumer types `/ag
 
 ### Leaving a Copilot plugin
 
-The `agent-team-<stack>-copilot` plugins ended with v0.6.1. A project that installed one moves to the copy channel in three steps:
+v0.6.1 is the last release with the `agent-team-<stack>-copilot` plugins. A project that installed one moves to the copy channel in three steps:
 
-1. Set `[harness] channel = "copy"` in `scripts/layout.toml`, and keep `copilot` in `tools`.
+1. Set `[harness] channel = "copy"` in `scripts/layout.toml`, and list `copilot` in `tools`, adding it when absent.
 2. Run `/materialize <project-path>` from a clone of this reference. It installs the skills, the Copilot agents under `.github/agents/`, and the engines.
 3. Remove the plugin in Copilot CLI, and remove the harness runtime block from `.gitignore`, so the runtime is committed.
 

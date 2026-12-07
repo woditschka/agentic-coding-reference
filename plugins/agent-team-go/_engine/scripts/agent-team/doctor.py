@@ -865,6 +865,22 @@ SUITE_PATHSPECS = (
 )
 
 
+def _suite_files(root: Path, *selection: str) -> list[str] | None:
+    # The suite files git lists under the selection, tracked ones by default;
+    # None outside a git work tree.
+    try:
+        listing = subprocess.run(
+            ["git", "ls-files", *selection, "--", *SUITE_PATHSPECS],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return [line for line in listing.splitlines() if line.strip()]
+
+
 def check_suites(project: Project) -> list[Result]:
     """Hold a copy-channel project to what it declared about the installed test suites."""
     mode = lookup(project.layout, "harness.suites")
@@ -877,29 +893,36 @@ def check_suites(project: Project) -> list[Result]:
                 f"harness.suites must be one of {', '.join(SUITE_MODES)}, got {mode!r}",
             )
         ]
-    if mode == "committed":
-        return [passed("suites", "committed with the runtime")]
-    try:
-        listing = subprocess.run(
-            ["git", "ls-files", "--", *SUITE_PATHSPECS],
-            cwd=project.root,
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout
-    except (OSError, subprocess.CalledProcessError):
-        return [skipped("suites", "not a git work tree — tracked suites not checked")]
-    tracked = [line for line in listing.splitlines() if line.strip()]
+    return [
+        _committed_suites(project) if mode == "committed" else _ignored_suites(project)
+    ]
+
+
+def _committed_suites(project: Project) -> Result:
+    # Ignore lines an earlier "ignored" wrote keep the suites out of git.
+    ignored = _suite_files(project.root, "--others", "--ignored", "--exclude-standard")
+    if ignored:
+        return warned(
+            "suites",
+            f"{len(ignored)} suite file(s) are ignored by git though "
+            'harness.suites is "committed" — remove the suite lines '
+            "from .gitignore, then add the files",
+        )
+    return passed("suites", "committed with the runtime")
+
+
+def _ignored_suites(project: Project) -> Result:
+    tracked = _suite_files(project.root)
+    if tracked is None:
+        return skipped("suites", "not a git work tree — tracked suites not checked")
     if tracked:
-        return [
-            warned(
-                "suites",
-                f"{len(tracked)} suite file(s) are tracked though harness.suites "
-                'is "ignored" — untrack them: git rm -r --cached --ignore-unmatch '
-                "-- " + " ".join(f"'{spec}'" for spec in SUITE_PATHSPECS),
-            )
-        ]
-    return [passed("suites", "ignored, none tracked")]
+        return warned(
+            "suites",
+            f"{len(tracked)} suite file(s) are tracked though harness.suites "
+            'is "ignored" — untrack them: git rm -r --cached --ignore-unmatch '
+            "-- " + " ".join(f"'{spec}'" for spec in SUITE_PATHSPECS),
+        )
+    return passed("suites", "ignored, none tracked")
 
 
 def check_reviewer_roster(manifest: Manifest, project: Project) -> list[Result]:

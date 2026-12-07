@@ -237,8 +237,10 @@ install_sim() {
     echo "FAIL[$plugin]: setup.sh did not report the checksum comparison" >&2; fail=1; return
   fi
 
-  # The suites an earlier release installed go on the next setup, and a
-  # damaged engine in the plugin cache fails the install by name.
+  # scripts/agent-team/ is the harness's as a whole: a test file there goes
+  # on the next setup whatever its origin, an earlier release's suite or a
+  # file nobody declared. A project's own test lives in scripts/ beside it.
+  # A damaged engine in the plugin cache fails the install by name.
   mkdir -p "$consumer/scripts/agent-team/tests/handoff"
   : > "$consumer/scripts/agent-team/tests/test_left_behind.py"
   : > "$consumer/scripts/agent-team/tests/support.py"
@@ -248,7 +250,7 @@ install_sim() {
     echo "FAIL[$plugin]: setup.sh re-run (earlier suites) exited non-zero" >&2; fail=1; return
   fi
   if [ -n "$(find "$consumer/scripts/agent-team" \( -name 'test_*.py' -o -type d -name tests \) -print -quit)" ]; then
-    echo "FAIL[$plugin]: setup.sh left an earlier release's suites in place" >&2; fail=1; return
+    echo "FAIL[$plugin]: setup.sh left a test file under the harness-owned scripts/agent-team/" >&2; fail=1; return
   fi
   local damaged="$tmp/damaged-$plugin" damaged_out
   cp -R "$cache" "$damaged"

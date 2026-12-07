@@ -1,6 +1,6 @@
 # Go Reference Implementation
 
-Agentic coding patterns applied to Go. 11 specialist agents, 26 skills (24 shared across stacks, two for the GoLand oracle), and a Makefile-based toolchain, configured for Claude Code, GitHub Copilot CLI, OpenCode, and Mistral Vibe. The Mistral Vibe target is built from Vibe's source and documentation and passes the battery; no pipeline has run on Vibe.
+Agentic coding patterns applied to Go. 11 specialist agents, 26 skills (24 shared across stacks, two for the GoLand oracle), and a Makefile-based toolchain, configured for Claude Code, GitHub Copilot CLI, OpenCode, and Mistral Vibe. The Mistral Vibe target is built from Vibe's source and documentation and passes the battery; one slice has run end to end on Vibe.
 
 ## Build and Test
 

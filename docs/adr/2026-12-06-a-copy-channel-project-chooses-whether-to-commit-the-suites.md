@@ -46,6 +46,7 @@ A copy-channel project may change the engines and keep them as its own. For that
 - A tool that scans the working directory, not the repository, still finds the ignored suites on the installing machine.
 - An existing project is asked one more question at its next upgrade.
 - The battery's suite step installs two stacks into scratch directories, which adds their install time to every full run.
+- Under `ignored`, a file named `test_*.py` in a hook folder is ignored and untracked as a suite, a project's own included. The name is the harness's there.
 - `samples/go`, `samples/java-spring-boot` and the bookstore umbrella no longer show the suites to a reader of the repository; the generic sample does.
 
 ## Implementation

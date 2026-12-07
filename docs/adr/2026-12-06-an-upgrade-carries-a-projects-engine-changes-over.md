@@ -40,6 +40,8 @@ For that project an upgrade deleted its changes. The owner found them again in `
 - Carrying a change over is a model's judgment. The suites and the yes before each change are its checks, and a change no suite covers can be carried over wrongly.
 - The comparison needs the tag of the installed release in the reference clone. A shallow clone without tags leaves the changes to `git diff` and the owner.
 - Two releases cut on one day share a date; the newer one is taken as the baseline.
+- The rules file names a date, not a commit. An install from a commit after a release also lists what the harness changed up to that commit, and the report says so.
+- A project that changed the engines and left the suites ignored gets no comparison: the key decides, not a detected edit.
 - An upgrade of a project with many changes asks many questions.
 
 ## Implementation

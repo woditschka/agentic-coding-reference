@@ -1238,6 +1238,26 @@ class Suites(unittest.TestCase):
             [r.status for r in self.rows(self.project("committed"))], [doctor.PASS]
         )
 
+    def test_committed_with_a_suite_git_ignores_warns_with_the_fix(self):
+        root = self.project("committed")
+        suite = root / self.A_SUITE
+        suite.parent.mkdir(parents=True, exist_ok=True)
+        suite.write_text("", encoding="utf-8")
+        (root / ".gitignore").write_text(
+            "scripts/agent-team/tests/\n", encoding="utf-8"
+        )
+        self.git(root, "init", "-q")
+        rows = self.rows(root)
+        self.assertEqual([r.status for r in rows], [doctor.WARN])
+        self.assertIn("1 suite file(s) are ignored by git", rows[0].detail)
+        self.assertIn(".gitignore", rows[0].detail)
+
+    def test_committed_outside_a_git_work_tree_passes(self):
+        root = self.project("committed")
+        if (root / ".git").exists():
+            self.skipTest("the fixture is a git work tree")
+        self.assertEqual([r.status for r in self.rows(root)], [doctor.PASS])
+
     def test_a_value_outside_the_two_fails(self):
         rows = self.rows(self.project("sometimes"))
         self.assertEqual([r.status for r in rows], [doctor.FAIL])

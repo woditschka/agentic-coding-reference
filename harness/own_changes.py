@@ -40,7 +40,11 @@ INTO_ARGS = 5
 INTO_FLAG = "--into"
 # Git reads these paths from this directory, wherever the checkout keeps it.
 LAYERS = ("core", "stacks/{stack}")
-OWNED_PREFIXES = (f"{ENGINE_DIR}/", *HOOK_DIRS.values())
+ENGINES = f"{ENGINE_DIR}/"
+# Up to v0.6.0 the engines sat directly under scripts/, and every file a
+# release layer holds there is the harness's.
+EARLIER_ENGINES = "scripts/"
+HOOKS = tuple(HOOK_DIRS.values())
 CHANGED = "changed"
 MISSING = "missing"
 
@@ -56,6 +60,8 @@ class Baseline:
     release: str
     date: str
     files: dict[str, bytes]
+    # The directory that release kept its engines in.
+    engines: str = ENGINES
 
 
 def _git(*argv: str) -> bytes:
@@ -93,7 +99,7 @@ def baseline_of(stack: str, date: str) -> Baseline:
         for layer in layers
         if _git("ls-tree", "-d", "--name-only", release, "--", layer).strip()
     ]
-    files: dict[str, bytes] = {}
+    held: dict[str, bytes] = {}
     if present:
         archive = _git("archive", "--format=tar", release, "--", *present)
         with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
@@ -103,27 +109,37 @@ def baseline_of(stack: str, date: str) -> Baseline:
                     rel = member.name.removeprefix(f"{layer}/")
                     if not member.isfile() or rel == member.name:
                         continue
-                    if not rel.startswith(OWNED_PREFIXES):
+                    if not rel.startswith((EARLIER_ENGINES, *HOOKS)):
                         continue
                     handle = tar.extractfile(member)
                     if handle is not None:
-                        files[rel] = handle.read()
-    if not files:
+                        held[rel] = handle.read()
+    engines = (
+        ENGINES if any(rel.startswith(ENGINES) for rel in held) else EARLIER_ENGINES
+    )
+    files = {
+        rel: data for rel, data in held.items() if rel.startswith((engines, *HOOKS))
+    }
+    if not any(rel.startswith(engines) for rel in files):
         raise OwnChangesError(
-            f"{release} holds no file under {ENGINE_DIR}/ — its layout is older "
-            "than this comparison reads; compare the engines by hand"
+            f"{release} holds no engine file — its layout is older than this "
+            "comparison reads; compare the engines by hand"
         )
-    return Baseline(release, date, files)
+    return Baseline(release, date, files, engines)
 
 
 def differences(target: Path, baseline: Baseline) -> list[tuple[str, str]]:
     """Return each baseline file the project changed or no longer holds, with which of the two."""
+    # A hook folder the project does not hold is a tool it never installed.
+    absent = tuple(hooks for hooks in HOOKS if not (target / hooks).is_dir())
     found: list[tuple[str, str]] = []
     for rel in sorted(baseline.files):
+        if rel.startswith(absent):
+            continue
         path = target / rel
         if not path.is_file():
             # A project that ignores its suites holds none in a fresh clone.
-            if not _is_suite(rel):
+            if not _is_suite(rel, baseline.engines):
                 found.append((MISSING, rel))
             continue
         if path.read_bytes() != baseline.files[rel]:
@@ -131,8 +147,8 @@ def differences(target: Path, baseline: Baseline) -> list[tuple[str, str]]:
     return found
 
 
-def _is_suite(rel: str) -> bool:
-    return rel.startswith(f"{ENGINE_DIR}/tests/") or Path(rel).name.startswith("test_")
+def _is_suite(rel: str, engines: str) -> bool:
+    return rel.startswith(f"{engines}tests/") or Path(rel).name.startswith("test_")
 
 
 def write_baseline(into: Path, baseline: Baseline, rels: list[str]) -> None:
@@ -159,6 +175,11 @@ def report(target: Path, stack: str, into: Path | None) -> int:
     baseline = baseline_of(stack, date.isoformat())
     found = differences(target, baseline)
     print(f"baseline: {baseline.release} ({baseline.date})")
+    # The rules file names a date, not a commit.
+    print(
+        f"note: an install from a commit after {baseline.release} also lists "
+        "what the harness changed up to that commit"
+    )
     print(f"--- own changes: {len(found)} file(s) differ from {baseline.release} ---")
     for kind, rel in found:
         print(f"{kind} {rel}")

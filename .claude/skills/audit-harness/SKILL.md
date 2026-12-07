@@ -84,10 +84,10 @@ hand-edited mirror: fix the `.claude` base and re-run the render. A missing
 mirror instead needs its frontmatter authored once — the renderer never
 creates files. The manual per-tool sync
 it replaced once bit `feature-implementer` and `system-design-expert` during
-the security-principles change. A per-tool body
+the security-principles change. A body
 still ships through **two channels**: the copy channel (`samples/<stack>/…`,
-via `materialize-samples.sh`) and the marketplace plugin
-(`plugins/agent-team-<stack>[-<tool>]/agents/…`, via `package-marketplace.py`). Re-render
+via `materialize-samples.sh`) and the marketplace plugin, the Claude Code body alone
+(`plugins/agent-team-<stack>/agents/…`, via `package-marketplace.py`). Re-render
 both; the faithfulness steps then confirm both caught up.
 
 ## Layer 2 — the consistency audit
