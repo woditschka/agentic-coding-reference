@@ -10,11 +10,13 @@ generation on every run, so an unchanged source renders an identical tree.
 Stdlib only.
 """
 
+import fnmatch
 import hashlib
 import json
 import re
 import sys
-from collections.abc import Callable, Mapping
+import tomllib
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
@@ -77,6 +79,9 @@ SKILL_PATH_REWRITES: dict[str, tuple[tuple[str, str], ...]] = {
 }
 # The checksums of a plugin's engine files, read by its verify-install.py.
 ENGINE_CHECKSUMS = "engine.sha256"
+# The reasons for a security scanner's findings; each plugin gets the entries it holds.
+SCAN_BASELINE = HERE / "marketplace/skillspector-baseline.toml"
+SCAN_BASELINE_KEYS = frozenset({"id", "path", "message", "reason"})
 BUNDLED_PRODUCER_MODULES = (
     "init.py",
     "registry.py",
@@ -188,6 +193,7 @@ def render_plugin(stack: str, tool: str, out: Path, release: Release) -> Plugin:
     _render_skill(pdir / "skills/init", "init-skill.md", {"{{STACK}}": stack})
     _render_skill(pdir / "skills/marketplace-setup", "setup-skill.md", {})
     _render_listing(stack, tool, pdir)
+    _render_scan_baseline(pdir)
     description = (
         # A hard KeyError, never a fallback to the raw id as the marketplace label.
         f"{STACK_LABELS[stack]} agent harness for "
@@ -335,6 +341,73 @@ def _render_setup_bundle(stack: str, plugin_dir: Path, release: Release) -> None
     )
 
 
+def _scan_baseline_rules() -> list[dict[str, str]]:
+    source = tomllib.loads(SCAN_BASELINE.read_text(encoding="utf-8"))
+    rules: list[dict[str, str]] = source["rules"]
+    for rule in rules:
+        if set(rule) != SCAN_BASELINE_KEYS:
+            raise PackageError(
+                f"package-marketplace: {SCAN_BASELINE.name}: an entry needs exactly "
+                f"{sorted(SCAN_BASELINE_KEYS)}, got {sorted(rule)}"
+            )
+    return rules
+
+
+def _rule_applies(rule: Mapping[str, str], plugin_dir: Path) -> bool:
+    """Return whether one file of the plugin sits under the rule's path and holds its text."""
+    # The scanner's own matching: a glob over the whole value, case ignored,
+    # with "*" crossing directory separators and line ends.
+    path = re.compile(fnmatch.translate(rule["path"]), re.IGNORECASE)
+    text = re.compile(fnmatch.translate(f"*{rule['message']}*"), re.IGNORECASE)
+    for candidate in sorted(plugin_dir.rglob("*")):
+        rel = candidate.relative_to(plugin_dir).as_posix()
+        if not candidate.is_file() or not path.match(rel):
+            continue
+        if text.match(candidate.read_text(encoding="utf-8", errors="replace")):
+            return True
+    return False
+
+
+def _render_scan_baseline(plugin_dir: Path) -> None:
+    """Write the reasons for the scanner findings this plugin holds, in the scanner's form."""
+    lines = [
+        "# Reasons for the findings a SkillSpector scan of this plugin reports.",
+        "# Applied only on request: skillspector scan <this directory> --use-shipped-baseline",
+        "# SECURITY.md explains each group.",
+        "#",
+        "# An entry names a rule, a file or folder, and a pattern for the text the",
+        '# scanner matched. In a pattern, "*" stands for any run of characters and',
+        '# "?" for one. The hook file has no entry: its finding stays open.',
+        "version: 2",
+        "rules:",
+    ]
+    for rule in _scan_baseline_rules():
+        if not _rule_applies(rule, plugin_dir):
+            continue
+        # A JSON string is a YAML double-quoted scalar.
+        lines.append(f"  - id: {json.dumps(rule['id'])}")
+        lines.extend(
+            f"    {key}: {json.dumps(rule[key])}"
+            for key in ("path", "message", "reason")
+        )
+    write_guard.write_text(
+        plugin_dir / ".skillspector-baseline.yaml",
+        "\n".join(lines) + "\n",
+        encoding="utf-8",
+    )
+
+
+def _check_scan_baseline_in_use(plugin_dirs: Sequence[Path]) -> None:
+    """Refuse an entry no plugin holds: its file moved, or its text was edited."""
+    for rule in _scan_baseline_rules():
+        if not any(_rule_applies(rule, plugin_dir) for plugin_dir in plugin_dirs):
+            raise PackageError(
+                f"package-marketplace: {SCAN_BASELINE.name}: no plugin holds the text of "
+                f"the {rule['id']} entry for {rule['path']} ({rule['message']}); "
+                "update or remove the entry, with the table in plugin-security.md"
+            )
+
+
 def _render_skill(skill_dir: Path, template: str, replacements: dict[str, str]) -> None:
     # The plugin-only skills are the one place the namespace is baked in:
     # they are the user-typed entry points. Skill and agent bodies stay
@@ -361,6 +434,10 @@ def _render_listing(stack: str, tool: str, plugin_dir: Path) -> None:
     for token, value in replacements.items():
         text = text.replace(token, value)
     write_guard.write_text(plugin_dir / "README.md", text, encoding="utf-8")
+    # What a scanner reports on the plugin and why, beside the README.
+    write_guard.copy(
+        HERE / "marketplace/plugin-security.md", plugin_dir / "SECURITY.md"
+    )
     write_guard.copy(LICENSE_FILE, plugin_dir / "LICENSE")
 
 
@@ -387,6 +464,9 @@ def package(out: Path) -> int:
             for stack in STACKS
             for tool in PLUGIN_TOOLS
         ]
+        _check_scan_baseline_in_use(
+            [out / "plugins" / plugin.name for plugin in plugins]
+        )
         manifest = {
             # One name across the marketplace, its entries, and the skill prefix.
             "name": PLUGIN_NAMESPACE,

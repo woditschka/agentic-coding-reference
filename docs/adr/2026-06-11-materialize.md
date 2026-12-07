@@ -1,8 +1,10 @@
 # Materialize Is a Complete Replacement Run From the Root
 
-**Status:** Accepted (the retired-paths manifest bounded to the upgrade window by [2026-12-06](2026-12-06-an-upgrade-moves-one-minor-line-at-a-time.md))
+**Status:** Accepted (the retired-paths manifest bounded to the upgrade window by [2026-12-06](2026-12-06-an-upgrade-moves-one-minor-line-at-a-time.md); the plugin install check moved to checksums by [2026-12-06](2026-12-06-plugins-ship-no-test-suites.md))
 
-> Amendment 2026-12-06: the manifest no longer holds every retirement since the first release. It holds the sections retired after the upgrade floor, and an install older than the floor is offered a fresh install. The orphan classification, the install-time verification and the rest of this record stand.
+> Amendment 2026-12-06: the manifest no longer holds every retirement since the first release. It holds the sections retired after the upgrade floor, and an install older than the floor is offered a fresh install. The orphan classification, the copy channel's install-time verification and the rest of this record stand.
+
+> Amendment 2026-12-06 ([plugins ship no test suites](2026-12-06-plugins-ship-no-test-suites.md)): a plugin carries no suites, so `setup.sh` compares the copied engines with the plugin's checksums and starts each one, where it ran the suites. `/materialize` still verifies the installed suites on the copy channel.
 
 ## Context
 

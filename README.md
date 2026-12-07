@@ -52,7 +52,7 @@ cd agentic-coding-reference
 
 # Go — samples/go/AGENTS.md
 cd samples/go/
-make ci                      # the full quality gate
+make ci                      # the full quality gate; needs Go and golangci-lint (AGENTS.md, Toolchain)
 
 # Java Spring Boot — samples/java-spring-boot/AGENTS.md
 cd samples/java-spring-boot/

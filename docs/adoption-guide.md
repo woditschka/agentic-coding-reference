@@ -286,6 +286,34 @@ The doctor confirms the result: `rules-file-shadow` passes when `AGENTS.md` is t
 
 All three samples are consumers of their own harness on the copy channel and pass their own doctor.
 
+## What a Security Scanner Reports
+
+A team that scans what it installs sees a pattern scanner rate the harness poorly. This section states why, gives the figures of one scan, and names where the reason for each finding is written.
+
+The harness is a working pipeline, not a single prompt. Its hooks guard the handoff log, its scripts run git on the project and start one another, and one skill regroups unpushed commits on request. A scanner built to sort small third-party skills counts each of those as a risk.
+
+NVIDIA SkillSpector 2.13.9 scanned each plugin directory statically (`--no-llm`). The findings sum to the top score, so each report's headline reads severity "critical" and "do not install":
+
+| Plugin | Findings | Critical | High | Score | With the shipped baseline |
+|---|---|---|---|---|---|
+| `agent-team-generic` | 42 | 0 | 15 | 100 | 1 open, score 9, caution |
+| `agent-team-go` | 45 | 0 | 15 | 100 | 1 open, score 9, caution |
+| `agent-team-spring-boot` | 45 | 0 | 15 | 100 | 1 open, score 9, caution |
+
+The rating is a sound cue to read before installing. Three files in each plugin serve that reading:
+
+- **`SECURITY.md`.** Why such a scan rates a working harness this way, and one table row per group of findings: where it sits, what the scanner sees, why it is there, and what a reviewer can check.
+- **`README.md` § For a security review.** What holds for the plugin's scripts: no network, guarded child processes and writes, the standard library only.
+- **`.skillspector-baseline.yaml`.** The same reasons in the form the scanner reads. Each entry names a rule, a file or folder, and a pattern for the matched text. The hook file has no entry, so its finding stays open. The scanner applies the file only under `--use-shipped-baseline`; `--show-suppressed` prints each finding beside its reason.
+
+With the baseline applied the rating is "caution", not the scanner's best: it reads nine files only in part.
+
+Each plugin's baseline holds only the entries whose file and text exist in that plugin, and packaging fails on an entry no plugin holds. No check runs the scanner: the figures above are those of one scan, and a later scanner release may report others.
+
+The reference fixes a finding that names a defect and explains one that names a capability. It does not reword the harness to avoid a scanner's keyword ([ADR](adr/2026-12-07-a-scanner-finding-is-fixed-or-explained.md)).
+
+The plugin directory is the unit to scan. A scan of the repository root also reads the test suites, the eval fixtures and the samples, which no project runs. The copy channel installs the same skills, hooks and engines under other paths, with the test suites, and carries no baseline.
+
 ## Handoff Append Pre-Approval (One-Time, Per Tool)
 
 `scripts/agent-team/handoff.py` holds the pipeline's only sanctioned writes, all append-only, schema-validated and scoped to the log: `append` for agents and root, `route --record` and `route-override` for root. Each tool's permission layer must pre-approve the command so routine calls do not prompt; the agent's tool grant alone does not.

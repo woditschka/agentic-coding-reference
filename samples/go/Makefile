@@ -11,7 +11,7 @@ LDFLAGS := -ldflags "-X main.version=$(VERSION) -X main.commit=$(COMMIT)"
 GOLANGCI_LINT_VERSION ?= v2.15.0
 # The binary under the Go path when one exists, the one on the PATH otherwise.
 GOLANGCI_LINT_HOME := $(shell go env GOPATH)/bin/golangci-lint
-GOLANGCI_LINT ?= $(or $(wildcard $(GOLANGCI_LINT_HOME)),$(shell command -v golangci-lint),$(GOLANGCI_LINT_HOME))
+GOLANGCI_LINT := $(or $(wildcard $(GOLANGCI_LINT_HOME)),$(shell command -v golangci-lint 2>/dev/null),$(GOLANGCI_LINT_HOME))
 
 # Container settings
 IMAGE ?= reference
@@ -39,7 +39,7 @@ lint-tool:
 		echo "golangci-lint $(GOLANGCI_LINT_VERSION) is required and $(GOLANGCI_LINT) does not exist." >&2; \
 		$(GOLANGCI_LINT_FIX); exit 1; }
 	@found=$$($(GOLANGCI_LINT) version --short 2>/dev/null); test "v$$found" = "$(GOLANGCI_LINT_VERSION)" || { \
-		echo "golangci-lint $(GOLANGCI_LINT_VERSION) is required and $(GOLANGCI_LINT) is v$$found." >&2; \
+		echo "golangci-lint $(GOLANGCI_LINT_VERSION) is required and $(GOLANGCI_LINT) reports '$$found'." >&2; \
 		$(GOLANGCI_LINT_FIX); exit 1; }
 
 lint: lint-tool
@@ -138,7 +138,7 @@ podman-clean:
 
 help:
 	@echo "Setup:   init hooks"
-	@echo "Build:   all fmt vet lint lint-fix test test-race test-coverage build clean tidy ci security deps-check"
+	@echo "Build:   all fmt vet lint lint-tool lint-fix test test-race test-coverage build clean tidy ci security deps-check"
 	@echo "Podman:  podman-build podman-push podman podman-clean"
 	@echo ""
 	@echo "Note: test-race requires CGO_ENABLED=1 and a C compiler (gcc)"

@@ -46,7 +46,7 @@ The engines also failed badly on an older Python. The stock `python3` of macOS i
 - The floor moves when its Python reaches the end of upstream support, 3.11 in October 2027. That release turns away machines the one before accepted.
 - The two channels' install checks differ: checksums and a start on one, the suites on the other.
 - The checksums ship in the plugin they describe. They prove the copy matches the plugin, not that the plugin is unaltered.
-- A copy-channel project still receives and commits the suites.
+- A copy-channel project still receives the suites; whether it commits them is its own declaration ([ADR 2026-12-06](2026-12-06-a-copy-channel-project-chooses-whether-to-commit-the-suites.md)).
 - An entry script carries no `match` statement, so that a Python older than the floor can parse the file and reach the check.
 
 ## Implementation

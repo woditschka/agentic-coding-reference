@@ -213,3 +213,8 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-12-05** — Drop the experimental label from the Mistral Vibe target and state its evidence: one pipeline, one eval task passed in 3 of 3 local runs.
 - **2026-12-05** — Run the battery before a push connects: `scripts/push.sh` checks and pushes, and the pre-push hook accepts only a recorded pass ([ADR](adr/2026-12-05-a-push-runs-the-battery-before-it-connects.md)).
 - **2026-12-05** — Release v0.6.1 with the engines directory, the Vibe guards and the push command; no sweep is recorded for it.
+- **2026-12-06** — Bound upgrades to the current and previous minor line, offer an older install a fresh one, and start `CHANGELOG.md` ([ADR](adr/2026-12-06-an-upgrade-moves-one-minor-line-at-a-time.md)).
+- **2026-12-06** — Retire the Copilot plugins: the marketplace serves Claude Code alone; Copilot CLI stays on the copy and manifest channels ([ADR](adr/2026-12-06-the-marketplace-serves-claude-code-alone.md)).
+- **2026-12-06** — Ship the plugins without test suites, checked by checksum, and let a copy-channel project declare whether it commits them ([ADR](adr/2026-12-06-plugins-ship-no-test-suites.md)).
+- **2026-12-06** — Carry a project's own engine changes over an upgrade, each proposed again on the new engines after its own yes ([ADR](adr/2026-12-06-an-upgrade-carries-a-projects-engine-changes-over.md)).
+- **2026-12-07** — Ship each plugin's own account of a security scan, `SECURITY.md` and a scanner baseline, and fix or explain every finding ([ADR](adr/2026-12-07-a-scanner-finding-is-fixed-or-explained.md)).

@@ -212,7 +212,7 @@ fi
 
 echo "harness engines installed: $copied file(s) into $target (gitignored, untracked)"
 
-# The suites an earlier release installed. A plugin carries none now, and
+# The suites an earlier release installed. A plugin carries none, and
 # everything under scripts/agent-team/ is the harness's own, so they go.
 engines="$target/scripts/agent-team"
 if [ -d "$engines" ] && [ ! -L "$engines" ]; then

@@ -122,6 +122,8 @@ for p in mkt.get("plugins", []):
             errors.append(f"[{name}] README.md is under 40 words")
         if "{{" in text:
             errors.append(f"[{name}] README.md carries an unsubstituted placeholder")
+        if "](SECURITY.md)" in text and not os.path.isfile(os.path.join(pdir, "SECURITY.md")):
+            errors.append(f"[{name}] README.md links a SECURITY.md the plugin lacks")
     lic = os.path.join(pdir, "LICENSE")
     root_lic = open(os.path.join(root, "LICENSE"), "rb").read()
     if not os.path.isfile(lic) or open(lic, "rb").read() != root_lic:

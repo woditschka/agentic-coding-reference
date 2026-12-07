@@ -41,7 +41,7 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-06-04 | [The Dispatch Lifecycle Is Observable From the Ledger Alone](2026-06-04-dispatch-lifecycle.md) | Accepted (stop guard widened to every owed dispatch by [2026-11-28](2026-11-28-the-root-is-held-while-a-dispatch-is-owed.md)) |
 | 2026-06-05 | [The Change-Grader: A Terminal Advisory Read That Names the Reading Depth](2026-06-05-the-change-grader.md) | Accepted |
 | 2026-06-07 | [The Decision Log Lives at the Root, Is Rewritable Until Published, and Is Compacted at a Boundary](2026-06-07-the-decision-log.md) | Accepted |
-| 2026-06-11 | [Materialize Is a Complete Replacement Run From the Root](2026-06-11-materialize.md) | Accepted (the retired-paths manifest bounded to the upgrade window by [2026-12-06](2026-12-06-an-upgrade-moves-one-minor-line-at-a-time.md)) |
+| 2026-06-11 | [Materialize Is a Complete Replacement Run From the Root](2026-06-11-materialize.md) | Accepted (the retired-paths manifest bounded to the upgrade window by [2026-12-06](2026-12-06-an-upgrade-moves-one-minor-line-at-a-time.md); the plugin install check moved to checksums by [2026-12-06](2026-12-06-plugins-ship-no-test-suites.md)) |
 | 2026-06-11 | [Judgment Roles Run the Premium Tier; the Ledger Routes Routine Work to the Checklist Tier](2026-06-11-model-tiering.md) | Accepted |
 | 2026-06-12 | [The Project's Docs Are the Harness–Project API](2026-06-12-docs-as-harness-project-api.md) | Accepted |
 | 2026-06-13 | [Documentation Standards Ship as Runtime, With a Budget, Provenance, and Stack Fragments](2026-06-13-documentation-standards.md) | Accepted |
@@ -59,7 +59,7 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-07-12 | [Improvement Proposals Are Judged by Enforcement, With Cost as Tiebreaker](2026-07-12-resilience-first-improvement-doctrine.md) | Accepted |
 | 2026-07-14 | [Review Convergence: Delta-Sized Fix Rounds, Bounded at Three, Scope Locked to the Owner's Words](2026-07-14-review-convergence.md) | Accepted (fix-round roster, approved findings and baseline amended by [2026-11-28](2026-11-28-review-is-reduced-only-on-proof.md)) |
 | 2026-07-15 | [The Eval Bench Measures Cost per Pass, Attributed per Transcript File, on One Task Fingerprint](2026-07-15-the-eval-bench.md) | Accepted (bar 2 adds a finished pipeline from 2026-11-28, per [2026-11-28](2026-11-28-the-bar-requires-a-finished-pipeline.md)) |
-| 2026-07-16 | [Confined Agent Tools](2026-07-16-confined-agent-tools.md) | Accepted (a third command, `vibe-dev`, and two version pins added by [2026-11-28](2026-11-28-mistral-vibe-as-a-fourth-tool.md)) |
+| 2026-07-16 | [Confined Agent Tools](2026-07-16-confined-agent-tools.md) | Accepted (a third command, `vibe-dev`, and two version pins added by [2026-11-28](2026-11-28-mistral-vibe-as-a-fourth-tool.md); a third pin added 2026-12-07) |
 | 2026-07-17 | [Module Derivation: Named Layouts Expand to a Regex Primitive](2026-07-17-module-derivation.md) | Accepted |
 | 2026-07-18 | [Design Truth Holds Mid-Slice Without a Pipeline Re-Flow](2026-07-18-design-truth-mid-slice.md) | Accepted |
 | 2026-09-03 | [Test Conventions Are Decided at Write Time and Carry Their Evidence](2026-09-03-test-conventions-at-write-time.md) | Accepted (listing reading gated 2026-10-30; see note) |
@@ -96,3 +96,4 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-12-06 | [An Upgrade Moves One Minor Line at a Time](2026-12-06-an-upgrade-moves-one-minor-line-at-a-time.md) | Accepted |
 | 2026-12-06 | [Plugins Ship No Test Suites](2026-12-06-plugins-ship-no-test-suites.md) | Accepted |
 | 2026-12-06 | [The Marketplace Serves Claude Code Alone](2026-12-06-the-marketplace-serves-claude-code-alone.md) | Accepted |
+| 2026-12-07 | [A Scanner Finding Is Fixed or Explained](2026-12-07-a-scanner-finding-is-fixed-or-explained.md) | Accepted |

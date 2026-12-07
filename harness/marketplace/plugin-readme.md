@@ -31,6 +31,18 @@ The plugin carries no test suite; the suites run at the source before each relea
 
 The scripts are Python and need `python3` 3.11 or later, first on the `PATH`. They use the standard library only. `setup.sh` and every script name an older `python3` in one line: the version found, its path, and the version needed.
 
+## For a security review
+
+This plugin is a working harness, not a single prompt. Its hooks guard the handoff log, its scripts run git on the project and start one another, and one skill regroups unpushed commits on request. A scanner that matches patterns rates such a plugin "do not install".
+
+[`SECURITY.md`](SECURITY.md) gives the figures of one scan, the reason for each group of findings, and what a reviewer can check.
+
+Three facts hold for the plugin's scripts:
+
+- **No network.** No shipped script opens a connection. The source repository's test battery fails on a network import, a network tool in a child process, or one in a shell script. Two skills direct git commands that reach a remote, on request: `prepare-ship` fetches and `ship-it` pushes. The tracker connector the engine sources is the project's own file.
+- **Guarded child processes and writes.** [`confinement-policy.toml`](https://github.com/woditschka/agentic-coding-reference/blob/main/harness/confinement-policy.toml) lists each Python script that starts a program and each that writes files directly, with the reason. Every other Python script writes through one guarded writer, and the battery fails on a script outside the list. The policy names the files by their source paths. `setup.sh` is a shell script outside that list; the section above states what it writes.
+- **Standard library only.** The scripts import nothing from a package index, and the plugin carries no dependency manifest.
+
 ## Upgrading
 
 A release upgrades a project from its own minor line or the line before: v0.6.x upgrades an install of v0.5.0 or later. Setup reads the release date in the first line of `AGENTS.md`. An older install stops before anything is written, and the setup skill offers a fresh install. A fresh install replaces the engine sliver and keeps every project-owned file. The [adoption guide](https://github.com/woditschka/agentic-coding-reference/blob/main/docs/adoption-guide.md#the-upgrade-window) lists both ways forward, and the [changelog](https://github.com/woditschka/agentic-coding-reference/blob/main/CHANGELOG.md) says what each release asks of a project.
