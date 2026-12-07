@@ -40,10 +40,11 @@ jobs:
         with:
           persist-credentials: false
       # Two steps, the older first: the later one puts its python3 first on
-      # the PATH and leaves python3.9 reachable by name.
+      # the PATH and leaves python3.10 reachable by name. 3.10 is the newest
+      # release below the floor, and the oldest the runner image carries.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.9"
+          python-version: "3.10"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
@@ -51,7 +52,7 @@ jobs:
         run: |
           set -euo pipefail
           [ "$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')" = "$PYTHON_UNDER_TEST" ]
-          python3.9 --version
+          python3.10 --version
       - name: Run the engine and hook suites
         working-directory: samples/generic
         run: |
