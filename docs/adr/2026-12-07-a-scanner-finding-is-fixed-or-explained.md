@@ -60,3 +60,9 @@ The score sums matches and subtracts nothing for a precondition, a confirmation 
 
 - A step in the release procedure that scans again and compares the figures.
 - Whether a second scanner gets the same treatment.
+
+## Amendment 2026-12-07: The Hooks Are Explained Too
+
+The hook file gets a baseline entry. Hooks that run without being called are a capability like every other entry, and the owner's rule is that every finding carries its reason. The limit stated above holds: the scanner reports the hooks as one finding, so the entry cannot tell six hooks from a seventh. Each plugin's `SECURITY.md` lists every hook, and the battery holds that roster to the registered hooks.
+
+Under the baseline no finding stays open and the score is 0. The rating stays "caution": the scanner inspects nine files only in part, and the harness does not reshape working code to fit a scanner's parser.

@@ -158,6 +158,7 @@ files = [
     "harness/upgrade_floor.py",
     "harness/changelog.py",
     "harness/render-adr-index.py",
+    "harness/scan-record.py",
     "harness/marketplace/engines-notice.py",
     "harness/marketplace/prune-retired.py",
     "harness/marketplace/verify-install.py",

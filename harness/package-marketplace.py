@@ -411,7 +411,7 @@ def _render_scan_baseline(plugin_dir: Path) -> None:
         "#",
         "# An entry names a rule, a file or folder, and a pattern for the text the",
         '# scanner matched. In a pattern, "*" stands for any run of characters and',
-        '# "?" for one. The hook file has no entry: its finding stays open.',
+        '# "?" for one. The hook file has one entry for all its hooks.',
         "version: 2",
         "rules:",
     ]

@@ -34,6 +34,15 @@ No **pending acceptance arm**. An ADR since the last tag that declares an
 acceptance arm names a recorded result, or the cut waits for the result. The
 plan-file ADR of 2026-10-20 is the form such an arm takes.
 
+A **current plugin scan**. `/scan-plugins static` reports no difference from
+`harness/marketplace/scan-record.json` on the tree to be released. A
+difference is read and closed there, in a commit before the cut: a defect
+fixed, a capability explained in the shipped baseline, the record and the
+plugins' `SECURITY.md` figures written. A machine without the scanner stops
+here and says so; the owner decides whether the cut goes on without it. Offer
+the model stage once (`/scan-plugins model`): its findings are read before the
+cut and never block it.
+
 ## Process
 
 1. **Find the baseline.** The latest release tag:

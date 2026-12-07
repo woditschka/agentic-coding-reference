@@ -25,6 +25,7 @@ A release upgrades a project from its own minor line or the line before; an olde
 - Each plugin has a `SECURITY.md`: why a pattern scanner rates the harness poorly, and the reason for each finding of a SkillSpector scan. Each plugin carries the same reasons as `.skillspector-baseline.yaml`, which the scanner applies only on request.
 - This changelog is new.
 - A plugin says at session start when the project's engines are missing or the project is behind the plugin, and names the command. It writes nothing.
+- A SkillSpector scan under the plugin's shipped baseline now leaves no finding open. Each plugin's `SECURITY.md` says why the rating stays at "caution".
 
 **To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update, with a `python3` of 3.11 or later. On the copy channel `/materialize` asks once about the suites. An install older than v0.5.0 takes the fresh install it is offered, and a project on a Copilot plugin follows the [three steps](docs/adoption-guide.md#leaving-a-copilot-plugin). For the linter in a dev image, run the command's `/install-<command>` skill, then `<command> update`.
 

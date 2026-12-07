@@ -39,6 +39,8 @@ harness/
 │                    base and prune orphaned mirrors (propagate-harness step 1).
 ├── render-route-rules.py  Render the route-rule inventory (route-rules.md) from the
 │                    routing source; the battery gates the rendered copy against it.
+├── scan-record.py   Sum a set of SkillSpector reports and compare the sum with
+│                    marketplace/scan-record.json; the scan-plugins skill runs the scanner.
 ├── render-adr-index.py  Render the ADR index table in docs/adr/README.md from each
 │                    ADR's filename, H1, and status line; battery step 3l gates it.
 ├── render-gitignore-block.py  Render init/core/gitignore-runtime.txt from the doctor's

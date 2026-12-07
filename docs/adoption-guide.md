@@ -296,17 +296,19 @@ NVIDIA SkillSpector 2.13.9 scanned each plugin directory statically (`--no-llm`)
 
 | Plugin | Findings | Critical | High | Score | With the shipped baseline |
 |---|---|---|---|---|---|
-| `agent-team-generic` | 42 | 0 | 15 | 100 | 1 open, score 9, caution |
-| `agent-team-go` | 45 | 0 | 15 | 100 | 1 open, score 9, caution |
-| `agent-team-spring-boot` | 45 | 0 | 15 | 100 | 1 open, score 9, caution |
+| `agent-team-generic` | 43 | 0 | 16 | 100 | none open, score 0, caution |
+| `agent-team-go` | 46 | 0 | 16 | 100 | none open, score 0, caution |
+| `agent-team-spring-boot` | 46 | 0 | 16 | 100 | none open, score 0, caution |
 
 The rating is a sound cue to read before installing. Three files in each plugin serve that reading:
 
 - **`SECURITY.md`.** Why such a scan rates a working harness this way, and one table row per group of findings: where it sits, what the scanner sees, why it is there, and what a reviewer can check.
 - **`README.md` § For a security review.** What holds for the plugin's scripts: no network, guarded child processes and writes, the standard library only.
-- **`.skillspector-baseline.yaml`.** The same reasons in the form the scanner reads. Each entry names a rule, a file or folder, and a pattern for the matched text. The hook file has no entry, so its finding stays open. The scanner applies the file only under `--use-shipped-baseline`; `--show-suppressed` prints each finding beside its reason.
+- **`.skillspector-baseline.yaml`.** The same reasons in the form the scanner reads. Each entry names a rule, a file or folder, and a pattern for the matched text. The hook file has one entry for all its hooks. The scanner applies the file only under `--use-shipped-baseline`; `--show-suppressed` prints each finding beside its reason.
 
-With the baseline applied the rating is "caution", not the scanner's best: it reads nine files only in part.
+With the baseline applied no finding stays open, and the rating is "caution", not "safe". The scanner gives "safe" only to a plugin it inspected in full, and it reads nine files only in part: spans where its parser cannot tell where a quoted command ends, text its deterministic layer cannot evaluate, and the hook registration file. Each plugin's `SECURITY.md` names the files. The harness does not reshape working code to fit a scanner's parser, so "caution" is the result a reviewer sees.
+
+The figures are those of `harness/marketplace/scan-record.json`. `/scan-plugins` reruns the scan before a release and holds the result against that record.
 
 Each plugin's baseline holds only the entries whose file and text exist in that plugin, and packaging fails on an entry no plugin holds. No check runs the scanner: the figures above are those of one scan, and a later scanner release may report others.
 

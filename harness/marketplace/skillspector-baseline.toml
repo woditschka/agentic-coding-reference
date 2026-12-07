@@ -8,8 +8,15 @@
 # for one. A pattern avoids the literal phrase it matches where the scanner
 # would flag the phrase in the baseline file itself.
 #
-# The hook file has no entry. The scanner reports it as one finding without
-# text, so an entry could not tell the six hooks apart from a seventh.
+# The hook file's entry is the one that binds to no text. The scanner reports
+# the hooks as one finding whose text is the file's name, so the entry cannot
+# tell the six hooks apart from a seventh. SECURITY.md lists each hook.
+
+[[rules]]
+id = 'BH1'
+path = 'hooks/hooks.json'
+message = '*hooks*'
+reason = 'The hooks guard the handoff log, the resume message and the rules file, hold a session that owes a dispatch, and say when the project is behind the plugin. SECURITY.md lists what each one reads and writes.'
 
 # Writing guidance in the document templates, as plain HTML comments.
 
@@ -68,6 +75,12 @@ id = 'RA1'
 path = 'skills/review-workflow/*'
 message = 'remove*guard'
 reason = 'An explanation of why a fix is reviewed again. The clause directs nothing.'
+
+[[rules]]
+id = 'AS1'
+path = 'skills/materialize/*'
+message = '/?claude/settings.json'
+reason = "The install procedure compares the project's own settings file with the shipped template and proposes each change."
 
 [[rules]]
 id = 'AS1'

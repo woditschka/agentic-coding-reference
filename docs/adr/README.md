@@ -96,5 +96,6 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-12-06 | [An Upgrade Moves One Minor Line at a Time](2026-12-06-an-upgrade-moves-one-minor-line-at-a-time.md) | Accepted |
 | 2026-12-06 | [Plugins Ship No Test Suites](2026-12-06-plugins-ship-no-test-suites.md) | Accepted |
 | 2026-12-06 | [The Marketplace Serves Claude Code Alone](2026-12-06-the-marketplace-serves-claude-code-alone.md) | Accepted |
+| 2026-12-07 | [A Release Scans Its Plugins First](2026-12-07-a-release-scans-its-plugins-first.md) | Accepted |
 | 2026-12-07 | [A Scanner Finding Is Fixed or Explained](2026-12-07-a-scanner-finding-is-fixed-or-explained.md) | Accepted |
 | 2026-12-07 | [One Materialize Skill on Every Channel](2026-12-07-one-materialize-skill-on-every-channel.md) | Accepted |
