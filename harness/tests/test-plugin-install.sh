@@ -5,7 +5,7 @@
 # plugin and runs its setup.sh. This test instead drives the ACTUAL `claude
 # plugin` CLI against this repo as a LOCAL-PATH marketplace, proving the real
 # `marketplace add` + `install` path lands the plugin with its bundled surfaces,
-# engine payload, and setup skill — then runs that installed setup.sh end to end.
+# engine payload, and materialize skill — then runs that installed setup.sh end to end.
 #
 # It is fully ISOLATED: it runs under a throwaway HOME, so BOTH the marketplace
 # registry and the plugin cache (which the CLI writes to $HOME/.claude/plugins/
@@ -59,11 +59,11 @@ cache="$(find "$tmp" -type d -path "*/${plugin}/${version}" 2>/dev/null | head -
 if [ -z "$cache" ]; then
   echo "FAIL: installed plugin ${plugin}/${version} not found under the config dir" >&2; exit 1
 fi
-for f in setup.sh skills/marketplace-setup/SKILL.md .claude-plugin/plugin.json hooks/hooks.json; do
+for f in setup.sh skills/materialize/SKILL.md skills/materialize/procedure.md .claude-plugin/plugin.json hooks/hooks.json; do
   [ -e "$cache/$f" ] || { echo "FAIL: installed plugin missing $f" >&2; fail=1; }
 done
 [ -d "$cache/_engine" ] || { echo "FAIL: installed plugin missing _engine/" >&2; fail=1; }
-# the user-typed setup skill self-documents its namespaced invocation. The
+# the user-typed materialize skill self-documents its namespaced invocation. The
 # shared skill namespace lives ONLY in registry.py — read it there (-P keeps
 # the caller's cwd off sys.path, same rationale as materialize-samples.sh).
 # Guarded assignment: under set -e a bare ns="$(…)" aborts with a raw
@@ -73,8 +73,8 @@ if ! ns="$(python3 -P -c 'import sys; sys.path.insert(0, sys.argv[1])
 from registry import PLUGIN_NAMESPACE
 print(PLUGIN_NAMESPACE)' "$harness")" || [ -z "$ns" ]; then
   echo "FAIL: could not read PLUGIN_NAMESPACE from registry.py" >&2; fail=1
-elif ! grep -qF -- "/${ns}:marketplace-setup" "$cache/skills/marketplace-setup/SKILL.md"; then
-  echo "FAIL: installed setup skill missing namespaced invocation /${ns}:marketplace-setup" >&2; fail=1
+elif ! grep -qF -- "/${ns}:materialize" "$cache/skills/materialize/SKILL.md"; then
+  echo "FAIL: installed materialize skill missing namespaced invocation /${ns}:materialize" >&2; fail=1
 fi
 
 # 3. Run the setup.sh FROM THE INSTALLED CACHE into a fresh consumer — the real

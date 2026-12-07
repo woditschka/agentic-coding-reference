@@ -19,7 +19,7 @@ harness/
 │   ├── core/        Project-owned files identical across stacks (settings.json, .vibe/config.toml, .vibe/hooks.toml, scripts/backlog.sh, gitignore block).
 │   └── stacks/<stack>/  Project-owned files per stack (AGENTS.md, scripts/layout.toml).
 ├── rules-file/      Managed AGENTS.md chapters and their refresher; the legacy CLAUDE.md migration.
-├── marketplace/     Producer-side marketplace assets (setup.sh, setup skill); hooks.json renders from the settings skeleton.
+├── marketplace/     Producer-side marketplace assets (setup.sh, materialize skill, engines notice); hooks.json renders from the settings skeleton plus the notice.
 ├── registry.py      Source of the stack rosters, the TOOLS registry (every
 │                    tool→directory mapping derives from it), and shared helpers
 │                    (detect_stack, read_stamp) for the Python tooling.
@@ -27,6 +27,7 @@ harness/
 │                    orchestrators — no roster: shell callers read registry.py, and a
 │                    battery-step-6 test keeps this file roster-free. Both producer-side
 │                    only, never shipped.
+├── materialize-procedure.md  The ten install steps every channel's materialize skill binds.
 ├── materialize.py   Install the runtime: overlay core then stacks/<stack> into a target,
 │                    then verify with the installed suites; flags in the script header.
 ├── refresh-gitignore.py, refresh-settings.py   Keep a consumer's .gitignore runtime

@@ -48,7 +48,7 @@ LEGACY_RULES_FILES = ("CLAUDE.md", ".claude/CLAUDE.md")
 RULES_FILE_IMPORTS = ("@AGENTS.md", "@./AGENTS.md")
 # A project file is untrusted input, and a stub's import line sits at its top.
 RULES_FILE_READ_LIMIT = 65536
-UPGRADE = "the harness upgrade (materialize, or the plugin's setup)"
+UPGRADE = "the harness upgrade (the materialize skill)"
 
 # A path reaches the session context. Every non-printable character of it is
 # replaced, line separators and direction marks included, and a long path is

@@ -9,7 +9,7 @@
 # would flag the phrase in the baseline file itself.
 #
 # The hook file has no entry. The scanner reports it as one finding without
-# text, so an entry could not tell the five hooks apart from a sixth.
+# text, so an entry could not tell the six hooks apart from a seventh.
 
 # Writing guidance in the document templates, as plain HTML comments.
 

@@ -1,6 +1,6 @@
 {
   "name": "agent-team",
-  "description": "Go agent harness for Claude Code — pipeline agents, skills, continuation hook, plus the engine setup (re-run per update).",
+  "description": "Go agent harness for Claude Code — pipeline agents, skills, hooks, plus the materialize skill that installs the engines.",
   "version": "0.6.1",
   "author": {
     "name": "Agentic Coding Reference"

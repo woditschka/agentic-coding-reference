@@ -5,7 +5,7 @@
 
 The producer-side renderer, unlike materialize's byte-identical copy: it
 reshapes the merged core and stack runtime into the plugin layout, bundles the
-engine sliver the setup skill copies into a project, and rebuilds the whole
+engine sliver the materialize skill copies into a project, and rebuilds the whole
 generation on every run, so an unchanged source renders an identical tree.
 Stdlib only.
 """
@@ -59,7 +59,7 @@ AUTHOR = {"name": "Agentic Coding Reference"}
 # a plugin directory reads only the plugin's own folder, never the repo root.
 LICENSE_ID = "MIT"
 LICENSE_FILE = HERE.parent / "LICENSE"
-HOOKS_README_LINE = "- **Hooks:** guards over the handoff ledger, the rules file, and agent messaging.\n"
+HOOKS_README_LINE = "- **Hooks:** guards over the handoff ledger, the rules file, and agent messaging, and a session-start notice when the project's engines are older than the plugin.\n"
 
 # Every hook command must be exactly the project shape naming a shipped
 # non-test script; validating before the prefix rewrite also rejects a
@@ -71,6 +71,9 @@ HOOK_COMMAND_SHAPE = re.compile(
 PROJECT_HOOK_PREFIX = "${CLAUDE_PROJECT_DIR}/.claude/hooks/"
 PLUGIN_HOOK_PREFIX = "${CLAUDE_PLUGIN_ROOT}/hooks/"
 PLUGIN_HOOK_SOURCE = HERE / "core" / HOOK_DIRS["claude"]
+# The hook a plugin alone carries: no project settings file registers it.
+PLUGIN_ONLY_HOOK = HERE / "marketplace/engines-notice.py"
+PLUGIN_ONLY_HOOK_EVENT = "SessionStart"
 # An agent body names an on-demand skill read by its backticked project path.
 # In a plugin the skills sit in the tool's cache: Claude Code substitutes the
 # variable when it loads the body.
@@ -191,14 +194,21 @@ def render_plugin(stack: str, tool: str, out: Path, release: Release) -> Plugin:
     _render_engine(stack, pdir)
     _render_setup_bundle(stack, pdir, release)
     _render_skill(pdir / "skills/init", "init-skill.md", {"{{STACK}}": stack})
-    _render_skill(pdir / "skills/marketplace-setup", "setup-skill.md", {})
+    _render_skill(
+        pdir / "skills/materialize", "materialize-skill.md", {"{{STACK}}": stack}
+    )
+    # One procedure on every channel: the plugin skill binds the same file
+    # the root skill binds.
+    write_guard.copy(
+        HERE / "materialize-procedure.md", pdir / "skills/materialize/procedure.md"
+    )
     _render_listing(stack, tool, pdir)
     _render_scan_baseline(pdir)
     description = (
         # A hard KeyError, never a fallback to the raw id as the marketplace label.
         f"{STACK_LABELS[stack]} agent harness for "
         f"{TOOLS[tool]['label']} — pipeline agents, "
-        f"skills{hooknote}, plus the engine setup (re-run per update)."
+        f"skills{hooknote}, plus the materialize skill that installs the engines."
     )
     # plugin.json `name` is the component namespace (the /agent-team: prefix),
     # distinct from the entry name that keys enabledPlugins; a consumer
@@ -226,21 +236,45 @@ def _render_hooks(plugin_dir: Path) -> str:
             "package-marketplace: no hooks under "
             f"{PLUGIN_HOOK_SOURCE} — dir renamed or gutted"
         )
+    if not PLUGIN_ONLY_HOOK.is_file():
+        raise PackageError(
+            f"package-marketplace: no plugin hook at {PLUGIN_ONLY_HOOK} — "
+            "file renamed or removed"
+        )
+    # Both land in one directory: a shared name would let the later copy
+    # replace a core hook without a word.
+    if PLUGIN_ONLY_HOOK.name in {f.name for f in hook_files}:
+        raise PackageError(
+            f"package-marketplace: plugin hook {PLUGIN_ONLY_HOOK.name} shares "
+            f"its name with a hook under {PLUGIN_HOOK_SOURCE} — rename one"
+        )
     hooks = plugin_dir / "hooks"
     write_guard.mkdir(hooks)
-    for f in hook_files:
+    for f in [*hook_files, PLUGIN_ONLY_HOOK]:
         write_guard.copy(f, hooks / f.name)
     # One hook roster, two delivery forms: the project settings.json and the
-    # plugin hooks.json differ only in the path prefix.
+    # plugin hooks.json differ in the path prefix and in the plugin's own hook.
     skeleton = json.loads(
         (HERE / "init/core/.claude/settings.json").read_text(encoding="utf-8")
     )
-    runnable = {f.name for f in hook_files}
+    # The plugin's own hook joins the roster in the project form, after the
+    # skeleton's entries, so one check and one rewrite cover its command too.
+    skeleton["hooks"].setdefault(PLUGIN_ONLY_HOOK_EVENT, []).append(
+        {
+            "hooks": [
+                {
+                    "type": "command",
+                    "command": f'python3 "{PROJECT_HOOK_PREFIX}{PLUGIN_ONLY_HOOK.name}"',
+                }
+            ]
+        }
+    )
+    runnable = {f.name for f in hook_files} | {PLUGIN_ONLY_HOOK.name}
     _check_hook_commands(skeleton["hooks"], runnable)
     rendered = json.dumps({"hooks": skeleton["hooks"]}, indent=2) + "\n"
     rendered = rendered.replace(PROJECT_HOOK_PREFIX, PLUGIN_HOOK_PREFIX)
     write_guard.write_text(hooks / "hooks.json", rendered, encoding="utf-8")
-    return ", continuation hook"
+    return ", hooks"
 
 
 def _check_hook_commands(
@@ -279,7 +313,7 @@ def _not_in_the_sliver(rel: str) -> bool:
 def _render_engine(stack: str, plugin_dir: Path) -> None:
     # The plugin cache is read-only and the skills call engines by
     # project-relative path, so a consumer installs the sliver into the
-    # project once through the setup skill.
+    # project once through the materialize skill.
     engine = plugin_dir / "_engine"
     # A plugin carries no test suite: the suites stay in the source, where
     # the battery runs them. The install checks the copy by checksum instead.

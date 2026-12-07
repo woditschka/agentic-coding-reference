@@ -11,17 +11,17 @@
     {
       "name": "agent-team-go",
       "source": "./plugins/agent-team-go",
-      "description": "Go agent harness for Claude Code — pipeline agents, skills, continuation hook, plus the engine setup (re-run per update)."
+      "description": "Go agent harness for Claude Code — pipeline agents, skills, hooks, plus the materialize skill that installs the engines."
     },
     {
       "name": "agent-team-spring-boot",
       "source": "./plugins/agent-team-spring-boot",
-      "description": "Java Spring Boot agent harness for Claude Code — pipeline agents, skills, continuation hook, plus the engine setup (re-run per update)."
+      "description": "Java Spring Boot agent harness for Claude Code — pipeline agents, skills, hooks, plus the materialize skill that installs the engines."
     },
     {
       "name": "agent-team-generic",
       "source": "./plugins/agent-team-generic",
-      "description": "Generic agent harness for Claude Code — pipeline agents, skills, continuation hook, plus the engine setup (re-run per update)."
+      "description": "Generic agent harness for Claude Code — pipeline agents, skills, hooks, plus the materialize skill that installs the engines."
     }
   ]
 }

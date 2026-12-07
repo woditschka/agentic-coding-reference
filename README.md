@@ -36,8 +36,7 @@ A path into your own project with no clone: run in the project's Claude Code ses
 > /plugin marketplace add woditschka/agentic-coding-reference
 > /plugin install agent-team-spring-boot@agent-team   # or agent-team-go / agent-team-generic
 # restart the tool — plugin skills load at session start
-> /agent-team:init                # new project only: scaffold the project-owned files
-> /agent-team:marketplace-setup   # install the engines; re-run after every plugin update
+> /agent-team:materialize   # scaffold a new project, install the engines; run again after every plugin update
 ```
 
 The project needs its build in place and `python3` 3.11 or later. The plugins serve Claude Code; a project on Copilot CLI, OpenCode or Mistral Vibe installs through `/materialize`. Channels and upgrades: the [adoption guide](docs/adoption-guide.md#adopt-in-a-project).

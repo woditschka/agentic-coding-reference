@@ -104,6 +104,7 @@ Every import edge under `core/scripts` is declared in the battery's allow table 
 | `fuzz-handoff.py` | contract net | Run identical synthetic ledgers through both trees and diff every handoff command, then the append each tree made |
 | `fuzz-grading.py` | contract net | Run identical synthetic projects through both trees and diff the change-set verb and every grading command |
 | `marketplace/prune-retired.py` | consumer-shipped application | Remove retired engine files from a marketplace consumer, bounded to the engine sliver |
+| `marketplace/engines-notice.py` | plugin-shipped hook | Tell a starting session when a marketplace project's engines are missing, or its recorded release date is older than the plugin's or absent; registered in a plugin's `hooks.json` alone |
 | `marketplace/verify-install.py` | consumer-shipped application | Compare the copied engines with the plugin's checksums, then import every engine module and ask each command for its help |
 | `render-gitignore-block.py` | renderer | The consumer `.gitignore` block, rendered from the doctor's runtime roster and drift-gated |
 | `verify-harness.py` and `verify_harness/` | launcher and package | The battery; see [The Battery](#the-battery) |
@@ -256,13 +257,13 @@ Boundaries validate; internal code trusts its contracts. Every input in the tabl
 | Connector output and arguments | `backlog.py` | The id is pattern-checked before any shell; path and id pass as positional arguments, never interpolated; stderr is scrubbed |
 | Project rules files | `rules-file/migrate-rules-file.py`, `doctor.py`, `rules-file-guard.py` | The import test reads 64 KiB; the settings, layout, and old-name reads stop at 1 MiB, and none opens a pipe or a device; an import inside a code fence is no import; a path leaves no non-printable character in a row or a notice; a rename or unlink that would leave the project is refused |
 | Project files the installers write | `materialize.py`, `marketplace/setup.sh`, the three refreshers, `prune-retired.py` | Every destination is resolved before the first write. A broken symlink, or one that leaves the project, stops the install with nothing written. `write_guard` creates its temp file exclusively, under an unpredictable name |
-| Hook stdin | the five hooks | The allow and log-guard hooks defer on malformed input; the stop guard and the rules-file guard fail open; the continue-only guard fails closed |
+| Hook stdin | the five hooks, `marketplace/engines-notice.py` | The allow and log-guard hooks defer on malformed input; the stop guard and the rules-file guard fail open; the continue-only guard fails closed. The plugin's engines notice fails open, reads its project files to a cap, and prints fixed text with parsed dates |
 | Terminal output | `handoff/schema.py`, `grading/conventions.py`, `grading/coverage.py` | One sanitizer drops control and direction characters from every string the handoff engine prints; route output is ASCII-escaped JSON; the two grading maps drop control bytes from every line they list |
 | Child processes | `handoff.py` | The engine child is a constant sibling path with list argv, an isolated interpreter, and a timeout; the battery's confinement steps gate every spawn and every write in the glue |
 
 One boundary the installers do not hold. The engines run from the project's `scripts/agent-team/` directory and the hooks from `.claude/hooks/` and `.vibe/hooks/`, at install-time verification and in every session, so Python resolves imports there first. A file the repository plants in one of them under a standard-library name runs with the developer's privileges. Installing the harness into a repository therefore trusts that tree, as running its build does. An untrusted repository belongs in `claude-dev` ([tools/agent-dev](../tools/agent-dev/README.md)).
 
-One folder is the harness's as a whole. `scripts/agent-team/` holds the engines and nothing of the project's: setup and `/materialize` replace and remove files in it without asking, a test file of unknown origin included. A project's own script or test lives in `scripts/` beside it. The hook folders are shared, and there the name `test_*.py` is the harness's.
+One folder is the harness's as a whole. `scripts/agent-team/` holds the engines and nothing of the project's: the installers replace its files and remove the listed retired ones without asking, a test file under a harness suite's name included. The materialize skill asks about any other file it finds there. A project's own script or test lives in `scripts/` beside it. The hook folders are shared, and there the name `test_*.py` is the harness's.
 
 Guardrails with their decisions:
 

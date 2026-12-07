@@ -11,7 +11,7 @@
 #                             prefix (bodies are channel-neutral: a copy-channel
 #                             consumer has no prefix at all, and entry-name
 #                             prefixes never exist as namespaces).
-#                             The user-typed marketplace-setup skill is the lone
+#                             The plugin's user-typed materialize skill is the lone
 #                             allowed exception.
 #   3. Install simulation     — for one Go and one Spring plugin: scaffold a
 #                             consumer (init, marketplace channel), run the
@@ -135,19 +135,34 @@ for p in mkt.get("plugins", []):
     agents_dir = os.path.join(pdir, "agents")
     if not (os.path.isdir(agents_dir) and any(f.endswith(".md") for f in os.listdir(agents_dir))):
         errors.append(f"[{name}] agents/ missing or empty — the render produced no agent files")
+    # A plugin registers two session-start hooks: the rules-file guard every
+    # channel carries and the engines notice a plugin alone carries.
+    hooks_json = os.path.join(pdir, "hooks/hooks.json")
+    if not os.path.isfile(hooks_json):
+        errors.append(f"[{name}] missing hooks/hooks.json")
+    else:
+        starts = [
+            os.path.basename(h.get("command", "").rstrip('"'))
+            for entry in json.load(open(hooks_json))["hooks"].get("SessionStart", [])
+            for h in entry.get("hooks", [])
+        ]
+        if starts != ["rules-file-guard.py", "engines-notice.py"]:
+            errors.append(f"[{name}] hooks.json SessionStart commands are {starts}, not the rules-file guard then the engines notice")
+        if not os.path.isfile(os.path.join(pdir, "hooks/engines-notice.py")):
+            errors.append(f"[{name}] missing hooks/engines-notice.py")
     # The renderer must have substituted {{PLUGIN_NAMESPACE}} into the setup
-    # skill — the namespace walk below skips marketplace-setup, and the CLI
+    # skill — the namespace walk below skips the materialize skill, and the CLI
     # install test self-skips without a claude binary, so this is the one
     # deterministic positive gate on the substitution.
-    sk = os.path.join(pdir, "skills/marketplace-setup/SKILL.md")
+    sk = os.path.join(pdir, "skills/materialize/SKILL.md")
     if not os.path.isfile(sk):
-        errors.append(f"[{name}] missing skills/marketplace-setup/SKILL.md")
+        errors.append(f"[{name}] missing skills/materialize/SKILL.md")
     else:
         text = open(sk, encoding="utf-8").read()
-        if f"/{PLUGIN_NAMESPACE}:marketplace-setup" not in text:
-            errors.append(f"[{name}] setup skill lacks the substituted invocation /{PLUGIN_NAMESPACE}:marketplace-setup")
+        if f"/{PLUGIN_NAMESPACE}:materialize" not in text:
+            errors.append(f"[{name}] materialize skill lacks the substituted invocation /{PLUGIN_NAMESPACE}:materialize")
         if "{{PLUGIN" in text:
-            errors.append(f"[{name}] setup skill carries an unsubstituted placeholder")
+            errors.append(f"[{name}] materialize skill carries an unsubstituted placeholder")
     ik = os.path.join(pdir, "skills/init/SKILL.md")
     if not os.path.isfile(ik):
         errors.append(f"[{name}] missing skills/init/SKILL.md")
@@ -161,7 +176,7 @@ for p in mkt.get("plugins", []):
             errors.append(f"[{name}] init skill does not pin the marketplace channel argument")
 
 # --- 2. namespace safety: no skill-prefix literal in shared bodies ---
-# marketplace-setup is the one user-typed entry point allowed to name itself.
+# The plugin materialize skill is the one user-typed entry point allowed to name itself.
 # Both the shared namespace and the entry names are forbidden: bodies stay
 # channel-neutral, and an entry-name prefix was never a valid namespace.
 prefixes = [
@@ -176,7 +191,7 @@ for p in mkt.get("plugins", []):
             # invocation by design: setup and the bundled init (both are
             # rendered from marketplace/ templates with the substitution
             # positively gated above).
-            if os.sep + "marketplace-setup" in dirpath + os.sep:
+            if dirpath.rstrip(os.sep).endswith(os.path.join("skills", "materialize")):
                 continue
             if dirpath.rstrip(os.sep).endswith(os.path.join("skills", "init")):
                 continue
@@ -197,10 +212,10 @@ for p in mkt.get("plugins", []):
 # invocation a consumer types; a namespace change fails here until the
 # consumer docs move with it.
 guide = open(os.path.join(root, "docs/adoption-guide.md"), encoding="utf-8").read()
-if f"/{PLUGIN_NAMESPACE}:marketplace-setup" not in guide:
+if f"/{PLUGIN_NAMESPACE}:materialize" not in guide:
     errors.append(
         f"docs/adoption-guide.md does not state the typed invocation "
-        f"/{PLUGIN_NAMESPACE}:marketplace-setup — namespace and consumer docs disagree"
+        f"/{PLUGIN_NAMESPACE}:materialize — namespace and consumer docs disagree"
     )
 
 if errors:

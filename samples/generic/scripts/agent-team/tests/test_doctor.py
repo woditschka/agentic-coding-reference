@@ -1055,6 +1055,10 @@ class RulesFileShadowInTheDoctorRun(DoctorCase):
 
 
 class VersionSkew(DoctorCase):
+    OLDER_PLUGIN_DATE = "2025-12-01"
+    PROJECT_IS_BEHIND = "the plugin updated and the project did not"
+    PLUGIN_IS_BEHIND = "update the plugin from the marketplace"
+
     def version_date(self, date):
         path = self.root / "VERSION-DATE"
         path.write_text(f"{date}\n", encoding="utf-8")
@@ -1065,8 +1069,18 @@ class VersionSkew(DoctorCase):
         skew = [r for r in results if r.check == "version-skew"]
         self.assertEqual(len(skew), 1)
         self.assertEqual(skew[0].status, doctor.WARN)
-        self.assertIn("re-run", skew[0].detail)
+        self.assertIn(self.PROJECT_IS_BEHIND, skew[0].detail)
+        self.assertNotIn(self.PLUGIN_IS_BEHIND, skew[0].detail)
         self.assertEqual([r for r in results if r.status == doctor.FAIL], [])
+
+    def test_an_older_plugin_warns_to_update_the_plugin_first(self):
+        results = self.results(
+            plugin_version_date=self.version_date(self.OLDER_PLUGIN_DATE)
+        )
+        skew = [r for r in results if r.check == "version-skew"]
+        self.assertEqual([r.status for r in skew], [doctor.WARN])
+        self.assertIn(self.PLUGIN_IS_BEHIND, skew[0].detail)
+        self.assertNotIn(self.PROJECT_IS_BEHIND, skew[0].detail)
 
     def test_matching_dates_pass(self):
         results = self.results(plugin_version_date=self.version_date(STAMP_DATE))

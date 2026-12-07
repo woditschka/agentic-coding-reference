@@ -47,10 +47,11 @@ A change to the harness holds this, or names what it trades. The four tests are 
 │   ├── core/                      # Runtime shared by every stack
 │   ├── stacks/<stack>/            # Stack-specific runtime (go, java-spring-boot, generic)
 │   ├── init/                      # Skeletons for project-owned files (not runtime)
-│   ├── marketplace/               # Producer-side assets for the marketplace channel (setup.sh, setup-skill.md)
+│   ├── marketplace/               # Producer-side assets for the marketplace channel (setup.sh, materialize-skill.md)
 │   ├── rules-file/                # Managed-chapter source for consumer AGENTS.md files; the legacy CLAUDE.md migration
 │   ├── tests/                     # Producer-side test suites + shared _loader.py
 │   ├── verify_harness/            # The battery's check modules, under the verify-harness.py launcher
+│   ├── materialize-procedure.md   # The install steps every channel's materialize skill binds
 │   └── *.py, *.sh                 # Maintainer scripts — see harness/README.md
 ├── tools/                         # Repo-level tooling shared across samples
 │   ├── harness-stats/             # Statusline + cache-report scripts (user-level install)
@@ -119,7 +120,7 @@ The root carries the canonical harness *source* (`harness/`) but never *runs* th
 | `install-opencode-dev` | Install or update the user-level opencode-dev tooling into `~/.local/bin` and `~/.config/opencode-dev` (front-end for `tools/agent-dev/install.sh`); never touches claude-dev |
 | `install-vibe-dev` | Install or update the user-level vibe-dev tooling into `~/.local/bin` and `~/.config/vibe-dev` (front-end for `tools/agent-dev/install.sh`); never touches claude-dev or opencode-dev |
 | `init` | Scaffold the project-owned files a consumer commits from `/harness`: AGENTS.md, settings.json, layout.toml, backlog.sh, docs/ briefs, the .gitignore block, and `.vibe/config.toml` with `.vibe/hooks.toml` when Vibe is chosen. Detects the stack from the target's build marker; asks which optional tools to install, with none pre-selected; never installs the runtime |
-| `materialize` | Install or upgrade a consumer by completely replacing its harness-owned runtime. Detect stack, scaffold via `init` when missing, replace the runtime, and write a missing `[harness] tools` list from the surfaces on disk after a yes. Remove stale orphans, preserve project extensions (ask when unsure), fold a legacy `CLAUDE.md` into `AGENTS.md`, and respect the declared channel. Verify the installed suites, validate with the doctor, close with the docs audit on the briefs |
+| `materialize` | Install or upgrade a consumer by completely replacing its harness-owned runtime. Front-end for the shared procedure (`harness/materialize-procedure.md`), which a plugin's `materialize` skill binds too. Detect stack, scaffold via `init` when missing, replace the runtime, and write a missing `[harness] tools` list from the surfaces on disk after a yes. Remove stale orphans, preserve project extensions (ask when unsure), fold a legacy `CLAUDE.md` into `AGENTS.md`, and respect the declared channel. Verify the installed suites, validate with the doctor, close with the docs audit on the briefs |
 | `harvest` | Pull generalizable improvements from a downstream project back into the `/harness` source; routes language-agnostic changes to `core/`, stack-specific ones to `stacks/<stack>/`, and a brief's realization rules to the stack's fragment |
 
 **Maintainer loop** — the canonical statement of the order; other docs reference it, never restate it:

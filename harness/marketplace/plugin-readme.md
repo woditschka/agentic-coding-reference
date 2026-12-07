@@ -11,21 +11,22 @@ The agent harness of the [Agentic Coding Reference](https://github.com/woditschk
 ## Setup
 
 1. Install the plugin and restart the tool. Plugin skills load at session start.
-2. New project only: run the `init` skill to scaffold the project-owned files.
-3. Run the `marketplace-setup` skill from the project root.
-4. Re-run `marketplace-setup` after every plugin update.
+2. Run the `materialize` skill from the project root. On a new project it scaffolds the project-owned files first, through the `init` skill.
+3. Run `materialize` again after every plugin update. A notice at session start says when it is due.
 
-In Claude Code both skills carry the plugin namespace: `/{{PLUGIN_NAMESPACE}}:init` and `/{{PLUGIN_NAMESPACE}}:marketplace-setup`.
+In Claude Code the skill carries the plugin namespace: `/{{PLUGIN_NAMESPACE}}:materialize`.
 
 One harness plugin is enabled per project; two in one session shadow each other's skills.
 
-## What setup writes into the project
+## What the install writes into the project
 
-The setup skill runs the bundled `setup.sh` through the shell, behind one permission prompt. The script writes inside the project only:
+The `materialize` skill runs the bundled `setup.sh` through the shell, behind one permission prompt. The script writes inside the project only:
 
 - `scripts/agent-team/`, `schemas/scratch/`, and `.claude/templates/`: the engine sliver, copied from `_engine/`.
 - `.gitignore`: one managed block that keeps the sliver untracked.
 - `AGENTS.md`: the harness-managed chapters, refreshed in place by heading. The other chapters stay untouched.
+
+Beyond the script, the skill proposes changes and applies each one only after a yes. It removes files an older release left behind, and it edits `.claude/settings.json`, `scripts/layout.toml`, `AGENTS.md` and the briefs where they differ from the shipped templates. On a new project it runs the `init` skill first.
 
 The plugin carries no test suite; the suites run at the source before each release. Setup compares each copied file with the checksum in `engine.sha256` and starts every engine once.
 
@@ -45,7 +46,7 @@ Three facts hold for the plugin's scripts:
 
 ## Upgrading
 
-A release upgrades a project from its own minor line or the line before: v0.6.x upgrades an install of v0.5.0 or later. Setup reads the release date in the first line of `AGENTS.md`. An older install stops before anything is written, and the setup skill offers a fresh install. A fresh install replaces the engine sliver and keeps every project-owned file. The [adoption guide](https://github.com/woditschka/agentic-coding-reference/blob/main/docs/adoption-guide.md#the-upgrade-window) lists both ways forward, and the [changelog](https://github.com/woditschka/agentic-coding-reference/blob/main/CHANGELOG.md) says what each release asks of a project.
+A release upgrades a project from its own minor line or the line before: v0.6.x upgrades an install of v0.5.0 or later. The install reads the release date in the first line of `AGENTS.md`. An older install stops before anything is written, and the `materialize` skill offers a fresh install. A fresh install replaces the engine sliver and keeps every project-owned file. The [adoption guide](https://github.com/woditschka/agentic-coding-reference/blob/main/docs/adoption-guide.md#the-upgrade-window) lists both ways forward, and the [changelog](https://github.com/woditschka/agentic-coding-reference/blob/main/CHANGELOG.md) says what each release asks of a project.
 
 ## Documentation
 

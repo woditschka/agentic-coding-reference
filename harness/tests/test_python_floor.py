@@ -12,6 +12,8 @@ from _loader import ROOT
 
 ENGINES = ROOT / "core" / "scripts" / "agent-team"
 HOOKS = ROOT / "core" / ".claude" / "hooks"
+# The hook a plugin alone carries; it fails open like the session-start guard.
+PLUGIN_NOTICE = ROOT / "marketplace" / "engines-notice.py"
 FLOOR = (3, 11)
 # The oldest grammar the check itself is written for: the entry file must
 # parse there, or the interpreter fails before the check can answer.
@@ -42,7 +44,7 @@ def entry_scripts() -> list[tuple[Path, int]]:
         (ROOT / "init.py", ENGINE_EXIT),
         (ROOT / "materialize.py", ENGINE_EXIT),
     ]
-    return engines + hooks + producers
+    return engines + hooks + [(PLUGIN_NOTICE, HOOK_EXIT)] + producers
 
 
 def older_interpreter() -> str | None:
@@ -70,7 +72,14 @@ class Check(unittest.TestCase):
     def test_the_roster_covers_engines_hooks_and_the_install_scripts(self):
         names = {path.name for path, _ in entry_scripts()}
         self.assertLessEqual(
-            {"handoff.py", "doctor.py", "handoff-allow.py", "materialize.py"}, names
+            {
+                "handoff.py",
+                "doctor.py",
+                "handoff-allow.py",
+                "engines-notice.py",
+                "materialize.py",
+            },
+            names,
         )
 
     def test_every_entry_script_checks_before_its_first_other_import(self):

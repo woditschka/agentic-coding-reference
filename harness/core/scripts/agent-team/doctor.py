@@ -1378,7 +1378,7 @@ LOCAL_RULES_FILE = "CLAUDE.local.md"
 RULES_FILE_IMPORTS = ("@AGENTS.md", "@./AGENTS.md")
 # A project file is untrusted input, and a stub's import line sits at its top.
 RULES_FILE_READ_LIMIT = 65536
-UPGRADE = "the harness upgrade (materialize, or the plugin's setup)"
+UPGRADE = "the harness upgrade (the materialize skill)"
 
 
 def check_rules_file_shadow(
@@ -2191,14 +2191,14 @@ def _skew_hint(stamp_date: str, plugin_date: str) -> str:
     # ISO dates order lexically, so the hint names the stale side.
     if stamp_date < plugin_date:
         return (
-            "the plugin updated without a setup re-run; re-run the "
-            "marketplace-setup skill so the engine sliver and managed "
+            "the plugin updated and the project did not; run the plugin's "
+            "materialize skill so the engine sliver and managed "
             "chapters match the plugin surfaces"
         )
     return (
         "the project engines are newer than the plugin — update the "
-        "plugin from the marketplace, then re-run the "
-        "marketplace-setup skill"
+        "plugin from the marketplace, then run its "
+        "materialize skill"
     )
 
 

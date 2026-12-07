@@ -218,3 +218,4 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-12-06** — Ship the plugins without test suites, checked by checksum, and let a copy-channel project declare whether it commits them ([ADR](adr/2026-12-06-plugins-ship-no-test-suites.md)).
 - **2026-12-06** — Carry a project's own engine changes over an upgrade, each proposed again on the new engines after its own yes ([ADR](adr/2026-12-06-an-upgrade-carries-a-projects-engine-changes-over.md)).
 - **2026-12-07** — Ship each plugin's own account of a security scan, `SECURITY.md` and a scanner baseline, and fix or explain every finding ([ADR](adr/2026-12-07-a-scanner-finding-is-fixed-or-explained.md)).
+- **2026-12-07** — Unify install and upgrade as one materialize skill on every channel, with a plugin notice when the project is behind ([ADR](adr/2026-12-07-one-materialize-skill-on-every-channel.md)).

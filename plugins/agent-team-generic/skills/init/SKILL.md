@@ -1,11 +1,11 @@
 ---
 name: init
-description: Scaffold the project-owned files this harness plugin needs — AGENTS.md, .claude/settings.json, scripts/layout.toml, scripts/backlog.sh, the seven docs/ briefs, and the .gitignore block — from the plugin's bundled skeletons. Marketplace channel by construction; no clone of the reference needed. Run once before marketplace-setup on a project that lacks these files; it never overwrites an existing one.
+description: Scaffold the project-owned files this harness plugin needs — AGENTS.md, .claude/settings.json, scripts/layout.toml, scripts/backlog.sh, the seven docs/ briefs, and the .gitignore block — from the plugin's bundled skeletons. Marketplace channel by construction; no clone of the reference needed. The plugin's materialize skill runs it on a project that lacks these files; it never overwrites an existing one.
 ---
 
 # Plugin init (marketplace)
 
-This plugin bundles the harness `init` scaffolder, so a new project onboards without a clone of the reference. A project that still carries its rules as `CLAUDE.md` gets no second rules file here: setup renames the one it has. It lays down only what the **project owns and commits**: the `AGENTS.md` rules file (managed chapters filled), `.claude/settings.json`, `scripts/layout.toml` — with `channel = "marketplace"` declared by construction — `scripts/backlog.sh` (the `/next` tracker connector, unbound until a team binds it), the seven `docs/` briefs, and the `.gitignore` runtime block. It never overwrites a file that already exists; re-running only fills gaps. The runtime surfaces stay in the plugin cache; the engine sliver arrives via `marketplace-setup` afterward.
+This plugin bundles the harness `init` scaffolder, so a new project onboards without a clone of the reference. A project that still carries its rules as `CLAUDE.md` gets no second rules file here: the install renames the one it has. It lays down only what the **project owns and commits**: the `AGENTS.md` rules file (managed chapters filled), `.claude/settings.json`, `scripts/layout.toml` — with `channel = "marketplace"` declared by construction — `scripts/backlog.sh` (the `/next` tracker connector, unbound until a team binds it), the seven `docs/` briefs, and the `.gitignore` runtime block. It never overwrites a file that already exists; re-running only fills gaps. The runtime surfaces stay in the plugin cache; the engine sliver arrives with the plugin's materialize skill.
 
 In Claude Code it carries the shared skill namespace: `/agent-team:init`.
 
@@ -20,7 +20,7 @@ In Claude Code it carries the shared skill namespace: `/agent-team:init`.
    python3 "${CLAUDE_PLUGIN_ROOT}/init.py" generic "$PWD" "<name>" "<description>" "" "<tools-csv>" marketplace
    ```
 
-5. Tell the user what landed and what is theirs to fill (the briefs carry `{{FILL}}` slots; the doctor names every gap), then run `/agent-team:marketplace-setup` to install the engine sliver and verify.
+5. Tell the user what landed and what is theirs to fill (the briefs carry `{{FILL}}` slots; the doctor names every gap), then continue with `/agent-team:materialize`, which installs the engine sliver and verifies it. When that skill started this scaffold, return to its step 3.
 
 ## Notes
 

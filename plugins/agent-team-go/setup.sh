@@ -18,7 +18,7 @@
 # added runtime path reaches an already-installed project.
 #
 # Self-locating via $0: it copies its own sibling _engine/ payload, so it needs
-# no environment variable. The marketplace-setup skill runs it with the plugin
+# no environment variable. The plugin's materialize skill runs it with the plugin
 # root expanded; or run it by hand from the project root.
 set -euo pipefail
 
@@ -52,7 +52,7 @@ python3 -c 'import sys; raise SystemExit(sys.version_info < (3, 11))' || {
 # or the line before, named by the bundled UPGRADE-FLOOR. The project's rules
 # file carries the release date of its installed harness. An older install
 # stops here, before the first write, with exit 3; --fresh installs over it
-# and migrates nothing. The marketplace-setup skill makes that offer.
+# and migrates nothing. The plugin's materialize skill makes that offer.
 # shellcheck disable=SC2086  # the flag is one word or nothing
 python3 -I -B "$here/upgrade_floor.py" check "$target" "$here/UPGRADE-FLOOR" $fresh || {
   rc=$?
@@ -77,7 +77,7 @@ if [ -f "$layout" ]; then
     | head -n 1)"
   if [ "${declared:-}" != "marketplace" ]; then
     echo "setup: $layout declares channel = \"${declared:-<unset>}\" — this is a marketplace install." >&2
-    echo "       Set '[harness] channel = \"marketplace\"' and run setup again; a later /materialize would otherwise install the full runtime beside the plugin." >&2
+    echo "       A project on that channel installs from a clone of the reference. To move it to the plugin, follow the channel switch in the adoption guide, then run the plugin's materialize skill." >&2
     echo "       Nothing was installed." >&2
     exit 1
   fi
@@ -264,5 +264,7 @@ if [ -f "$target/AGENTS.md" ] && [ -f "$here/rules-file/refresh-chapters.py" ]; 
   echo "managed chapters: $ch"
 fi
 
-echo "next: if the project has no AGENTS.md / scripts/layout.toml / docs/ briefs yet, scaffold the project-owned files via the plugin's init skill (it fills the managed chapters and pins the marketplace channel), then re-run this setup."
-echo "upgrades: after every 'plugin update', re-run this setup — the update advances only the cached plugin surfaces; the project-side engines and chapters update here."
+if [ ! -f "$target/AGENTS.md" ]; then
+  echo "next: the project has no AGENTS.md yet. Scaffold the project-owned files with the plugin's init skill, then run the plugin's materialize skill again."
+fi
+echo "upgrades: after every 'plugin update', run the plugin's materialize skill — the update advances only the cached plugin surfaces; the project-side engines and chapters update here."
