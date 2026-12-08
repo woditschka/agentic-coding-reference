@@ -1,0 +1,1096 @@
+{
+  "models": [
+    "claude-opus-5-5",
+    "claude-sonnet-5-5"
+  ],
+  "per_agent": [
+    {
+      "agent_type": "(parent)",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "totals": {
+        "cache_creation": 54749,
+        "cache_read": 1601911,
+        "cc1": 54749,
+        "cc5": 0,
+        "cost": 0.9140461999999999,
+        "hit_pct": 97,
+        "input": 78,
+        "output": 7768,
+        "savings_pct": 89,
+        "total_input": 1656738
+      },
+      "wall_seconds": 1458.5
+    },
+    {
+      "agent_type": "agent-team:doc-reviewer",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "totals": {
+        "cache_creation": 51262,
+        "cache_read": 275895,
+        "cc1": 0,
+        "cc5": 51262,
+        "cost": 0.18387650000000003,
+        "hit_pct": 84,
+        "input": 16,
+        "output": 2810,
+        "savings_pct": 76,
+        "total_input": 327173
+      },
+      "wall_seconds": 20.9
+    },
+    {
+      "agent_type": "agent-team:product-requirements-expert",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "totals": {
+        "cache_creation": 54533,
+        "cache_read": 555924,
+        "cc1": 0,
+        "cc5": 54533,
+        "cost": 0.6606938,
+        "hit_pct": 91,
+        "input": 26,
+        "output": 13837,
+        "savings_pct": 84,
+        "total_input": 610483
+      },
+      "wall_seconds": 118.3
+    },
+    {
+      "agent_type": "agent-team:feature-implementer",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "totals": {
+        "cache_creation": 44704,
+        "cache_read": 500055,
+        "cc1": 0,
+        "cc5": 44704,
+        "cost": 0.434587,
+        "hit_pct": 92,
+        "input": 24,
+        "output": 5548,
+        "savings_pct": 85,
+        "total_input": 544783
+      },
+      "wall_seconds": 45.9
+    },
+    {
+      "agent_type": "agent-team:system-design-expert",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "totals": {
+        "cache_creation": 78692,
+        "cache_read": 909018,
+        "cc1": 0,
+        "cc5": 78692,
+        "cost": 0.9018796,
+        "hit_pct": 92,
+        "input": 34,
+        "output": 16324,
+        "savings_pct": 85,
+        "total_input": 987744
+      },
+      "wall_seconds": 145.7
+    },
+    {
+      "agent_type": "agent-team:test-reviewer",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "totals": {
+        "cache_creation": 59943,
+        "cache_read": 273233,
+        "cc1": 0,
+        "cc5": 59943,
+        "cost": 0.23606880000000005,
+        "hit_pct": 82,
+        "input": 14,
+        "output": 5886,
+        "savings_pct": 73,
+        "total_input": 333190
+      },
+      "wall_seconds": 67.5
+    },
+    {
+      "agent_type": "agent-team:code-quality-reviewer",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "totals": {
+        "cache_creation": 55830,
+        "cache_read": 225667,
+        "cc1": 0,
+        "cc5": 55830,
+        "cost": 0.18919569999999997,
+        "hit_pct": 80,
+        "input": 12,
+        "output": 2703,
+        "savings_pct": 71,
+        "total_input": 281509
+      },
+      "wall_seconds": 21.6
+    },
+    {
+      "agent_type": "agent-team:system-design-expert",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "totals": {
+        "cache_creation": 53330,
+        "cache_read": 347304,
+        "cc1": 0,
+        "cc5": 53330,
+        "cost": 0.4550828,
+        "hit_pct": 87,
+        "input": 18,
+        "output": 5945,
+        "savings_pct": 79,
+        "total_input": 400652
+      },
+      "wall_seconds": 46.9
+    },
+    {
+      "agent_type": "agent-team:security-reviewer",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "totals": {
+        "cache_creation": 58671,
+        "cache_read": 469157,
+        "cc1": 0,
+        "cc5": 58671,
+        "cost": 0.48365439999999993,
+        "hit_pct": 89,
+        "input": 22,
+        "output": 4819,
+        "savings_pct": 82,
+        "total_input": 527850
+      },
+      "wall_seconds": 43.8
+    },
+    {
+      "agent_type": "agent-team:doc-reviewer",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "totals": {
+        "cache_creation": 49532,
+        "cache_read": 264072,
+        "cc1": 0,
+        "cc5": 49532,
+        "cost": 0.19054920000000003,
+        "hit_pct": 84,
+        "input": 16,
+        "output": 4028,
+        "savings_pct": 76,
+        "total_input": 313620
+      },
+      "wall_seconds": 29.6
+    },
+    {
+      "agent_type": "agent-team:change-grader",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "totals": {
+        "cache_creation": 50324,
+        "cache_read": 388638,
+        "cc1": 0,
+        "cc5": 50324,
+        "cost": 0.4662156,
+        "hit_pct": 89,
+        "input": 22,
+        "output": 6839,
+        "savings_pct": 81,
+        "total_input": 438984
+      },
+      "wall_seconds": 62.5
+    },
+    {
+      "agent_type": "agent-team:feature-implementer",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "totals": {
+        "cache_creation": 114589,
+        "cache_read": 2915003,
+        "cc1": 0,
+        "cc5": 114589,
+        "cost": 1.8465656000000004,
+        "hit_pct": 96,
+        "input": 70,
+        "output": 34517,
+        "savings_pct": 90,
+        "total_input": 3029662
+      },
+      "wall_seconds": 650.5
+    },
+    {
+      "agent_type": "agent-team:security-reviewer",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "totals": {
+        "cache_creation": 48902,
+        "cache_read": 439038,
+        "cc1": 0,
+        "cc5": 48902,
+        "cost": 0.4522936000000001,
+        "hit_pct": 90,
+        "input": 24,
+        "output": 5994,
+        "savings_pct": 83,
+        "total_input": 487964
+      },
+      "wall_seconds": 54.5
+    },
+    {
+      "agent_type": "agent-team:feature-implementer",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "totals": {
+        "cache_creation": 65302,
+        "cache_read": 1105356,
+        "cc1": 0,
+        "cc5": 65302,
+        "cost": 0.7566692,
+        "hit_pct": 94,
+        "input": 42,
+        "output": 10446,
+        "savings_pct": 88,
+        "total_input": 1170700
+      },
+      "wall_seconds": 170.6
+    },
+    {
+      "agent_type": "agent-team:code-quality-reviewer",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "totals": {
+        "cache_creation": 51407,
+        "cache_read": 305882,
+        "cc1": 0,
+        "cc5": 51407,
+        "cost": 0.1933377,
+        "hit_pct": 86,
+        "input": 16,
+        "output": 3420,
+        "savings_pct": 78,
+        "total_input": 357305
+      },
+      "wall_seconds": 29.6
+    },
+    {
+      "agent_type": "agent-team:test-reviewer",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "totals": {
+        "cache_creation": 45703,
+        "cache_read": 199454,
+        "cc1": 0,
+        "cc5": 45703,
+        "cost": 0.1581769,
+        "hit_pct": 81,
+        "input": 12,
+        "output": 2395,
+        "savings_pct": 73,
+        "total_input": 245169
+      },
+      "wall_seconds": 42.8
+    }
+  ],
+  "per_stage": [
+    {
+      "author": "human",
+      "closes": "intake-decision",
+      "totals": {
+        "cache_creation": 0,
+        "cache_read": 0,
+        "cc1": 0,
+        "cc5": 0,
+        "cost": 0.0,
+        "hit_pct": 0,
+        "input": 0,
+        "output": 0,
+        "savings_pct": null,
+        "total_input": 0
+      },
+      "wall_seconds": 0.0
+    },
+    {
+      "author": "route-engine",
+      "closes": "route-decision",
+      "totals": {
+        "cache_creation": 30230,
+        "cache_read": 129973,
+        "cc1": 30230,
+        "cc5": 0,
+        "cost": 0.28537460000000003,
+        "hit_pct": 81,
+        "input": 10,
+        "output": 875,
+        "savings_pct": 58,
+        "total_input": 160213
+      },
+      "wall_seconds": 38.4
+    },
+    {
+      "author": "product-requirements-expert",
+      "closes": "dispatch-start",
+      "totals": {
+        "cache_creation": 24577,
+        "cache_read": 111144,
+        "cc1": 434,
+        "cc5": 24143,
+        "cost": 0.1734278,
+        "hit_pct": 82,
+        "input": 8,
+        "output": 1349,
+        "savings_pct": 73,
+        "total_input": 135729
+      },
+      "wall_seconds": 14.4
+    },
+    {
+      "author": "product-requirements-expert",
+      "closes": "prd-entry",
+      "totals": {
+        "cache_creation": 28994,
+        "cache_read": 425826,
+        "cc1": 0,
+        "cc5": 28994,
+        "cost": 0.45570720000000003,
+        "hit_pct": 94,
+        "input": 18,
+        "output": 11275,
+        "savings_pct": 87,
+        "total_input": 454838
+      },
+      "wall_seconds": 100.1
+    },
+    {
+      "author": "route-engine",
+      "closes": "route-decision",
+      "totals": {
+        "cache_creation": 3403,
+        "cache_read": 103744,
+        "cc1": 2007,
+        "cc5": 1396,
+        "cost": 0.0753408,
+        "hit_pct": 97,
+        "input": 4,
+        "output": 1577,
+        "savings_pct": 90,
+        "total_input": 107151
+      },
+      "wall_seconds": 14.1
+    },
+    {
+      "author": "system-design-expert",
+      "closes": "dispatch-start",
+      "totals": {
+        "cache_creation": 37562,
+        "cache_read": 77505,
+        "cc1": 211,
+        "cc5": 37351,
+        "cost": 0.215868,
+        "hit_pct": 67,
+        "input": 6,
+        "output": 595,
+        "savings_pct": 56,
+        "total_input": 115073
+      },
+      "wall_seconds": 6.6
+    },
+    {
+      "author": "system-design-expert",
+      "closes": "design-block",
+      "totals": {
+        "cache_creation": 36664,
+        "cache_read": 802117,
+        "cc1": 0,
+        "cc5": 36664,
+        "cost": 0.6344754,
+        "hit_pct": 96,
+        "input": 28,
+        "output": 14531,
+        "savings_pct": 90,
+        "total_input": 838809
+      },
+      "wall_seconds": 135.4
+    },
+    {
+      "author": "route-engine",
+      "closes": "route-decision",
+      "totals": {
+        "cache_creation": 6506,
+        "cache_read": 118845,
+        "cc1": 1829,
+        "cc5": 4677,
+        "cost": 0.092162,
+        "hit_pct": 95,
+        "input": 4,
+        "output": 1518,
+        "savings_pct": 88,
+        "total_input": 125355
+      },
+      "wall_seconds": 14.4
+    },
+    {
+      "author": "feature-implementer",
+      "closes": "dispatch-start",
+      "totals": {
+        "cache_creation": 38826,
+        "cache_read": 118894,
+        "cc1": 235,
+        "cc5": 38591,
+        "cost": 0.23376580000000002,
+        "hit_pct": 75,
+        "input": 8,
+        "output": 756,
+        "savings_pct": 65,
+        "total_input": 157728
+      },
+      "wall_seconds": 8.8
+    },
+    {
+      "author": "feature-implementer",
+      "closes": "build-pass",
+      "totals": {
+        "cache_creation": 74905,
+        "cache_read": 2729272,
+        "cc1": 0,
+        "cc5": 74905,
+        "cost": 1.5667674,
+        "hit_pct": 97,
+        "input": 62,
+        "output": 32307,
+        "savings_pct": 92,
+        "total_input": 2804239
+      },
+      "wall_seconds": 637.6
+    },
+    {
+      "author": "review-plan-engine",
+      "closes": "review-plan",
+      "totals": {
+        "cache_creation": 0,
+        "cache_read": 0,
+        "cc1": 0,
+        "cc5": 0,
+        "cost": 0.0,
+        "hit_pct": 0,
+        "input": 0,
+        "output": 0,
+        "savings_pct": null,
+        "total_input": 0
+      },
+      "wall_seconds": 0.4
+    },
+    {
+      "author": "route-engine",
+      "closes": "route-decision",
+      "totals": {
+        "cache_creation": 3236,
+        "cache_read": 160390,
+        "cc1": 2143,
+        "cc5": 1093,
+        "cost": 0.090623,
+        "hit_pct": 98,
+        "input": 4,
+        "output": 1796,
+        "savings_pct": 92,
+        "total_input": 163630
+      },
+      "wall_seconds": 15.0
+    },
+    {
+      "author": "code-quality-reviewer",
+      "closes": "dispatch-start",
+      "totals": {
+        "cache_creation": 32673,
+        "cache_read": 49037,
+        "cc1": 279,
+        "cc5": 32394,
+        "cost": 0.10866640000000001,
+        "hit_pct": 60,
+        "input": 4,
+        "output": 889,
+        "savings_pct": 47,
+        "total_input": 81714
+      },
+      "wall_seconds": 3.9
+    },
+    {
+      "author": "test-reviewer",
+      "closes": "dispatch-start",
+      "totals": {
+        "cache_creation": 84852,
+        "cache_read": 149252,
+        "cc1": 2400,
+        "cc5": 82452,
+        "cost": 0.25733480000000003,
+        "hit_pct": 64,
+        "input": 12,
+        "output": 1167,
+        "savings_pct": 51,
+        "total_input": 234116
+      },
+      "wall_seconds": 3.4
+    },
+    {
+      "author": "doc-reviewer",
+      "closes": "dispatch-start",
+      "totals": {
+        "cache_creation": 2530,
+        "cache_read": 58140,
+        "cc1": 0,
+        "cc5": 2530,
+        "cost": 0.017506999999999998,
+        "hit_pct": 96,
+        "input": 4,
+        "output": 536,
+        "savings_pct": 90,
+        "total_input": 60674
+      },
+      "wall_seconds": 1.7
+    },
+    {
+      "author": "security-reviewer",
+      "closes": "dispatch-start",
+      "totals": {
+        "cache_creation": 43440,
+        "cache_read": 182605,
+        "cc1": 0,
+        "cc5": 43440,
+        "cost": 0.2493294,
+        "hit_pct": 81,
+        "input": 12,
+        "output": 1862,
+        "savings_pct": 72,
+        "total_input": 226057
+      },
+      "wall_seconds": 6.5
+    },
+    {
+      "author": "code-quality-reviewer",
+      "closes": "review-feedback",
+      "totals": {
+        "cache_creation": 11348,
+        "cache_read": 157827,
+        "cc1": 0,
+        "cc5": 11348,
+        "cost": 0.09378879999999999,
+        "hit_pct": 93,
+        "input": 8,
+        "output": 3545,
+        "savings_pct": 87,
+        "total_input": 169183
+      },
+      "wall_seconds": 8.8
+    },
+    {
+      "author": "doc-reviewer",
+      "closes": "review-feedback",
+      "totals": {
+        "cache_creation": 11712,
+        "cache_read": 339149,
+        "cc1": 2403,
+        "cc5": 9309,
+        "cost": 0.15956170000000003,
+        "hit_pct": 97,
+        "input": 18,
+        "output": 3681,
+        "savings_pct": 90,
+        "total_input": 350879
+      },
+      "wall_seconds": 10.7
+    },
+    {
+      "author": "security-reviewer",
+      "closes": "review-feedback",
+      "totals": {
+        "cache_creation": 30835,
+        "cache_read": 525321,
+        "cc1": 1102,
+        "cc5": 29733,
+        "cost": 0.3032559,
+        "hit_pct": 94,
+        "input": 26,
+        "output": 8183,
+        "savings_pct": 88,
+        "total_input": 556182
+      },
+      "wall_seconds": 28.6
+    },
+    {
+      "author": "test-reviewer",
+      "closes": "review-feedback",
+      "totals": {
+        "cache_creation": 2416,
+        "cache_read": 158499,
+        "cc1": 938,
+        "cc5": 1478,
+        "cost": 0.0488938,
+        "hit_pct": 98,
+        "input": 10,
+        "output": 113,
+        "savings_pct": 93,
+        "total_input": 160925
+      },
+      "wall_seconds": 7.6
+    },
+    {
+      "author": "route-engine",
+      "closes": "route-decision",
+      "totals": {
+        "cache_creation": 2143,
+        "cache_read": 114579,
+        "cc1": 620,
+        "cc5": 1523,
+        "cost": 0.0289813,
+        "hit_pct": 98,
+        "input": 6,
+        "output": 168,
+        "savings_pct": 92,
+        "total_input": 116728
+      },
+      "wall_seconds": 2.5
+    },
+    {
+      "author": "feature-implementer",
+      "closes": "dispatch-start",
+      "totals": {
+        "cache_creation": 31207,
+        "cache_read": 136635,
+        "cc1": 298,
+        "cc5": 30909,
+        "cost": 0.209328,
+        "hit_pct": 81,
+        "input": 8,
+        "output": 1252,
+        "savings_pct": 73,
+        "total_input": 167850
+      },
+      "wall_seconds": 13.0
+    },
+    {
+      "author": "feature-implementer",
+      "closes": "consultation-request",
+      "totals": {
+        "cache_creation": 12988,
+        "cache_read": 368168,
+        "cc1": 0,
+        "cc5": 12988,
+        "cost": 0.20965759999999997,
+        "hit_pct": 97,
+        "input": 16,
+        "output": 3551,
+        "savings_pct": 91,
+        "total_input": 381172
+      },
+      "wall_seconds": 32.8
+    },
+    {
+      "author": "route-engine",
+      "closes": "route-decision",
+      "totals": {
+        "cache_creation": 2169,
+        "cache_read": 109108,
+        "cc1": 1362,
+        "cc5": 807,
+        "cost": 0.058308599999999995,
+        "hit_pct": 98,
+        "input": 4,
+        "output": 1077,
+        "savings_pct": 92,
+        "total_input": 111281
+      },
+      "wall_seconds": 10.7
+    },
+    {
+      "author": "system-design-expert",
+      "closes": "dispatch-start",
+      "totals": {
+        "cache_creation": 39664,
+        "cache_read": 127139,
+        "cc1": 226,
+        "cc5": 39438,
+        "cost": 0.25463779999999997,
+        "hit_pct": 76,
+        "input": 8,
+        "output": 1509,
+        "savings_pct": 66,
+        "total_input": 166811
+      },
+      "wall_seconds": 13.9
+    },
+    {
+      "author": "system-design-expert",
+      "closes": "consultation-response",
+      "totals": {
+        "cache_creation": 12776,
+        "cache_read": 226390,
+        "cc1": 0,
+        "cc5": 12776,
+        "cost": 0.175658,
+        "hit_pct": 95,
+        "input": 10,
+        "output": 3323,
+        "savings_pct": 89,
+        "total_input": 239176
+      },
+      "wall_seconds": 31.8
+    },
+    {
+      "author": "route-engine",
+      "closes": "route-decision",
+      "totals": {
+        "cache_creation": 2775,
+        "cache_read": 110879,
+        "cc1": 1659,
+        "cc5": 1116,
+        "cost": 0.0697838,
+        "hit_pct": 98,
+        "input": 4,
+        "output": 1437,
+        "savings_pct": 91,
+        "total_input": 113658
+      },
+      "wall_seconds": 13.4
+    },
+    {
+      "author": "feature-implementer",
+      "closes": "dispatch-start",
+      "totals": {
+        "cache_creation": 29486,
+        "cache_read": 139620,
+        "cc1": 217,
+        "cc5": 29269,
+        "cost": 0.198457,
+        "hit_pct": 83,
+        "input": 8,
+        "output": 1121,
+        "savings_pct": 74,
+        "total_input": 169114
+      },
+      "wall_seconds": 12.2
+    },
+    {
+      "author": "feature-implementer",
+      "closes": "build-pass",
+      "totals": {
+        "cache_creation": 34568,
+        "cache_read": 954089,
+        "cc1": 0,
+        "cc5": 34568,
+        "cost": 0.5326338,
+        "hit_pct": 97,
+        "input": 34,
+        "output": 8442,
+        "savings_pct": 91,
+        "total_input": 988691
+      },
+      "wall_seconds": 156.7
+    },
+    {
+      "author": "review-plan-engine",
+      "closes": "review-plan",
+      "totals": {
+        "cache_creation": 0,
+        "cache_read": 0,
+        "cc1": 0,
+        "cc5": 0,
+        "cost": 0.0,
+        "hit_pct": 0,
+        "input": 0,
+        "output": 0,
+        "savings_pct": null,
+        "total_input": 0
+      },
+      "wall_seconds": 0.5
+    },
+    {
+      "author": "route-engine",
+      "closes": "route-decision",
+      "totals": {
+        "cache_creation": 3009,
+        "cache_read": 132512,
+        "cc1": 1544,
+        "cc5": 1465,
+        "cost": 0.07151539999999999,
+        "hit_pct": 98,
+        "input": 4,
+        "output": 1266,
+        "savings_pct": 91,
+        "total_input": 135525
+      },
+      "wall_seconds": 11.7
+    },
+    {
+      "author": "code-quality-reviewer",
+      "closes": "dispatch-start",
+      "totals": {
+        "cache_creation": 67677,
+        "cache_read": 99922,
+        "cc1": 315,
+        "cc5": 67362,
+        "cost": 0.2100257,
+        "hit_pct": 60,
+        "input": 8,
+        "output": 1460,
+        "savings_pct": 46,
+        "total_input": 167607
+      },
+      "wall_seconds": 6.0
+    },
+    {
+      "author": "test-reviewer",
+      "closes": "dispatch-start",
+      "totals": {
+        "cache_creation": 32494,
+        "cache_read": 107939,
+        "cc1": 0,
+        "cc5": 32494,
+        "cost": 0.10197490000000001,
+        "hit_pct": 77,
+        "input": 8,
+        "output": 993,
+        "savings_pct": 67,
+        "total_input": 140441
+      },
+      "wall_seconds": 2.2
+    },
+    {
+      "author": "doc-reviewer",
+      "closes": "dispatch-start",
+      "totals": {
+        "cache_creation": 42899,
+        "cache_read": 64242,
+        "cc1": 0,
+        "cc5": 42899,
+        "cost": 0.2088352,
+        "hit_pct": 60,
+        "input": 6,
+        "output": 1177,
+        "savings_pct": 47,
+        "total_input": 107147
+      },
+      "wall_seconds": 2.0
+    },
+    {
+      "author": "security-reviewer",
+      "closes": "dispatch-start",
+      "totals": {
+        "cache_creation": 7905,
+        "cache_read": 107122,
+        "cc1": 0,
+        "cc5": 7905,
+        "cost": 0.0543517,
+        "hit_pct": 93,
+        "input": 6,
+        "output": 927,
+        "savings_pct": 87,
+        "total_input": 115033
+      },
+      "wall_seconds": 4.1
+    },
+    {
+      "author": "security-reviewer",
+      "closes": "dispatch-start",
+      "totals": {
+        "cache_creation": 5725,
+        "cache_read": 69893,
+        "cc1": 0,
+        "cc5": 5725,
+        "cost": 0.046482499999999996,
+        "hit_pct": 92,
+        "input": 4,
+        "output": 648,
+        "savings_pct": 86,
+        "total_input": 75622
+      },
+      "wall_seconds": 2.6
+    },
+    {
+      "author": "doc-reviewer",
+      "closes": "review-feedback",
+      "totals": {
+        "cache_creation": 25637,
+        "cache_read": 348264,
+        "cc1": 0,
+        "cc5": 25637,
+        "cost": 0.18312520000000002,
+        "hit_pct": 93,
+        "input": 16,
+        "output": 4914,
+        "savings_pct": 87,
+        "total_input": 373917
+      },
+      "wall_seconds": 11.2
+    },
+    {
+      "author": "code-quality-reviewer",
+      "closes": "review-feedback",
+      "totals": {
+        "cache_creation": 6973,
+        "cache_read": 96069,
+        "cc1": 0,
+        "cc5": 6973,
+        "cost": 0.053658199999999996,
+        "hit_pct": 93,
+        "input": 4,
+        "output": 338,
+        "savings_pct": 87,
+        "total_input": 103046
+      },
+      "wall_seconds": 4.8
+    },
+    {
+      "author": "test-reviewer",
+      "closes": "review-feedback",
+      "totals": {
+        "cache_creation": 15156,
+        "cache_read": 312332,
+        "cc1": 0,
+        "cc5": 15156,
+        "cost": 0.1645078,
+        "hit_pct": 95,
+        "input": 12,
+        "output": 3767,
+        "savings_pct": 89,
+        "total_input": 327500
+      },
+      "wall_seconds": 14.3
+    },
+    {
+      "author": "security-reviewer",
+      "closes": "review-feedback",
+      "totals": {
+        "cache_creation": 1604,
+        "cache_read": 49307,
+        "cc1": 0,
+        "cc5": 1604,
+        "cost": 0.0091847,
+        "hit_pct": 97,
+        "input": 2,
+        "output": 24,
+        "savings_pct": 91,
+        "total_input": 50913
+      },
+      "wall_seconds": 5.0
+    },
+    {
+      "author": "route-engine",
+      "closes": "route-decision",
+      "totals": {
+        "cache_creation": 3251,
+        "cache_read": 119783,
+        "cc1": 1963,
+        "cc5": 1288,
+        "cost": 0.0493966,
+        "hit_pct": 97,
+        "input": 4,
+        "output": 164,
+        "savings_pct": 91,
+        "total_input": 123038
+      },
+      "wall_seconds": 3.3
+    },
+    {
+      "author": "change-grader",
+      "closes": "grader-features",
+      "totals": {
+        "cache_creation": 23680,
+        "cache_read": 64363,
+        "cc1": 223,
+        "cc5": 23457,
+        "cost": 0.1395976,
+        "hit_pct": 73,
+        "input": 4,
+        "output": 382,
+        "savings_pct": 63,
+        "total_input": 88047
+      },
+      "wall_seconds": 4.7
+    },
+    {
+      "author": "change-grader",
+      "closes": "grader-verdict",
+      "totals": {
+        "cache_creation": 25631,
+        "cache_read": 339550,
+        "cc1": 0,
+        "cc5": 25631,
+        "cost": 0.30065700000000006,
+        "hit_pct": 93,
+        "input": 18,
+        "output": 5226,
+        "savings_pct": 87,
+        "total_input": 365199
+      },
+      "wall_seconds": 50.4
+    },
+    {
+      "author": "route-engine",
+      "closes": "route-decision",
+      "totals": {
+        "cache_creation": 3138,
+        "cache_read": 113674,
+        "cc1": 1902,
+        "cc5": 1236,
+        "cost": 0.0749268,
+        "hit_pct": 97,
+        "input": 4,
+        "output": 1539,
+        "savings_pct": 91,
+        "total_input": 116816
+      },
+      "wall_seconds": 13.9
+    },
+    {
+      "author": null,
+      "closes": null,
+      "totals": {
+        "cache_creation": 209,
+        "cache_read": 66488,
+        "cc1": 209,
+        "cc5": 0,
+        "cost": 0.0553576,
+        "hit_pct": 100,
+        "input": 2,
+        "output": 2019,
+        "savings_pct": 94,
+        "total_input": 66699
+      },
+      "wall_seconds": 7.5
+    }
+  ],
+  "total": {
+    "cache_creation": 937473,
+    "cache_read": 10775607,
+    "cc1": 54749,
+    "cc5": 882724,
+    "cost": 8.5228926,
+    "hit_pct": 92,
+    "input": 446,
+    "output": 133279,
+    "savings_pct": 85,
+    "total_input": 11713526
+  },
+  "windows": {
+    "22": "feature-implementer",
+    "28": "feature-implementer",
+    "9": "feature-implementer"
+  }
+}

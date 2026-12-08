@@ -1,0 +1,159 @@
+diff --git a/docs/prd.md b/docs/prd.md
+index cd09bd4..d597ed4 100644
+--- a/docs/prd.md
++++ b/docs/prd.md
+@@ -50,9 +50,9 @@ What the framing does not settle is whether each individual behavior was intende
+ 
+ ### Owner records
+ 
+-<a id="req-own-001"></a><a id="req-own-002"></a><a id="req-own-003"></a><a id="req-own-004"></a>
++<a id="req-own-001"></a><a id="req-own-002"></a><a id="req-own-003"></a><a id="req-own-004"></a><a id="req-own-005"></a>
+ 
+-The clinic records each owner it deals with, holding the person's name, where they live, and a telephone number to reach them on `[REQ-OWN-001]`. Staff find an owner by last name, matching the beginning of the name and disregarding letter case. A partial name is enough, and searching for nothing brings back every owner `[REQ-OWN-002]`. An owner's record shows their contact details, every pet they own, and every visit each pet has made. One page answers "what has happened with this household" `[REQ-OWN-003]`. Contact details can be corrected at any time `[REQ-OWN-004]`.
++The clinic records each owner it deals with, holding the person's name, where they live, and a telephone number to reach them on `[REQ-OWN-001]`. Staff find an owner by last name, matching the beginning of the name and disregarding letter case. A partial name is enough, and searching for nothing brings back every owner `[REQ-OWN-002]`. A request for an Owner listing page numbered below 1 is answered as a request for the first page, never with an error `[REQ-OWN-005]`. An owner's record shows their contact details, every pet they own, and every visit each pet has made. One page answers "what has happened with this household" `[REQ-OWN-003]`. Contact details can be corrected at any time `[REQ-OWN-004]`.
+ 
+ **Done when:**
+ - `[REQ-OWN-001]` given a new owner with every detail supplied, when it is submitted, then the owner is recorded and their record is shown.
+@@ -67,6 +67,9 @@ The clinic records each owner it deals with, holding the person's name, where th
+ - `[REQ-OWN-003]` given an existing owner, when their record is opened, then their contact details are shown.
+ - `[REQ-OWN-003]` given an owner with pets, when their record is opened, then each pet is shown with its type and birth date, and each pet's visits with date and description.
+ - `[REQ-OWN-004]` given an existing owner, when a detail is changed and validation passes, then the record is updated and the change is confirmed.
++- `[REQ-OWN-005]` given a search matching more than one owner, when a page numbered zero or below is requested, then the first page of the Owner listing is shown as page 1.
++- `[REQ-OWN-005]` given a search matching exactly one owner or none, when a page numbered zero or below is requested, then the result is the same as for page 1.
++- `[REQ-OWN-005]` given a search matching more than one owner, when a page numbered 1 or above is requested, then that page is shown.
+ 
+ **Edge cases:**
+ 1. A search whose text is entirely spaces behaves as an empty search and returns every owner.
+diff --git a/docs/system-design.md b/docs/system-design.md
+index 9581e3b..cd4f5f4 100644
+--- a/docs/system-design.md
++++ b/docs/system-design.md
+@@ -92,7 +92,7 @@ An `Implements` value of `—` marks a contract serving no single requirement. T
+ | `Visit` | Persisted dated record of a pet's visit; defaults its date forward on construction | `src/main/java/org/springframework/samples/petclinic/owner/Visit.java` | REQ-VIS-001 |
+ | `OwnerRepository` | Spring Data JPA repository for owners; the sole write path for the owner–pet–visit graph. Supports prefix search by last name with paging | `src/main/java/org/springframework/samples/petclinic/owner/OwnerRepository.java` | REQ-OWN-001, REQ-OWN-002, REQ-OWN-003, REQ-OWN-004, REQ-PET-001, REQ-VIS-001 |
+ | `PetTypeRepository` | Spring Data JPA repository for pet types, returning them in name order | `src/main/java/org/springframework/samples/petclinic/owner/PetTypeRepository.java` | REQ-PET-001 |
+-| `OwnerController` | Server-rendered owner workflows: create, edit, search with paging, and detail | `src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java` | REQ-OWN-001, REQ-OWN-002, REQ-OWN-003, REQ-OWN-004 |
++| `OwnerController` | Server-rendered owner workflows: create, edit, search with paging, and detail | `src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java` | REQ-OWN-001, REQ-OWN-002, REQ-OWN-003, REQ-OWN-004, REQ-OWN-005 |
+ | `PetController` | Server-rendered pet workflows nested under an owner: create and edit, including duplicate-name and future-birth-date rejection | `src/main/java/org/springframework/samples/petclinic/owner/PetController.java` | REQ-PET-001, REQ-PET-002, REQ-PET-003, REQ-PET-004 |
+ | `VisitController` | Server-rendered visit booking for a pet, rejecting non-future dates | `src/main/java/org/springframework/samples/petclinic/owner/VisitController.java` | REQ-VIS-001, REQ-VIS-002 |
+ | `PetTypeFormatter` | Spring MVC formatter translating between a pet type and its display name during form binding | `src/main/java/org/springframework/samples/petclinic/owner/PetTypeFormatter.java` | REQ-PET-001 |
+diff --git a/docs/ubiquitous-language.md b/docs/ubiquitous-language.md
+index a4f9771..388c0f2 100644
+--- a/docs/ubiquitous-language.md
++++ b/docs/ubiquitous-language.md
+@@ -42,6 +42,8 @@
+ 
+ **Owner**: A person who owns one or more pets and whose contact details the clinic holds so it can reach them. Relationships: An Owner has zero or more Pets; every Pet has exactly one Owner. Avoid: Customer, Client, Patient (the animal is the patient, not the person).
+ 
++**Owner listing**: The list of Owners an owner search returns when more than one Owner matches, presented one numbered page at a time. Relationships: An Owner listing holds the Owners matching one search; its pages are numbered from 1. Avoid: Owner table, results grid.
++
+ **Pet**: An animal belonging to exactly one Owner and treated at the clinic. Relationships: A Pet has exactly one Owner, exactly one PetType, and zero or more Visits. Avoid: Animal, Patient.
+ 
+ **PetType**: The species classification of a Pet, chosen from a list the clinic maintains outside the application. Relationships: A PetType classifies zero or more Pets. The seeded list is cat, dog, lizard, snake, bird, and hamster. Avoid: Species, Breed (breed is a finer distinction this system does not make), and bare "Type" — that word is ambiguous in a codebase.
+diff --git a/src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java b/src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java
+index b4b6145..5b71351 100644
+--- a/src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java
++++ b/src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java
+@@ -92,8 +92,9 @@ class OwnerController {
+ 	}
+ 
+ 	@GetMapping("/owners")
+-	public String processFindForm(@RequestParam(defaultValue = "1") int page, Owner owner, BindingResult result,
+-			Model model) {
++	public String processFindForm(@RequestParam(name = "page", defaultValue = "1") int requestedPage, Owner owner,
++			BindingResult result, Model model) {
++		int page = Math.max(requestedPage, 1);
+ 		// allow parameterless GET request for /owners to return all records
+ 		String lastName = owner.getLastName();
+ 		if (lastName == null) {
+diff --git a/src/test/java/org/springframework/samples/petclinic/owner/OwnerControllerTests.java b/src/test/java/org/springframework/samples/petclinic/owner/OwnerControllerTests.java
+index cc34bb8..84d2966 100644
+--- a/src/test/java/org/springframework/samples/petclinic/owner/OwnerControllerTests.java
++++ b/src/test/java/org/springframework/samples/petclinic/owner/OwnerControllerTests.java
+@@ -19,6 +19,8 @@ package org.springframework.samples.petclinic.owner;
+ import org.junit.jupiter.api.BeforeEach;
+ import org.junit.jupiter.api.Test;
+ import org.junit.jupiter.api.condition.DisabledInNativeImage;
++import org.junit.jupiter.params.ParameterizedTest;
++import org.junit.jupiter.params.provider.ValueSource;
+ import org.springframework.beans.factory.annotation.Autowired;
+ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+ import org.springframework.data.domain.Page;
+@@ -42,6 +44,7 @@ import static org.hamcrest.Matchers.is;
+ import static org.hamcrest.Matchers.not;
+ import static org.mockito.ArgumentMatchers.any;
+ import static org.mockito.ArgumentMatchers.anyString;
++import static org.mockito.ArgumentMatchers.argThat;
+ import static org.mockito.ArgumentMatchers.eq;
+ import static org.mockito.BDDMockito.given;
+ import static org.mockito.Mockito.times;
+@@ -64,6 +67,14 @@ class OwnerControllerTests {
+ 
+ 	private static final int TEST_OWNER_ID = 1;
+ 
++	private static final int FIRST_PAGE = 1;
++
++	private static final int PAGE_ZERO = 0;
++
++	private static final int NEGATIVE_PAGE = -1;
++
++	private static final String UNKNOWN_LAST_NAME = "Unknown Surname";
++
+ 	@Autowired
+ 	private MockMvc mockMvc;
+ 
+@@ -199,6 +210,54 @@ class OwnerControllerTests {
+ 
+ 	}
+ 
++	@ParameterizedTest
++	@ValueSource(ints = { PAGE_ZERO, NEGATIVE_PAGE })
++	void theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePage(int pageBelowOne) throws Exception {
++		Page<Owner> twoOwners = new PageImpl<>(List.of(george(), anOwner()));
++		when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))).thenReturn(twoOwners);
++
++		mockMvc.perform(get("/owners").param("page", String.valueOf(pageBelowOne)))
++			.andExpect(status().isOk())
++			.andExpect(view().name("owners/ownersList"))
++			.andExpect(model().attribute("currentPage", FIRST_PAGE));
++
++		verify(this.owners).findByLastNameStartingWith(eq(""),
++				argThat(pageable -> pageable.getPageNumber() == FIRST_PAGE - 1));
++	}
++
++	@Test
++	void theOwnerListingShouldShowTheRequestedPageFromPageOneUp() throws Exception {
++		int secondPage = 2;
++		Page<Owner> twoOwners = new PageImpl<>(List.of(george(), anOwner()));
++		when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))).thenReturn(twoOwners);
++
++		mockMvc.perform(get("/owners").param("page", String.valueOf(secondPage)))
++			.andExpect(status().isOk())
++			.andExpect(model().attribute("currentPage", secondPage));
++
++		verify(this.owners).findByLastNameStartingWith(eq(""),
++				argThat(pageable -> pageable.getPageNumber() == secondPage - 1));
++	}
++
++	@Test
++	void theOwnerSearchShouldOpenTheSingleMatchForPageBelowOne() throws Exception {
++		mockMvc
++			.perform(get("/owners").param("page", String.valueOf(PAGE_ZERO)).param("lastName", george().getLastName()))
++			.andExpect(status().is3xxRedirection())
++			.andExpect(view().name("redirect:/owners/" + TEST_OWNER_ID));
++	}
++
++	@Test
++	void theOwnerSearchShouldReportNotFoundForPageBelowOne() throws Exception {
++		when(this.owners.findByLastNameStartingWith(eq(UNKNOWN_LAST_NAME), any(Pageable.class)))
++			.thenReturn(new PageImpl<>(List.of()));
++
++		mockMvc.perform(get("/owners").param("page", String.valueOf(PAGE_ZERO)).param("lastName", UNKNOWN_LAST_NAME))
++			.andExpect(status().isOk())
++			.andExpect(model().attributeHasFieldErrorCode("owner", "lastName", "notFound"))
++			.andExpect(view().name("owners/findOwners"));
++	}
++
+ 	@Test
+ 	void initUpdateOwnerForm() throws Exception {
+ 		mockMvc.perform(get("/owners/{ownerId}/edit", TEST_OWNER_ID))

@@ -1,0 +1,100 @@
+{
+  "agent": {
+    "accounted": {
+      "cache_creation": 937473,
+      "cache_read": 10775607,
+      "cc1": 54749,
+      "cc5": 882724,
+      "cost": 8.5228926,
+      "hit_pct": 92,
+      "input": 446,
+      "output": 133279,
+      "savings_pct": 85,
+      "total_input": 11713526
+    },
+    "duration_ms": 439831,
+    "models": [
+      "claude-opus-5-5",
+      "claude-sonnet-5-5"
+    ],
+    "num_turns": 15,
+    "subtype": "success",
+    "total_cost_usd": 8.5228926
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 26,
+    "files_changed": 23,
+    "insertions": 437,
+    "src_files_changed": 17
+  },
+  "finished": "2026-12-07T21:05:43+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 4,
+    "suite_green": true,
+    "suite_green_base": true,
+    "tests": {
+      "theEditFormShouldPrefillTheExistingVisit": "passed",
+      "theEditSubmissionShouldUpdateTheVisitInPlace": "passed",
+      "theEditSubmissionWithABlankDescriptionShouldRedisplayTheForm": "passed",
+      "theNewVisitFormShouldRenderForTheExistingPet": "passed"
+    },
+    "total": 4,
+    "unexpected_cases": 0
+  },
+  "pipeline": {
+    "consultation_requests": 1,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 44,
+    "incomplete": null,
+    "route_decision": "blocked"
+  },
+  "quality_judge": {
+    "cost_usd": 0.8576,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 4,
+      "doc_fit": 4,
+      "maintainability": 4,
+      "test_quality": 4
+    },
+    "model": "claude-opus-5",
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "rationale": "The future-date rule moves out of the controller onto `Visit.isDatedOnOrBefore` and visit lookup onto `Pet.getVisit`, so the new capability adds no fresh controller rule; the owner repository stays the sole write path (`this.owners.save(owner)`), and the view-name constant removes the duplicated literal. `Pet.getVisit` is public though only its own package calls it, against \u00a7 Minimal surface. Tests are behavior-named, phase-structured, with named defaults and no mystery literals, and the parameterized boundary test sits at the unit. Weaknesses: `aPet()`/`aVisit()` are duplicated across three suites instead of shared vocabulary, `theVisitCorrectionShouldSaveTheOwnerWithoutAddingAVisitToThePet` mixes two concerns, and label assertions couple to message-bundle text. Docs are thorough, but architecture-principles still lists the non-future-visit-date check as living in a controller method.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "rationale": "The future-date decision moves onto `Visit.isDatedOnOrBefore`, so the controller only applies it (`rejectDateOnOrBeforeToday`), avoiding a fresh Web-controller rule violation; the shared `@ModelAttribute` loader is reused with an optional `visitId`, and `owners.save(owner)` keeps the repository the sole write path. `Pet.getVisit` reaches a child from the controller rather than through the `Owner` root, a small aggregate wrinkle. Tests are behavior-named, phase-separated, framework-free for `Visit`/`Pet`, and the added `setAllowedFields(\"date\",\"description\")` is covered by `theVisitBookingShouldBindNoOwnerFieldFromTheRequest`; but `aPet()`/`aVisit()` are duplicated across `PetTests` and `VisitControllerTests` instead of shared vocabulary, and `aBookedVisit()` is a default carrying meaningful values. `messages_hi.properties` adds raw Devanagari where the file otherwise uses `\\u` escapes. Docs are broad (ADR, PRD REQ-VIS-003, NG-5 narrowing, vocabulary, contracts table); the ADR consequence line about a \"visible entry point\" is incoherent, and the recorded deviation naming the non-future-visit-date check as controller-resident is now only half true.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "The future-date decision moves down to `Visit.isDatedOnOrBefore` and visit lookup to `Pet.getVisit`, so the controller only binds, applies, and selects a view (`processVisitCorrectionForm`, `rejectDateOnOrBeforeToday`) \u2014 the Web controller row honored rather than widened; writes still go through `owners.save(owner)`. Tests are BDD-named, phase-separated, assertion-rich, with new base-of-pyramid suites (`VisitTests` parameterized on the boundary, `PetTests`), but `aPet()`/`aVisit()` are duplicated across files instead of shared vocabulary, `BOOKING_SUBMIT_LABEL`/`CORRECTION_SUBMIT_LABEL` copy message-bundle values, and the `before` class of `isDatedOnOrBefore` is untested. `setAllowedFields(\"date\",\"description\")` silently constrains the Owner binder too, and `messages_hi.properties` breaks that file's escape convention. Docs: new ADR, README index, NG-5, REQ-VIS-003, vocabulary, contracts, threat row all current.",
+        "test_quality": 4
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 1,
+      "doc_fit": 1,
+      "maintainability": 0,
+      "test_quality": 0
+    }
+  },
+  "run": "2026-12-07-visit-edit-r1",
+  "schema": 1,
+  "status": "complete",
+  "wall_seconds": 1472.8
+}
