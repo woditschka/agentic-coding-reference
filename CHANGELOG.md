@@ -8,6 +8,8 @@ A release upgrades a project from its own minor line or the line before; an olde
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-08
+
 - The OpenCode agent files are written for OpenCode 2. A project on OpenCode 1 upgrades the tool first: remove the `opencode-ai` package, then `npm i -g @opencode/cli`.
 - On OpenCode 2 an agent reads and edits outside the project without asking. One rule in the project's `opencode.json` brings the question back: the [cross-tool guide](docs/cross-tool-strategy.md#the-gotchas), item 3.
 - An OpenCode agent file states its denials alone, so a denial in the project's `opencode.json` holds for the harness agents. Connected MCP tools stay open to every agent unless the project denies them.
