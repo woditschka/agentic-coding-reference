@@ -8,6 +8,10 @@ A release upgrades a project from its own minor line or the line before; an olde
 
 ## [Unreleased]
 
+- The plugins are also published alone: `/plugin marketplace add woditschka/agentic-coding-reference#marketplace` fetches the three plugins without the rest of the reference and follows each release. `#mp-v<version>` names one release. The [adoption guide](docs/adoption-guide.md#distribution-channels) has the settings form.
+
+**To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update.
+
 ## [0.6.2] - 2026-12-07
 
 - The plugin's `marketplace-setup` skill is replaced by `/agent-team:materialize`, which runs the steps `/materialize` runs from a clone. It scaffolds a new project, installs, proposes the removal of what an older release left, compares the briefs with their templates, and runs the doctor.

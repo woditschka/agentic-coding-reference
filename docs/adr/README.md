@@ -100,3 +100,4 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-12-07 | [A Release Scans Its Plugins First](2026-12-07-a-release-scans-its-plugins-first.md) | Accepted |
 | 2026-12-07 | [A Scanner Finding Is Fixed or Explained](2026-12-07-a-scanner-finding-is-fixed-or-explained.md) | Accepted |
 | 2026-12-07 | [One Materialize Skill on Every Channel](2026-12-07-one-materialize-skill-on-every-channel.md) | Accepted |
+| 2026-12-07 | [The Plugins Ship Alone on a Branch](2026-12-07-the-plugins-ship-alone-on-a-branch.md) | Accepted |

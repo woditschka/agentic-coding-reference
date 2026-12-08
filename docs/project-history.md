@@ -220,3 +220,4 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-12-07** — Ship each plugin's own account of a security scan, `SECURITY.md` and a scanner baseline, and fix or explain every finding ([ADR](adr/2026-12-07-a-scanner-finding-is-fixed-or-explained.md)).
 - **2026-12-07** — Unify install and upgrade as one materialize skill on every channel, with a plugin notice when the project is behind ([ADR](adr/2026-12-07-one-materialize-skill-on-every-channel.md)).
 - **2026-12-07** — Scan the packaged plugins before every release and hold the result against a recorded scan ([ADR](adr/2026-12-07-a-release-scans-its-plugins-first.md)).
+- **2026-12-07** — Publish each release's plugins alone on a `marketplace` branch, built from the release tag and held to it at push ([ADR](adr/2026-12-07-the-plugins-ship-alone-on-a-branch.md)).

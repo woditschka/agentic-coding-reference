@@ -10,6 +10,10 @@
 # build on stops the run before the battery starts. The remote is the one a
 # plain `git push` of the branch would use.
 #
+# The marketplace branch travels with a release. When the local branch
+# `marketplace` or one of its tags (mp-v*) is ahead of the remote, both join
+# the list and the push. harness/marketplace-branch.sh builds them.
+#
 # Ask: the list is shown and one answer starts the rest. Without a terminal
 # the script pushes nothing unless --yes is given.
 #
@@ -79,7 +83,9 @@ if ! git config "remote.$remote.url" >/dev/null; then
 fi
 head="$(git rev-parse HEAD)"
 
-remote_refs="$(git ls-remote "$remote" "refs/heads/$branch" 'refs/tags/v*')"
+marketplace="marketplace"
+remote_refs="$(git ls-remote "$remote" "refs/heads/$branch" 'refs/tags/v*' \
+  "refs/heads/$marketplace" 'refs/tags/mp-v*')"
 
 # Print the hash the remote holds for one ref, or nothing.
 remote_hash() {
@@ -116,7 +122,30 @@ tags="$(
   done
 )"
 
-if [ "$push_branch" -eq 0 ] && [ -z "$tags" ]; then
+# The marketplace branch grows by one commit per release and is never rewound.
+marketplace_head="$(git rev-parse -q --verify "refs/heads/$marketplace^{commit}" || true)"
+push_marketplace=0
+marketplace_tags=""
+if [ -n "$marketplace_head" ] && [ "$branch" != "$marketplace" ]; then
+  remote_marketplace="$(remote_hash "refs/heads/$marketplace")"
+  if [ "$remote_marketplace" != "$marketplace_head" ]; then
+    if [ -n "$remote_marketplace" ] &&
+      ! git merge-base --is-ancestor "$remote_marketplace" "$marketplace_head" 2>/dev/null; then
+      echo "push: $remote/$marketplace holds commits the local branch does not build on;" >&2
+      echo "      fetch it and build the release on top, then run again" >&2
+      exit 1
+    fi
+    push_marketplace=1
+  fi
+  marketplace_tags="$(
+    git tag --list 'mp-v*' --merged "$marketplace_head" | while read -r tag; do
+      [ -n "$(remote_hash "refs/tags/$tag")" ] || printf '%s ' "$tag"
+    done
+  )"
+fi
+
+if [ "$push_branch" -eq 0 ] && [ -z "$tags" ] &&
+  [ "$push_marketplace" -eq 0 ] && [ -z "$marketplace_tags" ]; then
   echo "push: $remote holds $branch and every release tag on it; nothing to push"
   exit 0
 fi
@@ -129,6 +158,17 @@ if [ "$push_branch" -eq 1 ]; then
   over_new_commits log --format='    %h %s' | LC_ALL=C tr -d '\000-\010\013-\037\177'
 fi
 for tag in $tags; do
+  echo "  tag $tag"
+done
+if [ "$push_marketplace" -eq 1 ]; then
+  echo "  branch $marketplace, the plugins alone:"
+  if [ -n "$remote_marketplace" ]; then
+    git --no-pager log --format='    %h %s' "$remote_marketplace..$marketplace_head"
+  else
+    git --no-pager log --format='    %h %s' "$marketplace_head"
+  fi | LC_ALL=C tr -d '\000-\010\013-\037\177'
+fi
+for tag in $marketplace_tags; do
   echo "  tag $tag"
 done
 
@@ -176,7 +216,8 @@ fi
 # The evaluated commit is pushed by hash, so the push is the list shown above.
 set --
 [ "$push_branch" -eq 0 ] || set -- "$head:refs/heads/$branch"
-for tag in $tags; do
+[ "$push_marketplace" -eq 0 ] || set -- "$@" "$marketplace_head:refs/heads/$marketplace"
+for tag in $tags $marketplace_tags; do
   set -- "$@" "refs/tags/$tag"
 done
 exec git push --atomic "$remote" "$@"

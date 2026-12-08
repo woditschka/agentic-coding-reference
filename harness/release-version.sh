@@ -122,6 +122,14 @@ git add -A
 git commit -m "chore(release): v$new"
 git tag -a "v$new" -m "harness v$new"
 
+# The marketplace branch gets the release's plugins as one commit and a slim
+# tag, both built from the tag above. A failure here leaves the release
+# commit and its tag in place: the build is repeatable by hand.
+if ! "$here/marketplace-branch.sh" build "$new"; then
+  echo "FAIL: the release is cut, the marketplace branch is not built — fix, then run: harness/marketplace-branch.sh build $new" >&2
+  exit 1
+fi
+
 echo
-echo "Created: commit chore(release): v$new  +  tag v$new  (local, unpushed)"
+echo "Created: commit chore(release): v$new  +  tag v$new  +  branch marketplace, tag mp-v$new  (local, unpushed)"
 echo "Next (run manually): scripts/push.sh"

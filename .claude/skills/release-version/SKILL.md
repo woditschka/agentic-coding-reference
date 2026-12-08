@@ -113,7 +113,12 @@ cut and never block it.
    manifest at the first release of a minor line, stamps `VERSION` + `VERSION-DATE` (and
    the adoption guide's team-pinning `ref` example), runs
    `propagate-harness.sh`, then creates the `chore(release)` commit and the
-   annotated tag.
+   annotated tag. Last it runs `harness/marketplace-branch.sh build`, which
+   adds the release's plugins as one commit to the local `marketplace` branch
+   and tags it `mp-v<VERSION>`
+   ([ADR](../../../docs/adr/2026-12-07-the-plugins-ship-alone-on-a-branch.md)).
+   A failure there leaves the release commit and tag in place; the script
+   names the command to repeat.
    `VERSION-DATE` is the deterministic release date `materialize` writes into
    consumer `AGENTS.md` files; a wall-clock-at-materialize value would break
    the faithfulness battery. A battery failure reverts the stamp and its
@@ -122,7 +127,8 @@ cut and never block it.
 
 6. **Stop.** Relay the push command the script prints — do not execute it
    ([push requires approval](../../../AGENTS.md)). `scripts/push.sh` lists the
-   release commit and the tag, asks once, runs the battery, then pushes both.
+   release commit and the tag, the `marketplace` branch and its tag, asks once,
+   runs the battery, then pushes all four.
    After the tag is pushed, a GitHub Release can be promoted from it later.
 
 ## Verdict format
@@ -133,7 +139,7 @@ cut and never block it.
 Baseline:  <last tag or "first release">
 Bump:      <current> → <new> (<major|minor|patch>) — <one-line reason>
 Propagate: propagate-harness PASS | FAIL (<step>)
-Created:   commit chore(release): v<new>  +  tag v<new>  (local, unpushed)
+Created:   commit chore(release): v<new>  +  tag v<new>  +  branch marketplace, tag mp-v<new>  (local, unpushed)
 
 Next (run manually): scripts/push.sh
 ```

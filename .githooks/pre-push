@@ -59,6 +59,12 @@ while read -r _ local_hash remote_ref _; do
   commit="$(git rev-parse --verify -q "$local_hash^{commit}")" ||
     refuse "$remote_ref does not name a commit"
   case "$remote_ref" in
+    refs/heads/marketplace | refs/tags/mp-v*)
+      # The plugins of a release, built from its tag: held to that tag's
+      # content, since the branch shares no commit with the checked-out one.
+      sh harness/marketplace-branch.sh verify "$commit" "$remote_ref" </dev/null ||
+        refuse "$remote_ref is not the plugins of a release in the checked-out history"
+      ;;
     refs/tags/*)
       git merge-base --is-ancestor "$commit" "$head" 2>/dev/null ||
         refuse "$remote_ref is not part of the checked-out history"

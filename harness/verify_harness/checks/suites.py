@@ -687,9 +687,29 @@ def check_eval_suites(b: Battery) -> None:
         b.record_pass(verdict)
 
 
+def check_marketplace_branch(b: Battery) -> None:
+    """Hold the local marketplace branch to the plugins of the latest release tag.
+
+    Part of the marketplace step, and run under --quick too: the branch is
+    built from a tag, so no pending change in the tree can alter it.
+    """
+    proc = subprocess.run(
+        ["sh", str(HERE / "marketplace-branch.sh"), "check"],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+        check=False,
+    )
+    if proc.returncode:
+        b.fail(f"marketplace branch: {proc.stderr.strip()}")
+    else:
+        b.record_pass(proc.stdout.strip())
+
+
 def check_marketplace_faithfulness(b: Battery) -> None:
     """Re-render the marketplace and flag only what the render changes."""
     b.note("marketplace faithfulness")
+    check_marketplace_branch(b)
     if b.quick:
         b.skip("--quick: harness/ and plugins/ proven untouched by the guard")
         return
