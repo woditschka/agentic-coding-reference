@@ -433,8 +433,11 @@ def install_harness(workdir: Path, log: Path) -> None:
 
 
 def _signal_group(pgid: int, sig: signal.Signals) -> None:
-    # A group whose last member has exited is the wanted end state.
-    with contextlib.suppress(ProcessLookupError):
+    # A group whose last member has exited is the wanted end state. macOS
+    # answers with a permission error, not a lookup error, while the group
+    # still holds an exited member nobody has waited for. The group is the
+    # session's own, so no other permission error can occur here.
+    with contextlib.suppress(ProcessLookupError, PermissionError):
         os.killpg(pgid, sig)
 
 

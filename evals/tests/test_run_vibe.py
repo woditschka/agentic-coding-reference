@@ -3,6 +3,7 @@ rewrites, the command line, the ledger and session readings, and the token usage
 
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -12,6 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import run_vibe
 from run_eval import ERA_ENTRY_PROMPT
 from run_vibe import (
     MAX_LEDGER_BYTES,
@@ -328,6 +330,7 @@ A_SESSION_WITH_A_DEAF_CHILD = (
 )
 A_SHORT_LIMIT_S = 2.0
 A_SHORT_GRACE_S = 1.0
+A_MOMENT_FOR_THE_EXIT_S = 0.5
 
 
 def is_alive(pid: int) -> bool:
@@ -351,6 +354,16 @@ class SessionTimeout(unittest.TestCase):
             self.work,
             Deadline(A_SHORT_LIMIT_S, A_SHORT_GRACE_S),
         )
+
+    def test_a_group_of_exited_members_is_signalled_without_an_error(self):
+        exited = subprocess.Popen(
+            [sys.executable, "-c", "pass"], start_new_session=True
+        )
+        self.addCleanup(exited.wait)
+        # Not waited for: the group holds one exited member.
+        time.sleep(A_MOMENT_FOR_THE_EXIT_S)
+
+        run_vibe._signal_group(exited.pid, signal.SIGKILL)
 
     def test_a_timed_out_session_takes_its_child_with_it(self):
         result = self.run_script(A_SESSION_WITH_A_CHILD)
