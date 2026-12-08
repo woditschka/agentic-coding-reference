@@ -247,7 +247,7 @@ The steps are the same for every additional tool: install and authenticate, veri
 
 | Tool | Agent definitions | Tool-specific setup |
 |---|---|---|
-| OpenCode | `.opencode/agents/` | Per-agent model selection in `opencode.json` |
+| OpenCode | `.opencode/agents/` | Per-agent model selection in the agent file |
 | Copilot CLI | `.github/agents/` (`.agent.md`) | Optional: org-level agents in `.github-private` (Enterprise); path-specific `.instructions.md` under `.github/instructions/` |
 | Mistral Vibe | `.vibe/agents/` (`.toml`) | Trust the folder once; `.vibe/config.toml` names `.claude/skills` in `skill_paths` and pre-approves the handoff engine. One slice has run end to end on Vibe, and one eval task passed in three of three local runs ([known gaps](cross-tool-strategy.md#mistral-vibe-known-gaps)) |
 

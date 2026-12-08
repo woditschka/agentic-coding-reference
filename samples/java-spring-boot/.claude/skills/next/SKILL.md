@@ -3,9 +3,8 @@ name: next
 description: >-
   Reset feature context and recommend what to work on next from PRD coverage,
   git history, and the tracker connector.
-  Load when the user invokes /next, or asks in those words what to work on
-  next. A "what's next" about the task in hand is not a request to reset
-  anything.
+  Load when the user invokes /next, or asks outright what to work on next.
+  A "what's next" about the task in hand is not a request to reset anything.
 compatibility: claude-code, github-copilot, opencode, mistral-vibe
 reads:
   - docs/prd.md

@@ -5,7 +5,8 @@ description: >-
   Java Spring Boot samples and the bookstore workspace members — including the init skeletons
   that restate them — plus the SHA-pinned GitHub Actions in the root CI
   workflow, the agent model pins with the [open-weight.models] keys in
-  tools/agent-dev/*.toml that restate them, and the dated pricing override in
+  tools/agent-dev/*.toml that restate them, the Vibe, OpenCode and linter pins
+  of the dev image, and the dated pricing override in
   the harness-stats accounting, against upstream stable releases. Reports drift as a table, applies
   approved bumps to build files, version tables, and workflow pins, and
   verifies each change.
