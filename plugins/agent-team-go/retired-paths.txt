@@ -1,0 +1,119 @@
+# Retired runtime paths — consumer-relative, held for the upgrade window.
+#
+# Every path here was once produced by the harness runtime (core ∪ stack) and
+# no longer is. One path per line; a trailing slash retires a whole directory.
+# Consumers: materialize.py annotates manifest-listed extras as retired
+# orphans, the marketplace setup.sh prunes them (prune-retired.py), and the
+# /materialize skill removes them without git archaeology.
+#
+# Maintenance is mechanical: `harness/retired_paths.py update <since-tag>
+# <label>` appends whatever the tag produced that the tree no longer does;
+# release-version.sh runs it on every cut, and the battery's retired-paths
+# check (step 3k) fails when a deletion is missing here — or when an entry is
+# reintroduced without being removed from this list. Never rewrite or reorder
+# an entry inside a section. Comments are whole-line only.
+#
+# Every section opens with `# retired after v<release> (<label>)`. A release
+# upgrades an install of the floor in harness/UPGRADE-FLOOR or later, so a
+# section retired after a release older than the floor serves no supported
+# install: `harness/retired_paths.py trim` removes it at the first release of
+# a minor line, and the battery fails on one that stays.
+#
+# Channel scope: the marketplace pruner deletes only inside the engine-sliver
+# namespaces (scripts/, schemas/scratch/, .claude/templates/) and never under
+# .claude/agents/; entries outside those are report-only there, and the
+# /materialize skill removes them on the copy and manifest channels. A path
+# one stack retires while another still ships it never enters this list —
+# that stack's consumers keep the judgment path for it.
+
+# retired after v0.6.0 (agent-team layout: engines move under scripts/agent-team/)
+scripts/accounting.py
+scripts/backlog.py
+scripts/changeset.py
+scripts/changeset/__init__.py
+scripts/changeset/baseline.py
+scripts/changeset/config.py
+scripts/changeset/emit.py
+scripts/changeset/git_facts.py
+scripts/changeset/workspace.py
+scripts/doctor-expectations.toml
+scripts/doctor.py
+scripts/gate.sh
+scripts/grading.py
+scripts/grading/__init__.py
+scripts/grading/config.py
+scripts/grading/contracts.py
+scripts/grading/conventions.py
+scripts/grading/coverage.py
+scripts/grading/features.py
+scripts/grading/handoff_facts.py
+scripts/grading/planner.py
+scripts/handoff.py
+scripts/handoff/__init__.py
+scripts/handoff/autofix.py
+scripts/handoff/board.py
+scripts/handoff/cost.py
+scripts/handoff/findings.py
+scripts/handoff/gates.py
+scripts/handoff/ladder.py
+scripts/handoff/ledger.py
+scripts/handoff/non_goals.py
+scripts/handoff/records.py
+scripts/handoff/repository.py
+scripts/handoff/roster.py
+scripts/handoff/routing.py
+scripts/handoff/schema.py
+scripts/handoff/scope_lock.py
+scripts/handoff/text.py
+scripts/handoff/tiers.py
+scripts/handoff/timestamps.py
+scripts/handoff/view.py
+scripts/layout-defaults.toml
+scripts/tests/__init__.py
+scripts/tests/changeset/__init__.py
+scripts/tests/changeset/test_config.py
+scripts/tests/changeset/test_emit.py
+scripts/tests/changeset/test_git_facts.py
+scripts/tests/changeset/test_workspace.py
+scripts/tests/grading/__init__.py
+scripts/tests/grading/test_config.py
+scripts/tests/grading/test_config_layout.py
+scripts/tests/grading/test_contracts.py
+scripts/tests/grading/test_conventions.py
+scripts/tests/grading/test_coverage.py
+scripts/tests/grading/test_features.py
+scripts/tests/grading/test_features_layout.py
+scripts/tests/grading/test_handoff_facts.py
+scripts/tests/grading/test_planner.py
+scripts/tests/handoff/__init__.py
+scripts/tests/handoff/test_autofix.py
+scripts/tests/handoff/test_board.py
+scripts/tests/handoff/test_cost.py
+scripts/tests/handoff/test_findings.py
+scripts/tests/handoff/test_gates.py
+scripts/tests/handoff/test_ladder.py
+scripts/tests/handoff/test_ledger.py
+scripts/tests/handoff/test_non_goals.py
+scripts/tests/handoff/test_records.py
+scripts/tests/handoff/test_repository.py
+scripts/tests/handoff/test_roster.py
+scripts/tests/handoff/test_routing.py
+scripts/tests/handoff/test_routing_guarantees.py
+scripts/tests/handoff/test_schema.py
+scripts/tests/handoff/test_scope_lock.py
+scripts/tests/handoff/test_text.py
+scripts/tests/handoff/test_tiers.py
+scripts/tests/handoff/test_timestamps.py
+scripts/tests/handoff/test_view.py
+scripts/tests/support.py
+scripts/tests/test_accounting.py
+scripts/tests/test_append_hardening.py
+scripts/tests/test_backlog.py
+scripts/tests/test_changeset.py
+scripts/tests/test_doctor.py
+scripts/tests/test_grading.py
+scripts/tests/test_handoff.py
+scripts/tests/test_review_baseline.py
+
+# retired after v0.6.0 (ship renamed ship-it: Claude Code holds the name ship)
+.claude/skills/ship/SKILL.md

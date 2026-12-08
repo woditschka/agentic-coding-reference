@@ -1,0 +1,29 @@
+---
+name: init
+description: Scaffold the project-owned files this harness plugin needs — AGENTS.md, .claude/settings.json, scripts/layout.toml, scripts/backlog.sh, the seven docs/ briefs, and the .gitignore block — from the plugin's bundled skeletons. Marketplace channel by construction; no clone of the reference needed. The plugin's materialize skill runs it on a project that lacks these files; it never overwrites an existing one.
+---
+
+# Plugin init (marketplace)
+
+This plugin bundles the harness `init` scaffolder, so a new project onboards without a clone of the reference. A project that still carries its rules as `CLAUDE.md` gets no second rules file here: the install renames the one it has. It lays down only what the **project owns and commits**: the `AGENTS.md` rules file (managed chapters filled), `.claude/settings.json`, `scripts/layout.toml` — with `channel = "marketplace"` declared by construction — `scripts/backlog.sh` (the `/next` tracker connector, unbound until a team binds it), the seven `docs/` briefs, and the `.gitignore` runtime block. It never overwrites a file that already exists; re-running only fills gaps. The runtime surfaces stay in the plugin cache; the engine sliver arrives with the plugin's materialize skill.
+
+In Claude Code it carries the shared skill namespace: `/agent-team:init`.
+
+## Process
+
+1. Confirm the target is this plugin's stack (java-spring-boot). A stack with a build marker needs the marker present: this scaffolder adopts a project, it never generates build files. The generic stack has no marker, and no other stack's marker may be present. A different stack means a different `agent-team-*` plugin.
+2. Gather identity, inferring where possible and asking only on a miss: the project name (build files, or the directory name — confirm it) and a one-line description.
+3. The tool surface is Claude Code: the plugins serve it alone, so the tools-csv is `claude`. A project that also runs another tool installs from the copy or the manifest channel.
+4. Run the bundled scaffolder — the channel argument is pinned to `marketplace`, never inferred:
+
+   ```
+   python3 "${CLAUDE_PLUGIN_ROOT}/init.py" java-spring-boot "$PWD" "<name>" "<description>" "" "<tools-csv>" marketplace
+   ```
+
+5. Tell the user what landed and what is theirs to fill (the briefs carry `{{FILL}}` slots; the doctor names every gap), then continue with `/agent-team:materialize`, which installs the engine sliver and verifies it. When that skill started this scaffold, return to its step 3.
+
+## Notes
+
+- A project that already has the files: nothing is overwritten; the run reports the gaps it filled, if any.
+- The declared channel makes a later `/materialize` from a reference clone install only the engine sliver — the plugin surfaces are never duplicated into the tree.
+- Scaffolding from a reference clone (`/init <path> marketplace`) remains equivalent; this skill exists so the clone is not required.

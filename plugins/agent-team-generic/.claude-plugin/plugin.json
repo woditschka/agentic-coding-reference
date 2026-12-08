@@ -1,0 +1,9 @@
+{
+  "name": "agent-team",
+  "description": "Generic agent harness for Claude Code — pipeline agents, skills, hooks, plus the materialize skill that installs the engines.",
+  "version": "0.6.3",
+  "author": {
+    "name": "Agentic Coding Reference"
+  },
+  "license": "MIT"
+}

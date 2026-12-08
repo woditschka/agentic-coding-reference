@@ -1,0 +1,96 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "agentic-harness://schemas/scratch/route-decision.schema.json",
+  "title": "Routing decision (route-decision)",
+  "description": "The decision scripts/agent-team/handoff.py route printed, appended by the engine when root runs route --record, or by route-override for a dispatch a human or the coordinator orders off the table. It records who was dispatched together and why, so no later call has to infer it from agent records. Agents never append it: the append path refuses the type. The record is not substantive: the rows that route on agent records skip it. The append gate reads it and refuses a dispatch-start whose author the slice's latest decision does not name. The router reads it for the standing halt, for a dispatch repeated with no record between, and for an order to grade. See the handoff-routing skill's route-spec.md § Recorded decisions.",
+  "type": "object",
+  "required": [
+    "type",
+    "req_id",
+    "ts",
+    "author",
+    "decision",
+    "rule",
+    "basis"
+  ],
+  "properties": {
+    "type": {
+      "const": "route-decision"
+    },
+    "req_id": {
+      "type": "string",
+      "pattern": "^REQ-[A-Z]+-[0-9]{3}$"
+    },
+    "ts": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "author": {
+      "description": "'route-engine' for a decision route computed; 'root' for an override root records on a human's or the coordinator's order.",
+      "enum": [
+        "route-engine",
+        "root"
+      ]
+    },
+    "decision": {
+      "enum": [
+        "dispatch",
+        "blocked",
+        "escalate"
+      ]
+    },
+    "rule": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "next": {
+      "description": "The agents the decision dispatches, in the order route named them. Absent on a blocked or escalate decision.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+      }
+    },
+    "then": {
+      "description": "The owners a findings round reaches after its first one. Information, never a list to dispatch.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+      }
+    },
+    "basis": {
+      "description": "The number of ledger lines the decision read.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "start": {
+      "description": "The commits the slice started from, written by the engine on the slice's first decision alone, before any dispatch-start. The review plan, the change set every reviewer reads, and the fix-delta baseline compare against them for the rest of the slice, whatever is committed since. Absent on every later decision, on an override, and on a slice that had already started; a slice without it reviews with the full roster.",
+      "type": "object",
+      "required": [
+        "commit"
+      ],
+      "properties": {
+        "commit": {
+          "description": "The project's HEAD commit. A bare hex object name: the consumer resolves it through git before any diff.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{40,64}$"
+        },
+        "members": {
+          "description": "The HEAD commit of each declared workspace member that was checked out, by member key. Absent for a single repository.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40,64}$"
+          }
+        }
+      }
+    },
+    "reason": {
+      "description": "Why an override was ordered. Required on rule 'override'.",
+      "type": "string",
+      "pattern": "\\S",
+      "maxLength": 500
+    }
+  }
+}

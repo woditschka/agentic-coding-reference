@@ -1,0 +1,27 @@
+{
+  "name": "agent-team",
+  "description": "Production agent configurations from the Agentic Coding Reference, as installable plugins for Claude Code.",
+  "owner": {
+    "name": "Agentic Coding Reference"
+  },
+  "metadata": {
+    "version": "0.6.3"
+  },
+  "plugins": [
+    {
+      "name": "agent-team-go",
+      "source": "./plugins/agent-team-go",
+      "description": "Go agent harness for Claude Code — pipeline agents, skills, hooks, plus the materialize skill that installs the engines."
+    },
+    {
+      "name": "agent-team-spring-boot",
+      "source": "./plugins/agent-team-spring-boot",
+      "description": "Java Spring Boot agent harness for Claude Code — pipeline agents, skills, hooks, plus the materialize skill that installs the engines."
+    },
+    {
+      "name": "agent-team-generic",
+      "source": "./plugins/agent-team-generic",
+      "description": "Generic agent harness for Claude Code — pipeline agents, skills, hooks, plus the materialize skill that installs the engines."
+    }
+  ]
+}

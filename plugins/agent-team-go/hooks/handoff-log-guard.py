@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+"""Deny a redirect, a `tee`, or a write-tool call onto the handoff log, and defer everything else.
+
+A PreToolUse backstop over the write tools and Bash: the only sanctioned write
+is `python3 scripts/agent-team/handoff.py append`, and a malformed payload defers. Other
+writers (`cp`, `mv`, `rm`, `sed -i`) and a quoted, escaped, or expanded
+spelling of the path are not read. The path is matched without regard to case,
+repeated slashes, or `.` segments. The deterministic control on every tool is
+`handoff.py validate` in the quality gate.
+"""
+
+import sys
+
+# This check runs on an interpreter older than the code targets. Everything
+# down to the exit stays within what such an interpreter parses and imports.
+if sys.version_info < (3, 11):  # noqa: UP036  # pragma: no cover
+    sys.stderr.write(
+        "handoff-log-guard.py: needs Python 3.11 or later, found "
+        f"{sys.version.split()[0]} at {sys.executable}. "
+        "Install Python 3.11 or later and put it first on the PATH.\n"
+    )
+    raise SystemExit(1)
+
+import json
+import os.path
+import re
+
+DENY_REASON = (
+    "Raw writes to .scratch/handoff.jsonl are prohibited. Append through the "
+    "logic layer instead: python3 scripts/agent-team/handoff.py append <type> with the "
+    "record on stdin via a quoted heredoc (see the handoff-append skill)."
+)
+
+DENY_DECISION = json.dumps(
+    {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": DENY_REASON,
+        }
+    },
+    separators=(",", ":"),
+)
+
+WRITE_TOOLS = frozenset(("Write", "Edit", "MultiEdit", "NotebookEdit"))
+
+# The log path as a file-path target, matched per line after normalising and
+# case-folding: absolute and nested forms count, foo.scratch/... does not. A
+# path argument carrying the log name after a newline still denies.
+FILE_PATH_TARGET = re.compile(r"(^|/)\.scratch/handoff\.jsonl$")
+
+# A physical line is read once, as its whitespace-delimited tokens, so the scan
+# stays linear in the command's length: the hook has a time limit, and a hook
+# that runs out of it denies nothing.
+#
+# The log path inside one token, followed by a hard token end. Repeated slashes
+# and `.` segments between the directory and the file name count as one slash.
+LOG_PATH = re.compile(r"\.scratch(?:/+\.)*/+handoff\.jsonl(?=[;&|)]|\Z)", re.IGNORECASE)
+REDIRECT = ">"
+# A redirect operator with nothing after it takes what follows as its target:
+# `>`, the clobber form `>|`, and the duplicating form `>&`; `>>`, `&>` and
+# `&>>` end in the first.
+OPEN_REDIRECT = re.compile(r">[|&]?\Z")
+# `tee` as a command word: a whole token, or the end of one after an operator.
+TEE_WORD = re.compile(r"(?:\A|[;&|])tee\Z", re.IGNORECASE)
+# `tee` writes every operand, so any options and operands may precede the log.
+# An operator or an input redirect ends the operands.
+OPERAND_END = re.compile(r"[;&|<]")
+
+SANCTIONED_PREFIX = "python3 scripts/agent-team/handoff.py "
+SANCTIONED_LINE_METACHARS = re.compile(r"[;&|>()$`]")
+
+# One left-to-right pass over a line: an escaped character, a heredoc
+# operator, or a quoted segment, whichever starts first. An operator or a quote
+# character inside a quoted segment is therefore never read as its own lexeme.
+# `<<<` is a here-string and opens no body. A quote pair spanning a newline is
+# no lexeme, so a multi-line quoted mention still denies: a recoverable false
+# positive, never a bypass. The shell reads a delimiter up to the end of its
+# word, so an operator is one only when a token end follows the delimiter.
+_LEXEMES = (
+    r"\\."
+    r"|(?<!<)<<(?P<dash>-?)(?P<quote>['\"]?)(?P<delim>[A-Za-z_][A-Za-z0-9_]*)(?P=quote)"
+    r"(?=[\s;&|()<>]|$)"
+    r"|(?P<quoted>'[^'\n]*'|\"(?:\\.|[^\"\\\n])*\")"
+)
+SHELL_LEXEME = re.compile(_LEXEMES)
+# The heredoc reading also stops at a comment: an unquoted `#` at the line
+# start, or after a blank or a command separator, runs to the end of the line.
+# The redirect scan still reads a comment, so a misread `#` hides nothing.
+HEREDOC_LEXEME = re.compile(_LEXEMES + r"|(?:^|(?<=[ \t;&|(]))#.*")
+
+
+def drop_quoted_heredoc_body(first: str, rest: str) -> str:
+    """Return `rest` without the body of each quoted heredoc that `first` opens and `rest` closes."""
+    # A quoted heredoc's body is inert data; `<<-` closes on a tab-indented
+    # delimiter. An unquoted body expands and stays scanned, as do the lines
+    # after a closing delimiter and a body whose delimiter never comes.
+    lines = rest.split("\n") if rest else []
+    kept = []
+    start = 0
+    for marker in HEREDOC_LEXEME.finditer(first):
+        delimiter = marker.group("delim")
+        if delimiter is None:
+            continue
+        indent = "\t" if marker.group("dash") else ""
+        closer = next(
+            (
+                index
+                for index in range(start, len(lines))
+                if lines[index].lstrip(indent) == delimiter
+            ),
+            None,
+        )
+        if closer is None:
+            break
+        if not marker.group("quote"):
+            kept.extend(lines[start : closer + 1])
+        start = closer + 1
+    kept.extend(lines[start:])
+    return "\n".join(kept)
+
+
+def strip_quoted(line: str) -> str:
+    """Return the line with its single-line quoted segments removed."""
+    # A quoted-path redirect is therefore missed by design; the gate's
+    # validate step catches it.
+    return SHELL_LEXEME.sub(
+        lambda lexeme: "" if lexeme.group("quoted") else lexeme.group(0), line
+    )
+
+
+def bash_command_denies(command: str) -> bool:
+    """Report whether the command carries a raw redirect or tee onto the log."""
+    first, _, rest = command.partition("\n")
+    first = first.lstrip()
+    rest = drop_quoted_heredoc_body(first, rest)
+    # A sanctioned handoff.py first line free of shell metacharacters is the
+    # allow hook's jurisdiction and leaves the scan with its inert record
+    # body; its trailing lines stay, so a redirect chained after the heredoc
+    # closer still denies.
+    if first.startswith(SANCTIONED_PREFIX) and not SANCTIONED_LINE_METACHARS.search(
+        first
+    ):
+        scan = rest
+    else:
+        scan = first + "\n" + rest if rest else first
+    return any(_line_writes_log(strip_quoted(line)) for line in scan.split("\n"))
+
+
+def _line_writes_log(line: str) -> bool:
+    """Report whether one line redirects or tees onto the log, in one pass over its tokens."""
+    redirect_open = tee_open = False
+    for token in line.split():
+        if _token_writes_log(token, takes_a_target=redirect_open or tee_open):
+            return True
+        redirect_open = OPEN_REDIRECT.search(token) is not None
+        tee_open = TEE_WORD.search(token) is not None or (
+            tee_open and OPERAND_END.search(token) is None
+        )
+    return False
+
+
+def _token_writes_log(token: str, *, takes_a_target: bool) -> bool:
+    """Report whether a token names the log as the target of a redirect or of an open `tee`.
+
+    The log is a target at the start of its path or under a directory of it.
+    A redirect inside the token reaches it from directly before the path, or
+    from anywhere before the directory.
+    """
+    first_redirect = token.find(REDIRECT)
+    for found in LOG_PATH.finditer(token):
+        at = found.start()
+        under_a_directory = token[at - 1 : at] == "/"
+        if takes_a_target and (at == 0 or under_a_directory):
+            return True
+        if under_a_directory and 0 <= first_redirect < at - 1:
+            return True
+        if OPEN_REDIRECT.search(token[max(at - 2, 0) : at]) is not None:
+            return True
+    return False
+
+
+def decide(payload_text: str) -> str | None:
+    """Return the deny decision for one hook payload, or None to defer."""
+    try:
+        payload = json.loads(payload_text)
+        tool = payload.get("tool_name", "")
+        tool_input = payload.get("tool_input", {})
+    except (json.JSONDecodeError, AttributeError):
+        return None
+    if not isinstance(tool, str) or not isinstance(tool_input, dict):
+        return None
+    if tool in WRITE_TOOLS:
+        denies = _write_targets_log(tool_input)
+    elif tool == "Bash":
+        denies = _bash_writes_log(tool_input)
+    else:
+        denies = False
+    return DENY_DECISION if denies else None
+
+
+def _write_targets_log(tool_input: dict[str, object]) -> bool:
+    return any(
+        isinstance(path, str) and _names_log(path)
+        for path in (tool_input.get("file_path"), tool_input.get("notebook_path"))
+    )
+
+
+def _names_log(path: str) -> bool:
+    # normpath collapses repeated slashes and `.` and `..` segments.
+    return any(
+        FILE_PATH_TARGET.search(os.path.normpath(line).casefold()) is not None
+        for line in path.split("\n")
+    )
+
+
+def _bash_writes_log(tool_input: dict[str, object]) -> bool:
+    command = tool_input.get("command", "")
+    return isinstance(command, str) and bool(command) and bash_command_denies(command)
+
+
+def main() -> int:
+    """Print the decision for the payload on stdin, or nothing to defer."""
+    try:
+        decision = decide(sys.stdin.read())
+    except Exception:  # noqa: BLE001 — a backstop never crashes the permission chain; it defers
+        return 0
+    if decision is not None:
+        print(decision)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

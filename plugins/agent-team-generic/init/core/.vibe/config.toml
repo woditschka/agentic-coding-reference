@@ -1,0 +1,39 @@
+# Mistral Vibe project configuration. Vibe reads it from a trusted folder only.
+# Project-owned: /init writes it once and never overwrites it.
+
+# Vibe searches .vibe/skills/ and .agents/skills/. The harness keeps its skills
+# in .claude/skills/ alone, and this entry adds that tree. The path resolves
+# against the working directory, so a session starts at the project root.
+# The doctor requires this entry.
+skill_paths = [".claude/skills"]
+
+# The approval policy a session starts on. Under smart-approve a classifier
+# model judges each tool call, runs the ones it rates safe and asks for the
+# rest. It is a judgment, not a sandbox: confinement comes from a container
+# such as vibe-dev. This line outranks the same key in ~/.vibe/config.toml. To
+# change it, set "ask" or "accept-edits" here, or start one session with
+# `vibe --approval-policy NAME`.
+default_approval_policy = "smart-approve"
+
+# Vibe rewrites a config whose bash allow-list lacks this marker and adds its
+# read-only defaults. The list below carries them, so the file stays as written.
+applied_migrations = ["bash_read_only_defaults_v1"]
+
+# Shell commands that run without an approval prompt, matched by prefix. A list
+# here replaces Vibe's built-in list, so the defaults of Vibe 3.1.5 are restated
+# first. The last three entries are the harness's engines. The doctor requires
+# the handoff engine alone; the grading and change-set engines are convenience.
+# The defaults are restated unchanged, `find` and `less` included. Vibe's
+# command policy, not the prefix alone, decides a call: a `find` with -exec or
+# -delete still asks.
+[tools.bash]
+allowlist = [
+  "cd", "echo", "git diff", "git log", "git status", "tree", "whoami",
+  "basename", "cat", "comm", "cut", "date", "diff", "dirname", "du", "file",
+  "find", "fmt", "fold", "grep", "head", "join", "less", "ls", "md5sum", "more",
+  "nl", "od", "paste", "pwd", "readlink", "sha1sum", "sha256sum", "shasum",
+  "sort", "stat", "sum", "tac", "tail", "tr", "uname", "uniq", "wc", "which",
+  "python3 scripts/agent-team/handoff.py",
+  "python3 scripts/agent-team/grading.py",
+  "python3 scripts/agent-team/changeset.py",
+]
