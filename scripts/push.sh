@@ -128,11 +128,15 @@ push_marketplace=0
 marketplace_tags=""
 if [ -n "$marketplace_head" ] && [ "$branch" != "$marketplace" ]; then
   remote_marketplace="$(remote_hash "refs/heads/$marketplace")"
-  if [ "$remote_marketplace" != "$marketplace_head" ]; then
+  # A local branch behind the published one has nothing to push.
+  if [ "$remote_marketplace" != "$marketplace_head" ] &&
+    ! git merge-base --is-ancestor "$marketplace_head" "${remote_marketplace:-none}" 2>/dev/null; then
     if [ -n "$remote_marketplace" ] &&
       ! git merge-base --is-ancestor "$remote_marketplace" "$marketplace_head" 2>/dev/null; then
       echo "push: $remote/$marketplace holds commits the local branch does not build on;" >&2
-      echo "      fetch it and build the release on top, then run again" >&2
+      echo "      fetch it, delete the local branch and its unpushed mp-v tags" >&2
+      echo "      (git branch -D $marketplace; git tag -d mp-v<version>), build the" >&2
+      echo "      release again with harness/marketplace-branch.sh, then run again" >&2
       exit 1
     fi
     push_marketplace=1

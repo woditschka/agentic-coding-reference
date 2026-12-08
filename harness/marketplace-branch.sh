@@ -48,7 +48,9 @@ tree_of() {
     die "no release tag $tag"
   git cat-file -e "$tag:$README_TEMPLATE" 2>/dev/null ||
     die "$tag predates the marketplace branch"
-  index="$(mktemp)"
+  # A template under TMPDIR: a bare mktemp leaves it on macOS, and a sandbox
+  # that grants TMPDIR alone refuses the file.
+  index="$(mktemp "${TMPDIR:-/tmp}/marketplace-index.XXXXXX")"
   # git reads an index file or creates one; an empty file is neither.
   rm -f "$index"
   tree="$(
@@ -84,20 +86,54 @@ branch_tip() {
   git rev-parse -q --verify "refs/heads/$BRANCH^{commit}" || true
 }
 
+# The remote a plain `git push` of the checked-out branch would use, the one
+# scripts/push.sh pushes to.
+push_remote() {
+  current="$(git symbolic-ref --quiet --short HEAD || true)"
+  { [ -n "$current" ] && git config "branch.$current.pushRemote"; } ||
+    git config remote.pushDefault ||
+    { [ -n "$current" ] && git config "branch.$current.remote"; } ||
+    echo origin
+}
+
+# True when the first version is older than the second. Both are versions.
+older() {
+  [ "$1" != "$2" ] &&
+    [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | head -n 1)" = "$1" ]
+}
+
 build() {
   version="$1"
   is_version "$version" || die "'$version' is no MAJOR.MINOR.PATCH version"
   tree="$(tree_of "$version")"
   parent="$(branch_tip)"
+  remote="$(push_remote)"
+  published="$(git rev-parse -q --verify "refs/remotes/$remote/$BRANCH^{commit}" || true)"
+  if [ -n "$parent" ] && [ -n "$published" ] &&
+    ! git merge-base --is-ancestor "$published" "$parent"; then
+    # A local branch behind the published one continues from the published one.
+    # One built without it cannot be pushed, and a second build would only
+    # find its own commit again.
+    git merge-base --is-ancestor "$parent" "$published" ||
+      die "$BRANCH does not build on $remote/$BRANCH; delete the local branch and its unpushed mp-v tags (git branch -D $BRANCH; git tag -d mp-v<version>), then build again"
+    parent="$published"
+  fi
   # A clone that never built the branch continues the published one.
-  [ -n "$parent" ] ||
-    parent="$(git rev-parse -q --verify "refs/remotes/origin/$BRANCH^{commit}" || true)"
-  if [ -n "$parent" ] && [ "$(release_of "$parent")" = "$version" ]; then
+  [ -n "$parent" ] || parent="$published"
+  if [ -n "$parent" ]; then
+    held="$(release_of "$parent")"
+    is_version "$held" || die "commit $parent, the tip to build on, is no marketplace commit"
+    # The branch grows by one release at a time and never goes back.
+    if [ "$held" != "$version" ] && ! older "$held" "$version"; then
+      die "$BRANCH is at v$held; v$version is older and is not built on top"
+    fi
+  fi
+  if [ -n "$parent" ] && [ "$held" = "$version" ]; then
     [ "$(git rev-parse "$parent^{tree}")" = "$tree" ] ||
       die "$BRANCH already holds a commit for v$version with other content"
     commit="$parent"
   else
-    # The release's own date, so the same release gives the same commit.
+    # The release's own date: one maintainer's rebuild gives the same commit.
     when="$(git log -1 --format=%cI "v$version")"
     if [ -n "$parent" ]; then
       commit="$(GIT_AUTHOR_DATE="$when" GIT_COMMITTER_DATE="$when" \
@@ -107,13 +143,14 @@ build() {
         git commit-tree "$tree" -m "marketplace v$version")"
     fi
   fi
-  git update-ref "refs/heads/$BRANCH" "$commit"
+  # The tag is checked and made before the branch moves: a refusal changes
+  # nothing, and a build that stops in between is completed by a second run.
   tagged="$(git rev-parse -q --verify "refs/tags/mp-v$version^{commit}" || true)"
-  if [ -z "$tagged" ]; then
-    git tag -a "mp-v$version" -m "marketplace v$version" "$commit"
-  elif [ "$tagged" != "$commit" ]; then
+  if [ -n "$tagged" ] && [ "$tagged" != "$commit" ]; then
     die "tag mp-v$version exists on another commit"
   fi
+  [ -n "$tagged" ] || git tag -a "mp-v$version" -m "marketplace v$version" "$commit"
+  git update-ref "refs/heads/$BRANCH" "$commit"
   echo "marketplace: branch $BRANCH and tag mp-v$version hold the plugins of v$version"
 }
 

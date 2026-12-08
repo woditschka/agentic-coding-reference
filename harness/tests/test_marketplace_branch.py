@@ -127,6 +127,118 @@ class Build(BranchCase):
             self.git("show", f"{BRANCH}:{A_PLUGIN_FILE}"), "the next content"
         )
 
+    def test_an_older_release_is_not_built_on_a_newer_one(self):
+        self.write(A_PLUGIN_FILE, "the next content")
+        self.release(THE_NEXT_RELEASE)
+        self.built(THE_NEXT_RELEASE)
+        tip = self.git("rev-parse", BRANCH)
+
+        result = self.branch_script("build", A_RELEASE)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(f"v{A_RELEASE} is older", result.stderr)
+        self.assertEqual(self.git("rev-parse", BRANCH), tip)
+
+    def test_a_tag_on_another_commit_leaves_the_branch_where_it_was(self):
+        self.built()
+        tip = self.git("rev-parse", BRANCH)
+        self.write(A_PLUGIN_FILE, "the next content")
+        self.release(THE_NEXT_RELEASE)
+        self.git("tag", "-a", f"mp-v{THE_NEXT_RELEASE}", "-m", "x", "HEAD")
+
+        result = self.branch_script("build", THE_NEXT_RELEASE)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("exists on another commit", result.stderr)
+        self.assertEqual(self.git("rev-parse", BRANCH), tip)
+
+    def test_a_tip_that_is_no_marketplace_commit_is_not_built_on(self):
+        self.built()
+        self.a_commit_on_the_branch("a hand-made commit")
+        self.write(A_PLUGIN_FILE, "the next content")
+        self.release(THE_NEXT_RELEASE)
+
+        result = self.branch_script("build", THE_NEXT_RELEASE)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("no marketplace commit", result.stderr)
+
+    def test_versions_compare_by_number_not_by_text(self):
+        for version in ("1.2.9", "1.2.10", "1.10.0"):
+            self.write(A_PLUGIN_FILE, f"content of {version}")
+            self.release(version)
+            self.built(version)
+
+        result = self.branch_script("build", "1.2.10")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("v1.2.10 is older", result.stderr)
+
+    def test_a_local_branch_behind_the_published_one_continues_from_it(self):
+        self.built()
+        stale = self.git("rev-parse", BRANCH)
+        self.write(A_PLUGIN_FILE, "the next content")
+        self.release(THE_NEXT_RELEASE)
+        self.built(THE_NEXT_RELEASE)
+        published = self.git("rev-parse", BRANCH)
+        self.git("update-ref", f"refs/remotes/origin/{BRANCH}", published)
+        self.git("update-ref", f"refs/heads/{BRANCH}", stale)
+        self.write(A_PLUGIN_FILE, "the third content")
+        self.release("1.2.5")
+
+        self.built("1.2.5")
+
+        self.assertEqual(self.git("rev-parse", f"{BRANCH}^"), published)
+
+    def test_the_published_branch_is_read_from_the_push_remote(self):
+        self.built()
+        published = self.git("rev-parse", BRANCH)
+        self.git("update-ref", "-d", f"refs/heads/{BRANCH}")
+        self.git("config", "remote.pushDefault", "upstream")
+        self.git("update-ref", f"refs/remotes/upstream/{BRANCH}", published)
+        self.write(A_PLUGIN_FILE, "the next content")
+        self.release(THE_NEXT_RELEASE)
+
+        self.built(THE_NEXT_RELEASE)
+
+        self.assertEqual(self.git("rev-parse", f"{BRANCH}^"), published)
+
+    def test_a_clone_without_the_branch_continues_the_published_one(self):
+        self.built()
+        self.push("--yes")
+        published = self.git("rev-parse", BRANCH)
+        self.git("update-ref", "-d", f"refs/heads/{BRANCH}")
+        self.git("update-ref", f"refs/remotes/origin/{BRANCH}", published)
+        self.write(A_PLUGIN_FILE, "the next content")
+        self.release(THE_NEXT_RELEASE)
+
+        self.built(THE_NEXT_RELEASE)
+
+        self.assertEqual(self.git("rev-parse", f"{BRANCH}^"), published)
+
+    def test_a_branch_built_without_the_published_one_is_named_with_its_remedy(self):
+        self.built()
+        self.push("--yes")
+        published = self.git("rev-parse", BRANCH)
+        self.git("update-ref", "-d", f"refs/heads/{BRANCH}")
+        self.git("update-ref", "-d", f"refs/remotes/origin/{BRANCH}")
+        self.write(A_PLUGIN_FILE, "the next content")
+        self.release(THE_NEXT_RELEASE)
+        self.built(THE_NEXT_RELEASE)
+        self.git("update-ref", f"refs/remotes/origin/{BRANCH}", published)
+
+        result = self.branch_script("build", THE_NEXT_RELEASE)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("does not build on origin", result.stderr)
+        self.assertIn(f"git branch -D {BRANCH}", result.stderr)
+
+        self.git("branch", "-D", BRANCH)
+        self.git("tag", "-d", f"mp-v{THE_NEXT_RELEASE}")
+        self.built(THE_NEXT_RELEASE)
+
+        self.assertEqual(self.git("rev-parse", f"{BRANCH}^"), published)
+
     def test_a_version_without_a_release_tag_is_refused(self):
         result = self.branch_script("build", "9.9.9")
 
@@ -247,14 +359,36 @@ class Pushed(BranchCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("not the plugins of a release", result.stderr)
 
-    def test_a_slim_tag_on_another_commit_is_refused(self):
+    def test_a_slim_tag_on_a_commit_with_other_content_is_refused(self):
         self.built()
+        self.write(A_PLUGIN_FILE, "the next content")
+        self.release(THE_NEXT_RELEASE)
         self.push("--yes")
-        self.git("tag", "-a", "mp-v9.9.9", "-m", "x", "HEAD")
+        self.git("tag", "-a", f"mp-v{THE_NEXT_RELEASE}", "-m", "x", "HEAD")
 
-        result = self.git_fails("push", "origin", "mp-v9.9.9")
+        result = self.git_fails("push", "origin", f"mp-v{THE_NEXT_RELEASE}")
 
         self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            f"does not hold the plugins of v{THE_NEXT_RELEASE}", result.stderr
+        )
+        self.assertEqual(self.pushed_ref(f"refs/tags/mp-v{THE_NEXT_RELEASE}"), "")
+
+    def test_a_local_branch_behind_the_remote_one_does_not_stop_the_push(self):
+        self.built()
+        stale = self.git("rev-parse", BRANCH)
+        self.write(A_PLUGIN_FILE, "the next content")
+        self.release(THE_NEXT_RELEASE)
+        self.built(THE_NEXT_RELEASE)
+        self.push("--yes")
+        published = self.git("rev-parse", BRANCH)
+        self.git("update-ref", f"refs/heads/{BRANCH}", stale)
+        self.commit("later")
+
+        result = self.push("--yes")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.pushed_ref(f"refs/heads/{BRANCH}"), published)
 
     def test_a_remote_branch_the_local_one_does_not_build_on_stops_the_push(self):
         self.built()
@@ -270,6 +404,7 @@ class Pushed(BranchCase):
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("does not build on", result.stderr)
+        self.assertIn(f"git branch -D {BRANCH}", result.stderr)
         self.assertEqual(len(self.battery_runs()), 1)
 
 

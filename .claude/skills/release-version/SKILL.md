@@ -7,7 +7,9 @@ description: >-
   (/scan-plugins static) without a difference first. On confirmation it runs
   harness/release-version.sh, which stamps harness/VERSION (+ release date),
   runs propagate-harness.sh (propagate + full battery), then creates the local
-  chore(release) commit and the annotated v<VERSION> tag. It STOPS there and
+  chore(release) commit and the annotated v<VERSION> tag, and builds the
+  release's commit on the local marketplace branch with the tag
+  mp-v<VERSION>. It STOPS there and
   prints the push command; it never pushes or publishes unasked. Run on a
   clean tree once the feature work is committed. Root-only (Claude Code).
 compatibility: claude-code
@@ -47,6 +49,12 @@ here and says so. With plugins unchanged since the record the owner decides
 whether the cut goes on; with a changed plugin the script refuses it. Offer
 the model stage once (`/scan-plugins model`): its findings are read before the
 cut and never block it.
+
+A **current marketplace branch**. The release adds one commit to the
+`marketplace` branch, on top of the published one. Run `git fetch` first, or
+have the owner run it, so the push remote's `marketplace` is current. A clone
+that builds without it cannot push the branch: `scripts/push.sh` refuses it
+and names the remedy.
 
 ## Process
 
