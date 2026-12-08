@@ -57,9 +57,9 @@ mode = "allow-list"
 #   grep TCP_DENIED ~/.config/opencode-dev/last-egress.log
 allow = [
   # OpenCode's catalog, fetched at startup. A refusal is harmless: the session
-  # falls back to the bundled snapshot. opencode.ai (login to its own provider,
-  # share links) is not listed: it accepts authenticated uploads, so add it
-  # only for a session that uses that provider.
+  # falls back to the bundled snapshot. opencode.ai (login to its own
+  # provider, the update check) is not listed: it accepts authenticated
+  # uploads, so add it only for a session that uses that provider.
   "models.opencode.ai",
   # The model provider is the operator's choice, so none is implied: a session
   # that cannot reach its provider cannot work. Add exactly the hosts the

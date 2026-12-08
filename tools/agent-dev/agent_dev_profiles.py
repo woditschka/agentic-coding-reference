@@ -223,11 +223,15 @@ OPENCODE_PREPARE = (
 def opencode_session_settings(config: Config, *, open_weight: bool) -> str:
     """Render the JSON the launcher passes as OPENCODE_CONFIG_CONTENT, one document."""
     # The inline config loads after the project's files, so a project's own
-    # provider entry cannot redirect the session past the proxy. The update
-    # check is off because the session has no route to the release channel.
+    # provider entry cannot redirect the session past the proxy. `update`
+    # states the intent: OpenCode reads it from the global config alone, so
+    # the check still runs and the proxy refuses it. `share` is disabled
+    # because the config schema still carries the key, and a project's own
+    # file could otherwise set it to `auto`.
     settings: dict[str, object] = {
         "$schema": "https://opencode.ai/config.json",
         "update": "disable",
+        "share": "disabled",
     }
     if open_weight:
         if config.open_weight is None:

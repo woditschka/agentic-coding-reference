@@ -156,6 +156,7 @@ class ClaudeSettings(unittest.TestCase):
 OPENCODE_TOP_LEVEL_KEYS = {
     "$schema",
     "update",
+    "share",
     "providers",
     "model",
     "agents",
@@ -169,6 +170,7 @@ class OpenCodeSettings(unittest.TestCase):
     def test_without_ow_the_update_check_is_off_and_no_provider_is_set(self):
         settings = self.settings(a_config(), open_weight=False)
         self.assertEqual(settings["update"], "disable")
+        self.assertEqual(settings["share"], "disabled")
         self.assertNotIn("providers", settings)
 
     def test_every_top_level_key_is_one_the_schema_accepts(self):

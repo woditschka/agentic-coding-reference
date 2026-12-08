@@ -274,6 +274,7 @@ OPENCODE_PERMISSION_ACTIONS = frozenset(
         "webfetch",
         "websearch",
         "generate_image",
+        "browser",
         "external_directory",
         "execute",
         "opencode_list_mcp_resources",

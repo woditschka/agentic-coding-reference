@@ -7,13 +7,7 @@ mode: subagent
 model: openrouter/anthropic/claude-sonnet-5.5
 steps: 40
 permissions:
-  - { action: read, resource: "*", effect: allow }
-  - { action: grep, resource: "*", effect: allow }
-  - { action: glob, resource: "*", effect: allow }
   - { action: edit, resource: "*", effect: deny }
-  - { action: shell, resource: "*", effect: allow }
-  - { action: webfetch, resource: "*", effect: allow }
-  - { action: websearch, resource: "*", effect: allow }
   - { action: question, resource: "*", effect: deny }
   - { action: subagent, resource: "*", effect: deny }
 ---

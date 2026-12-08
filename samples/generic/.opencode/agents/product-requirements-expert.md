@@ -7,11 +7,6 @@ mode: subagent
 model: openrouter/anthropic/claude-opus-5.5
 steps: 40
 permissions:
-  - { action: read, resource: "*", effect: allow }
-  - { action: grep, resource: "*", effect: allow }
-  - { action: glob, resource: "*", effect: allow }
-  - { action: edit, resource: "*", effect: allow }
-  - { action: shell, resource: "*", effect: allow }
   - { action: webfetch, resource: "*", effect: deny }
   - { action: websearch, resource: "*", effect: deny }
   - { action: question, resource: "*", effect: deny }
