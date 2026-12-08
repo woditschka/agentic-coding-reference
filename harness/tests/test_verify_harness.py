@@ -350,7 +350,7 @@ class OpencodePermissionProblems(unittest.TestCase):
 
     def test_a_mirror_that_omits_the_question_denial_is_a_problem(self):
         problems = self._problems(
-            '{ action: read, resource: "*", effect: allow }',
+            '{ action: edit, resource: "*", effect: deny }',
             '{ action: subagent, resource: "*", effect: deny }',
         )
         self.assertEqual(len(problems), 1)
@@ -358,20 +358,28 @@ class OpencodePermissionProblems(unittest.TestCase):
 
     def test_a_question_denial_satisfies_the_required_denials(self):
         problems = self._problems(
-            '{ action: read, resource: "*", effect: allow }',
+            '{ action: edit, resource: "*", effect: deny }',
             '{ action: question, resource: "*", effect: deny }',
         )
         self.assertEqual(problems, [])
+
+    def test_an_allow_rule_is_a_problem(self):
+        problems = self._problems(
+            '{ action: question, resource: "*", effect: deny }',
+            '{ action: shell, resource: "*", effect: allow }',
+        )
+        self.assertEqual(len(problems), 1)
+        self.assertIn("`shell` allowed", problems[0])
 
     def test_a_wildcard_denial_covers_the_question(self):
         self.assertEqual(
             self._problems('{ action: "*", resource: "*", effect: deny }'), []
         )
 
-    def test_a_later_rule_that_allows_the_question_undoes_the_denial(self):
+    def test_a_later_rule_that_asks_the_question_undoes_the_denial(self):
         problems = self._problems(
             '{ action: question, resource: "*", effect: deny }',
-            '{ action: question, resource: "*", effect: allow }',
+            '{ action: question, resource: "*", effect: ask }',
         )
         self.assertEqual(len(problems), 1)
         self.assertIn("`question` not denied", problems[0])
@@ -392,10 +400,10 @@ class OpencodePermissionProblems(unittest.TestCase):
         self.assertTrue(any("unread `permissions` line" in p for p in problems))
         self.assertTrue(any("`question` not denied" in p for p in problems))
 
-    def test_a_later_wider_pattern_that_allows_the_question_undoes_the_denial(self):
+    def test_a_later_wider_pattern_that_asks_the_question_undoes_the_denial(self):
         problems = self._problems(
             '{ action: question, resource: "*", effect: deny }',
-            '{ action: "quest*", resource: "**", effect: allow }',
+            '{ action: "quest*", resource: "**", effect: ask }',
         )
         self.assertEqual(len(problems), 1)
         self.assertIn("`question` not denied", problems[0])
@@ -417,7 +425,7 @@ class OpencodePermissionProblems(unittest.TestCase):
     def test_an_action_name_of_the_one_x_line_is_unknown(self):
         problems = self._problems(
             '{ action: question, resource: "*", effect: deny }',
-            '{ action: bash, resource: "*", effect: allow }',
+            '{ action: bash, resource: "*", effect: deny }',
         )
         self.assertEqual(len(problems), 1)
         self.assertIn("unknown OpenCode permission action `bash`", problems[0])

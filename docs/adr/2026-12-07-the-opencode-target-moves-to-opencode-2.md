@@ -32,7 +32,7 @@ Option 3. The target is written for OpenCode 2 alone; nothing of the 1.x form st
 
 - **The package.** The `opencode-dev` image installs `@opencode/cli` on major line 2.
 - **A server of its own.** The launcher switches the shared background service off before OpenCode starts. Each command then runs its own server.
-- **The agent files are native.** Each mirror head carries `description`, `mode`, `model`, `steps` and an ordered `permissions` list in the 2.x action names: `shell`, `subagent`, `edit`. A mirror states its denials alone. Every agent starts from a policy that allows each action, and an agent file's rules apply last. An allow rule there would add nothing and would override a project's own denial. Skills, MCP tools and outside paths have no rule and rest on the 2.x default.
+- **The agent files are native.** Each mirror head carries `description`, `mode`, `model`, `steps` and an ordered `permissions` list in the 2.x action names: `shell`, `subagent`, `edit`. A mirror states its denials alone, and the battery fails an allow rule. Every agent starts from a policy that allows each action, and an agent file's rules apply last. An allow rule there would add nothing and would override a project's own denial. Skills, MCP tools and outside paths have no rule and rest on the 2.x default.
 - **`temperature` leaves the mirrors.** 2.x reads it on a model variant alone, and no measurement rests on the two values in use.
 - **`toolCallBudget` leaves the OpenCode mirrors.** The key is the harness's own, and a native file reports it at each load. A session without needless warnings outweighs the number an agent held its dispatch length against. The Vibe mirrors already go without it. The `steps` cap stays.
 - **Paths outside the project follow the 2.x default.** A mirror states no rule for them: an agent file's rule would override the grants a product workspace writes for its members. A project that wants the question back adds one rule to its own config, which the guide shows.
@@ -53,7 +53,7 @@ Option 3. The target is written for OpenCode 2 alone; nothing of the 1.x form st
 
 - A project on OpenCode 1 is not served from this release on. The native files load on 2.x alone.
 - On OpenCode an agent reads and edits outside the project without a question, where 1.x asked. The dev container confines it; a session on the host is confined by the project's own rule or not at all.
-- An action without a denial is allowed. Every connected MCP tool, code execution and image generation are open to each OpenCode agent, where its Claude Code file grants a named few. A rule that denies everything first would also override a product workspace's grants.
+- An action without a denial is allowed. Every connected MCP tool, code execution and image generation are open to each OpenCode agent, where its Claude Code file grants a named few. The browser is denied with the web tools. A rule that denies everything first would also override a product workspace's grants.
 - No tool-call budget reaches an OpenCode agent, so its length check has no number to hold an estimate against. The turn cap is the one limit left, and the tool enforces it.
 - 2.x changes fast: 55 releases in 12 weeks. A fact read at 2.4.5 can be wrong at the next release, and nothing but `update-research` notices.
 - The stop guard stays unavailable on OpenCode: no documented hook holds a session open.

@@ -910,6 +910,15 @@ def _opencode_permission_problems(file: Path, content: str) -> list[str]:
         for action in sorted(OPENCODE_REQUIRED_DENIALS)
         if _opencode_effect(rules, action) != "deny"
     )
+    # Every agent starts from a policy that allows each action, and an agent
+    # file's rules apply last: an allow rule adds nothing there and overrides
+    # a project's own denial.
+    problems.extend(
+        f"`{action}` allowed in {rel(file)} — a shipped agent states its "
+        "denials alone; an allow rule overrides the project's own rules"
+        for action, _resource, effect in rules
+        if effect == "allow"
+    )
     return problems
 
 

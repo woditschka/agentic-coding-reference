@@ -226,7 +226,7 @@ def opencode_session_settings(config: Config, *, open_weight: bool) -> str:
     # provider entry cannot redirect the session past the proxy. `update`
     # states the intent: OpenCode reads it from the global config alone, so
     # the check still runs and the proxy refuses it. `share` is disabled
-    # because the config schema still carries the key, and a project's own
+    # because the config schema carries the key, and a project's own
     # file could otherwise set it to `auto`.
     settings: dict[str, object] = {
         "$schema": "https://opencode.ai/config.json",
