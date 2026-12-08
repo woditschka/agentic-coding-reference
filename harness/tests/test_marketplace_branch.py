@@ -374,6 +374,94 @@ class Pushed(BranchCase):
         )
         self.assertEqual(self.pushed_ref(f"refs/tags/mp-v{THE_NEXT_RELEASE}"), "")
 
+    def test_a_marketplace_commit_on_other_history_is_refused(self):
+        self.built()
+        tree = self.git("rev-parse", f"{BRANCH}^{{tree}}")
+        commit = self.git(
+            "commit-tree", tree, "-p", "HEAD", "-m", f"marketplace v{A_RELEASE}"
+        )
+
+        result = self.branch_script("verify", commit, f"refs/heads/{BRANCH}")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("carries a commit that is no marketplace commit", result.stderr)
+
+    def test_an_earlier_commit_with_other_content_is_refused(self):
+        tree = self.git("rev-parse", "HEAD^{tree}")
+        root = self.git("commit-tree", tree, "-m", f"marketplace v{A_RELEASE}")
+        self.git("update-ref", f"refs/heads/{BRANCH}", root)
+        self.write(A_PLUGIN_FILE, "the next content")
+        self.release(THE_NEXT_RELEASE)
+        self.built(THE_NEXT_RELEASE)
+
+        result = self.branch_script("check")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(f"does not hold the plugins of v{A_RELEASE}", result.stderr)
+
+    def test_a_slim_tag_on_another_release_s_commit_is_refused(self):
+        self.built()
+        commit = self.git("rev-parse", BRANCH)
+
+        result = self.branch_script("verify", commit, "refs/tags/mp-v1.2.3")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        tree = self.git("rev-parse", f"{BRANCH}^{{tree}}")
+        other = self.git("commit-tree", tree, "-m", "marketplace v9.9.9")
+        result = self.branch_script("verify", other, f"refs/tags/mp-v{A_RELEASE}")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(f"no marketplace commit of v{A_RELEASE}", result.stderr)
+
+    def test_a_slim_tag_with_other_content_is_refused_without_the_hook(self):
+        self.built()
+        self.push("--yes")
+        self.git("config", "--unset", "core.hooksPath")
+        self.a_commit_on_the_branch(f"marketplace v{A_RELEASE}")
+        self.git("push", "-q", "origin", BRANCH)
+        self.git("tag", "-d", f"mp-v{A_RELEASE}")
+        self._git(self.remote, "tag", "-d", f"mp-v{A_RELEASE}")
+        self.git("tag", "-a", f"mp-v{A_RELEASE}", "-m", "x", BRANCH)
+        self.commit("later")
+
+        result = self.push("--yes")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(f"tag mp-v{A_RELEASE} is not the plugins", result.stderr)
+        self.assertEqual(self.pushed_ref(f"refs/tags/mp-v{A_RELEASE}"), "")
+
+    def test_a_branch_with_other_content_is_refused_without_the_hook(self):
+        self.built()
+        self.a_commit_on_the_branch(f"marketplace v{A_RELEASE}")
+        self.git("config", "--unset", "core.hooksPath")
+
+        result = self.push("--yes")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("not the plugins of a release", result.stderr)
+        self.assertEqual(self.pushed_ref(f"refs/heads/{BRANCH}"), "")
+        self.assertEqual(self.battery_runs(), [])
+
+    def test_a_remote_branch_this_clone_has_not_fetched_asks_for_a_fetch(self):
+        self.built()
+        self.push("--yes")
+        published = self.git("rev-parse", BRANCH)
+        other = self._git(
+            self.remote,
+            "commit-tree",
+            f"{published}^{{tree}}",
+            "-p",
+            published,
+            "-m",
+            "x",
+        )
+        self._git(self.remote, "update-ref", f"refs/heads/{BRANCH}", other)
+        self.commit("later")
+
+        result = self.push("--yes")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("git fetch origin", result.stderr)
+
     def test_a_local_branch_behind_the_remote_one_does_not_stop_the_push(self):
         self.built()
         stale = self.git("rev-parse", BRANCH)

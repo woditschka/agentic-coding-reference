@@ -51,8 +51,8 @@ the model stage once (`/scan-plugins model`): its findings are read before the
 cut and never block it.
 
 A **current marketplace branch**. The release adds one commit to the
-`marketplace` branch, on top of the published one. Run `git fetch` first, or
-have the owner run it, so the push remote's `marketplace` is current. A clone
+`marketplace` branch, on top of the published one. Run `git fetch <push remote>` first,
+or have the owner run it, so that remote's `marketplace` is current. A clone
 that builds without it cannot push the branch: `scripts/push.sh` refuses it
 and names the remedy.
 

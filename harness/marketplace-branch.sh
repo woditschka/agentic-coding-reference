@@ -171,6 +171,19 @@ verify() {
     die "v$version is not part of the checked-out history"
   [ "$(git rev-parse "$commit^{tree}")" = "$(tree_of "$version")" ] ||
     die "$ref does not hold the plugins of v$version"
+  [ "$(release_of "$commit")" = "$version" ] ||
+    die "the commit $ref names is no marketplace commit of v$version"
+  # Every commit beneath is held the same way: a push publishes them all, and
+  # one with other content would publish it beside the plugins.
+  for beneath in $(git rev-list "$commit^@"); do
+    earlier="$(release_of "$beneath")"
+    is_version "$earlier" ||
+      die "$ref carries a commit that is no marketplace commit"
+    git rev-parse -q --verify "refs/tags/v$earlier^{commit}" >/dev/null ||
+      die "$ref carries a commit for v$earlier, which is no release"
+    [ "$(git rev-parse "$beneath^{tree}")" = "$(tree_of "$earlier")" ] ||
+      die "$ref carries a commit that does not hold the plugins of v$earlier"
+  done
 }
 
 check() {

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Cut one lockstep harness version: stamp VERSION (+ its release date), run
 # propagate-harness.sh (propagate + full battery), then create the release commit and
-# the annotated v<VERSION> tag. Stops there — it never pushes; it prints the
-# push command instead. The /release-version skill is the interactive
+# the annotated v<VERSION> tag, and build the release's commit on the local
+# marketplace branch with the tag mp-v<VERSION>. Stops there — it never
+# pushes; it prints the push command instead. The /release-version skill is the interactive
 # front-end: it evaluates the semver bump and confirms with the user, then
 # calls this with the agreed version.
 #

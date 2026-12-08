@@ -129,12 +129,22 @@ marketplace_tags=""
 if [ -n "$marketplace_head" ] && [ "$branch" != "$marketplace" ]; then
   remote_marketplace="$(remote_hash "refs/heads/$marketplace")"
   # A local branch behind the published one has nothing to push.
-  if [ "$remote_marketplace" != "$marketplace_head" ] &&
-    ! git merge-base --is-ancestor "$marketplace_head" "${remote_marketplace:-none}" 2>/dev/null; then
+  if [ -n "$remote_marketplace" ] && [ "$remote_marketplace" != "$marketplace_head" ] &&
+    ! git cat-file -e "$remote_marketplace^{commit}" 2>/dev/null; then
+    echo "push: $remote/$marketplace holds commits this clone has not fetched;" >&2
+    echo "      run: git fetch $remote $marketplace, then run again" >&2
+    exit 1
+  fi
+  behind=0
+  if [ -n "$remote_marketplace" ] &&
+    git merge-base --is-ancestor "$marketplace_head" "$remote_marketplace" 2>/dev/null; then
+    behind=1
+  fi
+  if [ "$remote_marketplace" != "$marketplace_head" ] && [ "$behind" -eq 0 ]; then
     if [ -n "$remote_marketplace" ] &&
       ! git merge-base --is-ancestor "$remote_marketplace" "$marketplace_head" 2>/dev/null; then
       echo "push: $remote/$marketplace holds commits the local branch does not build on;" >&2
-      echo "      fetch it, delete the local branch and its unpushed mp-v tags" >&2
+      echo "      delete the local branch and its unpushed mp-v tags" >&2
       echo "      (git branch -D $marketplace; git tag -d mp-v<version>), build the" >&2
       echo "      release again with harness/marketplace-branch.sh, then run again" >&2
       exit 1
@@ -146,6 +156,20 @@ if [ -n "$marketplace_head" ] && [ "$branch" != "$marketplace" ]; then
       [ -n "$(remote_hash "refs/tags/$tag")" ] || printf '%s ' "$tag"
     done
   )"
+  # Held here as the hook holds them, so a clone without the hook pushes no
+  # other content under these names.
+  if [ "$push_marketplace" -eq 1 ]; then
+    sh harness/marketplace-branch.sh verify "$marketplace_head" "refs/heads/$marketplace" </dev/null || {
+      echo "push: $marketplace is not the plugins of a release; nothing was pushed" >&2
+      exit 1
+    }
+  fi
+  for tag in $marketplace_tags; do
+    sh harness/marketplace-branch.sh verify "$(git rev-parse "refs/tags/$tag^{commit}")" "refs/tags/$tag" </dev/null || {
+      echo "push: tag $tag is not the plugins of a release; nothing was pushed" >&2
+      exit 1
+    }
+  done
 fi
 
 if [ "$push_branch" -eq 0 ] && [ -z "$tags" ] &&

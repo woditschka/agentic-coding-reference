@@ -43,7 +43,8 @@ The branch carries the files the recorded scan read ([ADR](2026-12-07-a-release-
 - A user who omits the ref still clones the whole reference. Nothing on `main` redirects them.
 - The release flow builds, checks and pushes a second ref, and a release cut on a clone that lacks the branch continues the published one only after a fetch.
 - The branch starts with the first release cut after this decision. Earlier releases have no slim tag: their tags hold no README template to build from.
-- The hook holds the pushed tip to its release. It does not walk the commits beneath a tip pushed for the first time.
+- The hook and the push command hold the pushed tip and every commit beneath it to its release. Each check rebuilds one tree per release on the branch.
+- A clone that holds a local branch fails the battery once a newer release tag is in its history, until the branch is built for that release.
 - The branch README is one more generated text, and a change to its template shows at the next release.
 - How Claude Code refreshes a marketplace added at a tag ref is not documented beyond "pin".
 
