@@ -8,6 +8,9 @@ A release upgrades a project from its own minor line or the line before; an olde
 
 ## [Unreleased]
 
+- The OpenCode agent files are written for OpenCode 2. A project on OpenCode 1 upgrades the tool first: remove the `opencode-ai` package, then `npm i -g @opencode/cli`.
+- On OpenCode 2 an agent reads and edits outside the project without asking. One rule in the project's `opencode.json` brings the question back: the [cross-tool guide](docs/cross-tool-strategy.md#the-gotchas), item 3.
+- `opencode-dev` installs OpenCode 2. Rebuild the image with `opencode-dev update`.
 - The plugins are also published alone: `/plugin marketplace add woditschka/agentic-coding-reference#marketplace` fetches the three plugins without the rest of the reference and follows each release. `#mp-v<version>` names one release. The [adoption guide](docs/adoption-guide.md#distribution-channels) has the settings form.
 
 **To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update.

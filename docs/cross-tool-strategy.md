@@ -1,6 +1,6 @@
 # Cross-Tool Strategy: Compatibility, IDE Paths, and Tool Choice
 
-**Status:** Version-stamped snapshot — model names, GA dates, provider counts, and version pins reflect each tool's state as of mid-2026. `update-research` refreshes this document; the durable architecture lives in [`specialist-agent-workflow.md`](specialist-agent-workflow.md). The Mistral Vibe columns are read from Vibe's source at Mistral Vibe 3.1.5 (2026-11-24). The Mistral Vibe target's known gaps are listed under [§ Mistral Vibe Known Gaps](#mistral-vibe-known-gaps).
+**Status:** Version-stamped snapshot — model names, GA dates, provider counts, and version pins reflect each tool's state as of mid-2026. `update-research` refreshes this document; the durable architecture lives in [`specialist-agent-workflow.md`](specialist-agent-workflow.md). The OpenCode columns are read from the documentation and source of OpenCode 2.4.5 (2026-12-04). The Mistral Vibe columns are read from Vibe's source at Mistral Vibe 3.1.5 (2026-11-24). The Mistral Vibe target's known gaps are listed under [§ Mistral Vibe Known Gaps](#mistral-vibe-known-gaps).
 **Primary Tool:** Claude Code · **Secondary:** GitHub Copilot CLI, OpenCode, Mistral Vibe ([known gaps](#mistral-vibe-known-gaps))
 
 > **Scope note:** This guide describes cross-tool support for the sample projects (`samples/go/`, `samples/java-spring-boot/`, and `samples/generic/`). The root of this reference monorepo is itself maintained with Claude Code only. The multi-tool layout (`.github/agents/`, `.opencode/`, `.vibe/`) lives inside each sample, not at the root.
@@ -25,7 +25,7 @@ This document makes three decisions and carries the evidence behind them. They a
 
 All four tools read `AGENTS.md` at the project root natively. OpenCode reads it as its primary rules file. Copilot CLI reads it as always-on instructions. Mistral Vibe reads it from a trusted folder and reads no other rules filename. Claude Code reads it when no `CLAUDE.md` variant exists in the working directory or above it ([ADR 2026-11-24](adr/2026-11-24-agents-md-as-the-rules-file.md)).
 
-A second rules file breaks this. Claude Code reads `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` in place of `AGENTS.md` and gives no error: the session starts without the project rules. Copilot CLI merges `CLAUDE.md` and `.github/copilot-instructions.md` with `AGENTS.md` additively, which duplicates or conflicts. OpenCode ignores `CLAUDE.md` once `AGENTS.md` exists. Mistral Vibe never reads one. One file. Four tools. Zero duplication.
+A second rules file breaks this. Claude Code reads `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` in place of `AGENTS.md` and gives no error: the session starts without the project rules. Copilot CLI merges `CLAUDE.md` and `.github/copilot-instructions.md` with `AGENTS.md` additively, which duplicates or conflicts. OpenCode reads a `CLAUDE.md` only in a directory that has no `AGENTS.md`. Mistral Vibe never reads one. One file. Four tools. Zero duplication.
 
 Claude Code behavior, measured on 2.1.331 with headless runs and the debug log's list of loaded files (2026-11-24):
 
@@ -79,16 +79,16 @@ Claude Code, Copilot CLI and OpenCode discover skills at `.claude/skills/*/SKILL
 
 | Feature | Claude Code | GitHub Copilot CLI | OpenCode | Mistral Vibe |
 |---|---|---|---|---|
-| **Agent format** | `.md` with YAML frontmatter | `.agent.md` with YAML frontmatter | `.md` with YAML frontmatter or JSON in `opencode.json` | `.toml`, one file per agent; the file name is the agent name |
+| **Agent format** | `.md` with YAML frontmatter | `.agent.md` with YAML frontmatter | `.md` with YAML frontmatter, or an `agents` entry in `opencode.json` | `.toml`, one file per agent; the file name is the agent name |
 | **Project path** | `.claude/agents/*.md` | `.github/agents/*.agent.md` | `.opencode/agents/*.md` | `.vibe/agents/*.toml` |
 | **Global path** | `~/.claude/agents/*.md` | `~/.copilot/agents/*.agent.md` | `~/.config/opencode/agents/*.md` | `~/.vibe/agents/*.toml` |
-| **Key frontmatter** | `name`, `description`, `tools`, `disallowedTools`, `model`, `effort`, `maxTurns`, `hooks`, `skills`, `isolation`, `background` | `name`, `description`, `tools`, `model` (supports fallback chains), `hooks`, `mcp-servers`, `handoffs` | `description`, `mode`, `model`, `temperature`, `permission`, `steps`, `hidden`, `top_p`, `color`, `prompt`, `disable` | Top-level TOML keys: `description`, `display_name`, `instructions`, `agent_type`, `safety`, `active_model`, `models`, `providers`, `allowed_models`, `compaction_model`, `vision_model`, `auto_compact_threshold`, `enabled_tools`, `disabled_tools`, `enabled_skills`, `disabled_skills`, `skill_paths`, `system_prompt_id`, `system_prompt_behavior`, `tools` |
-| **Subagent spawning** | Automatic (by description) or explicit | Automatic or explicit | Automatic or `@mention` | The model calls `agents.spawn`; `config_name` loads the definition, and a spawn without it starts a generic subagent |
-| **Multi-agent coord** | Agent Teams (experimental) | `/fleet` (parallel subagents) | Not built-in | Up to 32 live subagents, one level deep; `agents.send_message` reaches an idle child |
-| **Background delegation** | `background` frontmatter field | `&` prefix delegates to cloud agent | Not built-in | `agents.spawn` returns at once; the `wait` tool collects child results |
+| **Key frontmatter** | `name`, `description`, `tools`, `disallowedTools`, `model`, `effort`, `maxTurns`, `hooks`, `skills`, `isolation`, `background` | `name`, `description`, `tools`, `model` (supports fallback chains), `hooks`, `mcp-servers`, `handoffs` | `name`, `description`, `mode`, `model`, `steps`, `permissions`, `hidden`, `color`, `disabled`, `request` | Top-level TOML keys: `description`, `display_name`, `instructions`, `agent_type`, `safety`, `active_model`, `models`, `providers`, `allowed_models`, `compaction_model`, `vision_model`, `auto_compact_threshold`, `enabled_tools`, `disabled_tools`, `enabled_skills`, `disabled_skills`, `skill_paths`, `system_prompt_id`, `system_prompt_behavior`, `tools` |
+| **Subagent spawning** | Automatic (by description) or explicit | Automatic or explicit | The model calls the `subagent` tool with the agent's id | The model calls `agents.spawn`; `config_name` loads the definition, and a spawn without it starts a generic subagent |
+| **Multi-agent coord** | Agent Teams (experimental) | `/fleet` (parallel subagents) | Subagents one level deep by default; a child continues by its session id | Up to 32 live subagents, one level deep; `agents.send_message` reaches an idle child |
+| **Background delegation** | `background` frontmatter field | `&` prefix delegates to cloud agent | Every subagent runs in the background; the parent receives a report when the child goes idle | `agents.spawn` returns at once; the `wait` tool collects child results |
 | **Built-in subagents** | Explore, Plan, General-purpose, Bash | Explore, Task, Code Review, Plan | Build, Plan, General, Explore | Explore |
 
-Besides each tool's own keys, the harness adds two of its own on shipped agent files: `toolCallBudget` (every frontmatter surface) and `variant-of` (`.claude/agents` only). The latter is the render key marking a tier variant ([ADR 2026-09-01](adr/2026-06-11-model-tiering.md)). Both ride as unknown keys the tools tolerate; a table refresh from upstream docs never carries them. The Vibe heads carry neither: Vibe reports a key outside its schema as a config issue and refuses it under `strict_config`. No budget reaches a Vibe agent: the bodies name the `toolCallBudget` key, the head lacks it, and prose carries no number.
+Besides each tool's own keys, the harness adds two of its own on shipped agent files: `toolCallBudget` (`.claude/agents` and `.github/agents`) and `variant-of` (`.claude/agents` only). The latter is the render key marking a tier variant ([ADR 2026-09-01](adr/2026-06-11-model-tiering.md)). Both ride as unknown keys those two tools tolerate; a table refresh from upstream docs never carries them. The OpenCode and Vibe files carry neither. OpenCode logs a warning at each load for a key outside its native set. Vibe reports such a key as a config issue and refuses it under `strict_config`. No budget reaches an OpenCode or a Vibe agent: the bodies name the `toolCallBudget` key, the file lacks it, and prose carries no number.
 
 **Decision: Thin agents, portable skills — define agents per-tool.**
 
@@ -101,7 +101,7 @@ The model pins name the same release in each tool's syntax on three tools. Mistr
 | Sonnet | `claude-sonnet-5-5` | `openrouter/anthropic/claude-sonnet-5.5` | `['Claude Sonnet 5.5 (copilot)', 'Claude Sonnet 5 (copilot)']` | `mistral-large-4-0` |
 | Opus | `claude-opus-5-5` | `openrouter/anthropic/claude-opus-5.5` | `['Claude Opus 5.5 (copilot)', 'Claude Opus 5 (copilot)']` | `mistral-large-4-0` |
 
-The Copilot pin is a two-entry fallback chain: Copilot silently substitutes its session default for an unavailable model, so the chain pins the fallback to the prior same-tier release. Running the pins on another provider is an operator-side mapping per tool with the pins untouched; [`open-weight-models.md`](open-weight-models.md#the-mapping) carries it, Copilot CLI's session-level own-provider variables included. Invocation differs per tool. Claude Code invokes skills with `/<skill>` and delegates via the Agent tool. OpenCode references `.claude/skills/<skill>/SKILL.md` and delegates with `@mention`. Copilot CLI uses `/fleet` for parallel review. Mistral Vibe loads a `user-invocable` skill with `/<skill>` and delegates through `agents.spawn`. Vibe rejects an agent file whose `active_model` names an alias the session does not define, and never falls back to the session's model.
+The Copilot pin is a two-entry fallback chain: Copilot silently substitutes its session default for an unavailable model, so the chain pins the fallback to the prior same-tier release. Running the pins on another provider is an operator-side mapping per tool with the pins untouched; [`open-weight-models.md`](open-weight-models.md#the-mapping) carries it, Copilot CLI's session-level own-provider variables included. Invocation differs per tool. Claude Code invokes skills with `/<skill>` and delegates via the Agent tool. OpenCode loads a skill through its `skill` tool and delegates through its `subagent` tool. Copilot CLI uses `/fleet` for parallel review. Mistral Vibe loads a `user-invocable` skill with `/<skill>` and delegates through `agents.spawn`. Vibe rejects an agent file whose `active_model` names an alias the session does not define, and never falls back to the session's model.
 
 The tier ladder ([ADR 2026-09-01](adr/2026-06-11-model-tiering.md)) is tool-neutral: the deterministic router names `feature-implementer-routine` for `routine`-rated initial implementations and all-autofix fix rounds, and its decision is the same on every tool. Every recorded run executed on Claude Code; no run has measured Copilot CLI or OpenCode. On Mistral Vibe the dispatch of a named agent was observed in two interactive sessions. The variant pins the checklist tier's model, so the saving lands on Claude Code, Copilot CLI and OpenCode. On Mistral Vibe the variant stays as a file, so the router needs no per-tool branch, and it runs the same model as the plain implementer. The Claude Code copy also pins the tier's `effort`; the Copilot, OpenCode and Vibe mirrors carry no effort control. The battery fails a Vibe head on any other alias. Adherence is prompt-discipline like every dispatch. `handoff.py tier` re-derives the tier the ledger prescribes; which agent file a tool loaded is not recorded, so adherence shows in cost, never in the ledger.
 
@@ -126,7 +126,7 @@ The pipeline's guarantees sit in two places. The engine is `scripts/agent-team/h
 | A truncated agent resumes in place | agent teams, `continue` filter | Yes | No; a fresh dispatch | No; a fresh dispatch | No; a fresh dispatch |
 | A turn cap per agent | frontmatter | `maxTurns` | none | `steps` | none |
 | An effort pin per agent | frontmatter | `effort` | none | none | none; `thinking` belongs to a `[[models]]` entry |
-| A tool-call budget in the agent file | frontmatter | `toolCallBudget` | `toolCallBudget` | `toolCallBudget` | none; no budget reaches the agent |
+| A tool-call budget in the agent file | frontmatter | `toolCallBudget` | `toolCallBudget` | none; no budget reaches the agent | none; no budget reaches the agent |
 
 These statements bound the table.
 
@@ -186,7 +186,7 @@ A product workspace ([`product-workspace.md`](product-workspace.md)) starts ever
 | Tool | Grant | Where it lives |
 |---|---|---|
 | Claude Code | `permissions.additionalDirectories`, plus the native sandbox's `sandbox.filesystem.allowWrite` | `.claude/settings.json`, committed |
-| OpenCode | `permission.external_directory` allow rules, one glob per member | `opencode.json`, committed; the rule has no read and write split |
+| OpenCode | None by default: OpenCode 2 allows a path outside the project. A project that adds an `external_directory` ask rule follows it with one allow rule per member | `opencode.json`, committed; `read` and `edit` rules on the same path split reading from writing |
 | GitHub Copilot CLI | `allowed_directories` per project location, or `/add-dir` in a session | The user's `permissions-config.json`; no launch flag replaces it |
 | Mistral Vibe | `--add-dir <member>`, once per member | The launch command; no config key replaces it |
 
@@ -198,7 +198,7 @@ A member repository carries no rules file beyond one deferring line and no agent
 
 2. **Copilot CLI skills path duality.** Copilot CLI checks both `.github/skills/` and `.claude/skills/`. Use `.claude/skills/` for cross-tool portability; Copilot-specific skills (those using Copilot-only features) belong in `.github/skills/`.
 
-3. **OpenCode `permission` is singular and pattern-matched.** Markdown agents and `opencode.json` both use `permission` with `allow`/`ask`/`deny` values; keys match as wildcard patterns against tool names (`mymcp_*` denies one MCP server). The `edit` key governs `write`, `edit`, and `apply_patch`. There is no separate `write` or `mcp` key. An unlisted key falls to the tool's defaults, so the harness agents state their denials explicitly. Every shipped agent denies `question`: a dispatched agent never converses, and a subagent does not inherit its parent session's denials. The boolean `tools` map, `maxSteps`, and the `mode` config option are deprecated. The battery's frontmatter-vocabulary step pins the exact key sets for the shipped agents and the `question` denial. The pins transcribe each tool's documentation, not a verified runtime load; `update-research` re-checks them against upstream.
+3. **OpenCode `permissions` is an ordered list, and the last match wins.** Markdown agents and `opencode.json` both use `permissions`: rules of `action`, `resource` and `effect`, where the effect is `allow`, `ask` or `deny`. Action and resource match as wildcard patterns (`mymcp_*` covers one MCP server). The `edit` action governs the `edit`, `write` and `patch` tools; `shell` and `subagent` are the names of the 1.x `bash` and `task`. An agent file's rules apply after the project's, and a subagent runs on its own rules, not its parent's. A path outside the project is allowed by default. The rule `{ action: external_directory, resource: "*", effect: ask }` in the project's `opencode.json` brings the question back, and the shipped agents state no rule that overrides it. An action without a rule falls to the tool's defaults, so the harness agents state each rule explicitly. Every shipped agent denies `question`: a dispatched agent never converses. A file with `permissions` is read as native, and a 1.x key in it (`permission`, `tools`, `temperature`, `maxSteps`) is ignored with a warning. The battery's frontmatter-vocabulary step pins the native key set, the action names, the one-rule-per-line form and the `question` denial. The pins transcribe each tool's documentation, not a verified runtime load; `update-research` re-checks them against upstream.
 
 4. **Copilot path-specific instructions are Copilot-only.** `.github/instructions/*.instructions.md` files with `applyTo` are supported by Copilot coding agent, Copilot code review, and Copilot CLI. They are not read by Claude Code or OpenCode.
 
@@ -293,7 +293,7 @@ Each tool's capabilities below are a snapshot; the `Status:` line at the top of 
 - Provider-agnostic: any model, any provider, per-agent model selection; powered by Models.dev provider list
 - Fully open-source and customizable: everything is a markdown file
 - TUI with Vim-like keybindings; Tauri desktop app on all platforms
-- Agent definitions are more granular: `permission` (wildcard-matched per tool name), `temperature`, `steps`, `top_p`, `hidden`, `task` permission for controlling which subagents an agent can invoke, `color` for UI customization
+- Agent definitions are more granular: ordered `permissions` rules matched by action and resource, `steps`, `hidden`, a `subagent` rule for controlling which agents an agent can launch, `color` for UI customization
 - Skill permissions with pattern-based access control (`allow`/`deny`/`ask`) per agent
 - GitHub agent for repository automation (`opencode github install`)
 - ACP (Agent Client Protocol) support for integration with external tools
@@ -301,8 +301,8 @@ Each tool's capabilities below are a snapshot; the `Status:` line at the top of 
 **Where it falls short:**
 - No equivalent to Agent Teams: no built-in multi-session orchestration
 - Community-driven, not backed by a model provider: new Claude Code features (skills frontmatter fields, Agent Teams, hooks surface) reach OpenCode only after a community reimplementation, if at all
-- Skills ecosystem is smaller; skill frontmatter only recognizes `name`, `description`, `license`, `compatibility`, `metadata` (no `allowed-tools`, `context: fork`, or `agent:` delegation like Claude Code)
-- Hooks exist only via JavaScript/TypeScript plugin system: no declarative frontmatter or JSON-config hooks like Claude Code; requires writing JS/TS code in `.opencode/plugins/`
+- Skills ecosystem is smaller; skill frontmatter reads `name`, `description`, `disable-model-invocation` and `metadata` (no `allowed-tools`, `context: fork`, or `agent:` delegation like Claude Code)
+- Hooks exist only through the TypeScript plugin interface: no declarative frontmatter or JSON-config hooks like Claude Code. A plugin is a directory under `.opencode/plugins/`, and a plugin written for OpenCode 1 does not run
 
 ### When to Use Mistral Vibe
 
@@ -384,8 +384,10 @@ This section states what Vibe's source at 3.1.5 shows. One slice has run end to 
 - [Agent Skills open standard](https://resources.anthropic.com/hubfs/The-Complete-Guide-to-Building-Skill-for-Claude.pdf) — portable skill format specification
 
 ### OpenCode
-- [Rules documentation](https://opencode.ai/docs/rules/) — AGENTS.md format, CLAUDE.md fallback behavior, precedence rules
-- [Agents documentation](https://opencode.ai/docs/agents/) — agent types, markdown/JSON formats, the permission model
+- [Instructions documentation](https://opencode.ai/docs/instructions/) — AGENTS.md format, CLAUDE.md fallback behavior, precedence rules
+- [Agents documentation](https://opencode.ai/docs/agents/) — agent types, markdown/JSON formats, the native keys
+- [Permissions documentation](https://opencode.ai/docs/permissions/) — the rule list, the actions, paths outside the project
+- [Migration from OpenCode 1](https://opencode.ai/docs/migrate-v1/) — the renamed keys and tools, and how a 1.x file is read
 - [Agent Skills](https://opencode.ai/docs/skills/) — skill discovery paths, frontmatter fields, Claude Code compatibility
 
 ### Mistral Vibe

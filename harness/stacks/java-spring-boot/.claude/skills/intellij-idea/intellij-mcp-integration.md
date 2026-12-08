@@ -49,7 +49,7 @@ Each client exposes the same server tools under its own prefix. The agent skills
 | OpenCode | `idea_<tool>` | Not wired — next target. |
 | Mistral Vibe | `mcp_idea.<tool>` | Not wired. Vibe 3.1.5 starts a project subagent without the session's MCP servers, so no agent file can grant the oracle. |
 
-**OpenCode (next target).** Add the `idea` server to `opencode.json` under the top-level `mcp` key (`type: "remote"`, `url:` the same SSE endpoint as above), then grant `idea_*` per role under each agent's singular `permission` block (`allow`/`ask`/`deny` by tool-name glob — OpenCode has no `mcp` permission key). The server config commits to the repo and the partition maps directly onto per-agent permission globs.
+**OpenCode (next target).** Add the `idea` server to `opencode.json` under `mcp.servers` (`type: "remote"`, `url:` the same SSE endpoint as above), then grant `idea_*` per role in each agent's `permissions` list (a rule with `allow`/`ask`/`deny` whose action is the tool-name glob — OpenCode has no `mcp` action). The server config commits to the repo and the partition maps directly onto per-agent permission globs.
 
 Enablement stays localized to a client's agent files plus its client-side server config. The workflow skills are untouched — they gate on oracle availability, not on tool names.
 

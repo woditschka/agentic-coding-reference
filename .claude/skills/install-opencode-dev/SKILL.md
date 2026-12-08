@@ -47,7 +47,7 @@ The mechanics live in `tools/agent-dev/install.sh` (source of truth: this repo's
    ```
    Propose a map from that listing, one tag per pin. A cloud tag (`:cloud`) is served on demand and need not be listed, so take one from the user on their word. The peer need not be Ollama: any server that answers `POST /v1/chat/completions` in plain HTTP with no real key works. The root session runs as the first mapping unless `[open-weight] model` names another key. Edit the table only on approval. Then `opencode-dev access --ow` prints the plan, and the launch's own preflight re-checks the map against the peer.
 
-7. **Report.** State what changed and the smoke-test result. Name the next steps that are NOT this skill's job: `opencode-dev build` for the image build, `opencode-dev update` after a Dockerfile change, and one `/connect` per project. The first run in a project says so. The credential and session history live in that project's private data directory, and a `--ow` launch uses a separate one. The image stage installs `opencode-ai` from the npm registry as the unprivileged account. Report a build failure verbatim.
+7. **Report.** State what changed and the smoke-test result. Name the next steps that are NOT this skill's job: `opencode-dev build` for the image build, `opencode-dev update` after a Dockerfile change, and one `/connect` per project. The first run in a project says so. The credential and session history live in that project's private data directory, and a `--ow` launch uses a separate one. The image stage installs `@opencode/cli`, OpenCode 2, from the npm registry as the unprivileged account. Relay § Unverified from `tools/agent-dev/README.md` § opencode-dev. Report a build failure verbatim.
 
 ## What this skill does NOT do
 

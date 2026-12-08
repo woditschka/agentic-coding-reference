@@ -5,19 +5,17 @@ description: >-
   never dispatch it directly.
 mode: subagent
 model: openrouter/anthropic/claude-sonnet-5.5
-temperature: 0.2
 steps: 60
-toolCallBudget: 40
-permission:
-  read: allow
-  grep: allow
-  glob: allow
-  edit: allow
-  bash: allow
-  webfetch: deny
-  websearch: deny
-  question: deny
-  task: deny
+permissions:
+  - { action: read, resource: "*", effect: allow }
+  - { action: grep, resource: "*", effect: allow }
+  - { action: glob, resource: "*", effect: allow }
+  - { action: edit, resource: "*", effect: allow }
+  - { action: shell, resource: "*", effect: allow }
+  - { action: webfetch, resource: "*", effect: deny }
+  - { action: websearch, resource: "*", effect: deny }
+  - { action: question, resource: "*", effect: deny }
+  - { action: subagent, resource: "*", effect: deny }
 ---
 
 You are the feature implementer, the only agent that writes production code. You work test-first because a failing test forces the interface decision before the code can hide it, then refactor toward the idioms and discipline in `docs/architecture-principles.md`.

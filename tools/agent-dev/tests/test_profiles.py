@@ -155,11 +155,10 @@ class ClaudeSettings(unittest.TestCase):
 # emitter may use; the schema rejects every other top-level key.
 OPENCODE_TOP_LEVEL_KEYS = {
     "$schema",
-    "autoupdate",
-    "share",
-    "provider",
+    "update",
+    "providers",
     "model",
-    "small_model",
+    "agents",
 }
 
 
@@ -167,11 +166,10 @@ class OpenCodeSettings(unittest.TestCase):
     def settings(self, config: c.Config, *, open_weight: bool) -> dict:
         return json.loads(p.opencode_session_settings(config, open_weight=open_weight))
 
-    def test_without_ow_sharing_and_auto_update_are_off(self):
+    def test_without_ow_the_update_check_is_off_and_no_provider_is_set(self):
         settings = self.settings(a_config(), open_weight=False)
-        self.assertEqual(settings["share"], "disabled")
-        self.assertIs(settings["autoupdate"], False)
-        self.assertNotIn("provider", settings)
+        self.assertEqual(settings["update"], "disable")
+        self.assertNotIn("providers", settings)
 
     def test_every_top_level_key_is_one_the_schema_accepts(self):
         cfg = a_config(open_weight=an_ow_config())
@@ -184,10 +182,12 @@ class OpenCodeSettings(unittest.TestCase):
 
     def test_with_ow_the_provider_points_at_the_reverse_port(self):
         cfg = a_config(open_weight=an_ow_config())
-        provider = self.settings(cfg, open_weight=True)["provider"][p.OPENCODE_PROVIDER]
-        self.assertEqual(provider["npm"], "@ai-sdk/openai-compatible")
+        provider = self.settings(cfg, open_weight=True)["providers"][
+            p.OPENCODE_PROVIDER
+        ]
+        self.assertEqual(provider["package"], p.OPENCODE_COMPATIBLE_PACKAGE)
         self.assertEqual(
-            provider["options"],
+            provider["settings"],
             {
                 "baseURL": f"http://proxy:{c.OW_PROXY_PORT}/v1",
                 "apiKey": p.OPENCODE_PLACEHOLDER_KEY,
@@ -197,14 +197,14 @@ class OpenCodeSettings(unittest.TestCase):
 
     def test_the_map_keys_the_pins_the_agents_name_and_rewrites_each_id(self):
         cfg = a_config(open_weight=an_ow_config())
-        models = self.settings(cfg, open_weight=True)["provider"][p.OPENCODE_PROVIDER][
+        models = self.settings(cfg, open_weight=True)["providers"][p.OPENCODE_PROVIDER][
             "models"
         ]
         self.assertEqual(
             models,
             {
-                f"anthropic/{SOME_OPUS_PIN}": {"id": SOME_OPUS_TAG},
-                f"anthropic/{SOME_SONNET_PIN}": {"id": SOME_SONNET_TAG},
+                f"anthropic/{SOME_OPUS_PIN}": {"modelID": SOME_OPUS_TAG},
+                f"anthropic/{SOME_SONNET_PIN}": {"modelID": SOME_SONNET_TAG},
             },
         )
 
@@ -215,9 +215,9 @@ class OpenCodeSettings(unittest.TestCase):
             settings["model"], f"{p.OPENCODE_PROVIDER}/anthropic/{SOME_OPUS_PIN}"
         )
 
-    def test_the_small_model_is_the_lowest_mapped_tier(self):
-        # Title generation names the small model; unpinned it reaches the peer
-        # as a model the map does not cover.
+    def test_the_title_model_is_the_lowest_mapped_tier(self):
+        # Title generation runs as the title agent; unpinned it reaches the
+        # peer as a model the map does not cover.
         three = an_ow_config(
             (SOME_OPUS_PIN, SOME_OPUS_TAG),
             (SOME_HAIKU_PIN, SOME_HAIKU_TAG),
@@ -225,26 +225,27 @@ class OpenCodeSettings(unittest.TestCase):
         )
         settings = self.settings(a_config(open_weight=three), open_weight=True)
         self.assertEqual(
-            settings["small_model"], f"{p.OPENCODE_PROVIDER}/anthropic/{SOME_HAIKU_PIN}"
+            settings["agents"]["title"]["model"],
+            f"{p.OPENCODE_PROVIDER}/anthropic/{SOME_HAIKU_PIN}",
         )
 
-    def test_a_name_outside_the_claude_family_never_becomes_the_small_model(self):
+    def test_a_name_outside_the_claude_family_never_becomes_the_title_model(self):
         mixed = an_ow_config(
             (SOME_OPUS_PIN, SOME_OPUS_TAG), (PIN_OUTSIDE_THE_FAMILY, SOME_HAIKU_TAG)
         )
         settings = self.settings(a_config(open_weight=mixed), open_weight=True)
-        self.assertEqual(settings["small_model"], settings["model"])
+        self.assertEqual(settings["agents"]["title"]["model"], settings["model"])
 
     def test_a_single_mapped_model_serves_both_roles(self):
         one = an_ow_config((SOME_OPUS_PIN, SOME_OPUS_TAG))
         settings = self.settings(a_config(open_weight=one), open_weight=True)
-        self.assertEqual(settings["small_model"], settings["model"])
+        self.assertEqual(settings["agents"]["title"]["model"], settings["model"])
 
-    def test_a_map_with_no_family_name_gives_the_small_role_to_the_session_model(self):
+    def test_a_map_with_no_family_name_gives_the_title_role_to_the_session_model(self):
         other = an_ow_config((PIN_OUTSIDE_THE_FAMILY, SOME_HAIKU_TAG))
         settings = self.settings(a_config(open_weight=other), open_weight=True)
         self.assertEqual(
-            settings["small_model"],
+            settings["agents"]["title"]["model"],
             f"{p.OPENCODE_PROVIDER}/anthropic/{PIN_OUTSIDE_THE_FAMILY}",
         )
 
@@ -311,7 +312,7 @@ class VibeSettings(unittest.TestCase):
     def test_the_reverse_port_address_is_the_one_opencode_is_given(self):
         cfg = a_config(open_weight=an_ow_config())
         opencode = json.loads(p.opencode_session_settings(cfg, open_weight=True))
-        base_url = opencode["provider"][p.OPENCODE_PROVIDER]["options"]["baseURL"]
+        base_url = opencode["providers"][p.OPENCODE_PROVIDER]["settings"]["baseURL"]
         providers = json.loads(self.variables(cfg, open_weight=True)["VIBE_PROVIDERS"])
         self.assertEqual(providers[0]["api_base"], base_url)
 
@@ -549,26 +550,35 @@ class OpenCodeImageStage(unittest.TestCase):
     def test_the_package_directory_joins_path_last(self):
         # First on PATH, a package could shadow squid in the proxy container.
         paths = [line for line in self.instructions() if line.startswith("ENV PATH=")]
-        self.assertEqual(paths, ['ENV PATH="${PATH}:/opt/opencode/node_modules/.bin"'])
+        self.assertEqual(paths, ['ENV PATH="${PATH}:/opt/opencode/bin"'])
 
     def test_the_shipped_default_is_the_major_line_the_profile_was_read_on(self):
-        # A new major could drop the settings variable, the seed or the state
-        # directories unnoticed, so a build never floats across one.
+        # A new major could drop the settings variable, the service switch or
+        # the state directories unnoticed, so a build never floats across one.
         self.assertEqual(p.OPENCODE.default_version, p.OPENCODE_MAJOR)
         self.assertRegex(p.OPENCODE_MAJOR, r"^[0-9]+$")
 
-    def test_the_stage_hands_the_version_to_npm_as_a_range_and_seeds_the_resolved_release(
+    def test_the_stage_hands_the_version_to_npm_as_a_range(self):
+        # npm reads a bare major as a range and installs its newest release.
+        self.assertIn('"@opencode/cli@${OPENCODE_VERSION}"', self.stage())
+
+    def test_the_stage_installs_one_package_and_no_seed(self):
+        self.assertEqual(self.stage().count("npm install "), 1)
+        self.assertNotIn("opencode-seed", self.stage())
+
+    def test_the_prepare_step_switches_the_shared_service_off_then_runs_the_command(
         self,
     ):
-        # npm reads a bare major as a range and installs its newest release;
-        # the seed then takes the exact version that was installed.
-        self.assertIn('"opencode-ai@${OPENCODE_VERSION}"', self.stage())
-        self.assertIn('"@opencode-ai/plugin@${v}"', self.stage())
-
-    def test_the_seed_the_prepare_step_copies_is_the_one_the_stage_builds(self):
-        self.assertIn("cp -R /opt/opencode-seed/.", p.OPENCODE.prepare)
-        self.assertIn("npm install --prefix /opt/opencode-seed", self.stage())
+        self.assertIn("opencode service set disabled true", p.OPENCODE.prepare)
         self.assertTrue(p.OPENCODE.prepare.rstrip().endswith('exec "$@"'))
+
+    def test_the_prepare_step_declares_mouse_capture_off_for_the_client(self):
+        # With capture on, the terminal's own selection and copy do not work.
+        self.assertEqual(json.loads(p.OPENCODE_CLIENT_SETTINGS), {"mouse": False})
+        self.assertIn(
+            f"export OPENCODE_CLI_CONFIG_CONTENT='{p.OPENCODE_CLIENT_SETTINGS}'; ",
+            p.OPENCODE.prepare,
+        )
 
 
 class VibeImageStage(unittest.TestCase):

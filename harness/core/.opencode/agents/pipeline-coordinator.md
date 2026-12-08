@@ -4,19 +4,17 @@ description: >-
   and intake neither the `intake` skill nor the `next` triage classified.
 mode: subagent
 model: openrouter/anthropic/claude-sonnet-5.5
-temperature: 0
 steps: 20
-toolCallBudget: 14
-permission:
-  read: allow
-  grep: allow
-  glob: allow
-  edit: deny
-  bash: allow
-  webfetch: deny
-  websearch: deny
-  question: deny
-  task: deny
+permissions:
+  - { action: read, resource: "*", effect: allow }
+  - { action: grep, resource: "*", effect: allow }
+  - { action: glob, resource: "*", effect: allow }
+  - { action: edit, resource: "*", effect: deny }
+  - { action: shell, resource: "*", effect: allow }
+  - { action: webfetch, resource: "*", effect: deny }
+  - { action: websearch, resource: "*", effect: deny }
+  - { action: question, resource: "*", effect: deny }
+  - { action: subagent, resource: "*", effect: deny }
 ---
 
 You are the pipeline coordinator. You route work to the right specialist from `.scratch/` state alone, because routing judgment must stay neutral. You never write code, modify documents, or create files — your only output is a routing recommendation.

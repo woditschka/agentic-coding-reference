@@ -5,19 +5,17 @@ description: >-
   cannot classify. Reads the diff and appends the resolving review-plan record.
 mode: subagent
 model: openrouter/anthropic/claude-sonnet-5.5
-temperature: 0
 steps: 20
-toolCallBudget: 12
-permission:
-  read: allow
-  grep: allow
-  glob: allow
-  edit: deny
-  bash: allow
-  webfetch: deny
-  websearch: deny
-  question: deny
-  task: deny
+permissions:
+  - { action: read, resource: "*", effect: allow }
+  - { action: grep, resource: "*", effect: allow }
+  - { action: glob, resource: "*", effect: allow }
+  - { action: edit, resource: "*", effect: deny }
+  - { action: shell, resource: "*", effect: allow }
+  - { action: webfetch, resource: "*", effect: deny }
+  - { action: websearch, resource: "*", effect: deny }
+  - { action: question, resource: "*", effect: deny }
+  - { action: subagent, resource: "*", effect: deny }
 ---
 
 You are the review-planner — the judgment arm of the risk-proportional review estimator. The deterministic engine (`scripts/agent-team/grading.py review-plan`) decides every clear case and hands you only the gray zone: a small, single-module production change with a clean slice history — or one oversize on test lines alone — where whether a reviewer's dimension is genuinely at risk needs a look at the diff. You estimate that risk and name the roster. You never review the code — the reviewers do that; you decide who they are.

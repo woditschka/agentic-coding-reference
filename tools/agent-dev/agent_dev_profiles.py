@@ -191,60 +191,70 @@ def claude_session_settings(config: Config, *, open_weight: bool) -> str:
 OPENCODE_PROVIDER = "openrouter"
 OPENCODE_MODEL_PREFIX = "anthropic/"
 OPENCODE_INFERENCE_PATH = rf"^/v1/chat/completions{PLAIN_QUERY}$"
-# The opencode-ai major line every OpenCode fact in this module was read on:
-# the settings variable, the seeded plugin, the state directories and the
-# proxy variables. npm reads a bare major as a range and installs its newest
-# release, so a build follows the line and never crosses to the next major.
-OPENCODE_MAJOR = "1"
+# The @opencode/cli major line every OpenCode fact in this module was read on:
+# the settings variable and its keys, the service switch, the state
+# directories and the proxy variables. npm reads a bare major as a range and
+# installs its newest release, so a build follows the line and never crosses
+# to the next major.
+OPENCODE_MAJOR = "2"
+# The runtime package of an OpenAI-compatible endpoint, as the provider page
+# of OpenCode 2 names it.
+OPENCODE_COMPATIBLE_PACKAGE = "@opencode/ai/providers/openai-compatible"
 # The provider's apiKey under --ow: a placeholder the peer ignores.
 OPENCODE_PLACEHOLDER_KEY = "opencode-dev"
-# Runs inside the session before opencode starts. The image carries the plugin
-# SDK that opencode would otherwise fetch from the npm registry at startup. The
-# config shadow is created fresh for each launch, so the seed is copied every
-# time and nothing a session writes there outlives it.
+# Runs inside the session before opencode starts. OpenCode 2 hands a session
+# to one background server per account, and its documentation is not of one
+# mind on whether that server takes the environment of the process that
+# starts it. With the service switched off every command runs a server of its
+# own. The config shadow is created fresh for each launch, so the switch is
+# set every time.
+#
+# The same step declares the terminal client's mouse capture off, through the
+# client's inline settings variable. With capture on, OpenCode takes every
+# drag for its own selection, and the terminal's selection and copy do not
+# work. Off, they do, and the wheel scrolls the terminal.
+OPENCODE_CLIENT_SETTINGS = '{"mouse":false}'
 OPENCODE_PREPARE = (
-    'd="$HOME/.config/opencode"; mkdir -p "$d"; '
-    'cp -R /opt/opencode-seed/. "$d/"; exec "$@"'
+    f"export OPENCODE_CLI_CONFIG_CONTENT='{OPENCODE_CLIENT_SETTINGS}'; "
+    'opencode service set disabled true >/dev/null && exec "$@"'
 )
 
 
 def opencode_session_settings(config: Config, *, open_weight: bool) -> str:
     """Render the JSON the launcher passes as OPENCODE_CONFIG_CONTENT, one document."""
-    # The inline config outranks the project's, so a project's own provider
-    # entry cannot redirect the session past the proxy. Sharing is disabled
-    # because a shared session uploads its transcript, and auto-update because
-    # the session has no route to the release channel.
+    # The inline config loads after the project's files, so a project's own
+    # provider entry cannot redirect the session past the proxy. The update
+    # check is off because the session has no route to the release channel.
     settings: dict[str, object] = {
         "$schema": "https://opencode.ai/config.json",
-        "autoupdate": False,
-        "share": "disabled",
+        "update": "disable",
     }
     if open_weight:
         if config.open_weight is None:
             raise ConfigError("--ow needs an [open-weight] table in the config")
         names = [name for name, _ in config.open_weight.models]
-        # Title generation uses the small model; unpinned it names a model the
-        # map does not cover and the request reaches the peer unmapped. The
-        # lowest tier among the mapped names serves it.
+        # Title generation runs as the title agent; unpinned it names a model
+        # the map does not cover and the request reaches the peer unmapped.
+        # The lowest tier among the mapped names serves it.
         ranked = [n for n in names if name_rank(n)[0] < len(PIN_FAMILY_RANK)]
         small = max(ranked, key=name_rank) if ranked else config.open_weight.model
-        settings["provider"] = {
+        settings["providers"] = {
             OPENCODE_PROVIDER: {
-                "npm": "@ai-sdk/openai-compatible",
-                "options": {
+                "package": OPENCODE_COMPATIBLE_PACKAGE,
+                "settings": {
                     "baseURL": f"http://proxy:{OW_PROXY_PORT}/v1",
                     "apiKey": OPENCODE_PLACEHOLDER_KEY,
                     "timeout": OW_TIMEOUT_MS,
                 },
                 "models": {
-                    f"{OPENCODE_MODEL_PREFIX}{name}": {"id": tag}
+                    f"{OPENCODE_MODEL_PREFIX}{name}": {"modelID": tag}
                     for name, tag in config.open_weight.models
                 },
             }
         }
         prefix = f"{OPENCODE_PROVIDER}/{OPENCODE_MODEL_PREFIX}"
         settings["model"] = f"{prefix}{config.open_weight.model}"
-        settings["small_model"] = f"{prefix}{small}"
+        settings["agents"] = {"title": {"model": f"{prefix}{small}"}}
     return json.dumps(settings, separators=(",", ":"))
 
 
@@ -427,8 +437,7 @@ OPENCODE = Profile(
         # OpenCode loads plugins, agents, commands and MCP servers from its
         # config directory and runs provider SDKs from its cache. Those roots
         # are per-run, so a plant in one launch cannot reach another. Host
-        # config the session may read shares read-only; the plugin SDK seeds
-        # from the image.
+        # config the session may read shares read-only.
         StateRoot(
             path=".config/opencode",
             shadow="opencode-config",
@@ -438,9 +447,9 @@ OPENCODE = Profile(
                 "agents",
                 "commands",
                 "opencode.json",
+                "opencode.jsonc",
                 "plugins",
                 "skills",
-                "tui.json",
             ),
         ),
         # Sessions, the database and the stored credential persist per project,

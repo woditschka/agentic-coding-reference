@@ -30,7 +30,7 @@ Read [the handoff rules]({BASE_LINK_PREFIX}handoff-routing/SKILL.md) first.
 {IN_BODY_RULE_LINE}
 """
 
-OPENCODE_FRONTMATTER = "---\nmode: subagent\npermission:\n  edit: deny\n---\n"
+OPENCODE_FRONTMATTER = '---\nmode: subagent\npermissions:\n  - { action: edit, resource: "*", effect: deny }\n---\n'
 OPENCODE = OPENCODE_FRONTMATTER + "Stale opencode body.\n"
 COPILOT = (
     "---\nname: Sample\nmodel: Claude Opus 4.7 (copilot)\n---\nStale copilot body.\n"

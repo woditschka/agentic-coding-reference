@@ -175,39 +175,47 @@ LABEL agent-dev.image=1 claude-dev.image=1
 # ══ stage opencode: OpenCode — LAST layer ══
 FROM base AS opencode
 
-# opencode-ai from the npm registry, TLS alone like Node and Go: resolved to
+# @opencode/cli from the npm registry, TLS alone like Node and Go: resolved to
 # the newest release of one major line at build time, refreshed by
 # `opencode-dev update`. The line is the one the launcher's OpenCode settings
 # were read on; npm reads the bare major as a version range. Another release:
 # OPENCODE_DEV_OPENCODE_VERSION=<x.y.z> opencode-dev update (or `latest`). The
 # platform binary arrives as an optional dependency of the same package.
 #
+# The install is the documented global one, npm's `-g`, with the prefix
+# set to a directory the dev account owns: packages land in its lib/, the
+# command in its bin/.
+#
+# The package's install script runs that binary and hides its output, so a
+# binary that cannot start fails the install without a reason. The build
+# therefore runs the binary itself first, where its error is printed, and the
+# install script after it.
+#
 # npm runs package lifecycle scripts, and the proxy container starts from this
-# same image. So the install runs as the unprivileged dev account, into
-# directories only that account owns: a compromised package cannot replace
+# same image. So the install runs as the unprivileged dev account, into a
+# directory only that account owns: a compromised package cannot replace
 # squid or any other root-owned file. The directory joins PATH last, so nothing
 # in it can shadow a system command either.
-#
-# The plugin SDK opencode would fetch from the registry at startup is installed
-# as a seed, at the same version, so the session needs no registry access for
-# it: the session copies the seed into its per-run config shadow at every start.
-RUN install -d -o dev -g dev /opt/opencode /opt/opencode-seed
-ENV PATH="${PATH}:/opt/opencode/node_modules/.bin"
+RUN install -d -o dev -g dev /opt/opencode
+ENV PATH="${PATH}:/opt/opencode/bin"
 USER dev
-ARG OPENCODE_VERSION=1
+ARG OPENCODE_VERSION=2
 ARG OPENCODE_CACHE_BUST=0
 # The install is pinned through OPENCODE_VERSION; the linter reads no variable.
 # hadolint ignore=DL3016
 RUN set -eux; \
     echo "opencode cache-bust: ${OPENCODE_CACHE_BUST}"; \
     cache="$(mktemp -d)"; \
-    npm install --prefix /opt/opencode --cache "$cache" --no-fund --no-audit "opencode-ai@${OPENCODE_VERSION}"; \
-    v="$(node -p "require('/opt/opencode/node_modules/opencode-ai/package.json').version")"; \
-    printf '{"name":"opencode-config","private":true}\n' > /opt/opencode-seed/package.json; \
-    npm install --prefix /opt/opencode-seed --cache "$cache" --no-fund --no-audit "@opencode-ai/plugin@${v}"; \
+    smoke="$(mktemp -d)"; \
+    npm install -g --ignore-scripts --prefix /opt/opencode --cache "$cache" --no-fund --no-audit "@opencode/cli@${OPENCODE_VERSION}"; \
+    bin="$(find /opt/opencode/lib/node_modules/@opencode -path '*/cli-linux-*/bin/*' -type f -print -quit)"; \
+    test -n "$bin"; \
+    ldd "$bin" || true; \
+    HOME="$smoke" "$bin" --version; \
+    HOME="$smoke" npm rebuild -g --prefix /opt/opencode --cache "$cache" --foreground-scripts; \
     rm -rf "$cache"; \
-    chmod -R a+rX /opt/opencode /opt/opencode-seed; \
-    smoke="$(mktemp -d)"; HOME="$smoke" opencode --version; rm -rf "$smoke"
+    chmod -R a+rX /opt/opencode; \
+    HOME="$smoke" opencode --version; rm -rf "$smoke"
 
 # The stage already runs as dev: a direct `docker run` of this image never
 # lands on root, as in the claude stage.

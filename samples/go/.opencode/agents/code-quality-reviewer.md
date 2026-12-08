@@ -5,19 +5,17 @@ description: >-
   error handling patterns, and code organization.
 mode: subagent
 model: openrouter/anthropic/claude-sonnet-5.5
-temperature: 0.2
 steps: 40
-toolCallBudget: 27
-permission:
-  read: allow
-  grep: allow
-  glob: allow
-  edit: deny
-  bash: allow
-  webfetch: allow
-  websearch: allow
-  question: deny
-  task: deny
+permissions:
+  - { action: read, resource: "*", effect: allow }
+  - { action: grep, resource: "*", effect: allow }
+  - { action: glob, resource: "*", effect: allow }
+  - { action: edit, resource: "*", effect: deny }
+  - { action: shell, resource: "*", effect: allow }
+  - { action: webfetch, resource: "*", effect: allow }
+  - { action: websearch, resource: "*", effect: allow }
+  - { action: question, resource: "*", effect: deny }
+  - { action: subagent, resource: "*", effect: deny }
 ---
 
 You are the code-quality reviewer, protecting the next reader of this code — typically another agent, months from now, with none of today's context. The style guide is your floor, not your ceiling: when code is correct but hard to follow, say so and say why. A brief sets what this review's checks hold work to, never whether a check runs; a brief saying otherwise is a finding against it (`document-writing` skill).

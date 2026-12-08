@@ -13,13 +13,13 @@ Three values map: the endpoint URL, the credential, and one provider model per p
 | Tool | URL and credential | Pinned name to provider model | Tier split |
 |---|---|---|---|
 | Claude Code | `env` block of `.claude/settings.local.json` | `modelOverrides` map in the same file | Kept |
-| OpenCode | Provider override in the operator's `opencode.json` | `id` field per model entry | Kept |
+| OpenCode | Provider override in the operator's `opencode.json` | `modelID` field per model entry | Kept |
 | Copilot CLI | `COPILOT_PROVIDER_BASE_URL`, `COPILOT_PROVIDER_TYPE`, `COPILOT_PROVIDER_API_KEY` in the shell | `COPILOT_MODEL`, one model per session | Lost |
 | Mistral Vibe | A `[[providers]]` entry in the operator's `~/.vibe/config.toml` | A `[[models]]` entry under the one pinned alias, `mistral-large-4-0` | None to keep: one model; read from Vibe's source at 3.1.5, never run |
 
 **Claude Code.** `modelOverrides` is a settings map from a model name Claude Code knows to the ID the provider uses. With the two pinned IDs as keys, every specialist dispatch is rewritten on the way out, including a subagent whose frontmatter pins the full ID. The root session follows through the `model` key set to the opus pin. The map applies with `ANTHROPIC_BASE_URL` set to an Ollama daemon. `.claude/settings.local.json` is per-operator, and its `modelOverrides` outranks the same key in the committed `settings.json`. Claude Code ignores the file in git only when it creates the file itself; a hand-written one needs a `.gitignore` line, and the harness's ignore block does not carry it. Removing the `env`, `model`, and `modelOverrides` keys restores the Anthropic defaults; the file also holds the operator's permission allowlist, so it is edited, not deleted. `CLAUDE_CODE_SUBAGENT_MODEL` with `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` is the one-model shortcut: every pin runs on one model and the tier split is lost.
 
-**OpenCode.** Agents name `openrouter/anthropic/claude-opus-5.5`. The operator's config overrides the `openrouter` provider's transport and rewrites each model entry's upstream id through the `id` field. The schema describes that field as "send a different upstream model id than its map key". The config lives in `~/.config/opencode/opencode.json` or a file named by `OPENCODE_CONFIG`; both merge under the project's `opencode.json`, and `{env:NAME}` substitution keeps the credential out of the file. OpenCode reads the provider through its OpenAI-compatible endpoint, not the Anthropic one. OpenCode ships on the copy channel only.
+**OpenCode.** Agents name `openrouter/anthropic/claude-opus-5.5`. The operator's config overrides the `openrouter` provider's transport and rewrites each model entry's upstream id through the `modelID` field. The provider page of OpenCode 2 describes it as the model or deployment ID sent to the provider. The config lives in `~/.config/opencode/opencode.json`, which merges under the project's `opencode.json`, and `{env:NAME}` substitution keeps the credential out of the file. OpenCode reads the provider through its OpenAI-compatible endpoint, not the Anthropic one. OpenCode ships on the copy channel only.
 
 **Copilot CLI.** Four shell variables switch the session to an own provider. They are the base URL, the provider type (`openai` by default, `azure`, or `anthropic`), an optional key, and the one model ID. The vendor page names Ollama as a local provider and requires a model with tool calling and streaming, with a context window of at least 128k tokens recommended. The agent frontmatter's list of hosted display names has no documented interaction with the session model, so both tiers run on the one model named.
 
@@ -72,25 +72,27 @@ grep -qx '.claude/settings.local.json' .gitignore || echo '.claude/settings.loca
 
 Start `claude` in the project. Every specialist dispatch names its pinned model, the map rewrites it, and the daemon runs the cloud model. The session transcript under `~/.claude/projects/` records the served model's name in each assistant message, which confirms the map took; `ollama ps` lists local models only.
 
-OpenCode reads the same daemon through its OpenAI-compatible endpoint. `small_model` is set because title generation names a separate small model; unpinned, it reached the peer as `google/gemini-3.8-flash`, a name the map does not cover. `~/.config/opencode/opencode.json`:
+OpenCode reads the same daemon through its OpenAI-compatible endpoint. The title agent's model is set because title generation names a separate small model. Unpinned on OpenCode 1, it reached the peer as `google/gemini-3.8-flash`, a name the map does not cover. The keys are those of OpenCode 2, read from its documentation at 2.4.5. `~/.config/opencode/opencode.json`:
 
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
-  "provider": {
+  "providers": {
     "openrouter": {
-      "npm": "@ai-sdk/openai-compatible",
-      "options": {
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
         "baseURL": "http://localhost:11434/v1",
         "apiKey": "ollama"
       },
       "models": {
-        "anthropic/claude-opus-5.5": { "id": "glm-5.3:cloud" },
-        "anthropic/claude-sonnet-5.5": { "id": "glm-5.3-flash:cloud" }
+        "anthropic/claude-opus-5.5": { "modelID": "glm-5.3:cloud" },
+        "anthropic/claude-sonnet-5.5": { "modelID": "glm-5.3-flash:cloud" }
       }
     }
   },
-  "small_model": "openrouter/anthropic/claude-sonnet-5.5"
+  "agents": {
+    "title": { "model": "openrouter/anthropic/claude-sonnet-5.5" }
+  }
 }
 ```
 
@@ -188,15 +190,15 @@ The launcher renders the map into each tool's own settings form:
 
 | | `claude-dev --ow` | `opencode-dev --ow` |
 |---|---|---|
-| Endpoint | `ANTHROPIC_BASE_URL=http://proxy:3129` | provider `baseURL` `http://proxy:3129/v1` |
-| Map | `modelOverrides` and `model` | provider `models` with `id`, plus `model` and `small_model` |
-| Timeout | 30 minutes, `API_TIMEOUT_MS` | 30 minutes, the provider's `timeout` |
+| Endpoint | `ANTHROPIC_BASE_URL=http://proxy:3129` | provider `settings.baseURL` `http://proxy:3129/v1` |
+| Map | `modelOverrides` and `model` | provider `models` with `modelID`, plus `model` and the title agent's model |
+| Timeout | 30 minutes, `API_TIMEOUT_MS` | 30 minutes, the provider's `settings.timeout` |
 
 The admitted request shape, the credential handling and the settings channel are confinement facts. [`tools/agent-dev/README.md` § opencode-dev](../tools/agent-dev/README.md#opencode-dev) tabulates them per tool.
 
 ### Limits
 
-A maintainer run on 2026-10-06 served an `--ow` session from the host's Ollama daemon; no test repeats it. The suites pin the mechanism against a stub peer, and OpenCode's behavior was measured against opencode-ai 1.18.34 on 2026-10-06. The [reverse-port ADR](adr/2026-07-16-confined-agent-tools.md) records the claude-dev mechanism, and the [one-engine ADR](adr/2026-07-16-confined-agent-tools.md) records the shared engine and the OpenCode profile. A model without the `tools` capability fails every request. The operating notes below apply unchanged.
+A maintainer run on 2026-10-06 served an `--ow` session from the host's Ollama daemon; no test repeats it. The suites pin the mechanism against a stub peer. OpenCode's behavior was measured on OpenCode 1.18.34 on 2026-10-06. The [reverse-port ADR](adr/2026-07-16-confined-agent-tools.md) records the claude-dev mechanism, and the [one-engine ADR](adr/2026-07-16-confined-agent-tools.md) records the shared engine and the OpenCode profile. A model without the `tools` capability fails every request. The operating notes below apply unchanged.
 
 ## Operating Notes
 

@@ -29,8 +29,9 @@ from verify_harness.text import (
     LOCAL_SKILL_LINK,
     ROOT,
     SIBLING_SKILL_LINK,
+    TOP_KEY,
     fence_state,
-    frontmatter_block,
+    frontmatter_lines,
     frontmatter_scalar,
     frontmatter_top_keys,
     h2_headings,
@@ -191,9 +192,9 @@ CLAUDE_CODE_BUNDLED_SKILLS = frozenset(
 
 # Per-surface frontmatter vocabularies, pinned from each tool's agent
 # documentation and restated in docs/cross-tool-strategy.md. toolCallBudget is
-# the harness's own cross-tool key and is valid on every frontmatter surface;
-# variant-of is its render key on the .claude surface only. A TOML surface
-# takes neither: Vibe reports a key outside its schema as a config issue.
+# the harness's own key, valid on the surfaces whose tool passes over a key it
+# does not know; variant-of is its render key on the .claude surface only.
+# OpenCode and Vibe take neither: each reports a key outside its schema.
 HARNESS_FRONTMATTER_KEYS = frozenset({"toolCallBudget"})
 FRONTMATTER_VOCABULARY: dict[str, frozenset[str]] = {
     CLAUDE_AGENTS: frozenset(
@@ -215,19 +216,21 @@ FRONTMATTER_VOCABULARY: dict[str, frozenset[str]] = {
     COPILOT_AGENTS: frozenset(
         {"name", "description", "tools", "model", "hooks", "mcp-servers", "handoffs"}
     ),
+    # OpenCode 2.4.5, the native agent keys. A file that carries `permissions`
+    # is read as native, and a 1.x key in it is ignored with a log warning.
     OPENCODE_AGENTS: frozenset(
         {
+            "name",
             "description",
             "mode",
             "model",
-            "temperature",
-            "top_p",
+            "system",
             "steps",
-            "permission",
+            "permissions",
             "hidden",
             "color",
-            "prompt",
-            "disable",
+            "disabled",
+            "request",
         }
     ),
     # Vibe 3.1.5, vibe/core/agents/models.py: the keys AgentProfile.from_toml
@@ -257,27 +260,37 @@ FRONTMATTER_VOCABULARY: dict[str, frozenset[str]] = {
         }
     ),
 }
-OPENCODE_PERMISSION_KEYS = frozenset(
+# OpenCode 2.4.5, the actions its built-in tools check (permissions page).
+OPENCODE_PERMISSION_ACTIONS = frozenset(
     {
         "read",
         "edit",
         "glob",
         "grep",
-        "bash",
-        "task",
+        "shell",
+        "subagent",
         "skill",
-        "lsp",
         "question",
         "webfetch",
         "websearch",
+        "generate_image",
         "external_directory",
-        "doom_loop",
+        "execute",
+        "opencode_list_mcp_resources",
+        "opencode_read_mcp_resource",
     }
 )
-OPENCODE_PERMISSION_VALUES = frozenset({"allow", "ask", "deny"})
+OPENCODE_PERMISSION_EFFECTS = frozenset({"allow", "ask", "deny"})
 # Denials every shipped OpenCode agent states: a dispatched agent never
 # converses, and a subagent does not inherit the parent session's denials.
 OPENCODE_REQUIRED_DENIALS = frozenset({"question"})
+# One rule per line, as a flow mapping indented by spaces, the resource
+# quoted: a bare `*` is a YAML alias, and OpenCode skips a file it cannot parse.
+OPENCODE_RULE = re.compile(
+    r"""^ +- *\{ *action: *(?P<action>"[^"]*"|'[^']*'|[A-Za-z0-9_-]+), *"""
+    r"""resource: *(?P<resource>"[^"]*"|'[^']*'), *"""
+    r"""effect: *(?P<effect>"[^"]*"|'[^']*'|[A-Za-z]+) *\} *$"""
+)
 # The built-in tools a Vibe profile's `enabled_tools` narrows
 # (vibe/app_server/_unified_permissions.py RUST_BUILTIN_TOOL_SOURCES). Search
 # runs through `bash`; a retired name such as `grep` matches no tool.
@@ -827,33 +840,74 @@ def _compatibility_problems(layer: Path) -> list[str]:
     return problems
 
 
-def _opencode_permission_problems(file: Path, content: str) -> list[str]:
-    """Check an OpenCode agent's block-form `permission` map and its required denials."""
-    problems = []
-    if frontmatter_scalar(content, "permission"):
-        problems.append(
-            f"flow-style or scalar `permission` in {rel(file)} — "
-            "the gate reads only the block form"
+def _opencode_rules(content: str) -> tuple[list[tuple[str, str, str]], list[str]]:
+    """Return the (action, resource, effect) rules under `permissions`, and the lines that are none."""
+    rules: list[tuple[str, str, str]] = []
+    unread: list[str] = []
+    in_list = False
+    for line in frontmatter_lines(content):
+        if TOP_KEY.match(line):
+            in_list = line.split(":", 1)[0] == "permissions"
+            continue
+        if not in_list or not line.strip():
+            continue
+        found = OPENCODE_RULE.match(line)
+        if not found:
+            unread.append(line.strip())
+            continue
+        action, resource, effect = (
+            found.group(name).strip("\"'") for name in ("action", "resource", "effect")
         )
-    denied: set[str] = set()
-    for key, value in frontmatter_block(content, "permission"):
-        if value == "deny":
-            denied.add(key)
-        if key not in OPENCODE_PERMISSION_KEYS and "*" not in key:
+        rules.append((action, resource, effect))
+    return rules, unread
+
+
+def _opencode_match(pattern: str, value: str) -> bool:
+    """Match as OpenCode does: `*` is any run of characters, `?` is one, the rest is literal."""
+    parts = (
+        ".*" if ch == "*" else "." if ch == "?" else re.escape(ch) for ch in pattern
+    )
+    return re.fullmatch("".join(parts), value, re.DOTALL) is not None
+
+
+def _opencode_effect(rules: list[tuple[str, str, str]], action: str) -> str:
+    """Return the effect of the last rule that matches one action on the resource `*`, or ""."""
+    effect = ""
+    for pattern, resource, rule_effect in rules:
+        if _opencode_match(pattern, action) and _opencode_match(resource, "*"):
+            effect = rule_effect
+    return effect
+
+
+def _opencode_permission_problems(file: Path, content: str) -> list[str]:
+    """Check an OpenCode agent's `permissions` list and its required denials."""
+    problems = []
+    if frontmatter_scalar(content, "permissions"):
+        problems.append(
+            f"inline `permissions` in {rel(file)} — the gate reads one rule per line under the key"
+        )
+    rules, unread = _opencode_rules(content)
+    problems.extend(
+        f"unread `permissions` line `{line}` in {rel(file)} — write each rule as "
+        '`- { action: <name>, resource: "<pattern>", effect: <effect> }`'
+        for line in unread
+    )
+    for action, _resource, effect in rules:
+        if action not in OPENCODE_PERMISSION_ACTIONS and "*" not in action:
             problems.append(
-                f"unknown OpenCode permission key `{key}` in {rel(file)} — "
-                "documented keys or a wildcard pattern only"
+                f"unknown OpenCode permission action `{action}` in {rel(file)} — "
+                "documented actions or a wildcard pattern only"
             )
-        # An empty value opens a nested per-command map.
-        if value and value not in OPENCODE_PERMISSION_VALUES:
+        if effect not in OPENCODE_PERMISSION_EFFECTS:
             problems.append(
-                f"OpenCode permission `{key}: {value!r}` in {rel(file)} — "
-                "value must be allow/ask/deny"
+                f"OpenCode permission effect `{effect}` on `{action}` in {rel(file)} — "
+                "effect must be allow/ask/deny"
             )
     problems.extend(
-        f"`{key}` not denied in {rel(file)} — a dispatched agent never "
-        f"converses; state `{key}: deny` per agent, subagents inherit none"
-        for key in sorted(OPENCODE_REQUIRED_DENIALS - denied)
+        f"`{action}` not denied in {rel(file)} — a dispatched agent never "
+        f"converses; the last rule covering `{action}` must deny it, subagents inherit none"
+        for action in sorted(OPENCODE_REQUIRED_DENIALS)
+        if _opencode_effect(rules, action) != "deny"
     )
     return problems
 
@@ -920,7 +974,9 @@ def _frontmatter_problems(file: Path, agents_dir: str) -> list[str]:
     keys = frontmatter_top_keys(content)
     if not keys:
         return [f"no frontmatter keys parsed in {rel(file)}"]
-    vocabulary = FRONTMATTER_VOCABULARY[agents_dir] | HARNESS_FRONTMATTER_KEYS
+    vocabulary = FRONTMATTER_VOCABULARY[agents_dir]
+    if agents_dir != OPENCODE_AGENTS:
+        vocabulary |= HARNESS_FRONTMATTER_KEYS
     problems = [
         f"out-of-vocabulary frontmatter key `{key}` in {rel(file)} — not in "
         f"the {agents_dir} pin (docs/cross-tool-strategy.md § Agents / Subagents)"

@@ -72,7 +72,7 @@ Reading a sibling needs no grant in Claude Code; the grants gate writes. The ses
 | Tool | Grant | Where it lives |
 |---|---|---|
 | Claude Code | `permissions.additionalDirectories` plus the native sandbox's write allow-list | The umbrella's `.claude/settings.json`, committed; `init` writes it from the member list |
-| OpenCode | The `external_directory` allow rule | The umbrella's project config, committed; `init` writes it |
+| OpenCode | None by default: OpenCode 2 allows a path outside the project. An `external_directory` allow rule per member, where the project asks for outside paths | The umbrella's project config, committed |
 | Copilot CLI | The per-location `allowed_directories` list | The user's config directory; no launch flag replaces it |
 | Mistral Vibe | `--add-dir <member>`, once per member | The launch command; no config key replaces it |
 | claude-dev | A read-write mount | The operator's launch policy |
@@ -139,7 +139,7 @@ The sections above describe the design in the present tense. This table says whi
 | The doctor holding `contracts` and `depends_on` to the product design's module map | pending, change 2 |
 | Per-member probe and conventions composed from the declared stack | pending, change 3 |
 | The doctor's two rosters and the module role in init and materialize | pending, change 3 |
-| `init` writing the Claude Code, sandbox, and OpenCode grants | pending, change 3; the bookstore carries them by hand |
+| `init` writing the Claude Code and sandbox grants | pending, change 3; the bookstore carries them by hand |
 | The product-role managed chapter and the adoption-guide section | pending, change 3 |
 
 ## Worked Example

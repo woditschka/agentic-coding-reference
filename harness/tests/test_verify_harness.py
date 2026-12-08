@@ -308,45 +308,127 @@ class FrontmatterSkills(unittest.TestCase):
         self.assertEqual(sync._frontmatter_skills(fm), ["a"])
 
 
+class OpencodeVocabulary(unittest.TestCase):
+    """An OpenCode mirror carries native keys alone: OpenCode logs a warning for any other."""
+
+    HEAD = (
+        "description: Reviews.\nmode: subagent\nsteps: 20\npermissions:\n"
+        '  - { action: question, resource: "*", effect: deny }\n'
+    )
+
+    def _problems(self, extra=""):
+        with tempfile.TemporaryDirectory() as td:
+            file = Path(td) / "sample.md"
+            file.write_text(f"---\n{self.HEAD}{extra}---\nbody\n", encoding="utf-8")
+            with mock.patch.object(sync, "rel", str):
+                return sync._frontmatter_problems(file, sync.OPENCODE_AGENTS)
+
+    def test_a_native_head_passes(self):
+        self.assertEqual(self._problems(), [])
+
+    def test_the_harness_budget_key_is_out_of_vocabulary(self):
+        problems = self._problems("toolCallBudget: 14\n")
+        self.assertEqual(len(problems), 1)
+        self.assertIn("out-of-vocabulary frontmatter key `toolCallBudget`", problems[0])
+
+    def test_a_key_of_the_one_x_line_is_out_of_vocabulary(self):
+        for key in ("temperature: 0", "permission:\n  edit: deny"):
+            with self.subTest(key=key):
+                problems = self._problems(key + "\n")
+                self.assertTrue(any("out-of-vocabulary" in p for p in problems))
+
+
 class OpencodePermissionProblems(unittest.TestCase):
     FILE = ROOT / "core/.opencode/agents/x.md"
 
-    def _fm(self, block):
-        return "---\nmode: subagent\npermission:\n" + block + "---\nbody"
+    def _fm(self, *rules):
+        lines = "".join(f"  - {rule}\n" for rule in rules)
+        return "---\nmode: subagent\npermissions:\n" + lines + "---\nbody"
+
+    def _problems(self, *rules):
+        return sync._opencode_permission_problems(self.FILE, self._fm(*rules))
 
     def test_a_mirror_that_omits_the_question_denial_is_a_problem(self):
-        problems = sync._opencode_permission_problems(
-            self.FILE, self._fm("  read: allow\n  task: deny\n")
+        problems = self._problems(
+            '{ action: read, resource: "*", effect: allow }',
+            '{ action: subagent, resource: "*", effect: deny }',
         )
         self.assertEqual(len(problems), 1)
         self.assertIn("`question` not denied", problems[0])
 
-    def test_question_deny_satisfies_the_required_denials(self):
-        problems = sync._opencode_permission_problems(
-            self.FILE, self._fm("  read: allow\n  question: deny\n  task: deny\n")
+    def test_a_question_denial_satisfies_the_required_denials(self):
+        problems = self._problems(
+            '{ action: read, resource: "*", effect: allow }',
+            '{ action: question, resource: "*", effect: deny }',
         )
         self.assertEqual(problems, [])
 
-    def test_question_allow_is_a_valid_value_but_not_a_denial(self):
-        problems = sync._opencode_permission_problems(
-            self.FILE, self._fm("  question: allow\n")
+    def test_a_wildcard_denial_covers_the_question(self):
+        self.assertEqual(
+            self._problems('{ action: "*", resource: "*", effect: deny }'), []
+        )
+
+    def test_a_later_rule_that_allows_the_question_undoes_the_denial(self):
+        problems = self._problems(
+            '{ action: question, resource: "*", effect: deny }',
+            '{ action: question, resource: "*", effect: allow }',
         )
         self.assertEqual(len(problems), 1)
         self.assertIn("`question` not denied", problems[0])
 
-    def test_a_mirror_with_no_permission_block_lacks_the_denial(self):
+    def test_a_mirror_with_no_permissions_list_lacks_the_denial(self):
         problems = sync._opencode_permission_problems(
             self.FILE, "---\nmode: subagent\n---\nbody"
         )
         self.assertEqual(len(problems), 1)
         self.assertIn("`question` not denied", problems[0])
 
-    def test_a_nested_question_map_is_not_a_denial(self):
-        problems = sync._opencode_permission_problems(
-            self.FILE, self._fm("  question:\n    foo: deny\n")
+    def test_a_rule_in_block_form_is_reported_as_unread(self):
+        content = (
+            "---\npermissions:\n  - action: question\n    resource: '*'\n"
+            "    effect: deny\n---\nbody"
+        )
+        problems = sync._opencode_permission_problems(self.FILE, content)
+        self.assertTrue(any("unread `permissions` line" in p for p in problems))
+        self.assertTrue(any("`question` not denied" in p for p in problems))
+
+    def test_a_later_wider_pattern_that_allows_the_question_undoes_the_denial(self):
+        problems = self._problems(
+            '{ action: question, resource: "*", effect: deny }',
+            '{ action: "quest*", resource: "**", effect: allow }',
         )
         self.assertEqual(len(problems), 1)
         self.assertIn("`question` not denied", problems[0])
+
+    def test_a_bare_star_is_unread_since_yaml_reads_it_as_an_alias(self):
+        problems = self._problems("{ action: question, resource: *, effect: deny }")
+        self.assertTrue(any("unread `permissions` line" in p for p in problems))
+
+    def test_a_rule_indented_by_a_tab_is_unread(self):
+        content = '---\npermissions:\n\t- { action: question, resource: "*", effect: deny }\n---\n'
+        problems = sync._opencode_permission_problems(self.FILE, content)
+        self.assertTrue(any("unread `permissions` line" in p for p in problems))
+
+    def test_a_quoted_effect_is_read(self):
+        self.assertEqual(
+            self._problems('{ action: question, resource: "*", effect: "deny" }'), []
+        )
+
+    def test_an_action_name_of_the_one_x_line_is_unknown(self):
+        problems = self._problems(
+            '{ action: question, resource: "*", effect: deny }',
+            '{ action: bash, resource: "*", effect: allow }',
+        )
+        self.assertEqual(len(problems), 1)
+        self.assertIn("unknown OpenCode permission action `bash`", problems[0])
+
+    def test_an_effect_outside_the_three_is_a_problem(self):
+        problems = self._problems(
+            '{ action: question, resource: "*", effect: deny }',
+            '{ action: read, resource: "*", effect: maybe }',
+        )
+        self.assertEqual(len(problems), 1)
+        self.assertIn("effect must be allow/ask/deny", problems[0])
 
 
 class SkillReach(unittest.TestCase):

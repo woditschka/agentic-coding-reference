@@ -350,7 +350,7 @@ class Launch(OpenCodeLauncher):
         exec_call = self.session_exec(calls)
         self.assertIn(" sh -c ", exec_call)
         self.assertIn('exec "$@" sh opencode', exec_call)
-        self.assertIn("/opt/opencode-seed", exec_call)
+        self.assertIn("opencode service set disabled true", exec_call)
 
     def test_the_session_gets_https_proxy_variables_only(self):
         _, calls = self.launch()
@@ -402,7 +402,7 @@ class Launch(OpenCodeLauncher):
         self.assertEqual(result.returncode, 0, result.stderr)
         run = self.session_run(calls)
         self.assertIn('"baseURL":"http://proxy:3129/v1"', run)
-        self.assertIn('"id":"glm-5.3:cloud"', run)
+        self.assertIn('"modelID":"glm-5.3:cloud"', run)
         self.assertIn("NO_PROXY=localhost,127.0.0.1,proxy", run)
         self.assertIn(
             "inference requests only (POST /v1/chat/completions)", result.stderr
