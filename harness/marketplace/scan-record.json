@@ -3,7 +3,7 @@
   "plugins": {
     "agent-team-generic": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "38a76c7c8b0d99e000ec39e5fa26b7be47b570e47a4665225af5309cb1100b2b",
+      "digest": "bb475938617eed538a1e446a1b19d571cab8c975c64a4ee2d2c97a35acf628d4",
       "findings": {
         "AS1 skills/audit-agents/SKILL.md": 1,
         "AS1 skills/materialize/procedure.md": 1,
@@ -54,7 +54,7 @@
     },
     "agent-team-go": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "de9f5a1358e77cadf44af348c70b3add0cd91982f3553db1019c13f87d5c2864",
+      "digest": "d6d4ae5e0bcd654b93061eb5f0be2c02358146167bba26edffea77c87715081f",
       "findings": {
         "AS1 skills/audit-agents/SKILL.md": 1,
         "AS1 skills/materialize/procedure.md": 1,
@@ -106,7 +106,7 @@
     },
     "agent-team-spring-boot": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "91a59d69e0135a365efe33ca5b9584e220816b57d5dd803b93634774b5ead02b",
+      "digest": "78adbda0e2179bec404a7e09251043bc577c4a3be29e2a94ec594baec2a65edb",
       "findings": {
         "AS1 skills/audit-agents/SKILL.md": 1,
         "AS1 skills/materialize/procedure.md": 1,
