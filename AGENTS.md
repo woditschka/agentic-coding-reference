@@ -28,6 +28,7 @@ A change to the harness holds this, or names what it trades. The four tests are 
 │   ├── cross-tool-strategy.md     # Version-stamped tool comparison (update-research's surface)
 │   ├── adoption-guide.md          # Consumer-facing onboarding, channels, contract
 │   ├── glossary.md                # The harness vocabulary; each entry links its canonical home
+│   ├── references.md              # The external sources the harness draws on, by theme, and the ones that argue against it
 │   ├── harness-system-design.md   # The harness's Python as software: packages, contracts, threat model, state machine
 │   ├── harness-code-standards.md  # The shipped code bar realized for the harness's own Python
 │   ├── harness-testing-principles.md  # The shipped testing brief applied to the harness's own suites

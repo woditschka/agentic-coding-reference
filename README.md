@@ -43,7 +43,7 @@ The project needs its build in place and `python3` 3.11 or later. The plugins se
 
 ### Try a reference implementation
 
-Needed once: one agent tool installed ([Claude Code](https://code.claude.com/docs/en/overview), [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli), [OpenCode](https://opencode.ai/docs/), or [Mistral Vibe](https://docs.mistral.ai/mistral-vibe/), a target with one slice run end to end and one eval task passed in three of three local runs) and a clone of this repository. Two self-contained samples follow, explicit Go versus convention-driven Spring Boot; each sample's `AGENTS.md` is its authoritative guide.
+Needed once: one agent tool installed ([Claude Code](https://code.claude.com/docs/en/overview), [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli), [OpenCode](https://opencode.ai/docs/), or [Mistral Vibe](https://docs.mistral.ai/vibe/code/cli), a target with one slice run end to end and one eval task passed in three of three local runs) and a clone of this repository. Two self-contained samples follow, explicit Go versus convention-driven Spring Boot; each sample's `AGENTS.md` is its authoritative guide.
 
 ```bash
 git clone https://github.com/woditschka/agentic-coding-reference.git
@@ -190,6 +190,7 @@ Claims about agent harnesses are cheap; measurements are not. **The series is pu
 - **Look up a harness term.** The [glossary](docs/glossary.md) holds the working vocabulary, each entry linking its canonical home.
 - **Measure a harness version.** [`evals/README.md`](evals/README.md) prices cost per pass against a fixed SUT; the results are in [`TREND.md`](evals/results/TREND.md).
 - **Understand why the harness evolved this way.** [`docs/adr/`](docs/adr/) is the decision log; it pairs with the [project history](docs/project-history.md), the pre-launch narrative and the dated milestone timeline.
+- **See what the design draws on.** [`references.md`](docs/references.md) lists the external sources by theme, including the ones that argue against it.
 - **Maintain this reference.** [`AGENTS.md`](AGENTS.md) holds the maintainer loop and root skills; [`harness/README.md`](harness/README.md) holds the source tree, scripts, and battery.
 
 ## Disclaimer
