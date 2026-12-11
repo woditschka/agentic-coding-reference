@@ -527,6 +527,14 @@ class RunOracle(unittest.TestCase):
         self.assertIs(outcome["oracle_passed"], False)
         self.assertEqual(outcome["passed"], 2)
 
+    def test_the_build_reads_the_tree_the_oracle_was_just_copied_into(self) -> None:
+        with mock.patch.object(run_eval, "run_gradle", return_value=0) as gradle:
+            run_eval.run_oracle(self.task, self.build)
+
+        arguments = gradle.call_args.args[1]
+        self.assertIn("--no-watch-fs", arguments)
+        self.assertEqual(arguments[-2:], ["--tests", "org.example.Oracle"])
+
 
 class DevSourceFilter(unittest.TestCase):
     """The leak barrier of a dev build: the eval bench never enters the
