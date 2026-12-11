@@ -366,7 +366,7 @@ drop_project_key(){ # <shadow-dir>
 # own keys on a yes. Without a terminal nothing is asked and nothing removed.
 offer_project_keys(){
   local found=() d answer left=0
-  while IFS= read -r d; do [ -n "$d" ] && found+=("$d"); done < <(projects_with_own_key)
+  while IFS= read -r d; do [ -n "$d" ] || continue; found+=("$d"); done <<< "$(projects_with_own_key)"
   [ "${#found[@]}" -gt 0 ] || return 0
   echo "$CMD: the stored key does not reach the projects that hold a key of their own:" >&2
   for d in "${found[@]}"; do printf '  %s\n' "${d##*/}" >&2; done
@@ -497,13 +497,13 @@ reap_dead(){
   while IFS=$'\t' read -r name value; do
     [ -n "$name" ] || continue
     launcher_dead "$value" && "${DOCKER[@]}" rm -f "$name" >/dev/null 2>&1 || true
-  done < <("${DOCKER[@]}" ps -a --filter "label=$CMD.launcher" --format "{{.Names}}\t{{.Label \"$CMD.launcher\"}}" 2>/dev/null || true)
+  done <<< "$("${DOCKER[@]}" ps -a --filter "label=$CMD.launcher" --format "{{.Names}}\t{{.Label \"$CMD.launcher\"}}" 2>/dev/null || true)"
   while IFS= read -r net; do
     [ -n "$net" ] || continue
     value="$("${DOCKER[@]}" network inspect -f "{{index .Labels \"$CMD.launcher\"}}" "$net" 2>/dev/null || true)"
     [ -n "$value" ] || continue
     launcher_dead "$value" && "${DOCKER[@]}" network rm "$net" >/dev/null 2>&1 || true
-  done < <("${DOCKER[@]}" network ls --filter "label=$CMD.launcher" --format '{{.Name}}' 2>/dev/null || true)
+  done <<< "$("${DOCKER[@]}" network ls --filter "label=$CMD.launcher" --format '{{.Name}}' 2>/dev/null || true)"
   # A SIGKILLed launcher never runs its trap, so its run directory (and the
   # per-run shadows in it) stays. The name carries the host id and the PID.
   for d in "$AGENT_HOME"/run/"$HOST_ID".*; do
@@ -622,6 +622,7 @@ sibling_homes(){ # <command> -> its data directory at the default place, then wh
 workdir_fence(){ # <fenced path> [why, for the inside case]
   local c label; label="$(home_abbrev "$1")"
   while IFS= read -r c; do
+    [ -n "$c" ] || continue
     case "$WORKDIR" in "$c"|"$c"/*) die "run from a project directory, not inside $label${2:-}";; esac
     [ "$WORKDIR" -ef "$c" ] && die "run from a project directory, not inside $label${2:-}"
     # The project is mounted read-write, so one that contains the path hands
@@ -629,7 +630,7 @@ workdir_fence(){ # <fenced path> [why, for the inside case]
     if [ -e "$c" ]; then
       case "$c" in "$WORKDIR"/*) die "run from a project directory that does not contain $label";; esac
     fi
-  done < <(candidates "$1")
+  done <<< "$(candidates "$1")"
 }
 
 [ "$WORKDIR" = "$HOME_P" ] && die "run from a project directory, not \$HOME (inside, home is an ephemeral tmpfs)"
@@ -640,7 +641,7 @@ for e in ${PROTECTED[@]+"${PROTECTED[@]}"}; do
 done
 workdir_fence "$AGENT_HOME"
 for c in ${OTHER_COMMANDS[@]+"${OTHER_COMMANDS[@]}"}; do
-  while IFS= read -r h; do workdir_fence "$h"; done < <(sibling_homes "$c")
+  while IFS= read -r h; do [ -n "$h" ] || continue; workdir_fence "$h"; done <<< "$(sibling_homes "$c")"
 done
 workdir_fence "$HOME_P/.local/bin" " (it holds the commands that run on the host)"
 # The project is mounted at its physical path. A directory reached through a
@@ -817,7 +818,7 @@ for i in "${!ROOT_PATHS[@]}"; do
   fi
   ROOT_MOUNTS+=(-v "$SHADOW:$HOME_P/$rp")      # the private shadow; the shared paths below land inside it
   dirs=()
-  while IFS= read -r n; do [ -n "$n" ] && dirs+=("$n"); done < <(root_names "$rp" ${SPEC_RW_DIR[@]+"${SPEC_RW_DIR[@]}"})
+  while IFS= read -r n; do [ -n "$n" ] || continue; dirs+=("$n"); done <<< "$(root_names "$rp" ${SPEC_RW_DIR[@]+"${SPEC_RW_DIR[@]}"})"
   [ -n "${ROOT_PROJECTS[$i]}" ] && dirs+=("${ROOT_PROJECTS[$i]}/$PROJECT_KEY")
   for d in ${dirs[@]+"${dirs[@]}"}; do
     host_dir "$HOST_ROOT/$d"; shadow_parents "$SHADOW" "$d"; shadow_dir "$SHADOW/$d"
@@ -827,7 +828,7 @@ for i in "${!ROOT_PATHS[@]}"; do
     [ -n "$f" ] || continue
     host_file "$HOST_ROOT/$f"; shadow_parents "$SHADOW" "$f"; shadow_file "$SHADOW/$f"
     ROOT_MOUNTS+=(-v "$HOST_ROOT/$f:$HOME_P/$rp/$f")
-  done < <(root_names "$rp" ${SPEC_RW_FILE[@]+"${SPEC_RW_FILE[@]}"})
+  done <<< "$(root_names "$rp" ${SPEC_RW_FILE[@]+"${SPEC_RW_FILE[@]}"})"
   # Behavior config: read-only, and only what the host actually has. An absent
   # file is simply not shared — inside, that path stays private.
   while IFS= read -r n; do
@@ -840,7 +841,7 @@ for i in "${!ROOT_PATHS[@]}"; do
       shadow_file "$SHADOW/$n"
       ROOT_MOUNTS+=(-v "$HOST_ROOT/$n:$HOME_P/$rp/$n:ro")
     fi
-  done < <(root_names "$rp" ${SPEC_RO[@]+"${SPEC_RO[@]}"})
+  done <<< "$(root_names "$rp" ${SPEC_RO[@]+"${SPEC_RO[@]}"})"
   # An overlay is a private writable directory beneath a read-only share.
   # Claude Code creates ~/.claude/plugins/data/<plugin> before executing a
   # plugin hook; under the read-only plugins share that mkdir fails EROFS and
@@ -965,6 +966,7 @@ parent_fence(){ # <flag> <destination>
 mount_fence(){ # <flag> <resolved source> <fenced path> <subject> <what the path does>
   local what="$1" rp="$2" c
   while IFS= read -r c; do
+    [ -n "$c" ] || continue
     case "$rp" in "$c"|"$c"/*) die "$what may not mount $rp: $4 $5";; esac
     # A filesystem folds more than letter case, and a hard link is another
     # name: the same file under any spelling is the fenced path.
@@ -973,7 +975,7 @@ mount_fence(){ # <flag> <resolved source> <fenced path> <subject> <what the path
     if exists_at_launch "$c"; then
       case "$c" in "$rp"/*) die "$what may not mount $rp: it contains $c, which $5";; esac
     fi
-  done < <(candidates "$3")
+  done <<< "$(candidates "$3")"
 }
 resolve_mount(){ # <entry> <flag-name>  -> prints the real path
   local d="$1" what="$2" rp c e h p b
@@ -985,8 +987,9 @@ resolve_mount(){ # <entry> <flag-name>  -> prints the real path
   mount_fence "$what" "$rp" "$AGENT_HOME" "it" "$holds"
   for c in ${OTHER_COMMANDS[@]+"${OTHER_COMMANDS[@]}"}; do
     while IFS= read -r h; do
+      [ -n "$h" ] || continue
       mount_fence "$what" "$rp" "$h" "it is the data directory of $c, which" "$holds"
-    done < <(sibling_homes "$c")
+    done <<< "$(sibling_homes "$c")"
   done
   if [ "$what" = --rw ]; then
     # A protected path (for Claude Code, ~/.claude) is read-only-shareable;
@@ -1053,7 +1056,13 @@ fi
 # Everything above ran for real, so the table is the plan the next launch gets
 # and a policy defect dies here with the launch's own message. Nothing starts;
 # the EXIT trap removes the run dir.
+#
+# The plan is printed into a file in the run dir and handed to the caller by
+# cat. bash 3.2, the bash macOS ships, fails a print with "Interrupted system
+# call" when a child's end reaches it while the print waits on a pipe. A print
+# into a file never waits, and cat has no children.
 if [ "$DO_ACCESS" = 1 ]; then
+  exec 3>&1 > "$RUNDIR/plan"
   MODES=(); DSTS=(); NOTES=(); W=0; want_spec=0
   for a in "${RUN[@]}"; do
     if [ "$want_spec" = 1 ]; then
@@ -1169,6 +1178,8 @@ if [ "$DO_ACCESS" = 1 ]; then
       | awk '{printf "%-5s %5d  %s\n", $2, $1, $3}')"
     if [ -n "$REPORT" ]; then printf '%s\n' "$REPORT"; else printf 'no requests recorded\n'; fi
   fi
+  exec >&3 3>&-
+  cat "$RUNDIR/plan"
   exit 0
 fi
 
@@ -1191,7 +1202,7 @@ if [ "$IDE" = 1 ]; then
     PF_ARGS=(--discover --bridge-ports --timeout 5 --connect-timeout 1 --project "$WORKDIR")
     while IFS=$'\t' read -r port label; do
       [ -n "$port" ] && { IDE_PORTS+=("$port"); IDE_LABELS+=("${label:-IDE MCP server}"); }
-    done < <(host_python "$PREFLIGHT" "${PF_ARGS[@]}" || true)
+    done <<< "$(host_python "$PREFLIGHT" "${PF_ARGS[@]}" || true)"
   else
     warn "--ide needs python3 on the host (and $PREFLIGHT); continuing without the oracle"
   fi

@@ -93,12 +93,13 @@ fi
 # words like "go" in prose are excluded; build-tool and language identifiers are not.
 gen_leak=0
 while IFS= read -r rel; do
+  [ -n "$rel" ] || continue
   hit="$(grep -inE '\bgolang\b|gofmt|golangci|goroutine|\bgo (test|build|mod|vet|fmt)\b|google go|\bjava\b|\bgradle\b|\bspring\b|\bmaven\b|\bkotlin\b|\.go\b|\.java\b|govulncheck|make ci|make lint' \
     "$harness/stacks/generic/$rel" 2>/dev/null || true)"
   if [ -n "$hit" ]; then
     echo "FAIL generic file leaks language token: $rel"; printf '%s\n' "$hit"; gen_leak=1; fail=1
   fi
-done < <(cd "$harness/stacks/generic" && find . -type f | sed 's#^\./##')
+done <<< "$(cd "$harness/stacks/generic" && find . -type f | sed 's#^\./##')"
 [ "$gen_leak" -eq 0 ] && echo "ok   generic stack files carry no language-specific token"
 
 # --- 6. tool-surface filtering works for generic (claude-only) ---

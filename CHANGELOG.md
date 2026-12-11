@@ -8,6 +8,10 @@ A release upgrades a project from its own minor line or the line before; an olde
 
 ## [Unreleased]
 
+- The `access` listing of `claude-dev`, `opencode-dev` and `vibe-dev` no longer stops with "printf: write error: Interrupted system call" when a busy Mac reads it through a pipe. The plugin's setup, the statusline and the cache report no longer start the child process that causes the same error.
+
+**To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. The dev commands update with `/install-claude-dev`, `/install-opencode-dev` and `/install-vibe-dev`.
+
 ## [0.6.4] - 2026-12-11
 
 - On a plugin project, `handoff.py` commands ask for permission while the engine files differ from the plugin's, and when run from a folder other than the project's top. The difference covers a copy edited, missing or from an older install, and a file in `scripts/agent-team/` or `schemas/scratch/` the plugin does not list. The session-start notice counts them, and the end-of-turn hook leaves the engine unstarted until they match.

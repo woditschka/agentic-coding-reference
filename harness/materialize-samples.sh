@@ -25,9 +25,9 @@ if [ ${#targets[@]} -eq 0 ]; then
   # A read loop, not mapfile: mapfile is a bash 4 builtin and stock macOS ships
   # bash 3.2, where it is silently absent — the roster would come back empty.
   stacks=()
-  while IFS= read -r s; do stacks+=("$s"); done < <(python3 -P -c 'import sys; sys.path.insert(0, sys.argv[1])
+  while IFS= read -r s; do [ -n "$s" ] || continue; stacks+=("$s"); done <<< "$(python3 -P -c 'import sys; sys.path.insert(0, sys.argv[1])
 from registry import STACKS
-print("\n".join(STACKS))' "$here")
+print("\n".join(STACKS))' "$here")"
   # The loop cannot see the subshell's exit status. A failed read yields zero
   # elements; an empty STACKS tuple yields one blank element (the blank line
   # print emits). Both mean no roster — fail loud rather than exit 0 having

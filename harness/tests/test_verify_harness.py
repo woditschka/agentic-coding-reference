@@ -1131,6 +1131,40 @@ class RunTimesFile(unittest.TestCase):
         )
 
 
+class ShellScriptsWaitForTheirChildren(unittest.TestCase):
+    """A shell script starts no child that bash 3.2 never waits for."""
+
+    def test_a_loop_or_an_argument_read_from_a_process_substitution_is_named(self):
+        script = (
+            "#!/bin/bash\n"
+            "while read -r f; do :; done < <(find .)\n"
+            "comm -12 <(sort a) <(sort b)\n"
+            "tee >(wc -l)\n"
+        )
+        self.assertEqual(lint.process_substitutions(script), [2, 3, 4])
+
+    def test_a_command_substitution_a_file_read_and_a_comment_are_not(self):
+        script = (
+            'while read -r f; do :; done <<< "$(find .)"\n'
+            'text="$(<file)"\n'
+            "# a note on < <(find .)\n"
+            "[ 1 -lt 2 ] && (echo yes)\n"
+        )
+        self.assertEqual(lint.process_substitutions(script), [])
+
+    def test_the_maintained_scripts_start_none(self):
+        scripts = [
+            *battery.shell_scripts(battery.ROOT / "harness"),
+            *battery.shell_scripts(battery.ROOT / "tools"),
+        ]
+        found = {
+            text.rel(script): lines
+            for script in scripts
+            if (lines := lint.process_substitutions(text.read_text(script)))
+        }
+        self.assertEqual(found, {})
+
+
 class RunTimesFolder(unittest.TestCase):
     """The run files stay inside the checkout and out of git."""
 

@@ -201,7 +201,15 @@ if [ -n "$preview" ]; then
 fi
 
 copied=0
-while IFS= read -r -d '' f; do
+# The list is written first and read from an open handle. A loop that reads
+# from a process substitution leaves a child bash 3.2 never waits for, and the
+# child's end interrupts a later write. The list's name is removed once it is
+# open, so nothing is left behind however the run ends.
+names="$(mktemp "${TMPDIR:-/tmp}/agent-team-setup.XXXXXX")"
+(cd "$src" && find . -type f ! -name '.gitignore-block' -print0) > "$names"
+exec 3< "$names"
+rm -f "$names"
+while IFS= read -r -d '' f <&3; do
   f="${f#./}"
   mkdir -p "$target/$(dirname "$f")"
   # cp writes through a link into the file it names; the link goes instead,
@@ -211,7 +219,8 @@ while IFS= read -r -d '' f; do
   fi
   cp -p "$src/$f" "$target/$f"
   copied=$((copied + 1))
-done < <(cd "$src" && find . -type f ! -name '.gitignore-block' -print0)
+done
+exec 3<&-
 
 # Retired-path pruning — the removal half of the upgrade. The bundled
 # retired-paths.txt is the manifest of consumer-relative paths the

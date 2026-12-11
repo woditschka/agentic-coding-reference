@@ -169,12 +169,13 @@ list_sessions() {
     fi
     printf "%-40s  %-20s  %s\n" "SESSION_ID" "LAST_MODIFIED" "SIZE"
     while IFS= read -r f; do
+        [[ -n "$f" ]] || continue
         local sid mt size
         sid=$(basename "$f" .jsonl)
         mt=$(stat_mtime_human "$f")
         size=$(stat_size "$f")
         printf "%-40s  %-20s  %s\n" "$sid" "$mt" "$(human_size "$size")"
-    done < <(ls -t "$tdir"/*.jsonl 2>/dev/null)
+    done <<< "$(ls -t "$tdir"/*.jsonl 2>/dev/null)"
 }
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
@@ -241,6 +242,7 @@ build_runs() {
 
     if [[ -d "$SUB_DIR" ]]; then
         while IFS= read -r meta; do
+            [[ -n "$meta" ]] || continue
             local jsonl agent_type t
             jsonl="${meta%.meta.json}.jsonl"
             [[ -f "$jsonl" ]] || continue
@@ -256,7 +258,7 @@ build_runs() {
             (( first == 0 )) && printf ","
             printf '{"agent_type":%s,"turns":%s}' "$(jq -nc --arg s "$agent_type" '$s')" "$t"
             first=0
-        done < <(find "$SUB_DIR" -maxdepth 1 -name "agent-*.meta.json" -type f 2>/dev/null | sort)
+        done <<< "$(find "$SUB_DIR" -maxdepth 1 -name "agent-*.meta.json" -type f 2>/dev/null | sort)"
     fi
     echo "]"
 }
@@ -426,6 +428,7 @@ RULE_WIDTH=$(( COL_AGENT + COL_RUNS + COL_MEDIAN + COL_WARM + COL_INRUN + COL_SA
 printf "  ${DIM}"; printf '─%.0s' $(seq 1 "$RULE_WIDTH"); printf "${RESET}\n"
 
 while IFS= read -r row; do
+    [[ -n "$row" ]] || continue
     AGENT=$(jq -r '.agent_type' <<<"$row")
     RUNS=$(jq -r '.runs' <<<"$row")
     MEDTURNS=$(jq -r '.median_turns' <<<"$row")
@@ -471,6 +474,6 @@ while IFS= read -r row; do
     printf " "; pad_to "$cc_disp"  "$COL_CC"
     printf " "; pad_to "$cr_disp"  "$COL_CR"
     printf "\n"
-done < <(jq -c '.rows[]' <<<"$REPORT")
+done <<< "$(jq -c '.rows[]' <<<"$REPORT")"
 
 echo
