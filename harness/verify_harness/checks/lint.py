@@ -194,8 +194,12 @@ IMPORT_LOCAL_ROOTS = {
     "accounting",
     "doctor",
     "backlog",
+    "gitcall",
+    "project",
 }
 IMPORT_ALLOWED: dict[str, set[str]] = {
+    "project.py": set(),
+    "gitcall.py": set(),
     "handoff/schema.py": set(),
     "handoff/records.py": set(),
     "handoff/ledger.py": {"handoff.records", "handoff.schema"},
@@ -209,7 +213,7 @@ IMPORT_ALLOWED: dict[str, set[str]] = {
         "handoff.roster",
     },
     "handoff/scope_lock.py": {"handoff.ledger", "handoff.records"},
-    "handoff/repository.py": {"handoff.timestamps"},
+    "handoff/repository.py": {"gitcall", "handoff.timestamps"},
     "handoff/grading_engine.py": set(),
     "handoff/non_goals.py": {"handoff.repository"},
     "handoff/autofix.py": {
@@ -283,6 +287,7 @@ IMPORT_ALLOWED: dict[str, set[str]] = {
     # An entry is a launcher: submodule from-imports only. Its bare
     # self-import is a named failure, not merely a disallowed edge.
     "handoff.py": {
+        "project",
         "handoff.schema",
         "handoff.records",
         "handoff.cost",
@@ -302,15 +307,17 @@ IMPORT_ALLOWED: dict[str, set[str]] = {
     "changeset/__init__.py": set(),
     "changeset/config.py": set(),
     "changeset/workspace.py": {"changeset.config"},
-    "changeset/git_facts.py": set(),
-    "changeset/baseline.py": {"changeset.git_facts"},
+    "changeset/git_facts.py": {"gitcall"},
+    "changeset/baseline.py": {"changeset.git_facts", "gitcall"},
     "changeset/emit.py": {
         "changeset.baseline",
         "changeset.config",
         "changeset.git_facts",
         "changeset.workspace",
+        "gitcall",
     },
     "changeset.py": {
+        "project",
         "changeset.config",
         "changeset.emit",
         "changeset.git_facts",
@@ -322,6 +329,7 @@ IMPORT_ALLOWED: dict[str, set[str]] = {
         "grading.config",
         "grading.conventions",
         "changeset.git_facts",
+        "gitcall",
     },
     # handoff_facts reaches the handoff package through a lazy
     # importlib.import_module, invisible to the ast walk; the gate certifies
@@ -332,6 +340,8 @@ IMPORT_ALLOWED: dict[str, set[str]] = {
     "grading/coverage.py": set(),
     "grading/conventions.py": set(),
     "grading.py": {
+        "project",
+        "gitcall",
         "changeset.config",
         "changeset.emit",
         "changeset.git_facts",
@@ -344,11 +354,11 @@ IMPORT_ALLOWED: dict[str, set[str]] = {
         "grading.handoff_facts",
         "grading.planner",
     },
-    # The doctor's grading import is guarded: a maintainer script loading the
-    # doctor by path has no grading package beside it.
-    "doctor.py": {"grading.config"},
+    # The doctor's grading, gitcall and project imports are guarded: a
+    # maintainer script loading the doctor by path has none of them beside it.
+    "doctor.py": {"gitcall", "grading.config", "project"},
     "accounting.py": set(),
-    "backlog.py": set(),
+    "backlog.py": {"gitcall", "project"},
 }
 IMPORT_ENTRIES = ("handoff.py", "grading.py", "changeset.py")
 

@@ -9,6 +9,7 @@ import dataclasses
 import importlib.util
 import io
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -208,13 +209,14 @@ class HandoffCase(unittest.TestCase):
         stamp = unittest.mock.patch.object(entry, "ts_now", return_value=SOME_TS)
         stamp.start()
         self.addCleanup(stamp.stop)
-        # The shipped layout default is cwd-relative, so a run from a project
-        # root would leak the real scripts/layout.toml into every suite that
-        # never passes --layout.
-        self.layout = root / "layout.toml"
-        pin = unittest.mock.patch.object(entry, "DEFAULT_LAYOUT", str(self.layout))
-        pin.start()
-        self.addCleanup(pin.stop)
+        # The entry works on the project of the working directory, so the
+        # fixture is one: a run from a real project would otherwise leak that
+        # project's layout into every suite that never passes --layout.
+        self.layout = root / "scripts" / "layout.toml"
+        self.layout.parent.mkdir()
+        self.layout.write_text("", encoding="utf-8")
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(root)
 
     def run_cli(self, *argv, stdin=""):
         out, err = io.StringIO(), io.StringIO()

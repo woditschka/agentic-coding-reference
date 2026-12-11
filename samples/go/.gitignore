@@ -42,3 +42,8 @@ __pycache__/
 scripts/agent-team/tests/
 .claude/hooks/test_*.py
 .vibe/hooks/test_*.py
+.claude/settings.local.json
+.claude/worktrees/
+.github/copilot/settings.local.json
+.opencode/node_modules/
+.opencode/bun.lock

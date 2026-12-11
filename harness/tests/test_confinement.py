@@ -22,6 +22,7 @@ SOME_SCRIPT = Path("harness/x.sh")
 SOME_LINE_NO = 1
 PUSH_SCRIPT = "scripts/push.sh"
 GIT_ONLY = frozenset({"git"})
+GIT_AND_BASH = frozenset({"git", "bash"})
 PUSH_ONLY = frozenset({"push"})
 SYS_EXECUTABLE_ONLY = frozenset({"sys.executable"})
 GITHUB_LS_REMOTE = frozenset({("ls-remote", "https://github.com/")})
@@ -663,6 +664,30 @@ class StaleSanctions(unittest.TestCase):
         )
         self.assertTrue(failed)
         self.assertIn("outside the gate's scan targets", err)
+
+    def test_a_git_sanction_on_a_shipped_file_beside_the_gateway_fails(self):
+        failed, err = self._run(
+            confinement.check_no_network,
+            spawners={"harness/core/scripts/agent-team/backlog.py": GIT_AND_BASH},
+        )
+        self.assertTrue(failed)
+        self.assertIn("backlog.py: confinement-policy.toml lets a shipped file", err)
+
+    def test_a_shipped_file_calling_the_private_git_runner_fails(self):
+        caller = ast.parse("import gitcall\n\ngitcall._run('log')\n")
+        gateway = ast.parse("def run(*args):\n    return _run(*args)\n")
+
+        self.assertEqual(
+            confinement._gateway_bypass_hits("harness/core/x.py", caller),
+            [
+                "harness/core/x.py:3: gitcall._run is private to "
+                f"{confinement.GIT_GATEWAY}; call a named operation"
+            ],
+        )
+        self.assertIn(
+            f"{confinement.GIT_GATEWAY}:1: public run()",
+            confinement._gateway_bypass_hits(confinement.GIT_GATEWAY, gateway)[0],
+        )
 
     def test_spawner_sanction_on_unscanned_file_fails(self):
         failed, err = self._run(

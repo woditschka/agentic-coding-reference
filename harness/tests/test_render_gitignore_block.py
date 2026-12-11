@@ -14,6 +14,17 @@ rgb = load("render_gitignore_block", "render-gitignore-block.py")
 RENDERED = 0
 DRIFT_EXIT = 1
 USAGE_EXIT = 2
+LOCAL_FILE_LINES = [
+    ".claude/settings.local.json",
+    ".claude/worktrees/",
+    ".github/copilot/settings.local.json",
+    ".opencode/node_modules/",
+    ".opencode/bun.lock",
+    "__pycache__/",
+    "*.pyc",
+    ".DS_Store",
+    "Thumbs.db",
+]
 SOME_PATHS = [".claude/skills", "scripts/agent-team/handoff.py", "schemas/scratch"]
 
 
@@ -43,6 +54,18 @@ class Rendering(unittest.TestCase):
 
     def test_the_ledger_line_leads_the_header(self):
         self.assertIn(f"\n{rgb.LEDGER_LINE}\n", rgb.HEADER)
+
+    def test_the_local_files_precede_the_runtime_section(self):
+        above, runtime = rgb.HEADER.split("\n# Harness runtime", 1)
+        entries = [
+            line for line in above.splitlines() if line and not line.startswith("#")
+        ]
+        self.assertEqual(entries, [rgb.LEDGER_LINE, *LOCAL_FILE_LINES])
+        self.assertNotIn(".DS_Store", runtime)
+
+    def test_no_line_hides_a_second_rules_file(self):
+        entries = [line for line in rgb.HEADER.splitlines() if not line.startswith("#")]
+        self.assertNotIn("CLAUDE.local.md", entries)
 
 
 class DoctorRoster(unittest.TestCase):

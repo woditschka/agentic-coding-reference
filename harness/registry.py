@@ -46,6 +46,10 @@ HOOK_DIRS = {
     "claude": ".claude/hooks/",
     "vibe": ".vibe/hooks/",
 }
+# The one module in .claude/hooks/ that is no hook: the comparison of a
+# project's engines with a plugin's checksum list, which the hooks load in a
+# plugin. No settings file registers it; the doctor names it too.
+HOOK_HELPER_MODULE = "engine_copies.py"
 
 TOOLS: dict[str, ToolSpec] = {
     "claude": {

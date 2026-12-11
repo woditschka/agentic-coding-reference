@@ -16,14 +16,29 @@ rg = load("refresh_gitignore", "refresh-gitignore.py")
 COPY = "copy"
 MANIFEST = "manifest"
 OFFCOPY_CHANNELS = (MANIFEST, "marketplace")
-TEMPLATE = "# Handoff ledger\n.scratch/\n\n# runtime\n.claude/skills/*\nscripts/agent-team/handoff.py\n"
-COPY_LINES = [".scratch/"]
-OFFCOPY_LINES = [".scratch/", ".claude/skills/*", "scripts/agent-team/handoff.py"]
+TEMPLATE = (
+    "# Handoff ledger\n.scratch/\n\n"
+    "# Operating-system metadata\n.DS_Store\n\n"
+    "# Harness runtime\n.claude/skills/*\nscripts/agent-team/handoff.py\n"
+)
+COPY_LINES = [".scratch/", ".DS_Store"]
+OFFCOPY_LINES = [
+    ".scratch/",
+    ".DS_Store",
+    ".claude/skills/*",
+    "scripts/agent-team/handoff.py",
+]
 
 
 class DesiredLines(unittest.TestCase):
-    def test_the_copy_channel_ensures_only_the_ledger(self):
+    def test_the_copy_channel_ensures_every_line_above_the_runtime_section(self):
         self.assertEqual(rg.desired_lines(TEMPLATE, COPY), COPY_LINES)
+
+    def test_a_block_without_a_runtime_section_is_ensured_whole_off_copy(self):
+        suites = "# suites\nscripts/agent-team/tests/\n"
+        self.assertEqual(
+            rg.desired_lines(suites, "suites"), ["scripts/agent-team/tests/"]
+        )
 
     def test_an_offcopy_channel_ensures_every_runtime_path(self):
         for channel in OFFCOPY_CHANNELS:
@@ -79,6 +94,12 @@ class RefreshedText(unittest.TestCase):
         out, added = rg.refreshed_text(".scratch/x\n", TEMPLATE, COPY)
         self.assertEqual(added, len(COPY_LINES))
         self.assertIn("\n.scratch/\n", out)
+
+    def test_a_line_the_project_already_ignores_is_not_appended_again(self):
+        project = "# OS\n.DS_Store\n.scratch/\n"
+        out, added = rg.refreshed_text(project, TEMPLATE, COPY)
+        self.assertEqual(added, 0)
+        self.assertEqual(out, project)
 
     def test_a_line_the_template_dropped_is_never_removed(self):
         stale = rg.HEADER + "old/path.py\n"

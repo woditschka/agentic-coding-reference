@@ -4,8 +4,9 @@
 Usage: harness/render-gitignore-block.py [--check]
 
 Reads RUNTIME_PATHS in harness/core/scripts/agent-team/doctor.py and writes
-harness/init/core/gitignore-runtime.txt: the fixed header, the .scratch/
-ledger line, then one line per runtime path, a directory in its /* form so a
+harness/init/core/gitignore-runtime.txt: the fixed header with the .scratch/
+ledger line and the local-files sections every channel carries, then one line
+per runtime path, a directory in its /* form so a
 declared extension can be re-included beneath it. --check compares instead of
 writing and exits 1 on drift (battery step 3m). The roster is the one place a
 shipped file is registered; the block follows it.
@@ -33,6 +34,26 @@ HEADER = """\
 # Handoff ledger (per-session, never committed)
 .scratch/
 
+# Local files of the agent tools, never committed on any channel. Claude Code
+# ignores settings.local.json only in the user's global excludes, and its
+# documentation recommends ignoring worktrees. Copilot CLI documents its
+# settings.local.json as personal. The OpenCode lines are observed, not
+# documented. No line ignores CLAUDE.local.md: the doctor fails on that file,
+# so it stays visible to git status.
+.claude/settings.local.json
+.claude/worktrees/
+.github/copilot/settings.local.json
+.opencode/node_modules/
+.opencode/bun.lock
+
+# Python bytecode of the harness's scripts and suites
+__pycache__/
+*.pyc
+
+# Operating-system metadata
+.DS_Store
+Thumbs.db
+
 # Harness runtime — delivered out-of-band, not committed. Manifest materializes
 # all of it from /harness; marketplace ships the tool surfaces as a plugin and
 # materializes only the engine sliver (scripts, schemas, templates).
@@ -41,7 +62,8 @@ HEADER = """\
 # [harness] extensions) can be re-included below — /materialize adds a
 # "!path/" line per extension so the project's own skills/agents stay tracked.
 # A bare "dir/" form would defeat that: git never descends into an ignored
-# directory, so a re-include under it cannot take effect.
+# directory, so a re-include under it cannot take effect. The copy channel
+# commits the runtime and carries only the sections above this one.
 """
 
 

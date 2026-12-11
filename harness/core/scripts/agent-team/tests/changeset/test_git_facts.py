@@ -1,4 +1,4 @@
-"""The change set's git gateway: the exclude pathspecs, the ref hardening, and the canonical run."""
+"""The change set's git gateway: the exclude pathspecs, the ref hardening, and the set's own reads."""
 
 import os
 import shutil
@@ -8,11 +8,9 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import gitcall
 from changeset.git_facts import (
-    changed_names,
-    diff_prefix_options,
     exclude_pathspecs,
-    git_environment,
     globs_for,
     local_overrides,
     numstat,
@@ -21,13 +19,9 @@ from changeset.git_facts import (
     resolve_commit,
     resolve_ref,
     resolve_tree,
-    run_diff,
-    run_git,
     snapshot_worktree,
 )
 
-# An external diff driver or text converter that hides every change it is asked to show.
-A_COMMAND_THAT_PRINTS_NOTHING = shutil.which("true") or "/usr/bin/true"
 SOME_GLOBS = ("vendor/**", "gen/*.generated")
 A_MEMBER_PATH = "../product-api"
 A_MEMBER_PREFIX = f"{A_MEMBER_PATH}/"
@@ -51,21 +45,6 @@ AGENT_TOOL_EXCLUDES = """\
 """
 
 
-class GitEnvironment(unittest.TestCase):
-    def test_the_variables_that_redirect_a_diff_are_dropped(self):
-        environment = git_environment(
-            {
-                "GIT_EXTERNAL_DIFF": A_COMMAND_THAT_PRINTS_NOTHING,
-                "GIT_DIFF_OPTS": "-u9",
-                "HOME": "/h",
-            }
-        )
-
-        self.assertNotIn("GIT_EXTERNAL_DIFF", environment)
-        self.assertNotIn("GIT_DIFF_OPTS", environment)
-        self.assertEqual(environment["HOME"], "/h")
-
-
 class ExcludePathspecs(unittest.TestCase):
     def test_no_globs_yield_no_pathspec(self):
         self.assertEqual(exclude_pathspecs(()), [])
@@ -74,7 +53,6 @@ class ExcludePathspecs(unittest.TestCase):
         self.assertEqual(
             exclude_pathspecs(SOME_GLOBS),
             [
-                "--",
                 ":(top)",
                 ":(top,glob,exclude)vendor/**",
                 ":(top,glob,exclude)gen/*.generated",
@@ -109,32 +87,8 @@ class Repository(unittest.TestCase):
         subprocess.run(["git", *args], check=True, capture_output=True, text=True)
 
     def changed_names(self, globs):
-        out = run_git(
-            "diff", "--name-only", "HEAD~1", "HEAD", *exclude_pathspecs(globs)
-        )
-        return out.split()
-
-    def test_a_configured_diff_driver_prefix_or_converter_never_changes_the_diff(self):
-        plain = run_diff(*diff_prefix_options(""), "HEAD~1", "HEAD", "--", "keep.txt")
-        self.assertIn("\n+++ b/keep.txt\n", plain)
-        self.assertIn("\n+b\n", plain)
-        (self.repo / ".git" / "info" / "attributes").write_text("*.txt diff=hide\n")
-        for key, value in (
-            ("diff.external", A_COMMAND_THAT_PRINTS_NOTHING),
-            ("diff.hide.textconv", A_COMMAND_THAT_PRINTS_NOTHING),
-            ("diff.dstPrefix", "zz/"),
-            ("diff.noprefix", "true"),
-            ("diff.mnemonicPrefix", "true"),
-        ):
-            with self.subTest(key=key):
-                self.git("config", key, value)
-                self.addCleanup(self.git, "config", "--unset", key)
-
-                out = run_diff(
-                    *diff_prefix_options(""), "HEAD~1", "HEAD", "--", "keep.txt"
-                )
-
-                self.assertEqual(out, plain)
+        span = gitcall.Comparison("HEAD~1", "HEAD", exclude_pathspecs(globs))
+        return gitcall.changed_path_listing(span, pair_renames=True).split()
 
     def test_a_rename_lists_both_sides_and_keeps_the_counts_on_the_new_one(self):
         self.git("mv", "keep.txt", "moved.txt")
@@ -163,12 +117,6 @@ class Repository(unittest.TestCase):
         tree = snapshot_worktree()
 
         self.assertIn('1\t0\t"a\\tb.txt"\n', numstat("HEAD", str(tree), ()))
-
-    def test_changed_names_ignore_no_path(self):
-        self.assertEqual(
-            changed_names("HEAD~1", "HEAD"),
-            ["keep.txt", "latin1.txt", "vendor/lib.txt"],
-        )
 
     def exclude(self, text):
         info = self.repo / ".git" / "info"
@@ -232,7 +180,7 @@ class Repository(unittest.TestCase):
         self.assertEqual(local_overrides(), ("info/attributes",))
 
     def test_a_commit_name_with_a_trailing_newline_is_refused(self):
-        head = run_git("rev-parse", "HEAD").strip()
+        head = gitcall.head_commit()
 
         self.assertEqual(resolve_commit(head), head)
         self.assertIsNone(resolve_commit(head + "\n"))
@@ -245,15 +193,6 @@ class Repository(unittest.TestCase):
 
     def test_a_glob_drops_its_paths_and_keeps_the_rest(self):
         self.assertEqual(self.changed_names(("vendor/**",)), ["keep.txt", "latin1.txt"])
-
-    def test_output_in_another_encoding_is_replaced_never_fatal(self):
-        self.assertEqual(run_git("show", "HEAD:latin1.txt"), "caf�\n")
-
-    def test_a_failing_command_raises_with_its_stderr(self):
-        with self.assertRaises(RuntimeError) as raised:
-            run_git("rev-parse", "--verify", "nope")
-
-        self.assertIn("nope", str(raised.exception))
 
 
 class PathSpelling(unittest.TestCase):
@@ -275,17 +214,6 @@ class PathSpelling(unittest.TestCase):
 
     def test_a_glob_naming_only_the_member_applies_to_nothing_inside_it(self):
         self.assertEqual(globs_for(("../product-api",), A_MEMBER_PREFIX), ())
-
-    def test_the_project_pins_the_plain_header_prefixes(self):
-        self.assertEqual(
-            diff_prefix_options(""), ["--src-prefix=a/", "--dst-prefix=b/"]
-        )
-
-    def test_a_member_spells_both_header_sides_under_its_path(self):
-        self.assertEqual(
-            diff_prefix_options(A_MEMBER_PREFIX),
-            [f"--src-prefix=a/{A_MEMBER_PREFIX}", f"--dst-prefix=b/{A_MEMBER_PREFIX}"],
-        )
 
     def test_a_listing_gains_the_prefix_on_every_path(self):
         self.assertEqual(
@@ -335,11 +263,9 @@ class MemberRepository(unittest.TestCase):
         self.git(self.member, "add", "-A")
         self.git(self.member, "commit", "-qm", "api")
 
-        names = run_git(
-            "diff", "--name-only", "HEAD~1", "HEAD", root=Path(A_MEMBER_PATH)
-        )
+        names = gitcall.changed_paths("HEAD~1", "HEAD", Path(A_MEMBER_PATH))
 
-        self.assertEqual(names.split(), ["api.txt"])
+        self.assertEqual(names, ["api.txt"])
 
     def test_a_member_snapshot_is_its_own_tree_and_leaves_its_index_alone(self):
         (self.member / "new.txt").write_text("x\n")

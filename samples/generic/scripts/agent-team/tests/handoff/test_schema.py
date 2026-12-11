@@ -410,6 +410,56 @@ class SchemaLoading(SchemaDirectoryCase):
         self.assertIn("no schema for record type 'nope'", str(caught.exception))
         self.assertIn("known types: test-rec", str(caught.exception))
 
+    def test_a_missing_type_is_named_without_control_characters(self):
+        with self.assertRaises(SchemaError) as caught:
+            self.load("no\x1b[2Jpe")
+
+        self.assertIn("no schema for record type 'no[2Jpe'", str(caught.exception))
+
+    def test_the_known_types_are_listed_without_control_characters(self):
+        self.write("odd\x1b[2Jname", "{}")
+        with self.assertRaises(SchemaError) as caught:
+            self.load("nope")
+
+        self.assertIn("known types: odd[2Jname, test-rec", str(caught.exception))
+        self.assertNotIn("\x1b", str(caught.exception))
+
+    def test_a_type_that_names_a_path_is_refused_before_any_file_is_read(self):
+        # Each type would reach a readable schema file outside the folder.
+        (self.schemas / "sub").mkdir()
+        self.write("sub/inner", json.dumps(TEST_SCHEMA))
+        outside = self.schemas.parent / f"{self.schemas.name}-outside"
+        outside.mkdir()
+        self.addCleanup(outside.rmdir)
+        planted = outside / "rec.schema.json"
+        planted.write_text(json.dumps(TEST_SCHEMA))
+        self.addCleanup(planted.unlink)
+        for record_type in (
+            "sub/inner",
+            f"../{outside.name}/rec",
+            str(outside / "rec"),
+            "..",
+            "test-rec\x00",
+        ):
+            with (
+                self.subTest(record_type=record_type),
+                unittest.mock.patch.object(
+                    Path, "read_text", side_effect=AssertionError("file read")
+                ),
+                self.assertRaises(SchemaError) as caught,
+            ):
+                self.load(record_type)
+            self.assertIn("is not a record type name", str(caught.exception))
+            self.assertNotIn("\x00", str(caught.exception))
+
+    def test_a_missing_type_names_the_directory_read_without_control_characters(self):
+        elsewhere = self.schemas / "an\x1b[2Jother"
+
+        with self.assertRaises(SchemaError) as caught:
+            load_schema(str(elsewhere), "nope")
+
+        self.assertIn(f"in {self.schemas}/an[2Jother", str(caught.exception))
+
     def test_an_invalid_json_schema_file_is_a_schema_error(self):
         self.write("broken-rec", "{")
 

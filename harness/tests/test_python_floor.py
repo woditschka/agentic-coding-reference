@@ -12,8 +12,8 @@ from _loader import ROOT
 
 ENGINES = ROOT / "core" / "scripts" / "agent-team"
 HOOKS = ROOT / "core" / ".claude" / "hooks"
-# The hook a plugin alone carries; it fails open like the session-start guard.
-PLUGIN_NOTICE = ROOT / "marketplace" / "engines-notice.py"
+# The hook a plugin alone carries; the plugin runs every other hook from HOOKS.
+PLUGIN_HOOKS = (ROOT / "marketplace" / "engines-notice.py",)
 FLOOR = (3, 11)
 # The oldest grammar the check itself is written for: the entry file must
 # parse there, or the interpreter fails before the check can answer.
@@ -44,7 +44,11 @@ def entry_scripts() -> list[tuple[Path, int]]:
         (ROOT / "init.py", ENGINE_EXIT),
         (ROOT / "materialize.py", ENGINE_EXIT),
     ]
-    return engines + hooks + [(PLUGIN_NOTICE, HOOK_EXIT)] + producers
+    plugin_hooks = [
+        (path, DENY_EXIT if path.name in FAIL_CLOSED_HOOKS else HOOK_EXIT)
+        for path in PLUGIN_HOOKS
+    ]
+    return engines + hooks + plugin_hooks + producers
 
 
 def older_interpreter() -> str | None:
@@ -77,6 +81,7 @@ class Check(unittest.TestCase):
                 "doctor.py",
                 "handoff-allow.py",
                 "engines-notice.py",
+                "engine_copies.py",
                 "materialize.py",
             },
             names,
@@ -97,11 +102,12 @@ class Check(unittest.TestCase):
                 self.assertIn(f'"{path.name}: needs Python', path.read_text("utf-8"))
 
     def test_a_guard_that_fails_closed_denies_on_an_older_interpreter(self):
-        codes = {path.name: code for path, code in entry_scripts()}
+        scripts = {path.name: (path, code) for path, code in entry_scripts()}
         for name in FAIL_CLOSED_HOOKS:
             with self.subTest(hook=name):
-                self.assertEqual(codes[name], DENY_EXIT)
-                self.assertIn("fails closed", (HOOKS / name).read_text("utf-8"))
+                path, code = scripts[name]
+                self.assertEqual(code, DENY_EXIT)
+                self.assertIn("fails closed", path.read_text("utf-8"))
 
     def test_every_entry_script_parses_on_an_older_interpreter(self):
         for path, _ in entry_scripts():

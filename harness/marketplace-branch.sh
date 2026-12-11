@@ -7,8 +7,10 @@
 #
 # The branch `marketplace` holds what a plugin user installs and nothing else
 # of the reference: the release's .claude-plugin/ and plugins/, the LICENSE,
-# and a README.md rendered from harness/marketplace/branch-readme.md. Each
-# release adds one commit and one tag, mp-v<version>.
+# a README.md rendered from harness/marketplace/branch-readme.md, and a
+# .gitignore copied from harness/marketplace/branch-gitignore. A release
+# whose tag lacks that file carries no .gitignore. Each release adds one
+# commit and one tag, mp-v<version>.
 #
 # Every tree is read from the release tag v<version> through git plumbing,
 # never from the working tree. The same tag therefore gives the same tree in
@@ -23,6 +25,7 @@ set -eu
 
 BRANCH="marketplace"
 README_TEMPLATE="harness/marketplace/branch-readme.md"
+IGNORE_SOURCE="harness/marketplace/branch-gitignore"
 
 cd "$(git rev-parse --show-toplevel)"
 
@@ -68,6 +71,10 @@ tree_of() {
     git update-index --add \
       --cacheinfo "100644,$license,LICENSE" \
       --cacheinfo "100644,$readme,README.md"
+    # The commits of releases cut before the file keep their trees unchanged.
+    if ignores="$(git rev-parse -q --verify "$tag:$IGNORE_SOURCE")"; then
+      git update-index --add --cacheinfo "100644,$ignores,.gitignore"
+    fi
     git write-tree
   )" || {
     rm -f "$index"

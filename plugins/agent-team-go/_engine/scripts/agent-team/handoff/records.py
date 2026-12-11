@@ -153,10 +153,11 @@ class Features:
 
 @dataclass(frozen=True, slots=True)
 class SecuritySurface:
-    """The security-surface probe a plan carries: whether one is declared, and the production paths it hit."""
+    """The security-surface probe a plan carries: whether one is declared, the production paths it hit, and on a gray plan its patterns."""
 
     declared: bool | None = None
     paths: tuple[str, ...] | None = None
+    patterns: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -872,11 +873,15 @@ def _plan_basis(raw: dict[str, Any]) -> PlanBasis:
 def _security_surface(raw: object) -> SecuritySurface | None:
     if not isinstance(raw, dict):
         return None
-    paths = raw.get("paths")
     return SecuritySurface(
         declared=raw.get("declared"),
-        paths=tuple(str(p) for p in paths) if isinstance(paths, list) else None,
+        paths=_opt_strings(raw.get("paths")),
+        patterns=_opt_strings(raw.get("patterns")),
     )
+
+
+def _opt_strings(raw: object) -> tuple[str, ...] | None:
+    return tuple(str(item) for item in raw) if isinstance(raw, list) else None
 
 
 def _scope_override(raw: dict[str, Any]) -> ScopeOverride:

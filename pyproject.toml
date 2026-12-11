@@ -139,6 +139,8 @@ files = [
     "harness/core/scripts/agent-team/accounting.py",
     "harness/core/scripts/agent-team/backlog.py",
     "harness/core/scripts/agent-team/doctor.py",
+    "harness/core/scripts/agent-team/project.py",
+    "harness/core/scripts/agent-team/gitcall.py",
     # producer-side orchestration (widening tranche by tranche):
     "harness/registry.py",
     "harness/write_guard.py",
@@ -162,6 +164,8 @@ files = [
     "harness/marketplace/engines-notice.py",
     "harness/marketplace/prune-retired.py",
     "harness/marketplace/verify-install.py",
+    # The comparison module beside the hooks, which verify-install.py imports.
+    "harness/core/.claude/hooks/engine_copies.py",
     # The battery: the verify_harness package plus its launcher. The hyphenated
     # launcher cannot clash with the package — verify-harness.py is not a valid
     # module name (ADR 2026-07-18, now in 2026-07-06-the-python-core).

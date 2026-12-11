@@ -808,6 +808,13 @@ class HandSyncedConstantParity(unittest.TestCase):
             self._manifest()["project_data"]["channel_values"],
         )
 
+    def test_the_battery_and_the_doctor_exempt_one_helper_module_beside_the_hooks(self):
+        doctor = load("doctor_for_parity", "core/scripts/agent-team/doctor.py")
+        self.assertEqual(registry.HOOK_HELPER_MODULE, doctor.HOOK_HELPER_MODULE)
+        hooks = ROOT / "core" / registry.HOOK_DIRS["claude"]
+        self.assertTrue((hooks / registry.HOOK_HELPER_MODULE).is_file())
+        self.assertEqual(sync._hook_registration_problems(), [])
+
 
 class QuickSuiteSkipProof(unittest.TestCase):
     """The tools and eval suites skip under --quick only on a joint clean-tree proof."""
@@ -928,6 +935,33 @@ class QuickSuiteSkipProof(unittest.TestCase):
         ):
             suites.check_eval_suites(b)
         self.assertTrue(b.failed)
+
+
+class RootGitignore(unittest.TestCase):
+    """The root .gitignore names the local files the tools and the system leave behind."""
+
+    def test_the_committed_root_gitignore_holds(self):
+        text = (ROOT.parent / ".gitignore").read_text(encoding="utf-8")
+        self.assertEqual(sync.root_gitignore_problems(text), [])
+
+    def test_an_entry_under_any_anchor_counts(self):
+        text = (
+            "**/__pycache__/\n**/*.pyc\n/.DS_Store\n"
+            "**/.claude/settings.local.json\n.claude/worktrees/\n"
+        )
+        self.assertEqual(sync.root_gitignore_problems(text), [])
+
+    def test_a_missing_or_commented_entry_is_named(self):
+        text = "__pycache__/\n*.pyc\n# .DS_Store\n.claude/settings.local.json\n"
+        problems = sync.root_gitignore_problems(text)
+        self.assertEqual(len(problems), 2)
+        self.assertIn(".DS_Store", problems[0])
+        self.assertIn(".claude/worktrees/", problems[1])
+
+    def test_a_negated_entry_does_not_count(self):
+        text = "__pycache__/\n*.pyc\n!.DS_Store\n.claude/settings.local.json\n"
+        text += ".claude/worktrees/\n"
+        self.assertEqual(len(sync.root_gitignore_problems(text)), 1)
 
 
 class RetiredPathsCheck(unittest.TestCase):

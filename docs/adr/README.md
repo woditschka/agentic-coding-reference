@@ -36,7 +36,7 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | Date | Decision | Status |
 |------|----------|--------|
 | 2026-03-22 | [Skill-Based Agent Architecture](2026-03-22-skill-based-agent-architecture.md) | Accepted |
-| 2026-05-08 | [The Handoff Ledger Is Append-Only JSONL Written Through One Tool](2026-05-08-the-handoff-ledger.md) | Accepted |
+| 2026-05-08 | [The Handoff Ledger Is Append-Only JSONL Written Through One Tool](2026-05-08-the-handoff-ledger.md) | Accepted (the approval hook defers two records and, in a plugin, compares the engines first, by [2026-12-10](2026-12-10-the-plugin-keeps-its-engines-in-the-project.md)) |
 | 2026-06-03 | [Principles Over Rigid Rules in Harness Prose](2026-06-03-principles-over-rigid-rules.md) | Accepted (revisit item closed by 2026-07-14; see note) |
 | 2026-06-04 | [The Dispatch Lifecycle Is Observable From the Ledger Alone](2026-06-04-dispatch-lifecycle.md) | Accepted (stop guard widened to every owed dispatch by [2026-11-28](2026-11-28-the-root-is-held-while-a-dispatch-is-owed.md)) |
 | 2026-06-05 | [The Change-Grader: A Terminal Advisory Read That Names the Reading Depth](2026-06-05-the-change-grader.md) | Accepted |
@@ -101,4 +101,5 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-12-07 | [A Scanner Finding Is Fixed or Explained](2026-12-07-a-scanner-finding-is-fixed-or-explained.md) | Accepted |
 | 2026-12-07 | [One Materialize Skill on Every Channel](2026-12-07-one-materialize-skill-on-every-channel.md) | Accepted |
 | 2026-12-07 | [The OpenCode Target Moves to OpenCode 2](2026-12-07-the-opencode-target-moves-to-opencode-2.md) | Accepted |
-| 2026-12-07 | [The Plugins Ship Alone on a Branch](2026-12-07-the-plugins-ship-alone-on-a-branch.md) | Accepted |
+| 2026-12-07 | [The Plugins Ship Alone on a Branch](2026-12-07-the-plugins-ship-alone-on-a-branch.md) | Accepted (a root `.gitignore` joins the branch's content, by [2026-12-10](2026-12-10-the-plugin-keeps-its-engines-in-the-project.md)) |
+| 2026-12-10 | [The Plugin Keeps Its Engines in the Project](2026-12-10-the-plugin-keeps-its-engines-in-the-project.md) | Accepted |

@@ -11,8 +11,8 @@ By default the change set is the working tree against the commit the slice
 started from, narrowed by the layout's exclude globs; a slice with no usable
 recorded start diffs against the merge base with the default branch, and
 stderr says so. A ledger with more than one open requirement needs --feature.
---head diffs a committed range instead. The composition root over the
-changeset package; stdlib only.
+--head diffs a committed range instead. The command works on the project of
+the working directory. The composition root over the changeset package; stdlib only.
 """
 
 import sys
@@ -30,6 +30,12 @@ if sys.version_info < (3, 11):  # noqa: UP036  # pragma: no cover
 import argparse
 from pathlib import Path
 
+# Bytecode beside the engines is an entry the plugin's checksum list does not
+# name, and a stale file can load in place of its source. The assignment sits
+# in a block, which keeps the imports below it lint-clean.
+if not sys.dont_write_bytecode:
+    sys.dont_write_bytecode = True
+
 # The package resolves through this script's own directory, which python
 # puts on sys.path only when the script runs as a script; a loader by path
 # from another working directory needs the entry added.
@@ -40,9 +46,7 @@ from changeset.config import ChangeSetError, load_exclude_globs
 from changeset.emit import LEDGER_PATH, cmd_changeset, report
 from changeset.git_facts import WORKTREE
 from changeset.workspace import WorkspaceError, load_members
-
-# The project's scripts directory, which holds its layout; the engines sit one below.
-SCRIPTS_DIR = Path(_HERE).parent
+from project import NO_PROJECT_EXIT, NoProjectError, enter_project
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -83,13 +87,18 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     try:
-        exclude_globs = load_exclude_globs(SCRIPTS_DIR)
-        members = load_members(SCRIPTS_DIR)
+        root = enter_project()
+    except NoProjectError as exc:
+        report(str(exc))
+        return NO_PROJECT_EXIT
+    scripts_dir = root / "scripts"
+    try:
+        exclude_globs = load_exclude_globs(scripts_dir)
+        members = load_members(scripts_dir)
     except (ChangeSetError, WorkspaceError) as exc:
         report(str(exc))
         return 1
-    # The ledger sits beside the scripts directory, wherever the call runs from.
-    return cmd_changeset(args, exclude_globs, members, SCRIPTS_DIR.parent / LEDGER_PATH)
+    return cmd_changeset(args, exclude_globs, members, root / LEDGER_PATH)
 
 
 if __name__ == "__main__":

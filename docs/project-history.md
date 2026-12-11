@@ -222,3 +222,4 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-12-07** — Scan the packaged plugins before every release and hold the result against a recorded scan ([ADR](adr/2026-12-07-a-release-scans-its-plugins-first.md)).
 - **2026-12-07** — Publish each release's plugins alone on a `marketplace` branch, built from the release tag and held to it at push ([ADR](adr/2026-12-07-the-plugins-ship-alone-on-a-branch.md)).
 - **2026-12-07** — Move the OpenCode target to OpenCode 2 in its native form ([ADR](adr/2026-12-07-the-opencode-target-moves-to-opencode-2.md)).
+- **2026-12-10** — Compare the plugin's copied engines with its checksum list at session start, in the doctor and before approval; the launcher design is measured and set aside ([ADR](adr/2026-12-10-the-plugin-keeps-its-engines-in-the-project.md)).

@@ -56,6 +56,7 @@ THE_LAYOUT_FAULT = (
 _HISTORY = {"build_retries": 0, "design_revisions": 0, "consultations": 0}
 _CTX = PlanContext("first")
 _PLAN = Plan("low", (), "full-diff", "r", ())
+_GRAY_PLAN = Plan("gray", None, "full-diff", "r", ())
 _LAYOUT = Layout(
     test_globs=("**/*_test.txt", "*_test.txt"),
     prod_roots=("src/",),
@@ -101,9 +102,9 @@ def a_review_plan_record(basis):
 class PlanBasisSecuritySurface(unittest.TestCase):
     """The basis carries the probe's result on every plan, so the planner reads the fact instead of re-deriving it."""
 
-    def _basis(self, features, review=_REVIEW):
+    def _basis(self, features, review=_REVIEW, plan=_PLAN):
         inputs = PlanInputs(features, _HISTORY, _CTX, _LAYOUT, review, SOME_TREE)
-        return grading.plan_basis(inputs, _PLAN)
+        return grading.plan_basis(inputs, plan)
 
     def test_declared_probe_with_no_hit_records_an_empty_list(self):
         surface = self._basis(a_features())["security_surface"]
@@ -127,6 +128,22 @@ class PlanBasisSecuritySurface(unittest.TestCase):
             "security_surface"
         ]
         self.assertEqual(surface, {"declared": True, "paths": None})
+
+    def test_a_gray_plan_carries_the_patterns_in_effect(self):
+        basis = self._basis(a_features(), plan=_GRAY_PLAN)
+        self.assertEqual(
+            basis["security_surface"]["patterns"], list(_REVIEW.security_surface)
+        )
+        loaded = schema.load_schema(str(_SCHEMAS), "review-plan")
+        record = a_review_plan_record(basis)
+        self.assertEqual(schema.validate_record(record, loaded), [])
+        basis["security_surface"]["patterns"] = "one string, no list"
+        self.assertTrue(schema.validate_record(record, loaded))
+
+    def test_a_gray_plan_without_a_probe_carries_no_patterns(self):
+        review = replace(_REVIEW, security_surface=())
+        surface = self._basis(a_features(), review, _GRAY_PLAN)["security_surface"]
+        self.assertNotIn("patterns", surface)
 
     def test_basis_validates_against_the_shipped_schema(self):
         record = a_review_plan_record(self._basis(a_features()))

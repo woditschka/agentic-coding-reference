@@ -1,3 +1,14 @@
 
 # Handoff ledger (per-session, never committed)
 .scratch/
+
+# harness runtime and local files (harness-owned; kept current on upgrade)
+.claude/settings.local.json
+.claude/worktrees/
+.github/copilot/settings.local.json
+.opencode/node_modules/
+.opencode/bun.lock
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

@@ -10,6 +10,11 @@ omitted tools-csv means claude alone; every optional tool is named. A
 skeleton one tool alone reads lands only when the project carries that tool. A
 stack's <brief>.realization.md fragment fills the brief's Language Realization
 section. The runtime itself is materialize.py's. Stdlib only.
+
+A file the project already holds is kept, with three stated changes:
+the managed chapters of the rules file are refreshed, a layout without the
+harness table gains it, and missing sections of the .gitignore block are
+appended.
 """
 
 import sys
@@ -66,7 +71,10 @@ GITIGNORE_BLOCKS = (GITIGNORE_BLOCK, SUITES_GITIGNORE_BLOCK)
 # The token init and refresh-gitignore share, so whichever runs first, the
 # other recognizes the block and never appends it twice.
 GITIGNORE_SENTINEL = "harness runtime"
-LEDGER_IGNORE = "\n# Handoff ledger (per-session, never committed)\n.scratch/\n"
+# The comment that opens the block's runtime section. The sections above it,
+# the ledger and the local files, are every channel's; refresh-gitignore
+# splits the block at the same line.
+RUNTIME_SECTION = "# Harness runtime"
 # Skeletons one tool alone reads, keyed by target path. Each lands only in a
 # project whose tools include its reader, outside the marketplace channel,
 # where no plugin serves that tool.
@@ -190,8 +198,8 @@ def parse_request(argv: list[str]) -> Request:
     if stack not in STACKS:
         raise InitError(
             USAGE_EXIT,
-            f"init: unknown stack {stack!r} — no harness/init/stacks/{stack}/ "
-            f"(valid: {', '.join(sorted(STACKS))})",
+            f"init: unknown stack {stack!r}, so nothing was written. "
+            f"Pass one of: {', '.join(sorted(STACKS))}.",
         )
     optional = [*argv[REQUIRED_ARGS:], "", "", ""]
     harness_version, tools_arg, channel_arg = optional[:3]
@@ -204,14 +212,15 @@ def parse_request(argv: list[str]) -> Request:
     if unknown:
         raise InitError(
             USAGE_EXIT,
-            f"init: unknown tool(s) {', '.join(unknown)} in tools-csv "
-            f"(valid: {', '.join(ALL_TOOLS)})",
+            f"init: unknown tool(s) {', '.join(unknown)} in tools-csv, so "
+            f"nothing was written. Name only these tools: {', '.join(ALL_TOOLS)}.",
         )
     channel = channel_arg or DEFAULT_CHANNEL
     if channel not in CHANNELS:
         raise InitError(
             FAILURE_EXIT,
-            f"init: channel must be 'copy', 'manifest', or 'marketplace', got '{channel}'",
+            f"init: unknown channel {channel!r}, so nothing was written. "
+            "Pass copy, manifest or marketplace.",
         )
     return Request(
         stack,
@@ -229,7 +238,9 @@ def resolve_plan(request: Request) -> Plan:
     target = logical_abspath(request.target_arg)
     if not target.is_dir():
         raise InitError(
-            FAILURE_EXIT, f"init: no such target directory {request.target_arg}"
+            FAILURE_EXIT,
+            f"init: the target directory {request.target_arg} does not exist, so "
+            "nothing was written. Create it, or pass the path of an existing project.",
         )
     harness_version = request.harness_version or read_stamp(
         HERE / "VERSION", "init (or pass [harness-version])"
@@ -315,9 +326,10 @@ def _channel_in_force(
         raise InitError(
             FAILURE_EXIT,
             f"init: {layout} already declares channel = "
-            f"'{declared.channel}' — init never flips a "
-            "declaration; edit the file to switch channels (adoption "
-            "guide § Distribution channels)",
+            f"'{declared.channel}', and init keeps a declared channel, so nothing "
+            "was written. Run init without the channel argument, or edit the "
+            "declaration as the adoption guide's Distribution channels section "
+            "describes.",
         )
     return declared.channel
 
@@ -355,9 +367,10 @@ def _tools_in_force(
     if named and set(requested) != set(in_force):
         raise InitError(
             FAILURE_EXIT,
-            f"init: {layout} {source} tools = [{', '.join(in_force)}] — init "
-            f"never rewrites the list, and the request names "
-            f"[{', '.join(requested)}]; edit [harness] tools to change the set",
+            f"init: {layout} {source} tools = [{', '.join(in_force)}], and the "
+            f"request names [{', '.join(requested)}], so nothing was written. "
+            "Run init without the tools argument, or edit [harness] tools in "
+            "that file.",
         )
     return in_force
 
@@ -369,7 +382,11 @@ def has_harness_table(layout: Path) -> bool:
     try:
         data = tomllib.loads(layout.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
-        raise InitError(FAILURE_EXIT, f"init: {layout} unreadable: {exc}") from None
+        raise InitError(
+            FAILURE_EXIT,
+            f"init: {layout} could not be read as TOML ({exc}), so nothing was "
+            "written. Correct the file, then run init again.",
+        ) from None
     return "harness" in data
 
 
@@ -418,7 +435,12 @@ def _imports_rules_file(path: Path) -> bool:
     script = HERE / "rules-file" / "migrate-rules-file.py"
     spec = importlib.util.spec_from_file_location("migrate_rules_file", script)
     if spec is None or spec.loader is None:
-        raise InitError(FAILURE_EXIT, f"init: cannot load {script}")
+        raise InitError(
+            FAILURE_EXIT,
+            f"init: {script} could not be loaded, so init stopped; files written "
+            "before it stay. Restore the file by reinstalling the plugin or "
+            "updating the clone of the reference, then run init again.",
+        )
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
@@ -475,7 +497,7 @@ def _refresh_chapters(target: Path) -> None:
 
 def _inject_harness_table(plan: Plan, tally: Tally) -> None:
     # A kept layout may predate the channel declaration. Appending the table
-    # is the one exception to never modifying a project file: a key the
+    # is one of the three changes the module docstring names: a key the
     # doctor requires, added without touching the project's own rules.
     if not plan.layout.is_file():
         return
@@ -515,7 +537,13 @@ def _scaffold_briefs(plan: Plan, tally: Tally) -> None:
     for template, rel in BRIEFS:
         src = plan.templates / template
         if not src.is_file():
-            raise InitError(FAILURE_EXIT, f"init: missing brief template {template}")
+            raise InitError(
+                FAILURE_EXIT,
+                f"init: the brief template {src} is missing, so init stopped; "
+                "files written before it stay. Restore the file by reinstalling "
+                "the plugin or updating the clone of the reference, then run "
+                "init again.",
+            )
         dest = plan.target / rel
         if dest.exists():
             tally.skipped += 1
@@ -548,14 +576,18 @@ def _fill_realization(plan: Plan, template: str, dest: Path) -> None:
     if realized is None:
         raise InitError(
             FAILURE_EXIT,
-            f"init: {template} has no '{REALIZATION_HEADING}' section for {name}",
+            f"init: the brief template {template} has no "
+            f"'{REALIZATION_HEADING}' section to take {name}, so init stopped; "
+            "files written before it stay. Restore the template by reinstalling "
+            "the plugin or updating the clone of the reference, then run init "
+            "again.",
         )
     write_guard.write_text(dest, realized, encoding="utf-8")
 
 
 def _append_gitignore(plan: Plan, tally: Tally) -> None:
     # Manifest and marketplace deliver the runtime out-of-band, so it is never
-    # committed; copy commits it, so only the handoff ledger is ignored.
+    # committed; copy commits it, so only the sections above it are ignored.
     gitignore = plan.target / ".gitignore"
     text = gitignore.read_text(encoding="utf-8") if gitignore.is_file() else ""
     addition = _gitignore_addition(plan.channel, text)
@@ -569,10 +601,27 @@ def _gitignore_addition(channel: str, text: str) -> str | None:
     if channel != DEFAULT_CHANNEL:
         if GITIGNORE_SENTINEL in text.lower():
             return None
-        return "\n" + (INIT_SRC / "core" / GITIGNORE_BLOCK).read_text(encoding="utf-8")
-    if ".scratch/" in text.splitlines():
+        return "\n" + _block_text()
+    return _missing_sections(_block_text().split(f"\n{RUNTIME_SECTION}", 1)[0], text)
+
+
+def _block_text() -> str:
+    return (INIT_SRC / "core" / GITIGNORE_BLOCK).read_text(encoding="utf-8")
+
+
+def _missing_sections(sections: str, text: str) -> str | None:
+    # Each section keeps its comment and the lines the project lacks; a
+    # section the project already carries in full is left out.
+    present = set(text.splitlines())
+    kept = []
+    for section in sections.strip("\n").split("\n\n"):
+        lines = section.splitlines()
+        missing = [ln for ln in lines if not ln.startswith("#") and ln not in present]
+        if missing:
+            kept.append([ln for ln in lines if ln.startswith("#")] + missing)
+    if not kept:
         return None
-    return LEDGER_IGNORE
+    return "".join("\n" + "".join(f"{ln}\n" for ln in lines) for lines in kept)
 
 
 def tracked_runtime_note(plan: Plan) -> str:
@@ -596,8 +645,9 @@ def tracked_runtime_note(plan: Plan) -> str:
     if not tracked:
         return ""
     report(
-        f"init: NOTE {len(tracked)} harness runtime file(s) are git-tracked; "
-        f"untrack them for the {plan.channel} channel:"
+        f"init: git tracks {len(tracked)} harness runtime file(s), which the "
+        f"{plan.channel} channel keeps out of git; init left them tracked. "
+        "Untrack them with this command:"
     )
     # --ignore-unmatch: a partial-tool project lacks some runtime paths, and
     # git rm fails atomically on the first non-matching pathspec.
@@ -607,10 +657,14 @@ def tracked_runtime_note(plan: Plan) -> str:
 
 
 def _runtime_paths(block: Path) -> list[str]:
+    # Only the runtime section names harness files; the ledger and the local
+    # files above it are no runtime to untrack.
+    text = block.read_text(encoding="utf-8")
+    _, _, runtime = text.partition(f"\n{RUNTIME_SECTION}")
     return [
         line.removesuffix("/*")
-        for line in block.read_text(encoding="utf-8").splitlines()
-        if line and not line.startswith("#") and line != ".scratch/"
+        for line in runtime.splitlines()[1:]
+        if line and not line.startswith("#")
     ]
 
 
@@ -651,14 +705,19 @@ def main(argv: list[str]) -> int:
         where = f" at {exc.filename}" if exc.filename else ""
         report(
             f"init: stopped{where}: {exc.strerror or exc}. Files scaffolded "
-            "before it stay, and a second run keeps each as it is."
+            "before it stay, and a second run keeps each as it is. Make the "
+            "path writable, then run init again."
         )
         return FAILURE_EXIT
     tracked_note = tracked_runtime_note(plan)
     # A token init was asked to fill must not survive into a consumer's docs.
     if tally.leaks:
         for rel, token in tally.leaks:
-            report(f"init: FAIL unfilled placeholder {{{{{token}}}}} in {rel}")
+            report(
+                f"init: {rel} still holds the placeholder {{{{{token}}}}}, which "
+                "init has no value for; the file stays as written. Replace the "
+                "placeholder in that file by hand."
+            )
         return FAILURE_EXIT
     print(
         f"init stack={plan.request.stack} channel={plan.channel} tools={plan.toml_array}: "

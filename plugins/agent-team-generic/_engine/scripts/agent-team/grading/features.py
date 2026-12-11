@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Literal, NamedTuple
 
+import gitcall
 from changeset.git_facts import (
     ChangeSet,
     exclude_pathspecs,
@@ -19,8 +20,6 @@ from changeset.git_facts import (
     prefix_listing,
     prefix_numstat,
     resolve_tree,
-    run_diff,
-    run_git,
 )
 
 from .config import DOC_SUFFIXES, NAMED_MODULE_LAYOUTS, Layout, Raw, ReviewConfig
@@ -212,15 +211,7 @@ def _numstat_of(changeset: ChangeSet) -> str:
 
 def _unified_of(changeset: ChangeSet) -> str:
     """Return one set's zero-context diff, its header paths spelled from the project."""
-    return run_diff(
-        "--unified=0",
-        "--find-renames",
-        *changeset.diff_options,
-        str(changeset.base),
-        str(changeset.head),
-        *changeset.pathspecs,
-        root=changeset.root,
-    )
+    return gitcall.patch(changeset.span, prefix=changeset.prefix, zero_context=True)
 
 
 def _file_rows(numstat: str, layout: Layout) -> Iterator[Raw]:
@@ -260,13 +251,11 @@ def _churn(changesets: Sequence[ChangeSet]) -> dict[str, int] | None:
         return None
     authors: list[str] = []
     for changeset in with_tip:
-        log = run_git(
-            "log",
-            "--format=%an",
-            f"{changeset.base}..{changeset.tip}",
-            root=changeset.root,
+        authors.extend(
+            gitcall.commit_authors(
+                str(changeset.base), str(changeset.tip), changeset.root
+            )
         )
-        authors.extend(a for a in log.splitlines() if a)
     return {"commits": len(authors), "authors": len(set(authors))}
 
 
@@ -362,14 +351,8 @@ class _TreeRange(NamedTuple):
     def names(self) -> str | None:
         """Return the changed paths, a renamed file under both its names; None when git fails or a path did not decode."""
         try:
-            out = run_diff(
-                "--name-only",
-                "--no-renames",
-                self.left,
-                self.right,
-                *self.pathspecs,
-                root=self.root,
-            )
+            span = gitcall.Comparison(self.left, self.right, self.pathspecs, self.root)
+            out = gitcall.changed_path_listing(span, pair_renames=False)
         except RuntimeError:
             return None
         return _intact(out)

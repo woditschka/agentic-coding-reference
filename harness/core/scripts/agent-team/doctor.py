@@ -20,15 +20,21 @@ if sys.version_info < (3, 11):  # noqa: UP036  # pragma: no cover
 
 import argparse
 import fnmatch
+import importlib
 import json
 import os
 import re
-import subprocess
 import tomllib
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from types import ModuleType
 from typing import TYPE_CHECKING, Any, Final, Literal, NamedTuple, TypeAlias, TypeGuard
+
+# Bytecode beside the engines is an entry the plugin's checksum list does not
+# name, and a stale file can load in place of its source.
+if not sys.dont_write_bytecode:
+    sys.dont_write_bytecode = True
 
 # The layout checks reuse the engine's own validators, so the doctor and the
 # engine cannot disagree on what is accepted. The package is absent when a
@@ -47,6 +53,17 @@ try:
 except ImportError:
     GRADING_AVAILABLE = False
 
+# The command line alone needs the project rule and the git gateway. A
+# maintainer script that loads this module by path has no engine directory on
+# its import path and never runs the command line; the command line stops on
+# the import error.
+try:
+    import gitcall
+    from project import NO_PROJECT_EXIT, NoProjectError, find_project_root, printable
+except ImportError:
+    if __name__ == "__main__":
+        raise
+
 if TYPE_CHECKING:
     from grading.config import ReviewConfig
 
@@ -62,7 +79,6 @@ SKIP: Final[Status] = "SKIP"
 WARN: Final[Status] = "WARN"
 
 DEFAULT_MANIFEST = Path(__file__).resolve().parent / "doctor-expectations.toml"
-_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 _ISO_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _BULLET_RE = re.compile(r"^\s*[-*+]\s")
 # A gate command splits into words at whitespace and the shell's separators.
@@ -104,6 +120,20 @@ REQUIRED_CHAPTERS = (
     "## Documentation Updates",
 )
 
+# The plugin's list of the engine files its install step copies, with the
+# checksum of each; the report names the first few that differ.
+ENGINE_CHECKSUMS = "engine.sha256"
+SHOWN_ENGINE_COPIES = 5
+# The folder the engines import from, and the folder the handoff command
+# reads its record types from: in each, every entry the list does not name
+# differs too.
+ENGINE_DIR = "scripts/agent-team"
+SCHEMA_DIR = "schemas/scratch"
+# The comparison module beside the hooks: the plugin's copy, in its hooks
+# folder, compares; no settings file registers it as a hook.
+HOOK_HELPER_MODULE = "engine_copies.py"
+PLUGIN_HOOKS = "hooks"
+
 # The runtime the marketplace plugin supplies; a second copy in the project
 # tree loads every skill and agent twice.
 MARKETPLACE_PLUGIN_PATHS = (
@@ -115,6 +145,8 @@ MARKETPLACE_PLUGIN_PATHS = (
     ".vibe/agents",
     ".vibe/hooks",
 )
+# How many paths a channel failure names; the count carries the rest.
+NAMED_PATHS = 5
 
 # Mistral Vibe reads skills from its own directories and asks before a shell
 # command outside its allow-list. The project-owned config file bridges both:
@@ -159,7 +191,8 @@ VIBE_GUARDS = (
 )
 
 # Harness runtime content: never tracked by git on the manifest and
-# marketplace channels. The consumer .gitignore block is rendered from this list.
+# marketplace channels, never ignored by it on the copy channel. The consumer
+# .gitignore block is rendered from this list.
 RUNTIME_PATHS = [
     ".claude/skills",
     ".claude/agents",
@@ -194,6 +227,8 @@ RUNTIME_PATHS = [
     "scripts/agent-team/handoff/routing.py",
     "scripts/agent-team/handoff/view.py",
     "scripts/agent-team/accounting.py",
+    "scripts/agent-team/project.py",
+    "scripts/agent-team/gitcall.py",
     "scripts/agent-team/backlog.py",
     "scripts/agent-team/changeset.py",
     "scripts/agent-team/changeset/__init__.py",
@@ -223,6 +258,8 @@ RUNTIME_PATHS = [
     "scripts/agent-team/tests/test_changeset.py",
     "scripts/agent-team/tests/test_review_baseline.py",
     "scripts/agent-team/tests/test_append_hardening.py",
+    "scripts/agent-team/tests/test_project.py",
+    "scripts/agent-team/tests/test_gitcall.py",
     "scripts/agent-team/tests/changeset/__init__.py",
     "scripts/agent-team/tests/changeset/test_config.py",
     "scripts/agent-team/tests/changeset/test_workspace.py",
@@ -793,13 +830,13 @@ def check_handbook_docs_absent(manifest: Manifest, root: Path) -> list[Result]:
 
 
 def check_channel_invariants(project: Project) -> list[Result]:
-    """Check the channel's runtime invariants: nothing beside the plugin, nothing tracked out-of-band."""
+    """Check the channel's runtime invariants: committed in full, nothing beside the plugin, nothing tracked out-of-band."""
     channel = project.channel
     if channel is None:
         return [skipped("channel", "channel undeclared (reported above)")]
-    if channel == "copy":
-        return [passed("channel", "copy channel: harness runtime committed by design")]
     extensions = [path.rstrip("/") for path in project.extensions]
+    if channel == "copy":
+        return [_committed_runtime(project, extensions)]
     if channel == "marketplace":
         present = _runtime_on_disk(project.root, extensions)
         if present:
@@ -807,8 +844,8 @@ def check_channel_invariants(project: Project) -> list[Result]:
                 failed(
                     "channel",
                     f"marketplace channel but {len(present)} runtime file(s) on "
-                    f"disk beside the plugin: {', '.join(present[:5])} — these load twice; "
-                    "delete the leftovers or declare them as extensions",
+                    f"disk beside the plugin: {', '.join(present[:NAMED_PATHS])} — "
+                    "these load twice; delete the leftovers or declare them as extensions",
                 )
             ]
     tracked = _tracked_runtime(project.root)
@@ -820,13 +857,58 @@ def check_channel_invariants(project: Project) -> list[Result]:
             failed(
                 "channel",
                 f"{channel} channel but {len(tracked)} harness runtime file(s) "
-                f"tracked: {', '.join(tracked[:5])}",
+                f"tracked: {', '.join(tracked[:NAMED_PATHS])}",
             )
         ]
     detail = f"{channel} channel: no harness runtime files tracked"
     if extensions:
         detail += f"; {len(extensions)} declared extension(s) kept tracked"
     return [passed("channel", detail)]
+
+
+def _committed_runtime(project: Project, extensions: Sequence[str]) -> Result:
+    ignored = _ignored_runtime(project.root)
+    if ignored is None:
+        return skipped("channel", "git unavailable; ignored runtime not verified")
+    suites_ignored = lookup(project.layout, "harness.suites") == "ignored"
+    ignored = [
+        path
+        for path in ignored
+        if not _under_extension(path, extensions)
+        and not _ignored_by_design(path, suites_ignored=suites_ignored)
+    ]
+    if ignored:
+        return failed(
+            "channel",
+            f"git ignores {len(ignored)} harness runtime file(s), so a commit "
+            f"leaves them out of the copy channel: {_with_origins(project.root, ignored[:NAMED_PATHS])}. "
+            "Remove those ignore lines (/materialize removes the harness block), "
+            "then commit the runtime.",
+        )
+    return passed("channel", "copy channel: git ignores no harness runtime file")
+
+
+# The names an editor, a merge or the interpreter gives a file beside the
+# one it works on. The harness ships no file by such a name.
+EDITOR_LEFTOVER_SUFFIXES = (".pyc", "~", ".orig", ".rej", ".bak", ".swp")
+
+
+def _ignored_by_design(path: str, *, suites_ignored: bool) -> bool:
+    # Bytecode, a hidden file and an editor's leftover are never runtime, and
+    # a project ignores them by name wherever they appear.
+    parts = Path(path).parts
+    if path.endswith(EDITOR_LEFTOVER_SUFFIXES) or any(
+        part == "__pycache__" or part.startswith(".") for part in parts[1:]
+    ):
+        return True
+    return suites_ignored and _is_suite_file(path)
+
+
+def _is_suite_file(path: str) -> bool:
+    return any(
+        path.startswith(spec + "/") or fnmatch.fnmatchcase(path, spec)
+        for spec in SUITE_PATHSPECS
+    )
 
 
 def _under_extension(path: str, extensions: Sequence[str]) -> bool:
@@ -844,25 +926,62 @@ def _runtime_on_disk(root: Path, extensions: Sequence[str]) -> list[str]:
 
 
 def _files_under(root: Path, base: str) -> Iterator[str]:
-    if not (root / base).exists():
+    # A link is named and never followed: a linked runtime folder may lead
+    # anywhere, the file system root included.
+    top = root / base
+    if top.is_symlink():
+        yield base
         return
-    for path in sorted((root / base).rglob("*")):
-        if path.is_file():
-            yield path.relative_to(root).as_posix()
+    found: list[str] = []
+    for parent, dirs, files in os.walk(top, followlinks=False):
+        here = Path(parent)
+        linked = [name for name in dirs if (here / name).is_symlink()]
+        found.extend((here / name).relative_to(root).as_posix() for name in files)
+        found.extend((here / name).relative_to(root).as_posix() for name in linked)
+    yield from sorted(found)
 
 
 def _tracked_runtime(root: Path) -> list[str] | None:
+    return _git_listed(gitcall.tracked_files, root, RUNTIME_PATHS)
+
+
+def _with_origins(root: Path, paths: Sequence[str]) -> str:
+    # Each path with the ignore file and line that hides it, as git reports
+    # them; a path git gives no rule for stands alone.
+    origins = _ignore_origins(root, paths)
+    return ", ".join(
+        f"{path} ({origins[path]})" if path in origins else path for path in paths
+    )
+
+
+def _ignore_origins(root: Path, paths: Sequence[str]) -> dict[str, str]:
+    # One record per path: source, line, pattern, path, each NUL-terminated.
     try:
-        listing = subprocess.run(
-            ["git", "ls-files", "--", *RUNTIME_PATHS],
-            cwd=root,
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout
-    except (OSError, subprocess.CalledProcessError):
+        rules = gitcall.reported_ignore_rules(paths, root)
+    except OSError:
+        return {}
+    return {rule.path: f"{rule.source}:{rule.line}" for rule in rules if rule.source}
+
+
+def _ignored_runtime(root: Path) -> list[str] | None:
+    # Git's own evaluation: an ignore file at any level and a re-include
+    # line both decide, and a tracked file is never listed. The roster names
+    # each engine file and each runtime folder, so a listed path is a runtime
+    # file whatever rule ignores it; the caller sets aside a stray name.
+    return _git_listed(gitcall.ignored_untracked_files, root, RUNTIME_PATHS)
+
+
+def _git_listed(
+    listing: Callable[[Sequence[str], Path], list[str] | None],
+    root: Path,
+    pathspecs: Sequence[str],
+) -> list[str] | None:
+    # The files one listing names under the pathspecs; None outside a git
+    # work tree or without git. Git spells each name as stored, not quoted.
+    try:
+        return listing(pathspecs, root)
+    except OSError:
         return None
-    return [line for line in listing.splitlines() if line.strip()]
 
 
 # What a copy-channel project does with the installed test suites, and where
@@ -873,22 +992,6 @@ SUITE_PATHSPECS = (
     ".claude/hooks/test_*.py",
     ".vibe/hooks/test_*.py",
 )
-
-
-def _suite_files(root: Path, *selection: str) -> list[str] | None:
-    # The suite files git lists under the selection, tracked ones by default;
-    # None outside a git work tree.
-    try:
-        listing = subprocess.run(
-            ["git", "ls-files", *selection, "--", *SUITE_PATHSPECS],
-            cwd=root,
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout
-    except (OSError, subprocess.CalledProcessError):
-        return None
-    return [line for line in listing.splitlines() if line.strip()]
 
 
 def check_suites(project: Project) -> list[Result]:
@@ -910,7 +1013,9 @@ def check_suites(project: Project) -> list[Result]:
 
 def _committed_suites(project: Project) -> Result:
     # Ignore lines an earlier "ignored" wrote keep the suites out of git.
-    ignored = _suite_files(project.root, "--others", "--ignored", "--exclude-standard")
+    ignored = _git_listed(
+        gitcall.ignored_untracked_files, project.root, SUITE_PATHSPECS
+    )
     if ignored:
         return warned(
             "suites",
@@ -922,7 +1027,7 @@ def _committed_suites(project: Project) -> Result:
 
 
 def _ignored_suites(project: Project) -> Result:
-    tracked = _suite_files(project.root)
+    tracked = _git_listed(gitcall.tracked_files, project.root, SUITE_PATHSPECS)
     if tracked is None:
         return skipped("suites", "not a git work tree — tracked suites not checked")
     if tracked:
@@ -1221,13 +1326,16 @@ def check_hook_registration(root: Path, channel: str | None) -> list[Result]:
 
 def _hook_scripts(root: Path) -> list[str]:
     # The harness's hooks are Python; a project's own may be shell. A test_
-    # sibling is a suite, not a hook.
+    # sibling is a suite, not a hook, and the comparison module, named
+    # exactly, is loaded by the hooks and never registered.
     return sorted(
         f"{directory}/{path.name}"
         for directory in CLAUDE_HOOK_DIRS
         for pattern in ("*.py", "*.sh")
         for path in (root / directory).glob(pattern)
-        if path.is_file() and not path.name.startswith("test_")
+        if path.is_file()
+        and not path.name.startswith("test_")
+        and path.name != HOOK_HELPER_MODULE
     )
 
 
@@ -2253,6 +2361,7 @@ def run(
     results.extend(check_harness_stamp(root))
     results.extend(check_rules_file_shadow(root))
     results.extend(_version_skew_results(project, plugin_version_date))
+    results.extend(check_engine_copies(project, plugin_version_date))
     return results
 
 
@@ -2271,24 +2380,134 @@ def _version_skew_results(project: Project, explicit: Path | None) -> list[Resul
     return []
 
 
-def _plugin_version_date_from_environment() -> Path | None:
+def _plugin_root(version_date_file: Path | None) -> Path | None:
     # A plugin skill that forgot the flag still has the plugin root in its
     # environment; a marketplace run then reports a visible row.
-    plugin_root = os.environ.get("CLAUDE_PLUGIN_ROOT", "")
-    if not plugin_root:
+    if version_date_file is not None:
+        return version_date_file.parent
+    declared = os.environ.get("CLAUDE_PLUGIN_ROOT", "")
+    return Path(declared) if declared else None
+
+
+def _plugin_version_date_from_environment() -> Path | None:
+    plugin_root = _plugin_root(None)
+    if plugin_root is None:
         return None
-    candidate = Path(plugin_root) / "VERSION-DATE"
+    candidate = plugin_root / "VERSION-DATE"
     return candidate if candidate.is_file() else None
+
+
+def check_engine_copies(
+    project: Project, version_date_file: Path | None
+) -> list[Result]:
+    """Fail a marketplace project whose engine copies differ from the plugin's checksum list."""
+    if project.channel != "marketplace":
+        return []
+    plugin_root = _plugin_root(version_date_file)
+    if plugin_root is None:
+        return [
+            skipped(
+                "engine-copies",
+                "engine files not compared: the plugin's location is unknown. "
+                "Run /agent-team:doctor, which passes it with --plugin-version-date.",
+            )
+        ]
+    listing = plugin_root / ENGINE_CHECKSUMS
+    module = plugin_root / PLUGIN_HOOKS / HOOK_HELPER_MODULE
+    try:
+        comparison = _plugin_comparison(module)
+    except (OSError, ImportError, SyntaxError):
+        return [
+            failed(
+                "engine-copies",
+                f"the plugin's comparison {module} cannot be loaded, so the "
+                "engine files were not compared. Reinstall the plugin.",
+            )
+        ]
+    try:
+        entries = comparison.read_manifest(listing)
+    except (OSError, comparison.ManifestError):
+        return [
+            failed(
+                "engine-copies",
+                f"the plugin's engine list {listing} cannot be read, so the "
+                "engine files were not compared. Reinstall the plugin.",
+            )
+        ]
+    try:
+        extra = [printable(rel) for rel in comparison.unlisted(entries, project.root)]
+    except OSError:
+        extra = [f"{ENGINE_DIR}/ or {SCHEMA_DIR}/ (not readable)"]
+    try:
+        differ = [printable(rel) for rel in comparison.changed(entries, project.root)]
+    except OSError as exc:
+        return [
+            failed(
+                "engine-copies",
+                f"the engine file {exc.filename} cannot be read "
+                f"({exc.strerror or exc}), so the engine files were not "
+                "compared. Make it readable, or run /agent-team:materialize "
+                "to replace it.",
+            )
+        ]
+    rows = []
+    if differ:
+        rows.append(
+            failed(
+                "engine-copies",
+                f"{len(differ)} engine file(s) differ from the plugin's (edited, "
+                f"removed, or left from an older install): {_shown(differ)}. "
+                "Run /agent-team:materialize to restore the plugin's copies.",
+            )
+        )
+    if extra:
+        rows.append(
+            failed(
+                "engine-copies",
+                f"{len(extra)} file(s) or folder(s) in {ENGINE_DIR}/ or "
+                f"{SCHEMA_DIR}/ are not the plugin's: {_shown(extra)}. Until each is gone, the handoff "
+                "command asks before it runs. Move or remove each one; "
+                "/agent-team:materialize removes the bytecode folders.",
+            )
+        )
+    return rows or [
+        passed("engine-copies", f"{len(entries)} engine file(s) match the plugin")
+    ]
+
+
+def _shown(names: Sequence[str]) -> str:
+    shown = ", ".join(names[:SHOWN_ENGINE_COPIES])
+    if len(names) > SHOWN_ENGINE_COPIES:
+        shown += f" and {len(names) - SHOWN_ENGINE_COPIES} more"
+    return shown
+
+
+def _plugin_comparison(module: Path) -> ModuleType:
+    """Import the plugin's comparison module from its hooks folder, ahead of every other place on the import path."""
+    # The plugin's own copy, never the project's .claude/hooks/ one: the
+    # check compares the project with the plugin, by the plugin's rules. A
+    # module of that name imported earlier, or found further down the path,
+    # is not the plugin's, so the one imported must come from its folder.
+    folder = module.parent
+    sys.modules.pop(module.stem, None)
+    sys.path.insert(0, str(folder))
+    try:
+        loaded = importlib.import_module(module.stem)
+    finally:
+        sys.path.remove(str(folder))
+    if Path(loaded.__file__ or "") != module:
+        raise ImportError(f"{module.stem} did not load from {folder}")
+    return loaded
 
 
 def render_report(results: Sequence[Result], *, as_json: bool) -> str:
     """Render the rows for the terminal, or as JSON."""
     if as_json:
         return json.dumps([result._asdict() for result in results], indent=2)
-    # A detail may quote a key from a project-tree file; strip control bytes
-    # before the terminal render.
+    # A detail may quote a key or a file name from the project tree; every
+    # character that is not printable is dropped before the terminal render.
     lines = "".join(
-        f"{result.status:4} {result.check}: {_CONTROL_RE.sub('', result.detail)}\n"
+        f"{result.status:4} {result.check}: {printable(result.detail)}\n"
         for result in results
     )
     failures = sum(1 for result in results if result.status == FAIL)
@@ -2299,22 +2518,34 @@ def main(argv: list[str] | None = None) -> int:
     """Run the doctor from the command line and return its exit code."""
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("command", choices=["check"])
-    parser.add_argument("--project-root", type=Path, default=Path())
+    parser.add_argument(
+        "--project-root",
+        type=Path,
+        default=None,
+        help="the project to check (default: the project of the working directory)",
+    )
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--json", action="store_true")
     parser.add_argument(
         "--plugin-version-date",
         type=Path,
         default=None,
-        help="marketplace channel: the plugin's VERSION-DATE "
-        "file; compared to the AGENTS.md stamp, advisory "
-        "WARN on mismatch",
+        help="on a plugin install, the plugin's VERSION-DATE file: its date "
+        "is compared with the AGENTS.md stamp (a WARN when they differ), and "
+        "the engine list beside it with the project's engine files",
     )
     args = parser.parse_args(argv)
     try:
-        results = run(
-            args.project_root.resolve(), args.manifest, args.plugin_version_date
+        root = (
+            find_project_root(Path.cwd())
+            if args.project_root is None
+            else args.project_root.resolve()
         )
+    except NoProjectError as exc:
+        sys.stderr.write(f"doctor: {exc}\n")
+        return NO_PROJECT_EXIT
+    try:
+        results = run(root, args.manifest, args.plugin_version_date)
     except (OSError, tomllib.TOMLDecodeError, KeyError, TypeError, re.error) as exc:
         sys.stderr.write(f"doctor: {exc}\n")
         return 2

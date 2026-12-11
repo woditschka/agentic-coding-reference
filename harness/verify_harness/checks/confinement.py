@@ -32,6 +32,14 @@ SHOWN_HITS = 15
 # is the checker itself; init holds project-owned skeletons, not glue.
 UNSCANNED_TOP_DIRS = frozenset({"core", "stacks", "verify_harness", "init"})
 HTTPS_PREFIX = "https://"
+# One shipped module starts git, under the canonical environment. A spawner
+# sanction naming git anywhere else in the shipped trees is refused; an
+# unsanctioned git call already fails at its line.
+GIT_GATEWAY = "harness/core/scripts/agent-team/gitcall.py"
+SHIPPED_GIT_TREES = ("harness/core/", "harness/stacks/", "harness/marketplace/")
+# The gateway's module name: its runner is private, and each public
+# operation owns its argument list.
+GIT_GATEWAY_MODULE = "gitcall"
 
 
 @dataclass(frozen=True)
@@ -328,6 +336,52 @@ def _file_network_hits(
     return hits
 
 
+def _git_sanction_hits(policy: ConfinementPolicy) -> list[str]:
+    """Flag a sanction letting a shipped file other than the gateway start git."""
+    return [
+        f"{relpath}: confinement-policy.toml lets a shipped file start git; "
+        f"only {GIT_GATEWAY} does"
+        for relpath, spawns in sorted(policy.spawners.items())
+        if "git" in spawns
+        and relpath.startswith(SHIPPED_GIT_TREES)
+        and relpath != GIT_GATEWAY
+    ]
+
+
+def _private_gateway_name(name: str) -> bool:
+    """Tell whether a gateway attribute is private to the gateway: one leading underscore, not a dunder."""
+    return name.startswith("_") and not name.startswith("__")
+
+
+def _gateway_bypass_hits(relpath: str, tree: ast.Module) -> list[str]:
+    """Flag a shipped file reaching git past the gateway's named operations, or a public gateway function taking git arguments."""
+    if relpath == GIT_GATEWAY:
+        return [
+            f"{relpath}:{node.lineno}: public {node.name}() passes the caller's "
+            "arguments to git; each operation owns its argument list"
+            for node in tree.body
+            if isinstance(node, ast.FunctionDef)
+            and not node.name.startswith("_")
+            and node.args.vararg is not None
+        ]
+    reached: list[tuple[int, str]] = []
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == GIT_GATEWAY_MODULE
+        ):
+            reached.append((node.lineno, node.attr))
+        elif isinstance(node, ast.ImportFrom) and node.module == GIT_GATEWAY_MODULE:
+            reached.extend((node.lineno, alias.name) for alias in node.names)
+    return [
+        f"{relpath}:{lineno}: {GIT_GATEWAY_MODULE}.{name} is private to "
+        f"{GIT_GATEWAY}; call a named operation"
+        for lineno, name in reached
+        if _private_gateway_name(name)
+    ]
+
+
 def _shell_gate_targets() -> list[Path]:
     """List every maintained shell script: harness, tools, the repo-level scripts, the git hooks."""
     targets = []
@@ -384,6 +438,11 @@ def check_no_network(b: Battery) -> None:
     hits = _dead_sanction_hits(
         [*policy.network, *policy.spawners], scanned, "sanctioned entry"
     )
+    hits.extend(_git_sanction_hits(policy))
+    for path in shipped:
+        tree = _parsed(path)
+        if tree is not None:
+            hits.extend(_gateway_bypass_hits(path.relative_to(ROOT).as_posix(), tree))
     used_egress: set[tuple[str, str]] = set()
     tiers = [
         *((path, "shipped") for path in shipped),

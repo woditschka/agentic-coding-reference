@@ -1557,14 +1557,43 @@ def _copy_channel_problems(stack: str) -> list[str]:
 
 
 def check_layout_invariants(b: Battery) -> None:
-    """Hold every sample to the cross-tool layout rules and the copy channel."""
-    b.note("sample layout invariants (cross-tool rules, copy channel)")
+    """Hold every sample to the cross-tool layout rules and the copy channel, and the root .gitignore to its local files."""
+    b.note("sample layout invariants (cross-tool rules, copy channel, root ignores)")
     problems: list[str] = []
     for stack in STACKS:
         problems.extend(_surface_presence_problems(stack))
         problems.extend(_copy_channel_problems(stack))
     problems.extend(_displaced_rules_file_problems())
+    root_ignore = ROOT / ".gitignore"
+    problems.extend(
+        root_gitignore_problems(read_text(root_ignore) if root_ignore.is_file() else "")
+    )
     b.report(problems, "cross-tool rules and channel invariants hold")
+
+
+# The local files the root .gitignore keeps out of git: bytecode, Finder
+# metadata, and Claude Code's local settings and worktrees.
+ROOT_IGNORES = (
+    ".DS_Store",
+    "__pycache__/",
+    "*.pyc",
+    ".claude/settings.local.json",
+    ".claude/worktrees/",
+)
+
+
+def root_gitignore_problems(text: str) -> list[str]:
+    """Name each local-file entry the root .gitignore lacks, under any anchor."""
+    present = {
+        line.strip().removeprefix("**/").removeprefix("/").rstrip("/")
+        for line in text.splitlines()
+        if line.strip() and not line.lstrip().startswith(("#", "!"))
+    }
+    return [
+        f"the root .gitignore does not name {entry}"
+        for entry in ROOT_IGNORES
+        if entry.rstrip("/") not in present
+    ]
 
 
 # The second rules files no project carries. A CLAUDE.md variant at the
@@ -1609,10 +1638,13 @@ def _hook_registration_problems() -> list[str]:
     """Match the hooks the settings skeleton registers against the hooks core ships."""
     skeleton = read_text(HERE / "init/core/.claude/settings.json")
     registered = set(re.findall(r"\.claude/hooks/[A-Za-z0-9_-]+\.py", skeleton))
+    # The comparison module beside the hooks is the one script no settings
+    # file registers, named exactly: any other unregistered file still fails.
     shipped = {
         path.relative_to(HERE / "core").as_posix()
         for path in (HERE / "core" / registry.HOOK_DIRS["claude"]).glob("*.py")
         if not path.name.startswith("test_")
+        and path.name != registry.HOOK_HELPER_MODULE
     }
     problems = [
         f"init settings skeleton registers {name}, which "

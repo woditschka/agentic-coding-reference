@@ -10,6 +10,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+import gitcall
+
 from .baseline import (
     GIT_FAILED,
     LEDGER,
@@ -27,14 +29,12 @@ from .git_facts import (
     LAYOUT_FILES,
     WORKTREE,
     ChangeSet,
-    changed_names,
     head_kind,
     local_overrides,
     prefix_listing,
     resolve_changeset,
     resolve_ref,
     resolve_tree,
-    run_diff,
     snapshot_worktree,
 )
 from .workspace import Member, unreached_globs
@@ -227,7 +227,7 @@ def _project_guards(
         if base is None:
             continue
         try:
-            names = changed_names(base, project.head)
+            names = gitcall.changed_paths(base, project.head)
         except RuntimeError:
             return (GIT_FAILED,)
         if any(name in LAYOUT_FILES for name in names):
@@ -308,16 +308,10 @@ def _report_fallback(changeset: ChangeSet) -> None:
 
 def _emit(changeset: ChangeSet, *, name_only: bool) -> str:
     """Return one repository's diff or listing, its paths spelled from the project."""
-    listing = ["--name-only"] if name_only else changeset.diff_options
-    out = run_diff(
-        *listing,
-        "--find-renames",
-        str(changeset.base),
-        str(changeset.head),
-        *changeset.pathspecs,
-        root=changeset.root,
-    )
-    return prefix_listing(out, changeset.prefix) if name_only else out
+    if name_only:
+        listing = gitcall.changed_path_listing(changeset.span, pair_renames=True)
+        return prefix_listing(listing, changeset.prefix)
+    return gitcall.patch(changeset.span, prefix=changeset.prefix, zero_context=False)
 
 
 def report(message: str) -> None:

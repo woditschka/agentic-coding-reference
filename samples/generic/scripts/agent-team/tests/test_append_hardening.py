@@ -197,6 +197,8 @@ class HostileBytes(unittest.TestCase):
         self.log = self.root / "handoff.jsonl"
         self.schemas = self.root / "schemas"
         self.schemas.mkdir()
+        (self.root / "scripts").mkdir()
+        (self.root / "scripts" / "layout.toml").write_text("", encoding="utf-8")
         (self.schemas / "open-rec.schema.json").write_text(
             json.dumps({"type": "object", "required": ["type"]})
         )
@@ -212,8 +214,6 @@ class HostileBytes(unittest.TestCase):
                 str(self.log),
                 "--schemas",
                 str(self.schemas),
-                "--layout",
-                str(self.root / "layout.toml"),
             ],
             input=stdin,
             capture_output=True,

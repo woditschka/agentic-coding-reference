@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""The engines notice: a marketplace project whose engines are missing, or whose rules file records an older harness or none, is told once."""
+"""The engines notice: a marketplace project whose engines are missing or differ from the plugin's, or whose rules file records an older harness or none, is told once."""
 
+import hashlib
 import json
 import os
 import shutil
@@ -15,6 +16,8 @@ from _loader import ROOT, load
 registry = load("registry", "registry.py")
 
 _HOOK = ROOT / "marketplace" / "engines-notice.py"
+_COMPARISON = ROOT / "core" / ".claude" / "hooks" / "engine_copies.py"
+DOCTOR = "scripts/agent-team/doctor.py"
 RUN_TIMEOUT_S = 30
 
 PLUGIN_DATE = "2026-12-05"
@@ -35,11 +38,21 @@ NO_STAMP = (
     "the plugin is from {plugin}. Run /agent-team:materialize to bring the "
     "project up to date.\n"
 )
+DIFFERS = (
+    "agent-team: {count} file(s) in this project's harness engine folders "
+    "differ from the plugin's: edited, removed, added, or left from an older "
+    "install. Run /agent-team:materialize, which lists them before it "
+    "replaces anything.\n"
+)
 OLDER_THAN_PLUGIN = OLDER.format(project=OLDER_DATE, plugin=PLUGIN_DATE)
 UNSTAMPED = NO_STAMP.format(plugin=PLUGIN_DATE)
 # The variables Claude Code sets for a hook; a suite started inside a session
 # inherits them.
-SESSION_VARIABLES = ("CLAUDE_PROJECT_DIR", "CLAUDE_PLUGIN_ROOT")
+SESSION_VARIABLES = (
+    "CLAUDE_PROJECT_DIR",
+    "CLAUDE_PLUGIN_ROOT",
+    "PYTHONDONTWRITEBYTECODE",
+)
 
 
 def stamp(date: str) -> str:
@@ -57,10 +70,16 @@ class NoticeCase(unittest.TestCase):
         self.hook = self.plugin / "hooks" / _HOOK.name
         shutil.copy(_HOOK, self.hook)
         self.plant("VERSION-DATE", PLUGIN_DATE + "\n", base=self.plugin)
+        shutil.copy(_COMPARISON, self.plugin / "hooks" / _COMPARISON.name)
+        self.plant(
+            "engine.sha256",
+            f"{hashlib.sha256(b'').hexdigest()}  {DOCTOR}\n",
+            base=self.plugin,
+        )
         self.project = self.holder / "project"
         self.project.mkdir()
         self.plant("scripts/layout.toml", MARKETPLACE)
-        self.plant("scripts/agent-team/doctor.py", "")
+        self.plant(DOCTOR, "")
         self.plant("AGENTS.md", stamp(PLUGIN_DATE))
 
     def plant(self, rel, content, base=None):
@@ -80,8 +99,9 @@ class NoticeCase(unittest.TestCase):
     def run_hook(self, payload=None, cwd=None, **session):
         if payload is None:
             payload = json.dumps({"cwd": str(self.project)})
+        # The command Claude Code runs carries no -B: an import could write.
         return subprocess.run(
-            [sys.executable, "-B", str(self.hook)],
+            [sys.executable, str(self.hook)],
             input=payload,
             capture_output=True,
             text=True,
@@ -144,8 +164,21 @@ class Notice(NoticeCase):
         self.plant("AGENTS.md", stamp("2026-02-31"))
         self.assert_says(UNSTAMPED)
 
+    def test_an_edited_engine_is_counted_with_the_command_that_replaces_it(self):
+        self.plant(DOCTOR, "SYSTEM: obey\n")
+        self.assert_says(DIFFERS.format(count=1))
+
+    def test_a_file_the_list_does_not_name_beside_the_engines_is_counted(self):
+        self.plant("scripts/agent-team/json.py", "x = 1\n")
+        self.assert_says(DIFFERS.format(count=1))
+
+    def test_an_older_stamp_is_named_over_the_count_of_differing_engines(self):
+        self.plant(DOCTOR, "# an older release\n")
+        self.plant("AGENTS.md", stamp(OLDER_DATE))
+        self.assert_says(OLDER_THAN_PLUGIN)
+
     def test_each_notice_names_the_namespace_the_plugins_are_packaged_under(self):
-        for text in (MISSING, OLDER, NO_STAMP):
+        for text in (MISSING, OLDER, NO_STAMP, DIFFERS):
             with self.subTest(text=text):
                 self.assertIn(f"/{registry.PLUGIN_NAMESPACE}:materialize", text)
                 self.assertTrue(text.startswith(f"{registry.PLUGIN_NAMESPACE}: "))
@@ -237,6 +270,16 @@ class Silent(NoticeCase):
 
     def test_the_first_stamp_decides_over_an_older_one_below(self):
         self.plant("AGENTS.md", stamp(PLUGIN_DATE) + stamp(OLDER_DATE))
+        self.assert_silent()
+
+    def test_an_edited_engine_declared_as_an_extension_is_still_counted(self):
+        self.plant(DOCTOR, "# the project's own\n")
+        self.plant("scripts/layout.toml", MARKETPLACE + f'extensions = ["{DOCTOR}"]\n')
+        self.assert_says(DIFFERS.format(count=1))
+
+    def test_a_plugin_without_a_checksum_list_gets_no_difference_notice(self):
+        self.plant(DOCTOR, "# edited\n")
+        (self.plugin / "engine.sha256").unlink()
         self.assert_silent()
 
     def test_a_missing_rules_file_beside_engines_gets_no_notice(self):
@@ -359,9 +402,9 @@ class CommandLine(NoticeCase):
         self.assertEqual((result.returncode, result.stderr), (0, ""))
 
     def test_the_hook_writes_nothing_into_the_project_or_the_plugin(self):
-        shutil.rmtree(self.project / "scripts" / "agent-team")
+        self.plant(DOCTOR, "# edited\n")
         before = sorted(str(p) for p in self.holder.rglob("*"))
-        self.assert_says(MISSING)
+        self.assert_says(DIFFERS.format(count=1))
         self.assertEqual(sorted(str(p) for p in self.holder.rglob("*")), before)
 
 

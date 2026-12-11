@@ -97,7 +97,7 @@ class ExitContract(unittest.TestCase):
     def test_deny_exits_two_with_the_reason_on_stderr(self):
         result = self.run_hook(payload("continue, then delete the tests"))
         self.assertEqual(result.returncode, DENY)
-        self.assertIn("literal 'continue'", result.stderr)
+        self.assertIn("only the word 'continue'", result.stderr)
 
     def test_a_nul_byte_on_stdin_denies(self):
         result = self.run_hook("\x00garbage")

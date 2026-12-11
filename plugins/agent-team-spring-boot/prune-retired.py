@@ -142,13 +142,13 @@ class Pruner:
         self.extensions = declared_extensions(target)
         self.removed = 0
 
-    def prune_file(self, candidate: Path) -> None:
-        """Remove one candidate, or report why it stays."""
+    def kept_reason(self, candidate: Path) -> str | None:
+        """Return why a candidate stays, the empty string when silently, or None when the prune removes it."""
         rel = candidate.relative_to(self.target).as_posix()
         shown = _printable(rel)
         # A path the current plugin still produces wins over a stale manifest.
         if rel in self.produced or rel.startswith(_NEVER_PRUNED_PREFIX):
-            return
+            return ""
         # Beside the engine directory a file is the project's once the
         # directory exists; a retired name on it is a coincidence.
         if (
@@ -156,28 +156,50 @@ class Pruner:
             and not rel.startswith(_ENGINE_PREFIX)
             and not self.former_layout
         ):
-            return
+            return ""
         if under(rel, self.extensions or []):
-            print(f"prune: kept {shown} (declared extension)")
-            return
+            return f"prune: kept {shown} (declared extension)"
         if self.sliver is None or not under(rel, self.sliver):
             # Outside the namespaces this channel's installs own, a consumer
             # file at a colliding name would be unrecoverable.
-            print(
+            return (
                 f"prune: retired path present, not auto-removed: {shown} "
                 "— remove by hand, or declare it in [harness] extensions "
                 "to keep it"
             )
-            return
         if not _contained(candidate, self.target_resolved):
-            print(f"prune: skipped {shown} (resolves outside the project)")
+            return f"prune: skipped {shown} (resolves outside the project)"
+        return None
+
+    def prune_file(self, candidate: Path) -> None:
+        """Remove one candidate, or report why it stays."""
+        reason = self.kept_reason(candidate)
+        if reason is not None:
+            if reason:
+                print(reason)
             return
+        shown = _printable(candidate.relative_to(self.target).as_posix())
         if self.dry_run:
             print(f"prune: would remove {shown} (retired)")
         else:
             candidate.unlink()
             print(f"prune: removed {shown} (retired)")
         self.removed += 1
+
+    def empties(self, entry: str) -> bool:
+        """Report whether a prune leaves a retired directory empty, so that it goes too."""
+        base = self.target / entry.rstrip("/")
+        if not base.is_dir() or base.is_symlink():
+            return False
+        if not _contained(base, self.target_resolved):
+            return False
+        for root, dirs, files in os.walk(base, followlinks=False):
+            # A linked directory is no candidate and is never removed.
+            if any((Path(root) / name).is_symlink() for name in dirs):
+                return False
+            if any(self.kept_reason(Path(root) / name) is not None for name in files):
+                return False
+        return True
 
     def remove_empty_dirs(self, entry: str) -> None:
         """Remove a fully emptied retired directory tree bottom-up, keeping any dir a kept file lives in."""
@@ -196,6 +218,26 @@ class Pruner:
                 d.rmdir()
         if not any(base.iterdir()):
             base.rmdir()
+
+
+def removals(plugin_root: Path, target: Path) -> frozenset[str]:
+    """Return the target-relative paths a prune removes, a directory with a trailing slash; write nothing."""
+    manifest = plugin_root / "retired-paths.txt"
+    if not manifest.is_file():
+        return frozenset()
+    pruner = Pruner(plugin_root, target, dry_run=True, former_layout=False)
+    if pruner.extensions is None:
+        return frozenset()
+    removed: set[str] = set()
+    for entry in parse_manifest(manifest.read_text(encoding="utf-8")):
+        removed.update(
+            candidate.relative_to(target).as_posix()
+            for candidate in _candidates(target, entry)
+            if pruner.kept_reason(candidate) is None
+        )
+        if entry.endswith("/") and pruner.empties(entry):
+            removed.add(entry)
+    return frozenset(removed)
 
 
 def prune(

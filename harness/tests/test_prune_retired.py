@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Pin the safety properties of marketplace/prune-retired.py as setup.sh runs it."""
 
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -241,6 +242,60 @@ class OutputAndCleanup(unittest.TestCase):
             run_prune(plugin, target)
             self.assertTrue((target / EXTENSION_FILE).exists())
             self.assertFalse((scratch / "old.json").exists())
+
+
+class Removals(unittest.TestCase):
+    """The install step's preview names what a prune removes, without writing."""
+
+    def test_removals_name_exactly_what_a_prune_then_removes(self):
+        engines = "scripts/agent-team/"
+        manifest = (
+            f"{engines}old.py\n{engines}kept.py\n{engines}linked.py\n"
+            f"{engines}gone/\n{engines}held/\n{PRODUCED_SCRIPT}\n"
+        )
+        with tempfile.TemporaryDirectory() as td:
+            plugin, target = make_fixture(
+                Path(td), manifest, layout_text=layout(f"{engines}kept.py")
+            )
+            folder = target / engines
+            (folder / "gone").mkdir(parents=True)
+            (folder / "held" / "sub").mkdir(parents=True)
+            for rel in ("old.py", "kept.py", "gone/a.py", "held/b.py"):
+                (folder / rel).write_text(SOME_CONTENT)
+            (folder / "held" / "linked").symlink_to(folder / "held" / "sub")
+            (folder / "linked.py").symlink_to(Path(td) / "elsewhere.py")
+            (Path(td) / "elsewhere.py").write_text(SOME_CONTENT)
+            spec = importlib.util.spec_from_file_location("prune_retired", SCRIPT)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            predicted = module.removals(plugin, target)
+            before = {p for p in target.rglob("*") if not p.is_symlink()}
+            run_prune(plugin, target, "--dry-run")
+            self.assertEqual(
+                before, {p for p in target.rglob("*") if not p.is_symlink()}
+            )
+            run_prune(plugin, target)
+            # A file, and a retired folder as a whole; an emptied folder
+            # inside a kept one is no entry the preview names.
+            gone = {
+                p.relative_to(target).as_posix()
+                for p in before
+                if not os.path.lexists(p)
+            }
+        self.assertEqual(
+            predicted,
+            {
+                f"{engines}old.py",
+                f"{engines}gone/a.py",
+                f"{engines}gone/",
+                f"{engines}held/b.py",
+            },
+        )
+        self.assertEqual(
+            {rel for rel in gone if rel.endswith(".py")}
+            | {f"{rel}/" for rel in gone if f"{rel}/" in manifest},
+            predicted,
+        )
 
 
 if __name__ == "__main__":

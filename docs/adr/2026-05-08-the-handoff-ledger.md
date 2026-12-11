@@ -1,6 +1,8 @@
 # The Handoff Ledger Is Append-Only JSONL Written Through One Tool
 
-**Status:** Accepted
+**Status:** Accepted (the approval hook defers two records and, in a plugin, compares the engines first, by [2026-12-10](2026-12-10-the-plugin-keeps-its-engines-in-the-project.md))
+
+> Amendment 2026-12-10 ([the plugin keeps its engines in the project](2026-12-10-the-plugin-keeps-its-engines-in-the-project.md)): the approval hook no longer allows every command that is solely a `handoff.py` invocation. It defers `append human-decision` and `route-override`, and in a plugin it approves only while the project's engine folders match the plugin's checksum list. The ledger and its one tool stand.
 
 ## Context
 
