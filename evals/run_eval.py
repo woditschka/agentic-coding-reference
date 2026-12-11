@@ -2301,7 +2301,10 @@ def run_oracle(task: Task, build: GradleBuild) -> dict[str, Any]:
     # directory, so the verdict reads only what this build writes, and only
     # when this build exits green.
     shutil.rmtree(build.workdir / "build" / "test-results", ignore_errors=True)
-    gradle_args = ["test"]
+    # The oracle lands in the tree an instant before the build starts. With
+    # file-system watching the build can start before it hears of the new
+    # file and call the test sources up to date, so this build reads the tree.
+    gradle_args = ["--no-watch-fs", "test"]
     for oracle in task.oracles:
         dest = build.workdir / oracle.dest
         dest.parent.mkdir(parents=True, exist_ok=True)
