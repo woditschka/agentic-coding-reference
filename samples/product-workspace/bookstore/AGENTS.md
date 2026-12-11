@@ -1,4 +1,4 @@
-<!-- harness: 2026-12-08 -->
+<!-- harness: 2026-12-11 -->
 # AGENTS.md
 
 This file provides guidance to the agent tool working with code in this repository.

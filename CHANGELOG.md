@@ -8,6 +8,8 @@ A release upgrades a project from its own minor line or the line before; an olde
 
 ## [Unreleased]
 
+## [0.6.4] - 2026-12-11
+
 - On a plugin project, `handoff.py` commands ask for permission while the engine files differ from the plugin's, and when run from a folder other than the project's top. The difference covers a copy edited, missing or from an older install, and a file in `scripts/agent-team/` or `schemas/scratch/` the plugin does not list. The session-start notice counts them, and the end-of-turn hook leaves the engine unstarted until they match.
 - On the copy channel the doctor fails when git ignores a harness runtime file. Bytecode, hidden files, editor leftovers and suites under `suites = "ignored"` stay exempt.
 - `/agent-team:materialize` overwrites every copied engine file, and first lists each copy it would replace so an edit can be copied aside. It removes bytecode folders from `scripts/agent-team/`, and stops at any other unlisted file until it is moved. A project that changes an engine uses the copy channel.
