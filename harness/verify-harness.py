@@ -35,7 +35,14 @@ re-enumerating:
 
 Failures aggregate and the run exits non-zero once at the end. The sole
 abort is a materialize-samples crash in step 3, since the sample checks that
-follow read the tree it produces. Tier 0 of the maintainer loop runs it after
+follow read the tree it produces. A step of a second or more prints its time
+as it ends. Above the verdict the run prints the steps
+that took a second or more, slowest first, and writes every step's seconds
+to a file of its own under .battery-times/ at the repository root, named by
+the run's start time. Git ignores the folder. The Python suite steps (4, 6,
+6b, 6bc) run a test file or class marked parallel_safe beside the others, one
+process per core, and every other file in order; VERIFY_HARNESS_WORKERS=1 runs
+them all in order. Tier 0 of the maintainer loop runs it after
 every edit, via propagate-harness.sh after a /harness edit; scripts/push.sh
 and the GitHub Actions workflow run it with --strict, and the pre-push hook
 refuses a tree with no recorded pass.
@@ -60,13 +67,24 @@ pyproject.toml. The faithfulness step re-materializes the samples in place
 and flags only the changes the render introduces, never pending work.
 """
 
+import os
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from verify_harness.battery import Battery, git_status  # noqa: E402
+from verify_harness.battery import (  # noqa: E402
+    SHOWN_STEP_SECONDS,
+    TIMES_DIR,
+    Battery,
+    git_status,
+    head_commit,
+    run_file_name,
+    run_record,
+    write_run,
+)
 from verify_harness.checks.confinement import (  # noqa: E402
     check_confined_writes,
     check_no_network,
@@ -132,6 +150,7 @@ GUARDED_TREES = (
     ".githooks/",
 )
 SHOWN_DIRTY_LINES = 10
+SHOWN_SLOW_JOBS = 8
 USAGE_EXIT = 2
 
 
@@ -219,6 +238,61 @@ def _run_steps(b: Battery) -> None:
     )
 
 
+def _step_times(b: Battery) -> None:
+    """Print the steps that took a second or more, slowest first, and the total."""
+    steps = b.step_seconds()
+    print()
+    print(f"Step times ({SHOWN_STEP_SECONDS:.0f} second or more, slowest first):")
+    slow = [step for step in steps if step[1] >= SHOWN_STEP_SECONDS]
+    for title, seconds in sorted(slow, key=lambda step: step[1], reverse=True):
+        print(f"  {seconds:7.1f}s  {title}")
+    print(f"  {sum(seconds for _, seconds in steps):7.1f}s  all {len(steps)} steps")
+    _suite_times(b)
+
+
+def _suite_times(b: Battery) -> None:
+    """Print each suite step's wait against its jobs' time, and the slowest jobs."""
+    suites = b.suite_times()
+    if not suites:
+        return
+    print()
+    print("Suite jobs (job time is every job's own time added up; jobs that")
+    print("run beside each other compete for the cores and each take longer):")
+    for title, times in suites.items():
+        beside = sum(1 for _, _, parallel in times.jobs if parallel)
+        print(
+            f"  {times.wall:7.1f}s waited for {times.work():7.1f}s of job time  "
+            f"{title} ({len(times.jobs)} jobs, {beside} beside others)"
+        )
+    slowest = sorted(
+        (
+            (seconds, parallel, title, label)
+            for title, times in suites.items()
+            for label, seconds, parallel in times.jobs
+        ),
+        reverse=True,
+    )[:SHOWN_SLOW_JOBS]
+    print(f"Slowest {len(slowest)} suite jobs:")
+    for seconds, parallel, title, label in slowest:
+        how = "beside others" if parallel else "in order"
+        print(f"  {seconds:7.1f}s  {label} ({title}, {how})")
+
+
+def _record_times(b: Battery, started: datetime, folder: Path = TIMES_DIR) -> None:
+    """Write the run's times to its own file; a failed write never changes the verdict."""
+    record = run_record(
+        b, started=started, commit=head_commit(), dirty=bool(git_status())
+    )
+    name = run_file_name(started, os.getpid())
+    try:
+        write_run(folder, name, record)
+    except OSError as error:
+        print(
+            f"  The step times were not written to {folder.name}/{name}: {error}. "
+            "The verdict below does not depend on them."
+        )
+
+
 def _verdict(b: Battery) -> int:
     """Print the run's verdict line and return its exit code."""
     print()
@@ -243,6 +317,7 @@ def main(argv: list[str]) -> int:
     for stream in (sys.stdout, sys.stderr):
         _line_buffer(stream)
     flags = argv[1:]
+    started = datetime.now(UTC)
     b = Battery(quick="--quick" in flags, strict="--strict" in flags)
     if any(flag not in FLAGS for flag in flags):
         b.fail("usage: harness/verify-harness.py [--quick] [--strict]")
@@ -253,6 +328,8 @@ def main(argv: list[str]) -> int:
             b.fail(refusal)
             return 1
     _run_steps(b)
+    _step_times(b)
+    _record_times(b, started)
     return _verdict(b)
 
 

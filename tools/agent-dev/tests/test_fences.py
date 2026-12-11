@@ -6,7 +6,12 @@ import pathlib
 import subprocess
 import unittest
 
+from tests.marks import parallel_safe
 from tests.support import COMMANDS, TOOLS_DIR, CommandFixture
+
+# Every test here writes only under its own temporary folder and reads the
+# source checkout, so the battery runs this file's classes side by side.
+suite_mark = parallel_safe
 
 HOLDS_COMMANDS = "holds the commands that run on the host"
 # ".claude.json" with a long s (U+017F), which some filesystems open as "s".

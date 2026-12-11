@@ -17,6 +17,13 @@ from verify_harness.battery import (
     check_render_faithful,
     git_status,
 )
+from verify_harness.suite_runner import (
+    Outcome,
+    run_jobs,
+    script_jobs,
+    tree_jobs,
+    worker_count,
+)
 from verify_harness.text import HERE, ROOT, read_text, rel
 
 # Control bytes minus newline and tab, stripped from subprocess output before
@@ -128,20 +135,13 @@ def _sample_suite_passes(b: Battery, stack: str) -> bool:
             )
             passing = False
     # Discovery skips a non-package directory without error, so a run that
-    # collects zero tests is a failure, not a pass.
-    result = _run_suite(
+    # collects zero tests is a failure, not a pass; the runner reports both.
+    ran = _tree_suite_passes(
         b,
-        DISCOVER,
         sample / registry.ENGINE_DIR,
         f"samples/{stack}/{registry.ENGINE_DIR} test discovery",
     )
-    if result is None:
-        passing = False
-    elif not re.search(r"Ran [1-9][0-9]* tests?", result.stderr):
-        b.fail(
-            f"samples/{stack}/scripts test discovery ran zero tests — "
-            "suites silently skipped?"
-        )
+    if ran is None:
         passing = False
     for suite in SAMPLE_HOOK_SUITES:
         if not (sample / suite).is_file():
@@ -325,11 +325,14 @@ def check_unit_suites(b: Battery) -> None:
     if not suites:
         b.fail("no harness unit suites found — the step went vacuous")
         return
-    results = [
-        _run_suite(b, (sys.executable, str(suite)), ROOT, f"{rel(suite)} did not pass:")
-        for suite in suites
-    ]
-    if all(result is not None for result in results):
+    outcome = run_jobs(script_jobs(suites, ROOT), workers=worker_count())
+    b.add_suite_times(
+        [(rel(t.label), t.seconds, t.parallel) for t in outcome.times], outcome.wall
+    )
+    for script, output in outcome.failures:
+        b.fail(f"{rel(script)} did not pass:")
+        b.show_fail(output)
+    if not outcome.failures:
         b.record_pass(f"{len(suites)} suites pass")
 
 
@@ -594,20 +597,52 @@ def _discovered_suite_passes(b: Battery, cwd: Path, label: str) -> str | None:
     return ran.group(1)
 
 
+def _tree_outcome_passes(b: Battery, label: str, outcome: Outcome) -> str | None:
+    """Report one tree's run, returning the test count or None on failure."""
+    b.add_suite_times(
+        [(f"{label}: {t.label}", t.seconds, t.parallel) for t in outcome.times],
+        outcome.wall,
+    )
+    for job, output in outcome.failures:
+        b.fail(f"{label} did not pass: {job}")
+        b.show_fail(output)
+    if outcome.failures:
+        return None
+    if outcome.dropped() or outcome.ran == 0:
+        b.fail(
+            f"{label} ran {outcome.ran} of the {outcome.listed} tests discovery "
+            "lists — a job dropped tests or the suite went vacuous"
+        )
+        return None
+    return str(outcome.ran)
+
+
+def _tree_suite_passes(b: Battery, cwd: Path, label: str) -> str | None:
+    """Run a discovery tree through the suite runner, returning the test count or None on failure."""
+    jobs = tree_jobs(cwd)
+    if jobs is None:
+        # The classes could not be listed, a failed import among the causes;
+        # plain discovery runs the tree and reports what is wrong with it.
+        return _discovered_suite_passes(b, cwd, label)
+    return _tree_outcome_passes(b, label, run_jobs(jobs, workers=worker_count()))
+
+
+def _toolboxes() -> list[Path]:
+    return sorted(d.parent for d in (ROOT / "tools").glob("*/tests") if d.is_dir())
+
+
 def check_tools_suites(b: Battery) -> None:
-    """Run every toolbox's suite tree by discovery from its root."""
+    """Run every toolbox's suite tree from its root, marked classes side by side."""
     b.note("tools unit suites")
     proof = _quick_skip_proof(b)
     if proof:
         b.skip(f"--quick: {proof}")
         return
-    toolboxes = sorted(d.parent for d in (ROOT / "tools").glob("*/tests") if d.is_dir())
+    toolboxes = _toolboxes()
     if not toolboxes:
         b.fail("no tools unit suites found — the step went vacuous")
         return
-    results = [
-        _discovered_suite_passes(b, box, f"{rel(box)}/tests") for box in toolboxes
-    ]
+    results = [_tree_suite_passes(b, box, f"{rel(box)}/tests") for box in toolboxes]
     if all(result is not None for result in results):
         b.record_pass(f"{len(toolboxes)} toolbox suites pass")
 
@@ -644,7 +679,7 @@ def _eval_gates_pass(b: Battery) -> str | None:
     if not suites:
         b.fail("no eval bench suites found — the step went vacuous")
         return None
-    ran = _discovered_suite_passes(b, ROOT / "evals", "evals/tests")
+    ran = _tree_suite_passes(b, ROOT / "evals", "evals/tests")
     if ran is None or not _summarize_check(b):
         return None
     leak = _run_suite(

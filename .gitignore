@@ -33,5 +33,9 @@ Thumbs.db
 # writes it, .githooks/pre-push reads it); per checkout, never committed.
 /.battery-pass
 
+# The battery's step times, one file per run (harness/verify-harness.py writes
+# them); per checkout, never committed.
+/.battery-times/
+
 # The owner's private ideas list (the ideas skill); never committed.
 /ideas.md

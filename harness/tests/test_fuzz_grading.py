@@ -7,6 +7,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _loader import ROOT, load
+from marks import parallel_safe
+
+# Every test here writes only under its own temporary folder and only reads
+# the repository, so the battery runs this script beside the others.
+suite_mark = parallel_safe
 
 REPO = ROOT.parent
 

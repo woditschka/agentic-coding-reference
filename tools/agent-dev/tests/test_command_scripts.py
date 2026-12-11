@@ -7,7 +7,12 @@ import shutil
 import subprocess
 import unittest
 
+from tests.marks import parallel_safe
 from tests.support import COMMANDS, LAUNCH_TIMEOUT_S, TOOLS_DIR, CommandFixture
+
+# Every test here writes only under its own temporary folder and reads the
+# source checkout, so the battery runs this file's classes side by side.
+suite_mark = parallel_safe
 
 FAKE_ENGINE_MARK = "FAKE-ENGINE-RAN"
 FAKE_ENGINE = f"#!/usr/bin/env bash\necho {FAKE_ENGINE_MARK}\n"

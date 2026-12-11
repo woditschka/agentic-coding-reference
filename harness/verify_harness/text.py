@@ -1,7 +1,9 @@
 """Parse frontmatter, markdown structure, and paths for the battery; the package's leaf."""
 
+import os
 import re
 from collections import Counter
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
@@ -243,6 +245,18 @@ def tag_findings(text: str, canon: set[str]) -> tuple[int, list[str]]:
         if problem:
             problems.append(problem)
     return judged, problems
+
+
+def walk_files(base: Path, pruned: Callable[[Path], bool]) -> Iterator[Path]:
+    """Yield every file under base, never entering a directory pruned names."""
+    # A glob that filters its matches afterwards still visits every file of a
+    # skipped tree. evals/.runs holds whole repository copies, so a scan stays
+    # out of it here, before the walk descends.
+    for folder, dirnames, filenames in os.walk(base):
+        here = Path(folder)
+        dirnames[:] = [name for name in dirnames if not pruned(here / name)]
+        for name in filenames:
+            yield here / name
 
 
 def is_binary(path: Path) -> bool:

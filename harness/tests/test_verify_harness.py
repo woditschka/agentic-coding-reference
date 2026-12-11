@@ -6,11 +6,13 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import re
 import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest import mock
 
@@ -22,6 +24,7 @@ import registry
 from verify_harness import battery, text
 from verify_harness.checks import lint, suites, sync
 
+verify_harness_launcher = load("verify_harness_launcher", "verify-harness.py")
 STACKS = registry.STACKS
 SOME_TAG = "v9.9.9\n"
 THE_ONE_MODEL = "mistral-large-4-0"
@@ -935,6 +938,258 @@ class QuickSuiteSkipProof(unittest.TestCase):
         ):
             suites.check_eval_suites(b)
         self.assertTrue(b.failed)
+
+
+class StepTimes(unittest.TestCase):
+    """A step's time runs from its header to the next header or the closing read."""
+
+    def _battery(self, ticks):
+        return battery.Battery(quick=False, clock=iter(ticks).__next__)
+
+    def test_a_step_ends_where_the_next_header_starts(self):
+        b = self._battery([10.0, 12.5, 20.0])
+        with contextlib.redirect_stdout(io.StringIO()):
+            b.note("first")
+            b.note("second")
+            seconds = b.step_seconds()
+        self.assertEqual(seconds, [("first", 2.5), ("second", 7.5)])
+
+    def test_reading_twice_counts_the_last_step_once(self):
+        b = self._battery([0.0, 3.0])
+        with contextlib.redirect_stdout(io.StringIO()):
+            b.note("only")
+            b.step_seconds()
+            seconds = b.step_seconds()
+        self.assertEqual(seconds, [("only", 3.0)])
+
+    def test_a_step_of_a_second_or_more_prints_its_time_as_it_ends(self):
+        b = self._battery([0.0, 0.5, 4.0])
+        sink = io.StringIO()
+        with contextlib.redirect_stdout(sink):
+            b.note("fast")
+            b.note("slow")
+            b.note("next")
+        self.assertEqual(
+            sink.getvalue().splitlines(),
+            ["== fast ==", "== slow ==", "  took 3.5s", "== next =="],
+        )
+
+    def test_no_step_gives_no_times(self):
+        self.assertEqual(self._battery([]).step_seconds(), [])
+
+    def test_report_lists_slow_steps_slowest_first_and_sums_all(self):
+        b = self._battery([0.0, 0.5, 2.5, 12.5])
+        sink = io.StringIO()
+        with contextlib.redirect_stdout(sink):
+            b.note("fast")
+            b.note("slow")
+            b.note("slowest")
+            verify_harness_launcher._step_times(b)
+        lines = sink.getvalue().splitlines()[-3:]
+        self.assertEqual(
+            lines,
+            ["     10.0s  slowest", "      2.0s  slow", "     12.5s  all 3 steps"],
+        )
+
+
+class ScansStayOutOfSkippedTrees(unittest.TestCase):
+    """A scan never enters a folder it skips, so the eval run copies cost no time."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+        for relpath in ("kept/a.md", "kept/deep/b.py", ".runs/copy/c.md", "top.py"):
+            file = self.base / relpath
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text("")
+
+    def _names(self, paths):
+        return sorted(path.relative_to(self.base).as_posix() for path in paths)
+
+    def test_walk_yields_every_file_outside_a_pruned_folder(self):
+        found = text.walk_files(self.base, lambda folder: folder.name == ".runs")
+        self.assertEqual(self._names(found), ["kept/a.md", "kept/deep/b.py", "top.py"])
+
+    def test_walk_never_lists_a_pruned_folder(self):
+        entered = []
+        real_walk = os.walk
+
+        def recording_walk(base):
+            for folder, dirnames, filenames in real_walk(base):
+                entered.append(Path(folder).name)
+                yield folder, dirnames, filenames
+
+        with mock.patch.object(text.os, "walk", recording_walk):
+            list(text.walk_files(self.base, lambda folder: folder.name == ".runs"))
+        self.assertNotIn("copy", entered)
+
+    def test_bandit_reads_the_python_files_and_every_folder_but_the_run_copies(self):
+        (self.base / "notes.md").write_text("")
+        targets = lint.bandit_eval_targets(self.base)
+        self.assertEqual(self._names(Path(t) for t in targets), ["kept", "top.py"])
+
+    def test_the_placeholder_gate_skips_git_the_run_copies_and_bytecode(self):
+        root = text.ROOT
+        skipped = [root / ".git", root / "evals" / ".runs", root / "x" / "__pycache__"]
+        kept = [root / "evals", root / "samples" / ".git", root / "evals" / "results"]
+        self.assertTrue(all(sync._outside_placeholder_scan(f) for f in skipped))
+        self.assertFalse(any(sync._outside_placeholder_scan(f) for f in kept))
+
+
+class RunTimesFile(unittest.TestCase):
+    """A finished run writes its times to a file of its own, named by its start."""
+
+    SOME_START = datetime(2026, 12, 11, 9, 30, 5, tzinfo=UTC)
+    SOME_COMMIT = "0" * 40
+    SOME_PID = 4242
+    SOME_NAME = "20261211T093005Z-4242.json"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name) / ".battery-times"
+
+    def _finished(self, *, quick=False, failed=False):
+        b = battery.Battery(quick=quick, clock=iter([0.0, 1.25, 4.0]).__next__)
+        with (
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            b.note("first")
+            b.note("second")
+            if failed:
+                b.fail("some problem")
+        return b
+
+    def _record(self, b):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return battery.run_record(
+                b, started=self.SOME_START, commit=self.SOME_COMMIT, dirty=True
+            )
+
+    def test_record_names_the_run_and_each_step(self):
+        self.assertEqual(
+            self._record(self._finished()),
+            {
+                "started": "2026-12-11T09:30:05Z",
+                "commit": self.SOME_COMMIT,
+                "dirty": True,
+                "mode": "full",
+                "strict": False,
+                "verdict": "pass",
+                "seconds": 4.0,
+                "steps": [["first", 1.25], ["second", 2.75]],
+                "suites": {},
+            },
+        )
+
+    def test_record_carries_a_quick_mode_and_a_failed_verdict(self):
+        record = self._record(self._finished(quick=True, failed=True))
+        self.assertEqual((record["mode"], record["verdict"]), ("quick", "fail"))
+
+    def test_file_name_is_the_start_time_and_the_process(self):
+        name = battery.run_file_name(self.SOME_START, self.SOME_PID)
+        self.assertEqual(name, self.SOME_NAME)
+
+    def test_a_run_is_written_as_one_json_file_in_a_new_folder(self):
+        record = self._record(self._finished())
+        path = battery.write_run(self.folder, self.SOME_NAME, record)
+        self.assertEqual(path, self.folder / self.SOME_NAME)
+        self.assertEqual(json.loads(path.read_text()), record)
+
+    def test_an_existing_file_of_that_name_is_refused_and_kept(self):
+        first = self._record(self._finished())
+        battery.write_run(self.folder, self.SOME_NAME, first)
+        with self.assertRaises(FileExistsError):
+            battery.write_run(
+                self.folder, self.SOME_NAME, self._record(self._finished(failed=True))
+            )
+        self.assertEqual(json.loads((self.folder / self.SOME_NAME).read_text()), first)
+
+    def test_a_link_at_the_file_name_is_refused_and_its_target_untouched(self):
+        self.folder.mkdir()
+        target = self.folder.parent / "elsewhere"
+        target.write_text("")
+        (self.folder / self.SOME_NAME).symlink_to(target)
+        with self.assertRaises(OSError):
+            battery.write_run(
+                self.folder, self.SOME_NAME, self._record(self._finished())
+            )
+        self.assertEqual(target.read_text(), "")
+
+    def test_an_unwritable_folder_is_reported_and_does_not_raise(self):
+        missing_parent = self.folder.parent / "absent" / ".battery-times"
+        sink = io.StringIO()
+        with contextlib.redirect_stdout(sink):
+            verify_harness_launcher._record_times(
+                self._finished(), self.SOME_START, missing_parent
+            )
+        self.assertIn(
+            "The step times were not written to .battery-times/", sink.getvalue()
+        )
+
+
+class SuiteTimesReport(unittest.TestCase):
+    """A step's suite jobs are kept under its title and summed into job time and wait."""
+
+    def _battery(self):
+        b = battery.Battery(quick=False, clock=iter([0.0, 9.0, 20.0]).__next__)
+        with contextlib.redirect_stdout(io.StringIO()):
+            b.note("tools unit suites")
+            b.add_suite_times([("a: Slow", 6.0, True), ("a: Plain", 2.0, False)], 6.5)
+            b.add_suite_times([("b: Other", 1.0, True)], 1.5)
+            b.note("a step without suites")
+        return b
+
+    def test_runs_of_one_step_add_up_under_its_title(self):
+        times = self._battery().suite_times()
+        self.assertEqual(list(times), ["tools unit suites"])
+        self.assertEqual(
+            (times["tools unit suites"].work(), times["tools unit suites"].wall),
+            (9.0, 8.0),
+        )
+
+    def test_the_record_holds_each_job_with_work_and_wait(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            record = battery.run_record(
+                self._battery(), started=datetime.now(UTC), commit="", dirty=False
+            )
+        self.assertEqual(
+            record["suites"],
+            {
+                "tools unit suites": {
+                    "wall": 8.0,
+                    "work": 9.0,
+                    "jobs": [
+                        ["a: Slow", 6.0, True],
+                        ["a: Plain", 2.0, False],
+                        ["b: Other", 1.0, True],
+                    ],
+                }
+            },
+        )
+
+    def test_the_summary_states_wait_and_job_time_and_lists_the_slowest_job_first(self):
+        sink = io.StringIO()
+        with contextlib.redirect_stdout(sink):
+            verify_harness_launcher._suite_times(self._battery())
+        lines = sink.getvalue().splitlines()
+        self.assertIn(
+            "      8.0s waited for     9.0s of job time  tools unit suites "
+            "(3 jobs, 2 beside others)",
+            lines,
+        )
+        self.assertEqual(
+            lines[lines.index("Slowest 3 suite jobs:") + 1],
+            "      6.0s  a: Slow (tools unit suites, beside others)",
+        )
+
+    def test_a_run_without_suite_jobs_prints_no_summary(self):
+        sink = io.StringIO()
+        with contextlib.redirect_stdout(sink):
+            verify_harness_launcher._suite_times(battery.Battery(quick=True))
+        self.assertEqual(sink.getvalue(), "")
 
 
 class RootGitignore(unittest.TestCase):

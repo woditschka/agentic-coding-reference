@@ -12,7 +12,12 @@ import unittest
 
 from agent_dev_config import project_shadow_key
 
+from tests.marks import parallel_safe
 from tests.test_launcher import _Listing, engine_stub, ps_stub, write_executable
+
+# Every test here writes only under its own temporary folder and reads the
+# source checkout, so the battery runs this file's classes side by side.
+suite_mark = parallel_safe
 
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent.parent
 LAUNCHER = TOOLS_DIR / "opencode-dev"
