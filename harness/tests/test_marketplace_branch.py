@@ -9,7 +9,12 @@ import shutil
 import subprocess
 import unittest
 
+from marks import parallel_safe
 from test_push_gate import REPO, PushGateCase
+
+# Every test here writes only under its own temporary folder and only reads
+# the repository, so the battery runs this script beside the others.
+suite_mark = parallel_safe
 
 SCRIPT = "harness/marketplace-branch.sh"
 TEMPLATE = "harness/marketplace/branch-readme.md"

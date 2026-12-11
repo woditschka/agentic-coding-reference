@@ -1,30 +1,98 @@
 """Aggregate the battery's step verdicts and run its render-and-compare core."""
 
+import json
+import os
 import re
 import subprocess
 import sys
-from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+import time
+from collections.abc import Callable, Iterator, Sequence
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 
 from verify_harness.text import ROOT
 
 SHOWN_FAILURE_LINES = 40
 SHEBANG_PROBE_BYTES = 120
+# The per-checkout folder of step times, one JSON file per run; git ignores it.
+TIMES_DIR = ROOT / ".battery-times"
+TIMES_FILE_MODE = 0o644
+SECONDS_DIGITS = 3
+# A step that took at least this long says so when it ends, and is listed in
+# the summary; the rest would only be noise.
+SHOWN_STEP_SECONDS = 1.0
+
+
+@dataclass(slots=True)
+class SuiteTimes:
+    """The suite jobs one step ran: each job's time, and the time the step waited for them."""
+
+    jobs: list[tuple[str, float, bool]] = field(default_factory=list)
+    wall: float = 0.0
+
+    def work(self) -> float:
+        """Return the jobs' times added up: what the step would take one job after the other."""
+        return sum(seconds for _, seconds, _ in self.jobs)
 
 
 class Battery:
     """Collect one run's step verdicts: notes and passes to stdout, failures to stderr."""
 
-    def __init__(self, *, quick: bool, strict: bool = False) -> None:
+    def __init__(
+        self,
+        *,
+        quick: bool,
+        strict: bool = False,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
         """Start a run: quick skips the guarded steps, strict fails on a missing tool."""
         self.quick = quick
         self.strict = strict
         self.failed = False
+        self._clock = clock
+        self._open_step: tuple[str, float] | None = None
+        self._step_seconds: list[tuple[str, float]] = []
+        self._suite_runs: dict[str, SuiteTimes] = {}
 
     def note(self, title: str) -> None:
-        """Print a step header."""
+        """Print a step header and start the step's time."""
+        # A step has no closing call of its own: it ends where the next header
+        # starts, or where the run reads the times.
+        now = self._clock()
+        self._close_step(now)
+        self._open_step = (title, now)
         print(f"== {title} ==")
+
+    def _close_step(self, now: float) -> None:
+        if self._open_step is not None:
+            title, started = self._open_step
+            seconds = now - started
+            self._step_seconds.append((title, seconds))
+            self._open_step = None
+            if seconds >= SHOWN_STEP_SECONDS:
+                # Printed as the step ends, so a run in progress shows where
+                # its time went without waiting for the summary.
+                print(f"  took {seconds:.1f}s")
+
+    def step_seconds(self) -> list[tuple[str, float]]:
+        """Return each step's title and wall seconds, in run order."""
+        if self._open_step is not None:
+            self._close_step(self._clock())
+        return list(self._step_seconds)
+
+    def add_suite_times(
+        self, jobs: Sequence[tuple[str, float, bool]], wall: float
+    ) -> None:
+        """Add one suite run to the open step: each job's label, seconds and whether it ran beside others."""
+        title = self._open_step[0] if self._open_step is not None else ""
+        times = self._suite_runs.setdefault(title, SuiteTimes())
+        times.jobs.extend(jobs)
+        times.wall += wall
+
+    def suite_times(self) -> dict[str, "SuiteTimes"]:
+        """Return the suite runs of each step that had any, by step title."""
+        return dict(self._suite_runs)
 
     def fail(self, message: str) -> None:
         """Record and print one failure."""
@@ -80,6 +148,68 @@ class Battery:
             self.record_pass(skip_label or "skip")
         else:
             self.record_pass("pass")
+
+
+def run_record(
+    b: Battery, *, started: datetime, commit: str, dirty: bool
+) -> dict[str, object]:
+    """Build the record of one finished run: its start, its tree, the verdict, each step's seconds."""
+    steps = b.step_seconds()
+    return {
+        "started": started.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "commit": commit,
+        "dirty": dirty,
+        "mode": "quick" if b.quick else "full",
+        "strict": b.strict,
+        "verdict": "fail" if b.failed else "pass",
+        "seconds": round(sum(seconds for _, seconds in steps), SECONDS_DIGITS),
+        "steps": [[title, round(seconds, SECONDS_DIGITS)] for title, seconds in steps],
+        "suites": {
+            title: {
+                "wall": round(times.wall, SECONDS_DIGITS),
+                "work": round(times.work(), SECONDS_DIGITS),
+                "jobs": [
+                    [label, round(seconds, SECONDS_DIGITS), parallel]
+                    for label, seconds, parallel in times.jobs
+                ],
+            }
+            for title, times in b.suite_times().items()
+        },
+    }
+
+
+def run_file_name(started: datetime, pid: int) -> str:
+    """Name a run's file by its start time and process, so two runs never share one."""
+    return f"{started.astimezone(UTC).strftime('%Y%m%dT%H%M%SZ')}-{pid}.json"
+
+
+def write_run(folder: Path, name: str, record: dict[str, object]) -> Path:
+    """Write one run's record as its own new file and return the path."""
+    # Each run owns its file, so no two runs write to one. The file is created
+    # exclusively: an existing name, or a link at it, is refused, never
+    # overwritten or followed.
+    folder.mkdir(exist_ok=True)
+    path = folder / name
+    data = json.dumps(record, indent=1) + "\n"
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+    fd = os.open(path, flags, TIMES_FILE_MODE)
+    try:
+        os.write(fd, data.encode("utf-8"))
+    finally:
+        os.close(fd)
+    return path
+
+
+def head_commit() -> str:
+    """Return the commit the checkout is on, or an empty string before the first commit."""
+    result = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", "HEAD"],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+        check=False,
+    )
+    return result.stdout.strip()
 
 
 def git_status(*paths: str) -> str:

@@ -4,7 +4,7 @@ The harness ships a testing brief to every consumer and expects its tests to rea
 
 The suites are the harness's executable specification. The battery runs them on every edit, so a test that asserts implementation detail taxes every later refactor. A rule with no test is a rule the next refactor is free to break. The brief therefore pushes in two directions at once: every rule the code enforces has one test that names it, and nothing else is tested.
 
-Sections follow: the pyramid and its measure, the mocking policy, the naming school, data construction, what not to test, fixtures, and the suite layout the battery runs.
+Sections follow: the pyramid and its measure, the mocking policy, the naming school, data construction, what not to test, fixtures, running beside other tests, and the suite layout the battery runs.
 
 ## Test Pyramid
 
@@ -107,6 +107,36 @@ Every decoder of agent-written input has one test per applicable shape, named af
 - A git repository fixture is created by the test with `user.name` and `user.email` set locally; no test depends on the operator's git configuration.
 - No test writes outside its temporary directory or the repository's ignored scratch paths.
 - Immutable module-level fixtures are allowed; a mutable module-level fixture is a defect.
+
+## Running Beside Other Tests
+
+The battery runs its Python suites through one runner, `harness/verify_harness/suite_runner.py`. A test runs after the one before it unless it carries the `parallel_safe` mark its test tree defines:
+
+```python
+from tests.marks import parallel_safe
+
+suite_mark = parallel_safe        # every class of the file
+
+
+@parallel_safe                    # one class of an unmarked file
+class ProtectedPaths(CommandFixture): ...
+
+
+@parallel_safe(False)             # one class of a marked file that runs in order
+class UsesAFixedPort(unittest.TestCase): ...
+```
+
+The mark is a claim about each test it covers: the test writes only under its own temporary directory and reads nothing another test changes. The rules of [Fixtures and Cleanup](#fixtures-and-cleanup) are what make the claim true.
+
+- A class's own mark decides, then its file's `suite_mark`; with neither the class runs in order. A subclass does not inherit its parent's mark.
+- In a discovery tree, each marked class runs as a process of its own, beside the others. All other classes run in one process, in discovery's order.
+- A suite script, as under `harness/tests/`, is one process. It runs beside the others when its file is marked and no class in it opts out.
+- The decorator lives in the test tree, `tools/agent-dev/tests/marks.py` and `harness/tests/marks.py` today; a tree gets its own with its first marked test. The runner imports none of them and knows the mark by its name, so an alias is not seen and the test stays in order.
+- The runner starts as many processes at once as the machine has cores. `VERIFY_HARNESS_WORKERS=1` runs them one after the other, which tells a test that fails only in company from one that fails alone.
+- Steps run one after the other; the runner works inside a step. On an eight-core maintainer machine eight busy processes did 3.7 times the work of one, so jobs started beside another step only took its time.
+- A discovery tree's run is held to its count: the tests that ran equal the tests discovery lists, or the step fails.
+
+A test is marked after repeated runs beside the others pass. A test that fails only in company is fixed at the test; the mark is never removed to hide it.
 
 ## Suite Layout
 

@@ -91,13 +91,27 @@ def check_shellcheck(b: Battery) -> None:
     b.report(problems, "clean")
 
 
+def bandit_eval_targets(evals: Path) -> list[str]:
+    """List what bandit reads under evals/: its Python files and every folder but .runs."""
+    # evals/.runs holds whole repo copies outside the working tree. Bandit
+    # walks a folder it is given before it applies an exclusion, so the folder
+    # is left out of the targets. A file bandit is handed by name is read
+    # whatever its suffix, so only the Python files are named.
+    return [
+        str(path)
+        for path in sorted(evals.iterdir())
+        if (path.is_dir() and path.name != ".runs")
+        or (path.is_file() and path.suffix == ".py")
+    ]
+
+
 def check_bandit(b: Battery) -> None:
     """Run bandit at medium severity over the maintainer and source Python."""
     b.note("bandit (python security, harness/ + tools/ + evals/ + scripts/)")
     if not _tool_available(b, "bandit", "pipx install bandit"):
         return
     # --ignore-nosec keeps suppression a review decision, never a source-file
-    # one. evals/.runs holds whole repo copies outside the working tree.
+    # one.
     _run_tool(
         b,
         [
@@ -108,10 +122,8 @@ def check_bandit(b: Battery) -> None:
             "--ignore-nosec",
             str(ROOT / "harness"),
             str(ROOT / "tools"),
-            str(ROOT / "evals"),
+            *bandit_eval_targets(ROOT / "evals"),
             str(ROOT / "scripts"),
-            "-x",
-            str(ROOT / "evals" / ".runs"),
         ],
         "bandit flagged python security findings (medium+ severity)",
         "clean",
@@ -383,7 +395,13 @@ VERIFY_HARNESS_ALLOWED: dict[str, set[str]] = {
     # shipped module never sees the checker.
     "probe_annotations.py": set(),
     "checks/sync.py": {"verify_harness.battery", "verify_harness.text"},
-    "checks/suites.py": {"verify_harness.battery", "verify_harness.text"},
+    "checks/suites.py": {
+        "verify_harness.battery",
+        "verify_harness.suite_runner",
+        "verify_harness.text",
+    },
+    # It runs suite processes and knows neither a step nor the battery.
+    "suite_runner.py": set(),
 }
 
 

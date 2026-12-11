@@ -44,6 +44,7 @@ from verify_harness.text import (
     severity_headings,
     strip_frontmatter,
     tag_findings,
+    walk_files,
 )
 
 # The template tokens are built by concatenation so this package never
@@ -1930,17 +1931,22 @@ def check_roster_sync(b: Battery) -> None:
     b.report(problems, "tables and skeleton coverage in sync")
 
 
+def _outside_placeholder_scan(folder: Path) -> bool:
+    """Name the folders the placeholder gate stays out of."""
+    # evals/.runs holds whole repo copies whose tokens belong to sources the
+    # gate already scans.
+    return folder in (ROOT / ".git", ROOT / "evals" / ".runs") or (
+        folder.name == "__pycache__"
+    )
+
+
 def _placeholder_leaks() -> list[str]:
     """Find template tokens outside the documented template locations."""
     problems = []
-    for path in sorted(ROOT.rglob("*")):
+    for path in sorted(walk_files(ROOT, _outside_placeholder_scan)):
         if not path.is_file():
             continue
         relpath = path.relative_to(ROOT).as_posix()
-        # evals/.runs holds whole repo copies whose tokens belong to sources
-        # the gate already scans.
-        if relpath.startswith((".git/", "evals/.runs/")) or "__pycache__" in path.parts:
-            continue
         if is_binary(path):
             continue
         text = read_text(path)
@@ -2362,8 +2368,11 @@ def _link_sources() -> list[Path]:
     run_pages = ROOT / "evals" / "results" / "runs"
     files.extend(
         path
-        for path in ROOT.glob("evals/**/*.md")
-        if ".runs" not in path.parts and run_pages not in path.parents
+        for path in walk_files(
+            ROOT / "evals",
+            lambda folder: folder.name == ".runs" or folder == run_pages,
+        )
+        if path.suffix == ".md"
     )
     return sorted(set(files))
 

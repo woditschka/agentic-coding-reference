@@ -15,6 +15,11 @@ import unittest
 from pathlib import Path
 
 from _loader import ROOT
+from marks import parallel_safe
+
+# Every test here writes only under its own temporary folder and only reads
+# the repository, so the battery runs this script beside the others.
+suite_mark = parallel_safe
 
 REPO = ROOT.parent
 HOOK = ".githooks/pre-push"
