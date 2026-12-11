@@ -1,6 +1,7 @@
 """Run the static tools and the source-tree scans over the harness source."""
 
 import ast
+import re
 import shutil
 import subprocess
 import sys
@@ -60,12 +61,29 @@ def _run_tool(b: Battery, argv: list[str], failure: str, passed: str) -> None:
         b.record_pass(passed)
 
 
+# A process substitution, `<(command)` or `>(command)`.
+_PROCESS_SUBSTITUTION = re.compile(r"[<>]\(")
+
+
+def process_substitutions(script: str) -> list[int]:
+    """List the lines of a shell script that start a process substitution."""
+    # bash 3.2, the bash macOS ships, never waits for such a child. Its end
+    # interrupts a later write, and that bash's printf fails on it. A comment
+    # is cut at its first `#`, which also drops a `<(` behind one in a string;
+    # the rule errs toward missing a line, never toward a false report.
+    return [
+        number
+        for number, line in enumerate(script.splitlines(), 1)
+        if _PROCESS_SUBSTITUTION.search(line.split("#", 1)[0])
+    ]
+
+
 def check_shellcheck(b: Battery) -> None:
     """Lint every maintained shell script at shellcheck's warning level."""
     b.note("shellcheck (harness/ + tools/ + hand-written)")
     if not _tool_available(b, "shellcheck", "brew install shellcheck"):
         return
-    problems = []
+    problems: list[str] = []
     # The stack samples hold materialized copies of harness scripts; the
     # workspace sample's two scripts are hand-written and have no other home.
     workspace = ROOT / "samples" / "product-workspace"
@@ -78,6 +96,11 @@ def check_shellcheck(b: Battery) -> None:
         workspace / "bookstore" / "bookstore.sh",
     ]
     for script in scripts:
+        problems.extend(
+            f"{rel(script)}:{number}: a process substitution leaves a child "
+            "bash 3.2 never waits for — read from a command substitution or a file"
+            for number in process_substitutions(read_text(script))
+        )
         result = subprocess.run(
             ["shellcheck", "-S", "warning", str(script)],
             capture_output=True,

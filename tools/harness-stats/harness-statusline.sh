@@ -118,9 +118,10 @@ mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || echo 0; 
 max_mtime() {
     local max=0 mt
     while IFS= read -r f; do
+        [[ -n "$f" ]] || continue
         mt=$(mtime "$f")
         (( mt > max )) && max=$mt
-    done < <(find "$@" 2>/dev/null)
+    done <<< "$(find "$@" 2>/dev/null)"
     echo "$max"
 }
 
@@ -242,8 +243,9 @@ TRANSCRIPTS=()
 [[ -f "$TRANSCRIPT" ]] && TRANSCRIPTS+=("$TRANSCRIPT")
 if [[ -d "$SUB_DIR" ]]; then
     while IFS= read -r f; do
+        [[ -n "$f" ]] || continue
         TRANSCRIPTS+=("$f")
-    done < <(find "$SUB_DIR" -maxdepth 1 -name "agent-*.jsonl" -type f 2>/dev/null)
+    done <<< "$(find "$SUB_DIR" -maxdepth 1 -name "agent-*.jsonl" -type f 2>/dev/null)"
 fi
 
 # ── Usage accounting: tokens, list-price cost, cache ───────────────────────
@@ -475,10 +477,10 @@ if (( ${#TRANSCRIPTS[@]} > 0 )); then
         # Busiest server = most frequent second __-field. uniq -c needs sorted
         # input; the trailing sort -rn ranks by count. Single underscores within
         # a server name (e.g. claude_ai_Gmail) survive the __ split.
-        read -r MCP_TOP_COUNT MCP_TOP_SERVER < <(
+        read -r MCP_TOP_COUNT MCP_TOP_SERVER <<< "$(
             printf '%s\n' "$MCP_NAMES" | awk -F'__' '{print $2}' \
                 | sort | uniq -c | sort -rn | head -1 | awk '{print $1, $2}'
-        )
+        )"
     fi
 fi
 
@@ -504,11 +506,12 @@ fi
 ACTIVE=0
 if [[ -d "$SUB_DIR" ]]; then
     while IFS= read -r meta; do
+        [[ -n "$meta" ]] || continue
         MT=$(mtime "$meta")
         (( NOW - MT < ACTIVE_WINDOW_SEC )) || continue
         TYPE=$(jq -r '.agentType // ""' "$meta" 2>/dev/null)
         [[ -n "$TYPE" ]] && ACTIVE=$((ACTIVE + 1))
-    done < <(find "$SUB_DIR" -maxdepth 1 -name "agent-*.meta.json" -type f 2>/dev/null)
+    done <<< "$(find "$SUB_DIR" -maxdepth 1 -name "agent-*.meta.json" -type f 2>/dev/null)"
 fi
 
 IN_FMT=$(fmt_tokens "$TOTAL_INPUT")

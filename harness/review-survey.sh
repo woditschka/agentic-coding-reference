@@ -16,11 +16,15 @@ for glob in "docs" "harness/core/.claude/agents" "harness/core/.claude/skills" \
             "harness/stacks/go/.claude" ".claude/skills"; do
   total=0
   count=0
-  while IFS= read -r -d '' f; do
+  # Line by line from a command bash waits for: a loop that reads from a
+  # process substitution leaves a child bash 3.2 never waits for, and the
+  # child's end interrupts a later write.
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
     w=$(wc -w <"$f")
     total=$((total + w))
     count=$((count + 1))
-  done < <(find "$glob" -name '*.md' -print0 2>/dev/null)
+  done <<< "$(find "$glob" -name '*.md' 2>/dev/null)"
   printf '  %-38s %6d words in %3d file(s)\n' "$glob" "$total" "$count"
 done
 
@@ -43,16 +47,21 @@ sed -n '1,20p' <<<"$churn" | sed 's/^/  /'
 
 echo
 echo "== cross-stack overlap (identical lines per shared stack file, via comm) =="
+sorted="$(mktemp -d "${TMPDIR:-/tmp}/review-survey.XXXXXX")"
+trap 'rm -rf "$sorted"' EXIT
 while IFS= read -r f; do
+  [ -n "$f" ] || continue
   rel=${f#harness/stacks/go/}
   for other in java-spring-boot generic; do
     peer="harness/stacks/$other/$rel"
     [ -f "$peer" ] || continue
-    shared=$(comm -12 <(sort "$f") <(sort "$peer") | wc -l)
+    sort "$f" > "$sorted/go"
+    sort "$peer" > "$sorted/peer"
+    shared=$(comm -12 "$sorted/go" "$sorted/peer" | wc -l)
     total=$(wc -l <"$f")
     printf '  %-58s go∩%-16s %4d/%4d lines\n' "$rel" "$other" "$shared" "$total"
   done
-done < <(find harness/stacks/go -type f \( -name '*.md' -o -name '*.py' -o -name '*.sh' \) | sort)
+done <<< "$(find harness/stacks/go -type f \( -name '*.md' -o -name '*.py' -o -name '*.sh' \) | sort)"
 
 echo
 echo "== recent changes since the last v* tag =="
