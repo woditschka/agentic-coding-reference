@@ -2,8 +2,11 @@
 """Give every agent one deterministic tool over the ledger: append, validate, query, route, show, view.
 
 The composition root of the handoff package; it imports the package in submodule
-form only. Exit codes: 0 success, 1 a validation, parse, or I/O failure, 2 usage,
-3 no matching record. Route and view report their state in the output, not the code.
+form only. Every command works on the project of the working directory, but a
+reader given its ledger and each file it reads by their options, which needs
+none. Exit codes: 0 success, 1 a validation, parse, or I/O failure, 2 usage, no
+project, or a refused default ledger, 3 no matching record. Route and view
+report their state in the output, not the code.
 """
 
 import sys
@@ -23,10 +26,17 @@ import dataclasses
 import json
 import os
 import re
+import stat
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, TypeAlias
+
+# Bytecode beside the engines is an entry the plugin's checksum list does not
+# name, and a stale file can load in place of its source. The assignment sits
+# in a block, which keeps the imports below it lint-clean.
+if not sys.dont_write_bytecode:
+    sys.dont_write_bytecode = True
 
 # A load by path from another working directory has no entry for this
 # directory on sys.path; the package imports below need one.
@@ -113,7 +123,9 @@ from handoff.schema import (
 from handoff.tiers import implementer_tier, window_tiers
 from handoff.timestamps import seconds_of
 from handoff.view import render_view, render_view_md
+from project import NO_PROJECT_EXIT, NoProjectError, enter_project, from_origin
 
+# The project's own files, spelled from its root.
 DEFAULT_LOG = ".scratch/handoff.jsonl"
 DEFAULT_SCHEMAS = "schemas/scratch"
 DEFAULT_LAYOUT = "scripts/layout.toml"
@@ -964,17 +976,19 @@ def cmd_view(args: argparse.Namespace) -> int:
 def _common_options() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument(
-        "--file", default=DEFAULT_LOG, help=f"handoff log path (default: {DEFAULT_LOG})"
+        "--file",
+        default=None,
+        help=f"handoff log path (default: {DEFAULT_LOG} in the project)",
     )
     common.add_argument(
         "--schemas",
-        default=DEFAULT_SCHEMAS,
-        help=f"schema directory (default: {DEFAULT_SCHEMAS})",
+        default=None,
+        help=f"schema directory (default: {DEFAULT_SCHEMAS} in the project)",
     )
     common.add_argument(
         "--layout",
-        default=DEFAULT_LAYOUT,
-        help=f"project data file backing patternFrom (default: {DEFAULT_LAYOUT})",
+        default=None,
+        help=f"project data file backing patternFrom (default: {DEFAULT_LAYOUT} in the project)",
     )
     return common
 
@@ -1134,9 +1148,93 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+# The commands that answer with no project above the working directory, each
+# with the path options it must be given. Validate and next-retry read the
+# record schemas, and validate the layout their patterns come from. A missing
+# layout reads as an empty one, so view then shows the reviewer floor.
+NO_PROJECT_OPTIONS: dict[str, tuple[str, ...]] = {
+    "show": ("file",),
+    "latest": ("file",),
+    "tier": ("file",),
+    "view": ("file",),
+    "validate": ("file", "schemas", "layout"),
+    "next-retry": ("file", "schemas"),
+}
+# The exit code of a refused default ledger.
+LEDGER_REFUSED_EXIT = 2
+
+
+def _settle_paths(args: argparse.Namespace, origin: Path) -> None:
+    """Give every path option its default, or the path it named from the origin."""
+    defaults = {
+        "file": DEFAULT_LOG,
+        "schemas": DEFAULT_SCHEMAS,
+        "layout": DEFAULT_LAYOUT,
+    }
+    for option, default in defaults.items():
+        given = getattr(args, option)
+        setattr(args, option, default if given is None else from_origin(given, origin))
+    if getattr(args, "window_tiers", None) is not None:
+        args.window_tiers = from_origin(args.window_tiers, origin)
+
+
+def _needs_no_project(args: argparse.Namespace) -> bool:
+    options = NO_PROJECT_OPTIONS.get(args.command)
+    return options is not None and all(
+        getattr(args, option) is not None for option in options
+    )
+
+
+def _ledger_refusal(root: Path) -> str | None:
+    """Return why the default ledger is refused: a name that leads out of the project, or a second name."""
+    # The approval hook runs a command on the default ledger without a prompt.
+    # The check covers a symlink at the file or at its folder, and a regular
+    # file with a second hard link. A swap between this check and the open is
+    # not covered.
+    ledger = root / DEFAULT_LOG
+    if outside := _ledger_outside_project(ledger, root):
+        return (
+            f"the handoff log leads outside the project, to {sanitize(str(outside))}, "
+            "so it was not read or written. Remove the link at .scratch or "
+            ".scratch/handoff.jsonl, then run the command again."
+        )
+    try:
+        status = ledger.stat()
+    except OSError:
+        return None
+    if stat.S_ISREG(status.st_mode) and status.st_nlink > 1:
+        return (
+            f"the handoff log {sanitize(str(ledger))} also has another name "
+            "elsewhere, so it was not read or written. Replace it with a copy "
+            "of itself, or remove the other name, then run the command again."
+        )
+    return None
+
+
+def _ledger_outside_project(ledger: Path, root: Path) -> Path | None:
+    """Return where the ledger resolves when it, or the folder holding it, leads out of the project."""
+    try:
+        places = (ledger.resolve(), ledger.parent.resolve())
+    except (OSError, RuntimeError):
+        # A link loop leads nowhere inside the project either.
+        return ledger
+    return next((place for place in places if not place.is_relative_to(root)), None)
+
+
 def main(argv: list[str] | None = None) -> int:
-    """Parse the command line and run the chosen subcommand."""
+    """Parse the command line and run the chosen subcommand in the project of the working directory."""
     args = build_parser().parse_args(argv)
+    origin = Path.cwd()
+    try:
+        enter_project()
+    except NoProjectError as exc:
+        if not _needs_no_project(args):
+            report(str(exc))
+            return NO_PROJECT_EXIT
+    if args.file is None and (refusal := _ledger_refusal(Path.cwd().resolve())):
+        report(refusal)
+        return LEDGER_REFUSED_EXIT
+    _settle_paths(args, origin)
     func: Callable[[argparse.Namespace], int] = args.func
     return func(args)
 

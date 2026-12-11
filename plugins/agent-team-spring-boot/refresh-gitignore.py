@@ -3,8 +3,10 @@
 
     refresh-gitignore.py <target-gitignore> <block-source> <channel>
 
-The channel word `copy` ensures the ledger line alone; any other word ensures
-every line of the block, as the suites block needs on the copy channel. The
+The channel word `copy` ensures the lines above the block's runtime section:
+the ledger, the agent tools' local files, bytecode and operating-system
+metadata. Any other word ensures every line of the block, as the suites block
+needs on the copy channel. The
 marker-free analogue of the chapter refresh: ownership is exact match
 against the shipped block, so no sentinel and no recorded version enter the
 project file. Ensure-present only: a missing line is appended, and a
@@ -18,24 +20,27 @@ USAGE = "usage: refresh-gitignore.py <target-gitignore> <block-source> <channel>
 ARGS = 4
 USAGE_EXIT = 2
 FAILURE_EXIT = 1
-LEDGER = ".scratch/"
+# The comment that opens the runtime section, which the copy channel commits.
+RUNTIME_SECTION = "# harness runtime"
 
 # Added once, the first time a line is appended to a file with no runtime
 # marker yet, so a minimal .gitignore never gains a bare, contextless path.
-HEADER = "\n# harness runtime (harness-owned; kept current on upgrade)\n"
+# The copy channel's lines are local files, not runtime; the header names both.
+HEADER = (
+    "\n# harness runtime and local files (harness-owned; kept current on upgrade)\n"
+)
 MARKER = "harness runtime"
 
 
 def desired_lines(template_text: str, channel: str) -> list[str]:
     """Return the template lines this channel must carry, comments and blanks skipped."""
-    # Under copy the runtime is committed, so only the ledger is ensured.
+    # Under copy the runtime is committed, so the runtime section is skipped.
     lines: list[str] = []
     for line in template_text.splitlines():
-        if not line or line.startswith("#"):
-            continue
-        if line != LEDGER and channel == "copy":
-            continue
-        lines.append(line)
+        if channel == "copy" and line.lower().startswith(RUNTIME_SECTION):
+            break
+        if line and not line.startswith("#"):
+            lines.append(line)
     return lines
 
 

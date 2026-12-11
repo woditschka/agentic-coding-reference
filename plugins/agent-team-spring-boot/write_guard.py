@@ -1,8 +1,9 @@
 """Confine the filesystem writes of the producer tools to the roots each declares.
 
 Every write resolves its target and refuses one outside the declared scope; the
-battery's write gate proves every producer write funnels through here. Pure
-producer: never copied into a plugin.
+battery's write gate proves every producer write funnels through here. Each
+plugin bundles it for the init.py it carries, which writes the project-owned
+files through it; it is never copied into a project.
 """
 
 import os

@@ -11,7 +11,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .git_facts import git_exit, resolve_commit, resolve_ref, run_git
+import gitcall
+
+from .git_facts import resolve_commit, resolve_ref
 
 LEDGER = Path(".scratch") / "handoff.jsonl"
 ROUTE_DECISION = "route-decision"
@@ -31,7 +33,6 @@ START_UNREACHABLE = "slice-start-unreachable"
 START_NOT_ANCESTOR = "slice-start-not-ancestor"
 # Git could not answer; nothing is proven either way.
 GIT_FAILED = "git-failed"
-_NOT_AN_ANCESTOR = 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,10 +146,10 @@ def baseline_for(recorded: object, root: Path | None = None) -> Baseline:
     commit = resolve_commit(recorded, root)
     if commit is None:
         return Baseline(fallback_base(root), START_UNREACHABLE)
-    walked = git_exit("merge-base", "--is-ancestor", commit, "HEAD", root=root)
-    if walked == 0:
+    walked = gitcall.is_ancestor_of_head(commit, root)
+    if walked:
         return Baseline(commit)
-    reason = START_NOT_ANCESTOR if walked == _NOT_AN_ANCESTOR else GIT_FAILED
+    reason = START_NOT_ANCESTOR if walked is False else GIT_FAILED
     return Baseline(fallback_base(root), reason)
 
 
@@ -157,7 +158,7 @@ def fallback_base(root: Path | None = None) -> str:
     for ref in DEFAULT_BRANCH_REFS:
         if resolve_ref(ref, root) is None:
             continue
-        merged = run_git("merge-base", ref, "HEAD", check=False, root=root).strip()
+        merged = gitcall.merge_base(ref, "HEAD", root)
         if merged:
             return merged
     return "HEAD"

@@ -5,7 +5,7 @@ description: Scaffold the project-owned files this harness plugin needs — AGEN
 
 # Plugin init (marketplace)
 
-This plugin bundles the harness `init` scaffolder, so a new project onboards without a clone of the reference. A project that still carries its rules as `CLAUDE.md` gets no second rules file here: the install renames the one it has. It lays down only what the **project owns and commits**: the `AGENTS.md` rules file (managed chapters filled), `.claude/settings.json`, `scripts/layout.toml` — with `channel = "marketplace"` declared by construction — `scripts/backlog.sh` (the `/next` tracker connector, unbound until a team binds it), the seven `docs/` briefs, and the `.gitignore` runtime block. It never overwrites a file that already exists; re-running only fills gaps. The runtime surfaces stay in the plugin cache; the engine sliver arrives with the plugin's materialize skill.
+This plugin bundles the harness `init` scaffolder, so a new project onboards without a clone of the reference. A project that still carries its rules as `CLAUDE.md` gets no second rules file here: the install renames the one it has. It lays down only what the **project owns and commits**: the `AGENTS.md` rules file (managed chapters filled), `.claude/settings.json`, `scripts/layout.toml` — with `channel = "marketplace"` declared by construction — `scripts/backlog.sh` (the `/next` tracker connector, unbound until a team binds it), the seven `docs/` briefs, and the `.gitignore` runtime block. It never overwrites a file that already exists; re-running only fills gaps. The runtime surfaces stay in the plugin cache; the engines arrive with the plugin's materialize skill.
 
 In Claude Code it carries the shared skill namespace: `/agent-team:init`.
 
@@ -17,13 +17,13 @@ In Claude Code it carries the shared skill namespace: `/agent-team:init`.
 4. Run the bundled scaffolder — the channel argument is pinned to `marketplace`, never inferred:
 
    ```
-   python3 "${CLAUDE_PLUGIN_ROOT}/init.py" generic "$PWD" "<name>" "<description>" "" "<tools-csv>" marketplace
+   python3 -I -B "${CLAUDE_PLUGIN_ROOT}/init.py" generic "$PWD" "<name>" "<description>" "" "<tools-csv>" marketplace
    ```
 
-5. Tell the user what landed and what is theirs to fill (the briefs carry `{{FILL}}` slots; the doctor names every gap), then continue with `/agent-team:materialize`, which installs the engine sliver and verifies it. When that skill started this scaffold, return to its step 3.
+5. Tell the user what landed and what is theirs to fill (the briefs carry `{{FILL}}` slots; the doctor names every gap), then continue with `/agent-team:materialize`, which installs the engines and verifies them. When that skill started this scaffold, return to its step 3.
 
 ## Notes
 
 - A project that already has the files: nothing is overwritten; the run reports the gaps it filled, if any.
-- The declared channel makes a later `/materialize` from a reference clone install only the engine sliver — the plugin surfaces are never duplicated into the tree.
+- The declared channel makes a later `/materialize` from a reference clone install only the engines — the plugin surfaces are never duplicated into the tree.
 - Scaffolding from a reference clone (`/init <path> marketplace`) remains equivalent; this skill exists so the clone is not required.

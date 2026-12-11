@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Extract the structural feature row of a change and plan its review.
 
-The composition root over the grading package: it loads the layout, resolves
-the change set through the changeset package, and runs one command.
+The composition root over the grading package: it enters the project of the
+working directory, loads the layout, resolves the change set through the
+changeset package, and runs one command.
 
   extract          append the change's grader-features record
   review-plan      append the review-plan naming the roster and read scope
@@ -33,20 +34,22 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import NamedTuple
 
+# Bytecode beside the engines is an entry the plugin's checksum list does not
+# name, and a stale file can load in place of its source. The assignment sits
+# in a block, which keeps the imports below it lint-clean.
+if not sys.dont_write_bytecode:
+    sys.dont_write_bytecode = True
+
 # The packages resolve through this script's own directory, which python
 # puts on sys.path only when the script runs as a script; a loader by path
 # from another working directory needs the entry added.
 if (_HERE := str(Path(__file__).resolve().parent)) not in sys.path:
     sys.path.insert(0, _HERE)
 
+import gitcall
 from changeset.config import ChangeSetError, load_exclude_globs
 from changeset.emit import changesets_for
-from changeset.git_facts import (
-    WORKTREE,
-    ChangeSet,
-    run_diff,
-    run_git,
-)
+from changeset.git_facts import WORKTREE, ChangeSet
 from changeset.workspace import Member, WorkspaceError, load_members
 from grading.config import (
     Layout,
@@ -88,9 +91,8 @@ from grading.planner import (
     derive_plan,
     plan_context,
 )
+from project import NO_PROJECT_EXIT, NoProjectError, enter_project, from_origin
 
-# The project's scripts directory, which holds its layout; the engines sit one below.
-SCRIPTS_DIR = Path(_HERE).parent
 # The exit code that tells the ledger writer a trace has gaps, apart from a check that could not run.
 TRACE_GAPS_EXIT = 3
 
@@ -206,32 +208,24 @@ def cmd_coverage_check(args: argparse.Namespace) -> int:
 
 def project_sources() -> Sources:
     """Return where the installed project's tests live: its root, its test globs, its declared members."""
-    layout = load_layout(SCRIPTS_DIR)
-    members = tuple(member.path for member in load_members(SCRIPTS_DIR))
+    layout = load_layout(scripts_dir())
+    members = tuple(member.path for member in load_members(scripts_dir()))
     return Sources(Path.cwd(), layout.test_globs, members, unignored_files)
 
 
 def unignored_files(directory: Path) -> list[str] | None:
     """Return the tracked and the untracked, unignored files below the directory; None outside a repository."""
     try:
-        listing = run_git(
-            "ls-files",
-            "-z",
-            "--cached",
-            "--others",
-            "--exclude-standard",
-            root=directory,
-        )
+        return gitcall.unignored_files(directory)
     except (OSError, RuntimeError):
         return None
-    return [name for name in listing.split("\0") if name]
 
 
 def cmd_conventions_map(args: argparse.Namespace) -> int:
     """Print the change's conventions map and return the exit code."""
-    layout = load_layout(SCRIPTS_DIR)
-    exclude_globs = load_exclude_globs(SCRIPTS_DIR)
-    changesets = changesets_for(args, exclude_globs, load_members(SCRIPTS_DIR))
+    layout = load_layout(scripts_dir())
+    exclude_globs = load_exclude_globs(scripts_dir())
+    changesets = changesets_for(args, exclude_globs, load_members(scripts_dir()))
     unresolved = [c for c in changesets if not c.resolved]
     if unresolved:
         where = unresolved[0].member_path
@@ -251,15 +245,7 @@ def cmd_conventions_map(args: argparse.Namespace) -> int:
 
 def _unified_diff(changeset: ChangeSet) -> str:
     """Return one set's zero-context diff with its paths spelled from the project."""
-    return run_diff(
-        "--unified=0",
-        "--find-renames",
-        *changeset.diff_options,
-        str(changeset.base),
-        str(changeset.head),
-        *changeset.pathspecs,
-        root=changeset.root,
-    )
+    return gitcall.patch(changeset.span, prefix=changeset.prefix, zero_context=True)
 
 
 def cmd_review_plan(args: argparse.Namespace) -> int:
@@ -285,7 +271,7 @@ def cmd_review_plan(args: argparse.Namespace) -> int:
         members_basis(install.members, changesets, context.prev_members),
         forced=tuple(dict.fromkeys(r for c in changesets for r in c.forced)),
         ledger_present=HANDOFF.exists(),
-        runtime_paths=load_runtime_roster(SCRIPTS_DIR),
+        runtime_paths=load_runtime_roster(scripts_dir()),
     )
     plan = derive_plan(inputs, _git_readers(install, changesets, context.prev_members))
     record: Raw = {
@@ -402,22 +388,36 @@ def plan_basis(inputs: PlanInputs, plan: Plan) -> Raw:
             else [finding.as_dict() for finding in plan.open_findings]
         ),
         "triggers": list(plan.triggers),
-        "security_surface": {
-            "declared": bool(inputs.review.security_surface),
-            "paths": features.get("security_surface_paths"),
-        },
+        "security_surface": security_surface_basis(inputs, plan),
+    }
+
+
+def security_surface_basis(inputs: PlanInputs, plan: Plan) -> Raw:
+    """Return the probe's result for a plan, with the pattern list in effect on a gray plan."""
+    probe = inputs.review.security_surface
+    # The planner alone reads the list, so a decided plan stays without it.
+    patterns = {"patterns": list(probe)} if probe and plan.risk == "gray" else {}
+    return {
+        "declared": bool(probe),
+        "paths": inputs.features.get("security_surface_paths"),
+        **patterns,
     }
 
 
 def load_install() -> Install:
     """Load the install first, so a broken one fails loud before any argument or git fault."""
-    layout = load_layout(SCRIPTS_DIR)
+    layout = load_layout(scripts_dir())
     return Install(
         layout,
         layout.review_config(),
-        load_exclude_globs(SCRIPTS_DIR),
-        load_members(SCRIPTS_DIR),
+        load_exclude_globs(scripts_dir()),
+        load_members(scripts_dir()),
     )
+
+
+def scripts_dir() -> Path:
+    """Return the project's scripts directory, which holds its layout; main has entered the project."""
+    return Path.cwd() / "scripts"
 
 
 def report(command: str, message: str) -> None:
@@ -500,6 +500,14 @@ def main(argv: list[str] | None = None) -> int:
     plan.set_defaults(func=cmd_review_plan)
 
     args = parser.parse_args(argv)
+    origin = Path.cwd()
+    try:
+        enter_project()
+    except NoProjectError as exc:
+        report(args.cmd, str(exc))
+        return NO_PROJECT_EXIT
+    if getattr(args, "ledger", None) is not None:
+        args.ledger = from_origin(args.ledger, origin)
     try:
         exit_code: int = args.func(args)
     except (LayoutError, ChangeSetError, WorkspaceError) as exc:

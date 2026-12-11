@@ -26,9 +26,10 @@ import os.path
 import re
 
 DENY_REASON = (
-    "Raw writes to .scratch/handoff.jsonl are prohibited. Append through the "
-    "logic layer instead: python3 scripts/agent-team/handoff.py append <type> with the "
-    "record on stdin via a quoted heredoc (see the handoff-append skill)."
+    "handoff-log-guard.py: a direct write to .scratch/handoff.jsonl was "
+    "refused, and the log is unchanged. Append the record with python3 "
+    "scripts/agent-team/handoff.py append <type>, the record on stdin through "
+    "a quoted heredoc, as the handoff-append skill shows."
 )
 
 DENY_DECISION = json.dumps(
