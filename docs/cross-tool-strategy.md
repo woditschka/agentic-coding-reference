@@ -372,6 +372,8 @@ This section states what Vibe's source at 3.1.5 shows. One slice has run end to 
 
 ## 4. Sources
 
+The community collections and the pages each tool's rows were read from. [`references.md`](references.md) indexes the reference's outside sources by theme.
+
 ### Community
 - [awesome-copilot](https://github.com/github/awesome-copilot) — community agents, skills, and instructions
 - [anthropics/skills](https://github.com/anthropics/skills) — cross-compatible skills marketplace
@@ -393,7 +395,7 @@ This section states what Vibe's source at 3.1.5 shows. One slice has run end to 
 
 ### Mistral Vibe
 - [mistral-vibe source](https://github.com/mistralai/mistral-vibe) — read at v3.1.5: the agent loader, the tool and permission resolvers, the config schema, the built-in self-reference skill
-- [Mistral Vibe documentation](https://docs.mistral.ai/mistral-vibe/) — installation, configuration, agents, skills
+- [Mistral Vibe documentation](https://docs.mistral.ai/vibe/code/cli) — installation, configuration, agents, skills
 
 ### GitHub Copilot CLI
 - [Copilot CLI overview](https://docs.github.com/en/copilot/how-tos/copilot-cli/use-copilot-cli-agents/overview) — terminal-native agents, subagents, autopilot mode
