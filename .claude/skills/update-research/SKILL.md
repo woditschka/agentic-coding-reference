@@ -27,7 +27,7 @@ metadata:
 
 ## Sources
 
-Fetch each URL listed in `docs/cross-tool-strategy.md` Section 4 (Sources), filtered by the selected scope. **That section is the single authoritative source list** — do not invent URLs, and do not maintain a copy here. A URL added to or retired from the doc is automatically in or out of scope.
+Fetch each URL listed in `docs/cross-tool-strategy.md` Section 4 (Sources), filtered by the selected scope. **That section is the single authoritative source list** — do not invent URLs, and do not maintain a copy here. A URL added to or retired from the doc is automatically in or out of scope. `docs/references.md` restates the entry page of each tool's documentation and the community collections; a URL that moved or died is corrected there with its Section 4 entry.
 
 ## Process
 

@@ -109,6 +109,8 @@ harness/
 │   │                (ADR 2026-07-18, now in 2026-07-06-the-python-core).
 │   ├── _loader.py   Shared path-loader: resolves the toolbox root and loads a
 │   │                source script by path (the hyphenated names stay).
+│   ├── marks.py     The parallel_safe mark for a suite script that may run
+│   │                beside the others.
 │   ├── test_*.py    Unit suites for every Python tool here (materialize, init,
 │   │                the refresh writers, the renderer, the battery's own
 │   │                helpers) plus the skeleton-layout classification pin
@@ -122,10 +124,12 @@ harness/
 │                    Battery sub-suites: marketplace acceptance, real install,
 │                    generic stack.
 ├── verify_harness/      The battery's domain package (ADR 2026-07-18, now in 2026-07-06-the-python-core):
-│                    text.py (pure helpers), battery.py (aggregator + run harness), and
-│                    checks/ (the step functions grouped by the evidence they read —
-│                    lint, sync, suites). Import graph launcher → checks → battery
-│                    → text, checker-enforced by battery step 1g.
+│                    text.py (pure helpers), battery.py (aggregator + run harness),
+│                    suite_runner.py (runs the Python suites, the marked ones beside
+│                    each other), and checks/ (the step functions grouped by the
+│                    evidence they read — lint, sync, suites). Import graph launcher →
+│                    checks → battery → text, with suite_runner under checks/suites
+│                    alone, checker-enforced by battery step 1g.
 └── verify-harness.py    Local deterministic gate — every mechanical check, lint to the real
                      plugin install; the step list lives in the script header. Tier 0
                      of the maintainer loop and the mechanical layer of /audit-harness;

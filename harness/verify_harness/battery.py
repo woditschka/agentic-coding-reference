@@ -187,7 +187,10 @@ def write_run(folder: Path, name: str, record: dict[str, object]) -> Path:
     """Write one run's record as its own new file and return the path."""
     # Each run owns its file, so no two runs write to one. The file is created
     # exclusively: an existing name, or a link at it, is refused, never
-    # overwritten or followed.
+    # overwritten or followed. A link in place of the folder is refused too,
+    # so the file never lands outside the checkout.
+    if folder.is_symlink():
+        raise OSError(f"{folder} is a link; the run's times are written to a folder")
     folder.mkdir(exist_ok=True)
     path = folder / name
     data = json.dumps(record, indent=1) + "\n"

@@ -4,7 +4,7 @@ The harness ships a testing brief to every consumer and expects its tests to rea
 
 The suites are the harness's executable specification. The battery runs them on every edit, so a test that asserts implementation detail taxes every later refactor. A rule with no test is a rule the next refactor is free to break. The brief therefore pushes in two directions at once: every rule the code enforces has one test that names it, and nothing else is tested.
 
-Sections follow: the pyramid and its measure, the mocking policy, the naming school, data construction, what not to test, fixtures, running beside other tests, and the suite layout the battery runs.
+Sections follow: the pyramid and its measure, the mocking policy, the naming school, data construction, and what not to test. Then fixtures, running beside other tests, and the suite layout the battery runs.
 
 ## Test Pyramid
 
@@ -110,7 +110,7 @@ Every decoder of agent-written input has one test per applicable shape, named af
 
 ## Running Beside Other Tests
 
-The battery runs its Python suites through one runner, `harness/verify_harness/suite_runner.py`. A test runs after the one before it unless it carries the `parallel_safe` mark its test tree defines:
+The battery runs its Python test trees and the harness test scripts through one runner, `harness/verify_harness/suite_runner.py`. The hook suites of the sample step run one after the other, outside it. A test runs after the one before it unless it carries the `parallel_safe` mark its test tree defines:
 
 ```python
 from tests.marks import parallel_safe
@@ -129,12 +129,12 @@ class UsesAFixedPort(unittest.TestCase): ...
 The mark is a claim about each test it covers: the test writes only under its own temporary directory and reads nothing another test changes. The rules of [Fixtures and Cleanup](#fixtures-and-cleanup) are what make the claim true.
 
 - A class's own mark decides, then its file's `suite_mark`; with neither the class runs in order. A subclass does not inherit its parent's mark.
-- In a discovery tree, each marked class runs as a process of its own, beside the others. All other classes run in one process, in discovery's order.
-- A suite script, as under `harness/tests/`, is one process. It runs beside the others when its file is marked and no class in it opts out.
-- The decorator lives in the test tree, `tools/agent-dev/tests/marks.py` and `harness/tests/marks.py` today; a tree gets its own with its first marked test. The runner imports none of them and knows the mark by its name, so an alias is not seen and the test stays in order.
+- In a discovery tree, each marked class runs as a process of its own, beside the others. All other classes run in one process, sorted by name.
+- A suite script, as under `harness/tests/`, is one process and imports the mark as `from marks import parallel_safe`. It runs beside the others when its file is marked and no class in it opts out. The runner reads a script's source and does not import it. A form it is unsure of keeps the script in order: the mark under another name, a second assignment to `suite_mark`, the mark called with any argument.
+- The decorator lives in the test tree, `tools/agent-dev/tests/marks.py` and `harness/tests/marks.py` today; a tree gets its own with its first marked test, and the copies are one text. The runner imports none of them. In a discovery tree it reads what the mark left on the class and the file, so the mark counts under any import name.
 - The runner starts as many processes at once as the machine has cores. `VERIFY_HARNESS_WORKERS=1` runs them one after the other, which tells a test that fails only in company from one that fails alone.
-- Steps run one after the other; the runner works inside a step. On an eight-core maintainer machine eight busy processes did 3.7 times the work of one, so jobs started beside another step only took its time.
-- A discovery tree's run is held to its count: the tests that ran equal the tests discovery lists, or the step fails.
+- Steps run one after the other; the runner works inside a step.
+- A discovery tree's run is held to its count: the tests that ran equal the tests discovery lists, or the step fails. A tree whose classes cannot be listed runs by plain discovery, in order; the step says so and fails on a run of no test. A suite script is held to its exit code.
 
 A test is marked after repeated runs beside the others pass. A test that fails only in company is fixed at the test; the mark is never removed to hide it.
 

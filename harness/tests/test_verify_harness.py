@@ -8,6 +8,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -21,7 +22,7 @@ from _loader import ROOT, load
 sys.path.insert(0, str(ROOT))
 
 import registry
-from verify_harness import battery, text
+from verify_harness import battery, suite_runner, text
 from verify_harness.checks import lint, suites, sync
 
 verify_harness_launcher = load("verify_harness_launcher", "verify-harness.py")
@@ -1128,6 +1129,103 @@ class RunTimesFile(unittest.TestCase):
         self.assertIn(
             "The step times were not written to .battery-times/", sink.getvalue()
         )
+
+
+class RunTimesFolder(unittest.TestCase):
+    """The run files stay inside the checkout and out of git."""
+
+    def test_a_link_in_place_of_the_folder_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            elsewhere = Path(tmp) / "elsewhere"
+            elsewhere.mkdir()
+            link = Path(tmp) / ".battery-times"
+            link.symlink_to(elsewhere, target_is_directory=True)
+            with self.assertRaises(OSError):
+                battery.write_run(link, "a-run.json", {})
+            self.assertEqual(list(elsewhere.iterdir()), [])
+
+    def test_the_repository_ignores_a_run_file(self):
+        # A run file git reported would be a pending change, and the push
+        # gate would find no recorded pass for the tree.
+        git = shutil.which("git")
+        self.assertIsNotNone(git)
+        run_file = f"{battery.TIMES_DIR.name}/some-run.json"
+        ignored = subprocess.run(
+            [str(git), "check-ignore", "-q", run_file],
+            cwd=battery.ROOT,
+            check=False,
+        )
+        self.assertEqual(ignored.returncode, 0)
+
+    def test_the_placeholder_gate_stays_out_of_the_run_files(self):
+        self.assertTrue(sync._outside_placeholder_scan(battery.TIMES_DIR))
+
+
+class SuiteStepVerdict(unittest.TestCase):
+    """A suite step fails on a failed job and on a test count that differs from the listing."""
+
+    def _reported(self, outcome):
+        b = battery.Battery(quick=False)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            count = suites._tree_outcome_passes(b, "some tree", outcome)
+        return b, count, out.getvalue() + err.getvalue()
+
+    def test_every_listed_test_run_passes_with_the_count(self):
+        b, count, _ = self._reported(suite_runner.Outcome(ran=5, listed=5, failures=()))
+        self.assertEqual((b.failed, count), (False, "5"))
+
+    def test_fewer_tests_run_than_listed_fails_the_step(self):
+        b, count, printed = self._reported(
+            suite_runner.Outcome(ran=4, listed=5, failures=())
+        )
+        self.assertEqual((b.failed, count), (True, None))
+        self.assertIn("ran 4 of the 5 tests", printed)
+
+    def test_no_test_run_fails_the_step(self):
+        b, count, _ = self._reported(suite_runner.Outcome(ran=0, listed=0, failures=()))
+        self.assertEqual((b.failed, count), (True, None))
+
+    def test_a_failed_job_fails_the_step_and_shows_its_output_without_control_bytes(
+        self,
+    ):
+        outcome = suite_runner.Outcome(
+            ran=5, listed=5, failures=(("a\x1b[2Jjob", "it broke\x1b[2J here\n"),)
+        )
+        b, count, printed = self._reported(outcome)
+        self.assertEqual((b.failed, count), (True, None))
+        self.assertIn("it broke[2J here", printed)
+        self.assertNotIn("\x1b", printed)
+
+    def test_a_tree_whose_classes_cannot_be_listed_runs_in_order_and_says_so(self):
+        b = battery.Battery(quick=False)
+        sink = io.StringIO()
+        with (
+            mock.patch.object(suites, "tree_jobs", return_value=None),
+            mock.patch.object(
+                suites, "_discovered_suite_passes", return_value="7"
+            ) as discovered,
+            contextlib.redirect_stdout(sink),
+        ):
+            count = suites._tree_suite_passes(b, Path("/some/tree"), "some tree")
+        self.assertEqual(count, "7")
+        discovered.assert_called_once()
+        self.assertIn("could not be listed; run in order", sink.getvalue())
+
+
+class VerdictAfterTheTimes(unittest.TestCase):
+    """The verdict is printed even when the report of the times fails."""
+
+    def test_a_failing_times_report_still_prints_the_verdict(self):
+        launcher = verify_harness_launcher
+        with (
+            mock.patch.object(launcher, "_run_steps"),
+            mock.patch.object(launcher, "_step_times", side_effect=RuntimeError),
+            mock.patch.object(launcher, "_verdict", return_value=0) as verdict,
+            self.assertRaises(RuntimeError),
+        ):
+            launcher.main(["verify-harness.py"])
+        verdict.assert_called_once()
 
 
 class SuiteTimesReport(unittest.TestCase):

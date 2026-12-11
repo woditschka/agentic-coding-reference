@@ -10,8 +10,9 @@ class runs as it always did, after the unmarked class before it.
 
 Two kinds of suite become jobs. A discovery tree gives one job per marked
 class and one job for all the others. A list of suite scripts gives one job
-per script. The run counts the tests it was given against the tests that ran,
-so a class a job dropped fails the step.
+per script. A tree's run counts the tests discovery listed against the tests
+that ran, so a class a job dropped fails the step; a script is held to its
+exit code, since only the script can count its tests.
 """
 
 import ast
@@ -20,6 +21,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -36,6 +38,11 @@ FILE_MARK = "suite_mark"
 # the way to tell a test that fails only in company from one that fails alone.
 WORKERS_VAR = "VERIFY_HARNESS_WORKERS"
 RAN = re.compile(r"^Ran (\d+) tests?", re.MULTILINE)
+# A listed class name becomes an argument of the job's command, so it is held
+# to a dotted Python name; anything else could be read as an option.
+CLASS_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*")
+# The longest value of the workers variable that is read as a number.
+MAX_WORKER_DIGITS = 4
 # A listing entry is a test count and the file's mark.
 LISTING_FIELDS = 2
 
@@ -117,7 +124,8 @@ def _run(argv: Sequence[str], cwd: Path) -> subprocess.CompletedProcess[str]:
 def worker_count(environ: Mapping[str, str] = os.environ) -> int:
     """Return the jobs run at once: the variable's positive number, else the core count."""
     raw = environ.get(WORKERS_VAR, "")
-    if raw.isdigit() and int(raw) > 0:
+    plain = raw.isascii() and raw.isdigit() and len(raw) <= MAX_WORKER_DIGITS
+    if plain and int(raw) > 0:
         return int(raw)
     return os.cpu_count() or 1
 
@@ -126,37 +134,50 @@ def _is_the_mark(node: ast.expr) -> bool:
     return isinstance(node, ast.Name) and node.id == MARK_NAME
 
 
-def _opts_out(node: ast.stmt) -> bool:
-    """Say whether a statement is a class decorated with the mark called with False."""
+def _names_the_mark(node: ast.expr) -> bool:
+    return _is_the_mark(node) or (
+        isinstance(node, ast.Attribute) and node.attr == MARK_NAME
+    )
+
+
+def _calls_the_mark(node: ast.AST) -> bool:
+    """Say whether a node is a class decorated with the mark called with arguments."""
     return isinstance(node, ast.ClassDef) and any(
-        isinstance(decorator, ast.Call)
-        and _is_the_mark(decorator.func)
-        and len(decorator.args) == 1
-        and isinstance(decorator.args[0], ast.Constant)
-        and decorator.args[0].value is False
+        isinstance(decorator, ast.Call) and _names_the_mark(decorator.func)
         for decorator in node.decorator_list
+    )
+
+
+def _assigns_file_mark(node: ast.AST) -> bool:
+    targets: list[ast.expr] = []
+    if isinstance(node, ast.Assign):
+        targets = node.targets
+    elif isinstance(node, ast.AnnAssign | ast.AugAssign):
+        targets = [node.target]
+    return any(
+        isinstance(target, ast.Name) and target.id == FILE_MARK for target in targets
     )
 
 
 def is_marked(source: str) -> bool:
     """Say whether a suite script may run beside others: the file is marked and no class opts out."""
     # A script is one process, so one class that runs in order holds the whole
-    # file in order. The mark is known by name; an alias is not seen and the
-    # file stays in order.
+    # file in order. The source is read, not imported, and every form the
+    # reading is unsure of keeps the script in order: the file mark under
+    # another name, a second assignment to it, and the mark called with any
+    # argument on any class, wherever the class sits.
     try:
         tree = ast.parse(source)
     except SyntaxError:
         return False
-    file_marked = any(
-        isinstance(node, ast.Assign)
-        and any(
-            isinstance(target, ast.Name) and target.id == FILE_MARK
-            for target in node.targets
-        )
-        and _is_the_mark(node.value)
-        for node in tree.body
+    assignments = [node for node in ast.walk(tree) if _assigns_file_mark(node)]
+    if len(assignments) != 1:
+        return False
+    only = assignments[0]
+    file_marked = (
+        only in tree.body and isinstance(only, ast.Assign) and _is_the_mark(only.value)
     )
-    return file_marked and not any(_opts_out(node) for node in tree.body)
+    return file_marked and not any(_calls_the_mark(node) for node in ast.walk(tree))
 
 
 def script_jobs(scripts: Sequence[Path], cwd: Path) -> list[Job]:
@@ -172,25 +193,34 @@ def script_jobs(scripts: Sequence[Path], cwd: Path) -> list[Job]:
     ]
 
 
+def _listed_class(name: str, entry: object) -> tuple[str, int, bool] | None:
+    """Read one listing entry; None for a failed import, a bad name, or a malformed entry."""
+    if name.startswith(_LOADER_PREFIX) or not CLASS_NAME.fullmatch(name):
+        return None
+    if not (isinstance(entry, list) and len(entry) == LISTING_FIELDS):
+        return None
+    tests, marked = entry
+    if not isinstance(tests, int) or not isinstance(marked, bool):
+        return None
+    return name, tests, marked
+
+
 def _listed_classes(stdout: str) -> list[tuple[str, int, bool]] | None:
+    # The listing is the child's whole output. A test module that prints while
+    # it is imported adds lines, and such a tree is run by plain discovery.
     lines = stdout.strip().splitlines()
+    if len(lines) != 1:
+        return None
     try:
-        raw = json.loads(lines[-1]) if lines else None
+        raw = json.loads(lines[0])
     except ValueError:
         return None
     if not isinstance(raw, dict) or not raw:
         return None
-    classes = []
-    for name, entry in sorted(raw.items()):
-        if name.startswith(_LOADER_PREFIX):
-            return None
-        if not (isinstance(entry, list) and len(entry) == LISTING_FIELDS):
-            return None
-        tests, marked = entry
-        if not isinstance(tests, int) or not isinstance(marked, bool):
-            return None
-        classes.append((name, tests, marked))
-    return classes
+    classes = [_listed_class(name, entry) for name, entry in sorted(raw.items())]
+    if any(entry is None for entry in classes):
+        return None
+    return [entry for entry in classes if entry is not None]
 
 
 def plan_tree(listing: str, cwd: Path) -> list[Job] | None:
@@ -202,7 +232,7 @@ def plan_tree(listing: str, cwd: Path) -> list[Job] | None:
     unmarked = [(name, tests) for name, tests, marked in classes if not marked]
     jobs = []
     if unmarked:
-        # One job holds every unmarked class, in discovery's order. It is the
+        # One job holds every unmarked class, sorted by name. It is the
         # longest, so it comes first.
         jobs.append(
             Job(
@@ -247,17 +277,32 @@ def run_jobs(
         result = run(job.argv, job.cwd)
         return result, clock() - started
 
+    stopped = threading.Event()
+
     def run_chain() -> list[tuple[subprocess.CompletedProcess[str], float]]:
-        return [timed(job) for job in serial]
+        results = []
+        for job in serial:
+            if stopped.is_set():
+                break
+            results.append(timed(job))
+        return results
 
     started = clock()
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        chain = pool.submit(run_chain)
-        beside = list(pool.map(timed, parallel))
-        finished = [
-            *zip(serial, chain.result(), strict=True),
-            *zip(parallel, beside, strict=True),
-        ]
+        try:
+            chain = pool.submit(run_chain)
+            beside = list(pool.map(timed, parallel))
+            finished = [
+                *zip(serial, chain.result(), strict=True),
+                *zip(parallel, beside, strict=True),
+            ]
+        except BaseException:
+            # An interrupt reaches this thread alone. The jobs not yet started
+            # are dropped and the chain stops after the job it is in, so the
+            # run ends with the jobs already running.
+            stopped.set()
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
     wall = clock() - started
     ran = 0
     failures = []
@@ -265,8 +310,10 @@ def run_jobs(
     # The serial jobs report first and each group keeps its order, so a
     # failure reads the same on every run.
     for job, (result, seconds) in finished:
-        counted = RAN.search(result.stderr)
-        ran += int(counted.group(1)) if counted else 0
+        # unittest prints its count last, so the last match is the job's own;
+        # a test that echoes another run's output comes before it.
+        counted = RAN.findall(result.stderr)
+        ran += int(counted[-1]) if counted else 0
         times.append(JobTime(label=job.label, seconds=seconds, parallel=job.parallel))
         if result.returncode != 0:
             failures.append((job.label, result.stdout + result.stderr))

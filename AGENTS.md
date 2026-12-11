@@ -50,7 +50,7 @@ A change to the harness holds this, or names what it trades. The four tests are 
 │   ├── init/                      # Skeletons for project-owned files (not runtime)
 │   ├── marketplace/               # Producer-side assets for the marketplace channel (setup.sh, install check, session notice, skill texts, branch files)
 │   ├── rules-file/                # Managed-chapter source for consumer AGENTS.md files; the legacy CLAUDE.md migration
-│   ├── tests/                     # Producer-side test suites + shared _loader.py
+│   ├── tests/                     # Producer-side test suites + shared _loader.py and the parallel_safe mark
 │   ├── verify_harness/            # The battery's check modules, under the verify-harness.py launcher
 │   ├── materialize-procedure.md   # The install steps every channel's materialize skill binds
 │   └── *.py, *.sh                 # Maintainer scripts — see harness/README.md
