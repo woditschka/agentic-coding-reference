@@ -372,7 +372,7 @@ This section states what Vibe's source at 3.1.5 shows. One slice has run end to 
 
 ## 4. Sources
 
-The community collections and the pages each tool's rows were read from. [`references.md`](references.md) indexes the reference's outside sources by theme.
+This section lists the community collections and the pages each tool's rows were read from. [`references.md`](references.md) indexes the reference's outside sources by theme.
 
 ### Community
 - [awesome-copilot](https://github.com/github/awesome-copilot) — community agents, skills, and instructions

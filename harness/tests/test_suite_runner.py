@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from verify_harness import suite_runner
 
 SOME_FOLDER = Path("/some/toolbox")
 SOME_CORES = 4
+A_JOBS_DWELL_S = 0.05
 
 
 def finished(ran=0, *, code=0, out=""):
@@ -48,6 +50,8 @@ class WorkerCount(unittest.TestCase):
             {},
             {suite_runner.WORKERS_VAR: "0"},
             {suite_runner.WORKERS_VAR: "x"},
+            {suite_runner.WORKERS_VAR: "\u00b2"},
+            {suite_runner.WORKERS_VAR: "9" * 5000},
         ):
             with self.subTest(environ=environ):
                 self.assertEqual(suite_runner.worker_count(environ), cores)
@@ -65,6 +69,20 @@ class ScriptMark(unittest.TestCase):
             "suite_mark = parallel_safe\n@parallel_safe(False)\nclass A:\n    pass\n"
         )
         self.assertFalse(suite_runner.is_marked(source))
+
+    def test_every_form_of_opting_out_holds_the_whole_script_in_order(self):
+        marked = "suite_mark = parallel_safe\n"
+        sources = (
+            marked + "@marks.parallel_safe(False)\nclass A:\n    pass\n",
+            marked + "@parallel_safe(target=False)\nclass A:\n    pass\n",
+            marked
+            + "if True:\n    @parallel_safe(False)\n    class A:\n        pass\n",
+            marked + "suite_mark = None\n",
+            marked + "suite_mark: object = None\n",
+        )
+        for source in sources:
+            with self.subTest(source=source):
+                self.assertFalse(suite_runner.is_marked(source))
 
     def test_a_class_mark_alone_an_alias_a_comment_and_broken_source_do_not_mark(self):
         sources = (
@@ -106,10 +124,16 @@ class TreePlan(unittest.TestCase):
         jobs = self._plan({"tests.a.One": [4, False], "tests.b.Two": [1, False]})
         self.assertEqual([(j.parallel, j.tests) for j in jobs], [(False, 5)])
 
-    def test_the_listing_is_read_from_the_last_line(self):
+    def test_a_listing_with_a_second_line_gives_no_plan(self):
+        # A test file that prints while it is imported could pass for the listing.
         listing = "a test file printed this\n" + json.dumps({"tests.a.One": [1, True]})
-        jobs = suite_runner.plan_tree(listing, SOME_FOLDER)
-        self.assertEqual([j.label for j in jobs], ["tests.a.One"])
+        self.assertIsNone(suite_runner.plan_tree(listing, SOME_FOLDER))
+
+    def test_a_class_name_that_is_no_dotted_name_gives_no_plan(self):
+        for name in ("--locals", "-k", "tests.a.\x1b[2JOne", "tests a.One", ""):
+            with self.subTest(name=name):
+                listing = json.dumps({name: [1, True]})
+                self.assertIsNone(suite_runner.plan_tree(listing, SOME_FOLDER))
 
     def test_a_failed_import_an_empty_tree_and_a_malformed_listing_give_no_plan(self):
         listings = (
@@ -159,6 +183,8 @@ class Schedule(unittest.TestCase):
                 running[0] += 1
                 most[0] = max(most[0], running[0])
                 order.append(argv[1])
+            # Long enough for a job started beside this one to be counted.
+            time.sleep(A_JOBS_DWELL_S)
             with lock:
                 running[0] -= 1
             return finished(1)
@@ -166,6 +192,25 @@ class Schedule(unittest.TestCase):
         jobs = [job(name, parallel=False) for name in ("first", "second", "third")]
         suite_runner.run_jobs(jobs, workers=SOME_CORES, run=run)
         self.assertEqual((order, most[0]), (["first", "second", "third"], 1))
+
+    def test_an_interrupt_stops_the_chain_after_the_job_it_is_in(self):
+        started = []
+
+        def run(argv, _cwd):
+            started.append(argv[1])
+            if argv[1] == "interrupted":
+                raise KeyboardInterrupt
+            time.sleep(A_JOBS_DWELL_S)
+            return finished(1)
+
+        jobs = [
+            job("first", parallel=False),
+            job("second", parallel=False),
+            job("interrupted", parallel=True),
+        ]
+        with self.assertRaises(KeyboardInterrupt):
+            suite_runner.run_jobs(jobs, workers=SOME_CORES, run=run)
+        self.assertNotIn("second", started)
 
     def test_parallel_jobs_overlap_the_serial_chain(self):
         both_started = threading.Barrier(2, timeout=5)
@@ -206,6 +251,16 @@ class Tally(unittest.TestCase):
         self.assertEqual(
             (outcome.ran, outcome.listed, outcome.dropped()), (5, 5, False)
         )
+
+    def test_a_count_a_test_echoed_before_the_jobs_own_is_not_taken(self):
+        echoed = subprocess.CompletedProcess(
+            [], 0, stdout="", stderr="Ran 99 tests in 0.1s\nRan 2 tests in 0.2s\n"
+        )
+        jobs = [job("a", parallel=True, tests=2)]
+        outcome = suite_runner.run_jobs(
+            jobs, workers=SOME_CORES, run=self._run({"a": echoed})
+        )
+        self.assertEqual((outcome.ran, outcome.dropped()), (2, False))
 
     def test_a_job_that_ran_fewer_tests_than_listed_is_a_drop(self):
         jobs = [job("a", parallel=True, tests=3)]
@@ -331,6 +386,14 @@ class RealTree(unittest.TestCase):
         )
         beside, _ = self._schedule()
         self.assertEqual(list(beside), ["Parent"])
+
+
+class MarksModules(unittest.TestCase):
+    """Each test tree carries its own copy of the mark, and the copies are one text."""
+
+    def test_the_two_marks_modules_are_the_same_text(self):
+        harness_marks = (ROOT / "tests" / "marks.py").read_text(encoding="utf-8")
+        self.assertEqual(harness_marks, MARKS_MODULE)
 
 
 if __name__ == "__main__":

@@ -328,9 +328,13 @@ def main(argv: list[str]) -> int:
             b.fail(refusal)
             return 1
     _run_steps(b)
-    _step_times(b)
-    _record_times(b, started)
-    return _verdict(b)
+    try:
+        _step_times(b)
+        _record_times(b, started)
+    finally:
+        # The verdict is printed whatever the report of the times does.
+        code = _verdict(b)
+    return code
 
 
 if __name__ == "__main__":

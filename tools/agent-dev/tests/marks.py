@@ -1,6 +1,6 @@
 """The mark a test class or a test file carries to run beside other tests in the battery.
 
-    suite_mark = parallel_safe      every class of the file
+    suite_mark = parallel_safe      every class of the file, or a whole suite script
     @parallel_safe                  one class
     @parallel_safe(False)           one class of a marked file that runs in order
 

@@ -331,7 +331,7 @@ def check_unit_suites(b: Battery) -> None:
     )
     for script, output in outcome.failures:
         b.fail(f"{rel(script)} did not pass:")
-        b.show_fail(output)
+        b.show_fail(_printable(output))
     if not outcome.failures:
         b.record_pass(f"{len(suites)} suites pass")
 
@@ -600,12 +600,15 @@ def _discovered_suite_passes(b: Battery, cwd: Path, label: str) -> str | None:
 def _tree_outcome_passes(b: Battery, label: str, outcome: Outcome) -> str | None:
     """Report one tree's run, returning the test count or None on failure."""
     b.add_suite_times(
-        [(f"{label}: {t.label}", t.seconds, t.parallel) for t in outcome.times],
+        [
+            (f"{label}: {_printable(t.label)}", t.seconds, t.parallel)
+            for t in outcome.times
+        ],
         outcome.wall,
     )
     for job, output in outcome.failures:
-        b.fail(f"{label} did not pass: {job}")
-        b.show_fail(output)
+        b.fail(f"{label} did not pass: {_printable(job)}")
+        b.show_fail(_printable(output))
     if outcome.failures:
         return None
     if outcome.dropped() or outcome.ran == 0:
@@ -623,6 +626,7 @@ def _tree_suite_passes(b: Battery, cwd: Path, label: str) -> str | None:
     if jobs is None:
         # The classes could not be listed, a failed import among the causes;
         # plain discovery runs the tree and reports what is wrong with it.
+        print(f"  {label}: the classes could not be listed; run in order")
         return _discovered_suite_passes(b, cwd, label)
     return _tree_outcome_passes(b, label, run_jobs(jobs, workers=worker_count()))
 

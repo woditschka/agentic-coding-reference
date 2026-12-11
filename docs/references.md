@@ -2,7 +2,7 @@
 
 The external sources the harness draws on, and the ones that argue against it. Each entry gives title, author, date and link, then one sentence on what it means for this repository.
 
-This page is the index. A document that cites a source keeps its own link. The page-level lists stay with their owners: [`cross-tool-strategy.md` § Sources](cross-tool-strategy.md#4-sources) for the tool documentation, the header of [`open-weight-models.md`](open-weight-models.md) for the provider pages. An entry without a date is a living page, read when the citing document was stamped.
+This page is the index. A document that cites a source keeps its own link. The page-level lists stay with their owners: [`cross-tool-strategy.md` § Sources](cross-tool-strategy.md#4-sources) for the tool documentation, the header of [`open-weight-models.md`](open-weight-models.md) for the provider pages. An entry without a date is a living page.
 
 ## Principles and Practice
 
@@ -19,7 +19,7 @@ This page is the index. A document that cites a source keeps its own link. The p
 
 - [Unhobbling agent harnesses](https://claude.dev/blog/unhobbling-agent-harnesses/) — Lance Martin, claude.dev, 2026-12-08. It argues against fixed sub-agent roles, intermediate quality review steps and prescribed steps, and this harness uses all three deliberately.
 
-**Open question for a future ADR.** The article's case is that structure built for earlier models costs more than it returns on current ones. It keeps a check on finished work against completion criteria, required approvals, and steps whose order or completeness matters. It asks for an evaluation before and after each change, comparing score and cost. The harness has not yet answered which of its roles, review steps and fixed stages still earn their place under that test. The [eval bench](../evals/README.md) is the instrument for the answer. The [resilience-first doctrine](adr/2026-07-12-resilience-first-improvement-doctrine.md) states how an outside argument is judged and its disposition recorded.
+**Open question for a future ADR.** The article's case is that structure built for earlier models costs more than it returns on current ones. It keeps a check on finished work against completion criteria, required approvals, and steps whose order or completeness matters. It asks for an evaluation before and after each change, comparing score and cost. Which of the harness's roles, review steps and fixed stages still earn their place under that test is unanswered. The [eval bench](../evals/README.md) is the instrument for the answer. The [resilience-first doctrine](adr/2026-07-12-resilience-first-improvement-doctrine.md) states how an outside argument is judged and its disposition recorded.
 
 ## Agent Tools
 
@@ -28,14 +28,14 @@ This page is the index. A document that cites a source keeps its own link. The p
 - [OpenCode documentation](https://opencode.ai/docs/) — OpenCode. The reference for the agent, permission and provider keys that the OpenCode target is built on.
 - [Mistral Vibe documentation](https://docs.mistral.ai/vibe/code/cli) — Mistral AI. The reference for the installation, configuration and agent format of the Vibe target.
 - [mistral-vibe source](https://github.com/mistralai/mistral-vibe) — Mistral AI. The Vibe target is built from this source and the documentation together ([`mistral-vibe.md`](mistral-vibe.md)).
-- [sandbox-runtime](https://github.com/anthropics/sandbox-runtime) — Anthropic. The package the Claude Code sandbox derives from, and the source for the settings [`native-sandbox.md`](native-sandbox.md) documents.
+- [sandbox-runtime](https://github.com/anthropic-experimental/sandbox-runtime) — Anthropic. The package the Claude Code sandbox derives from, and the source for the local-binding setting [`native-sandbox.md`](native-sandbox.md) relaxes.
 
 ## Skills and Community Collections
 
 - [Agent Skills open standard](https://resources.anthropic.com/hubfs/The-Complete-Guide-to-Building-Skill-for-Claude.pdf) — Anthropic. The portable skill format specification behind the one `.claude/skills/` tree the tools share.
 - [anthropics/skills](https://github.com/anthropics/skills) — Anthropic. A skills marketplace in the same format, usable across the tools.
 - [awesome-copilot](https://github.com/github/awesome-copilot) — GitHub. Community agents, skills and instructions for the Copilot side.
-- [everything-claude-code](https://github.com/affaan-m/ECC) — affaan-m. A collection for agent optimization across tools, listed with the community sources of the cross-tool strategy.
+- [everything-claude-code](https://github.com/affaan-m/everything-claude-code) — affaan-m. A collection for agent optimization across tools, listed with the community sources of the cross-tool strategy.
 
 ## Open-Weight Models and Measurement
 
