@@ -259,6 +259,14 @@ class AppendHardening(HandoffCase):
         self.assertIn("not valid JSON", err)
         self.assertFalse(self.log.exists())
 
+    def test_a_type_that_leads_out_of_the_schemas_folder_appends_nothing(self):
+        outside = self.schemas.parent / "elsewhere.schema.json"
+        outside.write_text(json.dumps({"type": "object"}))
+        code, _, err = self.append({"type": "../elsewhere"})
+        self.assertEqual(code, 1)
+        self.assertIn("'../elsewhere' is not a record type name", err)
+        self.assertFalse(self.log.exists())
+
     def test_next_retry_warns_above_schema_maximum(self):
         retry_schema = {
             "type": "object",
@@ -434,6 +442,10 @@ class GoldenCanonicalBytes(unittest.TestCase):
         stamp = unittest.mock.patch.object(entry, "ts_now", return_value=SOME_TS)
         stamp.start()
         self.addCleanup(stamp.stop)
+        (self.root / "scripts").mkdir()
+        (self.root / "scripts" / "layout.toml").write_text("", encoding="utf-8")
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(self.root)
 
     def _append(self, rtype, record):
         log = self.root / f"{rtype}.jsonl"
@@ -500,7 +512,10 @@ class AuditAutofixCommand(HandoffCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.addCleanup(os.chdir, Path.cwd())
-        return Path(tmp.name)
+        fresh = Path(tmp.name)
+        (fresh / "scripts").mkdir()
+        (fresh / "scripts" / "layout.toml").write_text("", encoding="utf-8")
+        return fresh
 
     def git(self, *argv):
         subprocess.run(
@@ -640,6 +655,8 @@ class AccountingDegradation(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             scripts = Path(td)
             shutil.copy(_HERE / "handoff.py", scripts / "handoff.py")
+            shutil.copy(_HERE / "project.py", scripts / "project.py")
+            shutil.copy(_HERE / "gitcall.py", scripts / "gitcall.py")
             shutil.copytree(_HERE / "handoff", scripts / "handoff")
             (scripts / "accounting.py").write_text("def broken(:\n", encoding="utf-8")
             proc = subprocess.run(

@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Tell a starting session when its project's harness engines are missing or its rules file records an older harness than the plugin.
+"""Tell a starting session when its project's harness engines are missing or differ from the plugin's, or its rules file records an older harness.
 
 A SessionStart notice of the plugin that fails open. A plugin update advances
 the skills, agents and hooks in the tool's cache; the engines in the project
 stay at their release until the install step runs again. The hook compares
 the release date the plugin carries with the one stamped in the project's
-rules file and names the step when it is due. It speaks only in a project
-whose layout declares the marketplace channel. The notice is fixed text and
-dates rendered from parsed values: no project text reaches it. Claude Code
-adds a SessionStart hook's output to the session context. The hook writes
-nothing and starts no program. It reads one environment variable, the
+rules file and names the step when it is due. A copy that is edited, removed
+or replaced since the install also differs from the plugin's checksum list,
+and so does a file added to the engine folder.
+It speaks only in a project whose layout declares the marketplace channel.
+The notice is one line of fixed text, with dates and a count rendered from
+parsed values: no project text reaches it. Claude Code adds a SessionStart
+hook's output to the session context. The hook writes nothing and starts no
+program. It reads one environment variable, the
 project directory Claude Code declares. Every malfunction prints nothing, so
 a session is never held on an infrastructure error.
 """
@@ -27,17 +30,25 @@ if sys.version_info < (3, 11):  # noqa: UP036  # pragma: no cover
     raise SystemExit(1)
 
 import datetime
+import importlib
 import json
 import os
 import re
 import tomllib
 from pathlib import Path
+from types import ModuleType
+
+# The plugin cache is read-only: an import never writes its bytecode there.
+sys.dont_write_bytecode = True
 
 ALLOW_EXIT = 0
 
 # The plugin's files sit one level above its hooks directory. The location of
 # this file decides, never a variable a project or a shell could set.
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
+# The comparison module sits beside this hook, in the plugin's hooks folder.
+PLUGIN_HOOK_FOLDER = "hooks"
+COMPARISON_MODULE = "engine_copies"
 PLUGIN_DATE_FILE = "VERSION-DATE"
 PLUGIN_DATE_READ_LIMIT = 64
 LAYOUT = "scripts/layout.toml"
@@ -70,6 +81,12 @@ OLDER_NOTICE = (
     "agent-team: AGENTS.md in this project records a harness of {project}, "
     "the plugin is from {plugin}. Run /agent-team:materialize to bring the "
     "project up to date."
+)
+DIFFERS_NOTICE = (
+    "agent-team: {count} file(s) in this project's harness engine folders "
+    "differ from the plugin's: edited, removed, added, or left from an older "
+    "install. Run /agent-team:materialize, which lists them before it "
+    "replaces anything."
 )
 NO_STAMP_NOTICE = (
     "agent-team: AGENTS.md in this project records no harness release date, "
@@ -181,7 +198,35 @@ def notice(payload_text: str, plugin_root: Path) -> str:
     # Engines that cannot be examined are not engines known to be missing.
     if not _is_regular(marker):
         return ""
-    return _stamp_notice(project, released)
+    # An older release differs from the plugin's list as a whole; the dates
+    # say more than the count.
+    return _stamp_notice(project, released) or _differs_notice(project, plugin_root)
+
+
+def _differs_notice(project: Path, plugin_root: Path) -> str:
+    # Every listed path counts: the install overwrites each one, so an
+    # edited copy differs whatever the layout declares.
+    try:
+        count = len(_comparison(plugin_root).differing(plugin_root, project))
+    except Exception:  # noqa: BLE001 — a comparison that cannot finish says nothing
+        return ""
+    return DIFFERS_NOTICE.format(count=count) if count else ""
+
+
+def _comparison(plugin_root: Path) -> ModuleType:
+    """Import the plugin's comparison module from its hooks folder, ahead of every other place on the import path."""
+    folder = plugin_root / PLUGIN_HOOK_FOLDER
+    # A module of the same name imported earlier, or found further down the
+    # path, is not the plugin's: the one imported must come from its folder.
+    sys.modules.pop(COMPARISON_MODULE, None)
+    sys.path.insert(0, str(folder))
+    try:
+        module = importlib.import_module(COMPARISON_MODULE)
+    finally:
+        sys.path.remove(str(folder))
+    if Path(module.__file__ or "") != folder / f"{COMPARISON_MODULE}.py":
+        raise ImportError(f"{COMPARISON_MODULE} did not load from {folder}")
+    return module
 
 
 def _stamp_notice(project: Path, released: datetime.date) -> str:

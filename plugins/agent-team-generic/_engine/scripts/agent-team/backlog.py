@@ -6,8 +6,8 @@
 
 The deterministic half of the `next` skill: every requirement id in the PRD
 minus the ids git history delivered, the Non-Goals declined, and the Superseded
-list retired, folded with what the project-owned connector prints. Runs from
-the project root or --root; stdlib only.
+list retired, folded with what the project-owned connector prints. Runs on the
+project of the working directory, or on --root; stdlib only.
 """
 
 import sys
@@ -30,6 +30,20 @@ from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Literal, NamedTuple, assert_never
+
+# Bytecode beside the engines is an entry the plugin's checksum list does not
+# name, and a stale file can load in place of its source. The assignment sits
+# in a block, which keeps the imports below it lint-clean.
+if not sys.dont_write_bytecode:
+    sys.dont_write_bytecode = True
+
+# A load by path from another working directory has no entry for this
+# directory on sys.path; the import below needs one.
+if (_HERE := str(Path(__file__).resolve().parent)) not in sys.path:
+    sys.path.insert(0, _HERE)
+
+import gitcall
+from project import NO_PROJECT_EXIT, NoProjectError, find_project_root
 
 PRD_PATH = "docs/prd.md"
 CONNECTOR_PATH = "scripts/backlog.sh"
@@ -192,26 +206,18 @@ def _first_ids(section: str) -> list[str]:
 
 def delivered_ids(root: Path) -> set[str]:
     """Return the ids named in any commit subject or body; an unborn HEAD delivers nothing."""
-    if _git(root, "rev-parse", "--verify", "--quiet", "HEAD").returncode != 0:
-        if _git(root, "rev-parse", "--git-dir").returncode != 0:
+    if not gitcall.has_commits(root):
+        if not gitcall.inside_repository(root):
             raise BacklogError(
                 f"not a git repository: {root} — git history is the authority "
                 "for delivered requirements"
             )
         return set()
-    log = _git(root, "log", "--pretty=%s%n%b")
-    if log.returncode != 0:
-        raise BacklogError(f"git log failed: {log.stderr.strip()}")
-    return {m.upper() for m in re.findall(REQ_RE.pattern, log.stdout, re.IGNORECASE)}
-
-
-def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["git", "-C", str(root), *args],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    try:
+        log = gitcall.commit_messages(root)
+    except gitcall.GitError as failed:
+        raise BacklogError(f"git log failed: {failed.stderr}") from failed
+    return {m.upper() for m in re.findall(REQ_RE.pattern, log, re.IGNORECASE)}
 
 
 def _run_connector(
@@ -485,8 +491,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument(
         "--root",
-        default=".",
-        help="project root holding docs/prd.md, scripts/backlog.sh, and the git history (default: cwd)",
+        default=None,
+        help="project root holding docs/prd.md, scripts/backlog.sh, and the git history "
+        "(default: the project of the working directory)",
     )
     sub = parser.add_subparsers(dest="cmd", required=True)
     candidates = sub.add_parser(
@@ -503,7 +510,15 @@ def main(argv: list[str] | None = None) -> int:
     claim = sub.add_parser("claim", help="notify the board that the pick is taken")
     claim.add_argument("req_id")
     args = parser.parse_args(argv)
-    root = Path(args.root).resolve()
+    try:
+        root = (
+            find_project_root(Path.cwd())
+            if args.root is None
+            else Path(args.root).resolve()
+        )
+    except NoProjectError as exc:
+        warn(f"backlog.py: {exc}")
+        return NO_PROJECT_EXIT
     try:
         if args.cmd == "candidates":
             return cmd_candidates(

@@ -88,11 +88,12 @@
         "open_findings": { "type": ["array", "null"] },
         "triggers": { "type": ["array", "null"] },
         "security_surface": {
-          "description": "The layout's security_surface probe over the change, carried for the planner on a gray plan. declared: whether a probe is in effect (the stack's shipped default or the project's override). paths: the production files whose added or removed lines hit it, spelled as the change set names them — project-relative, or under a workspace member's sibling path (one leading parent step, which the engine writes from the declared member list; the pattern cannot know that list); a published ledger carries no host path, and no other parent step is allowed; null when the diff could not be read. An empty probe or a null result reads as a hit.",
+          "description": "The layout's security_surface probe over the change, carried for the planner on a gray plan. declared: whether a probe is in effect (the stack's shipped default or the project's override). paths: the production files whose added or removed lines hit it, spelled as the change set names them — project-relative, or under a workspace member's sibling path (one leading parent step, which the engine writes from the declared member list; the pattern cannot know that list); a published ledger carries no host path, and no other parent step is allowed; null when the diff could not be read. patterns: the regular expressions of the probe in effect, the stack's list with the project's override applied, present on a gray plan with a probe in effect so that the planner reads the list from the record. An empty probe or a null result reads as a hit.",
           "type": "object",
           "required": ["declared", "paths"],
           "properties": {
             "declared": { "type": "boolean" },
+            "patterns": { "type": "array", "items": { "type": "string" } },
             "paths": {
               "type": ["array", "null"],
               "items": { "type": "string", "minLength": 1, "pattern": "^(?![\\\\/]|[A-Za-z]:[\\\\/])(?:\\.\\./)?(?!(?:[^/]*/)*\\.\\.(?:/|$))[^\\u0000-\\u001f\\\\]+$" }

@@ -29,6 +29,7 @@ LEGACY_LAYOUT = 'test_name_pattern = "^Test"\n'
 LEDGER_IGNORE = ".scratch/"
 A_RUNTIME_IGNORE = "scripts/agent-team/doctor.py"
 RUNTIME_SKILLS_IGNORE = ".claude/skills/*"
+LOCAL_FILE_IGNORES = (".claude/worktrees/", "__pycache__/", ".DS_Store")
 MANAGED_CHAPTER = "## Agent Usage (Mandatory)"
 REALIZATION_HEADING = "## Language Realization"
 REALIZATION_SLOT_COMMENT = "<!-- How this project implements"
@@ -171,7 +172,7 @@ class Scaffold(unittest.TestCase):
         result = init_result(self.target, "go", tools=f"claude, {UNKNOWN_TOOL}")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(UNKNOWN_TOOL, result.stderr)
-        self.assertIn("valid:", result.stderr)
+        self.assertIn("Name only these tools:", result.stderr)
         self.assertFalse((self.target / "AGENTS.md").exists())
 
     def test_a_legacy_rules_file_keeps_init_from_scaffolding_a_second(self):
@@ -375,7 +376,7 @@ class Scaffold(unittest.TestCase):
         (self.target / "docs/prd.md").unlink()
         result = init_result(self.target, "generic", channel="marketplace")
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("never flips", result.stderr)
+        self.assertIn("init keeps a declared channel", result.stderr)
         self.assertFalse((self.target / "docs/prd.md").exists())
         self.assertIn('channel = "copy"', self.read("scripts/layout.toml"))
 
@@ -428,11 +429,27 @@ class Scaffold(unittest.TestCase):
         self.assertIn("unreadable", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
 
-    def test_gitignore_copy_channel_ignores_only_the_ledger(self):
+    def test_gitignore_copy_channel_ignores_the_ledger_and_local_files(self):
         run_init(self.target, "go")
         gitignore = self.read(".gitignore")
-        self.assertIn(LEDGER_IGNORE, gitignore.splitlines())
+        for line in (LEDGER_IGNORE, *LOCAL_FILE_IGNORES):
+            self.assertIn(line, gitignore.splitlines())
         self.assertNotIn(RUNTIME_SKILLS_IGNORE, gitignore)
+
+    def test_gitignore_copy_channel_never_repeats_a_line_the_project_holds(self):
+        (self.target / ".gitignore").write_text("# OS\n.DS_Store\n", encoding="utf-8")
+        run_init(self.target, "go")
+        first = self.read(".gitignore")
+        self.assertEqual(first.splitlines().count(".DS_Store"), 1)
+        self.assertIn(".claude/worktrees/", first.splitlines())
+        run_init(self.target, "go")
+        self.assertEqual(self.read(".gitignore"), first)
+
+    def test_gitignore_manifest_channel_carries_the_local_files(self):
+        run_init(self.target, "go", channel="manifest")
+        lines = self.read(".gitignore").splitlines()
+        for line in LOCAL_FILE_IGNORES:
+            self.assertIn(line, lines)
 
     def test_gitignore_manifest_channel_appends_runtime_block_once(self):
         run_init(self.target, "go", channel="manifest")
@@ -471,10 +488,17 @@ class Scaffold(unittest.TestCase):
         self.assertIn("git", result.stderr)
         self.assertIn("rm -r --cached --ignore-unmatch", result.stderr)
 
+    def test_a_tracked_local_file_is_not_named_as_runtime(self):
+        (self.target / ".DS_Store").write_text("x\n", encoding="utf-8")
+        subprocess.run(["git", "init", "-q", str(self.target)], check=True)
+        subprocess.run(["git", "-C", str(self.target), "add", "-A"], check=True)
+        result = run_init(self.target, "go", channel="manifest")
+        self.assertNotIn("need-untracking", result.stdout)
+
     def test_invalid_channel_argument_fails(self):
         result = init_result(self.target, "go", channel=UNKNOWN_CHANNEL)
         self.assertEqual(result.returncode, 1)
-        self.assertIn("channel must be", result.stderr)
+        self.assertIn("unknown channel", result.stderr)
 
     def test_managed_chapters_are_filled(self):
         run_init(self.target, "go")

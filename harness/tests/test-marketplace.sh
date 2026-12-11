@@ -150,6 +150,61 @@ for p in mkt.get("plugins", []):
             errors.append(f"[{name}] hooks.json SessionStart commands are {starts}, not the rules-file guard then the engines notice")
         if not os.path.isfile(os.path.join(pdir, "hooks/engines-notice.py")):
             errors.append(f"[{name}] missing hooks/engines-notice.py")
+        # Both channels run the same hook files under the same names: the
+        # approval hook decides the handoff engine's command, and in a plugin
+        # it compares the engines first, within a registered timeout.
+        bash_hooks = [
+            os.path.basename(h.get("command", "").rstrip('"'))
+            for entry in json.load(open(hooks_json))["hooks"].get("PreToolUse", [])
+            if entry.get("matcher") == "Bash"
+            for h in entry.get("hooks", [])
+        ]
+        if bash_hooks != ["handoff-allow.py", "handoff-log-guard.py"]:
+            errors.append(f"[{name}] hooks.json Bash commands are {bash_hooks}, not the approval hook then the log guard")
+        allow_timeouts = [
+            h.get("timeout")
+            for entry in json.load(open(hooks_json))["hooks"].get("PreToolUse", [])
+            for h in entry.get("hooks", [])
+            if h.get("command", "").endswith('/handoff-allow.py"')
+        ]
+        if not allow_timeouts or not all(isinstance(t, int) and t > 0 for t in allow_timeouts):
+            errors.append(f"[{name}] hooks.json registers handoff-allow.py without a timeout: {allow_timeouts}")
+        # Every plugin hook starts isolated and writes no bytecode.
+        loose = [
+            h.get("command", "")
+            for entries in json.load(open(hooks_json))["hooks"].values()
+            for entry in entries
+            for h in entry.get("hooks", [])
+            if not h.get("command", "").startswith('python3 -I -B "${CLAUDE_PLUGIN_ROOT}/hooks/')
+        ]
+        if loose:
+            errors.append(f"[{name}] hooks.json commands not run as python3 -I -B from the plugin's hooks: {loose}")
+        stops = [
+            os.path.basename(h.get("command", "").rstrip('"'))
+            for entry in json.load(open(hooks_json))["hooks"].get("Stop", [])
+            for h in entry.get("hooks", [])
+        ]
+        if stops != ["intake-stop-guard.py"]:
+            errors.append(f"[{name}] hooks.json Stop commands are {stops}, not the stop guard alone")
+        messages = [
+            os.path.basename(h.get("command", "").rstrip('"'))
+            for entry in json.load(open(hooks_json))["hooks"].get("PreToolUse", [])
+            if entry.get("matcher") == "SendMessage"
+            for h in entry.get("hooks", [])
+        ]
+        if messages != ["sendmessage-continue-only.py"]:
+            errors.append(f"[{name}] hooks.json SendMessage commands are {messages}, not the message guard alone")
+        # The comparison module sits beside the hooks, where they load it.
+        for rel in (
+            "hooks/handoff-allow.py",
+            "hooks/intake-stop-guard.py",
+            "hooks/sendmessage-continue-only.py",
+            "hooks/engine_copies.py",
+        ):
+            if not os.path.isfile(os.path.join(pdir, rel)):
+                errors.append(f"[{name}] missing {rel}")
+        if os.path.exists(os.path.join(pdir, "engine_copies.py")):
+            errors.append(f"[{name}] carries engine_copies.py outside hooks/, a second copy of the comparison")
     # The renderer must have substituted {{PLUGIN_NAMESPACE}} into the setup
     # skill — the namespace walk below skips the materialize skill, and the CLI
     # install test self-skips without a claude binary, so this is the one
@@ -244,6 +299,17 @@ install_sim() {
   if [ -n "$(find "$cache" \( -name 'test_*.py' -o -type d -name tests \) -print -quit)" ]; then
     echo "FAIL[$plugin]: the plugin carries a test suite" >&2; fail=1; return
   fi
+  # The preview of a first install names nothing: no copy exists to replace.
+  local preview_out
+  if ! preview_out="$(bash "$cache/setup.sh" "$consumer" --preview 2>&1)"; then
+    echo "FAIL[$plugin]: setup.sh --preview failed on a fresh project: $preview_out" >&2; fail=1; return
+  fi
+  if grep -q 'would replace' <<<"$preview_out" || [ -e "$consumer/scripts/agent-team" ]; then
+    echo "FAIL[$plugin]: setup.sh --preview named or wrote a copy in a fresh project" >&2; fail=1; return
+  fi
+  if [ "$preview_out" != "setup: nothing would be replaced, and nothing was written." ]; then
+    echo "FAIL[$plugin]: setup.sh --preview on a fresh project did not say in one line that nothing changes: $preview_out" >&2; fail=1; return
+  fi
   local first_out
   if ! first_out="$(bash "$cache/setup.sh" "$consumer" 2>&1)"; then
     echo "FAIL[$plugin]: setup.sh failed: $first_out" >&2; fail=1; return
@@ -278,6 +344,49 @@ install_sim() {
   fi
   if ! bash "$cache/setup.sh" "$consumer" >/dev/null 2>&1; then
     echo "FAIL[$plugin]: setup.sh could not restore the engines after the damaged copy" >&2; fail=1; return
+  fi
+  # The preview names an edited copy and leaves the edit in place.
+  echo '# edited' >> "$consumer/scripts/agent-team/doctor.py"
+  if ! preview_out="$(bash "$cache/setup.sh" "$consumer" --preview 2>&1)"; then
+    echo "FAIL[$plugin]: setup.sh --preview failed over an edited copy: $preview_out" >&2; fail=1; return
+  fi
+  if [ "$(grep 'would replace' <<<"$preview_out")" != "setup: would replace scripts/agent-team/doctor.py (differs from the plugin)" ]; then
+    echo "FAIL[$plugin]: setup.sh --preview did not name the edited copy alone: $preview_out" >&2; fail=1; return
+  fi
+  if ! grep -q 'To keep an edit' <<<"$preview_out"; then
+    echo "FAIL[$plugin]: setup.sh --preview did not say how to keep an edit: $preview_out" >&2; fail=1; return
+  fi
+  if [ "$(tail -n 1 "$consumer/scripts/agent-team/doctor.py")" != "# edited" ]; then
+    echo "FAIL[$plugin]: setup.sh --preview replaced the edited copy" >&2; fail=1; return
+  fi
+  if ! bash "$cache/setup.sh" "$consumer" >/dev/null 2>&1; then
+    echo "FAIL[$plugin]: setup.sh could not replace the edited copy" >&2; fail=1; return
+  fi
+  # A link at a copied path is replaced by the copy; the project file it
+  # names keeps its bytes.
+  printf 'mine\n' > "$consumer/mine.py"
+  rm -f "$consumer/scripts/agent-team/doctor.py"
+  ln -s ../../mine.py "$consumer/scripts/agent-team/doctor.py"
+  if ! bash "$cache/setup.sh" "$consumer" >/dev/null 2>&1; then
+    echo "FAIL[$plugin]: setup.sh failed over a link at a copied path" >&2; fail=1; return
+  fi
+  if [ "$(cat "$consumer/mine.py")" != mine ] || [ -L "$consumer/scripts/agent-team/doctor.py" ]; then
+    echo "FAIL[$plugin]: setup.sh wrote through a link at a copied path" >&2; fail=1; return
+  fi
+  rm -f "$consumer/mine.py"
+  # A file the plugin does not list in scripts/agent-team/ is named and kept,
+  # and the install stops before any engine starts beside it.
+  local unlisted_out
+  printf 'x = 1\n' > "$consumer/scripts/agent-team/json.py"
+  if unlisted_out="$(bash "$cache/setup.sh" "$consumer" 2>&1)"; then
+    echo "FAIL[$plugin]: setup.sh finished beside a file the plugin does not list" >&2; fail=1; return
+  fi
+  if ! grep -q 'scripts/agent-team/json.py' <<<"$unlisted_out" || [ ! -f "$consumer/scripts/agent-team/json.py" ]; then
+    echo "FAIL[$plugin]: setup.sh did not name and keep the unlisted file: $unlisted_out" >&2; fail=1; return
+  fi
+  rm -f "$consumer/scripts/agent-team/json.py"
+  if ! bash "$cache/setup.sh" "$consumer" >/dev/null 2>&1; then
+    echo "FAIL[$plugin]: setup.sh failed once the unlisted file was gone" >&2; fail=1; return
   fi
 
   # setup.sh must REFRESH the harness-managed chapters, not just install engines.
@@ -330,7 +439,7 @@ install_sim() {
   # questions setup.sh asks an interpreter and nothing else.
   local oldpy="$tmp/oldpy-$plugin" old_target="$tmp/old-$plugin" old_rc=0 old_out
   mkdir -p "$oldpy" "$old_target"
-  printf '#!/bin/sh\ncase "$2" in *print*) echo "3.9.6 at %s/python3";; *) exit 1;; esac\n' "$oldpy" > "$oldpy/python3"
+  printf '#!/bin/sh\ncase "$*" in *print*) echo "3.9.6 at %s/python3";; *) exit 1;; esac\n' "$oldpy" > "$oldpy/python3"
   chmod +x "$oldpy/python3"
   old_out="$(PATH="$oldpy:$PATH" bash "$cache/setup.sh" "$old_target" 2>&1)" || old_rc=$?
   if [ "$old_rc" -ne 1 ] || ! grep -q "needs Python 3.11 or later, found 3.9.6 at $oldpy/python3" <<<"$old_out"; then
@@ -491,7 +600,10 @@ PY
       [ -f "$f" ] || { echo "missing engine $f" >&2; exit 1; }
       git check-ignore -q "$f" || { echo "engine $f not gitignored" >&2; exit 1; }
     done
-    for f in scripts/layout.toml AGENTS.md; do
+    for f in .claude/worktrees/a .claude/settings.local.json .DS_Store; do
+      git check-ignore -q "$f" || { echo "local file $f not gitignored" >&2; exit 1; }
+    done
+    for f in scripts/layout.toml AGENTS.md .claude/settings.json; do
       ! git check-ignore -q "$f" || { echo "project file $f is gitignored" >&2; exit 1; }
     done
   ); then

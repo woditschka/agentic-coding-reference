@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # Install the harness engine sliver into the consuming project.
 #
-#   bash <plugin>/setup.sh [target-project-dir] [--fresh]   # default: $PWD
+#   bash <plugin>/setup.sh [target-project-dir] [--fresh] [--preview]   # default: $PWD
+#
+# --preview runs the checks below, names each copied engine file that differs
+# from the plugin and would be replaced, names each entry in scripts/agent-team/
+# or schemas/scratch/ the plugin does not list and setup would leave, and stops
+# before the first write. It starts no file of the project. Every python3 call runs isolated (-I) and writes no bytecode (-B).
 #
 # Run this after installing an agent-team plugin from the marketplace,
 # and AGAIN after every plugin update: the plugin cache advances on update,
@@ -23,18 +28,36 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
+usage="usage: bash <plugin>/setup.sh [project-dir] [--fresh] [--preview]"
 fresh=""
+preview=""
 target_arg=""
 for arg in "$@"; do
   case "$arg" in
     --fresh) fresh="--fresh" ;;
+    --preview) preview=1 ;;
+    -*)
+      shown="$(printf '%s' "$arg" | LC_ALL=C tr -cd '[:print:]')"
+      echo "setup: $shown is not an option of setup.sh, so nothing was installed. Run it again with the options the usage line names." >&2
+      echo "$usage" >&2
+      exit 2
+      ;;
     *) target_arg="$arg" ;;
   esac
 done
 target_arg="${target_arg:-$PWD}"
+if [ ! -d "$target_arg" ]; then
+  shown="$(printf '%s' "$target_arg" | LC_ALL=C tr -cd '[:print:]')"
+  echo "setup: the project folder $shown does not exist, so nothing was installed. Run it again with the folder of an existing project." >&2
+  echo "$usage" >&2
+  exit 2
+fi
 target="$(cd "$target_arg" && pwd)"
 src="$here/_engine"
-[ -d "$src" ] || { echo "setup: bundled engine payload not found at $src" >&2; exit 1; }
+[ -d "$src" ] || {
+  echo "setup: the plugin's engine files are not at $src, so nothing was installed. Reinstall the plugin, then run its materialize skill again." >&2
+  exit 1
+}
 
 # The engines and this script's helpers need Python 3.11 or later. An older
 # python3, or none, stops here with what was found, before the first write.
@@ -42,8 +65,8 @@ command -v python3 >/dev/null 2>&1 || {
   echo "setup: needs Python 3.11 or later, found no python3 on the PATH. Install Python 3.11 or later and put it first on the PATH. Nothing was installed." >&2
   exit 1
 }
-python3 -c 'import sys; raise SystemExit(sys.version_info < (3, 11))' || {
-  found="$(python3 -c 'import sys; print(sys.version.split()[0] + " at " + sys.executable)' 2>/dev/null || echo "a python3 that does not run")"
+python3 -I -B -c 'import sys; raise SystemExit(sys.version_info < (3, 11))' || {
+  found="$(python3 -I -B -c 'import sys; print(sys.version.split()[0] + " at " + sys.executable)' 2>/dev/null || echo "a python3 that does not run")"
   echo "setup: needs Python 3.11 or later, found $found. Install Python 3.11 or later and put it first on the PATH. Nothing was installed." >&2
   exit 1
 }
@@ -56,7 +79,7 @@ python3 -c 'import sys; raise SystemExit(sys.version_info < (3, 11))' || {
 # shellcheck disable=SC2086  # the flag is one word or nothing
 python3 -I -B "$here/upgrade_floor.py" check "$target" "$here/UPGRADE-FLOOR" $fresh || {
   rc=$?
-  [ "$rc" -eq 3 ] || echo "setup: the upgrade-window check failed; nothing was installed" >&2
+  [ "$rc" -eq 3 ] || echo "setup: the check of the project's installed harness release did not finish, so nothing was installed. Reinstall the plugin, then run its materialize skill again." >&2
   exit "$rc"
 }
 
@@ -76,9 +99,7 @@ if [ -f "$layout" ]; then
     | sed -n "s/^[[:space:]]*channel[[:space:]]*=[[:space:]]*[\"']\([a-z]*\)[\"'].*/\1/p" \
     | head -n 1)"
   if [ "${declared:-}" != "marketplace" ]; then
-    echo "setup: $layout declares channel = \"${declared:-<unset>}\" — this is a marketplace install." >&2
-    echo "       A project on that channel installs from a clone of the reference. To move it to the plugin, follow the channel switch in the adoption guide, then run the plugin's materialize skill." >&2
-    echo "       Nothing was installed." >&2
+    echo "setup: $layout declares channel = \"${declared:-<unset>}\", and this plugin installs the marketplace channel, so nothing was installed. To keep that channel, run materialize from a clone of the reference. To move to the plugin, follow the channel switch in the adoption guide, then run the plugin's materialize skill again." >&2
     exit 1
   fi
 fi
@@ -92,9 +113,11 @@ fi
 # without tomllib, reports why and the install goes on; the doctor owns the
 # failure. python3 is already required by the chapter refresh below.
 if [ -f "$layout" ] && [ -f "$src/scripts/agent-team/doctor-expectations.toml" ]; then
-  if missing="$(python3 -I - "$layout" "$src/scripts/agent-team/doctor-expectations.toml" 2>&1 <<'PY'
+  if missing="$(python3 -I -B - "$layout" "$src/scripts/agent-team/doctor-expectations.toml" 2>&1 <<'PY'
 import sys, warnings
 warnings.simplefilter("ignore")
+def printable(text):
+    return "".join(ch if ch.isprintable() else "?" for ch in text)
 try:
     import tomllib
     layout, manifest = (tomllib.load(open(p, "rb")) for p in sys.argv[1:3])
@@ -102,19 +125,17 @@ try:
     required = manifest.get("gate", {}).get("required_verbs", [])
     if isinstance(gate, dict) and isinstance(gate.get("verbs"), list):
         declared = {v for v in gate["verbs"] if isinstance(v, str)}
-        print(" ".join(str(v) for v in required if v not in declared))
+        print(" ".join(printable(str(v)) for v in required if v not in declared))
 except Exception as exc:  # noqa: BLE001 — one line reaches the consumer, the doctor owns the verdict
-    print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
+    print(printable(str(exc)) or "no detail", file=sys.stderr)
     sys.exit(1)
 PY
 )"; then
     if [ -n "${missing:-}" ]; then
-      echo "WARNING: $layout [gate].verbs lacks: $missing" >&2
-      echo "         The gate skill runs these checks, but a build-pass cannot record an undeclared verb, so they drop out of the ledger unseen." >&2
-      echo "         Add the verb(s) to [gate].verbs; the doctor fails until they are present." >&2
+      echo "setup: the gate verbs $missing are required but absent from [gate].verbs in $layout, so the handoff log cannot record those checks; the install goes on. Add them to [gate].verbs in that file; the doctor fails until they are there." >&2
     fi
   else
-    echo "WARNING: gate-vocabulary check skipped — the doctor reports the layout: ${missing:-no detail}" >&2
+    echo "setup: $layout could not be read (${missing:-no detail}), so its gate verbs were not checked; the install goes on. Run the plugin's doctor skill to see the problem in that file." >&2
   fi
 fi
 
@@ -125,7 +146,7 @@ fi
 # named, so the install stops before the first write.
 if ! escaped="$( { (cd "$src" && find . -type f ! -name '.gitignore-block' -print0) \
     && printf '%s\0' .gitignore AGENTS.md; } \
-  | python3 -I -c '
+  | python3 -I -B -c '
 import os, sys
 target = os.path.realpath(sys.argv[1])
 for rel in sys.stdin.buffer.read().decode("utf-8", "surrogateescape").split("\0"):
@@ -142,10 +163,10 @@ for rel in sys.stdin.buffer.read().decode("utf-8", "surrogateescape").split("\0"
         sys.exit(1)
 ' "$target")"; then
   if [ -z "$escaped" ]; then
-    echo "setup: could not check the engine destinations under $target (python3 or find failed); nothing was installed" >&2
+    echo "setup: the paths setup writes under $target could not be checked, because python3 or find failed, so nothing was installed. Run the plugin's materialize skill again once the error above is resolved." >&2
     exit 1
   fi
-  echo "setup: $escaped sits behind a broken symlink, or one that leaves $target — replace the symlink with a real directory or file; nothing was installed" >&2
+  echo "setup: $escaped sits behind a broken symlink, or one that leads out of $target, so nothing was installed. Replace that symlink with a real directory or file, then run the plugin's materialize skill again." >&2
   exit 1
 fi
 
@@ -155,7 +176,7 @@ fi
 # refresh.
 migrate="$here/rules-file/migrate-rules-file.py"
 if [ -f "$migrate" ]; then
-  python3 "$migrate" "$target" --plan >/dev/null
+  python3 -I -B "$migrate" "$target" --plan >/dev/null
 fi
 
 # Until the engine directory exists, scripts/ is the namespace an older
@@ -171,10 +192,23 @@ if [ ! -d "$target/scripts/agent-team" ] &&
   former_layout="--former-layout"
 fi
 
+# The preview names an edited copy before the install replaces it, so the
+# edit can be copied aside, and names the files in scripts/agent-team/ and
+# schemas/scratch/ the install leaves in place. The names come from the plugin's checksum list.
+if [ -n "$preview" ]; then
+  python3 -I -B "$here/hooks/engine_copies.py" "$here" "$target"
+  exit
+fi
+
 copied=0
 while IFS= read -r -d '' f; do
   f="${f#./}"
   mkdir -p "$target/$(dirname "$f")"
+  # cp writes through a link into the file it names; the link goes instead,
+  # and the copy lands in its place.
+  if [ -L "$target/$f" ]; then
+    rm -f "$target/$f"
+  fi
   cp -p "$src/$f" "$target/$f"
   copied=$((copied + 1))
 done < <(cd "$src" && find . -type f ! -name '.gitignore-block' -print0)
@@ -192,8 +226,8 @@ done < <(cd "$src" && find . -type f ! -name '.gitignore-block' -print0)
 # reads scripts/ as the former layout.
 if [ -f "$here/prune-retired.py" ] && [ -f "$here/retired-paths.txt" ]; then
   # shellcheck disable=SC2086  # the flag is one word or nothing
-  if ! python3 -B "$here/prune-retired.py" "$here" "$target" $former_layout; then
-    echo "WARNING: retired-path pruning failed — continuing; the retired files stay in place. Remove them with: python3 -B '$here/prune-retired.py' '$here' '$target' $former_layout" >&2
+  if ! python3 -I -B "$here/prune-retired.py" "$here" "$target" $former_layout; then
+    echo "setup: the files earlier releases left behind were not removed, as the error above says; the install goes on. Remove them by running python3 -I -B '$here/prune-retired.py' '$here' '$target' $former_layout" >&2
   fi
 fi
 
@@ -206,11 +240,11 @@ fi
 # channel; it re-runs on every setup, like the managed-chapters refresh below.
 gi="$target/.gitignore"
 if [ -f "$here/refresh-gitignore.py" ] && [ -f "$src/.gitignore-block" ]; then
-  gi_status="$(python3 "$here/refresh-gitignore.py" "$gi" "$src/.gitignore-block" marketplace)"
+  gi_status="$(python3 -I -B "$here/refresh-gitignore.py" "$gi" "$src/.gitignore-block" marketplace)"
   echo "$gi_status"
 fi
 
-echo "harness engines installed: $copied file(s) into $target (gitignored, untracked)"
+echo "harness engines installed: $copied file(s) into $target, listed in .gitignore so git does not track them"
 
 # The suites an earlier release installed. A plugin carries none, and
 # everything under scripts/agent-team/ is the harness's own, so they go.
@@ -232,12 +266,14 @@ if [ -d "$engines" ] && [ ! -L "$engines" ]; then
 fi
 
 # Install-time verification: every copied engine file matches the checksum
-# the plugin bundles, every engine module imports, and every engine command
-# answers --help on this machine's python3. A failure means a partial copy or
-# a host the engines do not start on: fail loud now, not in the middle of a
-# slice. The behaviour of the engines is tested at the source, before a release.
+# the plugin bundles, scripts/agent-team/ and schemas/scratch/ hold nothing the
+# list does not name, every engine module imports, and every engine command
+# answers --help on this machine's python3. A file the list does not name stops
+# the check before any engine starts, and setup leaves it in place for the
+# project to move. A failure means a partial copy or a host the engines do not
+# start on: fail loud now, not in the middle of a slice. The behaviour of the engines is tested at the source, before a release.
 if ! python3 -I -B "$here/verify-install.py" "$here" "$target"; then
-  echo "setup: the installed engines are not healthy on this host" >&2
+  echo "setup: the engines copied into $target failed the check above, so the install stopped before the AGENTS.md refresh. Take the step the check names, then run the plugin's materialize skill again." >&2
   exit 1
 fi
 
@@ -246,7 +282,7 @@ fi
 # a project it cannot fold. The report is captured first, so a failure exits
 # through set -e and never hides behind the pipe.
 if [ -f "$migrate" ]; then
-  migrated="$(python3 "$migrate" "$target")"
+  migrated="$(python3 -I -B "$migrate" "$target")"
   if [ -n "$migrated" ]; then
     printf '%s\n' "$migrated" | sed 's/^/rules file: /'
   fi
@@ -260,11 +296,11 @@ fi
 # project's AGENTS.md is written, and only its managed chapters. A project with
 # no AGENTS.md yet is scaffolded by 'init' (below), which fills the chapters.
 if [ -f "$target/AGENTS.md" ] && [ -f "$here/rules-file/refresh-chapters.py" ]; then
-  ch="$(python3 "$here/rules-file/refresh-chapters.py" "$target/AGENTS.md" "$here")"
+  ch="$(python3 -I -B "$here/rules-file/refresh-chapters.py" "$target/AGENTS.md" "$here")"
   echo "managed chapters: $ch"
 fi
 
 if [ ! -f "$target/AGENTS.md" ]; then
   echo "next: the project has no AGENTS.md yet. Scaffold the project-owned files with the plugin's init skill, then run the plugin's materialize skill again."
 fi
-echo "upgrades: after every 'plugin update', run the plugin's materialize skill — the update advances only the cached plugin surfaces; the project-side engines and chapters update here."
+echo "upgrades: a plugin update changes the plugin alone; the project's engines and AGENTS.md chapters change when this script runs. Run the plugin's materialize skill after every plugin update."

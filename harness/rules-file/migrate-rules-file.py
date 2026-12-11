@@ -9,8 +9,9 @@ file. One legacy file with no AGENTS.md beside it is renamed in one atomic
 step. A symlink between the two names is removed. A root CLAUDE.md that
 imports AGENTS.md is kept. Two authored files, a symlink that leaves the
 project, and an unwritable directory are refused with nothing written.
---plan prints the same lines and writes nothing. Source-only, never
-materialized as runtime; stdlib only.
+--plan prints the same lines and writes nothing. It runs from a clone of the
+reference or from a plugin, which bundles it for setup.sh and init.py, and is
+never copied into a project; stdlib only.
 """
 
 import os

@@ -47,7 +47,7 @@ A step a channel marks "does not apply" is skipped with its reason said once to 
 
    A `rules file:` line also names a declared workspace member that still carries `CLAUDE.md`, a `CLAUDE.md` above the project, and the title and `docs/` lines that keep the old name. Relay each line and propose each fix; for a `CLAUDE.md` above the project the fix is the root import stub. After a rename, list every other mention with `git grep -n 'CLAUDE\.md'` outside the runtime, and propose each fix; never rewrite one silently.
 
-   **The refresh.** The installer rewrites the harness-managed chapters of `AGENTS.md` from `<SRC>/rules-file/managed-chapters.md`, each found by its heading; every other chapter is untouched. A heading it reports `absent` is left for step 9. It ensures the runtime paths of the project's `.gitignore` from `<SRC>/init/core/gitignore-runtime.txt`, by channel. A channel's skill names any further refresh its installer runs.
+   **The refresh.** The installer rewrites the harness-managed chapters of `AGENTS.md` from `<SRC>/rules-file/managed-chapters.md`, each found by its heading; every other chapter is untouched. A heading it reports `absent` is left for step 9. It ensures the lines of the project's `.gitignore` from `<SRC>/init/core/gitignore-runtime.txt`, by channel. Every channel gets the sections above the runtime section; an off-copy channel gets the runtime paths too. A channel's skill names any further refresh its installer runs.
 
    The chapter refresh overwrites the managed chapters and nothing else. Every other refresh adds what is missing: a project's own lines and keys are never rewritten, and nothing is removed. A channel's skill names the one rewrite its installer makes beyond that, where it makes one.
 
@@ -83,7 +83,7 @@ A step a channel marks "does not apply" is skipped with its reason said once to 
 
    | Project file | Shipped template | Harness-owned in it |
    |---|---|---|
-   | `.gitignore` | `<SRC>/init/core/gitignore-runtime.txt` | The runtime-path lines and the `.scratch/` ledger. The project's own ignores and the `!<extension>/` re-includes are its own |
+   | `.gitignore` | `<SRC>/init/core/gitignore-runtime.txt` | The runtime-path lines, the `.scratch/` ledger, and the local files of the agent tools, Python bytecode and operating-system metadata. The project's own ignores and the `!<extension>/` re-includes are its own |
    | `.claude/settings.json` | `<SRC>/init/core/.claude/settings.json` | The agent-teams `env` flag, the `permissions.ask` rule on `scripts/agent-team/`, and the hook entries the channel's skill names. Every other key and hook is the project's |
    | `scripts/layout.toml` | `<SRC>/init/stacks/<stack>/scripts/layout.toml` | The `[harness]` table structure, any key the template gained, and the guiding comments. The classification data, the globs, the module rules and `extensions`, are the project's |
    | `docs/*.md` roster briefs | `<BRIEF-TEMPLATES>/<brief>.md`, with the stack's `<brief>.realization.md` where one ships, as the `## Language Realization` section. `docs/adr/README.md` compares with `adr-README.md` | The skeleton: required headings, new sections, and the stack's realization. The prose is the project's |

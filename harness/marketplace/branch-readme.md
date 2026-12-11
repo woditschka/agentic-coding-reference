@@ -20,6 +20,7 @@ The ref `#marketplace` follows each release. The ref `#mp-v{{VERSION}}` stays at
 | `.claude-plugin/marketplace.json` | The list of plugins |
 | `plugins/agent-team-<stack>/` | One plugin per stack. Each carries a `README.md` and a `SECURITY.md` |
 | `LICENSE` | The license of the reference, which covers the plugins |
+| `.gitignore` | Keeps operating-system metadata and Python bytecode out of a checkout |
 
 ## Where the rest is
 

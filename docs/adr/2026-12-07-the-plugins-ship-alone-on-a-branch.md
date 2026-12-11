@@ -1,6 +1,8 @@
 # The Plugins Ship Alone on a Branch
 
-**Status:** Accepted
+**Status:** Accepted (a root `.gitignore` joins the branch's content, by [2026-12-10](2026-12-10-the-plugin-keeps-its-engines-in-the-project.md))
+
+> Amendment 2026-12-10 ([the plugin keeps its engines in the project](2026-12-10-the-plugin-keeps-its-engines-in-the-project.md)): the branch also carries a root `.gitignore`, rendered from `harness/marketplace/branch-gitignore`, for operating-system metadata and bytecode. The one commit per release stands.
 
 ## Context
 

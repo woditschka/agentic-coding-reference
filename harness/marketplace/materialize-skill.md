@@ -17,7 +17,7 @@ Plugin skills load at session start, so **restart Claude Code after installing t
 |---|---|
 | `<project>` | The working directory, the project root |
 | the stack | {{STACK}}, this plugin's: § Step 1 in the plugin |
-| the installer | `bash "${CLAUDE_PLUGIN_ROOT}/setup.sh"`; no preview; fresh install with `--fresh` appended |
+| the installer | `bash "${CLAUDE_PLUGIN_ROOT}/setup.sh"`; preview `--preview`; fresh install with `--fresh` appended |
 | the init skill | `/{{PLUGIN_NAMESPACE}}:init` |
 | `<SRC>` | `${CLAUDE_PLUGIN_ROOT}/` |
 | `<BRIEF-TEMPLATES>` | `${CLAUDE_PLUGIN_ROOT}/skills/doctor/templates/` |
@@ -47,6 +47,8 @@ The plugin asks nothing in this step. Three questions a clone asks have no place
 - **The project's own engine changes.** The engines are untracked and replaced at every run. A project that changes the engines installs on the copy channel.
 
 ## Step 4 in the plugin
+
+Run the preview first, before the installer and before any command that starts a project engine: `bash "${CLAUDE_PLUGIN_ROOT}/setup.sh" --preview`. It writes nothing, and its comparison is the plugin's own `hooks/engine_copies.py`, so no file in the project runs. For each copied engine file on disk that differs from the plugin's checksum list, it prints `setup: would replace <path> (differs from the plugin)`. Such a file is an edited copy, or one an older release installed. Files in `scripts/agent-team/` or `schemas/scratch/` the list does not name are named on one line with their count, bytecode and old suites in `scripts/agent-team/` aside. The install keeps them and stops before it starts the engines. A closing line follows: how to keep an edit, or that nothing would be replaced. Relay each such line before the install, so the user can copy an edit aside and move a named file. The install overwrites every copied path, a declared `[harness] extensions` entry included.
 
 Run the installer through the Bash tool, from the project root:
 

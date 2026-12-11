@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/rules-file-guard.py\""
+            "command": "python3 -I -B \"${CLAUDE_PLUGIN_ROOT}/hooks/rules-file-guard.py\""
           }
         ]
       },
@@ -13,7 +13,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/engines-notice.py\""
+            "command": "python3 -I -B \"${CLAUDE_PLUGIN_ROOT}/hooks/engines-notice.py\""
           }
         ]
       }
@@ -24,7 +24,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/sendmessage-continue-only.py\""
+            "command": "python3 -I -B \"${CLAUDE_PLUGIN_ROOT}/hooks/sendmessage-continue-only.py\""
           }
         ]
       },
@@ -33,7 +33,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/handoff-allow.py\""
+            "command": "python3 -I -B \"${CLAUDE_PLUGIN_ROOT}/hooks/handoff-allow.py\"",
+            "timeout": 10
           }
         ]
       },
@@ -42,7 +43,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/handoff-log-guard.py\""
+            "command": "python3 -I -B \"${CLAUDE_PLUGIN_ROOT}/hooks/handoff-log-guard.py\""
           }
         ]
       },
@@ -51,7 +52,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/handoff-log-guard.py\""
+            "command": "python3 -I -B \"${CLAUDE_PLUGIN_ROOT}/hooks/handoff-log-guard.py\""
           }
         ]
       }
@@ -61,7 +62,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/intake-stop-guard.py\""
+            "command": "python3 -I -B \"${CLAUDE_PLUGIN_ROOT}/hooks/intake-stop-guard.py\""
           }
         ]
       }

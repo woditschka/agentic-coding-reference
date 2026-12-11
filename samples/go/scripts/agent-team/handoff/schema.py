@@ -244,28 +244,52 @@ def load_schema(
     schemas_dir: str, record_type: str, layout: dict[str, Any] | None = None
 ) -> dict[str, Any]:
     """Load a record type's schema with its layout-sourced constraints applied."""
+    # The type and the directory may come from a command line; a message
+    # carries them without control or direction characters.
+    named = sanitize(record_type)
+    # The type becomes a file name in the schemas folder: one that names a
+    # path would read a schema from elsewhere.
+    if not _is_type_name(record_type):
+        raise SchemaError(
+            f"'{named}' is not a record type name: it holds a path separator, "
+            "'..' or a NUL, so no schema was read. Name the type by its schema "
+            f"file in {sanitize(schemas_dir)}, without the .schema.json ending "
+            f"(known types: {_known_types(schemas_dir)})."
+        )
     path = Path(schemas_dir) / f"{record_type}.schema.json"
     if not path.is_file():
         raise SchemaError(
-            f"no schema for record type '{record_type}' in {schemas_dir}"
+            f"no schema for record type '{named}' in {sanitize(schemas_dir)}"
             f" (known types: {_known_types(schemas_dir)})"
         )
     try:
         schema = loads_strict(path.read_text(encoding="utf-8"))
     except OSError as exc:
-        raise SchemaError(f"cannot read schema for '{record_type}': {exc}") from exc
+        raise SchemaError(
+            f"cannot read schema for '{named}': {sanitize(str(exc))}"
+        ) from exc
     except ValueError as exc:
         raise SchemaError(
-            f"schema for '{record_type}' is not valid JSON: {decode_error(exc)}"
+            f"schema for '{named}' is not valid JSON: {decode_error(exc)}"
         ) from exc
     if not isinstance(schema, dict):
-        raise SchemaError(f"schema for '{record_type}' is not a JSON object")
+        raise SchemaError(f"schema for '{named}' is not a JSON object")
     return with_layout_sources(schema, layout) if layout else schema
 
 
+def _is_type_name(record_type: str) -> bool:
+    """Report whether a record type names one file in the schemas folder: no separator, no '..', no NUL."""
+    # An empty type names no path: the lookup below reports it as unknown.
+    return record_type not in (".", "..") and not any(
+        ch in record_type for ch in "/\\\x00"
+    )
+
+
 def _known_types(schemas_dir: str) -> str:
+    # A file name in the folder reaches the message as the type it names.
     known = sorted(
-        p.name[: -len(".schema.json")] for p in Path(schemas_dir).glob("*.schema.json")
+        sanitize(p.name[: -len(".schema.json")])
+        for p in Path(schemas_dir).glob("*.schema.json")
     )
     return ", ".join(known) or "none"
 

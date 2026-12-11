@@ -149,14 +149,15 @@ class RosterParity(unittest.TestCase):
         self.assertNotIn("scripts/agent-team/handoff.py", dirs)
 
     def test_gitignore_runtime_matches_doctor_runtime_paths(self):
-        # .scratch/ is per-session state, deliberately absent from the doctor.
         template = (ROOT / "init/core/gitignore-runtime.txt").read_text(
             encoding="utf-8"
         )
+        # The lines above the runtime section are the ledger and local files.
+        runtime = template.split("\n# Harness runtime", 1)[1].split("\n", 1)[1]
         gi_paths = sorted(
             line.removesuffix("/*").removesuffix("/")
-            for line in template.splitlines()
-            if line and not line.startswith("#") and line != ".scratch/"
+            for line in runtime.splitlines()
+            if line and not line.startswith("#")
         )
         self.assertEqual(gi_paths, sorted(set(doctor.RUNTIME_PATHS)))
 

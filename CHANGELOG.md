@@ -8,6 +8,19 @@ A release upgrades a project from its own minor line or the line before; an olde
 
 ## [Unreleased]
 
+- On a plugin project, `handoff.py` commands ask for permission while the engine files differ from the plugin's, and when run from a folder other than the project's top. The difference covers a copy edited, missing or from an older install, and a file in `scripts/agent-team/` or `schemas/scratch/` the plugin does not list. The session-start notice counts them, and the end-of-turn hook leaves the engine unstarted until they match.
+- On the copy channel the doctor fails when git ignores a harness runtime file. Bytecode, hidden files, editor leftovers and suites under `suites = "ignored"` stay exempt.
+- `/agent-team:materialize` overwrites every copied engine file, and first lists each copy it would replace so an edit can be copied aside. It removes bytecode folders from `scripts/agent-team/`, and stops at any other unlisted file until it is moved. A project that changes an engine uses the copy channel.
+- On Claude Code, `append human-decision`, the record that lifts a halt, now takes the ordinary permission check. The default permission mode asks for it; auto or bypass mode may pass it unasked. `view --window-tiers` asks too, since its option names a path.
+- The engines run from any folder inside the project: they find the nearest `scripts/layout.toml` within the git repository. With none, they stop with "no harness project found" and name `/materialize`.
+- The doctor's new `engine-copies` check fails a plugin project whose engine files differ from the plugin's, and names up to five of them.
+- `handoff.py` refuses its default log, `.scratch/handoff.jsonl`, when it or its folder links out of the project or the file has a second hard link. It refuses a record type that names a path.
+- With the plugin enabled, a `SendMessage` other than "continue" is refused when the session's project or the current folder is a harness project. Sessions elsewhere send messages as without the plugin.
+- `/materialize` adds `.gitignore` lines on every channel for Claude Code's worktrees and local settings, Copilot CLI's and OpenCode's local files, Python bytecode, `.DS_Store` and `Thumbs.db`. A line the project already holds is not added twice.
+- The hooks' refusals open with the hook's file name and say what was left unchanged, for example "handoff-log-guard.py: a direct write to .scratch/handoff.jsonl was refused".
+
+**To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. A copy-channel project removes each ignore rule that hides a harness runtime file; the doctor names the rule and where it comes from. A plugin project moves its own files out of `scripts/agent-team/` and `schemas/scratch/`, since setup stops until they are gone.
+
 ## [0.6.3] - 2026-12-08
 
 - The OpenCode agent files are written for OpenCode 2. A project on OpenCode 1 upgrades the tool first: remove the `opencode-ai` package, then `npm i -g @opencode/cli`.

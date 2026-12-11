@@ -19,7 +19,7 @@ harness/
 │   ├── core/        Project-owned files identical across stacks (settings.json, .vibe/config.toml, .vibe/hooks.toml, scripts/backlog.sh, gitignore block).
 │   └── stacks/<stack>/  Project-owned files per stack (AGENTS.md, scripts/layout.toml).
 ├── rules-file/      Managed AGENTS.md chapters and their refresher; the legacy CLAUDE.md migration.
-├── marketplace/     Producer-side marketplace assets (setup.sh, materialize skill, engines notice, the scan account: SECURITY.md source, baseline source, scan-record.json); hooks.json renders from the settings skeleton plus the notice.
+├── marketplace/     Producer-side marketplace assets (setup.sh, materialize skill, engines notice, install check, the scan account: SECURITY.md source, baseline source, scan-record.json); hooks.json renders from the settings skeleton plus the notice. The plugin runs core's hooks under their own names, and core/.claude/hooks/engine_copies.py compares the engines.
 ├── scan-record.py   Sum a set of SkillSpector reports and compare the sum with
 │                    marketplace/scan-record.json; the scan-plugins skill runs the scanner.
 │                    --scanned checks the plugins against the record's digests.
@@ -33,8 +33,8 @@ harness/
 ├── materialize-procedure.md  The ten install steps every channel's materialize skill binds.
 ├── materialize.py   Install the runtime: overlay core then stacks/<stack> into a target,
 │                    then verify with the installed suites; flags in the script header.
-├── refresh-gitignore.py, refresh-settings.py   Keep a consumer's .gitignore runtime
-│                    block and settings.json harness keys current (run by materialize).
+├── refresh-gitignore.py, refresh-settings.py   Keep a consumer's .gitignore block
+│                    and settings.json harness keys current (run by materialize).
 ├── init.py          Scaffold the project-owned files into a target (never overwrites).
 ├── materialize-samples.sh   Stack-agnostic: detect each target's stack, then materialize;
 │                    the default targets are the three stack samples and the bookstore umbrella.

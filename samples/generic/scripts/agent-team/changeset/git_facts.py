@@ -1,21 +1,21 @@
-"""Run every git command of the change set under one canonical environment, and resolve the set itself.
+"""Resolve the change set under review through the git operations of `gitcall.py`.
 
-The gateway: refs and tree names are hardened before they reach git argv, the
-working tree is snapshotted without touching the real index, and the base
-narrows to the merge-base so a diff is the delta and never a superset.
+The gateway: tree names are hardened before they reach git, the working
+tree is snapshotted without touching the real index, and the base narrows to
+the merge-base so a diff is the delta and never a superset.
 """
 
 import fnmatch
 import json
-import os
 import re
 import shutil
-import subprocess
 import tempfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
+
+import gitcall
 
 WORKTREE = "WORKTREE"
 PARENT_STEP = ".."
@@ -26,31 +26,14 @@ HeadKind = Literal["worktree", "commit"]
 # revision.
 _TREE_SHA = re.compile(r"^[0-9a-f]{40,64}$")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
-# A diff driver or diff option taken from the caller's environment would
-# rewrite what every reader of the change set sees.
-_DROPPED_ENV = ("GIT_EXTERNAL_DIFF", "GIT_DIFF_OPTS")
-
-
-def git_environment(environ: Mapping[str, str]) -> dict[str, str]:
-    """Return the canonical git environment over the given one, without the variables that redirect a diff."""
-    kept = {k: v for k, v in environ.items() if k not in _DROPPED_ENV}
-    return {**kept, "LC_ALL": "C", "TZ": "UTC", "GIT_PAGER": "cat"}
-
-
-_GIT_ENV = git_environment(os.environ)
 _SNAPSHOT_DIR = Path(".scratch") / "tmp"
 _NUMSTAT_COLUMNS = 3
-# Every diff the engine runs reads the stored content under fixed header
-# prefixes, whatever driver, converter, or prefix the user's configuration names.
-_DIFF = ("diff", "--no-ext-diff", "--no-textconv")
 _GITLINK_MODE = "160000"
 _RAW_MODES = 2
 _RENAME_STATUSES = ("R", "C")
 # The two files that hide or rewrite paths for one clone only; no commit carries them.
 LOCAL_EXCLUDE = "info/exclude"
 LOCAL_OVERRIDE_FILES = (LOCAL_EXCLUDE, "info/attributes")
-# git check-ignore --verbose -z prints four fields a path: source, line, pattern, path.
-_VERBOSE_FIELDS = 4
 LAYOUT_FILES = ("scripts/layout.toml", "scripts/agent-team/layout-defaults.toml")
 
 
@@ -92,13 +75,15 @@ class ChangeSet:
 
     @property
     def pathspecs(self) -> list[str]:
-        """Return the git pathspec arguments that drop the excluded paths, spelled for this set's repository."""
+        """Return the pathspecs that drop the excluded paths, spelled for this set's repository."""
         return exclude_pathspecs(globs_for(self.exclude_globs, self.prefix))
 
     @property
-    def diff_options(self) -> list[str]:
-        """Return the diff options that make git spell this set's paths with the prefix."""
-        return diff_prefix_options(self.prefix)
+    def span(self) -> gitcall.Comparison:
+        """Return the comparison of this set's two ends, narrowed by its pathspecs, in its repository."""
+        return gitcall.Comparison(
+            str(self.base), str(self.head), self.pathspecs, self.root
+        )
 
 
 def globs_for(globs: Sequence[str], prefix: str) -> tuple[str, ...]:
@@ -122,11 +107,6 @@ def globs_for(globs: Sequence[str], prefix: str) -> tuple[str, ...]:
     return tuple(applicable)
 
 
-def diff_prefix_options(prefix: str) -> list[str]:
-    """Return the git diff options spelling every header path under a/ and b/, then the prefix."""
-    return [f"--src-prefix=a/{prefix}", f"--dst-prefix=b/{prefix}"]
-
-
 def prefix_listing(listing: str, prefix: str) -> str:
     """Return a name-only listing with the prefix in front of every path."""
     if not prefix:
@@ -147,44 +127,6 @@ def prefix_numstat(numstat: str, prefix: str) -> str:
     return "".join(f"{row}\n" for row in rows)
 
 
-def run_git(
-    *args: str,
-    check: bool = True,
-    env: dict[str, str] | None = None,
-    root: Path | None = None,
-) -> str:
-    """Run one git command under the canonical environment, in the root's repository, and return its stdout.
-
-    Output decodes with replacement, so a file git reads as text in another
-    encoding never takes the command down.
-    """
-    location = [] if root is None else ["-C", str(root)]
-    result = subprocess.run(
-        [
-            "git",
-            *location,
-            "-c",
-            "core.quotepath=false",
-            "-c",
-            "core.renames=true",
-            *args,
-        ],
-        capture_output=True,
-        text=True,
-        errors="replace",
-        env=_GIT_ENV if env is None else env,
-        check=False,
-    )
-    if check and result.returncode != 0:
-        raise RuntimeError(f"git {' '.join(args)} failed: {result.stderr.strip()}")
-    return result.stdout
-
-
-def run_diff(*args: str, root: Path | None = None) -> str:
-    """Run one git diff over stored content: no external driver, no text conversion."""
-    return run_git(*_DIFF, *args, root=root)
-
-
 def numstat(
     left: str, right: str, pathspecs: Sequence[str], root: Path | None = None
 ) -> str:
@@ -195,9 +137,7 @@ def numstat(
     diff says nothing about the repository behind it. A path carrying a
     control character is quoted, so it never shifts a column.
     """
-    out = run_diff(
-        "--raw", "--numstat", "-z", "--find-renames", left, right, *pathspecs, root=root
-    )
+    out = gitcall.line_counts(gitcall.Comparison(left, right, pathspecs, root))
     tokens = out.split("\0")
     gitlinks, position = _raw_gitlinks(tokens)
     rows: list[str] = []
@@ -236,12 +176,6 @@ def _column_safe(path: str) -> str:
     return json.dumps(path) if _CONTROL.search(path) else path
 
 
-def changed_names(left: str, right: str, root: Path | None = None) -> list[str]:
-    """Return every path changed between two objects, with no exclude filter and no rename pairing."""
-    out = run_diff("--name-only", "-z", "--no-renames", left, right, root=root)
-    return [name for name in out.split("\0") if name]
-
-
 def local_overrides(root: Path | None = None) -> tuple[str, ...]:
     """Return the clone-local rule files that change what a snapshot of this clone holds; no commit shows either.
 
@@ -261,7 +195,7 @@ def local_overrides(root: Path | None = None) -> tuple[str, ...]:
 
 def _git_path(name: str, root: Path | None) -> Path | None:
     """Return the absolute path git reads one of its own files from, or None when git names none."""
-    located = run_git("rev-parse", "--git-path", name, check=False, root=root).strip()
+    located = gitcall.git_path(name, root)
     if not located:
         return None
     return (Path.cwd() if root is None else root.resolve()) / located
@@ -288,46 +222,17 @@ def _hides_a_path(exclude: Path, root: Path | None) -> bool:
     there, so it is not counted.
     """
     try:
-        top = Path(run_git("rev-parse", "--show-toplevel", root=root).strip())
-        ignored = run_git(
-            "ls-files",
-            "--others",
-            "--ignored",
-            "--exclude-standard",
-            "--directory",
-            "-z",
-            root=top,
-        )
+        top = gitcall.top_level(root)
+        ignored = gitcall.ignored_entries(top)
         if not ignored:
             return False
-        deciding = _deciding_rules(ignored, top)
+        deciding = gitcall.ignore_rules_for(ignored, top)
     except (RuntimeError, OSError):
         return True
     return any(
-        not pattern.startswith("!") and _same_file(top / source, exclude)
-        for source, pattern in deciding
+        not rule.pattern.startswith("!") and _same_file(top / rule.source, exclude)
+        for rule in deciding
     )
-
-
-def _deciding_rules(paths: str, top: Path) -> list[tuple[str, str]]:
-    """Return the (source file, pattern) git names as deciding each of the NUL-separated paths."""
-    done = subprocess.run(
-        ["git", "-C", str(top), "check-ignore", "--verbose", "-z", "--stdin"],
-        input=paths,
-        capture_output=True,
-        text=True,
-        errors="replace",
-        env=_GIT_ENV,
-        check=False,
-    )
-    # Exit 1 says no path is ignored; any other failure is git's own.
-    if done.returncode not in (0, 1):
-        raise RuntimeError(f"git check-ignore failed: {done.stderr.strip()}")
-    fields = done.stdout.split("\0")
-    return [
-        (fields[i], fields[i + 2])
-        for i in range(0, len(fields) - _VERBOSE_FIELDS + 1, _VERBOSE_FIELDS)
-    ]
 
 
 def _same_file(left: Path, right: Path) -> bool:
@@ -340,41 +245,21 @@ def _same_file(left: Path, right: Path) -> bool:
 
 def resolve_ref(ref: str | None, root: Path | None = None) -> str | None:
     """Return the commit a ref names, or None; a dash-prefixed value is refused before git sees it."""
-    if not ref or ref.startswith("-"):
-        return None
-    out = run_git(
-        "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}", check=False, root=root
-    )
-    return out.strip() or None
+    return gitcall.commit_of(ref, root) if ref else None
 
 
 def resolve_commit(sha: object, root: Path | None = None) -> str | None:
     """Return the commit a bare hexadecimal object name resolves to, or None for any other shape."""
     if not isinstance(sha, str) or not _TREE_SHA.fullmatch(sha):
         return None
-    out = run_git(
-        "rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}", check=False, root=root
-    )
-    return out.strip() or None
-
-
-def git_exit(*args: str, root: Path | None = None) -> int:
-    """Return the exit code of one git command under the canonical environment; the caller reads what each code says."""
-    location = [] if root is None else ["-C", str(root)]
-    done = subprocess.run(
-        ["git", *location, *args], capture_output=True, env=_GIT_ENV, check=False
-    )
-    return done.returncode
+    return gitcall.commit_of(sha, root)
 
 
 def resolve_tree(sha: object, root: Path | None = None) -> str | None:
     """Return the tree a bare hexadecimal object name resolves to, or None for any other shape."""
     if not isinstance(sha, str) or not _TREE_SHA.fullmatch(sha):
         return None
-    out = run_git(
-        "rev-parse", "--verify", "--quiet", f"{sha}^{{tree}}", check=False, root=root
-    )
-    return out.strip() or None
+    return gitcall.tree_of(sha, root)
 
 
 def snapshot_worktree(root: Path | None = None) -> str | None:
@@ -392,10 +277,8 @@ def snapshot_worktree(root: Path | None = None) -> str | None:
         return None
     # git resolves a relative GIT_INDEX_FILE against the repository top level,
     # not the working directory; the index itself must not exist beforehand.
-    env = {**_GIT_ENV, "GIT_INDEX_FILE": str((holder / "index").resolve())}
     try:
-        run_git("add", "-A", env=env, root=root)
-        tree = run_git("write-tree", env=env, root=root).strip()
+        tree = gitcall.tree_of_working_copy((holder / "index").resolve(), root)
     except RuntimeError:
         return None
     finally:
@@ -421,9 +304,7 @@ def resolve_changeset(
     head_sha = snapshot_worktree(root) if head == WORKTREE else tip
     merge_base = None
     if base_sha and tip:
-        merge_base = (
-            run_git("merge-base", base_sha, tip, check=False, root=root).strip() or None
-        )
+        merge_base = gitcall.merge_base(base_sha, tip, root)
     return ChangeSet(
         base=merge_base or base_sha,
         head=head_sha,
@@ -436,7 +317,7 @@ def resolve_changeset(
 
 
 def exclude_pathspecs(globs: Sequence[str]) -> list[str]:
-    """Return the pathspec arguments dropping the globs from a diff; none for no globs.
+    """Return the pathspecs dropping the globs from a diff; none for no globs.
 
     Top-level and glob magic make the filter the same from any working
     directory, with `/` significant and `**` crossing directories as the
@@ -444,4 +325,4 @@ def exclude_pathspecs(globs: Sequence[str]) -> list[str]:
     """
     if not globs:
         return []
-    return ["--", ":(top)", *(f":(top,glob,exclude){g}" for g in globs)]
+    return [":(top)", *(f":(top,glob,exclude){g}" for g in globs)]

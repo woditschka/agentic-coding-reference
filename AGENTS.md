@@ -47,7 +47,7 @@ A change to the harness holds this, or names what it trades. The four tests are 
 │   ├── core/                      # Runtime shared by every stack
 │   ├── stacks/<stack>/            # Stack-specific runtime (go, java-spring-boot, generic)
 │   ├── init/                      # Skeletons for project-owned files (not runtime)
-│   ├── marketplace/               # Producer-side assets for the marketplace channel (setup.sh, materialize-skill.md)
+│   ├── marketplace/               # Producer-side assets for the marketplace channel (setup.sh, install check, session notice, skill texts, branch files)
 │   ├── rules-file/                # Managed-chapter source for consumer AGENTS.md files; the legacy CLAUDE.md migration
 │   ├── tests/                     # Producer-side test suites + shared _loader.py
 │   ├── verify_harness/            # The battery's check modules, under the verify-harness.py launcher

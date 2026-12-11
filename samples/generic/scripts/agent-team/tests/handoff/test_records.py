@@ -309,6 +309,17 @@ class ParseRecordRoundTrip(unittest.TestCase):
             parsed.basis.security_surface, handoff.SecuritySurface(True, ("src/a.txt",))
         )
 
+    def test_a_gray_plan_basis_lifts_the_patterns_of_the_probe(self):
+        raw = golden_record("review-plan")
+        raw["basis"] = {
+            **raw["basis"],
+            "security_surface": {"declared": True, "paths": [], "patterns": ["@Get"]},
+        }
+
+        parsed = handoff.parse_record(raw)
+
+        self.assertEqual(parsed.basis.security_surface.patterns, ("@Get",))
+
     def test_a_plan_without_a_security_surface_carries_none(self):
         parsed = handoff.parse_record(golden_record("review-plan"))
 

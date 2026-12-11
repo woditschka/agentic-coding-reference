@@ -13,6 +13,9 @@
 # Claude Code per-machine local settings — never commit (applies at every level)
 **/.claude/settings.local.json
 
+# Claude Code worktrees, which its documentation recommends ignoring
+.claude/worktrees/
+
 # Eval runner scratch — workspaces, throwaway config dirs, raw transcripts (evals/README.md)
 evals/.runs/
 
@@ -21,8 +24,10 @@ evals/.runs/
 evals/results/runs/dev-*/
 evals/results/TREND-dev.md
 
-# macOS Finder metadata; never committed, never published by Pages.
+# Operating-system metadata (macOS Finder, Windows Explorer); never committed,
+# never published by Pages.
 .DS_Store
+Thumbs.db
 
 # The push gate's record of the last tree the battery passed on (scripts/push.sh
 # writes it, .githooks/pre-push reads it); per checkout, never committed.

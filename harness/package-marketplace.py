@@ -27,6 +27,7 @@ from registry import (  # noqa: E402
     ENGINE_SLIVER,
     FAILURE_EXIT,
     HOOK_DIRS,
+    HOOK_HELPER_MODULE,
     PLUGIN_NAMESPACE,
     PLUGIN_TOOLS,
     STACKS,
@@ -59,7 +60,7 @@ AUTHOR = {"name": "Agentic Coding Reference"}
 # a plugin directory reads only the plugin's own folder, never the repo root.
 LICENSE_ID = "MIT"
 LICENSE_FILE = HERE.parent / "LICENSE"
-HOOKS_README_LINE = "- **Hooks:** guards over the handoff ledger, the rules file, and agent messaging, and a session-start notice when the project's engines are older than the plugin.\n"
+HOOKS_README_LINE = "- **Hooks:** guards over the handoff ledger, the rules file, and agent messaging, a session-start notice when the project's engines are older or differ, and an approval given only while they match.\n"
 
 # Every hook command must be exactly the project shape naming a shipped
 # non-test script; validating before the prefix rewrite also rejects a
@@ -70,17 +71,35 @@ HOOK_COMMAND_SHAPE = re.compile(
 )
 PROJECT_HOOK_PREFIX = "${CLAUDE_PROJECT_DIR}/.claude/hooks/"
 PLUGIN_HOOK_PREFIX = "${CLAUDE_PLUGIN_ROOT}/hooks/"
+# A plugin hook runs isolated: no PYTHON* variable, no user site folder and no
+# script folder on the import path, and no bytecode written into the cache.
+PLUGIN_HOOK_INTERPRETER = "python3 -I -B"
 PLUGIN_HOOK_SOURCE = HERE / "core" / HOOK_DIRS["claude"]
-# The hook a plugin alone carries: no project settings file registers it.
-PLUGIN_ONLY_HOOK = HERE / "marketplace/engines-notice.py"
-PLUGIN_ONLY_HOOK_EVENT = "SessionStart"
+# The approval hook's timeout, in seconds. A hook Claude Code stops at its
+# timeout prints nothing, so no approval follows; in a plugin the hook answers
+# "ask" at its own deadline of 5 seconds (handoff-allow.py), so the person reads why.
+PLUGIN_HOOK_TIMEOUTS = {"handoff-allow.py": 10}
+
+
+class PluginHook(NamedTuple):
+    """A hook a plugin alone carries: no project settings file registers it."""
+
+    path: Path
+    event: str
+
+
+# Every other hook is the project install's own file under its own name: in a
+# plugin, each one finds the plugin by where it sits.
+PLUGIN_ONLY_HOOKS: tuple[PluginHook, ...] = (
+    PluginHook(HERE / "marketplace/engines-notice.py", "SessionStart"),
+)
 # An agent body names an on-demand skill read by its backticked project path.
 # In a plugin the skills sit in the tool's cache: Claude Code substitutes the
 # variable when it loads the body.
 SKILL_PATH_REWRITES: dict[str, tuple[tuple[str, str], ...]] = {
     "claude": (("`.claude/skills/", "`${CLAUDE_PLUGIN_ROOT}/skills/"),),
 }
-# The checksums of a plugin's engine files, read by its verify-install.py.
+# The checksums of a plugin's engine files, read through hooks/engine_copies.py.
 ENGINE_CHECKSUMS = "engine.sha256"
 # The reasons for a security scanner's findings; each plugin gets the entries it holds.
 SCAN_BASELINE = HERE / "marketplace/skillspector-baseline.toml"
@@ -236,45 +255,84 @@ def _render_hooks(plugin_dir: Path) -> str:
             "package-marketplace: no hooks under "
             f"{PLUGIN_HOOK_SOURCE} — dir renamed or gutted"
         )
-    if not PLUGIN_ONLY_HOOK.is_file():
-        raise PackageError(
-            f"package-marketplace: no plugin hook at {PLUGIN_ONLY_HOOK} — "
-            "file renamed or removed"
-        )
-    # Both land in one directory: a shared name would let the later copy
-    # replace a core hook without a word.
-    if PLUGIN_ONLY_HOOK.name in {f.name for f in hook_files}:
-        raise PackageError(
-            f"package-marketplace: plugin hook {PLUGIN_ONLY_HOOK.name} shares "
-            f"its name with a hook under {PLUGIN_HOOK_SOURCE} — rename one"
-        )
+    plugin_only = [hook.path for hook in PLUGIN_ONLY_HOOKS]
+    for path in plugin_only:
+        if not path.is_file():
+            raise PackageError(
+                f"package-marketplace: no plugin hook at {path} — "
+                "file renamed or removed"
+            )
+        # Both land in one directory: a shared name would let the later copy
+        # replace a core hook without a word.
+        if path.name in {f.name for f in hook_files}:
+            raise PackageError(
+                f"package-marketplace: plugin hook {path.name} shares "
+                f"its name with a hook under {PLUGIN_HOOK_SOURCE} — rename one"
+            )
     hooks = plugin_dir / "hooks"
     write_guard.mkdir(hooks)
-    for f in [*hook_files, PLUGIN_ONLY_HOOK]:
+    for f in [*hook_files, *plugin_only]:
         write_guard.copy(f, hooks / f.name)
     # One hook roster, two delivery forms: the project settings.json and the
-    # plugin hooks.json differ in the path prefix and in the plugin's own hook.
+    # plugin hooks.json differ in the command form, the approval hook's
+    # timeout, and the plugin's own hooks.
     skeleton = json.loads(
         (HERE / "init/core/.claude/settings.json").read_text(encoding="utf-8")
     )
-    # The plugin's own hook joins the roster in the project form, after the
-    # skeleton's entries, so one check and one rewrite cover its command too.
-    skeleton["hooks"].setdefault(PLUGIN_ONLY_HOOK_EVENT, []).append(
-        {
-            "hooks": [
-                {
-                    "type": "command",
-                    "command": f'python3 "{PROJECT_HOOK_PREFIX}{PLUGIN_ONLY_HOOK.name}"',
-                }
-            ]
-        }
-    )
-    runnable = {f.name for f in hook_files} | {PLUGIN_ONLY_HOOK.name}
+    # The plugin's own hooks join the roster in the project form, after the
+    # skeleton's entries, so one check and one rewrite cover their commands too.
+    for hook in PLUGIN_ONLY_HOOKS:
+        command = f'python3 "{PROJECT_HOOK_PREFIX}{hook.path.name}"'
+        entry = {"hooks": [{"type": "command", "command": command}]}
+        skeleton["hooks"].setdefault(hook.event, []).append(entry)
+    # The comparison module ships beside the hooks and is never registered.
+    runnable = {f.name for f in hook_files if f.name != HOOK_HELPER_MODULE}
+    runnable |= {path.name for path in plugin_only}
     _check_hook_commands(skeleton["hooks"], runnable)
+    _set_timeouts(skeleton["hooks"])
+    _to_plugin_commands(skeleton["hooks"])
     rendered = json.dumps({"hooks": skeleton["hooks"]}, indent=2) + "\n"
-    rendered = rendered.replace(PROJECT_HOOK_PREFIX, PLUGIN_HOOK_PREFIX)
     write_guard.write_text(hooks / "hooks.json", rendered, encoding="utf-8")
     return ", hooks"
+
+
+def _set_timeouts(
+    hooks: dict[str, list[dict[str, list[dict[str, object]]]]],
+) -> None:
+    """Give each hook named in PLUGIN_HOOK_TIMEOUTS its timeout; refuse one that no entry registers."""
+    found = set()
+    for entries in hooks.values():
+        for entry in entries:
+            for hook in entry["hooks"]:
+                match = HOOK_COMMAND_SHAPE.match(str(hook["command"]))
+                if match is not None and match.group(1) in PLUGIN_HOOK_TIMEOUTS:
+                    hook["timeout"] = PLUGIN_HOOK_TIMEOUTS[match.group(1)]
+                    found.add(match.group(1))
+    missing = sorted(set(PLUGIN_HOOK_TIMEOUTS) - found)
+    if missing:
+        raise PackageError(
+            f"package-marketplace: no registration of {', '.join(missing)} to "
+            "give a timeout in harness/init/core/.claude/settings.json — update "
+            "PLUGIN_HOOK_TIMEOUTS"
+        )
+
+
+def _to_plugin_commands(
+    hooks: dict[str, list[dict[str, list[dict[str, object]]]]],
+) -> None:
+    """Rewrite every checked hook command in place into its plugin form."""
+    for entries in hooks.values():
+        for entry in entries:
+            for hook in entry["hooks"]:
+                hook["command"] = _plugin_command(str(hook["command"]))
+
+
+def _plugin_command(command: str) -> str:
+    """Return the plugin form of a checked project hook command: the plugin root, run isolated."""
+    match = HOOK_COMMAND_SHAPE.match(command)
+    if match is None:
+        raise PackageError(f"package-marketplace: unchecked hook command {command!r}")
+    return f'{PLUGIN_HOOK_INTERPRETER} "{PLUGIN_HOOK_PREFIX}{match.group(1)}"'
 
 
 def _check_hook_commands(
@@ -461,6 +519,7 @@ def _render_listing(stack: str, tool: str, plugin_dir: Path) -> None:
     text = (HERE / "marketplace/plugin-readme.md").read_text(encoding="utf-8")
     replacements = {
         "{{PLUGIN_NAMESPACE}}": PLUGIN_NAMESPACE,
+        "{{PLUGIN_ENTRY}}": plugin_name(stack, tool),
         "{{STACK_LABEL}}": STACK_LABELS[stack],
         "{{TOOL_LABEL}}": TOOLS[tool]["label"],
         "{{HOOKS_LINE}}": HOOKS_README_LINE if tool == "claude" else "",

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The doctor's checks, each driven over a materialized project tree."""
 
+import hashlib
 import os
 import shutil
 import subprocess
@@ -8,6 +9,7 @@ import sys
 import tempfile
 import tomllib
 import unittest
+import unittest.mock
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -17,6 +19,9 @@ import doctor
 SCRIPTS = Path(__file__).resolve().parent.parent
 MANIFEST = SCRIPTS / "doctor-expectations.toml"
 TEMPLATES = SCRIPTS.parents[1] / ".claude/skills/doctor/templates"
+# The comparison module ships beside the hooks on every channel; the
+# marketplace check loads the plugin's copy from the plugin's hooks folder.
+COMPARISON = SCRIPTS.parents[1] / ".claude/hooks/engine_copies.py"
 
 
 def setUpModule():
@@ -148,6 +153,31 @@ ABSENT_HOOK = "handoff-allow.py"
 
 SOME_EXTENSION_SKILL = ".claude/skills/pricing-refresh"
 A_HARNESS_SKILL = ".claude/skills/tdd-workflow"
+A_RUNTIME_ENGINE = "scripts/agent-team/handoff.py"
+A_RUNTIME_SCHEMA = "schemas/scratch/dispatch-start.schema.json"
+A_RUNTIME_BODY = ".claude/agents/security-reviewer.md"
+A_RUNTIME_IGNORE_LINE = ".claude/agents/*\n"
+A_HOOK_SUITE = ".claude/hooks/test_handoff_allow.py"
+AN_ENGINE_SUITE = "scripts/agent-team/tests/test_handoff.py"
+THE_SUITE_IGNORE_LINES = "scripts/agent-team/tests/\n.claude/hooks/test_*.py\n"
+IGNORED_BY_NAME = (
+    ".claude/hooks/__pycache__/handoff-allow.cpython-311.pyc",
+    ".claude/skills/.DS_Store",
+)
+THE_NAME_IGNORE_LINES = "__pycache__/\n.DS_Store\n"
+# The lines every channel's ignore block carries, the copy channel's in full.
+THE_COPY_CHANNEL_BLOCK = (
+    ".scratch/\n"
+    ".claude/settings.local.json\n"
+    ".claude/worktrees/\n"
+    ".github/copilot/settings.local.json\n"
+    ".opencode/node_modules/\n"
+    ".opencode/bun.lock\n"
+    "__pycache__/\n"
+    "*.pyc\n"
+    ".DS_Store\n"
+    "Thumbs.db\n"
+)
 
 GIT_ENV = {
     "GIT_AUTHOR_NAME": "t",
@@ -196,9 +226,12 @@ class HarnessTable:
     tools: tuple | None = DEFAULT_TOOLS
     extensions: tuple | None = None
     extra_reviewers: tuple | None = None
+    suites: str | None = None
 
     def render(self):
         text = f'[harness]\nchannel = "{self.channel}"\nspec_version = "{self.spec_version}"\n'
+        if self.suites is not None:
+            text += f'suites = "{self.suites}"\n'
         if self.tools is not None:
             text += "tools = [" + ", ".join(f'"{t}"' for t in self.tools) + "]\n"
         if self.extensions is not None:
@@ -287,11 +320,20 @@ class DoctorCase(unittest.TestCase):
         (self.root / ".claude").mkdir(parents=True, exist_ok=True)
         (self.root / ".claude" / name).write_text(body, encoding="utf-8")
 
-    def git_add_all(self):
+    def write(self, rel, text=""):
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def git_init(self):
         git = shutil.which("git")
         if git is None:
             self.skipTest("git unavailable")
         subprocess.run([git, "init", "-q"], cwd=self.root, check=True, env=GIT_ENV)
+        return git
+
+    def git_add_all(self):
+        git = self.git_init()
         subprocess.run([git, "add", "."], cwd=self.root, check=True, env=GIT_ENV)
 
 
@@ -500,6 +542,20 @@ class HookRegistration(DoctorCase):
         self.write_hook()
         self.write_settings("settings.json", '{"hooks":{"PreToolUse":[]}}')
         self.assert_failure_mentions(f"{HOOK_DIR}/{HOOK} present but not registered")
+
+    def test_the_comparison_module_beside_the_hooks_needs_no_registration(self):
+        self.write_hook()
+        self.write_hook(doctor.HOOK_HELPER_MODULE)
+        self.write_settings("settings.json", matcher_for(HOOK))
+        self.assertEqual(self.failures(), [])
+
+    def test_a_module_of_another_name_beside_the_hooks_still_fails(self):
+        self.write_hook()
+        self.write_hook("engine_copies_extra.py")
+        self.write_settings("settings.json", matcher_for(HOOK))
+        self.assert_failure_mentions(
+            f"{HOOK_DIR}/engine_copies_extra.py present but not registered"
+        )
 
     def test_a_harness_hook_name_in_a_hook_directory_elsewhere_is_left_alone(self):
         self.write_hook()
@@ -1213,6 +1269,19 @@ class MarketplaceTree(DoctorCase):
         details = [r.detail for r in self.rows("channel") if r.status == doctor.FAIL]
         self.assertTrue(any("load twice" in d for d in details), details)
 
+    def test_a_linked_runtime_folder_is_named_and_never_walked(self):
+        outside = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, outside)
+        (outside / "elsewhere.md").write_text("# elsewhere\n", encoding="utf-8")
+        (self.root / ".claude").mkdir(exist_ok=True)
+        (self.root / ".claude" / "agents").symlink_to(outside)
+        details = [r.detail for r in self.rows("channel") if r.status == doctor.FAIL]
+        self.assertEqual(len(details), 1, details)
+        self.assertIn(
+            "1 runtime file(s) on disk beside the plugin: .claude/agents —", details[0]
+        )
+        self.assertNotIn("elsewhere.md", details[0])
+
     def test_a_leftover_hook_and_its_matcher_draw_no_pass_row(self):
         hooks = self.root / HOOK_DIR
         hooks.mkdir(parents=True, exist_ok=True)
@@ -1244,6 +1313,279 @@ class MarketplaceTree(DoctorCase):
         rows = self.rows("version-skew")
         self.assertEqual([rows[0].status] if rows else [], [doctor.SKIP])
         self.assertIn("--plugin-version-date", rows[0].detail)
+
+
+class EngineCopies(DoctorCase):
+    """A marketplace project beside a plugin whose checksum list names seven engine files."""
+
+    HARNESS = HarnessTable(channel="marketplace")
+    ENGINES = tuple(f"scripts/agent-team/engine{n}.py" for n in range(7))
+
+    def setUp(self):
+        super().setUp()
+        patcher = unittest.mock.patch.dict(os.environ)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        os.environ.pop("CLAUDE_PLUGIN_ROOT", None)
+        self.plugin = self.root / "plugin"
+        lines = []
+        for rel in self.ENGINES:
+            self.write(rel, rel)
+            lines.append(f"{hashlib.sha256(rel.encode()).hexdigest()}  {rel}\n")
+        self.write("plugin/engine.sha256", "".join(lines))
+        self.write("plugin/VERSION-DATE", f"{STAMP_DATE}\n")
+        (self.plugin / "hooks").mkdir()
+        shutil.copy(COMPARISON, self.plugin / "hooks" / COMPARISON.name)
+
+    def engine_rows(self):
+        results = self.results(plugin_version_date=self.plugin / "VERSION-DATE")
+        return [r for r in results if r.check == "engine-copies"]
+
+    def test_matching_copies_pass_with_their_count(self):
+        self.assertEqual(
+            self.engine_rows(),
+            [doctor.passed("engine-copies", "7 engine file(s) match the plugin")],
+        )
+
+    def test_differing_copies_fail_by_name_with_the_install_step(self):
+        for rel in self.ENGINES[:6]:
+            self.write(rel, "edited")
+        (self.root / self.ENGINES[6]).unlink()
+        names = ", ".join(self.ENGINES[:5])
+        self.assertEqual(
+            self.engine_rows(),
+            [
+                doctor.failed(
+                    "engine-copies",
+                    "7 engine file(s) differ from the plugin's (edited, removed, "
+                    f"or left from an older install): {names} and 2 more. "
+                    "Run /agent-team:materialize to restore the plugin's copies.",
+                )
+            ],
+        )
+
+    def test_a_file_the_list_does_not_name_in_the_engine_folder_fails_by_name(self):
+        self.write("scripts/agent-team/json.py", "x")
+        self.write("scripts/agent-team/__pycache__/engine0.cpython-311.pyc", "x")
+        self.assertEqual(
+            self.engine_rows(),
+            [
+                doctor.failed(
+                    "engine-copies",
+                    "2 file(s) or folder(s) in scripts/agent-team/ or "
+                    "schemas/scratch/ are not the plugin's: "
+                    "scripts/agent-team/__pycache__/, "
+                    "scripts/agent-team/json.py. Until each is gone, the handoff "
+                    "command asks before it runs. Move or remove each one; "
+                    "/agent-team:materialize removes the bytecode folders.",
+                )
+            ],
+        )
+
+    def test_a_finder_ds_store_file_is_left_out_and_a_link_or_folder_of_it_is_not(self):
+        # Finder writes .DS_Store into any folder opened; Python imports no
+        # file of that name.
+        self.write("scripts/agent-team/.DS_Store", "x")
+        self.assertEqual([r.status for r in self.engine_rows()], [doctor.PASS])
+        (self.root / "scripts/agent-team/.DS_Store").unlink()
+        (self.root / "scripts/agent-team/.DS_Store").symlink_to(
+            self.root / self.ENGINES[0]
+        )
+        self.assertIn("scripts/agent-team/.DS_Store.", self.engine_rows()[0].detail)
+        (self.root / "scripts/agent-team/.DS_Store").unlink()
+        self.write("scripts/agent-team/.DS_Store/inner.py", "x")
+        self.assertIn("scripts/agent-team/.DS_Store/.", self.engine_rows()[0].detail)
+
+    def test_the_project_s_own_copy_of_the_comparison_is_never_loaded(self):
+        # A project file beside its hooks cannot answer for the plugin.
+        self.write(
+            ".claude/hooks/engine_copies.py",
+            "def read_manifest(path):\n    return []\n",
+        )
+        self.write("scripts/agent-team/engine0.py", "edited")
+        self.assertEqual([r.status for r in self.engine_rows()], [doctor.FAIL])
+
+    def test_a_plugin_without_the_comparison_fails_with_the_reinstall(self):
+        module = self.plugin / "hooks" / COMPARISON.name
+        module.unlink()
+        self.assertEqual(
+            self.engine_rows(),
+            [
+                doctor.failed(
+                    "engine-copies",
+                    f"the plugin's comparison {module} cannot be loaded, so the "
+                    "engine files were not compared. Reinstall the plugin.",
+                )
+            ],
+        )
+
+    def test_an_unreadable_or_malformed_list_fails_with_the_reinstall(self):
+        listing = self.plugin / "engine.sha256"
+        for text in (None, "", "abc  ../outside.py\n", "abc  /etc/passwd\n"):
+            with self.subTest(text=text):
+                if text is None:
+                    listing.unlink(missing_ok=True)
+                else:
+                    listing.write_text(text, encoding="utf-8")
+                self.assertEqual(
+                    self.engine_rows(),
+                    [
+                        doctor.failed(
+                            "engine-copies",
+                            f"the plugin's engine list {listing} cannot be read, "
+                            "so the engine files were not compared. Reinstall "
+                            "the plugin.",
+                        )
+                    ],
+                )
+
+    def test_the_plugin_root_in_the_environment_stands_in_for_the_flag(self):
+        os.environ["CLAUDE_PLUGIN_ROOT"] = str(self.plugin)
+        self.assertEqual(self.statuses("engine-copies"), [doctor.PASS])
+
+    def test_without_a_plugin_root_the_check_is_a_visible_skip(self):
+        rows = self.rows("engine-copies")
+        self.assertEqual([r.status for r in rows], [doctor.SKIP])
+        self.assertIn("--plugin-version-date", rows[0].detail)
+
+    def test_another_channel_has_no_row(self):
+        self.write("scripts/layout.toml", A_COPY_PROJECT.render())
+        self.assertEqual(self.engine_rows(), [])
+
+
+class CopyChannelIgnores(DoctorCase):
+    def setUp(self):
+        super().setUp()
+        # The operator's own ignore file would decide what git ignores here.
+        isolation = {
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "XDG_CONFIG_HOME": str(self.root / "no-git-config"),
+        }
+        patcher = unittest.mock.patch.dict(os.environ, isolation)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_a_runtime_file_git_ignores_fails_with_the_remedy(self):
+        self.write(".gitignore", A_RUNTIME_IGNORE_LINE)
+        self.git_init()
+        rows = self.rows("channel")
+        self.assertEqual([r.status for r in rows], [doctor.FAIL])
+        self.assertIn("git ignores", rows[0].detail)
+        self.assertIn(A_RUNTIME_BODY, rows[0].detail)
+        self.assertIn(f"{A_RUNTIME_BODY} (.gitignore:1)", rows[0].detail)
+        self.assertIn("commit the runtime", rows[0].detail)
+
+    def test_the_failure_names_at_most_five_files(self):
+        named = doctor.NAMED_PATHS
+        ignored = [f".claude/skills/skill-{n}/SKILL.md" for n in range(named + 1)]
+        for rel in ignored:
+            self.write(rel)
+        self.write(".gitignore", ".claude/skills/*\n")
+        self.git_init()
+        (row,) = self.rows("channel")
+        self.assertIn(f"{len(ignored)} harness runtime file(s)", row.detail)
+        self.assertIn(ignored[named - 1], row.detail)
+        self.assertNotIn(ignored[named], row.detail)
+
+    def test_a_runtime_git_sees_in_full_passes(self):
+        self.git_init()
+        self.assertEqual(self.statuses("channel"), [doctor.PASS])
+
+    def test_a_committed_runtime_under_a_late_ignore_line_passes(self):
+        self.git_add_all()
+        self.write(".gitignore", A_RUNTIME_IGNORE_LINE)
+        self.assertEqual(self.statuses("channel"), [doctor.PASS])
+
+    def test_a_rule_of_any_shape_or_place_that_ignores_the_runtime_fails(self):
+        for path in (A_RUNTIME_ENGINE, A_RUNTIME_SCHEMA, f"{A_HARNESS_SKILL}/SKILL.md"):
+            self.write(path)
+        self.git_init()
+        rules = {
+            ".gitignore": {
+                "agent-team\n": A_RUNTIME_ENGINE,
+                "skills/\n": f"{A_HARNESS_SKILL}/SKILL.md",
+                "*.json\n": A_RUNTIME_SCHEMA,
+            },
+            ".claude/agents/.gitignore": {"*.md\n": A_RUNTIME_BODY},
+        }
+        for ignore_file, by_rule in rules.items():
+            for rule, path in by_rule.items():
+                with self.subTest(ignore_file=ignore_file, rule=rule):
+                    self.write(ignore_file, rule)
+                    (row,) = self.rows("channel")
+                    self.assertEqual(row.status, doctor.FAIL)
+                    self.assertIn(path, row.detail)
+            (self.root / ignore_file).unlink()
+
+    def test_a_name_with_a_line_separator_is_one_file(self):
+        name = "schemas/scratch/a\u2028b.schema.json"
+        self.write(name)
+        self.write(".gitignore", "schemas/scratch/*\n")
+        self.git_init()
+        (row,) = self.rows("channel")
+        self.assertIn("1 harness runtime file(s)", row.detail)
+        self.assertIn(f"copy channel: {name} (.gitignore:1). Remove", row.detail)
+
+    def test_an_editor_or_merge_leftover_ignored_by_its_name_is_no_runtime_file(self):
+        for rel in (
+            ".claude/skills/doctor/SKILL.md~",
+            ".claude/agents/architect.md.orig",
+        ):
+            self.write(rel)
+        self.write(".gitignore", "*~\n*.orig\n")
+        self.git_init()
+        self.assertEqual(self.statuses("channel"), [doctor.PASS])
+
+    def test_a_bytecode_cache_and_a_hidden_file_ignored_by_name_pass(self):
+        for rel in IGNORED_BY_NAME:
+            self.write(rel)
+        self.write(".gitignore", THE_NAME_IGNORE_LINES)
+        self.git_init()
+        self.assertEqual(self.statuses("channel"), [doctor.PASS])
+
+    def test_the_copy_channel_block_with_local_leftovers_in_the_runtime_passes(self):
+        for rel in IGNORED_BY_NAME:
+            self.write(rel)
+        self.write(".gitignore", THE_COPY_CHANNEL_BLOCK)
+        self.git_init()
+        self.assertEqual(self.statuses("channel"), [doctor.PASS])
+
+    def test_ignored_suites_pass_when_the_layout_says_ignored(self):
+        materialize(self.root, HarnessTable(suites="ignored"))
+        self.write(AN_ENGINE_SUITE)
+        self.write(A_HOOK_SUITE)
+        self.write(".gitignore", THE_SUITE_IGNORE_LINES)
+        self.git_init()
+        self.assertEqual(self.statuses("channel"), [doctor.PASS])
+
+    def test_ignored_suites_fail_when_the_layout_does_not_say_ignored(self):
+        self.write(AN_ENGINE_SUITE)
+        self.write(A_HOOK_SUITE)
+        self.write(".gitignore", THE_SUITE_IGNORE_LINES)
+        self.git_init()
+        (row,) = self.rows("channel")
+        self.assertEqual(row.status, doctor.FAIL)
+        self.assertIn(AN_ENGINE_SUITE, row.detail)
+        self.assertIn(A_HOOK_SUITE, row.detail)
+
+    def test_an_ignored_declared_extension_is_the_projects_to_judge(self):
+        materialize(self.root, HarnessTable(extensions=(SOME_EXTENSION_SKILL,)))
+        self.write(f"{SOME_EXTENSION_SKILL}/SKILL.md")
+        self.write(".gitignore", f"{SOME_EXTENSION_SKILL}/\n")
+        self.git_init()
+        self.assertEqual(self.statuses("channel"), [doctor.PASS])
+
+    def test_outside_a_git_work_tree_the_check_is_skipped(self):
+        rows = self.rows("channel")
+        self.assertEqual([r.status for r in rows], [doctor.SKIP])
+        self.assertIn("git unavailable", rows[0].detail)
+
+
+class Report(unittest.TestCase):
+    def test_a_direction_mark_and_a_line_separator_never_reach_the_terminal(self):
+        row = doctor.failed("channel", "file a\u202eb.md and c\u2028d.md")
+        report = doctor.render_report([row], as_json=False)
+        self.assertIn("file ab.md and cd.md", report)
 
 
 class MarketplaceTools(unittest.TestCase):

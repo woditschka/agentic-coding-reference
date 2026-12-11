@@ -72,8 +72,21 @@ Comments explain why. A comment that restates what the code does is deleted; a c
 - A library function raises; a composition root decides the exit code. `sys.exit` appears only in a `main` or in the `if __name__ == "__main__": raise SystemExit(main())` idiom.
 - Each application reports through one function that writes to stderr, so the report shape is uniform and testable. Scattered `print(..., file=sys.stderr)` calls are consolidated as a module is passed.
 - `subprocess.run` states `check=` explicitly and passes `text=True`. A command's failure is either raised or read from `returncode` in the next statement.
-- Paths are `pathlib.Path` end to end. `os.path` does not appear.
+- Paths are `pathlib.Path` end to end. `os.path` appears only in a check that must not follow a link or that compares paths as text: `lexists`, `normpath`, and `commonpath` over `realpath`.
 - A timestamp is timezone-aware.
+
+### Messages to a Person
+
+The model is a Spring Boot failure message, without its labels and banner: one line that a table row, a hook and an agent can carry.
+
+- **Order.** The first sentence says what happened in plain words, and what was or was not done. The action follows as its own sentence, as a command.
+- **Exact.** It names the thing it reports and its origin: the path, and the file with its key or line where one exists.
+- **Both remedies.** Where two ways out exist, it offers both.
+- **Tone.** It blames nobody and holds no jargon, internal name, alarm word, exclamation mark or emoji.
+- **The project, not the reader.** A person or an agent may read the line, so it says "the project's" and never "your".
+- **Unchanged contract.** It opens with the program's name, or `agent-team:` in a plugin's notice, and keeps its exit code. Every untrusted value passes through the module's printable or sanitize helper. A hook that writes into the session context prints fixed text, filled in only with counts, parsed dates and names of the agent-name form.
+
+A refusal that breaks the rule: `Raw writes to .scratch/handoff.jsonl are prohibited. Append through the logic layer instead: python3 scripts/agent-team/handoff.py append <type> with the record on stdin via a quoted heredoc (see the handoff-append skill).` The rule's form: `handoff-log-guard.py: a direct write to .scratch/handoff.jsonl was refused, and the log is unchanged. Append the record with python3 scripts/agent-team/handoff.py append <type>, the record on stdin through a quoted heredoc, as the handoff-append skill shows.`
 
 ## Modern Idiom
 

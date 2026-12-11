@@ -362,6 +362,69 @@ class FailsOpen(unittest.TestCase):
                 self.assertEqual(proj.stop(runner), ALLOW)
 
 
+class RouterStart(unittest.TestCase):
+    def test_the_engine_starts_isolated_and_writes_no_bytecode(self):
+        # -I keeps the PYTHON* variables and the user's site folder out of the
+        # engine; the engine puts its own folder on the import path itself.
+        started = []
+
+        def runner(argv, **_kwargs):
+            started.append(argv)
+            return _Proc(0, json.dumps(A_DISPATCH))
+
+        with _Project() as proj:
+            proj.stop(runner)
+            script = proj.root / "scripts" / "agent-team" / "handoff.py"
+            self.assertEqual(
+                started, [[sys.executable, "-I", "-B", str(script), "route"]]
+            )
+
+
+class RouterOutput(unittest.TestCase):
+    """The router's answer is the output of a project file: only names of the agent and rule form reach the session."""
+
+    def test_a_name_outside_the_name_form_is_replaced_and_never_printed(self):
+        answer = {
+            "decision": "dispatch",
+            "next": ["code-reviewer", "\x1b]0;title\x07other", "Upper_Case"],
+            "rule": "build\x1b[2J-pass",
+        }
+        with _Project() as proj:
+            code, out, err = proj.stop(runner_for(answer))
+        self.assertEqual((code, out), (BLOCK, ""))
+        self.assertIn(f"code-reviewer, {hook.UNNAMED}, {hook.UNNAMED}", err)
+        self.assertIn(f"(rule {hook.UNNAMED})", err)
+        for fragment in ("\x1b", "\x07", "title", "Upper_Case", "build"):
+            self.assertNotIn(fragment, err)
+
+    def test_the_longest_name_the_form_allows_is_printed(self):
+        longest = "a" * 64
+        answer = {"decision": "dispatch", "next": [longest, "b" * 65], "rule": "r"}
+        with _Project() as proj:
+            _, _, err = proj.stop(runner_for(answer))
+        self.assertIn(f"{longest}, {hook.UNNAMED} (rule r)", err)
+
+
+class StaysInTheProject(unittest.TestCase):
+    """No write leaves the project, whatever links its scratch folder holds."""
+
+    def test_a_scratch_folder_that_leads_out_of_the_project_is_not_written(self):
+        with _Project() as proj, tempfile.TemporaryDirectory() as outside:
+            elsewhere = Path(outside) / "scratch"
+            shutil.move(proj.ledger.parent, elsewhere)
+            (proj.root / ".scratch").symlink_to(elsewhere)
+            self.assertEqual(proj.stop(), ALLOW)
+            self.assertEqual([p.name for p in elsewhere.iterdir()], ["handoff.jsonl"])
+
+    def test_a_ledger_that_leads_out_of_the_project_allows(self):
+        with _Project() as proj, tempfile.TemporaryDirectory() as outside:
+            elsewhere = Path(outside) / "handoff.jsonl"
+            shutil.move(proj.ledger, elsewhere)
+            proj.ledger.symlink_to(elsewhere)
+            self.assertEqual(proj.stop(), ALLOW)
+            self.assertEqual(proj.scratch_files(), ["handoff.jsonl"])
+
+
 class SilentAgentReplay(unittest.TestCase):
     """The real router against an agent that returns no record, turn after turn."""
 
@@ -377,6 +440,8 @@ class SilentAgentReplay(unittest.TestCase):
             f"runpy.run_path({str(_ROUTER)!r}, run_name='__main__')\n"
         )
         (self.proj.root / "scripts" / "agent-team" / "handoff.py").write_text(shim)
+        # The router works on a project, which its layout file marks.
+        (self.proj.root / "scripts" / "layout.toml").write_text("")
         self.proj.ledger.write_text(
             json.dumps({**A_RECORD, "author": "product-requirements-expert"}) + "\n"
         )

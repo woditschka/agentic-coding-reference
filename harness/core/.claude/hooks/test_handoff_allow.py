@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The allow hook: sanctioned handoff.py commands allow, everything else defers, nothing denies."""
 
+import argparse
 import importlib.util
 import json
 import subprocess
@@ -41,9 +42,8 @@ SANCTIONED_COMMANDS = {
     "a_read_query": "python3 scripts/agent-team/handoff.py latest --type review-feedback --req-id REQ-DEMO-001",
     "the_route_query": "python3 scripts/agent-team/handoff.py route",
     "a_recorded_route": "python3 scripts/agent-team/handoff.py route --record --req-id REQ-DEMO-001",
-    "a_quoted_override_reason": (
-        "python3 scripts/agent-team/handoff.py route-override --req-id REQ-DEMO-001 "
-        '--next code-reviewer --reason "the owner ordered a second review"'
+    "a_read_of_the_human_records": (
+        "python3 scripts/agent-team/handoff.py latest --type human-decision --req-id REQ-DEMO-001"
     ),
     "an_option_sharing_a_first_letter_with_a_path_option": (
         "python3 scripts/agent-team/handoff.py show --last 5"
@@ -69,7 +69,12 @@ SANCTIONED_COMMANDS = {
 
 # The three options every subcommand accepts; each redirects the log, the
 # schema directory, or the layout file to a caller-chosen path.
-PATH_OPTIONS = ("--file", "--schemas", "--layout")
+PATH_OPTIONS = ("--file", "--schemas", "--layout", "--window-tiers")
+# The options of the engine that take a value and name no path. Any other
+# option that takes a value must be one the hook defers on.
+NO_PATH_OPTIONS = frozenset({"--req-id", "--type", "--next", "--reason", "--last"})
+# The engine beside this hook, in the source and in a project alike.
+_ENGINE = _HERE.parent.parent / "scripts" / "agent-team" / "handoff.py"
 EXPECTED_FORBIDDEN_METACHARS = frozenset("$`;&|>()")
 
 
@@ -88,7 +93,6 @@ class SanctionedCommands(unittest.TestCase):
             "latest",
             "next-retry",
             "route",
-            "route-override",
             "tier",
             "show",
             "view",
@@ -102,9 +106,72 @@ class SanctionedCommands(unittest.TestCase):
                 )
 
 
+def engine_value_options():
+    """Return each option of each engine subcommand that takes a value, by subcommand."""
+    spec = importlib.util.spec_from_file_location("handoff_entry_for_hook", _ENGINE)
+    engine = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(engine)
+    parser = engine.build_parser()
+    subcommands = next(
+        action.choices
+        for action in parser._actions
+        if isinstance(action, argparse._SubParsersAction)
+    )
+    return {
+        name: {
+            option
+            for action in subparser._actions
+            if action.nargs != 0
+            for option in action.option_strings
+        }
+        for name, subparser in subcommands.items()
+    }
+
+
 class DeferredCommands(unittest.TestCase):
     def assert_defers(self, command):
         self.assertIsNone(hook.decide(payload(command)))
+
+    def test_a_route_override_is_approved(self):
+        # The coordinator records one on its own; the engine never lets it lift a halt.
+        for command in (
+            "python3 scripts/agent-team/handoff.py route-override --req-id REQ-DEMO-001 "
+            '--next code-reviewer --reason "the owner ordered a second review"',
+            "python3 scripts/agent-team/handoff.py 'route-override' --req-id REQ-DEMO-001",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(hook.decide(payload(command)), hook.ALLOW_DECISION)
+
+    def test_a_human_decision_append_defers(self):
+        # Only this record lifts a standing halt.
+        for record_type in ("human-decision", "Human-Decision"):
+            with self.subTest(record_type=record_type):
+                self.assert_defers(
+                    f"python3 scripts/agent-team/handoff.py append {record_type} <<'EOF'\n"
+                    '{"type": "human-decision"}\n'
+                    "EOF"
+                )
+
+    def test_a_human_decision_append_without_a_heredoc_defers(self):
+        for command in (
+            "python3 scripts/agent-team/handoff.py append human-decision",
+            "python3 scripts/agent-team/handoff.py append -- human-decision",
+            "python3 scripts/agent-team/handoff.py append 'human-decision'",
+        ):
+            with self.subTest(command=command):
+                self.assert_defers(command)
+
+    def test_the_hook_defers_on_every_engine_option_that_names_a_path(self):
+        self.assertEqual(hook.PATH_OPTIONS, PATH_OPTIONS)
+        for subcommand, options in engine_value_options().items():
+            for option in sorted(options - NO_PATH_OPTIONS):
+                with self.subTest(subcommand=subcommand, option=option):
+                    self.assertIn(option, hook.PATH_OPTIONS)
+
+    def test_a_window_tiers_file_on_the_view_defers(self):
+        self.assert_defers(
+            "python3 scripts/agent-team/handoff.py view --window-tiers /etc/hosts"
+        )
 
     def test_every_forbidden_metacharacter_defers(self):
         for meta in sorted(hook.FORBIDDEN_METACHARS):

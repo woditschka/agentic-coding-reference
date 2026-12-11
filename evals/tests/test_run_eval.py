@@ -1919,6 +1919,8 @@ class SeedIntake(unittest.TestCase):
         core = run_eval.REPO / "harness" / "core"
         shutil.copytree(core / "scripts", ws / "scripts")
         shutil.copytree(core / "schemas", ws / "schemas")
+        # The engine works on the project the layout file marks.
+        (ws / "scripts" / "layout.toml").write_text("", encoding="utf-8")
         if not with_schema:
             (ws / "schemas" / "scratch" / "intake-decision.schema.json").unlink()
         return ws

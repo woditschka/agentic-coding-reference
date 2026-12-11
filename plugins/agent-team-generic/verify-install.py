@@ -5,23 +5,36 @@
 
 The plugin bundles engine.sha256, one checksum per engine file. Each copied
 file must match it, so a partial or damaged copy fails here and not in the
-middle of a slice. The smoke check then imports every engine module and asks
-each engine command for its help, on this machine's python3. Exit 0 healthy,
+middle of a slice. An entry in the engine folder the list does not name stops
+the check before any engine starts: Python would load it in place of a module.
+The smoke check then imports every engine module and asks each engine command
+for its help, on this machine's python3. Exit 0 healthy,
 1 a mismatch or a failed start, 2 usage. Runs from the read-only plugin
 cache and writes nothing; stdlib only.
 """
 
-import hashlib
+import os
 import subprocess
 import sys
 from pathlib import Path, PurePosixPath
-from typing import NamedTuple
+
+# The shared comparison sits in the plugin's hooks folder, beside the hooks
+# that load it; this script runs isolated (-I), so the folder joins the path.
+sys.path.insert(0, str(Path(__file__).resolve().parent / "hooks"))
+from engine_copies import (
+    MANIFEST,
+    Entry,
+    ManifestError,
+    changed,
+    read_manifest,
+    unlisted,
+    unlisted_notice,
+)
 
 USAGE = "usage: verify-install.py <plugin-root> <target-dir>"
 ARGS = 3
 USAGE_EXIT = 2
 FAILURE_EXIT = 1
-MANIFEST = "engine.sha256"
 ENGINE_DIR = "scripts/agent-team"
 SHOWN_PROBLEMS = 5
 START_TIMEOUT_S = 60
@@ -35,56 +48,19 @@ IMPORT_ALL = (
     "        importlib.import_module(name)\n"
     "    except Exception as exc:\n"
     "        failed = 1\n"
-    "        print(f'{name}: {type(exc).__name__}: {exc}', file=sys.stderr)\n"
+    "        print(f'{name}: {exc}', file=sys.stderr)\n"
     "raise SystemExit(failed)\n"
 )
 
 
-class VerifyError(Exception):
-    """A manifest this check cannot read."""
-
-
-class Entry(NamedTuple):
-    """One engine file of the manifest: its checksum and its project-relative path."""
-
-    digest: str
-    rel: str
-
-
-def read_manifest(path: Path) -> list[Entry]:
-    """Return the manifest's entries, refusing a line that is no checksum of a path inside the project."""
-    try:
-        lines = path.read_text(encoding="utf-8").splitlines()
-    except (OSError, UnicodeDecodeError) as exc:
-        raise VerifyError(f"{path} unreadable: {exc}") from exc
-    entries = []
-    for line in lines:
-        digest, _, rel = line.partition("  ")
-        parts = PurePosixPath(rel).parts
-        if not digest or not rel or ".." in parts or PurePosixPath(rel).is_absolute():
-            raise VerifyError(f"{path}: malformed line {line!r}")
-        entries.append(Entry(digest, rel))
-    if not entries:
-        raise VerifyError(f"{path} lists no engine file")
-    return entries
-
-
-def digest_of(path: Path) -> str:
-    """Return the SHA-256 of a file's bytes."""
-    with path.open("rb") as handle:
-        return hashlib.file_digest(handle, "sha256").hexdigest()
-
-
 def copy_problems(entries: list[Entry], target: Path) -> list[str]:
     """List every engine file that is missing from the target or differs from the plugin's."""
-    problems = []
-    for entry in entries:
-        path = target / entry.rel
-        if not path.is_file():
-            problems.append(f"{entry.rel}: missing")
-        elif digest_of(path) != entry.digest:
-            problems.append(f"{entry.rel}: differs from the plugin's copy")
-    return problems
+    return [
+        f"{rel}: differs from the plugin's copy"
+        if os.path.lexists(target / rel)
+        else f"{rel}: missing"
+        for rel in changed(entries, target)
+    ]
 
 
 def engine_modules(entries: list[Entry]) -> list[str]:
@@ -111,8 +87,10 @@ def engine_commands(entries: list[Entry]) -> list[str]:
 
 def _start(argv: list[str], cwd: Path) -> str:
     """Run one child under this interpreter and return its failure text, empty when it exits 0."""
-    # -E keeps the caller's PYTHON* variables off the child's path; -B keeps
-    # bytecode out of the project.
+    # The child needs the engine folder first on its import path, so it runs
+    # without -I: the caller checks that folder for unlisted entries first.
+    # -E keeps the caller's PYTHON* variables off the path; -B keeps bytecode
+    # out of the project.
     try:
         result = subprocess.run(
             [sys.executable, "-E", "-B", *argv],
@@ -122,11 +100,13 @@ def _start(argv: list[str], cwd: Path) -> str:
             timeout=START_TIMEOUT_S,
             check=False,
         )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        return f"{type(exc).__name__}: {exc}"
+    except subprocess.TimeoutExpired:
+        return f"gave no answer within {START_TIMEOUT_S} seconds"
+    except OSError as exc:
+        return f"did not start ({exc.strerror or exc})"
     if result.returncode == 0:
         return ""
-    return result.stderr.strip() or f"exit {result.returncode}"
+    return result.stderr.strip() or f"exited with code {result.returncode}"
 
 
 def start_problems(entries: list[Entry], target: Path) -> list[str]:
@@ -164,16 +144,43 @@ def main(argv: list[str]) -> int:
     plugin, target = Path(argv[1]), Path(argv[2])
     try:
         entries = read_manifest(plugin / MANIFEST)
-    except VerifyError as exc:
-        print(f"verify: {exc}", file=sys.stderr)
+        problems = copy_problems(entries, target)
+        extra = unlisted(entries, target)
+    except ManifestError as exc:
+        print(f"verify: {_printable(str(exc))}", file=sys.stderr)
         return FAILURE_EXIT
-    problems = copy_problems(entries, target)
+    except OSError as exc:
+        where = f" at {exc.filename}" if exc.filename else ""
+        print(
+            _printable(
+                f"verify: an engine file{where} could not be read "
+                f"({exc.strerror or exc}), so the install was not checked. "
+                "Run the plugin's materialize skill again."
+            ),
+            file=sys.stderr,
+        )
+        return FAILURE_EXIT
     if problems:
-        _report("the copied engines do not match the plugin", problems)
+        _report(
+            "these engine files in the project are missing or differ from the "
+            "plugin's, so the install is incomplete. Run the plugin's "
+            "materialize skill again; if they still differ, reinstall the plugin.",
+            problems,
+        )
+    if extra:
+        # Checked before the first start: an engine started beside such a
+        # file would load it.
+        print(f"verify: {_printable(unlisted_notice(extra))}", file=sys.stderr)
+    if problems or extra:
         return FAILURE_EXIT
     problems = start_problems(entries, target)
     if problems:
-        _report("the copied engines do not start on this machine", problems)
+        _report(
+            "these engines do not start on this machine's python3, so the "
+            "install is incomplete. Resolve the error each line names, then "
+            "run the plugin's materialize skill again.",
+            problems,
+        )
         return FAILURE_EXIT
     print(
         f"verified: {len(entries)} engine file(s) match the plugin; "

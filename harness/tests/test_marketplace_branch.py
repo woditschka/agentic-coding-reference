@@ -13,12 +13,15 @@ from test_push_gate import REPO, PushGateCase
 
 SCRIPT = "harness/marketplace-branch.sh"
 TEMPLATE = "harness/marketplace/branch-readme.md"
+IGNORES = "harness/marketplace/branch-gitignore"
+THE_BRANCH_IGNORES = [".DS_Store", "Thumbs.db", "__pycache__/", "*.pyc"]
 BRANCH = "marketplace"
 A_RELEASE = "1.2.3"
 THE_NEXT_RELEASE = "1.2.4"
 A_PLUGIN_FILE = "plugins/agent-team-x/skills/a/SKILL.md"
 BRANCH_FILES = [
     ".claude-plugin/marketplace.json",
+    ".gitignore",
     "LICENSE",
     "README.md",
     A_PLUGIN_FILE,
@@ -28,7 +31,7 @@ BRANCH_FILES = [
 class BranchCase(PushGateCase):
     def setUp(self):
         super().setUp()
-        for path in (SCRIPT, TEMPLATE):
+        for path in (SCRIPT, TEMPLATE, IGNORES):
             target = self.work / path
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(REPO / path, target)
@@ -82,6 +85,21 @@ class Build(BranchCase):
         self.built()
 
         self.assertEqual(self.branch_files(), BRANCH_FILES)
+
+    def test_the_ignore_file_keeps_system_and_bytecode_files_out(self):
+        self.built()
+
+        ignores = self.git("show", f"{BRANCH}:.gitignore").splitlines()
+        for line in THE_BRANCH_IGNORES:
+            self.assertIn(line, ignores)
+
+    def test_a_release_cut_before_the_ignore_file_builds_without_it(self):
+        self.git("rm", "-q", IGNORES)
+        self.release(THE_NEXT_RELEASE)
+
+        self.built(THE_NEXT_RELEASE)
+
+        self.assertNotIn(".gitignore", self.branch_files())
 
     def test_the_readme_names_the_release(self):
         self.built()

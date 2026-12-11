@@ -3,22 +3,23 @@
   "plugins": {
     "agent-team-generic": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "bb475938617eed538a1e446a1b19d571cab8c975c64a4ee2d2c97a35acf628d4",
+      "digest": "47ba8ca4a9b64ac4d3d35e5d7cd1ca58826d43cbb6d092259d0ccf17336f140c",
       "findings": {
         "AS1 skills/audit-agents/SKILL.md": 1,
         "AS1 skills/materialize/procedure.md": 1,
         "AS3 retired-paths.txt": 1,
         "AS3 skills/audit-agents/SKILL.md": 2,
+        "AST3 hooks/engine_copies.py": 2,
         "AST3 init.py": 2,
-        "AST4 _engine/scripts/agent-team/backlog.py": 2,
-        "AST4 _engine/scripts/agent-team/changeset/git_facts.py": 3,
-        "AST4 _engine/scripts/agent-team/doctor.py": 2,
+        "AST4 _engine/scripts/agent-team/backlog.py": 1,
+        "AST4 _engine/scripts/agent-team/gitcall.py": 1,
         "AST4 _engine/scripts/agent-team/handoff/grading_engine.py": 1,
-        "AST4 _engine/scripts/agent-team/handoff/repository.py": 1,
         "AST4 init.py": 3,
         "AST4 verify-install.py": 1,
+        "AST7 _engine/scripts/agent-team/handoff.py": 2,
         "BH1 hooks/hooks.json": 1,
         "E3 _engine/scripts/agent-team/grading/coverage.py": 1,
+        "EA2 SECURITY.md": 1,
         "EA2 _engine/scripts/agent-team/grading/contracts.py": 1,
         "EA2 _engine/scripts/agent-team/grading/planner.py": 1,
         "EA2 skills/change-grading/SKILL.md": 2,
@@ -28,6 +29,7 @@
         "P2 skills/doctor/templates/ubiquitous-language.md": 1,
         "RA1 skills/review-workflow/SKILL.md": 1,
         "RA2 rules-file/managed-chapters.md": 1,
+        "TM1 setup.sh": 1,
         "TM1 skills/prepare-ship/SKILL.md": 6,
         "TM3 skills/security-checks/SKILL.md": 1
       },
@@ -47,29 +49,30 @@
       ],
       "score": 100,
       "severities": {
-        "HIGH": 16,
-        "LOW": 1,
-        "MEDIUM": 26
+        "HIGH": 17,
+        "LOW": 3,
+        "MEDIUM": 23
       }
     },
     "agent-team-go": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "d6d4ae5e0bcd654b93061eb5f0be2c02358146167bba26edffea77c87715081f",
+      "digest": "eac5e6fa8e57c450f13c39fdea53568dabdf5dbe92f8cea4378f76ad35dad24e",
       "findings": {
         "AS1 skills/audit-agents/SKILL.md": 1,
         "AS1 skills/materialize/procedure.md": 1,
         "AS3 retired-paths.txt": 1,
         "AS3 skills/audit-agents/SKILL.md": 2,
+        "AST3 hooks/engine_copies.py": 2,
         "AST3 init.py": 2,
-        "AST4 _engine/scripts/agent-team/backlog.py": 2,
-        "AST4 _engine/scripts/agent-team/changeset/git_facts.py": 3,
-        "AST4 _engine/scripts/agent-team/doctor.py": 2,
+        "AST4 _engine/scripts/agent-team/backlog.py": 1,
+        "AST4 _engine/scripts/agent-team/gitcall.py": 1,
         "AST4 _engine/scripts/agent-team/handoff/grading_engine.py": 1,
-        "AST4 _engine/scripts/agent-team/handoff/repository.py": 1,
         "AST4 init.py": 3,
         "AST4 verify-install.py": 1,
+        "AST7 _engine/scripts/agent-team/handoff.py": 2,
         "BH1 hooks/hooks.json": 1,
         "E3 _engine/scripts/agent-team/grading/coverage.py": 1,
+        "EA2 SECURITY.md": 1,
         "EA2 _engine/scripts/agent-team/grading/contracts.py": 1,
         "EA2 _engine/scripts/agent-team/grading/planner.py": 1,
         "EA2 skills/change-grading/SKILL.md": 2,
@@ -81,6 +84,7 @@
         "P2 skills/doctor/templates/ubiquitous-language.md": 1,
         "RA1 skills/review-workflow/SKILL.md": 1,
         "RA2 rules-file/managed-chapters.md": 1,
+        "TM1 setup.sh": 1,
         "TM1 skills/prepare-ship/SKILL.md": 6
       },
       "open": {},
@@ -99,29 +103,30 @@
       ],
       "score": 100,
       "severities": {
-        "HIGH": 16,
-        "LOW": 1,
-        "MEDIUM": 29
+        "HIGH": 17,
+        "LOW": 3,
+        "MEDIUM": 26
       }
     },
     "agent-team-spring-boot": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "78adbda0e2179bec404a7e09251043bc577c4a3be29e2a94ec594baec2a65edb",
+      "digest": "51ccf0ecf021f66ffe500b0244b2880df2b6e01943210cb6d585ac527fe33931",
       "findings": {
         "AS1 skills/audit-agents/SKILL.md": 1,
         "AS1 skills/materialize/procedure.md": 1,
         "AS3 retired-paths.txt": 1,
         "AS3 skills/audit-agents/SKILL.md": 2,
+        "AST3 hooks/engine_copies.py": 2,
         "AST3 init.py": 2,
-        "AST4 _engine/scripts/agent-team/backlog.py": 2,
-        "AST4 _engine/scripts/agent-team/changeset/git_facts.py": 3,
-        "AST4 _engine/scripts/agent-team/doctor.py": 2,
+        "AST4 _engine/scripts/agent-team/backlog.py": 1,
+        "AST4 _engine/scripts/agent-team/gitcall.py": 1,
         "AST4 _engine/scripts/agent-team/handoff/grading_engine.py": 1,
-        "AST4 _engine/scripts/agent-team/handoff/repository.py": 1,
         "AST4 init.py": 3,
         "AST4 verify-install.py": 1,
+        "AST7 _engine/scripts/agent-team/handoff.py": 2,
         "BH1 hooks/hooks.json": 1,
         "E3 _engine/scripts/agent-team/grading/coverage.py": 1,
+        "EA2 SECURITY.md": 1,
         "EA2 _engine/scripts/agent-team/grading/contracts.py": 1,
         "EA2 _engine/scripts/agent-team/grading/planner.py": 1,
         "EA2 skills/change-grading/SKILL.md": 2,
@@ -133,6 +138,7 @@
         "P2 skills/doctor/templates/ubiquitous-language.md": 1,
         "RA1 skills/review-workflow/SKILL.md": 1,
         "RA2 rules-file/managed-chapters.md": 1,
+        "TM1 setup.sh": 1,
         "TM1 skills/prepare-ship/SKILL.md": 6
       },
       "open": {},
@@ -151,9 +157,9 @@
       ],
       "score": 100,
       "severities": {
-        "HIGH": 16,
-        "LOW": 1,
-        "MEDIUM": 29
+        "HIGH": 17,
+        "LOW": 3,
+        "MEDIUM": 26
       }
     }
   },

@@ -48,7 +48,7 @@ Init overlays `harness/init/core/` then `harness/init/stacks/<stack>/` (stack wi
 | `harness/init/core/.vibe/hooks.toml` | `.vibe/hooks.toml` | — (same condition: four entries. The stop guard on `post_agent` and the agent roster notice on `session_start` fail open; the message guard and the spawn guard on `pre_tool` are `strict` and deny) |
 | `harness/core/.claude/skills/doctor/templates/*` | `docs/` roster (see below) | `{{PROJECT_NAME}}`, `{{HARNESS_DATE}}` |
 | `harness/stacks/<stack>/.claude/skills/doctor/templates/<brief>.realization.md` | the brief's `## Language Realization` section | — (the stack's realization of the brief; a stack without one leaves the section to the owner) |
-| `harness/init/core/gitignore-runtime.txt` | appended to `.gitignore` | — (manifest: the runtime paths + `.scratch/`; copy: only `.scratch/`) |
+| `harness/init/core/gitignore-runtime.txt` | appended to `.gitignore` | — (every channel: `.scratch/` and the local files of the agent tools, bytecode and system metadata; manifest adds the runtime paths) |
 
 The `docs/` roster maps the doctor templates to project briefs; `adr-README.md` is renamed to `docs/adr/README.md`:
 
