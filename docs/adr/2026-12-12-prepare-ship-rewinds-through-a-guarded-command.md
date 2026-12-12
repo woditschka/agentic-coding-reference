@@ -1,6 +1,8 @@
 # Prepare-Ship Rewinds Through a Guarded Command
 
-**Status:** Accepted
+**Status:** Accepted (the move, the clean check, the detached HEAD, the backup and the failed move amended by [2026-12-12](2026-12-12-the-rewind-moves-by-a-checkout-that-overwrites-nothing.md))
+
+> The move is a checkout that overwrites no file outside a commit, where this record names a hard reset. The clean check covers the tracked files and the index, and a detached HEAD is refused. The backup is written once the move has landed. A move git does not make is reported in git's words, and the command moves nothing back. The command, its other checks, the backup ref and the permission rule stand. The amending record holds the Implementation.
 
 ## Context
 

@@ -224,3 +224,4 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-12-07** — Move the OpenCode target to OpenCode 2 in its native form ([ADR](adr/2026-12-07-the-opencode-target-moves-to-opencode-2.md)).
 - **2026-12-10** — Compare the plugin's copied engines with its checksum list at session start, in the doctor and before approval; the launcher design is measured and set aside ([ADR](adr/2026-12-10-the-plugin-keeps-its-engines-in-the-project.md)).
 - **2026-12-12** — Time every battery step and run parallel-safe suites, the sample installs and the eval view check beside each other; a full run falls from 18 to 8 minutes ([ADR](adr/2026-12-12-the-battery-runs-marked-suites-beside-each-other.md)).
+- **2026-12-12** — Move the `/prepare-ship` rewind into a guarded command that drops no pushed commit and overwrites no file outside a commit ([ADR](adr/2026-12-12-prepare-ship-rewinds-through-a-guarded-command.md)).

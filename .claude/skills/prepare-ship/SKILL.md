@@ -24,7 +24,7 @@ The procedure is the core skill's
 ([`harness/core/.claude/skills/prepare-ship/SKILL.md`](../../../harness/core/.claude/skills/prepare-ship/SKILL.md)):
 precondition, inventory, fold, group, confirm once, rewrite, verify, verdict. This
 front-end states the root's values for the six bindings the core skill names,
-four further names the procedure uses at the root, and the additions the
+seven further names the procedure uses at the root, and the additions the
 root's own docs need
 ([the publication-boundary ADR](../../../docs/adr/2026-06-07-the-decision-log.md)).
 
@@ -39,6 +39,8 @@ root's own docs need
 | the boundaries `<P>` and `<B>` | the merge base of `origin/main` and HEAD, one 40-hex SHA carried as a literal. The main-only root tracks the published branch, so both boundaries coincide |
 | the published ref, `<PUB>` | `origin/HEAD`, which resolves to `origin/main` |
 | the green gate at HEAD | the battery, green at every commit under the maintainer loop's tier 0 and enforced at push. Tier 1 on the substantive commits is the owner's (maintainer loop step 3) |
+| the rewind command, in steps 3 and 6 | `python3 harness/core/scripts/agent-team/rewind_unpublished_commits.py --to <commit>` on every call: the root holds no `scripts/agent-team/` |
+| where step 6 runs | Outside the command sandbox, all of it, when the range touches a folder the sandbox denies, such as `.claude/skills/`. The rewind refuses such a range inside the sandbox and names the folder. The picks, the commits and the recovery write the same paths |
 | the `next` skill's REQ ids | none; the root has no PRD |
 | the attribution trailer | the `Co-Authored-By` line the root commit convention requires |
 | the push, the user's own | `scripts/push.sh`, never a bare `git push`: it lists the range and the release tags, asks once, runs the battery, then pushes |
