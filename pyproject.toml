@@ -145,6 +145,8 @@ files = [
     "harness/registry.py",
     "harness/write_guard.py",
     "harness/differential.py",
+    "harness/task_runner.py",
+    "harness/contract-nets.py",
     "harness/replay-ledgers.py",
     "harness/fuzz-handoff.py",
     "harness/fuzz-grading.py",

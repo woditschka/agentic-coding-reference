@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """The differential runner: normalization masks stamps and crashes, and one tree against itself is no difference."""
 
+import contextlib
+import io
 import sys
 import tempfile
 import unittest
@@ -64,6 +66,41 @@ class Comparison(unittest.TestCase):
         self.assertIn(f"DIFF {A_LABEL}", text)
         self.assertIn(f"baseline:  rc={baseline.code}", text)
         self.assertIn(f"candidate: rc={candidate.code}", text)
+
+
+class ExitCode(unittest.TestCase):
+    """A net's exit code says one of three things, and an error is never read as a difference."""
+
+    def test_the_three_codes_keep_their_numbers(self):
+        self.assertEqual(
+            (
+                differential.EXIT_NO_DIFFERENCE,
+                differential.EXIT_DIFFERENCE,
+                differential.EXIT_COULD_NOT_RUN,
+            ),
+            (0, 1, 2),
+        )
+
+    def test_a_nets_own_code_is_returned(self):
+        self.assertEqual(differential.exit_code(len, ["a"]), 1)
+
+    def test_an_error_the_net_did_not_expect_is_could_not_run_with_its_traceback(self):
+        def main(_argv):
+            raise OSError("an unreadable ledger")
+
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code = differential.exit_code(main, [])
+
+        self.assertEqual(code, differential.EXIT_COULD_NOT_RUN)
+        self.assertIn("OSError: an unreadable ledger", err.getvalue())
+
+    def test_an_interrupt_is_not_swallowed(self):
+        def main(_argv):
+            raise KeyboardInterrupt
+
+        with self.assertRaises(KeyboardInterrupt):
+            differential.exit_code(main, [])
 
 
 if __name__ == "__main__":

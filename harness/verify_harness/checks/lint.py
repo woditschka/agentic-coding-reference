@@ -407,8 +407,8 @@ IMPORT_ALLOWED: dict[str, set[str]] = {
 IMPORT_ENTRIES = ("handoff.py", "grading.py", "changeset.py")
 
 # The battery's own package, keyed by path relative to harness/verify_harness:
-# launcher → checks → battery → text. registry is an external import and
-# stays invisible; the hyphenated launcher is not an importable module.
+# launcher → checks → battery → text. registry and task_runner are external
+# imports and stay invisible; the hyphenated launcher is not an importable module.
 VERIFY_HARNESS_LOCAL_ROOTS = {"verify_harness"}
 VERIFY_HARNESS_ALLOWED: dict[str, set[str]] = {
     "__init__.py": set(),

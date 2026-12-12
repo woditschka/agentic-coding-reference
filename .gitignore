@@ -37,5 +37,9 @@ Thumbs.db
 # them); per checkout, never committed.
 /.battery-times/
 
+# The contract nets' seconds, one file per run (harness/contract-nets.py writes
+# them); per checkout, never committed.
+/.contract-net-times/
+
 # The owner's private ideas list (the ideas skill); never committed.
 /ideas.md

@@ -50,8 +50,18 @@ harness/
 │                    nets. Each runs a shipped command through a baseline checkout and
 │                    this tree and diffs what both print: the recorded eval ledgers, the
 │                    handoff commands over synthetic ledgers, and the change-set and
-│                    grading commands over synthetic projects. Run before a refactor
-│                    commit; a behavior-preserving change prints no difference.
+│                    grading commands over synthetic projects. A behavior-preserving
+│                    change prints no difference. Exit 0 for no difference, 1 for
+│                    differences, 2 for a net that could not run.
+├── contract-nets.py  Runs the three contract nets at the same time against one
+│                    baseline and reports them as one: each net's output, its count,
+│                    verdict and seconds, then the set's verdict. Run before a refactor
+│                    commit. Writes the seconds to .contract-net-times/, one file per
+│                    run.
+├── task_runner.py   Runs tasks, each in order or beside the others, times every one
+│                    and reports each as it finishes. The battery's suite runner and
+│                    the ledger replay hand it their work; VERIFY_HARNESS_WORKERS
+│                    sets how many run at once.
 ├── package-marketplace.py  Render /harness into one plugin per stack.
 ├── propagate-harness.sh  Propagate + verify: render agent mirrors and the gitignore
 │                    block, materialize the samples, package-marketplace, then the battery.
@@ -125,11 +135,12 @@ harness/
 │                    generic stack.
 ├── verify_harness/      The battery's domain package (ADR 2026-07-18, now in 2026-07-06-the-python-core):
 │                    text.py (pure helpers), battery.py (aggregator + run harness),
-│                    suite_runner.py (runs the Python suites, the marked ones beside
-│                    each other), and checks/ (the step functions grouped by the
-│                    evidence they read — lint, sync, suites). Import graph launcher →
-│                    checks → battery → text, with suite_runner under checks/suites
-│                    alone, checker-enforced by battery step 1g.
+│                    suite_runner.py (runs the Python suites as tasks of
+│                    task_runner.py, the marked ones beside each other), and checks/
+│                    (the step functions grouped by the evidence they read — lint,
+│                    sync, suites). Import graph launcher → checks → battery → text,
+│                    with suite_runner under checks/suites alone, checker-enforced by
+│                    battery step 1g.
 └── verify-harness.py    Local deterministic gate — every mechanical check, lint to the real
                      plugin install; the step list lives in the script header. Tier 0
                      of the maintainer loop and the mechanical layer of /audit-harness;

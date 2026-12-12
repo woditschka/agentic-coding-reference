@@ -11,6 +11,7 @@ from pathlib import Path
 
 import registry
 from registry import ALL_TOOLS, STACKS
+from task_runner import worker_count
 
 from verify_harness.battery import (
     Battery,
@@ -23,7 +24,6 @@ from verify_harness.suite_runner import (
     run_jobs,
     script_jobs,
     tree_jobs,
-    worker_count,
 )
 from verify_harness.text import HERE, ROOT, read_text, rel
 

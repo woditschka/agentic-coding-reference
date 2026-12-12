@@ -6,8 +6,6 @@ import json
 import subprocess
 import sys
 import tempfile
-import threading
-import time
 import unittest
 from pathlib import Path
 
@@ -19,7 +17,6 @@ from verify_harness import suite_runner
 
 SOME_FOLDER = Path("/some/toolbox")
 SOME_CORES = 4
-A_JOBS_DWELL_S = 0.05
 
 
 def finished(ran=0, *, code=0, out=""):
@@ -36,25 +33,6 @@ def job(label, *, parallel, tests=None):
         parallel=parallel,
         tests=tests,
     )
-
-
-class WorkerCount(unittest.TestCase):
-    """The variable sets the jobs run at once; anything else leaves the core count."""
-
-    def test_a_positive_number_is_taken(self):
-        self.assertEqual(suite_runner.worker_count({suite_runner.WORKERS_VAR: "1"}), 1)
-
-    def test_zero_text_and_absence_fall_back_to_the_cores(self):
-        cores = suite_runner.os.cpu_count() or 1
-        for environ in (
-            {},
-            {suite_runner.WORKERS_VAR: "0"},
-            {suite_runner.WORKERS_VAR: "x"},
-            {suite_runner.WORKERS_VAR: "\u00b2"},
-            {suite_runner.WORKERS_VAR: "9" * 5000},
-        ):
-            with self.subTest(environ=environ):
-                self.assertEqual(suite_runner.worker_count(environ), cores)
 
 
 class ScriptMark(unittest.TestCase):
@@ -169,70 +147,6 @@ class ScriptPlan(unittest.TestCase):
             [(j.label, j.parallel, j.tests) for j in jobs],
             [(str(marked), True, None), (str(plain), False, None)],
         )
-
-
-class Schedule(unittest.TestCase):
-    """Serial jobs never overlap one another; parallel jobs run beside them."""
-
-    def test_serial_jobs_run_in_order_and_never_two_at_once(self):
-        running, most, order = [0], [0], []
-        lock = threading.Lock()
-
-        def run(argv, _cwd):
-            with lock:
-                running[0] += 1
-                most[0] = max(most[0], running[0])
-                order.append(argv[1])
-            # Long enough for a job started beside this one to be counted.
-            time.sleep(A_JOBS_DWELL_S)
-            with lock:
-                running[0] -= 1
-            return finished(1)
-
-        jobs = [job(name, parallel=False) for name in ("first", "second", "third")]
-        suite_runner.run_jobs(jobs, workers=SOME_CORES, run=run)
-        self.assertEqual((order, most[0]), (["first", "second", "third"], 1))
-
-    def test_an_interrupt_stops_the_chain_after_the_job_it_is_in(self):
-        started = []
-
-        def run(argv, _cwd):
-            started.append(argv[1])
-            if argv[1] == "interrupted":
-                raise KeyboardInterrupt
-            time.sleep(A_JOBS_DWELL_S)
-            return finished(1)
-
-        jobs = [
-            job("first", parallel=False),
-            job("second", parallel=False),
-            job("interrupted", parallel=True),
-        ]
-        with self.assertRaises(KeyboardInterrupt):
-            suite_runner.run_jobs(jobs, workers=SOME_CORES, run=run)
-        self.assertNotIn("second", started)
-
-    def test_parallel_jobs_overlap_the_serial_chain(self):
-        both_started = threading.Barrier(2, timeout=5)
-
-        def run(_argv, _cwd):
-            both_started.wait()
-            return finished(1)
-
-        jobs = [job("serial", parallel=False), job("beside", parallel=True)]
-        outcome = suite_runner.run_jobs(jobs, workers=SOME_CORES, run=run)
-        self.assertEqual(outcome.ran, 2)
-
-    def test_one_worker_still_runs_every_job(self):
-        jobs = [
-            job("a", parallel=False),
-            job("b", parallel=True),
-            job("c", parallel=True),
-        ]
-        outcome = suite_runner.run_jobs(
-            jobs, workers=1, run=lambda argv, cwd: finished(2)
-        )
-        self.assertEqual(outcome.ran, 6)
 
 
 class Tally(unittest.TestCase):

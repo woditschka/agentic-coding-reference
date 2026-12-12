@@ -74,6 +74,11 @@ spawns = ["bash"]
 why    = "the outer loop's candidate set: bash sources the project-owned scripts/backlog.sh connector (argv-passed path and id, never interpolated)"
 
 [[sanctioned_spawner]]
+path   = "harness/contract-nets.py"
+spawns = ["sys.executable"]
+why    = "runs the three contract nets at the same time: each is started as its own process with the baseline's path as an argument"
+
+[[sanctioned_spawner]]
 path   = "harness/differential.py"
 spawns = ["sys.executable"]
 why    = "the contract nets' runner: replay-ledgers, fuzz-handoff, and fuzz-grading run a shipped script from two checkouts and compare what each prints"

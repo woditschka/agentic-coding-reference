@@ -762,7 +762,7 @@ def compare_project(
 
 
 def main(argv: list[str]) -> int:
-    """Fuzz both trees and print every difference; exit 1 when any exists."""
+    """Fuzz both trees and print every difference; exit 1 when any exists, 2 when the net could not run."""
     parser = argparse.ArgumentParser(
         description="differential fuzz of the grading commands"
     )
@@ -783,7 +783,7 @@ def main(argv: list[str]) -> int:
         baseline = differential.resolve_tree(args.baseline, differential.GRADING)
     except ValueError as exc:
         print(exc, file=sys.stderr)
-        return 2
+        return differential.EXIT_COULD_NOT_RUN
     generator = Generator(args.seed, workspaces=not args.single_repository)
     trees = differential.Trees(baseline, ROOT)
     differences = 0
@@ -793,8 +793,10 @@ def main(argv: list[str]) -> int:
                 differences += 1
                 print(differential.report(difference))
     print(f"seed {args.seed}: {args.count} projects, {differences} differences")
-    return 1 if differences else 0
+    return (
+        differential.EXIT_DIFFERENCE if differences else differential.EXIT_NO_DIFFERENCE
+    )
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv))
+    raise SystemExit(differential.exit_code(main, sys.argv))

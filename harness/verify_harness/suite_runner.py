@@ -12,21 +12,23 @@ Two kinds of suite become jobs. A discovery tree gives one job per marked
 class and one job for all the others. A list of suite scripts gives one job
 per script. A tree's run counts the tests discovery listed against the tests
 that ran, so a class a job dropped fails the step; a script is held to its
-exit code, since only the script can count its tests.
+exit code, since only the script can count its tests. The scheduling itself,
+serial chain, workers, timing and interrupt, is the task runner's; this module
+turns a suite process into one of its tasks and reads what unittest printed.
 """
 
 import ast
+import functools
 import json
-import os
 import re
 import subprocess
 import sys
-import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+
+from task_runner import RunResult, Task, TaskRunner
 
 # The decorator's name, the attribute it sets on a class, and the module-level
 # name a file assigns the decorator to. The runner imports no test tree's
@@ -34,15 +36,10 @@ from pathlib import Path
 MARK_NAME = "parallel_safe"
 CLASS_MARK = "PARALLEL_SAFE"
 FILE_MARK = "suite_mark"
-# Sets the number of jobs run at once; 1 runs every job after the one before,
-# the way to tell a test that fails only in company from one that fails alone.
-WORKERS_VAR = "VERIFY_HARNESS_WORKERS"
 RAN = re.compile(r"^Ran (\d+) tests?", re.MULTILINE)
 # A listed class name becomes an argument of the job's command, so it is held
 # to a dotted Python name; anything else could be read as an option.
 CLASS_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*")
-# The longest value of the workers variable that is read as a number.
-MAX_WORKER_DIGITS = 4
 # A listing entry is a test count and the file's mark.
 LISTING_FIELDS = 2
 
@@ -119,15 +116,6 @@ def _run(argv: Sequence[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         list(argv), capture_output=True, text=True, cwd=cwd, check=False
     )
-
-
-def worker_count(environ: Mapping[str, str] = os.environ) -> int:
-    """Return the jobs run at once: the variable's positive number, else the core count."""
-    raw = environ.get(WORKERS_VAR, "")
-    plain = raw.isascii() and raw.isdigit() and len(raw) <= MAX_WORKER_DIGITS
-    if plain and int(raw) > 0:
-        return int(raw)
-    return os.cpu_count() or 1
 
 
 def _is_the_mark(node: ast.expr) -> bool:
@@ -261,62 +249,33 @@ def tree_jobs(cwd: Path, run: Run = _run) -> list[Job] | None:
     return plan_tree(listing.stdout, cwd)
 
 
-def run_jobs(
+def tally(
     jobs: Sequence[Job],
-    *,
-    workers: int,
-    run: Run = _run,
-    clock: Callable[[], float] = time.monotonic,
+    result: RunResult[subprocess.CompletedProcess[str]],
 ) -> Outcome:
-    """Run the jobs, the serial ones in order on one worker and the others beside them."""
-    serial = [job for job in jobs if not job.parallel]
-    parallel = [job for job in jobs if job.parallel]
-
-    def timed(job: Job) -> tuple[subprocess.CompletedProcess[str], float]:
-        started = clock()
-        result = run(job.argv, job.cwd)
-        return result, clock() - started
-
-    stopped = threading.Event()
-
-    def run_chain() -> list[tuple[subprocess.CompletedProcess[str], float]]:
-        results = []
-        for job in serial:
-            if stopped.is_set():
-                break
-            results.append(timed(job))
-        return results
-
-    started = clock()
-    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        try:
-            chain = pool.submit(run_chain)
-            beside = list(pool.map(timed, parallel))
-            finished = [
-                *zip(serial, chain.result(), strict=True),
-                *zip(parallel, beside, strict=True),
-            ]
-        except BaseException:
-            # An interrupt reaches this thread alone. The jobs not yet started
-            # are dropped and the chain stops after the job it is in, so the
-            # run ends with the jobs already running.
-            stopped.set()
-            pool.shutdown(wait=False, cancel_futures=True)
-            raise
-    wall = clock() - started
+    """Sum what the finished jobs printed: the tests run, each failure's output, and each job's seconds."""
     ran = 0
     failures = []
     times = []
-    # The serial jobs report first and each group keeps its order, so a
-    # failure reads the same on every run.
-    for job, (result, seconds) in finished:
+    # The serial jobs come first and each group keeps its order, so a failure
+    # reads the same on every run.
+    for finished_task in sorted(result.finished, key=lambda done: done.task.parallel):
+        process = finished_task.result
+        label = finished_task.task.label
         # unittest prints its count last, so the last match is the job's own;
         # a test that echoes another run's output comes before it.
-        counted = RAN.findall(result.stderr)
+        counted = RAN.findall(process.stderr)
         ran += int(counted[-1]) if counted else 0
-        times.append(JobTime(label=job.label, seconds=seconds, parallel=job.parallel))
-        if result.returncode != 0:
-            failures.append((job.label, result.stdout + result.stderr))
+        # A time holds no process output: the battery writes it to a record.
+        times.append(
+            JobTime(
+                label=label,
+                seconds=finished_task.seconds,
+                parallel=finished_task.task.parallel,
+            )
+        )
+        if process.returncode != 0:
+            failures.append((label, process.stdout + process.stderr))
     counts = [job.tests for job in jobs]
     listed = (
         None if None in counts else sum(count for count in counts if count is not None)
@@ -326,5 +285,20 @@ def run_jobs(
         listed=listed,
         failures=tuple(failures),
         times=tuple(times),
-        wall=wall,
+        wall=result.seconds,
     )
+
+
+def run_jobs(
+    jobs: Sequence[Job],
+    *,
+    workers: int,
+    run: Run = _run,
+    clock: Callable[[], float] = time.monotonic,
+) -> Outcome:
+    """Run the jobs, the serial ones in order on one worker and the others beside them."""
+    tasks = [
+        Task(job.label, functools.partial(run, job.argv, job.cwd), job.parallel)
+        for job in jobs
+    ]
+    return tally(jobs, TaskRunner(workers, clock).run(tasks))

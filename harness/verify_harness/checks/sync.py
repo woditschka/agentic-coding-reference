@@ -1934,11 +1934,13 @@ def check_roster_sync(b: Battery) -> None:
 def _outside_placeholder_scan(folder: Path) -> bool:
     """Name the folders the placeholder gate stays out of."""
     # evals/.runs holds whole repo copies whose tokens belong to sources the
-    # gate already scans; .battery-times holds the battery's own run files.
+    # gate already scans; .battery-times and .contract-net-times hold the run
+    # files of the battery and of the contract nets.
     return folder in (
         ROOT / ".git",
         ROOT / "evals" / ".runs",
         ROOT / ".battery-times",
+        ROOT / ".contract-net-times",
     ) or (folder.name == "__pycache__")
 
 

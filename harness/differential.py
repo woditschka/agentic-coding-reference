@@ -10,6 +10,8 @@ agree. Stdlib only.
 import re
 import subprocess
 import sys
+import traceback
+from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
@@ -21,6 +23,11 @@ HANDOFF = "handoff.py"
 GRADING = "grading.py"
 SAMPLE = Path("samples") / "java-spring-boot"
 LEDGER_ROOT = Path("evals") / "results" / "runs"
+# What a contract net's exit code says. A net that ends with any other code,
+# a signal's among them, could not run either.
+EXIT_NO_DIFFERENCE = 0
+EXIT_DIFFERENCE = 1
+EXIT_COULD_NOT_RUN = 2
 _STAMP = re.compile(r'"ts": "\d{4}-\d\d-\d\dT[0-9:.+Zz-]+"')
 _MASKED_STAMP = '"ts": "T"'
 
@@ -105,6 +112,17 @@ def report(difference: Difference) -> str:
         f"  baseline:  rc={old.code} stdout={old.stdout[:300]!r} stderr={old.stderr[:300]!r}\n"
         f"  candidate: rc={new.code} stdout={new.stdout[:300]!r} stderr={new.stderr[:300]!r}"
     )
+
+
+def exit_code(main: Callable[[list[str]], int], argv: list[str]) -> int:
+    """Run a net's main and return its exit code; an error it did not expect prints its traceback and is EXIT_COULD_NOT_RUN."""
+    try:
+        return main(argv)
+    except Exception:  # noqa: BLE001 — every error of a net is one answer: it could not run
+        # Python's own exit code for an error is 1, which a net uses for a
+        # difference.
+        traceback.print_exc()
+        return EXIT_COULD_NOT_RUN
 
 
 def resolve_tree(argument: str, entry: str = HANDOFF) -> Path:
