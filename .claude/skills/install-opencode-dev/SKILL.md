@@ -56,7 +56,7 @@ The mechanics live in `tools/agent-dev/install.sh` (source of truth: this repo's
 - **Log in** — credentials are container-private; `/connect` happens inside.
 - **Edit the allow-list unasked** — `[egress] allow` in `opencode-dev.toml` is the user's egress policy.
 - **Choose an open-weight peer** — `[open-weight] peer` in `opencode-dev.toml` names the model server `opencode-dev --ow` runs on; the shipped file sets it to this machine's Ollama daemon. Step 6 proposes another model map on request; changing the peer is the user's policy and is never written unasked.
-- **Touch claude-dev** — that is `/install-claude-dev`.
+- **Touch claude-dev, vibe-dev or codex-dev** — those are `/install-claude-dev`, `/install-vibe-dev` and `/install-codex-dev`.
 - **Uninstall** — the user deletes `~/.local/bin/opencode-dev` and `~/.config/opencode-dev/` manually.
 - **Pull from upstream** — the source of truth is this repo.
 - **Survive across machines** — the install targets are per-machine; run once per machine.

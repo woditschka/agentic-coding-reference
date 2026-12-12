@@ -16,7 +16,7 @@ metadata:
 
 # install-vibe-dev
 
-The mechanics live in `tools/agent-dev/install.sh` (source of truth: this repo's `tools/agent-dev/`). The skill adds the approval gate: **never apply without the user's explicit OK.** It installs the `vibe-dev` command only. `/install-claude-dev` installs `claude-dev` and `/install-opencode-dev` installs `opencode-dev`. No install touches another command's files, data directory or image.
+The mechanics live in `tools/agent-dev/install.sh` (source of truth: this repo's `tools/agent-dev/`). The skill adds the approval gate: **never apply without the user's explicit OK.** It installs the `vibe-dev` command only. `/install-claude-dev` installs `claude-dev`, `/install-opencode-dev` installs `opencode-dev` and `/install-codex-dev` installs `codex-dev`. No install touches another command's files, data directory or image.
 
 ## Process
 
@@ -55,7 +55,7 @@ The mechanics live in `tools/agent-dev/install.sh` (source of truth: this repo's
 - **Handle an API key** — the user types the key into `vibe-dev key` at a hidden prompt. The skill never asks for, reads or writes one, and the host's own Vibe login is never read.
 - **Edit the allow-list unasked** — `[egress] allow` in `vibe-dev.toml` is the user's egress policy.
 - **Choose an open-weight peer** — `[open-weight] peer` in `vibe-dev.toml` names the model server `vibe-dev --ow` runs on; the shipped file sets it to this machine's Ollama daemon. Step 6 proposes another model map on request; changing the peer is the user's policy and is never written unasked.
-- **Touch claude-dev or opencode-dev** — those are `/install-claude-dev` and `/install-opencode-dev`.
+- **Touch claude-dev, opencode-dev or codex-dev** — those are `/install-claude-dev`, `/install-opencode-dev` and `/install-codex-dev`.
 - **Uninstall** — the user deletes `~/.local/bin/vibe-dev` and `~/.config/vibe-dev/` manually.
 - **Pull from upstream** — the source of truth is this repo.
 - **Survive across machines** — the install targets are per-machine; run once per machine.

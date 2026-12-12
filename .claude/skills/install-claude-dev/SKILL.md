@@ -18,7 +18,7 @@ metadata:
 
 # install-claude-dev
 
-The mechanics live in `tools/agent-dev/install.sh` (source of truth: this repo's `tools/agent-dev/`). The skill adds the approval gate: **never apply without the user's explicit OK.** It installs the `claude-dev` command only; other agent-dev commands install separately and never touch these files.
+The mechanics live in `tools/agent-dev/install.sh` (source of truth: this repo's `tools/agent-dev/`). The skill adds the approval gate: **never apply without the user's explicit OK.** It installs the `claude-dev` command only; the other agent-dev commands (`opencode-dev`, `vibe-dev`, `codex-dev`) install separately and never touch these files.
 
 ## Process
 

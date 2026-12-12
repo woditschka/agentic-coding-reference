@@ -385,7 +385,7 @@ tools/agent-dev/install.sh claude   # command -> ~/.local/bin/claude-dev
 claude-dev                    # from a project directory: builds the image once, then runs confined
 ```
 
-`opencode-dev` confines OpenCode the same way, with its own installer arm, data directory and image. `--ow` on any of the three commands runs the session on an open-weight model server. [Confined Runs](open-weight-models.md#confined-runs---ow) covers the shipped default, the prerequisites and how to change the map.
+`opencode-dev` confines OpenCode the same way, with its own installer arm, data directory and image. `--ow` on `claude-dev`, `opencode-dev` or `vibe-dev` runs the session on an open-weight model server. [Confined Runs](open-weight-models.md#confined-runs---ow) covers the shipped default, the prerequisites and how to change the map.
 
 ```bash
 tools/agent-dev/install.sh opencode # command -> ~/.local/bin/opencode-dev
@@ -400,10 +400,19 @@ vibe-dev key                  # store a Mistral API key for every project, once;
 vibe-dev                      # Vibe confined, its own approval policy
 ```
 
+`codex-dev` confines OpenAI's Codex CLI the same way. One login serves every project and never touches the host's Codex login, and it offers no `--ow`. Its image builds and one device login completed (2026-12-12); nothing more is observed; [`tools/agent-dev/README.md` § codex-dev](../tools/agent-dev/README.md#codex-dev) lists the checks still open.
+
+```bash
+tools/agent-dev/install.sh codex    # command -> ~/.local/bin/codex-dev
+codex-dev login --device-auth # once: a device login for every project, kept in ~/.config/codex-dev/auth
+codex-dev                     # Codex confined: its own sandbox off, approvals on request
+```
+
 | Skill | Purpose |
 |-------|---------|
 | `install-claude-dev` | Install or update the tooling. Runs the installer's check mode, shows drift, applies on approval; never overwrites an existing `claude-dev.toml`. |
 | `install-opencode-dev` | The same for `opencode-dev`: its own check, apply and policy file, and no change to `claude-dev`. |
-| `install-vibe-dev` | The same for `vibe-dev`: its own check, apply and policy file, and no change to the other two commands. |
+| `install-vibe-dev` | The same for `vibe-dev`: its own check, apply and policy file, and no change to the other commands. |
+| `install-codex-dev` | The same for `codex-dev`: its own check, apply and policy file, and no change to the other commands. |
 
 **Consider it if** the pipeline should run with few or no permission prompts, without handing an autonomous agent the host. See [`tools/agent-dev/README.md`](../tools/agent-dev/README.md) for the security model, the egress policy, mount flags, and platform support. For trusted repos on macOS without a container engine, [`docs/native-sandbox.md`](native-sandbox.md) configures Claude Code's built-in sandbox, the container-free counterpart, and compares the two boundaries.

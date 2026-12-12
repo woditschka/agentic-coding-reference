@@ -59,7 +59,7 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-07-12 | [Improvement Proposals Are Judged by Enforcement, With Cost as Tiebreaker](2026-07-12-resilience-first-improvement-doctrine.md) | Accepted |
 | 2026-07-14 | [Review Convergence: Delta-Sized Fix Rounds, Bounded at Three, Scope Locked to the Owner's Words](2026-07-14-review-convergence.md) | Accepted (fix-round roster, approved findings and baseline amended by [2026-11-28](2026-11-28-review-is-reduced-only-on-proof.md)) |
 | 2026-07-15 | [The Eval Bench Measures Cost per Pass, Attributed per Transcript File, on One Task Fingerprint](2026-07-15-the-eval-bench.md) | Accepted (bar 2 adds a finished pipeline from 2026-11-28, per [2026-11-28](2026-11-28-the-bar-requires-a-finished-pipeline.md)) |
-| 2026-07-16 | [Confined Agent Tools](2026-07-16-confined-agent-tools.md) | Accepted (a third command, `vibe-dev`, and two version pins added by [2026-11-28](2026-11-28-mistral-vibe-as-a-fourth-tool.md); a third pin added 2026-12-07) |
+| 2026-07-16 | [Confined Agent Tools](2026-07-16-confined-agent-tools.md) | Accepted (a third command, `vibe-dev`, and two version pins added by [2026-11-28](2026-11-28-mistral-vibe-as-a-fourth-tool.md); a third pin added 2026-12-07; a fourth command, `codex-dev`, and a third settings delivery added by [2026-12-12](2026-12-12-codex-dev-confines-codex-cli.md)) |
 | 2026-07-17 | [Module Derivation: Named Layouts Expand to a Regex Primitive](2026-07-17-module-derivation.md) | Accepted |
 | 2026-07-18 | [Design Truth Holds Mid-Slice Without a Pipeline Re-Flow](2026-07-18-design-truth-mid-slice.md) | Accepted |
 | 2026-09-03 | [Test Conventions Are Decided at Write Time and Carry Their Evidence](2026-09-03-test-conventions-at-write-time.md) | Accepted (listing reading gated 2026-10-30; see note) |
@@ -103,6 +103,7 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-12-07 | [The OpenCode Target Moves to OpenCode 2](2026-12-07-the-opencode-target-moves-to-opencode-2.md) | Accepted |
 | 2026-12-07 | [The Plugins Ship Alone on a Branch](2026-12-07-the-plugins-ship-alone-on-a-branch.md) | Accepted (a root `.gitignore` joins the branch's content, by [2026-12-10](2026-12-10-the-plugin-keeps-its-engines-in-the-project.md)) |
 | 2026-12-10 | [The Plugin Keeps Its Engines in the Project](2026-12-10-the-plugin-keeps-its-engines-in-the-project.md) | Accepted |
+| 2026-12-12 | [codex-dev Confines the Codex CLI](2026-12-12-codex-dev-confines-codex-cli.md) | Accepted (the decisions below were taken on the owner's behalf on 2026-12-12 and are open to change; the credential decision was changed on the owner's word the same day) |
 | 2026-12-12 | [Prepare-Ship Rewinds Through a Guarded Command](2026-12-12-prepare-ship-rewinds-through-a-guarded-command.md) | Accepted (the move, the clean check, the detached HEAD, the backup and the failed move amended by [2026-12-12](2026-12-12-the-rewind-moves-by-a-checkout-that-overwrites-nothing.md)) |
 | 2026-12-12 | [The Battery Runs Marked Suites Beside Each Other](2026-12-12-the-battery-runs-marked-suites-beside-each-other.md) | Accepted |
 | 2026-12-12 | [The Rewind Moves by a Checkout That Overwrites Nothing](2026-12-12-the-rewind-moves-by-a-checkout-that-overwrites-nothing.md) | Accepted |

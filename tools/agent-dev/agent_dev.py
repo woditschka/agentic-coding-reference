@@ -5,7 +5,12 @@ The launcher calls this for everything that reads or decides.
 """
 
 import argparse
+import json
+import os
+import shlex
+import stat
 import sys
+import tempfile
 from pathlib import Path
 
 from agent_dev_config import (
@@ -21,6 +26,137 @@ from agent_dev_config import (
     validate_domain,
 )
 from agent_dev_profiles import Profile, name_rank, profile_for, shell_profile
+
+# A login file is a few kilobytes of JSON. The bound keeps a file a session
+# wrote from being read whole into the launcher.
+LOGIN_MAX_BYTES = 1024 * 1024
+LOGIN_PHASES = ("start", "exit")
+
+
+def _read_login(path: Path) -> bytes | None:
+    """Read a login file a session may have written; None unless it is a plain JSON object."""
+    # The session owns both directories this is read from. A link is never
+    # followed, a second name for the file is refused, and nothing read here
+    # is ever printed.
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        return None
+    try:
+        status = os.fstat(descriptor)
+        if not stat.S_ISREG(status.st_mode) or status.st_nlink != 1:
+            return None
+        content = b""
+        # One read may return less than the file holds, and the bound is on
+        # what is read: a size taken first could be outgrown.
+        while len(content) <= LOGIN_MAX_BYTES:
+            chunk = os.read(descriptor, LOGIN_MAX_BYTES + 1 - len(content))
+            if not chunk:
+                break
+            content += chunk
+    finally:
+        os.close(descriptor)
+    if len(content) > LOGIN_MAX_BYTES:
+        return None
+    try:
+        document = json.loads(content)
+    except ValueError:
+        return None
+    return content if isinstance(document, dict) else None
+
+
+def _remove_tree(top: Path) -> None:
+    """Remove a directory a session built, whatever modes it left on the directories inside."""
+    # A directory without its owner's permission bits cannot be listed or
+    # emptied, so each one is opened up first. No link is followed: an entry
+    # is descended into only when it is a directory itself.
+    pending = [top]
+    emptied = []
+    while pending:
+        directory = pending.pop()
+        directory.chmod(0o700)
+        emptied.append(directory)
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                if entry.is_dir(follow_symlinks=False):
+                    pending.append(Path(entry.path))
+                else:
+                    Path(entry.path).unlink()
+    for directory in reversed(emptied):
+        directory.rmdir()
+
+
+def _remove(path: Path) -> None:
+    """Remove whatever sits at one path, following no link."""
+    try:
+        if path.is_symlink() or not path.is_dir():
+            path.unlink(missing_ok=True)
+        else:
+            _remove_tree(path)
+    except OSError as exc:
+        raise ConfigError(
+            f"{path} is in the way of the login file and could not be removed "
+            f"({exc.strerror or exc}). Remove it by hand: rm -rf {shlex.quote(str(path))}"
+        ) from exc
+
+
+def _store_login(content: bytes, shared: Path) -> None:
+    """Write the shared login owner-only, by a rename beside it."""
+    descriptor, name = tempfile.mkstemp(prefix=".login-", dir=shared.parent)
+    try:
+        with os.fdopen(descriptor, "wb") as handle:
+            # mkstemp creates the file with mode 0600.
+            handle.write(content)
+        Path(name).replace(shared)
+    except OSError:
+        Path(name).unlink(missing_ok=True)
+        raise
+
+
+def _newer(one: Path, other: Path) -> bool:
+    """Tell whether one file was written after another, following no link."""
+    return one.lstat().st_mtime_ns > other.lstat().st_mtime_ns
+
+
+def _exists(path: Path) -> bool:
+    """Tell whether anything sits at the path, a dangling link included."""
+    return path.is_symlink() or path.exists()
+
+
+def link_login(shared: Path, link: Path, phase: str) -> list[str]:
+    """Keep one login for every project: reconcile a shadow's login path with the shared file.
+
+    Returns the events the launcher reports, one word each.
+    """
+    events = []
+    if _exists(shared) and _read_login(shared) is None:
+        _remove(shared)
+        events.append("shared-refused")
+    linked = link.is_symlink() and link.readlink() == shared
+    if _exists(link) and not linked:
+        # A file of the shadow's own: a login from before the shared one, or
+        # one a session wrote after it signed out.
+        content = _read_login(link)
+        if content is None:
+            events.append("project-refused")
+        elif not _exists(shared):
+            _store_login(content, shared)
+            events.append("adopted" if phase == "start" else "returned")
+        elif phase == "exit" or _newer(link, shared):
+            # At the start this is a login whose session ended with its
+            # launcher killed, before the exit phase could take it over.
+            _store_login(content, shared)
+            events.append("returned" if phase == "exit" else "project-newer")
+        else:
+            events.append("project-replaced")
+        _remove(link)
+    elif phase == "exit" and not linked and _exists(shared):
+        # The tool's sign-out removes the link and leaves its target.
+        _remove(shared)
+        events.append("signed-out")
+    if phase == "start" and not linked:
+        link.symlink_to(shared)
+    return events
 
 
 def _parse_args(argv: list[str]) -> argparse.Namespace:
@@ -52,6 +188,12 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     )
     allowlist.add_argument("config")
     allowlist.add_argument("--allow", action="append", default=[])
+    login = verbs.add_parser(
+        "login-link", help="keep one login file for every project's shadow"
+    )
+    login.add_argument("--phase", choices=LOGIN_PHASES, required=True)
+    login.add_argument("shared")
+    login.add_argument("link")
     session = verbs.add_parser(
         "session-settings", help="the settings document the session receives"
     )
@@ -92,6 +234,22 @@ def _render(args: argparse.Namespace, profile: Profile, config: Config) -> str:
     )
 
 
+def _load_policy(path: str, profile: Profile) -> Config:
+    """Read the policy file as one tool reads it, refusing a table the tool has no setting for."""
+    config = load(
+        Path(path),
+        str(Path.home()),
+        reads_telemetry=bool(profile.telemetry_off) or profile.telemetry_in_settings,
+    )
+    if config.open_weight is not None and not profile.inference_path_regex:
+        # A table that does nothing would read as policy: refuse it by name.
+        raise ConfigError(
+            f"{path} has an [open-weight] table, which this tool has no "
+            "setting for. Remove it."
+        )
+    return config
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run one verb and write its document to stdout."""
     args = _parse_args(sys.argv[1:] if argv is None else argv)
@@ -108,12 +266,11 @@ def main(argv: list[str] | None = None) -> int:
             # directory, where `mv` would follow a link to one and move the
             # file inside it.
             Path(args.source).replace(args.target)
+        elif args.verb == "login-link":
+            events = link_login(Path(args.shared), Path(args.link), args.phase)
+            sys.stdout.write("".join(f"{event}\n" for event in events))
         else:
-            config = load(
-                Path(args.config),
-                str(Path.home()),
-                reads_telemetry=bool(profile.telemetry_off),
-            )
+            config = _load_policy(args.config, profile)
             sys.stdout.write(_render(args, profile, config))
     except (ConfigError, ValueError, OSError) as exc:
         print(f"{prefix}: {exc}", file=sys.stderr)

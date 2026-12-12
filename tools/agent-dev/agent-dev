@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# agent-dev — the engine behind the claude-dev, opencode-dev and vibe-dev
-# commands: an agent tool with approvals heavily reduced, confined in a Linux container
-# whose only path to the internet is a proxy it cannot reconfigure.
+# agent-dev — the engine behind the claude-dev, opencode-dev, vibe-dev and
+# codex-dev commands: an agent tool with approvals heavily reduced, confined in
+# a Linux container whose only path to the internet is a proxy it cannot
+# reconfigure.
 #
 # Each command is a thin script that names its tool (AGENT_DEV_TOOL,
 # AGENT_DEV_CMD, AGENT_DEV_HOME, AGENT_DEV_SHIM) and execs this file. The
@@ -21,7 +22,7 @@ physical_dir(){ (cd "$1" && /bin/pwd -P); }
 
 SELF_DIR="$(physical_dir "$(dirname "$0")")"
 # The command names itself; the engine runs only through one.
-TOOL="${AGENT_DEV_TOOL:?run through a command (claude-dev, opencode-dev, vibe-dev), not agent-dev directly}"
+TOOL="${AGENT_DEV_TOOL:?run through a command (claude-dev, opencode-dev, vibe-dev, codex-dev), not agent-dev directly}"
 CMD="${AGENT_DEV_CMD:?AGENT_DEV_CMD is unset}"
 SHIM="${AGENT_DEV_SHIM:?AGENT_DEV_SHIM is unset}"
 AGENT_HOME="${AGENT_DEV_HOME:?AGENT_DEV_HOME is unset}"
@@ -126,8 +127,8 @@ PROTECTED=(); PERM_DEFAULT=(); PERM_OVERRIDE=(); PROXY_ENV=()
 ROOT_PATHS=(); ROOT_SHADOWS=(); ROOT_PROJECTS=(); ROOT_LIFETIMES=(); OTHER_COMMANDS=()
 SPEC_RW_DIR=(); SPEC_RW_FILE=(); SPEC_RO=(); SPEC_OVERLAY=()
 BINARY=""; IMAGE_TARGET=""; BUILD_ARG=""; CACHE_BUST_ARG=""; VERSION_ENV=""; DEFAULT_VERSION=""; REPLICA_NAME=""; REPLICA_SCRUBBER=""
-CREDENTIAL_ENV=""; CREDENTIAL_OW_PATH=""; CREDENTIAL_FILE=""; LOGIN_HINT=""; TELEMETRY_OFF=""; PREPARE=""
-SETTINGS_FLAG=""; SETTINGS_ENV=""; MANDATORY_HOST=""; INFERENCE_ALLOW=""; INFERENCE_SHORT=""
+CREDENTIAL_ENV=""; CREDENTIAL_OW_PATH=""; CREDENTIAL_FILE=""; CREDENTIAL_LINK=""; LOGIN_HINT=""; TELEMETRY_OFF=""; PREPARE=""
+SETTINGS_FLAG=""; SETTINGS_ENV=""; SETTINGS_MOUNT=""; MANDATORY_HOST=""; INFERENCE_ALLOW=""; INFERENCE_SHORT=""
 CREDENTIAL_VENDOR=""; PROFILE_IDE=0
 KEY_ENV=""; KEY_ACCOUNT=""; KEY_PROJECT_FILE=""; KEY_URL=""
 PROFILE_TEXT="$(config_py profile)" || exit 1
@@ -148,11 +149,13 @@ while IFS= read -r line; do
     CREDENTIAL_ENV)      CREDENTIAL_ENV="$v";;
     CREDENTIAL_OW_PATH)  CREDENTIAL_OW_PATH="$v";;
     CREDENTIAL_FILE)     CREDENTIAL_FILE="$v";;
+    CREDENTIAL_LINK)     CREDENTIAL_LINK="$v";;
     LOGIN_HINT)          LOGIN_HINT="$v";;
     TELEMETRY_OFF)       TELEMETRY_OFF="$v";;
     PREPARE)             PREPARE="$v";;
     SETTINGS_FLAG)       SETTINGS_FLAG="$v";;
     SETTINGS_ENV)        SETTINGS_ENV="$v";;
+    SETTINGS_MOUNT)      SETTINGS_MOUNT="$v";;
     MANDATORY_HOST)      MANDATORY_HOST="$v";;
     INFERENCE_ALLOW)     INFERENCE_ALLOW="$v";;
     INFERENCE_SHORT)     INFERENCE_SHORT="$v";;
@@ -455,6 +458,8 @@ done
 
 [ "$IDE" = 1 ] && [ "$PROFILE_IDE" != 1 ] && die "--ide is not offered by $CMD"
 case "$EGRESS" in allow-list|open) ;; *) die "EGRESS must be \"allow-list\" or \"open\" (got: $EGRESS)";; esac
+# A tool whose profile admits no request shape has no reverse port to open.
+[ "$OW" = 1 ] && [ -z "$INFERENCE_SHORT" ] && die "--ow is not offered by $CMD, so nothing was started. No request shape is admitted for $BINARY on an open-weight peer; tools/agent-dev/README.md states what is open. Start $CMD without --ow."
 # The peer is policy, so it lives in the file: the flag only turns it on.
 [ "$OW" = 1 ] && [ -z "$OW_PEER" ] && die "--ow needs an [open-weight] table in $CONFIG (peer, port, [open-weight.models]); the shipped $CMD.toml documents it"
 OW_GATEWAY="$OW_PEER"; [ "$OW_PEER" = host ] && OW_GATEWAY="$HOST_GATEWAY"
@@ -658,8 +663,16 @@ fi
 # A tool that keeps its credential inside one of its own state roots has no
 # separate directory: it lives in that root's shadow, which is per project and
 # separate under --ow, so no session on a peer holds a real credential.
+# A tool with no variable to relocate its store, and one login file, uses the
+# same directory another way: the file sits here for every project, and each
+# project's shadow reaches it through a symlink (the login link, below).
 AUTH_DIR=""
 OW_AUTH_DIR=""
+if [ -n "$CREDENTIAL_LINK" ] && [ "$OW" = 0 ]; then
+  AUTH_DIR="$AGENT_HOME/auth"
+  mkdir -p "$AUTH_DIR" && chmod 700 "$AUTH_DIR"
+  AUTH_DIR="$(physical_dir "$AUTH_DIR")"
+fi
 if [ -n "$CREDENTIAL_ENV" ]; then
   AUTH_DIR="$AGENT_HOME/auth"
   mkdir -p "$AUTH_DIR" && chmod 700 "$AUTH_DIR"
@@ -783,6 +796,7 @@ root_names(){ # <root-path> <entry>...  -> prints the names that belong to the r
 
 ROOT_MOUNTS=(); ROOT_PARENTS=(); FIRST_PROJECT_RUN=0
 KEY_PROJECT_SHADOW_FILE=""
+LOGIN_LINK_FILE=""
 ROOT_DSTS=(); ROOT_NOTES=(); OVERLAY_DSTS=(); OVERLAY_SRCS=(); OVERLAY_NOTES=()
 for i in "${!ROOT_PATHS[@]}"; do
   rp="${ROOT_PATHS[$i]}"
@@ -798,7 +812,10 @@ for i in "${!ROOT_PATHS[@]}"; do
   # A tool that keeps its login in a project-lifetime root starts each project
   # without one: an empty shadow is that project's first run. A relocated
   # credential store is one login for every project and has its own hint.
-  if [ -z "$CREDENTIAL_ENV" ] && [ "${ROOT_LIFETIMES[$i]}" = project ] && [ -z "$(ls -A "$SHADOW")" ]; then FIRST_PROJECT_RUN=1; fi
+  if [ -z "$CREDENTIAL_ENV" ] && [ -z "$CREDENTIAL_LINK" ] && [ "${ROOT_LIFETIMES[$i]}" = project ] && [ -z "$(ls -A "$SHADOW")" ]; then FIRST_PROJECT_RUN=1; fi
+  # The login link's place in this root's shadow. A session on a peer gets no
+  # link: its shadow is apart and the credential directory is not mounted.
+  if [ -n "$AUTH_DIR" ] && [ "${CREDENTIAL_LINK%/*}" = "$rp" ]; then LOGIN_LINK_FILE="$SHADOW/$CREDENTIAL_FILE"; fi
   # A root nested below the home directory needs its parent directories inside
   # the home tmpfs. The engine would create them owned by root, and then
   # nothing could write beside the root: ~/.cache holds the Go build cache next
@@ -869,6 +886,47 @@ done
 # ---- which key the session runs with ----
 # "project": the project's own shadow holds one, and the launcher steps aside,
 # because the tool lets an environment value win over its own file.
+# ---- the login link: one login file for every project ----
+# The shared file sits in the credential directory, which every session of
+# this tool mounts read-write at its own host path. The project's shadow holds
+# a symlink to it, so the tool's rename lands beside the shared file and every
+# project reads the same login. Every session of this tool, in any project,
+# can therefore read that login. The session owns both ends: the verb follows
+# no link, bounds what it reads, accepts a plain JSON object alone and prints
+# nothing it read. `access` changes nothing.
+LOGIN_SHARED=""
+login_link(){ # <start|exit>  -> reconciles the shadow's login path with the shared file, reports each event
+  local phase="$1" events event
+  if ! events="$(config_py login-link --phase "$phase" "$LOGIN_SHARED" "$LOGIN_LINK_FILE")"; then
+    # The verb's own line, above this one, names the path and what failed.
+    if [ "$phase" = start ]; then
+      die "the login held for every project could not be linked into this project's data, so nothing was started. The line above names the path that is in the way; clear it, then start $CMD again."
+    fi
+    warn "what the session did to its login was not carried over to the login held for every project. The line above names the path that is in the way; clear it, then start $CMD again."
+    return 1
+  fi
+  while IFS= read -r event; do
+    case "$event" in
+      adopted)          warn "this project's login is now the one login for every project. It moved to $LOGIN_SHARED, and no other project needs a login of its own.";;
+      project-replaced) warn "this project held a login of its own beside the one held for every project. The project's copy is removed, and the session uses the shared one.";;
+      project-refused)  warn "a login file in this project's data is removed and was not taken over: it is not a regular JSON file of at most 1 MiB. The login held for every project is unchanged.";;
+      shared-refused)   warn "the login held for every project is removed: it was not a regular JSON file of at most 1 MiB. Run '$CMD login --device-auth' to sign in again.";;
+      returned)         warn "the session wrote a new login, which is now the one held for every project.";;
+      project-newer)    warn "a login in this project's data is newer than the one held for every project, so it is now the shared one. An earlier launch ended before it could take that login over.";;
+      signed-out)       warn "the session signed out, so the login file held for every project is removed. $BINARY tries to revoke the token and may not succeed, and a session still open in another project may write the login back. Run '$CMD login --device-auth' before the next session.";;
+    esac
+  done <<< "$events"
+}
+if [ -n "$LOGIN_LINK_FILE" ]; then
+  LOGIN_SHARED="$AUTH_DIR/$CREDENTIAL_FILE"
+  [ "$DO_ACCESS" = 1 ] || login_link start
+  # A login in this project's data is taken over at the next launch, so only
+  # a project without one is told to log in.
+  if [ ! -f "$LOGIN_SHARED" ] && { [ -L "$LOGIN_LINK_FILE" ] || [ ! -f "$LOGIN_LINK_FILE" ]; }; then
+    echo "$CMD: this is the first run, and no login is stored. To log in, $LOGIN_HINT. The login is kept in $LOGIN_SHARED." >&2
+  fi
+fi
+
 # "keychain" or "file": the key held for every project. Empty: none. A session
 # on a peer gets no key at all.
 KEY_SOURCE=""
@@ -931,6 +989,14 @@ RUN=(run --rm
      "${ROOT_MOUNTS[@]}")
 for parent in ${ROOT_PARENTS[@]+"${ROOT_PARENTS[@]}"}; do RUN+=(--tmpfs "$HOME_P/$parent:$HOME_TMPFS"); done
 [ -n "$REPLICA_PATH" ] && RUN+=(-v "$REPLICA_PATH:$HOME_P/$REPLICA_NAME")
+# A tool that reads its settings from one fixed file gets the launcher's
+# document there, read-only. The mount is planned here, so `access` lists it;
+# the file is written once the document is rendered, further down.
+SETTINGS_FILE=""
+if [ -n "$SETTINGS_MOUNT" ]; then
+  SETTINGS_FILE="$RUNDIR/session-settings"
+  RUN+=(-v "$SETTINGS_FILE:$SETTINGS_MOUNT:ro")
+fi
 [ -f "$HOME_P/.gitconfig" ]   && RUN+=(-v "$HOME_P/.gitconfig:$HOME_P/.gitconfig:ro")
 # The XDG git directory crosses by name, never whole: git's credential store
 # keeps plaintext tokens in a file beside these three.
@@ -1019,6 +1085,10 @@ if [ -n "$CREDENTIAL_ENV" ]; then
   else
     RUN+=(-e "$CREDENTIAL_ENV=$OW_AUTH_DIR")
   fi
+elif [ -n "$LOGIN_LINK_FILE" ]; then
+  # The login link's target: the same path inside as on the host, so the link
+  # in the shadow names one file from both sides.
+  RUN+=(-v "$AUTH_DIR:$AUTH_DIR")
 fi
 # terminal: TERM/COLORTERM for the TUI; a UTF-8 locale (built into Debian 13's
 # glibc) so pasted non-ASCII text survives the C/POSIX default.
@@ -1086,6 +1156,8 @@ if [ "$DO_ACCESS" = 1 ]; then
           note="shared from host"; [ "$mode" = ro ] && note="shared from host - read only"
         elif [ -n "$REPLICA_NAME" ] && [ "$dst" = "$HOME_P/$REPLICA_NAME" ]; then
           note="host replica, scrubbed to this project, discarded on exit"
+        elif [ -n "$SETTINGS_MOUNT" ] && [ "$dst" = "$SETTINGS_MOUNT" ]; then
+          note="the launcher's settings for $BINARY, generated for this launch"
         elif [ "$dst" = "$AUTH_DIR" ]; then
           note="credentials (private, persists across runs) <- $(home_abbrev "$AUTH_DIR")"
         else
@@ -1250,18 +1322,30 @@ SESSION_CMD=("$BINARY")
 # the proxy hold without it. The launcher owns no permission flag — a
 # passed-through override flag suppresses the injection rather than fighting
 # it over argv order.
+# Each default and each override record is "<choice>|<value>": a passed option
+# drops the one choice it replaces and leaves the others. The tool's options
+# end at the first `--` among its arguments, so a prompt or a command after it
+# drops nothing.
 if [ ${#PERM_DEFAULT[@]} -gt 0 ]; then
-  PERM_INJECT=1
+  PERM_DROPPED=" "
   for a in ${TOOL_ARGS[@]+"${TOOL_ARGS[@]}"}; do
+    [ "$a" = "--" ] && break
     for o in ${PERM_OVERRIDE[@]+"${PERM_OVERRIDE[@]}"}; do
+      pattern="${o#*|}"
       # shellcheck disable=SC2254  # the profile's override entries are glob patterns
-      case "$a" in $o) PERM_INJECT=0;; esac
+      case "$a" in $pattern) PERM_DROPPED="$PERM_DROPPED${o%%|*} ";; esac
     done
   done
-  [ "$PERM_INJECT" = 1 ] && SESSION_CMD+=("${PERM_DEFAULT[@]}")
+  for d in "${PERM_DEFAULT[@]}"; do
+    case "$PERM_DROPPED" in
+      *" ${d%%|*} "*) ;;
+      *) SESSION_CMD+=("${d#*|}");;
+    esac
+  done
 fi
 # One settings document from the config module, delivered the way the profile
-# names: an argv flag or an environment variable. For Claude Code it declares
+# names: an argv flag, an environment variable, or a file mounted read-only at
+# the path the tool reads its settings from. For Claude Code it declares
 # the in-process sandbox off: under Docker's default seccomp profile
 # bubblewrap cannot create a user namespace (measured, README § Process has
 # the matrix), and turning it on would mean seccomp=unconfined for the whole
@@ -1277,6 +1361,11 @@ FINAL=("${SESSION_CMD[@]}" ${TOOL_ARGS[@]+"${TOOL_ARGS[@]}"})
 # the tool: the session container's own shell, never the host's.
 [ -n "$PREPARE" ] && FINAL=(sh -c "$PREPARE" sh "${FINAL[@]}")
 [ -n "$SETTINGS_ENV" ] && RUN+=(-e "$SETTINGS_ENV=$SESSION_SETTINGS")
+# The mounted form: the run directory is owner-only and removed on exit, and
+# the session reads the file as the operator's uid.
+if [ -n "$SETTINGS_FILE" ]; then
+  ( umask 077; printf '%s\n' "$SESSION_SETTINGS" > "$SETTINGS_FILE" ) || die "the settings document for $BINARY could not be written to $SETTINGS_FILE, so no session was started. Check that $AGENT_HOME is writable, then start $CMD again."
+fi
 
 # ---- names, then the reaper (identity and reap_dead: defined above, after the docker-context block) ----
 # The role is a SUFFIX so every object a session owns sorts next to it in
@@ -1304,6 +1393,9 @@ cleanup(){
     "${DOCKER[@]}" rm -f "$PROXY_NAME" >/dev/null 2>&1 || true
   fi
   [ "$CREATED_POD" = 1 ] && { "${DOCKER[@]}" rm -f "$SESSION_NAME" >/dev/null 2>&1 || true; }
+  # After the session is gone: a sign-out or a new login it left in the
+  # shadow becomes the state of the shared login.
+  if [ "$CREATED_POD" = 1 ] && [ -n "$LOGIN_LINK_FILE" ]; then (login_link exit) || true; fi
   [ "$CREATED_INT" = 1 ] && { "${DOCKER[@]}" network rm "$NET_INT" >/dev/null 2>&1 || true; }
   [ "$CREATED_EXT" = 1 ] && { "${DOCKER[@]}" network rm "$NET_EXT" >/dev/null 2>&1 || true; }
   chmod -R u+w "$RUNDIR" 2>/dev/null || true

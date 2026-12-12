@@ -12,6 +12,7 @@ A release upgrades a project from its own minor line or the line before; an olde
 - The `access` listing of `claude-dev`, `opencode-dev` and `vibe-dev` no longer stops with "printf: write error: Interrupted system call" when a busy Mac reads it through a pipe. The plugin's setup, the statusline and the cache report are closed against the same error.
 - The doctor's failing and warning rows state what was found, then the step to take as a sentence of its own. The refusals of an install or an upgrade follow the same form, as do the lines about a legacy `CLAUDE.md` and about a file the plugin's setup could not remove.
 - `claude-dev`, `opencode-dev` and `vibe-dev` state what happened and what was left undone, then the step to take as a sentence of its own. Where a file of the install is missing, the line gives the full install command.
+- `codex-dev` runs OpenAI's Codex CLI in the container confinement of `claude-dev`. `/install-codex-dev` installs it, and `codex-dev login --device-auth` logs in once for every project. One device login has completed in it; no further session has run, and `--ow` is not offered.
 
 **To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. The dev commands update with `/install-claude-dev`, `/install-opencode-dev` and `/install-vibe-dev`, the statusline and the cache report with `/install-harness-statusline`.
 

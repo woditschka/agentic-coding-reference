@@ -457,6 +457,18 @@ class PermissionPosture(OwLaunch):
             with self.subTest(flag=flag):
                 self.assertIn("--permission-mode auto", self.session_exec(flag))
 
+    def test_a_flag_after_the_end_of_options_keeps_the_default(self):
+        # After the tool's own `--` the argument is a prompt, not an option.
+        call = self.session_exec("--", "-p", "--", "--dangerously-skip-permissions")
+        self.assertIn(" claude --permission-mode auto --settings ", call)
+
+    def test_the_settings_travel_on_the_command_line_and_no_file_is_mounted(self):
+        # Only a profile that names a mount path gets the settings file.
+        result, calls = self.launch()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        session_run = next(c for c in calls if c.startswith("run --rm"))
+        self.assertNotIn("session-settings", session_run)
+
     def test_an_unrelated_flag_passes_through_beside_the_default(self):
         call = self.session_exec("--model", "x")
         self.assertIn("--permission-mode auto", call)

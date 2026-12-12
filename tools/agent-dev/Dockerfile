@@ -1,8 +1,9 @@
 # agent-dev image — Debian 13 slim + Amazon Corretto 25 + Node 24 + current Go
 # + golangci-lint,
 # then one stage per agent tool: `claude` is Claude Code, `opencode` is
-# OpenCode and `vibe` is Mistral Vibe. Each command builds its own stage with
-# --target, so the toolchain layers are cached once.
+# OpenCode, `vibe` is Mistral Vibe and `codex` is OpenAI's Codex CLI. Each
+# command builds its own stage with --target, so the toolchain layers are
+# cached once.
 #
 # Layer order: the `base` stage (system tools, egress runtime, non-root
 # account, dev toolchains), then the tool's stage LAST. `claude-dev update`
@@ -274,3 +275,56 @@ RUN set -eux; \
 # Attribution labels, LAST, as in the claude stage: the per-tool label scopes
 # `vibe-dev cleanup`, and the shared label is what `cleanup --all` spares.
 LABEL agent-dev.image=1 vibe-dev.image=1
+
+# ══ stage codex: Codex CLI — LAST layer ══
+FROM base AS codex
+
+# @openai/codex from the npm registry, TLS alone like Node and Go. The install
+# is held to one minor line and is not a pin: npm reads the bare minor as a
+# version range, so a later 0.177.x installs at the next build or
+# `codex-dev update`. Codex is a 0.x tool with several releases a day, so the
+# line is a minor one: the one the launcher's Codex settings were read on.
+# Another release: CODEX_DEV_CODEX_VERSION=<x.y.z> codex-dev update (or
+# `latest`).
+#
+# Read from the 0.177.3 source, not from a build: the package is a Node
+# launcher, and the static musl binary it starts arrives as an optional
+# dependency of the same package. The install runs no package script. A
+# package that needs one to place its binary fails the version run below, so
+# it never becomes an image.
+#
+# The vendor's standalone installer is not used: it is a script fetched and
+# run in one step, the idiom the battery's tripwire refuses.
+#
+# The proxy container starts from this same image. So the install runs as the
+# unprivileged dev account, into a directory only that account owns: a
+# compromised package cannot replace squid or any other root-owned file. The
+# directory joins PATH last, so nothing in it can shadow a system command
+# either.
+#
+# /etc/codex is where the launcher mounts its settings document, read-only,
+# as Codex's system config layer. Root owns the directory, so a session, which
+# runs as the operator's uid, can add no file beside the mount.
+RUN install -d -o dev -g dev /opt/codex \
+ && install -d -m 0755 /etc/codex
+ENV PATH="${PATH}:/opt/codex/bin"
+USER dev
+ARG CODEX_VERSION=0.177
+ARG CODEX_CACHE_BUST=0
+# CODEX_VERSION holds the install to its line; the linter reads no variable.
+# hadolint ignore=DL3016
+RUN set -eux; \
+    echo "codex cache-bust: ${CODEX_CACHE_BUST}"; \
+    cache="$(mktemp -d)"; \
+    smoke="$(mktemp -d)"; \
+    npm install -g --ignore-scripts --prefix /opt/codex --cache "$cache" --no-fund --no-audit "@openai/codex@${CODEX_VERSION}"; \
+    rm -rf "$cache"; \
+    chmod -R a+rX /opt/codex; \
+    HOME="$smoke" codex --version; rm -rf "$smoke"
+
+# The stage already runs as dev: a direct `docker run` of this image never
+# lands on root, as in the claude stage.
+
+# Attribution labels, LAST, as in the claude stage: the per-tool label scopes
+# `codex-dev cleanup`, and the shared label is what `cleanup --all` spares.
+LABEL agent-dev.image=1 codex-dev.image=1

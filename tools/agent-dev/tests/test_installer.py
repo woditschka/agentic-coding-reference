@@ -28,6 +28,7 @@ TOOLS = {
     ),
     "opencode-dev": ("opencode", (), ()),
     "vibe-dev": ("vibe", (), ()),
+    "codex-dev": ("codex", (), ()),
 }
 
 

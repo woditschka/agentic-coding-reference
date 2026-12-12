@@ -56,6 +56,15 @@ class StateRoot:
 
 
 @dataclass(frozen=True, slots=True)
+class PermissionDefault:
+    """One injected permission choice and the passed options that replace it."""
+
+    flags: tuple[str, ...]
+    # Shell globs, matched against the options ahead of the first `--`.
+    overrides: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class Profile:
     """Everything the engine needs to know about one agent tool."""
 
@@ -87,6 +96,11 @@ class Profile:
     credential_env: str
     credential_ow_path: str
     credential_file: str
+    # For a tool with no variable that relocates its store: the path, below
+    # the home directory, of the one file that is the login. The launcher
+    # keeps that file in its own credential directory, for every project, and
+    # makes this path in the project's shadow a symlink to it. Empty for none.
+    credential_link: str
     # What a first run prints. With a relocated store, "first" means the store
     # holds no credential file; otherwise it means a project-lifetime shadow
     # is still empty.
@@ -94,6 +108,10 @@ class Profile:
     # The env declaration that turns the tool's telemetry off; empty when the
     # tool has none to declare.
     telemetry_off: str
+    # True when the settings document carries the telemetry declaration, for a
+    # tool whose switch is a config key and not a variable. The policy's
+    # [telemetry] table is then read with no env declaration to lift.
+    telemetry_in_settings: bool
     # The proxy env variables the session receives, each set to the proxy URL.
     # A tool that reads HTTP_PROXY would route its plain-HTTP model call to the
     # forward port, which refuses plaintext, so such a tool names HTTPS only.
@@ -101,18 +119,22 @@ class Profile:
     # A shell snippet run inside the session before the tool starts, with the
     # tool's argv as "$@": it ends by exec-ing "$@" itself. Empty for none.
     prepare: str
-    # Permission flags the launcher injects unless the operator passes an
-    # argument matching one of the override patterns (shell globs); empty means
-    # the tool has no such posture to inject.
-    permission_default: tuple[str, ...]
-    permission_overrides: tuple[str, ...]
-    # How the settings document reaches the session: an argv flag or an env var.
+    # The permission flags the launcher injects, one entry per choice the
+    # tool lets an operator make. Each entry is dropped on its own when a
+    # passed option matches one of its patterns; empty means the tool has no
+    # posture to inject.
+    permission_default: tuple[PermissionDefault, ...]
+    # How the settings document reaches the session, one of three: an argv
+    # flag, an env var, or a file mounted read-only at this absolute path
+    # inside the session, for a tool that reads its settings from a fixed place.
     settings_flag: str
     settings_env: str
+    settings_mount: str
     # The one host the session cannot work without when it reaches the vendor
     # API; empty when the provider is the operator's choice.
     mandatory_host: str
     # The one request shape the --ow reverse port admits, and how to name it.
+    # All three empty: no shape is admitted for this tool, and --ow is refused.
     inference_path_regex: str
     inference_allow: str
     inference_short: str
@@ -349,6 +371,101 @@ def vibe_session_settings(config: Config, *, open_weight: bool) -> str:
     return "\n".join(f"{name}={value}" for name, value in env.items())
 
 
+# The @openai/codex minor line every Codex fact in this module was read on, at
+# 0.177.3: the system config layer and its keys, the daemon switch, the
+# approval and sandbox flags, the home layout and the proxy variables. Codex
+# is a 0.x tool with several releases a day, so no major line separates a
+# breaking change. npm reads the bare minor as a range and installs its newest
+# patch release, so a build follows the line and never crosses to the next
+# minor.
+CODEX_MINOR = "0.177"
+# The system layer of Codex's config, below the user's file in the shadow and
+# the project's own. Codex 0.177.3 has no inline settings variable, and its
+# `-c` override flag is deprecated, so the document is a file at this path.
+CODEX_SETTINGS_MOUNT = "/etc/codex/config.toml"
+# Runs inside the session before codex starts: it puts --no-daemon ahead of
+# every other argument. Codex's terminal client starts or joins one background
+# server per user, which can update itself; a per-run container has no place
+# for either. The flag is a root option, so it precedes a subcommand too.
+CODEX_PREPARE = 'bin=$1; shift; exec "$bin" --no-daemon "$@"'
+# The flags that set the sandbox mode and the approval policy together. Read
+# from the source of 0.177.3: --approve-for-me conflicts with --sandbox, and
+# the bypass flag skips both.
+CODEX_BYPASS_FLAGS = (
+    "--approve-for-me",
+    "--not-so-yolo",
+    "--dangerously-bypass-approvals-and-sandbox",
+    "--yolo",
+)
+# The posture the launcher injects, as two choices that are replaced one at a
+# time: a passed approval policy keeps the sandbox default, and a passed
+# sandbox mode keeps the approval default. Codex's own sandbox is off: it
+# needs a user namespace, which the session's flags and Docker's default
+# seccomp profile refuse to bubblewrap (measured for Claude Code's sandbox,
+# not for Codex's). The container is the boundary. The model asks for approval
+# when it judges a command needs one. A short option's glob also takes the
+# attached form, `-sread-only`.
+CODEX_PERMISSION_DEFAULT = (
+    PermissionDefault(
+        flags=("--sandbox", "danger-full-access"),
+        overrides=("-s*", "--sandbox", "--sandbox=*", *CODEX_BYPASS_FLAGS),
+    ),
+    PermissionDefault(
+        flags=("--ask-for-approval", "on-request"),
+        overrides=(
+            "-a*",
+            "--ask-for-approval",
+            "--ask-for-approval=*",
+            *CODEX_BYPASS_FLAGS,
+        ),
+    ),
+)
+
+
+def _toml_table(name: str, values: dict[str, bool | str]) -> str:
+    """Render one TOML table of booleans and plain strings; an empty name is the root table."""
+    lines = [f"[{name}]"] if name else []
+    for key, value in values.items():
+        # json.dumps writes a basic string TOML reads back unchanged.
+        text = json.dumps(value) if isinstance(value, str) else str(value).lower()
+        lines.append(f"{key} = {text}")
+    return "\n".join(lines)
+
+
+def codex_session_settings(config: Config, *, open_weight: bool) -> str:
+    """Render the TOML the launcher mounts as Codex's system config layer."""
+    # The engine refuses --ow for a profile with no request shape, and the
+    # policy reader refuses the table, so one document serves every launch.
+    del open_weight
+    # Defaults for a cooperative session, not guarantees: the user config in
+    # the project's shadow and a trusted project's .codex/config.toml both
+    # outrank the system layer. The proxy decides every route regardless.
+    # The image's baked version is authoritative, so the update check is off.
+    # A container has no OS keyring, so the login is a file in the shadow.
+    # The reviewer answers the approval requests the injected policy raises.
+    tables = [
+        _toml_table(
+            "",
+            {
+                "check_for_update_on_startup": False,
+                "cli_auth_credentials_store": "file",
+                "approvals_reviewer": "auto_review",
+            },
+        ),
+        # The shared background server and its updater stay off, beside the
+        # --no-daemon flag the prepare step adds.
+        _toml_table("features", {"daemon_auto_start": False, "daemon_updates": False}),
+    ]
+    # Telemetry is two config keys, so the declaration rides here and the
+    # policy's [telemetry] table lifts it: Codex then follows its own setting.
+    if not config.telemetry:
+        tables += [
+            _toml_table("analytics", {"enabled": False}),
+            _toml_table("feedback", {"enabled": False}),
+        ]
+    return "\n\n".join(tables)
+
+
 CLAUDE = Profile(
     name="claude",
     command="claude-dev",
@@ -403,18 +520,25 @@ CLAUDE = Profile(
     credential_env="CLAUDE_SECURESTORAGE_CONFIG_DIR",
     credential_ow_path=".config/claude-dev-ow-auth",
     credential_file=".credentials.json",
+    credential_link="",
     login_hint="type '/login' once inside",
     telemetry_off="DISABLE_TELEMETRY=1",
+    telemetry_in_settings=False,
     proxy_env=("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"),
     prepare="",
-    permission_default=("--permission-mode", "auto"),
-    permission_overrides=(
-        "--permission-mode",
-        "--permission-mode=*",
-        "--dangerously-skip-permissions",
+    permission_default=(
+        PermissionDefault(
+            flags=("--permission-mode", "auto"),
+            overrides=(
+                "--permission-mode",
+                "--permission-mode=*",
+                "--dangerously-skip-permissions",
+            ),
+        ),
     ),
     settings_flag="--settings",
     settings_env="",
+    settings_mount="",
     mandatory_host="api.anthropic.com",
     inference_path_regex=CLAUDE_INFERENCE_PATH,
     inference_allow="POST /v1/messages (and /count_tokens), plain query string only",
@@ -493,17 +617,19 @@ OPENCODE = Profile(
     credential_env="",
     credential_ow_path="",
     credential_file="",
+    credential_link="",
     login_hint=(
         "run /connect once inside (each project keeps its own login); the "
         "provider's hosts must be on the [egress] allow-list"
     ),
     telemetry_off="",
+    telemetry_in_settings=False,
     proxy_env=("HTTPS_PROXY", "https_proxy"),
     prepare=OPENCODE_PREPARE,
     permission_default=(),
-    permission_overrides=(),
     settings_flag="",
     settings_env="OPENCODE_CONFIG_CONTENT",
+    settings_mount="",
     mandatory_host="",
     inference_path_regex=OPENCODE_INFERENCE_PATH,
     inference_allow="POST /v1/chat/completions, plain query string only",
@@ -575,12 +701,14 @@ VIBE = Profile(
     credential_env="",
     credential_ow_path="",
     credential_file="",
+    credential_link="",
     login_hint=(
         f"create a Mistral API key at {VIBE_KEY_URL} and run 'vibe-dev key' "
         "once to enter it; it serves every project. 'vibe-dev --setup' in a "
         "project stores a key for that project alone"
     ),
     telemetry_off="VIBE_ENABLE_TELEMETRY=false",
+    telemetry_in_settings=False,
     # Vibe's HTTP client reads HTTP_PROXY for a plain-HTTP request, and the
     # --ow endpoint is plain HTTP, so only the HTTPS names are set.
     proxy_env=("HTTPS_PROXY", "https_proxy"),
@@ -588,9 +716,9 @@ VIBE = Profile(
     # Vibe's own default (accept-edits) applies; --approval-policy and
     # --auto-approve pass through.
     permission_default=(),
-    permission_overrides=(),
     settings_flag="",
     settings_env=VIBE_SETTINGS_ENV,
+    settings_mount="",
     mandatory_host="api.mistral.ai",
     # The same OpenAI-style chat path OpenCode sends.
     inference_path_regex=OPENCODE_INFERENCE_PATH,
@@ -608,10 +736,99 @@ VIBE = Profile(
     session_settings=vibe_session_settings,
 )
 
+CODEX = Profile(
+    name="codex",
+    command="codex-dev",
+    binary="codex",
+    image_target="codex",
+    build_arg="CODEX_VERSION",
+    cache_bust_arg="CODEX_CACHE_BUST",
+    version_env="CODEX_DEV_CODEX_VERSION",
+    default_version=CODEX_MINOR,
+    roots=(
+        # Codex keeps everything per user under ~/.codex: the login, the user
+        # config with each project's trust answer, hooks, rules, skills,
+        # plugins and one session store for every project. The shadow is per
+        # project and separate under --ow. Behavior config shares read-only.
+        # Nothing shares read-write: the session store is global, so sharing
+        # it would expose every project's sessions.
+        # config.toml and auth.json stay private. Codex replaces each by a
+        # rename onto the file, which a single-file mount refuses, and the
+        # host's login is never the session's. Three directories stay private
+        # because Codex writes inside them (read from the source of 0.177.3):
+        # a staging directory in plugins, its bundled skills into
+        # skills/.system at startup, and rules/default.rules on an "always
+        # allow" answer. The host's skills reach a session through ~/.agents.
+        StateRoot(
+            path=".codex",
+            shadow="codex-state",
+            lifetime="project",
+            share_ro=("AGENTS.md", "hooks.json", "themes"),
+        ),
+        # Codex also loads the user's Agent Skills directory. Only that one
+        # path of ~/.agents is shared, read-only.
+        StateRoot(
+            path=".agents",
+            shadow="codex-agents",
+            lifetime="run",
+            share_ro=("skills",),
+        ),
+    ),
+    # The host's codex loads skills from ~/.agents, so a writable mount of it
+    # would let a session plant one there.
+    protected=(".codex", ".agents"),
+    replica="",
+    replica_scrubber="",
+    # One login for every project. Codex has no variable that relocates
+    # auth.json alone, so the file sits in the launcher's credential directory
+    # and each project's shadow reaches it through a symlink. Read from the
+    # source of 0.177.3: Codex resolves a symlinked auth.json, replaces the
+    # target by a rename beside it, and takes its commit lock beside the
+    # target, so two sessions share the file and the lock.
+    credential_env="",
+    credential_ow_path="",
+    credential_file="auth.json",
+    credential_link=".codex/auth.json",
+    login_hint=(
+        "run 'codex-dev login --device-auth' once (every project uses that "
+        "login); chatgpt.com and auth.openai.com must be on the [egress] "
+        "allow-list"
+    ),
+    # Codex has no telemetry variable: the switch is two keys of the settings
+    # document.
+    telemetry_off="",
+    telemetry_in_settings=True,
+    # Codex's HTTP client keeps reqwest's proxy handling, which reads
+    # HTTP_PROXY for a plain-HTTP request. A keyless peer would be plain
+    # HTTP, so only the HTTPS names are set.
+    proxy_env=("HTTPS_PROXY", "https_proxy"),
+    prepare=CODEX_PREPARE,
+    permission_default=CODEX_PERMISSION_DEFAULT,
+    settings_flag="",
+    settings_env="",
+    settings_mount=CODEX_SETTINGS_MOUNT,
+    # Inference for a ChatGPT login, the model catalog and usage. The shipped
+    # policy lists auth.openai.com beside it, for the login and its refresh.
+    mandatory_host="chatgpt.com",
+    # No shape is admitted: Codex speaks the Responses API alone, and what it
+    # sends to a keyless peer is unobserved.
+    inference_path_regex="",
+    inference_allow="",
+    inference_short="",
+    credential_vendor="OpenAI",
+    key_env="",
+    key_account="",
+    key_project_file="",
+    key_url="",
+    ide=False,
+    session_settings=codex_session_settings,
+)
+
 PROFILES: dict[str, Profile] = {
     CLAUDE.name: CLAUDE,
     OPENCODE.name: OPENCODE,
     VIBE.name: VIBE,
+    CODEX.name: CODEX,
 }
 
 
@@ -640,6 +857,41 @@ def protected_paths(profile: Profile) -> list[tuple[str, str]]:
     return list(owners.items())
 
 
+def _credential_link(profile: Profile) -> str:
+    """Return the profile's login link, refusing one the launcher could not place."""
+    link = profile.credential_link
+    if not link:
+        return ""
+    # The launcher writes the link into a project shadow it created itself,
+    # one level down, and names the shared file after it.
+    root, _, name = link.rpartition("/")
+    lifetimes = {r.path: r.lifetime for r in profile.roots}
+    if lifetimes.get(root) != "project" or name != profile.credential_file:
+        raise ConfigError(
+            f"login link {link!r} is not the credential file, directly below "
+            "a project-lifetime state root"
+        )
+    if profile.credential_env:
+        raise ConfigError("a profile relocates its login or links it, not both")
+    if profile.key_env:
+        # The held key sits in the directory the link mounts read-write.
+        raise ConfigError("a profile holds a key or links its login, not both")
+    return link
+
+
+def _permission_records(profile: Profile) -> list[str]:
+    """Render the injected permission choices, each record led by the index of its choice."""
+    # The index lets the launcher drop one choice and keep the others.
+    records = []
+    for index, choice in enumerate(profile.permission_default):
+        for value in (*choice.flags, *choice.overrides):
+            if "|" in value:
+                raise ConfigError(f"permission record contains '|': {value!r}")
+        records += [f"PERM_DEFAULT={index}|{flag}" for flag in choice.flags]
+        records += [f"PERM_OVERRIDE={index}|{glob}" for glob in choice.overrides]
+    return records
+
+
 def shell_profile(profile: Profile) -> str:
     """Render the launcher's view of a profile: one KEY=VALUE per line, lists repeated."""
     # Read in a loop and never evaluated. Newlines separate records, and a
@@ -658,11 +910,13 @@ def shell_profile(profile: Profile) -> str:
         f"CREDENTIAL_ENV={profile.credential_env}",
         f"CREDENTIAL_OW_PATH={profile.credential_ow_path}",
         f"CREDENTIAL_FILE={profile.credential_file}",
+        f"CREDENTIAL_LINK={_credential_link(profile)}",
         f"LOGIN_HINT={profile.login_hint}",
         f"TELEMETRY_OFF={profile.telemetry_off}",
         f"PREPARE={profile.prepare}",
         f"SETTINGS_FLAG={profile.settings_flag}",
         f"SETTINGS_ENV={profile.settings_env}",
+        f"SETTINGS_MOUNT={profile.settings_mount}",
         f"MANDATORY_HOST={profile.mandatory_host}",
         f"INFERENCE_ALLOW={profile.inference_allow}",
         f"INFERENCE_SHORT={profile.inference_short}",
@@ -672,8 +926,7 @@ def shell_profile(profile: Profile) -> str:
         f"KEY_PROJECT_FILE={profile.key_project_file}",
         f"KEY_URL={profile.key_url}",
         f"IDE={'1' if profile.ide else '0'}",
-        *(f"PERM_DEFAULT={flag}" for flag in profile.permission_default),
-        *(f"PERM_OVERRIDE={flag}" for flag in profile.permission_overrides),
+        *_permission_records(profile),
         *(f"PROXY_ENV={name}" for name in profile.proxy_env),
         *(f"PROTECTED={path}|{binary}" for path, binary in protected_paths(profile)),
         # Every other tool's command: its data directory holds host-run code
@@ -683,6 +936,13 @@ def shell_profile(profile: Profile) -> str:
     for path, binary in protected_paths(profile):
         if "|" in path or "|" in binary:
             raise ConfigError(f"protected path record contains '|': {path!r}")
+    # The engine writes the path into a mount spec, where ':' separates the
+    # fields and a relative target is read as a volume name.
+    mount = profile.settings_mount
+    if mount and (not mount.startswith("/") or ":" in mount):
+        raise ConfigError(
+            f"settings mount path must be absolute and hold no ':': {mount!r}"
+        )
     for root in profile.roots:
         fields = [
             root.path,

@@ -1,0 +1,130 @@
+# codex-dev.toml — the operator's confinement policy.
+# Location: ~/.config/codex-dev/codex-dev.toml
+#
+# This file is DATA. It is read with tomllib and never executed, so nothing
+# here can run code on the host, and a file that will not parse is refused by
+# name rather than read as an absent policy. CLI flags override it for one run;
+# the tool never rewrites it.
+
+# What is NOT here is deliberate. The engine, the network and the bridge
+# hardening each have one sensible value. None is settable. A second way to
+# reach one answer costs maintenance and gives a reviewer a second thing to
+# check:
+#   engine   rancher-desktop when that context exists, else the ambient one —
+#            which is where docker's own DOCKER_HOST/DOCKER_CONTEXT still
+#            apply. Choosing another engine is a considered edit to the
+#            launcher, not a flag: it is a different security posture.
+#   network  always on: the session cannot reach its model provider without it.
+#   bridge   the session network's engine-side interface always gets no
+#            address. An engine too old for that warns and names what stays
+#            reachable — the fix is the engine, not a key here.
+#
+# Unknown tables and keys are refused by name: a typo cannot read as policy.
+
+[mounts]
+# The current working directory is always writable. Everything below is extra.
+# Files as well as directories; "$HOME" expands, nothing else does.
+rw = []
+
+# Read-only paths mounted in. Anything in the host's ~/.codex, ~/.agents or
+# elsewhere beyond the enumerated shared paths stays private by default —
+# share it here. A hook script that ~/.codex/hooks.json names is one such path.
+ro = []
+
+[egress]
+# "allow-list"  default-deny; only the list below (plus --allow) is reachable
+# "open"        any public destination, still proxied and still logged, with
+#               the host, LAN and cloud metadata still refused
+# Either way the session container has no route out: the proxy is the only
+# path, and nothing inside the session can reconfigure it.
+mode = "allow-list"
+
+# THE hosts the session may reach — the whole policy, nothing implied
+# elsewhere. Everything not named here is refused by the proxy and logged.
+#
+# Syntax: "example.com" matches that host exactly; ".example.com" matches the
+# domain and its subdomains. Entries are domains, not URLs: no scheme, no
+# port, no path, no CIDR — a malformed entry is refused at launch by name.
+# The proxy permits CONNECT to port 443 only, so an allowed name buys HTTPS
+# and nothing else; git over SSH and alternate ports stay denied.
+#
+# An allowed domain is an allowed CHANNEL. ".github.com" here means gists and
+# pushes are an exfiltration path; the list's tightness IS the policy. Source
+# control is otherwise absent; github.com below rides in for the gradle
+# wrapper's distribution chain — drop it if sessions never bootstrap gradle.
+#
+# Every Codex host below is read from the source of Codex 0.177.3
+# (2026-12-12). Observed in the owner's sessions of that day: CONNECT to
+# chatgpt.com and auth.openai.com succeeded, and hosts under
+# oaiusercontent.com were refused. A session settles the rest of the list:
+#   codex-dev access
+#   grep TCP_DENIED ~/.config/codex-dev/last-egress.log
+allow = [
+  # mandatory — the ChatGPT backend. It carries inference for a ChatGPT
+  # login, the model catalog, usage, plugins and connectors. It is also a
+  # broad upload origin for a signed-in account: weigh it as a channel.
+  "chatgpt.com",
+  # mandatory — device login and token refresh. Without it a session fails
+  # when its token expires.
+  "auth.openai.com",
+  # optional. Uncomment only what a session uses:
+  # "api.openai.com",              # inference for an API-key login (`codex-dev login --with-api-key`)
+  # "ab.chatgpt.com",              # Statsig feature gates and metrics; the launcher declares analytics off, so refusals here are expected
+  # "o33249.ingest.us.sentry.io",  # /feedback uploads; the launcher declares feedback off
+  # ".oaiusercontent.com",         # stored content, as sdmntpr<region>.oaiusercontent.com. Observed in the
+  #                                # owner's sessions of 2026-12-12: refused with 403, and the session carried
+  #                                # on. Read from the 0.177.3 source: the one place that names the suffix
+  #                                # downloads stored images for the terminal client. What the sessions
+  #                                # asked for there is unknown, and so is what the refusal costs beyond
+  #                                # that download. The suffix serves user-uploaded content: a wide channel.
+  # Off the list, with the reason: api.github.com (the update check, declared
+  # off), releases.openai.com (installer and server updates; none runs
+  # inside), persistent.oaistatic.com (sprite assets and desktop downloads)
+  # and formulae.brew.sh (the update check of a Homebrew install).
+  # registry.npmjs.org, in the toolchain block below, also answers the update
+  # check of an npm install, which the launcher declares off.
+
+  # the image's toolchains: package registries. Remove unused ecosystems —
+  # every line here is an open channel.
+  "files.pythonhosted.org",
+  "plugins-artifacts.gradle.org", # the portal 303s plugin jars here
+  "plugins.gradle.org",
+  "proxy.golang.org",
+  "pypi.org",
+  "registry.npmjs.org",
+  "repo.maven.apache.org",
+  "repo1.maven.org",
+  "services.gradle.org",
+  "sum.golang.org",
+  # the gradle wrapper's distribution chain: services.gradle.org 307-redirects
+  # to a github.com release asset, served from a githubusercontent host that
+  # has renamed before — the wildcard absorbs the next rename. github.com is
+  # thereby also source control: weigh the channel note above.
+  "github.com",
+  ".githubusercontent.com",
+]
+
+[telemetry]
+# false declares Codex's analytics and feedback uploads off in the session's
+#       settings ([analytics] enabled = false, [feedback] enabled = false).
+#       The default.
+# true  stops declaring them off: Codex then follows its own settings. The
+#       intake hosts, ab.chatgpt.com and o33249.ingest.us.sentry.io, still
+#       have to be on the allow-list above.
+#
+# Read from the 0.177.3 source, not observed: whether analytics off also
+# stops the feature-gate fetch from ab.chatgpt.com is unknown. That host is
+# off the list by default, so the fetch is refused either way.
+#
+# The declaration is a default, not a guarantee: the session can write its
+# own config.toml, which outranks the launcher's. The allow-list is the
+# backstop.
+enabled = false
+
+# There is no [open-weight] table, and the reader refuses one for this tool:
+# `codex-dev --ow` refuses to launch. Codex 0.177.3 speaks the Responses API
+# alone (POST /v1/responses). The reverse port admits one request shape per
+# tool, and what Codex sends to a keyless peer is unobserved: the path with
+# its query, an Authorization header or none, a WebSocket upgrade or a plain
+# POST. tools/agent-dev/README.md § codex-dev names the two runs that settle
+# it.

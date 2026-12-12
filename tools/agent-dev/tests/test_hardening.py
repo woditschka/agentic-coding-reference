@@ -120,6 +120,9 @@ class Hardening(StubLaunchCase):
     def test_a_vibe_dev_launch_is_hardened(self):
         self.assert_launches_hardened(PROFILES["vibe"])
 
+    def test_a_codex_dev_launch_is_hardened(self):
+        self.assert_launches_hardened(PROFILES["codex"])
+
     def test_an_engine_without_the_bridge_option_still_gets_an_internal_network(self):
         write_executable(self.stubs / "docker", engine_without_inhibit_stub())
         result, calls = self.launch("claude-dev")

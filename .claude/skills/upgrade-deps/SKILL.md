@@ -5,7 +5,7 @@ description: >-
   Java Spring Boot samples and the bookstore workspace members — including the init skeletons
   that restate them — plus the SHA-pinned GitHub Actions in the root CI
   workflow, the agent model pins with the [open-weight.models] keys in
-  tools/agent-dev/*.toml that restate them, the Vibe, OpenCode and linter pins
+  tools/agent-dev/*.toml that restate them, the Vibe, OpenCode, Codex and linter pins
   of the dev image, and the dated pricing override in
   the harness-stats accounting, against upstream stable releases. Reports drift as a table, applies
   approved bumps to build files, version tables, and workflow pins, and
@@ -83,6 +83,7 @@ The two model tiers are pinned per tool in the harness agent frontmatter ([ADR 2
 | Vibe model alias | The one `active_model` alias in the `.vibe/agents` heads under `harness/core` and `harness/stacks/*`, restated as `VIBE_MODEL_PIN` in `harness/verify_harness/checks/sync.py`. The `[open-weight] model` and `[open-weight.models]` keys in `tools/agent-dev/vibe-dev.toml` restate it from the `mistral-vibe` release the `vibe` image stage installs; a renamed alias leaves the key inert | https://github.com/mistralai/mistral-vibe (`DEFAULT_MODELS` in `vibe/core/config/vibe_schema.py`) |
 | Mistral Vibe major line (vibe-dev image) | `tools/agent-dev/Dockerfile` (`ARG VIBE_VERSION`) and `VIBE_MAJOR` in `tools/agent-dev/agent_dev_profiles.py`, a bare major the stage installs as the pip range `==<major>.*`; a tools test holds the two equal. A new release on the line means re-reading the `VIBE_*` variable names, the telemetry switch and the config layer order in its source, and restamping the release named in the profile's comment and the `tools/agent-dev/README.md`. A bump to the next major needs confirmation | https://pypi.org/project/mistral-vibe/ |
 | OpenCode major line (opencode-dev image) | `tools/agent-dev/Dockerfile` (`ARG OPENCODE_VERSION`) and `OPENCODE_MAJOR` in `tools/agent-dev/agent_dev_profiles.py`, a bare major that npm resolves to the newest release of that line; a tools test holds the two equal. A bump to the next major means re-reading four things on that line: the settings variable (`OPENCODE_CONFIG_CONTENT`) and its keys, the service switch, the state directories and the proxy variables. The `tools/agent-dev/README.md` § opencode-dev facts are then updated. A new major may also be a new package, as 2.x was | https://www.npmjs.com/package/@opencode/cli |
+| Codex CLI minor line (codex-dev image) | `tools/agent-dev/Dockerfile` (`ARG CODEX_VERSION`) and `CODEX_MINOR` in `tools/agent-dev/agent_dev_profiles.py`, a bare minor that npm resolves to the newest patch release of that line; a tools test holds the two equal. Codex is a 0.x tool, so every minor is a bump that needs confirmation. A bump means re-reading six things on the new line: the system config layer at `/etc/codex/config.toml` and the keys the launcher writes, the `--no-daemon` flag, the sandbox and approval flags with their overrides, the home layout, the hosts in `codex-dev.toml`, and the proxy variables. The release and date stamped in the profile's comments, `codex-dev`, `codex-dev.toml` and `tools/agent-dev/README.md` § codex-dev are then updated | https://www.npmjs.com/package/@openai/codex |
 
 ### Dated pricing overrides
 

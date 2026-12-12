@@ -4,13 +4,23 @@
 import contextlib
 import io
 import json
+import os
 import pathlib
+import stat
+import subprocess
+import sys
 import tempfile
+import tomllib
 import unittest
 
 import agent_dev as cli
 import agent_dev_config as c
 import agent_dev_profiles as p
+
+from tests.support import TOOLS_DIR
+
+# A verb answers in well under a second; the limit turns a hang into a failure.
+VERB_TIMEOUT_S = 20
 
 SOME_SUBNET = "172.30.0.0/16"
 SOME_DOMAIN = "api.anthropic.com"
@@ -174,6 +184,26 @@ class Refusals(VerbCase):
         self.assertEqual(status, 0)
         self.assertIn("TELEMETRY=1", out.splitlines())
 
+    def test_a_telemetry_table_is_read_for_a_tool_that_declares_it_in_its_settings(
+        self,
+    ):
+        # Codex has no telemetry variable, so the env declaration alone would
+        # make the reader refuse the table that lifts the settings keys.
+        path = self.config(BASIC_POLICY + "[telemetry]\nenabled = true\n")
+        status, out, err = run_cli("--tool", "codex", "session-settings", path)
+        self.assertEqual(status, 0, err)
+        self.assertNotIn("analytics", tomllib.loads(out))
+
+    def test_an_open_weight_table_is_refused_for_a_tool_with_no_request_shape(self):
+        # The table would validate and read as policy while --ow stays refused.
+        path = self.config(OW_POLICY)
+        status, out, err = run_cli("--tool", "codex", "settings", path)
+        self.assertEqual(status, 1)
+        self.assertEqual(out, "")
+        self.assertTrue(err.startswith(f"{p.CODEX.command}: {path} has an "), err)
+        self.assertIn("[open-weight]", err)
+        self.assertEqual(self.claude("settings", path)[0], 0)
+
     def test_an_unknown_tool_is_refused_before_anything_is_read(self):
         status, out, err = run_cli("--tool", UNKNOWN_TOOL, "profile")
         self.assertEqual(status, 1)
@@ -198,6 +228,82 @@ class Refusals(VerbCase):
         self.assertEqual(out, "")
         self.assertIn("--allow", err)
         self.assertIn(URL_NOT_A_DOMAIN, err)
+
+
+class LoginLink(VerbCase):
+    """The verb that keeps one login file, run as the launcher runs it."""
+
+    def setUp(self):
+        super().setUp()
+        self.shared = self.dir / "auth" / "auth.json"
+        self.shared.parent.mkdir()
+        self.link = self.dir / "shadow" / "auth.json"
+        self.link.parent.mkdir()
+
+    def run_verb(self, phase: str) -> subprocess.CompletedProcess[str]:
+        # A subprocess with a time limit: an open that waited on a pipe's
+        # writer would otherwise hang the suite instead of failing it.
+        return subprocess.run(
+            [
+                sys.executable,
+                str(TOOLS_DIR / "agent_dev.py"),
+                "--tool",
+                "codex",
+                "login-link",
+                "--phase",
+                phase,
+                str(self.shared),
+                str(self.link),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=VERB_TIMEOUT_S,
+            check=False,
+        )
+
+    def test_a_named_pipe_at_either_path_is_refused_without_waiting_for_a_writer(
+        self,
+    ):
+        for phase in ("start", "exit"):
+            for name, path, event in (
+                ("the link", self.link, "project-refused"),
+                ("the shared path", self.shared, "shared-refused"),
+            ):
+                with self.subTest(phase=phase, path=name):
+                    for leftover in (self.link, self.shared):
+                        leftover.unlink(missing_ok=True)
+                    os.mkfifo(path)
+                    result = self.run_verb(phase)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn(event, result.stdout.split())
+                    still_a_pipe = os.path.lexists(path) and stat.S_ISFIFO(
+                        os.lstat(path).st_mode
+                    )
+                    self.assertFalse(still_a_pipe)
+
+    def test_a_directory_that_cannot_be_removed_is_named_with_the_step(self):
+        # A message without the path would leave every later launch refused
+        # with nothing to act on.
+        self.shared.mkdir()
+        original = cli._remove_tree
+        self.addCleanup(setattr, cli, "_remove_tree", original)
+
+        def refuse(_path: pathlib.Path) -> None:
+            raise PermissionError(13, "Permission denied")
+
+        cli._remove_tree = refuse
+        status, _, err = run_cli(
+            "--tool",
+            "codex",
+            "login-link",
+            "--phase",
+            "start",
+            str(self.shared),
+            str(self.link),
+        )
+        self.assertEqual(status, 1)
+        self.assertIn(str(self.shared), err)
+        self.assertIn("rm -rf", err)
 
 
 if __name__ == "__main__":

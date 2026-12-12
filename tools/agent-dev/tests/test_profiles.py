@@ -367,6 +367,106 @@ class VibeSettings(unittest.TestCase):
         self.assertEqual(models[SOME_OPUS_PIN]["name"], "t\nVIBE_X=1")
 
 
+class CodexSettings(unittest.TestCase):
+    def settings(self, config: c.Config) -> dict:
+        return tomllib.loads(p.codex_session_settings(config, open_weight=False))
+
+    def test_every_launch_declares_the_update_check_the_daemon_and_telemetry_off(
+        self,
+    ):
+        self.assertEqual(
+            self.settings(a_config()),
+            {
+                "check_for_update_on_startup": False,
+                "cli_auth_credentials_store": "file",
+                "approvals_reviewer": "auto_review",
+                "features": {"daemon_auto_start": False, "daemon_updates": False},
+                "analytics": {"enabled": False},
+                "feedback": {"enabled": False},
+            },
+        )
+
+    def test_the_policys_telemetry_switch_lifts_both_declarations_and_nothing_else(
+        self,
+    ):
+        declared = self.settings(a_config())
+        lifted = self.settings(a_config(telemetry=True))
+        self.assertEqual(set(declared) - set(lifted), {"analytics", "feedback"})
+        self.assertEqual(lifted, {k: v for k, v in declared.items() if k in lifted})
+
+    def test_the_document_never_turns_a_switch_on(self):
+        # A table written as `enabled = true` would upload from a session
+        # whose intake hosts the operator allowed for another reason.
+        for telemetry in (False, True):
+            text = p.codex_session_settings(
+                a_config(telemetry=telemetry), open_weight=False
+            )
+            with self.subTest(telemetry=telemetry):
+                self.assertNotIn("= true", text)
+
+    def test_the_document_names_no_provider_and_no_base_url(self):
+        # A provider entry here would reach a host the allow-list never named.
+        settings = self.settings(a_config(open_weight=an_ow_config()))
+        self.assertFalse(
+            {"model_provider", "model_providers", "openai_base_url"} & set(settings)
+        )
+
+    def test_a_string_value_is_written_as_a_quoted_toml_string(self):
+        text = p._toml_table("t", {"key": 'a "quoted" \\ value'})
+        self.assertEqual(tomllib.loads(text), {"t": {"key": 'a "quoted" \\ value'}})
+
+
+class CodexShape(unittest.TestCase):
+    """What crosses from the host's ~/.codex is named, read-only, and holds no login or session."""
+
+    def root(self, path: str) -> p.StateRoot:
+        return next(root for root in p.CODEX.roots if root.path == path)
+
+    def test_nothing_is_shared_read_write(self):
+        for root in p.CODEX.roots:
+            with self.subTest(root=root.path):
+                self.assertEqual(root.share_rw_dirs, ())
+                self.assertEqual(root.share_rw_files, ())
+                self.assertEqual(root.project_dir, "")
+
+    def test_exactly_three_names_cross_from_the_codex_home(self):
+        # Everything else stays private: the login, the sessions, and
+        # config.toml, which Codex replaces by a rename a single-file mount
+        # refuses. Codex writes inside plugins, skills and rules, and a
+        # read-only mount would fail each of those writes.
+        self.assertEqual(
+            self.root(".codex").share_ro, ("AGENTS.md", "hooks.json", "themes")
+        )
+
+    def test_the_codex_home_is_per_project_and_the_agents_home_per_run(self):
+        self.assertEqual(self.root(".codex").lifetime, "project")
+        self.assertEqual(self.root(".agents").lifetime, "run")
+        self.assertEqual(self.root(".agents").share_ro, ("skills",))
+
+    def test_both_homes_the_hosts_codex_loads_from_are_protected(self):
+        self.assertEqual(set(p.CODEX.protected), {".codex", ".agents"})
+
+    def run_prepare(self, *arguments: str) -> str:
+        """Run the prepare step with the host's sh and `echo` standing in for codex."""
+        result = subprocess.run(
+            ["sh", "-c", p.CODEX.prepare, "sh", "echo", *arguments],
+            env={"PATH": "/usr/bin:/bin"},
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=True,
+        )
+        return result.stdout
+
+    def test_the_prepare_step_puts_the_daemon_switch_first_and_keeps_every_argument(
+        self,
+    ):
+        self.assertEqual(
+            self.run_prepare("exec", "two words", "*"),
+            "--no-daemon exec two words *\n",
+        )
+
+
 class VibeStateShape(unittest.TestCase):
     """What crosses from the host's ~/.vibe is named, read-only, and holds no secret or session."""
 
@@ -459,6 +559,50 @@ class InferencePath(unittest.TestCase):
         for refused in OPENCODE_REFUSED_PATHS:
             with self.subTest(path=refused):
                 self.assertIsNone(pattern.search(refused))
+
+    def test_every_shape_a_profile_names_is_anchored_at_both_ends(self):
+        # An unanchored shape would admit the model-management paths.
+        for name, profile in p.PROFILES.items():
+            if not profile.inference_path_regex:
+                continue
+            with self.subTest(profile=name):
+                self.assertTrue(profile.inference_path_regex.startswith("^/"))
+                self.assertTrue(profile.inference_path_regex.endswith("$"))
+
+    def test_only_codex_links_its_login_and_the_other_tools_keep_their_store(self):
+        # A link on another tool would mount its key directory into sessions.
+        links = {name: profile.credential_link for name, profile in p.PROFILES.items()}
+        self.assertEqual(
+            links,
+            {"claude": "", "opencode": "", "vibe": "", "codex": ".codex/auth.json"},
+        )
+        self.assertEqual(p.CLAUDE.credential_env, "CLAUDE_SECURESTORAGE_CONFIG_DIR")
+
+    def test_a_login_link_outside_a_project_root_is_refused(self):
+        # The launcher writes the link into a shadow it created itself.
+        for link in (".agents/auth.json", ".codex/sub/auth.json", ".codex/other"):
+            with self.subTest(link=link):
+                broken = dataclasses.replace(p.CODEX, credential_link=link)
+                with self.assertRaises(c.ConfigError):
+                    p.shell_profile(broken)
+
+    def test_a_profile_with_a_held_key_and_a_login_link_is_refused(self):
+        # The key store is the directory the link mounts read-write.
+        broken = dataclasses.replace(p.CODEX, key_env="SOME_API_KEY")
+        with self.assertRaises(c.ConfigError):
+            p.shell_profile(broken)
+
+    def test_a_profile_names_a_whole_request_shape_or_none(self):
+        # The engine refuses --ow on the short name and the reader refuses the
+        # table on the regex: one field set alone would let one of the two pass.
+        for name, profile in p.PROFILES.items():
+            shape = (
+                profile.inference_path_regex,
+                profile.inference_allow,
+                profile.inference_short,
+            )
+            with self.subTest(profile=name):
+                self.assertEqual(len({bool(field) for field in shape}), 1, shape)
 
     def test_the_vibe_shape_is_the_chat_endpoint_only(self):
         # Vibe's generic backend posts the same OpenAI-style request.
@@ -583,6 +727,77 @@ class OpenCodeImageStage(unittest.TestCase):
         )
 
 
+class CodexImageStage(unittest.TestCase):
+    """The codex stage installs from the npm registry, and the proxy starts from the same image."""
+
+    def stage(self) -> str:
+        text = DOCKERFILE.read_text().split("FROM base AS codex\n", 1)[1]
+        return re.split(r"(?m)^FROM ", text, maxsplit=1)[0]
+
+    def commands(self) -> list[str]:
+        return [
+            line
+            for line in self.stage().replace("\\\n", " ").splitlines()
+            if not line.lstrip().startswith("#")
+        ]
+
+    def test_the_one_npm_install_runs_unprivileged_and_runs_no_package_script(self):
+        user = "root"
+        installs = []
+        for line in self.commands():
+            if line.startswith("USER "):
+                user = line.split()[1]
+            if "npm install" in line:
+                installs.append(line)
+                self.assertEqual(user, "dev", line)
+        self.assertEqual(len(installs), 1)
+        self.assertIn(" --ignore-scripts ", installs[0])
+
+    def test_the_package_directory_joins_path_last(self):
+        # First on PATH, a package could shadow squid in the proxy container.
+        paths = [line for line in self.commands() if line.startswith("ENV PATH=")]
+        self.assertEqual(paths, ['ENV PATH="${PATH}:/opt/codex/bin"'])
+
+    def test_the_stage_hands_the_version_to_npm_as_a_range(self):
+        # npm reads a bare minor as a range and installs its newest patch.
+        self.assertIn('"@openai/codex@${CODEX_VERSION}"', self.stage())
+
+    def test_the_shipped_default_is_the_minor_line_the_profile_was_read_on(self):
+        # Codex is a 0.x tool: a new minor could drop the system config layer
+        # or a settings key unnoticed, so a build never floats across one.
+        self.assertEqual(p.CODEX.default_version, p.CODEX_MINOR)
+        self.assertRegex(p.CODEX_MINOR, r"^0\.[0-9]+$")
+
+    def test_the_build_runs_the_installed_command_once(self):
+        # With package scripts off, the version run is what proves the
+        # platform binary arrived.
+        self.assertEqual(sum(" codex --version" in line for line in self.commands()), 1)
+
+    def test_no_download_is_handed_to_an_interpreter(self):
+        for line in self.commands():
+            with self.subTest(line=line[:60]):
+                self.assertNotRegex(line, r"\b(curl|wget)\b")
+
+    def test_the_settings_directory_exists_and_belongs_to_root(self):
+        # The engine would create a missing mount point too; a directory the
+        # dev account owned would be the one case a build could get wrong.
+        directory = p.CODEX.settings_mount.rsplit("/", 1)[0]
+        made = [line for line in self.commands() if f" {directory}" in line]
+        self.assertEqual(len(made), 1, made)
+        root_part = made[0].split("&&")[-1]
+        self.assertIn(f"install -d -m 0755 {directory}", root_part)
+        self.assertNotIn("-o dev", root_part)
+        self.assertLess(
+            self.commands().index(made[0]), self.commands().index("USER dev")
+        )
+
+    def test_the_stage_ends_as_the_unprivileged_account(self):
+        users = [
+            line.split()[1] for line in self.commands() if line.startswith("USER ")
+        ]
+        self.assertEqual(users[-1:], ["dev"])
+
+
 class VibeImageStage(unittest.TestCase):
     """The vibe stage may run package build scripts, and the proxy starts from the same image."""
 
@@ -692,7 +907,7 @@ def vibe_pinned_models() -> set[str]:
 
 
 class ShippedOpenWeightDefault(unittest.TestCase):
-    """Every shipped policy enables --ow, so each map must cover what its agents pin."""
+    """Each shipped policy with an [open-weight] table enables --ow, so its map must cover what its agents pin."""
 
     def table(self, command: str) -> c.OpenWeightConfig:
         table = c.load(TOOLS_DIR / f"{command}.toml", "/home/u").open_weight
@@ -759,6 +974,16 @@ class ShippedOpenWeightDefault(unittest.TestCase):
             {alias: entry["name"] for alias, entry in models.items()},
             dict(self.table("vibe-dev").models),
         )
+
+    def test_a_policy_carries_the_table_exactly_when_its_profile_admits_a_shape(self):
+        # A table for a tool with no shape is refused at every launch, and a
+        # tool with a shape and no table ships with --ow off.
+        for name, profile in p.PROFILES.items():
+            policy = c.load(TOOLS_DIR / f"{profile.command}.toml", "/home/u")
+            with self.subTest(profile=name):
+                self.assertEqual(
+                    policy.open_weight is not None, bool(profile.inference_path_regex)
+                )
 
     def test_the_root_session_runs_on_the_top_tier(self):
         for command in ("claude-dev", "opencode-dev"):
@@ -855,9 +1080,17 @@ class ProfileLookup(unittest.TestCase):
 class ProfileShape(unittest.TestCase):
     def test_a_profile_delivers_its_settings_one_way_only(self):
         for name, profile in p.PROFILES.items():
+            ways = (profile.settings_flag, profile.settings_env, profile.settings_mount)
             with self.subTest(profile=name):
-                self.assertNotEqual(
-                    bool(profile.settings_flag), bool(profile.settings_env)
+                self.assertEqual(len([way for way in ways if way]), 1, ways)
+
+    def test_a_profile_declares_telemetry_one_way_at_most(self):
+        # Both at once would declare it twice, and the policy's switch would
+        # have to lift two declarations.
+        for name, profile in p.PROFILES.items():
+            with self.subTest(profile=name):
+                self.assertFalse(
+                    profile.telemetry_off and profile.telemetry_in_settings
                 )
 
     def test_every_root_path_is_home_relative_and_inside_home(self):
@@ -925,8 +1158,31 @@ class ShellProfile(unittest.TestCase):
         lines = p.shell_profile(p.CLAUDE).splitlines()
         self.assertEqual(
             [line for line in lines if line.startswith("PERM_DEFAULT=")],
-            [f"PERM_DEFAULT={flag}" for flag in p.CLAUDE.permission_default],
+            ["PERM_DEFAULT=0|--permission-mode", "PERM_DEFAULT=0|auto"],
         )
+
+    def test_each_permission_record_carries_the_index_of_its_choice(self):
+        # A record without its index would drop both Codex defaults at once.
+        lines = p.shell_profile(p.CODEX).splitlines()
+        self.assertEqual(
+            [line for line in lines if line.startswith("PERM_DEFAULT=")],
+            [
+                "PERM_DEFAULT=0|--sandbox",
+                "PERM_DEFAULT=0|danger-full-access",
+                "PERM_DEFAULT=1|--ask-for-approval",
+                "PERM_DEFAULT=1|on-request",
+            ],
+        )
+        self.assertIn("PERM_OVERRIDE=0|-s*", lines)
+        self.assertIn("PERM_OVERRIDE=1|-a*", lines)
+        self.assertNotIn("PERM_OVERRIDE=1|-s*", lines)
+
+    def test_a_permission_value_carrying_the_separator_is_refused(self):
+        # The launcher splits the record at the first separator.
+        choice = p.PermissionDefault(flags=("--mode", "a|b"), overrides=())
+        broken = dataclasses.replace(p.CLAUDE, permission_default=(choice,))
+        with self.assertRaises(c.ConfigError):
+            p.shell_profile(broken)
 
     def test_a_value_carrying_a_newline_is_refused(self):
         broken = dataclasses.replace(p.CLAUDE, login_hint="a\nb")
@@ -939,6 +1195,19 @@ class ShellProfile(unittest.TestCase):
         broken = dataclasses.replace(p.CLAUDE, protected=("a|b",))
         with self.assertRaises(c.ConfigError):
             p.shell_profile(broken)
+
+    def test_a_settings_mount_path_the_engine_cannot_mount_is_refused(self):
+        # A relative target reads as a volume name, and a ':' ends the target
+        # early, so the document would land somewhere the tool never reads.
+        for path in ("etc/codex/config.toml", "/etc/codex:ro/config.toml"):
+            broken = dataclasses.replace(p.CODEX, settings_mount=path)
+            with self.subTest(path=path), self.assertRaises(c.ConfigError):
+                p.shell_profile(broken)
+
+    def test_the_settings_mount_path_is_emitted_for_the_engine(self):
+        lines = p.shell_profile(p.CODEX).splitlines()
+        self.assertIn(f"SETTINGS_MOUNT={p.CODEX_SETTINGS_MOUNT}", lines)
+        self.assertIn("SETTINGS_MOUNT=", p.shell_profile(p.CLAUDE).splitlines())
 
     def test_a_record_field_carrying_the_separator_is_refused(self):
         root = dataclasses.replace(p.CLAUDE.roots[0], share_ro=("a|b",))

@@ -108,7 +108,7 @@ export COPILOT_MODEL=glm-5.3:cloud
 
 ## Confined Runs: `--ow`
 
-`claude-dev` and `opencode-dev` run a session in a container whose only route out is a filtering proxy ([`tools/agent-dev/README.md`](../tools/agent-dev/README.md)). Their `--ow` flag, long form `--open-weight`, runs that session on an open-weight model server instead of the vendor API. No per-project file is needed: the policy file the operator owns carries the map, and the launcher injects it. Both shipped policy files enable it for the Ollama daemon on this machine.
+`claude-dev` and `opencode-dev` run a session in a container whose only route out is a filtering proxy ([`tools/agent-dev/README.md`](../tools/agent-dev/README.md)). Their `--ow` flag, long form `--open-weight`, runs that session on an open-weight model server instead of the vendor API. No per-project file is needed: the policy file the operator owns carries the map, and the launcher injects it. Both shipped policy files enable it for the Ollama daemon on this machine. `codex-dev` offers no `--ow`: Codex 0.177.3 speaks the Responses API alone, and the reverse port admits no shape for it yet ([`tools/agent-dev/README.md` § codex-dev](../tools/agent-dev/README.md#codex-dev)).
 
 ### The default
 
