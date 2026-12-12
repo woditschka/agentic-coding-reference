@@ -203,12 +203,14 @@ fi
 copied=0
 # The list is written first and read from an open handle. A loop that reads
 # from a process substitution leaves a child bash 3.2 never waits for, and the
-# child's end interrupts a later write. The list's name is removed once it is
-# open, so nothing is left behind however the run ends.
+# child's end interrupts a later write. The list is opened and its name
+# removed before anything is written, so nothing is left behind however the
+# run ends.
 names="$(mktemp "${TMPDIR:-/tmp}/agent-team-setup.XXXXXX")"
-(cd "$src" && find . -type f ! -name '.gitignore-block' -print0) > "$names"
-exec 3< "$names"
+exec 3< "$names" 4> "$names"
 rm -f "$names"
+(cd "$src" && find . -type f ! -name '.gitignore-block' -print0) >&4
+exec 4>&-
 while IFS= read -r -d '' f <&3; do
   f="${f#./}"
   mkdir -p "$target/$(dirname "$f")"

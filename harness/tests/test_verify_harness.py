@@ -1140,8 +1140,10 @@ class ShellScriptsWaitForTheirChildren(unittest.TestCase):
             "while read -r f; do :; done < <(find .)\n"
             "comm -12 <(sort a) <(sort b)\n"
             "tee >(wc -l)\n"
+            "while read -r x; do n=${#x}; done < <(find .)\n"
+            '[ "$#" -gt 0 ] && diff <(sort a) <(sort b)\n'
         )
-        self.assertEqual(lint.process_substitutions(script), [2, 3, 4])
+        self.assertEqual(lint.process_substitutions(script), [2, 3, 4, 5, 6])
 
     def test_a_command_substitution_a_file_read_and_a_comment_are_not(self):
         script = (

@@ -8,7 +8,7 @@ A full battery run took 18 minutes on the maintainer's eight-core machine, and n
 
 Step times, once recorded, named four steps for nine tenths of a run: the tools suites, the sample suites, the harness suites and the eval suites. Each ran its tests in one process, one after the other.
 
-Tests in this repository were written to run alone. Some share a port, a fixed path, the checkout's git state or the process environment. Running all of them at once would trade a slow battery for one that fails by chance.
+Tests in this repository were written to run alone. A test may share a port, a fixed path, the checkout's git state or the process environment with another. Running all of them at once would trade a slow battery for one that fails by chance.
 
 ## Options Considered
 
@@ -21,8 +21,8 @@ Tests in this repository were written to run alone. Some share a port, a fixed p
 
 **A test runs beside others only when it carries the `parallel_safe` mark. The mark is a claim, made after repeated runs, and the default is in order.**
 
-- **The mark.** `suite_mark = parallel_safe` marks every class of a file, `@parallel_safe` one class, `@parallel_safe(False)` takes one class back out. Each test tree holds its own `marks.py`, and a test holds the copies equal.
-- **The runner.** `harness/verify_harness/suite_runner.py` plans jobs from a discovery tree or from a list of suite scripts. Marked jobs run on one worker per logical core. Unmarked classes run in one process, sorted by name.
+- **The mark.** `suite_mark = parallel_safe` marks every class of a file, `@parallel_safe` one class, `@parallel_safe(False)` takes one class back out. Two test trees, `harness/tests` and `tools/agent-dev/tests`, each hold their own `marks.py`, and a test holds the copies equal.
+- **The runner.** `harness/verify_harness/suite_runner.py` plans jobs from a discovery tree or from a list of suite scripts. Marked jobs run on up to one worker per logical core. Unmarked classes run in one process, sorted by name.
 - **The count.** A tree's run is held to the number of tests its listing names. A tree that cannot be listed runs through plain discovery, and the step says so.
 - **In order on request.** `VERIFY_HARNESS_WORKERS=1` runs every job in order, for a failure that appears only in company.
 - **Steps stay one after the other.** Inside a step, work that is independent by construction runs side by side: the sample step's scratch installs, and the eval view check's run folders.
@@ -34,7 +34,7 @@ Tests in this repository were written to run alone. Some share a port, a fixed p
 **Positive**
 
 - A full run on an idle machine takes 617 s side by side against 945 s in order, two runs each, alternated, with a five-minute pause before each. The spread within a mode was under 5 s.
-- The sample step falls from 253 s to 105 s with its installs side by side, and the eval step from 83 s to 41 s.
+- The sample step falls from 253 s to 105 s with its installs side by side, and the eval step from 83 s to 41 s. A full run with both takes 460 s.
 - The times name the next step worth work. No further change needs a guess.
 - A marked test documents its own isolation: it writes only under its own temporary folder.
 
@@ -45,6 +45,7 @@ Tests in this repository were written to run alone. Some share a port, a fixed p
 - Company exposed one defect outside the tests. bash 3.2 fails a print when a child has just ended and the print waits on its pipe. The launcher's `access` listing failed that way in two of nine runs, and now prints through a file.
 - Two `marks.py` files are held equal by a test, where one module would need a shared import path across the trees.
 - `.battery-times/` grows by one small file per run and nothing removes them.
+- `VERIFY_HARNESS_WORKERS=1` puts the suites and the scratch installs in order. The eval view check loads its run folders on threads under either setting.
 
 **Measured and set aside**
 

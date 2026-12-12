@@ -1,6 +1,6 @@
 # Prepare-Ship Rewinds Through a Guarded Command
 
-**Status:** Accepted (implementation pending)
+**Status:** Accepted
 
 ## Context
 
