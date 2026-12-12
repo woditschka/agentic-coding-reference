@@ -112,7 +112,7 @@ class ReaderFailsLoud(unittest.TestCase):
 
     def test_a_non_string_extension_entry_is_rejected(self):
         msg = self._err(NON_STRING_EXTENSION_LAYOUT)
-        self.assertIn("extensions must be a list of strings", msg)
+        self.assertIn("[harness] extensions is not a list of strings", msg)
 
     def test_a_control_character_extension_is_rejected_and_kept_out_of_the_message(
         self,
@@ -136,7 +136,7 @@ class ReaderFailsLoud(unittest.TestCase):
                     registry.read_harness_layout(target)
             finally:
                 lt.chmod(READABLE_MODE)
-        self.assertIn("unreadable", str(ctx.exception))
+        self.assertIn("scripts/layout.toml could not be read", str(ctx.exception))
 
 
 class UnsafeExtensionPath(unittest.TestCase):

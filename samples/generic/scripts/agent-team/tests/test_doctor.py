@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """The doctor's checks, each driven over a materialized project tree."""
 
+import contextlib
 import hashlib
+import io
 import os
 import shutil
 import subprocess
@@ -345,29 +347,36 @@ class FreshMaterialization(DoctorCase):
 class ProjectData(DoctorCase):
     def test_a_missing_layout_fails_without_a_crash(self):
         (self.root / "scripts/layout.toml").unlink()
-        self.assert_failure_mentions("scripts/layout.toml missing")
+        self.assert_failure_mentions("scripts/layout.toml does not exist")
+        self.assert_failure_mentions(doctor.RUN_INIT)
 
     def test_an_unparseable_layout_fails_without_a_crash(self):
         (self.root / "scripts/layout.toml").write_text("[harness\n", encoding="utf-8")
-        self.assert_failure_mentions("scripts/layout.toml unparseable")
+        self.assert_failure_mentions("scripts/layout.toml is not valid TOML")
 
     def test_a_layout_without_a_harness_table_fails(self):
         (self.root / "scripts/layout.toml").write_text("[test]\n", encoding="utf-8")
-        self.assert_failure_mentions("harness.channel missing")
+        self.assert_failure_mentions("has no key harness.channel")
 
     def test_a_channel_outside_the_manifest_values_fails(self):
         materialize(self.root, HarnessTable(channel="floppy"))
-        self.assert_failure_mentions("channel must be one of")
+        self.assert_failure_mentions(
+            "harness.channel is 'floppy' in scripts/layout.toml, which is not one of"
+        )
 
     def test_a_spec_version_other_than_the_manifests_fails(self):
         materialize(self.root, HarnessTable(spec_version=SOME_OTHER_SPEC_VERSION))
-        self.assert_failure_mentions(f"spec_version {SOME_OTHER_SPEC_VERSION}")
+        self.assert_failure_mentions(
+            f"harness.spec_version is {SOME_OTHER_SPEC_VERSION}"
+        )
 
     def test_a_quoted_auto_grade_fails(self):
         # The router fails open on a non-boolean, so this is the layer that
         # catches the typo.
         self.append_layout('auto_grade = "false"\n')
-        self.assert_failure_mentions("harness.auto_grade must be a boolean")
+        self.assert_failure_mentions(
+            "harness.auto_grade is 'false', where true or false is expected"
+        )
 
     def test_a_boolean_auto_grade_passes(self):
         self.append_layout("auto_grade = false\n")
@@ -379,31 +388,37 @@ class ProjectData(DoctorCase):
             'tools = ["claude"',
             'tools = ["copilott", "claude"',
         )
-        self.assert_failure_mentions("unknown surface 'copilott'")
+        self.assert_failure_mentions("harness.tools names 'copilott'")
 
 
 class RosterFiles(DoctorCase):
     def test_a_missing_brief_fails_naming_its_template(self):
         (self.root / "docs/testing-principles.md").unlink()
-        self.assert_failure_mentions("materialize templates/testing-principles.md")
+        self.assert_failure_mentions(
+            "this file does not exist. Create it from the doctor skill's template templates/testing-principles.md"
+        )
 
     def test_a_decision_log_without_a_readme_fails(self):
         (self.root / "docs/adr/README.md").unlink()
-        self.assert_failure_mentions("README.md missing")
+        self.assert_failure_mentions("its README.md does not exist")
 
     def test_a_missing_required_section_fails(self):
         self.edit("docs/system-design.md", "## Threat Model", "## Threats")
-        self.assert_failure_mentions("'## Threat Model' missing")
+        self.assert_failure_mentions(
+            "the section '## Threat Model' is not in this file"
+        )
 
     def test_a_pyramid_without_percentage_shares_fails_the_slot(self):
         brief = self.root / "docs/testing-principles.md"
         text = brief.read_text(encoding="utf-8").replace("%", "")
         brief.write_text(text, encoding="utf-8")
-        self.assert_failure_mentions("'Test Pyramid' lacks required data")
+        self.assert_failure_mentions(
+            "the section 'Test Pyramid' does not hold the data"
+        )
 
     def test_an_adr_entry_outside_the_dated_kebab_shape_fails(self):
         (self.root / "docs/adr/notes.md").write_text("# Notes\n", encoding="utf-8")
-        self.assert_failure_mentions("notes.md violates entry naming")
+        self.assert_failure_mentions("notes.md does not follow this folder's naming")
 
     def test_a_dated_kebab_adr_entry_passes(self):
         (self.root / "docs/adr/2026-01-01-first-decision.md").write_text(
@@ -454,7 +469,7 @@ class RequirementIds(DoctorCase):
             "## Open Questions",
             "Some narrative names `[REQ-AB-001]` but never bounds it.\n\n## Open Questions",
         )
-        self.assert_failure_mentions("mentioned only in prose")
+        self.assert_failure_mentions("requirement(s) in prose alone")
 
     def test_an_id_with_an_acceptance_bullet_passes(self):
         self.edit(
@@ -482,7 +497,7 @@ class DesignDocFormat(DoctorCase):
             "## Contracts\n\n| Field | Type | Description |\n|---|---|---|\n"
             "| id | string | the id |\n",
         )
-        self.assert_failure_mentions("field/parameter table")
+        self.assert_failure_mentions("field or parameter table")
 
     def test_a_field_table_inside_a_code_fence_passes(self):
         self.edit(
@@ -503,7 +518,7 @@ class DocBudgets(DoctorCase):
 
     def test_a_doc_over_its_ceiling_fails(self):
         self.pad_the_design_doc()
-        self.assert_failure_mentions(f"over the {SYSTEM_DESIGN_CEILING}-word ceiling")
+        self.assert_failure_mentions(f"over its limit of {SYSTEM_DESIGN_CEILING}")
 
     def test_a_layout_override_raises_the_ceiling(self):
         self.pad_the_design_doc()
@@ -524,7 +539,7 @@ class HandbookBoundary(DoctorCase):
 
     def test_a_handbook_doc_copied_into_docs_fails(self):
         (self.root / "docs/tdd-principles.md").write_text("# stale\n", encoding="utf-8")
-        self.assert_failure_mentions("harness-owned handbook doc")
+        self.assert_failure_mentions("handbook document(s) of the harness")
 
 
 class HookRegistration(DoctorCase):
@@ -541,7 +556,9 @@ class HookRegistration(DoctorCase):
     def test_an_unregistered_hook_fails(self):
         self.write_hook()
         self.write_settings("settings.json", '{"hooks":{"PreToolUse":[]}}')
-        self.assert_failure_mentions(f"{HOOK_DIR}/{HOOK} present but not registered")
+        self.assert_failure_mentions(
+            f"{HOOK_DIR}/{HOOK} exists and .claude/settings.json does not register it"
+        )
 
     def test_the_comparison_module_beside_the_hooks_needs_no_registration(self):
         self.write_hook()
@@ -554,7 +571,7 @@ class HookRegistration(DoctorCase):
         self.write_hook("engine_copies_extra.py")
         self.write_settings("settings.json", matcher_for(HOOK))
         self.assert_failure_mentions(
-            f"{HOOK_DIR}/engine_copies_extra.py present but not registered"
+            f"{HOOK_DIR}/engine_copies_extra.py exists and .claude/settings.json does not register it"
         )
 
     def test_a_harness_hook_name_in_a_hook_directory_elsewhere_is_left_alone(self):
@@ -582,7 +599,7 @@ class HookRegistration(DoctorCase):
                     ),
                 )
                 self.assert_failure_mentions(
-                    f"{HOOK_DIR}/{HOOK} present but not registered"
+                    f"{HOOK_DIR}/{HOOK} exists and .claude/settings.json does not register it"
                 )
 
     def test_another_hook_in_a_hook_directory_elsewhere_is_left_alone(self):
@@ -615,7 +632,7 @@ class HookRegistration(DoctorCase):
         self.write_hook(SHELL_HOOK)
         self.write_settings("settings.json", '{"hooks":{"PreToolUse":[]}}')
         self.assert_failure_mentions(
-            f"{HOOK_DIR}/{SHELL_HOOK} present but not registered"
+            f"{HOOK_DIR}/{SHELL_HOOK} exists and .claude/settings.json does not register it"
         )
 
     def test_a_test_sibling_needs_no_registration(self):
@@ -626,19 +643,19 @@ class HookRegistration(DoctorCase):
 
     def test_a_hook_without_any_settings_file_fails(self):
         self.write_hook()
-        self.assert_failure_mentions("no .claude/settings.json to register them")
+        self.assert_failure_mentions("no .claude/settings.json registers them")
 
     def test_a_hook_whose_name_is_a_substring_of_a_registered_one_still_fails(self):
         self.write_hook(HOOK_SUBSTRING)
         self.write_hook(HOOK)
         self.write_settings("settings.json", matcher_for(HOOK))
         self.assert_failure_mentions(
-            f"{HOOK_DIR}/{HOOK_SUBSTRING} present but not registered"
+            f"{HOOK_DIR}/{HOOK_SUBSTRING} exists and .claude/settings.json does not register it"
         )
 
     def test_a_matcher_for_an_absent_script_fails(self):
         self.write_settings("settings.json", matcher_for(ABSENT_HOOK))
-        self.assert_failure_mentions("the script is absent")
+        self.assert_failure_mentions("that script does not exist")
 
 
 class LayoutTables(DoctorCase):
@@ -717,11 +734,11 @@ class LayoutTables(DoctorCase):
 
     def test_gate_verbs_of_the_wrong_shape_fail(self):
         self.append_layout('\n[gate]\ncommand = "make ci"\nverbs = "build"\n')
-        self.assert_failure_mentions("verbs must be a non-empty list of strings")
+        self.assert_failure_mentions("where a non-empty list of strings is expected")
 
     def test_a_gate_table_without_a_command_fails(self):
         self.append_layout('\n[gate]\nverbs = ["build"]\n')
-        self.assert_failure_mentions("command must be a non-empty string")
+        self.assert_failure_mentions("where a non-empty string is expected")
 
     def test_a_gate_vocabulary_carrying_every_required_verb_passes(self):
         required = ", ".join(f'"{v}"' for v in manifest_value("gate", "required_verbs"))
@@ -735,7 +752,9 @@ class LayoutTables(DoctorCase):
             '\n[gate]\ncommand = "make ci"\n'
             'verbs = ["build", "handoff-log", "autofix-audit", "contracts-sync"]\n'
         )
-        self.assert_failure_mentions("[gate] verbs lacks conventions-map")
+        self.assert_failure_mentions(
+            "[gate] verbs in scripts/layout.toml lacks conventions-map"
+        )
 
     def gate_command(self, command):
         self.append_layout(f'\n[gate]\ncommand = "{command}"\nverbs = ["build"]\n')
@@ -771,7 +790,7 @@ class LayoutTables(DoctorCase):
     def test_a_malformed_vocabulary_defers_to_the_shape_check(self):
         self.append_layout('\n[gate]\ncommand = "make ci"\nverbs = "build"\n')
         self.assertEqual(self.statuses("layout-gate-verbs"), [doctor.SKIP])
-        self.assert_failure_mentions("verbs must be a non-empty list of strings")
+        self.assert_failure_mentions("where a non-empty list of strings is expected")
 
     def test_a_manifest_with_a_malformed_required_list_is_a_manifest_defect(self):
         manifest = MANIFEST.read_text(encoding="utf-8").replace(
@@ -782,26 +801,34 @@ class LayoutTables(DoctorCase):
         bad.write_text(manifest, encoding="utf-8")
         with self.assertRaises(TypeError) as caught:
             doctor.run(self.root, bad)
-        self.assertIn("required_verbs must be a list", str(caught.exception))
+        self.assertIn(
+            "where a list of non-empty strings is expected", str(caught.exception)
+        )
 
 
 class ManagedChapters(DoctorCase):
     def test_a_missing_rules_file_fails(self):
         (self.root / "AGENTS.md").unlink()
-        self.assert_failure_mentions("no AGENTS.md in project root")
+        self.assert_failure_mentions(
+            "AGENTS.md does not exist in the project's top folder"
+        )
 
     def test_a_rules_file_without_the_chapter_fails(self):
         (self.root / "AGENTS.md").write_text(
             "# AGENTS.md\n\nNo managed chapter here.\n", encoding="utf-8"
         )
-        self.assert_failure_mentions("no '## Agent Usage (Mandatory)' chapter")
+        self.assert_failure_mentions(
+            f"no '## Agent Usage (Mandatory)' chapter. {doctor.RUN_MATERIALIZE}"
+        )
 
     def test_an_empty_chapter_fails(self):
         (self.root / "AGENTS.md").write_text(
             "# AGENTS.md\n\n## Agent Usage (Mandatory)\n\n## Toolchain\n\nBuild.\n",
             encoding="utf-8",
         )
-        self.assert_failure_mentions("'## Agent Usage (Mandatory)' chapter is empty")
+        self.assert_failure_mentions(
+            "the '## Agent Usage (Mandatory)' chapter of AGENTS.md is empty"
+        )
 
     def test_a_heading_only_inside_a_code_fence_fails(self):
         chapters = "\n\n".join(
@@ -812,7 +839,9 @@ class ManagedChapters(DoctorCase):
             f"{chapters}\n\n## Toolchain\n\nBuild.\n",
             encoding="utf-8",
         )
-        self.assert_failure_mentions("no '## Agent Usage (Mandatory)' chapter")
+        self.assert_failure_mentions(
+            f"no '## Agent Usage (Mandatory)' chapter. {doctor.RUN_MATERIALIZE}"
+        )
 
     def test_a_duplicated_chapter_fails(self):
         chapters = "\n\n".join(f"{t}\n\nDoctrine." for t in doctor.REQUIRED_CHAPTERS)
@@ -820,7 +849,9 @@ class ManagedChapters(DoctorCase):
             f"# AGENTS.md\n\n{chapters}\n\n## Agent Usage (Mandatory)\n\nStale copy.\n",
             encoding="utf-8",
         )
-        self.assert_failure_mentions("'## Agent Usage (Mandatory)' chapters — keep one")
+        self.assert_failure_mentions(
+            "'## Agent Usage (Mandatory)' chapters, where one is expected"
+        )
 
 
 class HarnessStamp(DoctorCase):
@@ -828,15 +859,17 @@ class HarnessStamp(DoctorCase):
 
     def test_a_missing_stamp_fails(self):
         self.edit("AGENTS.md", self.STAMP + "\n", "")
-        self.assert_failure_mentions("has no '<!-- harness: <YYYY-MM-DD> -->' stamp")
+        self.assert_failure_mentions("AGENTS.md has no harness stamp")
 
     def test_a_malformed_stamp_fails(self):
         self.edit("AGENTS.md", self.STAMP, "<!-- harness: June 2026 -->")
-        self.assert_failure_mentions("harness stamp is malformed")
+        self.assert_failure_mentions(
+            "the harness stamp in AGENTS.md is not of the form"
+        )
 
     def test_a_duplicated_stamp_fails(self):
         self.edit("AGENTS.md", self.STAMP, f"{self.STAMP}\n{self.STAMP}")
-        self.assert_failure_mentions("harness stamps — keep one")
+        self.assert_failure_mentions("harness stamps, where one is expected")
 
     def test_a_real_date_stamp_passes(self):
         self.edit("AGENTS.md", self.STAMP, f"<!-- harness: {ANOTHER_REAL_DATE} -->")
@@ -844,7 +877,7 @@ class HarnessStamp(DoctorCase):
 
     def test_the_retired_semver_token_is_not_a_stamp(self):
         self.edit("AGENTS.md", self.STAMP, "<!-- harness-version: 0.1.0 -->")
-        self.assert_failure_mentions("has no '<!-- harness: <YYYY-MM-DD> -->' stamp")
+        self.assert_failure_mentions("AGENTS.md has no harness stamp")
 
     def test_a_stamp_behind_a_byte_order_mark_is_found(self):
         rules_file = self.root / "AGENTS.md"
@@ -907,26 +940,26 @@ class RulesFileShadow(unittest.TestCase):
 
     def test_a_local_rules_file_fails_with_its_own_remedy(self):
         self.plant("CLAUDE.local.md")
-        self.assert_one(doctor.FAIL, "or ~/.claude/CLAUDE.md and delete it")
+        self.assert_one(doctor.FAIL, "or ~/.claude/CLAUDE.md, then delete it")
 
     def test_a_symlink_onto_the_rules_file_fails_as_a_double_read(self):
         (self.project / "CLAUDE.md").symlink_to("AGENTS.md")
-        self.assert_one(doctor.FAIL, "symlink onto AGENTS.md")
+        self.assert_one(doctor.FAIL, "is a symlink to AGENTS.md")
 
     def test_a_broken_symlink_fails(self):
         (self.project / "CLAUDE.md").symlink_to("gone.md")
-        self.assert_one(doctor.FAIL, "broken symlink")
+        self.assert_one(doctor.FAIL, "a symlink that leads to no file")
 
     def test_a_legacy_file_without_the_rules_file_names_the_upgrade(self):
         (self.project / "AGENTS.md").unlink()
         self.plant("CLAUDE.md")
-        self.assert_one(doctor.FAIL, "carries the rules and AGENTS.md is missing")
+        self.assert_one(doctor.FAIL, "holds the rules, and AGENTS.md is missing")
 
     def test_a_rules_file_linked_onto_the_legacy_file_names_the_upgrade(self):
         (self.project / "AGENTS.md").unlink()
         self.plant("CLAUDE.md")
         (self.project / "AGENTS.md").symlink_to("CLAUDE.md")
-        self.assert_one(doctor.FAIL, "AGENTS.md is a symlink onto CLAUDE.md")
+        self.assert_one(doctor.FAIL, "AGENTS.md is a symlink to CLAUDE.md")
 
     def test_a_stub_without_the_rules_file_is_not_promised_a_rename(self):
         (self.project / "AGENTS.md").unlink()
@@ -936,7 +969,7 @@ class RulesFileShadow(unittest.TestCase):
     def test_a_local_file_without_the_rules_file_is_not_promised_a_rename(self):
         (self.project / "AGENTS.md").unlink()
         self.plant("CLAUDE.local.md")
-        self.assert_one(doctor.FAIL, "CLAUDE.local.md exists — Claude Code reads it")
+        self.assert_one(doctor.FAIL, "CLAUDE.local.md exists, and Claude Code reads it")
 
     def test_no_row_about_the_local_file_names_the_upgrade(self):
         (self.project / "CLAUDE.local.md").symlink_to("AGENTS.md")
@@ -962,7 +995,7 @@ class RulesFileShadow(unittest.TestCase):
 
     def test_a_local_file_that_imports_the_rules_file_still_fails(self):
         self.plant("CLAUDE.local.md", self.THE_IMPORT)
-        self.assert_one(doctor.FAIL, "CLAUDE.local.md exists — Claude Code reads it")
+        self.assert_one(doctor.FAIL, "CLAUDE.local.md exists, and Claude Code reads it")
 
     def test_a_line_separator_in_a_path_above_never_reaches_the_row(self):
         odd = self.holder / "work" / "odd\u2028name"
@@ -1023,7 +1056,7 @@ class RulesFileShadow(unittest.TestCase):
             '[workspace.members]\napi = { path = "../member-api" }\n',
         )
         self.plant(".claude/CLAUDE.md", base=self.project.parent / "member-api")
-        self.assert_one(doctor.WARN, "still carries .claude/CLAUDE.md")
+        self.assert_one(doctor.WARN, "holds its rules in .claude/CLAUDE.md")
 
     def test_a_layout_that_is_a_pipe_is_never_read(self):
         (self.project / "scripts").mkdir(exist_ok=True)
@@ -1102,7 +1135,7 @@ class RulesFileShadow(unittest.TestCase):
 
     def test_an_import_with_more_content_warns(self):
         self.plant("CLAUDE.md", "@./AGENTS.md\n\n## Claude Code\n\nExtras.\n")
-        self.assert_one(doctor.WARN, "carries more content")
+        self.assert_one(doctor.WARN, "holds more content")
 
     def test_an_import_inside_a_code_fence_is_no_import(self):
         self.plant("CLAUDE.md", "```\n@AGENTS.md\n```\n")
@@ -1110,14 +1143,15 @@ class RulesFileShadow(unittest.TestCase):
 
     def test_a_claude_md_above_the_project_warns(self):
         self.plant("CLAUDE.md", base=self.project.parent)
-        self.assert_one(doctor.WARN, "sits above the project")
+        self.assert_one(doctor.WARN, "is in a folder above the project")
         self.assert_one(
-            doctor.WARN, "add a root CLAUDE.md holding the one line @AGENTS.md"
+            doctor.WARN,
+            "Add a CLAUDE.md in the project's top folder holding the one line @AGENTS.md",
         )
 
     def test_an_import_stub_above_the_project_still_warns(self):
         self.plant("CLAUDE.md", self.THE_IMPORT, base=self.project.parent)
-        self.assert_one(doctor.WARN, "sits above the project")
+        self.assert_one(doctor.WARN, "is in a folder above the project")
 
     def test_the_user_level_file_above_the_project_is_left_out(self):
         project = self.home / "project"
@@ -1150,8 +1184,10 @@ class RulesFileShadowInTheDoctorRun(DoctorCase):
 
 class VersionSkew(DoctorCase):
     OLDER_PLUGIN_DATE = "2025-12-01"
-    PROJECT_IS_BEHIND = "the plugin updated and the project did not"
-    PLUGIN_IS_BEHIND = "update the plugin from the marketplace"
+    PROJECT_IS_BEHIND = (
+        "Run /agent-team:materialize, which brings the project's engines"
+    )
+    PLUGIN_IS_BEHIND = "Update the plugin from the marketplace"
 
     def version_date(self, date):
         path = self.root / "VERSION-DATE"
@@ -1206,7 +1242,7 @@ class ChannelInvariants(DoctorCase):
         skill = self.root / ".claude/skills/sample/SKILL.md"
         skill.parent.mkdir(parents=True)
         skill.write_text("---\nname: sample\n---\n", encoding="utf-8")
-        self.assert_failure_mentions("load twice")
+        self.assert_failure_mentions("loads twice")
 
     def test_tracked_runtime_on_manifest_fails(self):
         materialize(self.root, HarnessTable(channel="manifest"))
@@ -1214,7 +1250,7 @@ class ChannelInvariants(DoctorCase):
         skill.parent.mkdir(parents=True)
         skill.write_text("---\nname: sample\n---\n", encoding="utf-8")
         self.git_add_all()
-        self.assert_failure_mentions("harness runtime file(s) tracked")
+        self.assert_failure_mentions("keeps the runtime out of git")
 
     def test_a_tracked_declared_extension_on_manifest_passes(self):
         materialize(
@@ -1253,7 +1289,7 @@ class ChannelInvariants(DoctorCase):
         stray.parent.mkdir(parents=True)
         stray.write_text("---\nname: tdd-workflow\n---\n", encoding="utf-8")
         self.git_add_all()
-        self.assert_failure_mentions("harness runtime file(s) tracked")
+        self.assert_failure_mentions("keeps the runtime out of git")
 
 
 class MarketplaceTree(DoctorCase):
@@ -1267,7 +1303,7 @@ class MarketplaceTree(DoctorCase):
         stale.mkdir(parents=True)
         (stale / "SKILL.md").write_text("# stale copy\n", encoding="utf-8")
         details = [r.detail for r in self.rows("channel") if r.status == doctor.FAIL]
-        self.assertTrue(any("load twice" in d for d in details), details)
+        self.assertTrue(any("loads twice" in d for d in details), details)
 
     def test_a_linked_runtime_folder_is_named_and_never_walked(self):
         outside = Path(tempfile.mkdtemp())
@@ -1278,7 +1314,8 @@ class MarketplaceTree(DoctorCase):
         details = [r.detail for r in self.rows("channel") if r.status == doctor.FAIL]
         self.assertEqual(len(details), 1, details)
         self.assertIn(
-            "1 runtime file(s) on disk beside the plugin: .claude/agents —", details[0]
+            "1 harness runtime file(s) that the plugin also supplies, so each loads twice: .claude/agents.",
+            details[0],
         )
         self.assertNotIn("elsewhere.md", details[0])
 
@@ -1307,7 +1344,9 @@ class MarketplaceTree(DoctorCase):
         details = [
             r.detail for r in self.rows("hook-registration") if r.status == doctor.FAIL
         ]
-        self.assertTrue(any("leftover from a channel switch" in d for d in details))
+        self.assertTrue(
+            any("the entry is left from another channel" in d for d in details)
+        )
 
     def test_the_version_skew_absence_is_a_visible_skip(self):
         rows = self.rows("version-skew")
@@ -1581,6 +1620,36 @@ class CopyChannelIgnores(DoctorCase):
         self.assertIn("git unavailable", rows[0].detail)
 
 
+class CommandLine(unittest.TestCase):
+    def run_main(self, manifest: Path) -> tuple[int, str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            err = io.StringIO()
+            with (
+                contextlib.redirect_stderr(err),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                code = doctor.main(
+                    ["check", "--project-root", tmp, "--manifest", str(manifest)]
+                )
+        return code, err.getvalue()
+
+    def test_an_absent_expectations_file_stops_before_any_check(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code, err = self.run_main(Path(tmp) / "absent.toml")
+        self.assertEqual(code, 2)
+        self.assertIn("absent.toml could not be used", err)
+        self.assertIn(f"so no check ran. {doctor.RUN_MATERIALIZE}", err)
+
+    def test_an_error_inside_the_checks_reports_one_line(self):
+        with unittest.mock.patch.object(
+            doctor, "run", side_effect=OSError("disk went away")
+        ):
+            code, err = self.run_main(MANIFEST)
+        self.assertEqual(code, 2)
+        self.assertIn("printed no result (disk went away). Resolve", err)
+        self.assertEqual(err.count("\n"), 1)
+
+
 class Report(unittest.TestCase):
     def test_a_direction_mark_and_a_line_separator_never_reach_the_terminal(self):
         row = doctor.failed("channel", "file a\u202eb.md and c\u2028d.md")
@@ -1651,7 +1720,7 @@ class Suites(unittest.TestCase):
         self.git(root, "init", "-q")
         rows = self.rows(root)
         self.assertEqual([r.status for r in rows], [doctor.WARN])
-        self.assertIn("1 suite file(s) are ignored by git", rows[0].detail)
+        self.assertIn("git ignores 1 suite file(s)", rows[0].detail)
         self.assertIn(".gitignore", rows[0].detail)
 
     def test_committed_outside_a_git_work_tree_passes(self):
@@ -1674,7 +1743,7 @@ class Suites(unittest.TestCase):
         self.git(root, "add", "-f", self.A_SUITE)
         rows = self.rows(root)
         self.assertEqual([r.status for r in rows], [doctor.WARN])
-        self.assertIn("1 suite file(s) are tracked", rows[0].detail)
+        self.assertIn("git tracks 1 suite file(s)", rows[0].detail)
         self.assertIn("git rm -r --cached", rows[0].detail)
 
     def test_ignored_with_none_tracked_passes(self):
@@ -1693,7 +1762,10 @@ class Suites(unittest.TestCase):
 class ReviewerRoster(DoctorCase):
     def test_a_missing_floor_body_fails(self):
         (self.root / f".claude/agents/{A_FLOOR_REVIEWER}.md").unlink()
-        self.assert_failure_mentions("four-reviewer floor is mandatory")
+        self.assert_failure_mentions(
+            f".claude/agents/{A_FLOOR_REVIEWER}.md does not exist, and every "
+            "project carries this reviewer"
+        )
 
     def test_a_declared_extra_with_bodies_passes(self):
         materialize(
@@ -1712,7 +1784,7 @@ class ReviewerRoster(DoctorCase):
             f"# {A_FLOOR_REVIEWER}\n",
             f"# {A_FLOOR_REVIEWER}\nRead the implementation-plan for context.\n",
         )
-        self.assert_failure_mentions("fresh-eyes invariant")
+        self.assert_failure_mentions("a reviewer reads the change alone")
 
     def test_an_extra_without_the_dispatch_stanza_fails(self):
         materialize(
@@ -1723,12 +1795,12 @@ class ReviewerRoster(DoctorCase):
             ),
         )
         write_reviewer_bodies(self.root, [EXTRA_REVIEWER], stanza=False)
-        self.assert_failure_mentions("truncation detection is blind")
+        self.assert_failure_mentions("cannot tell when this reviewer starts")
 
     def test_an_extra_absent_from_the_extensions_fails(self):
         materialize(self.root, HarnessTable(extra_reviewers=(EXTRA_REVIEWER,)))
         write_reviewer_bodies(self.root, [EXTRA_REVIEWER])
-        self.assert_failure_mentions("not in [harness] extensions")
+        self.assert_failure_mentions("is not listed in [harness] extensions")
 
     def test_an_extra_without_a_body_fails(self):
         materialize(
@@ -1738,18 +1810,18 @@ class ReviewerRoster(DoctorCase):
                 extensions=tuple(reviewer_paths(EXTRA_REVIEWER)),
             ),
         )
-        self.assert_failure_mentions("extra reviewer body missing")
+        self.assert_failure_mentions("does not exist. Add the file")
 
     def test_a_floor_name_listed_as_an_extra_fails(self):
         materialize(self.root, HarnessTable(extra_reviewers=(A_FLOOR_REVIEWER,)))
-        self.assert_failure_mentions("is a floor reviewer and must not be listed")
+        self.assert_failure_mentions("is one of the reviewers every project has")
 
     def test_a_body_in_an_undeclared_surface_fails_the_drift_scan(self):
         materialize(self.root, HarnessTable(tools=("claude",)))
         unlisted = self.root / ".github/agents/unlisted-reviewer.agent.md"
         unlisted.parent.mkdir(parents=True, exist_ok=True)
         unlisted.write_text("# unlisted\n", encoding="utf-8")
-        self.assert_failure_mentions("it will not gate; declare it or remove it")
+        self.assert_failure_mentions("so it never reviews")
 
     def test_an_extra_outside_the_reviewer_name_shape_fails(self):
         materialize(
@@ -1759,11 +1831,11 @@ class ReviewerRoster(DoctorCase):
                 extensions=(f".claude/agents/{MISNAMED_EXTRA}.md",),
             ),
         )
-        self.assert_failure_mentions("*-reviewer naming convention")
+        self.assert_failure_mentions("name 'perf' does not end in -reviewer")
 
     def test_an_undeclared_body_in_the_tree_fails(self):
         write_reviewer_bodies(self.root, [UNDECLARED_REVIEWER])
-        self.assert_failure_mentions("it will not gate; declare it or remove it")
+        self.assert_failure_mentions("so it never reviews")
 
     def test_marketplace_skips_the_floor_but_fails_a_bodyless_extra(self):
         materialize(
@@ -1773,7 +1845,7 @@ class ReviewerRoster(DoctorCase):
         floor = self.rows("reviewer-floor")
         self.assertTrue(floor)
         self.assertTrue(all(r.status == doctor.SKIP for r in floor))
-        self.assert_failure_mentions("extras never ship in a plugin")
+        self.assert_failure_mentions("A plugin ships no extra reviewer")
 
     def test_no_known_tool_surface_fails_loud_on_every_channel(self):
         materialize(
@@ -1784,9 +1856,9 @@ class ReviewerRoster(DoctorCase):
                 extra_reviewers=(EXTRA_REVIEWER,),
             ),
         )
-        self.assert_failure_mentions("names no known tool surface")
+        self.assert_failure_mentions("names no tool the harness knows")
         materialize(self.root, HarnessTable(channel="copy", tools=()))
-        self.assert_failure_mentions("names no known tool surface")
+        self.assert_failure_mentions("names no tool the harness knows")
 
     def test_a_declared_extra_with_a_body_passes_on_marketplace(self):
         materialize(
@@ -1808,7 +1880,7 @@ class ReviewerRoster(DoctorCase):
     def test_an_undeclared_body_fails_the_drift_scan_on_marketplace(self):
         materialize(self.root, HarnessTable(channel="marketplace"))
         write_reviewer_bodies(self.root, [UNDECLARED_REVIEWER])
-        self.assert_failure_mentions("it will not gate; declare it or remove it")
+        self.assert_failure_mentions("so it never reviews")
 
     def test_an_extra_body_on_marketplace_gets_the_fresh_eyes_scan(self):
         materialize(
@@ -1826,7 +1898,7 @@ class ReviewerRoster(DoctorCase):
             + "\nRead the implementation-plan for context.\n",
             encoding="utf-8",
         )
-        self.assert_failure_mentions("fresh-eyes invariant")
+        self.assert_failure_mentions("a reviewer reads the change alone")
 
 
 class UndeclaredTools(DoctorCase):
@@ -1846,8 +1918,9 @@ class UndeclaredTools(DoctorCase):
 
     def test_a_missing_body_on_a_surface_on_disk_still_fails(self):
         self.install(TOOLS_BEFORE_VIBE)
-        (self.root / reviewer_paths(A_FLOOR_REVIEWER, ("opencode",))[0]).unlink()
-        self.assert_failure_mentions("floor reviewer body missing")
+        missing = reviewer_paths(A_FLOOR_REVIEWER, ("opencode",))[0]
+        (self.root / missing).unlink()
+        self.assert_failure_mentions(f"{missing} does not exist")
 
     def test_a_tree_with_no_agent_directory_skips_the_roster(self):
         self.install(())
@@ -1860,15 +1933,13 @@ class UndeclaredTools(DoctorCase):
 
     def test_a_vibe_directory_on_disk_counts_as_the_choice(self):
         self.install(DEFAULT_TOOLS)
-        self.assert_failure_mentions(f"{VIBE_CONFIG} missing")
+        self.assert_failure_mentions(f"{VIBE_CONFIG} does not exist")
 
     def test_a_malformed_list_fails_by_name_and_is_not_read_as_absent(self):
         for malformed in MALFORMED_TOOLS_VALUES:
             with self.subTest(malformed=malformed):
                 self.append_layout(f"tools = {malformed}\n")
-                self.assert_failure_mentions(
-                    "harness.tools must be a list of tool names"
-                )
+                self.assert_failure_mentions("where a list of tool names is expected")
                 layout = self.root / "scripts/layout.toml"
                 text = layout.read_text(encoding="utf-8")
                 layout.write_text(
@@ -1887,17 +1958,19 @@ class VibeConfig(DoctorCase):
 
     def test_a_missing_config_fails_naming_init(self):
         (self.root / VIBE_CONFIG).unlink()
-        self.assert_failure_mentions(f"{VIBE_CONFIG} missing")
-        self.assert_failure_mentions("run /init")
+        self.assert_failure_mentions(f"{VIBE_CONFIG} does not exist")
+        self.assert_failure_mentions("Run /init")
 
     def test_a_config_without_the_skills_tree_fails_naming_the_entry(self):
         self.write_config(VIBE_ALLOWLIST)
-        self.assert_failure_mentions("skill_paths lacks '.claude/skills'")
+        self.assert_failure_mentions(
+            "skill_paths in .vibe/config.toml lacks '.claude/skills'"
+        )
 
     def test_a_config_without_the_engine_on_the_allowlist_fails(self):
         self.write_config(VIBE_SKILLS_ENTRY)
         self.assert_failure_mentions(
-            "allowlist lacks 'python3 scripts/agent-team/handoff.py'"
+            "allowlist in .vibe/config.toml lacks 'python3 scripts/agent-team/handoff.py'"
         )
 
     def test_a_broader_prefix_covers_the_engine(self):
@@ -1907,12 +1980,12 @@ class VibeConfig(DoctorCase):
     def test_a_narrower_prefix_does_not_cover_the_engine(self):
         self.write_config(VIBE_SKILLS_ENTRY + A_NARROWER_ALLOWLIST)
         self.assert_failure_mentions(
-            "allowlist lacks 'python3 scripts/agent-team/handoff.py'"
+            "allowlist in .vibe/config.toml lacks 'python3 scripts/agent-team/handoff.py'"
         )
 
     def test_an_unparseable_config_fails_without_a_crash(self):
         self.write_config("skill_paths = [\n")
-        self.assert_failure_mentions(f"{VIBE_CONFIG} unreadable")
+        self.assert_failure_mentions(f"{VIBE_CONFIG} could not be read")
 
     def assert_hook_file_advisories(self, cases):
         for hooks, advisories in cases:
@@ -1999,11 +2072,11 @@ class VibeConfig(DoctorCase):
         ]
         self.assertEqual(len(details), 2)
         self.assertIn(
-            "agents_send_message running .claude/hooks/sendmessage-continue-only.py",
+            "agents_send_message that runs .claude/hooks/sendmessage-continue-only.py",
             details[0],
         )
         self.assertIn(
-            "agents_spawn running .vibe/hooks/vibe_spawn_guard.py",
+            "agents_spawn that runs .vibe/hooks/vibe_spawn_guard.py",
             details[1],
         )
 

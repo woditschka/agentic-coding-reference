@@ -10,6 +10,7 @@ A release upgrades a project from its own minor line or the line before; an olde
 
 - `/prepare-ship` moves the branch back with `python3 scripts/agent-team/rewind_unpublished_commits.py --to <commit>` and types no `git reset`. The command refuses, with nothing moved, to drop a pushed commit or to overwrite a file no commit holds, and it prints the undo.
 - The `access` listing of `claude-dev`, `opencode-dev` and `vibe-dev` no longer stops with "printf: write error: Interrupted system call" when a busy Mac reads it through a pipe. The plugin's setup, the statusline and the cache report are closed against the same error.
+- The doctor's failing and warning rows state what was found, then the step to take as a sentence of its own. The refusals of an install or an upgrade follow the same form, as do the lines about a legacy `CLAUDE.md` and about a file the plugin's setup could not remove.
 
 **To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. The dev commands update with `/install-claude-dev`, `/install-opencode-dev` and `/install-vibe-dev`, the statusline and the cache report with `/install-harness-statusline`.
 

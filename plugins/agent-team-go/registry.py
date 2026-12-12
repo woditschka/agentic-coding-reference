@@ -216,7 +216,17 @@ _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
 
 class LayoutError(Exception):
-    """A scripts/layout.toml [harness] table that fails to parse or validate; the message carries no caller prefix."""
+    """A scripts/layout.toml [harness] table that fails to parse or validate; the message carries no caller prefix.
+
+    The cause and the action are kept apart: a caller's line states the
+    cause, then what it left undone, then the action as its own sentence.
+    """
+
+    def __init__(self, cause: str, action: str) -> None:
+        """Keep the cause, without a closing period, and the action sentence."""
+        super().__init__(f"{cause}. {action}")
+        self.cause = cause
+        self.action = action
 
 
 @dataclass(frozen=True)
@@ -260,27 +270,30 @@ def read_harness_layout(target: str | Path) -> HarnessLayout:
         raw = lt.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         raise LayoutError(
-            f"{lt} unreadable: {exc} — fix the file (its channel/tools/"
-            "extensions declaration could not be read)"
+            f"{lt} could not be read ({exc})",
+            "Make the file readable as UTF-8 text.",
         ) from None
     try:
         data = tomllib.loads(raw)
     except tomllib.TOMLDecodeError as exc:
         raise LayoutError(
-            f"{lt} unparseable: {exc} — fix the layout (its channel/tools/"
-            "extensions declaration is unreadable)"
+            f"{lt} is not valid TOML ({exc})",
+            "Correct the file where the parser's message points.",
         ) from None
     harness = data.get("harness", {})
     if not isinstance(harness, dict):
-        raise LayoutError(f"{lt} [harness] is not a table — fix the declaration")
+        raise LayoutError(
+            f"[harness] in {lt} is not a table",
+            "Write it as the heading [harness] with its keys below.",
+        )
 
     raw_channel = harness.get("channel")
     channel_declared = isinstance(raw_channel, str) and bool(raw_channel)
     channel = raw_channel if channel_declared else "copy"
     if channel not in CHANNELS:
         raise LayoutError(
-            f"{lt} [harness] channel {channel!r} is not one of "
-            f"{', '.join(CHANNELS)} — fix the declaration"
+            f"{lt} [harness] channel {channel!r} is not one of {', '.join(CHANNELS)}",
+            "Set the key to one of them.",
         )
 
     tools = _declared_tools(lt, harness.get("tools"))
@@ -288,8 +301,8 @@ def read_harness_layout(target: str | Path) -> HarnessLayout:
     suites = harness.get("suites")
     if suites is not None and suites not in SUITE_MODES:
         raise LayoutError(
-            f"{lt} [harness] suites {suites!r} is not one of "
-            f"{', '.join(SUITE_MODES)} — fix the declaration or remove the key"
+            f"{lt} [harness] suites {suites!r} is not one of {', '.join(SUITE_MODES)}",
+            "Set the key to one of them, or remove it.",
         )
     return HarnessLayout(channel, channel_declared, tools, extensions, suites)
 
@@ -303,15 +316,15 @@ def _declared_tools(layout: Path, raw_tools: object) -> list[str] | None:
         and all(isinstance(t, str) for t in raw_tools)
     ):
         raise LayoutError(
-            f"{layout} [harness] tools must be a non-empty list of strings — fix "
-            "the declaration or remove the key"
+            f"{layout} [harness] tools is not a non-empty list of strings",
+            "Write it as a list of quoted tool names, or remove the key.",
         )
     unknown = sorted(set(raw_tools) - set(ALL_TOOLS))
     if unknown:
         raise LayoutError(
             f"{layout} [harness] tools names unknown tool(s) "
-            f"{', '.join(unknown)} (valid: {', '.join(ALL_TOOLS)}) — an "
-            "unknown name would silently drop that tool's surfaces"
+            f"{', '.join(unknown)}; the tools are {', '.join(ALL_TOOLS)}",
+            "Correct each name, or remove it.",
         )
     return raw_tools
 
@@ -319,14 +332,15 @@ def _declared_tools(layout: Path, raw_tools: object) -> list[str] | None:
 def _declared_extensions(layout: Path, raw_exts: object) -> tuple[str, ...]:
     if not (isinstance(raw_exts, list) and all(isinstance(e, str) for e in raw_exts)):
         raise LayoutError(
-            f"{layout} [harness] extensions must be a list of strings — fix the declaration"
+            f"{layout} [harness] extensions is not a list of strings",
+            "Write it as a list of quoted paths.",
         )
     bad = [e for e in raw_exts if unsafe_extension_path(e)]
     if bad:
         raise LayoutError(
-            f"{layout} [harness] extensions entry {bad[0]!r} is empty, absolute, "
-            "traversing, or carries unsafe characters — declare plain "
-            "target-relative paths"
+            f"{layout} [harness] extensions entry {bad[0]!r} is empty, "
+            "absolute, leads upwards, or carries unsafe characters",
+            "Write each entry as a plain path relative to the project's top folder.",
         )
     return tuple(raw_exts)
 

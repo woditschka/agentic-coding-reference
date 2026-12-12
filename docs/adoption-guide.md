@@ -271,10 +271,10 @@ Where a person acts, with the message that asks for it:
 | Situation | Message | Action |
 |---|---|---|
 | Both files carry content | `CLAUDE.md and AGENTS.md both carry content` | Merge the first into `AGENTS.md`, delete it, re-run. Nothing was installed |
-| A personal `CLAUDE.local.md` | `CLAUDE.local.md is present` | Move its content into `AGENTS.md` or `~/.claude/CLAUDE.md`, delete it |
-| A workspace member with its own `CLAUDE.md` | `workspace member <key> … still carries CLAUDE.md` | Rename it in that repository; the upgrade visits the umbrella only |
+| A personal `CLAUDE.local.md` | `CLAUDE.local.md exists, and Claude Code reads it as a rules file` | Move its content into `AGENTS.md` or `~/.claude/CLAUDE.md`, delete it |
+| A workspace member with its own `CLAUDE.md` | `the workspace member <key> … holds its rules in CLAUDE.md`, from the upgrade and the doctor | Rename it in that repository; the upgrade visits the umbrella only |
 | The file's title or a `docs/` brief names the old file | `the old name is still written in the title of AGENTS.md, docs/…` | Edit each mention; `git grep 'CLAUDE\.md'` finds any other |
-| A `CLAUDE.md` in a directory above the project, as in a monorepo | `… sits above the project`, from the upgrade and the doctor | Add a root `CLAUDE.md` holding the one line `@AGENTS.md`; the parent file stays |
+| A `CLAUDE.md` in a directory above the project, as in a monorepo | `… is in a folder above the project`, from the upgrade and the doctor | Add a root `CLAUDE.md` holding the one line `@AGENTS.md`, and the parent file stays; or move the parent file out of the folders above |
 | A project settings entry disables `cc-plugin-agents-md@builtin` | doctor `rules-file-shadow` failure, and the session-start notice | Remove the entry, or add a root `CLAUDE.md` holding `@AGENTS.md` |
 | A user-level settings entry disables it | the session-start notice only; the doctor reads project settings | Remove the entry |
 | A branch that edits `CLAUDE.md` merges after the rename | a modify/delete conflict, or doctor `rules-file-shadow` failure | Apply the branch's edit to `AGENTS.md`, delete `CLAUDE.md` |

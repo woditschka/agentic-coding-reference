@@ -134,7 +134,10 @@ class CommandLineContract(unittest.TestCase):
                     link.symlink_to(victim)
                     result = self.run_script(str(link), str(source), MANIFEST)
                     self.assertEqual(result.returncode, 1)
-                    self.assertIn("resolves outside the project", result.stderr)
+                    self.assertIn(
+                        "leads out of the project through one, so it was not changed",
+                        result.stderr,
+                    )
                     self.assertEqual(victim.exists(), live)
                     if live:
                         self.assertEqual(victim.read_text("utf-8"), "keep\n")

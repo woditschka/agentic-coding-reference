@@ -319,7 +319,10 @@ def _channel_in_force(
     try:
         declared = read_harness_layout(target)
     except LayoutError as exc:
-        raise InitError(FAILURE_EXIT, f"init: {exc}") from exc
+        raise InitError(
+            FAILURE_EXIT,
+            f"init: {exc.cause}, so nothing was scaffolded. {exc.action}",
+        ) from exc
     if not declared.channel_declared:
         return channel
     if request.channel_arg and request.channel_arg != declared.channel:
@@ -348,7 +351,10 @@ def _tools_in_force(
     try:
         declared = read_harness_layout(target).tools
     except LayoutError as exc:
-        raise InitError(FAILURE_EXIT, f"init: {exc}") from exc
+        raise InitError(
+            FAILURE_EXIT,
+            f"init: {exc.cause}, so nothing was scaffolded. {exc.action}",
+        ) from exc
     if declared:
         in_force, source = tuple(declared), "already declares"
     elif not has_harness_table(layout):

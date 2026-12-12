@@ -84,7 +84,7 @@ class SliverBoundary(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertFalse((target / RETIRED_SCRIPT).exists())
             self.assertTrue((skill / "SKILL.md").exists())
-            self.assertIn("not auto-removed", result.stdout)
+            self.assertIn("so it was left in place", result.stdout)
             self.assertIn(f"removed {RETIRED_SCRIPT} (retired)", result.stdout)
             self.assertNotIn("recoverable", result.stdout)
 
@@ -97,7 +97,7 @@ class SliverBoundary(unittest.TestCase):
             result = run_prune(plugin, target)
             self.assertEqual(result.returncode, 0)
             self.assertTrue((target / RETIRED_SCRIPT).exists())
-            self.assertIn("registry unreadable", result.stderr)
+            self.assertIn("list of installed paths could not be read", result.stderr)
 
 
 class SymlinkContainment(unittest.TestCase):
@@ -157,7 +157,7 @@ class Guards(unittest.TestCase):
             result = run_prune(plugin, target)
             self.assertEqual(result.returncode, 0)
             self.assertTrue((target / RETIRED_SCRIPT).exists())
-            self.assertIn("unparseable", result.stderr)
+            self.assertIn("could not be read as TOML", result.stderr)
 
     def test_project_root_manifest_entry_is_inert(self):
         with tempfile.TemporaryDirectory() as td:

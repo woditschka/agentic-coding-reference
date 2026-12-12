@@ -135,7 +135,10 @@ def runtime_dirs() -> list[str]:
     )
     if spec is None or spec.loader is None:
         raise MaterializeError(
-            FAILURE_EXIT, "materialize: cannot load doctor.py to derive runtime dirs"
+            FAILURE_EXIT,
+            "materialize: the doctor at harness/core/scripts/agent-team/doctor.py "
+            "could not be loaded. Restore the file in the clone of the "
+            "reference, then run materialize again.",
         )
     doctor = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(doctor)
@@ -154,7 +157,10 @@ def _harness_layout(target: Path) -> HarnessLayout:
     try:
         return read_harness_layout(target)
     except LayoutError as exc:
-        raise MaterializeError(FAILURE_EXIT, f"materialize: {exc}") from None
+        raise MaterializeError(
+            FAILURE_EXIT,
+            f"materialize: {exc.cause}, so nothing was changed. {exc.action}",
+        ) from None
 
 
 def resolve_tools(target: Path, declared: list[str] | None) -> list[str]:
@@ -237,7 +243,12 @@ def _load_migration() -> ModuleType:
     script = HERE / "rules-file" / "migrate-rules-file.py"
     spec = importlib.util.spec_from_file_location("migrate_rules_file", script)
     if spec is None or spec.loader is None:
-        raise MaterializeError(FAILURE_EXIT, f"materialize: cannot load {script}")
+        raise MaterializeError(
+            FAILURE_EXIT,
+            f"materialize: {script} could not be loaded, so nothing was "
+            "installed. Restore the file in the clone of the reference, then "
+            "run materialize again.",
+        )
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
@@ -253,7 +264,8 @@ def plan_rules_file(target: Path) -> tuple[RulesFileMigration, list[str]]:
         migration: RulesFileMigration = migration_script.plan(target)
     except migration_script.MigrationError as exc:
         raise MaterializeError(
-            FAILURE_EXIT, f"materialize: {exc}; nothing was installed."
+            FAILURE_EXIT,
+            f"materialize: {exc.cause}, so nothing was installed. {exc.action}",
         ) from None
     lines = [
         _printable(line) for line in migration_script.report_lines(target, migration)
@@ -266,11 +278,18 @@ def migrate_rules_file(target: Path, migration: RulesFileMigration) -> None:
     migration_script = _load_migration()
     try:
         migration_script.migrate(target, migration)
-    except (migration_script.MigrationError, OSError) as exc:
+    except migration_script.MigrationError as exc:
         raise MaterializeError(
             FAILURE_EXIT,
-            f"materialize: rules-file migration failed: {exc}. The runtime is "
-            "installed; fix the cause and re-run.",
+            f"materialize: {exc.cause}, so the rules-file migration did not "
+            f"run; the runtime is installed. {exc.action}",
+        ) from None
+    except OSError as exc:
+        raise MaterializeError(
+            FAILURE_EXIT,
+            f"materialize: the rules-file migration stopped on an error "
+            f"({exc}), and a symlink it planned to remove may be gone; the "
+            "runtime is installed. Run materialize again.",
         ) from None
 
 
@@ -569,21 +588,28 @@ def record_extension(target: Path, ext_path: str) -> int:
     # the shared predicate rejects what could inject entries or escape the target.
     if unsafe_extension_path(ext_path):
         report(
-            f"materialize: extension path {ext_path!r} contains unsafe "
-            "characters or traversal — record it by its plain "
-            "target-relative path"
+            f"materialize: the extension path {ext_path!r} is empty, "
+            "absolute, leads upwards, or carries unsafe characters, so it was "
+            "not recorded. Name it as a plain path relative to the project's "
+            "top folder."
         )
         return FAILURE_EXIT
     resolved = (target / ext_path).resolve()
     if not resolved.is_relative_to(target.resolve()):
-        report(f"materialize: {ext_path} resolves outside {target}")
+        report(
+            f"materialize: {ext_path} leads out of {target}, so it was not "
+            "recorded. Name a path inside the project."
+        )
         return FAILURE_EXIT
     if not (target / ext_path).exists():
-        report(f"materialize: {ext_path} does not exist under {target}")
+        report(
+            f"materialize: {ext_path} does not exist under {target}, so it "
+            "was not recorded. Create the file first, or correct the path."
+        )
         return FAILURE_EXIT
     layout = target / "scripts" / "layout.toml"
     if not layout.is_file():
-        report(f"materialize: no {layout} — run /init first")
+        report(_no_layout(layout))
         return FAILURE_EXIT
     # The declaration is validated before the file is touched, so an abort
     # never leaves the extension half-recorded.
@@ -594,10 +620,11 @@ def record_extension(target: Path, ext_path: str) -> int:
             changed.append(".gitignore")
         if _still_ignored(target, ext_path):
             report(
-                f"materialize: {ext_path} is still gitignored after the "
-                "re-include — a parent directory is ignored by a bare "
-                "dir/ pattern; switch it to the dir/* form (see the "
-                "runtime .gitignore block) and re-run"
+                f"materialize: git still ignores {ext_path} although "
+                ".gitignore re-includes it, because a parent directory is "
+                "ignored by a bare dir/ pattern; the layout file records the "
+                "extension. Change that pattern to the dir/* form, as the "
+                "runtime block of .gitignore shows, then run the command again."
             )
             return FAILURE_EXIT
     state = ", ".join(changed) if changed else "already recorded"
@@ -609,7 +636,7 @@ def record_tools(target: Path, *, show: bool) -> int:
     """Write the missing `tools` list of a [harness] table from the surfaces on disk; show prints the line only."""
     layout = target / "scripts" / "layout.toml"
     if not layout.is_file():
-        report(f"materialize: no {layout} — run /init first")
+        report(_no_layout(layout))
         return FAILURE_EXIT
     declared, _ = read_layout(target)
     if declared:
@@ -624,14 +651,15 @@ def record_tools(target: Path, *, show: bool) -> int:
         return 0
     tools = resolve_tools(target, None)
     line = "tools = [" + ", ".join(f'"{tool}"' for tool in tools) + "]"
-    by_hand = f"add `{line}` to its [harness] table by hand"
+    by_hand = f"Add `{line}` to its [harness] table by hand."
     lines = text.splitlines(keepends=True)
     position = _tools_line_position(lines)
     if position is None:
         raise MaterializeError(
             FAILURE_EXIT,
             f"materialize: {layout} declares the harness table in a form "
-            f"record-tools cannot place a line in — {by_hand}",
+            f"record-tools cannot place a line in, so nothing was written. "
+            f"{by_hand}",
         )
     if show:
         print(
@@ -648,12 +676,14 @@ def record_tools(target: Path, *, show: bool) -> int:
     except tomllib.TOMLDecodeError as exc:
         raise MaterializeError(
             FAILURE_EXIT,
-            f"materialize: adding the tools line would break {layout}: {exc} — {by_hand}",
+            f"materialize: adding the tools line would leave {layout} "
+            f"invalid ({exc}), so nothing was written. {by_hand}",
         ) from None
     if written != tools:
         raise MaterializeError(
             FAILURE_EXIT,
-            f"materialize: {layout} [harness] did not take the tools line — {by_hand}",
+            f"materialize: the tools line could not be added inside the "
+            f"[harness] table of {layout}, so nothing was written. {by_hand}",
         )
     write_guard.write_text(layout, new_text, encoding="utf-8")
     print(f"record-tools: added {line}")
@@ -664,7 +694,7 @@ def record_suites(target: Path, mode: str, *, show: bool) -> int:
     """Write the missing `suites` key of a [harness] table; show prints the line only."""
     layout = target / "scripts" / "layout.toml"
     if not layout.is_file():
-        report(f"materialize: no {layout} — run /init first")
+        report(_no_layout(layout))
         return FAILURE_EXIT
     declared = _harness_layout(target).suites
     if declared is not None:
@@ -673,7 +703,7 @@ def record_suites(target: Path, mode: str, *, show: bool) -> int:
     # Read without newline translation, so the file keeps its line ending.
     text = layout.read_bytes().decode("utf-8")
     line = f'suites = "{mode}"'
-    by_hand = f"add `{line}` to its [harness] table by hand"
+    by_hand = f"Add `{line}` to its [harness] table by hand."
     lines = text.splitlines(keepends=True)
     position = _tools_line_position(lines)
     if position is None:
@@ -690,12 +720,14 @@ def record_suites(target: Path, mode: str, *, show: bool) -> int:
     except tomllib.TOMLDecodeError as exc:
         raise MaterializeError(
             FAILURE_EXIT,
-            f"materialize: adding the suites line would break {layout}: {exc} — {by_hand}",
+            f"materialize: adding the suites line would leave {layout} "
+            f"invalid ({exc}), so nothing was written. {by_hand}",
         ) from None
     if written != mode:
         raise MaterializeError(
             FAILURE_EXIT,
-            f"materialize: {layout} [harness] did not take the suites line — {by_hand}",
+            f"materialize: the suites line could not be added inside the "
+            f"[harness] table of {layout}, so nothing was written. {by_hand}",
         )
     write_guard.write_text(layout, new_text, encoding="utf-8")
     print(f"record-suites: added {line}")
@@ -733,7 +765,10 @@ def _declare_extension(layout: Path, ext_path: str) -> list[str]:
     if match is None:
         raise MaterializeError(
             FAILURE_EXIT,
-            f"materialize: no `extensions = [...]` line in {layout} [harness]",
+            f"materialize: [harness] in {layout} has no entry of the form "
+            "`extensions = [...]` on one line, so the path was not recorded. "
+            "Write the key in that form, as `extensions = []` when it is "
+            "absent, then run the command again.",
         )
     current = [e.strip().strip('"') for e in match.group(1).split(",") if e.strip()]
     if ext_path in current:
@@ -782,6 +817,28 @@ class Request:
     fresh: bool
 
 
+def _no_layout(layout: Path) -> str:
+    return (
+        f"materialize: {layout} does not exist, so nothing was written. Run "
+        "/init first, which scaffolds it."
+    )
+
+
+def _stopped(exc: Exception) -> str:
+    return (
+        f"materialize: stopped on an error ({_printable(str(exc))}); files "
+        "written before it stay. Resolve what the error names, then run "
+        "the command again."
+    )
+
+
+def _no_target(target_arg: str) -> str:
+    return (
+        f"materialize: the folder {_printable(target_arg)} does not exist, so "
+        "nothing was written. Run it again with the project's folder."
+    )
+
+
 def parse_request(argv: list[str]) -> Request:
     """Read a materialize command line, rejecting a wrong shape or an unknown stack."""
     # --no-verify is for harness-internal callers, whose battery runs the
@@ -803,8 +860,9 @@ def parse_request(argv: list[str]) -> Request:
     if stack not in STACKS:
         raise MaterializeError(
             USAGE_EXIT,
-            f"materialize: unknown stack {stack!r} — no harness/stacks/{stack}/ "
-            f"(valid: {', '.join(sorted(STACKS))})",
+            f"materialize: unknown stack {stack!r}, which is not one of "
+            f"{', '.join(sorted(STACKS))}, so nothing was installed. Run it "
+            "again with one of those names.",
         )
     return Request(stack, target_arg, verify=verify, dry_run=dry_run, fresh=fresh)
 
@@ -813,9 +871,7 @@ def resolve_install(request: Request) -> Install:
     """Resolve the request against its target: the channel, the tools, and the excluded surfaces."""
     target = logical_abspath(request.target_arg)
     if not target.is_dir():
-        raise MaterializeError(
-            FAILURE_EXIT, f"materialize: no such target directory {request.target_arg}"
-        )
+        raise MaterializeError(FAILURE_EXIT, _no_target(request.target_arg))
     # Before the layout is read: it is one of the files checked.
     _refuse_escaping_paths(target, REFRESHED_PROJECT_FILES)
     declared, channel = read_layout(target)
@@ -858,7 +914,11 @@ def materialize(request: Request) -> int:
     _refresh_project_files(plan)
     _report_extras(plan, installed, former_layout=former_layout)
     if request.verify and verify_runtime(plan.target, _installed_suites(installed)):
-        report("materialize: the installed runtime is not healthy on this host")
+        report(
+            "materialize: the runtime is installed, and its test suites do "
+            "not pass on this machine. Correct the failure the verify lines "
+            "above name, then run materialize again."
+        )
         return FAILURE_EXIT
     return 0
 
@@ -909,9 +969,10 @@ def _refuse_escaping_paths(target: Path, rels: Iterable[str]) -> None:
         if not _stays_inside(target, rel, root):
             raise MaterializeError(
                 FAILURE_EXIT,
-                f"materialize: {_printable(rel)} is a broken symlink or resolves "
-                "outside the project through one — replace the symlink with a "
-                "real file or directory; nothing was installed.",
+                f"materialize: {_printable(rel)} is a broken symlink, or leads "
+                "out of the project through one, so nothing was installed. "
+                "Replace the symlink with a real file or directory, then run "
+                "materialize again.",
             )
 
 
@@ -925,7 +986,10 @@ def _refresh_managed_chapters(target: Path) -> None:
     if not stamp.is_file() or not stamp.read_text(encoding="utf-8").strip():
         raise MaterializeError(
             FAILURE_EXIT,
-            f"materialize: missing or empty {stamp} — cannot stamp AGENTS.md",
+            f"materialize: {stamp} is missing or empty, so AGENTS.md was "
+            "not stamped and its chapters were not refreshed; the runtime is "
+            "installed. Restore the file in the clone of the reference, then "
+            "run materialize again.",
         )
     status = run_refresh(
         HERE / "rules-file" / "refresh-chapters.py", target / RULES_FILE, HERE
@@ -1001,9 +1065,7 @@ def record_extension_command(argv: list[str]) -> int:
         raise MaterializeError(USAGE_EXIT, USAGE)
     target = logical_abspath(argv[2])
     if not target.is_dir():
-        raise MaterializeError(
-            FAILURE_EXIT, f"materialize: no such target directory {argv[2]}"
-        )
+        raise MaterializeError(FAILURE_EXIT, _no_target(argv[2]))
     with write_guard.write_scope(target):
         return record_extension(target, argv[3])
 
@@ -1015,9 +1077,7 @@ def record_tools_command(argv: list[str]) -> int:
         raise MaterializeError(USAGE_EXIT, USAGE)
     target = logical_abspath(argv[2])
     if not target.is_dir():
-        raise MaterializeError(
-            FAILURE_EXIT, f"materialize: no such target directory {argv[2]}"
-        )
+        raise MaterializeError(FAILURE_EXIT, _no_target(argv[2]))
     with write_guard.write_scope(target):
         return record_tools(target, show=show)
 
@@ -1033,9 +1093,7 @@ def record_suites_command(argv: list[str]) -> int:
         raise MaterializeError(USAGE_EXIT, USAGE)
     target = logical_abspath(argv[2])
     if not target.is_dir():
-        raise MaterializeError(
-            FAILURE_EXIT, f"materialize: no such target directory {argv[2]}"
-        )
+        raise MaterializeError(FAILURE_EXIT, _no_target(argv[2]))
     with write_guard.write_scope(target):
         return record_suites(target, argv[3], show=show)
 
@@ -1063,11 +1121,11 @@ def main(argv: list[str]) -> int:
     except write_guard.WriteOutsideScopeError as exc:
         # The pre-check refuses every known destination; this is the guard
         # itself stopping a path that changed under the install.
-        report(f"materialize: {_printable(str(exc))} — stopped")
+        report(_stopped(exc))
         return FAILURE_EXIT
     except OSError as exc:
         # A path that changed under the run; the pre-check covers the rest.
-        report(f"materialize: {_printable(str(exc))} — stopped")
+        report(_stopped(exc))
         return FAILURE_EXIT
 
 

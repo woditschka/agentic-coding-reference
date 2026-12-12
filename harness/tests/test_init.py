@@ -412,7 +412,7 @@ class Scaffold(unittest.TestCase):
         self.write_layout("[harness]\nextensions = [123]\n")
         result = init_result(self.target, "go")
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("extensions must be a list of strings", result.stderr)
+        self.assertIn("[harness] extensions is not a list of strings", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
         self.assertFalse((self.target / "AGENTS.md").exists())
 
@@ -426,7 +426,7 @@ class Scaffold(unittest.TestCase):
         finally:
             lt.chmod(0o644)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("unreadable", result.stderr)
+        self.assertIn("scripts/layout.toml could not be read", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
 
     def test_gitignore_copy_channel_ignores_the_ledger_and_local_files(self):
