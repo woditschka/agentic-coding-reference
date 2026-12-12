@@ -103,4 +103,5 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-12-07 | [The OpenCode Target Moves to OpenCode 2](2026-12-07-the-opencode-target-moves-to-opencode-2.md) | Accepted |
 | 2026-12-07 | [The Plugins Ship Alone on a Branch](2026-12-07-the-plugins-ship-alone-on-a-branch.md) | Accepted (a root `.gitignore` joins the branch's content, by [2026-12-10](2026-12-10-the-plugin-keeps-its-engines-in-the-project.md)) |
 | 2026-12-10 | [The Plugin Keeps Its Engines in the Project](2026-12-10-the-plugin-keeps-its-engines-in-the-project.md) | Accepted |
+| 2026-12-12 | [Prepare-Ship Rewinds Through a Guarded Command](2026-12-12-prepare-ship-rewinds-through-a-guarded-command.md) | Accepted (implementation pending) |
 | 2026-12-12 | [The Battery Runs Marked Suites Beside Each Other](2026-12-12-the-battery-runs-marked-suites-beside-each-other.md) | Accepted |
