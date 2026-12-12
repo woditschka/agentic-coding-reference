@@ -76,7 +76,7 @@ the remote refs are current.
 
   Each result is a 40-hex SHA. Print both and carry them as literals in every
   later command. Shell variables do not survive between tool calls, and an
-  unset one turns `git reset --hard "$X"` into a reset to the current HEAD.
+  unset one is an empty argument.
   `<P>..HEAD` is the feature, what the default branch lacks. `<B>..HEAD` is
   the part no push has fixed. The two coincide on a branch that tracks the
   default branch or none.
@@ -176,9 +176,11 @@ the remote refs are current.
    Commit the folds: stage the edited paths by name and commit with the
    subject `chore: fold drafts before push`. Print its SHA as `<FOLDED>`. When
    step 2 found nothing to fold, `<FOLDED>` is `<OLD>`.
-   From here, `git reset --hard <FOLDED>` undoes everything and keeps the
-   folds; `git reset --hard <OLD>` drops the folds too. With a regroup count
-   of zero the skill continues at step 7 and the report says so.
+   Before step 6, `python3 scripts/agent-team/rewind_unpublished_commits.py --to <OLD>`
+   drops the fold commit, when one exists. It is the undo command step 5
+   shows. After a regroup the undo takes two commands: the undo line step 6
+   printed, then this one. With a regroup count of zero the skill continues at
+   step 7 and the report says so.
 
 4. **Propose the grouping.** Judgment, under these rules:
 
@@ -211,21 +213,60 @@ the remote refs are current.
 5. **Confirm once.** Show the fold commit's diff summary, each group with its
    subject, its commits, and its author date, and the undo command. The
    number of groups is the user's call. A changed
-   grouping returns to step 4; a yes proceeds.
+   grouping returns to step 4; a yes proceeds. A no ends the skill with the
+   folds kept, and the report names the undo command.
 
 6. **Rewrite.** With literal SHAs:
 
    ```bash
-   git reset --hard <B>
+   python3 scripts/agent-team/rewind_unpublished_commits.py --to <B>
    git cherry-pick --no-commit <c1> <c2>      # group 1, in range order
    git commit -F <MSGDIR>/group-1.msg --date='<author date of c2>'
    # repeat per group; the last group's picks end with <FOLDED>
    ```
 
-   A cherry-pick conflict means a group skipped a commit it depended on:
-   `git cherry-pick --abort`, then `git reset --hard <FOLDED>`, then step 4
-   with contiguous groups. A failed commit hook stops the skill the same way;
-   never `--no-verify`.
+   The first command is the only one that moves the branch backwards, and the
+   skill never types `git reset`. It checks before anything moves:
+
+   - a branch is checked out, and no git operation is in progress;
+   - the target is a full commit id and an ancestor of HEAD;
+   - no remote-tracking branch holds a commit the move would drop;
+   - the tracked files are clean, and every path it writes takes a write.
+
+   Git itself refuses the move where it would overwrite a file no commit
+   holds. After the move the command records `<FOLDED>` under
+   `refs/prepare-ship/backup` and prints the undo line. Use that line as
+   printed: where the rewind removed the command's own file, it is a git
+   command. Every run takes the tool's ordinary permission check. Its three
+   outcomes:
+
+   - **Moved.** Continue with the picks. Where the output says the backup
+     ref could not be written, keep the printed undo line: it is then the
+     only record of `<FOLDED>`.
+   - **Refused, "nothing moved".** A check refused before git was asked. The
+     message names the reason. Resolve it and run the command again.
+   - **"git did not make the move".** The message carries git's words. Where
+     they name an untracked file in the way, move that file and run the
+     command again. For any other reason, stop the skill and report the
+     message and `git status` to the user.
+
+   A cherry-pick conflict means a group skipped a commit it depended on. Undo
+   the rewrite, then return to step 4 with contiguous groups:
+
+   ```bash
+   git status                                           # names a cherry-pick in progress, if one is
+   git cherry-pick --abort                              # only then
+   git restore --source=HEAD --staged --worktree -- .   # from the top folder: drops the staged and the conflicted picks
+   <the undo line the rewind printed>                   # returns to <FOLDED>
+   ```
+
+   The `git restore` line is the one discard the skill types. It drops only
+   what the picks of this step staged, because the rewind left the tracked
+   files clean.
+
+   A failed commit hook stops the skill the same way; never `--no-verify`.
+   The backup ref holds one commit, and each rewind replaces it: undo a
+   rewrite before starting another.
 
 7. **Verify and report.**
 
@@ -238,11 +279,11 @@ the remote refs are current.
    ```
 
    The first check is exact: the trees are identical, or the regroup lost
-   something and `git reset --hard <FOLDED>` undoes it. Without a regroup only
-   the status check runs. The status prints
+   something and the undo of step 6 returns to `<FOLDED>`. Without a regroup
+   only the status check runs. The status prints
    nothing. The second id list contains the first. Report the commits before
-   and after, the ADR files folded, and `<FOLDED>` and `<OLD>` for the
-   reflog.
+   and after, the ADR files folded, and `<FOLDED>` and `<OLD>`.
+   `refs/prepare-ship/backup` names the commit the last rewind left.
 
 8. **The feature verdict.** The range is now one change; read it once as a
    whole, in its final shape. Two questions, answered in writing before the
@@ -264,9 +305,10 @@ the remote refs are current.
 ## Rules
 
 - Never touch a commit a remote holds. Never `push --force` or
-  `--force-with-lease`, `--no-verify`, `rebase`, `filter-branch`,
+  `--force-with-lease`, `--no-verify`, `reset`, `rebase`, `filter-branch`,
   `filter-repo`, `--amend`, `clean`, `stash`, `add -A`, `add .`, or
-  `commit -a`.
+  `commit -a`. The branch moves backwards through
+  `rewind_unpublished_commits.py` alone.
 - The push is the user's: `git push` by hand. `/ship-it` stops on a clean tree.
 - The regroup is cherry-picks of whole commits in range order. A rebuild that
   stages by path loses rename sources and force-added ignored files.

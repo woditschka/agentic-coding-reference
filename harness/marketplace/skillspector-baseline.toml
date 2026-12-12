@@ -65,12 +65,6 @@ reason = 'Writing guidance for the vocabulary document. The keyword is the name 
 # Skill text.
 
 [[rules]]
-id = 'TM1'
-path = 'skills/prepare-ship/*'
-message = 'git reset*--hard'
-reason = 'The skill regroups unpushed commits after one confirmation, on a clean tree, and never rewrites a pushed commit. The mentions are the rewrite, its recovery and its undo.'
-
-[[rules]]
 id = 'RA1'
 path = 'skills/review-workflow/*'
 message = 'remove*guard'
@@ -196,7 +190,7 @@ reason = 'The coverage check looks for the tests a slice names, inside the proje
 id = 'AST4'
 path = '_engine/scripts/agent-team/gitcall.py'
 message = '*"git", ?location, ?_NO_PROGRAMS, ?args*'
-reason = 'Every engine runs git on the project through this one call, with an argument list, core.fsmonitor=false, core.hooksPath=/dev/null and log.showSignature=false, so git starts no monitor program, no hook and no signature verifier. Git gets the caller environment without the variables that name another repository, index, object store or configuration or redirect a diff, and with LC_ALL=C, TZ=UTC, GIT_PAGER=cat and GIT_NO_LAZY_FETCH=1 set. Git 2.45 or later then fetches no missing object of a partial clone; older git ignores the variable and fetches through the clone remote. A revision that is empty or begins with a dash never reaches git. Git still runs the clean or process filter that the repository configures for a path it stages or compares with the working tree. One operation stages into a scratch index and writes blob and tree objects into the repository object store; its index and working tree stay unchanged.'
+reason = 'Every engine runs git on the project through this one call, with an argument list, core.fsmonitor=false, core.hooksPath=/dev/null and log.showSignature=false, so git starts no monitor program, no hook and no signature verifier. Git gets the caller environment without the variables that name another repository, index, object store or configuration or redirect a diff, and with LC_ALL=C, TZ=UTC, GIT_PAGER=cat, GIT_NO_LAZY_FETCH=1 and GIT_NO_REPLACE_OBJECTS=1 set. Git 2.45 or later then fetches no missing object of a partial clone; older git ignores the variable and fetches through the clone remote. A revision that is empty or begins with a dash never reaches git. Git still runs the clean, smudge or process filter that the repository configures for a path it stages, writes or compares with the working tree. One operation stages into a scratch index and writes blob and tree objects into the repository object store; its index and working tree stay unchanged. A second moves the current branch back to an ancestor commit, or to the commit its backup ref names. It runs on the rewind command alone, which no settings file approves. It refuses to drop a commit a remote-tracking branch holds, and git refuses to overwrite a file no commit holds.'
 
 [[rules]]
 id = 'AST4'

@@ -14,8 +14,12 @@ object as a failure and starts no fetch; git older than 2.45 ignores the
 variable and fetches it through the promisor remote's transport. Git still
 runs what the repository's own configuration names for the commands used: the
 clean filter, or the process filter, of a path's filter attribute, when add
-stages the path or diff compares it with the working tree. The runner beneath
-them is private to this module. A missing git binary raises OSError from every
+stages the path or diff compares it with the working tree, and the smudge
+filter, or the process filter, when the rewind writes a path. The
+environment sets GIT_NO_REPLACE_OBJECTS=1, so a replace ref never stands in
+for the object a caller names; a history a project grafts with replace refs
+is read as its commits record it. The runner beneath them is private to
+this module. A missing git binary raises OSError from every
 operation; the caller decides what that means.
 
 Reading, the repository's state:
@@ -30,11 +34,15 @@ Reading, the files:
 Reading, the change between two objects:
     changed_paths, changed_path_listing, line_counts, patch.
 
-Writing:
+Writing, two operations, and no other operation writes anything:
     tree_of_working_copy stages the working tree into a scratch index and
     writes the blob and tree objects into the repository's object store. The
-    repository's index and working tree stay unchanged, and no other
-    operation writes anything.
+    repository's index and working tree stay unchanged.
+    rewind_unpublished_commits moves the current branch, the index and the
+    working tree back to an earlier commit, the only operation that moves a
+    branch. It refuses before anything moves unless every check of its
+    docstring holds, moves with a checkout that overwrites no file outside
+    a commit, and records the commit it left under REWIND_BACKUP_REF.
 """
 
 import sys
@@ -51,6 +59,7 @@ if sys.version_info < (3, 11):  # noqa: UP036  # pragma: no cover
     raise SystemExit(2)
 
 import os
+import re
 import subprocess
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -107,6 +116,23 @@ _RULE_FIELDS = 4
 # as nothing, depending on the command.
 _REFUSED_REVISION = "a revision is empty or begins with a dash, so git was not run"
 
+# Where the rewind records the commit it leaves. One ref, replaced by each run.
+REWIND_BACKUP_REF = "refs/prepare-ship/backup"
+# The rewind takes a full SHA-1 commit id and no other spelling of a commit.
+_FULL_COMMIT_ID = re.compile(r"[0-9a-f]{40}")
+# A branch's full ref name starts with this; the short form git prints can
+# name a tag or a remote branch of the same name.
+_BRANCH_PREFIX = "refs/heads/"
+# The files and folders git keeps while an operation waits to be continued.
+_UNFINISHED_OPERATION_STATE = (
+    ("CHERRY_PICK_HEAD", "a cherry-pick"),
+    ("REVERT_HEAD", "a revert"),
+    ("MERGE_HEAD", "a merge"),
+    ("sequencer", "a cherry-pick or revert of several commits"),
+    ("rebase-merge", "a rebase"),
+    ("rebase-apply", "a rebase or a patch series"),
+    ("BISECT_LOG", "a bisect"),
+)
 Root = str | Path | None
 
 
@@ -117,6 +143,33 @@ class GitError(RuntimeError):
         """Record the failed command and git's stripped stderr."""
         self.stderr = stderr.strip()
         super().__init__(f"git {command} failed: {self.stderr}")
+
+
+class RewindError(RuntimeError):
+    """A rewind that did not happen: refused by a check, or not made by git."""
+
+
+class RewindRefusedError(RewindError):
+    """A rewind a check refused before git was asked to move; the message is the reason and the way on."""
+
+
+class RewindFailedError(RewindError):
+    """A move git was asked to make and did not; `stderr` holds git's words, `old` the starting commit, `head` the commit checked out afterwards."""
+
+    def __init__(self, stderr: str, old: str, head: str | None) -> None:
+        """Record git's stripped stderr, the starting commit and the commit HEAD names now."""
+        self.stderr = stderr.strip()
+        super().__init__(f"git checkout did not land: {self.stderr}")
+        self.old = old
+        self.head = head
+
+
+class Rewind(NamedTuple):
+    """A finished rewind: the branch that moved, the commit it left, and whether REWIND_BACKUP_REF names that commit."""
+
+    branch: str
+    old: str
+    backed_up: bool
 
 
 class IgnoreRule(NamedTuple):
@@ -153,6 +206,7 @@ def git_environment(environ: Mapping[str, str]) -> dict[str, str]:
         "TZ": "UTC",
         "GIT_PAGER": "cat",
         "GIT_NO_LAZY_FETCH": "1",
+        "GIT_NO_REPLACE_OBJECTS": "1",
     }
 
 
@@ -451,11 +505,13 @@ def changed_paths(left: str, right: str, root: Root = None) -> list[str]:
     """Return every path changed between two objects, a renamed file under both names; raise GitError when git fails or either is empty or dash-led."""
     if _refused(left, right):
         raise GitError("diff", _REFUSED_REVISION)
-    out = _checked(*_DIFF, "--name-only", "-z", "--no-renames", left, right, root=root)
+    out = _checked(
+        *_DIFF, "--name-only", "-z", "--no-renames", left, right, "--", root=root
+    )
     return [name for name in out.split("\0") if name]
 
 
-def _span_checked(span: Comparison) -> None:
+def _require_revisions(span: Comparison) -> None:
     """Raise GitError when either end of the comparison is empty or dash-led."""
     if _refused(span.left, span.right):
         raise GitError("diff", _REFUSED_REVISION)
@@ -463,7 +519,7 @@ def _span_checked(span: Comparison) -> None:
 
 def changed_path_listing(span: Comparison, *, pair_renames: bool) -> str:
     """Return the changed paths, one a line; a paired rename lists only its new name. Raise GitError when git fails or an end is empty or dash-led."""
-    _span_checked(span)
+    _require_revisions(span)
     renames = "--find-renames" if pair_renames else "--no-renames"
     return _checked(
         *_DIFF,
@@ -478,7 +534,7 @@ def changed_path_listing(span: Comparison, *, pair_renames: bool) -> str:
 
 def line_counts(span: Comparison) -> str:
     """Return the raw entries, then the added and deleted line counts, NUL-separated, renames paired; raise GitError when git fails or an end is empty or dash-led."""
-    _span_checked(span)
+    _require_revisions(span)
     return _checked(
         *_DIFF,
         "--raw",
@@ -494,7 +550,7 @@ def line_counts(span: Comparison) -> str:
 
 def patch(span: Comparison, *, prefix: str, zero_context: bool) -> str:
     """Return the unified diff, renames paired, every header path under a/ and b/ then the prefix; raise GitError when git fails or an end is empty or dash-led."""
-    _span_checked(span)
+    _require_revisions(span)
     spelling = (f"--src-prefix=a/{prefix}", f"--dst-prefix=b/{prefix}")
     shape = (
         ("--unified=0", "--find-renames", *spelling)
@@ -506,7 +562,7 @@ def patch(span: Comparison, *, prefix: str, zero_context: bool) -> str:
     )
 
 
-# --- The one writing operation ---
+# --- The two writing operations ---
 
 
 def tree_of_working_copy(index: Path, root: Root = None) -> str:
@@ -521,3 +577,181 @@ def tree_of_working_copy(index: Path, root: Root = None) -> str:
     scratch = {"GIT_INDEX_FILE": str(index)}
     _checked("add", "-A", root=root, extra_env=scratch)
     return _checked("write-tree", root=root, extra_env=scratch).strip()
+
+
+# --- The rewind: its checks, then the backup and the move ---
+
+
+def _require_rewindable_target(target: str, old: str, root: Root) -> None:
+    """Refuse a target that is no full commit id, is the current commit, or is neither its ancestor nor the backup."""
+    if not _FULL_COMMIT_ID.fullmatch(target):
+        raise RewindRefusedError(
+            "the target is not a full commit id, forty lower-case hexadecimal "
+            "characters, and nothing moved. Print the id with "
+            "git rev-parse '<commit>^{commit}'."
+        )
+    if commit_of(target, root) != target:
+        raise RewindRefusedError(
+            f"{target} names no commit in this repository, and nothing moved. "
+            "Print the id with git rev-parse '<commit>^{commit}'."
+        )
+    if target == old:
+        raise RewindRefusedError(
+            f"{target} is the current commit, so there is nothing to rewind, "
+            "and nothing moved."
+        )
+    if (
+        is_ancestor_of_head(target, root)
+        or commit_of(REWIND_BACKUP_REF, root) == target
+    ):
+        return
+    raise RewindRefusedError(
+        f"{target} is neither an ancestor of the current commit {old} nor the "
+        f"commit {REWIND_BACKUP_REF} names, and nothing moved. This command "
+        "only rewinds; any other move is a plain git command."
+    )
+
+
+def _require_no_unfinished_operation(root: Root) -> None:
+    """Refuse while git holds the state of a cherry-pick, revert, merge, rebase or bisect."""
+    base = Path() if root is None else Path(root)
+    for name, operation in _UNFINISHED_OPERATION_STATE:
+        kept = git_path(name, root)
+        if kept is not None and (base / kept).exists():
+            raise RewindRefusedError(
+                f"{operation} is in progress in this repository, and nothing "
+                "moved. Finish or abort it, then run the command again."
+            )
+
+
+def _require_clean_tracked_files(root: Root) -> None:
+    """Refuse when a tracked file or the index differs from the current commit; untracked content of a submodule does not count."""
+    status = _checked(
+        "status",
+        "--porcelain",
+        "--untracked-files=no",
+        "--ignore-submodules=untracked",
+        root=root,
+    )
+    if status.strip():
+        raise RewindRefusedError(
+            "a tracked file or the index differs from the current commit, and "
+            "nothing moved. Commit the change or discard it; git status lists it."
+        )
+
+
+def _require_no_published_commit_dropped(target: str, root: Root) -> None:
+    """Refuse when a remote-tracking branch reaches a commit the rewind would drop."""
+    dropped = _checked("rev-list", "HEAD", f"^{target}", "--", root=root).split()
+    unpublished = set(
+        _checked(
+            "rev-list", "HEAD", f"^{target}", "--not", "--remotes", "--", root=root
+        ).split()
+    )
+    published = [commit for commit in dropped if commit not in unpublished]
+    if published:
+        raise RewindRefusedError(
+            f"a remote-tracking branch holds {published[0]}, which the rewind "
+            "would drop, and nothing moved. A published commit is never "
+            "rewritten. Rewind no further than the commit git merge-base "
+            "'@{upstream}' HEAD prints."
+        )
+
+
+def _takes_no_write(file: Path) -> str | None:
+    """Return the file, or the nearest existing folder above it, when it takes no write; None when both do."""
+    try:
+        folder = next(above for above in file.parents if above.is_dir())
+        if not os.access(folder, os.W_OK | os.X_OK):
+            return f"the folder {folder}"
+        if file.is_file() and not file.is_symlink() and not os.access(file, os.W_OK):
+            return f"the file {file}"
+    except OSError:
+        # Before Python 3.14 a folder that cannot be entered raises here.
+        return f"a folder above {file}"
+    return None
+
+
+def _require_writable_paths(target: str, root: Root) -> None:
+    """Refuse when a path the rewind writes, or the nearest existing folder above it, takes no write.
+
+    The test asks the system and writes nothing. Git replaces a file through
+    its folder, so the folder decides for file permissions. The file is
+    asked too, because a sandbox can deny one file by name.
+    """
+    top = top_level(root)
+    for name in changed_paths("HEAD", target, root):
+        denied = _takes_no_write(top / name)
+        if denied is not None:
+            raise RewindRefusedError(
+                f"the rewind has to write {name}, but {denied} takes no "
+                "write, and nothing moved. Make it writable, or run the "
+                "command outside the sandbox that denies it."
+            )
+
+
+def rewind_unpublished_commits(target: str, root: Root = None) -> Rewind:
+    """Move the current branch, the index and the working tree back to the target commit; return the branch and the commit it left.
+
+    Every check runs before git is asked to move, and a failed one raises
+    RewindRefusedError:
+
+    - A branch is checked out.
+    - The target is a full commit id that names a commit, and not the
+      current one.
+    - The target is an ancestor of the current commit, or the commit
+      REWIND_BACKUP_REF names, which is how a rewind is undone.
+    - No cherry-pick, revert, merge, rebase or bisect is in progress.
+    - The tracked files and the index equal the current commit.
+    - No remote-tracking branch reaches a commit the rewind would drop.
+    - Every path that differs between the two commits takes a write where
+      it exists, and so does the nearest existing folder above it.
+
+    Then one `git checkout --no-overwrite-ignore -B <branch> <target>`
+    moves. Git itself refuses that checkout when an untracked or ignored
+    file sits where the target holds a path, or a tracked file holds an edit
+    the index hides: nothing outside a commit is overwritten, and this
+    module predicts none of it.
+
+    The move has landed when HEAD is the same branch at the target. Only
+    then is the commit it left recorded under REWIND_BACKUP_REF; where that
+    write fails the branch has moved all the same, and the result says so.
+    A checkout that did not land raises RewindFailedError with git's words
+    and the commit checked out; this module does not judge what git changed
+    before it stopped, and moves nothing back. Raise GitError when a read
+    fails; nothing has moved then.
+    """
+    old = head_commit(root)
+    ref = _answer("symbolic-ref", "--quiet", "HEAD", root=root)
+    if old is None or ref is None or not ref.startswith(_BRANCH_PREFIX):
+        raise RewindRefusedError(
+            "no branch with a commit is checked out here, and nothing moved. "
+            "Check a branch out in the repository, then run the command again."
+        )
+    branch = ref.removeprefix(_BRANCH_PREFIX)
+    _require_rewindable_target(target, old, root)
+    _require_no_unfinished_operation(root)
+    _require_clean_tracked_files(root)
+    _require_no_published_commit_dropped(target, root)
+    _require_writable_paths(target, root)
+    moved = _run(
+        "checkout",
+        "--quiet",
+        "--no-overwrite-ignore",
+        "-B",
+        branch,
+        target,
+        "--",
+        root=root,
+        errors="replace",
+    )
+    head = head_commit(root)
+    landed = (
+        moved.returncode == 0
+        and head == target
+        and _answer("symbolic-ref", "--quiet", "HEAD", root=root) == ref
+    )
+    if not landed:
+        raise RewindFailedError(moved.stderr, old, head)
+    backup = _run("update-ref", REWIND_BACKUP_REF, old, root=root, errors="replace")
+    return Rewind(branch=branch, old=old, backed_up=backup.returncode == 0)

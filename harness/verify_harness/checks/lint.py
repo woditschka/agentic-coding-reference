@@ -199,6 +199,7 @@ ENTRY_MODULES = (
     "harness/core/scripts/agent-team/handoff.py",
     "harness/core/scripts/agent-team/grading.py",
     "harness/core/scripts/agent-team/changeset.py",
+    "harness/core/scripts/agent-team/rewind_unpublished_commits.py",
 )
 
 
@@ -401,6 +402,7 @@ IMPORT_ALLOWED: dict[str, set[str]] = {
     "doctor.py": {"gitcall", "grading.config", "project"},
     "accounting.py": set(),
     "backlog.py": {"gitcall", "project"},
+    "rewind_unpublished_commits.py": {"gitcall"},
 }
 IMPORT_ENTRIES = ("handoff.py", "grading.py", "changeset.py")
 

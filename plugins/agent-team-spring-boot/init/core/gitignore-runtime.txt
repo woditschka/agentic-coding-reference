@@ -66,6 +66,7 @@ scripts/agent-team/handoff/view.py
 scripts/agent-team/accounting.py
 scripts/agent-team/project.py
 scripts/agent-team/gitcall.py
+scripts/agent-team/rewind_unpublished_commits.py
 scripts/agent-team/backlog.py
 scripts/agent-team/changeset.py
 scripts/agent-team/changeset/__init__.py
@@ -97,6 +98,7 @@ scripts/agent-team/tests/test_review_baseline.py
 scripts/agent-team/tests/test_append_hardening.py
 scripts/agent-team/tests/test_project.py
 scripts/agent-team/tests/test_gitcall.py
+scripts/agent-team/tests/test_rewind_unpublished_commits.py
 scripts/agent-team/tests/changeset/__init__.py
 scripts/agent-team/tests/changeset/test_config.py
 scripts/agent-team/tests/changeset/test_workspace.py
