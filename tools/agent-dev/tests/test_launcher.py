@@ -905,7 +905,7 @@ class CleanupVerb(unittest.TestCase):
                 self.assertIn(
                     f"{tool}:latest lacks the agent-dev.image label", result.stderr
                 )
-                self.assertIn(f"run '{tool} update' first", result.stderr)
+                self.assertIn(f"Run '{tool} update'", result.stderr)
                 self.assertEqual([c for c in calls if c.startswith("system prune")], [])
 
     def test_a_ps_that_cannot_run_reaps_no_container(self):

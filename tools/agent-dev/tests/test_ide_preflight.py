@@ -473,14 +473,14 @@ class BridgePortsFlagContract(unittest.TestCase):
         report = err.strip().splitlines()
         self.assertEqual(len(report), 1)
         self.assertIn(label, report[0])
-        self.assertIn("OK: exposed set within policy", report[0])
+        self.assertIn("the exposed set is within policy", report[0])
 
     def test_a_drifting_server_gets_no_bridge_port(self):
         with ScriptedMCPServer(tools=[A_POLICY_TOOL, A_WRITE_TOOL]) as s:
             code, out, err = run_main_discover(s.port)
         self.assertEqual(code, p.DRIFT)
         self.assertEqual(out, "")
-        self.assertIn("DRIFT", err)
+        self.assertIn("outside the policy", err)
 
     def test_a_bare_invocation_is_a_usage_error(self):
         # A bare run never probes the real ~/.claude.json silently.
@@ -579,7 +579,7 @@ class ProjectProbe(unittest.TestCase):
     def test_the_report_states_the_verdict(self):
         with ScriptedMCPServer(tools=[PROBE_TOOL], project_mode="not_open") as s:
             r = check(s, project=SOME_PROJECT)
-        self.assertIn("NOT open", report_of(r))
+        self.assertIn("is not open", report_of(r))
 
 
 class BridgeGateOnProject(unittest.TestCase):
@@ -600,7 +600,7 @@ class BridgeGateOnProject(unittest.TestCase):
             code, out, err = self._main(s)
         self.assertEqual(code, p.OK)
         self.assertEqual(out, "")
-        self.assertIn("NOT open", err)
+        self.assertIn("is not open", err)
 
     def test_an_unverifiable_project_emits_no_bridge_line(self):
         with ScriptedMCPServer(tools=[A_POLICY_TOOL], project_mode="open") as s:

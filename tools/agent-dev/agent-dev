@@ -99,7 +99,7 @@ for where in "$(dirname "$SHIM")" "$SELF_DIR"; do
     # no other copy exists to install.
     [ "$where" = "$AGENT_HOME" ] && die "run from a project directory that does not contain $AGENT_HOME, which holds the engine and every session's state"
     [ "$where" = "$HOME/.local/bin" ] && die "run from a project directory that does not contain $where, which holds the commands that run on the host"
-    die "refusing to run the copy at $where: it is inside the project this session mounts read-write, so the session could rewrite the launcher and its python modules, which run on the host. Install it (tools/agent-dev/install.sh $TOOL) and run $HOME/.local/bin/$CMD";; esac
+    die "refusing to run the copy at $where. It is inside the project this session mounts read-write, so the session could rewrite the launcher and its python modules, which run on the host. Install it with tools/agent-dev/install.sh $TOOL, then run $HOME/.local/bin/$CMD.";; esac
 done
 
 # The config module owns everything that reads or decides; this script only
@@ -107,8 +107,8 @@ done
 # Every code file sits beside the engine, installed or run from a checkout, so
 # an engine never runs another version's modules.
 CONFIG_PY="$SELF_DIR/agent_dev.py"
-[ -f "$CONFIG_PY" ] || die "missing agent_dev.py beside the engine in $SELF_DIR — run install.sh"
-command -v python3 >/dev/null 2>&1 || die "python3 is required (it parses the policy and generates the proxy's rules)"
+[ -f "$CONFIG_PY" ] || die "agent_dev.py is missing beside the engine in $SELF_DIR, so nothing was started. Run tools/agent-dev/install.sh $TOOL in a clone of the reference that no confined session has written."
+command -v python3 >/dev/null 2>&1 || die "python3 was not found, so nothing was started. It parses the policy and generates the proxy's rules; install python3 and put it on the PATH."
 # The project is hostile and the launcher's working directory, so every host
 # helper runs from the filesystem root, with the interpreter's environment
 # variables and the user site ignored. Bytecode is read and written only below
@@ -204,7 +204,7 @@ if [ -f "$AGENT_HOME/$CMD.toml" ]; then
 elif [ -f "$SELF_DIR/$CMD.toml" ]; then
   CONFIG="$SELF_DIR/$CMD.toml"
 else
-  die "no config file (looked in $AGENT_HOME/$CMD.toml, $SELF_DIR/$CMD.toml) — run install.sh"
+  die "no config file was found at $AGENT_HOME/$CMD.toml or $SELF_DIR/$CMD.toml, so nothing was started. Run tools/agent-dev/install.sh $TOOL in a clone of the reference that no confined session has written."
 fi
 # Read, never eval: a value carrying shell metacharacters stays inert text.
 SETTINGS_LOADED=0
@@ -401,7 +401,7 @@ if [ "$DO_KEY" = 1 ]; then
     if [ -n "$(held_key_store)" ]; then
       echo "$CMD: this project's own $CREDENTIAL_VENDOR key is removed; its next session uses the key held for every project" >&2
     else
-      echo "$CMD: this project's own $CREDENTIAL_VENDOR key is removed, and none is held for every project; run: $CMD key" >&2
+      echo "$CMD: this project's own $CREDENTIAL_VENDOR key is removed, and none is held for every project. Run '$CMD key' to store one." >&2
     fi
     exit 0
   fi
@@ -522,13 +522,13 @@ DOCKERFILE="$SELF_DIR/Dockerfile"
 
 # ---- build helpers (empty context: the Dockerfile has no COPY/ADD) ----
 _build(){
-  [ -f "$DOCKERFILE" ] || die "no Dockerfile beside the engine in $SELF_DIR — run install.sh"
+  [ -f "$DOCKERFILE" ] || die "the Dockerfile is missing beside the engine in $SELF_DIR, so no image was built. Run tools/agent-dev/install.sh $TOOL in a clone of the reference that no confined session has written."
   local ctx; ctx="$(mktemp -d)"
   # `if !` keeps errexit from aborting before the temp context is removed.
   if ! "${DOCKER[@]}" build --progress=plain "$@" \
        --target "$IMAGE_TARGET" --build-arg "$BUILD_ARG=$VERSION" \
        -t "$TAG" -f "$DOCKERFILE" "$ctx"; then
-    rm -rf "$ctx"; die "build failed"
+    rm -rf "$ctx"; die "the image $TAG was not built. The build output above names the step that stopped; run the same command again once that step is corrected."
   fi
   rm -rf "$ctx"
   # The rebuild leaves the previous $TAG dangling; retire it now — scoped to
@@ -543,7 +543,7 @@ update_tool(){
   _build --build-arg "$CACHE_BUST_ARG=$(date +%s)"
 }
 update_all(){
-  echo "$CMD: rebuilding ALL layers, $BINARY at '$VERSION' (--no-cache --pull) ..." >&2
+  echo "$CMD: rebuilding every layer, $BINARY at '$VERSION' (--no-cache --pull) ..." >&2
   _build --no-cache --pull
 }
 
@@ -562,21 +562,21 @@ update_all(){
 if [ "$DO_CLEANUP" = 1 ]; then
   reap_dead
   "${DOCKER[@]}" image prune -f --filter "label=$CMD.image" \
-    || die "image prune failed — is the engine running?"
+    || die "the superseded $CMD images were not pruned: the container engine reported the error above. Check that the engine is running, then run the same cleanup command again."
   if [ "$DO_CLEANUP_ALL" = 1 ]; then
     # An image without the shared label is not spared by the label!= filter.
     # Refuse rather than prune a tool's current image, this tool's or another's.
     for c in "$CMD" ${OTHER_COMMANDS[@]+"${OTHER_COMMANDS[@]}"}; do
       if labeled="$("${DOCKER[@]}" image inspect -f '{{index .Config.Labels "agent-dev.image"}}' "$c:latest" 2>/dev/null)"; then
-        [ -n "$labeled" ] || die "$c:latest lacks the agent-dev.image label and --all would prune it — run '$c update' first"
+        [ -n "$labeled" ] || die "$c:latest lacks the agent-dev.image label, so --all would remove it, and nothing engine-wide was pruned. Run '$c update', then '$CMD cleanup --all' again."
       fi
     done
     # The build cache is shared between the tools and goes with the rest.
     "${DOCKER[@]}" system prune -a -f --volumes --filter "label!=agent-dev.image" \
-      || die "system prune failed — is the engine running?"
-    echo "$CMD: cleanup --all done — dead session objects reaped, engine-wide unused images, containers, networks, volumes and build cache pruned (agent-dev tool images kept)" >&2
+      || die "the engine-wide prune did not finish: the container engine reported the error above. Check that the engine is running, then run '$CMD cleanup --all' again."
+    echo "$CMD: cleanup --all done. Dead session objects are removed, and the engine's unused images, containers, networks, volumes and build cache are pruned; the agent-dev tool images are kept." >&2
   else
-    echo "$CMD: cleanup done — dead session objects reaped, superseded $CMD images pruned (engine-wide: cleanup --all)" >&2
+    echo "$CMD: cleanup done. Dead session objects are removed and superseded $CMD images are pruned. '$CMD cleanup --all' prunes engine-wide." >&2
   fi
   exit 0
 fi
@@ -670,7 +670,7 @@ if [ -n "$CREDENTIAL_ENV" ]; then
   # login run inside lands nowhere that persists.
   OW_AUTH_DIR="$HOME_P/$CREDENTIAL_OW_PATH"
   if [ "$OW" = 0 ] && [ ! -f "$AUTH_DIR/$CREDENTIAL_FILE" ]; then
-    echo "$CMD: first run — $LOGIN_HINT (persists to $AUTH_DIR/$CREDENTIAL_FILE)." >&2
+    echo "$CMD: this is the first run, and no login is stored. To log in, $LOGIN_HINT. The login is kept in $AUTH_DIR/$CREDENTIAL_FILE." >&2
   fi
 fi
 
@@ -882,14 +882,14 @@ fi
 
 if [ -n "$KEY_ENV" ]; then
   if [ -z "$KEY_SOURCE" ] && [ "$OW" = 0 ] && [ -n "$LOGIN_HINT" ]; then
-    echo "$CMD: no $CREDENTIAL_VENDOR key is stored — $LOGIN_HINT." >&2
+    echo "$CMD: no $CREDENTIAL_VENDOR key is stored. To add one, $LOGIN_HINT." >&2
   elif [ "$KEY_SOURCE" = project ] && [ -n "$(held_key_store 2>/dev/null)" ]; then
     # Both exist and the project's own wins. A project key the vendor revoked
     # would otherwise fail with nothing naming the key in use.
     echo "$CMD: this project's own $CREDENTIAL_VENDOR key is used, not the one held for every project; '$CMD key --forget-project' removes it." >&2
   fi
 elif [ "$FIRST_PROJECT_RUN" = 1 ] && [ "$OW" = 0 ] && [ -n "$LOGIN_HINT" ]; then
-  echo "$CMD: first run in this project — $LOGIN_HINT." >&2
+  echo "$CMD: this is the first run in this project. To log in, $LOGIN_HINT." >&2
 fi
 
 # The tool's own config file in the home directory is never shared: replicated
@@ -908,7 +908,7 @@ if [ -n "$REPLICA_NAME" ]; then
   else
     # No scrubber, no unscrubbed fallback: an empty replica loses recoverable
     # state; the host file wholesale would hand over every project's config.
-    warn "WARNING — no python3 or scrubber ($SCRUB): starting from an EMPTY ~/$REPLICA_NAME (the session may ask to trust this folder)"
+    warn "python3 or the scrubber $SCRUB is missing, so a session starts from an empty ~/$REPLICA_NAME and may ask to trust this folder. Install python3, or run tools/agent-dev/install.sh $TOOL in a clone of the reference that no confined session has written, to restore the scrubber."
     printf '{}' > "$REPLICA_PATH"
   fi
   chmod 600 "$REPLICA_PATH"
@@ -1047,7 +1047,7 @@ if [ "$EGRESS" = allow-list ]; then
   # Under --ow the model is the peer, so a missing vendor entry is not a
   # defect; a present one stays reachable, with no credential behind it.
   [ "$OW" = 1 ] || [ -z "$MANDATORY_HOST" ] || grep -qxF "$MANDATORY_HOST" "$EFFECTIVE_ALLOW" \
-    || warn "WARNING — $MANDATORY_HOST is not on the allow-list; $BINARY will not reach its API"
+    || warn "$MANDATORY_HOST is not on the allow-list, so $BINARY will not reach its API. Add it to allow under [egress] in $CONFIG, or start with --allow $MANDATORY_HOST."
 elif [ ${#EXTRA_ALLOW[@]} -gt 0 ]; then
   warn "--allow has no effect under --open-egress (every destination outside the private ranges is already reachable)"
 fi
@@ -1097,7 +1097,7 @@ if [ "$DO_ACCESS" = 1 ]; then
       [ ${#dst} -gt "$W" ] && W=${#dst}
     elif [ "$a" = -v ]; then want_spec=1; fi
   done
-  echo "the session container's bind mounts — every other path inside is container-private:"
+  echo "the session container's bind mounts (every other path inside is private to the container):"
   for i in "${!MODES[@]}"; do
     printf "%-3s %-${W}s  %s\n" "${MODES[$i]}" "${DSTS[$i]}" "${NOTES[$i]}"
   done
@@ -1204,14 +1204,14 @@ if [ "$IDE" = 1 ]; then
       [ -n "$port" ] && { IDE_PORTS+=("$port"); IDE_LABELS+=("${label:-IDE MCP server}"); }
     done <<< "$(host_python "$PREFLIGHT" "${PF_ARGS[@]}" || true)"
   else
-    warn "--ide needs python3 on the host (and $PREFLIGHT); continuing without the oracle"
+    warn "--ide needs python3 on the host and $PREFLIGHT, so the session starts without the oracle. Install python3, or run tools/agent-dev/install.sh $TOOL in a clone of the reference that no confined session has written."
   fi
   # The oracle contract: exactly one IDE with this project open. Zero is an
   # absent oracle; several is an ambiguous one. Both skip the bridge.
   if [ ${#IDE_PORTS[@]} -eq 0 ]; then
-    warn "--ide requires exactly one IDE with this project open (workdir: $WORKDIR) — none qualifies (no IDE running or configured, policy drift, or project not open; any ide-preflight report above has detail); continuing without the oracle"
+    warn "--ide needs exactly one IDE with this project open ($WORKDIR), and none qualifies, so the session starts without the oracle. No IDE is running or configured, its tools differ from the policy, or the project is not open in it; an ide-preflight line above, when there is one, names which. Open the project in one IDE whose exposed tools match the policy, then start $CMD --ide again."
   elif [ ${#IDE_PORTS[@]} -gt 1 ]; then
-    warn "--ide requires exactly one IDE with this project open — ${#IDE_PORTS[@]} qualify (${IDE_LABELS[*]}); close $WORKDIR in all but one and relaunch; continuing without the oracle"
+    warn "--ide needs exactly one IDE with this project open, and ${#IDE_PORTS[@]} qualify (${IDE_LABELS[*]}), so the session starts without the oracle. Close $WORKDIR in all but one, then start $CMD --ide again."
     IDE_PORTS=(); IDE_LABELS=()
   fi
 fi
@@ -1234,12 +1234,12 @@ if [ "$OW" = 1 ]; then
     OW_REPORT="$(host_python "$OW_PREFLIGHT" --peer "$OW_PROBE_HOST" --port "$OW_PORT" ${OW_TAG_ARGS[@]+"${OW_TAG_ARGS[@]}"} 2>&1)" || OW_VERDICT=$?
     case "$OW_VERDICT" in
       0) ;;
-      3) warn "--ow: $OW_REPORT — served on demand if the daemon is signed in, else every dispatch on it fails";;
-      1) die "--ow: $OW_REPORT — pull the tag or fix [open-weight.models] in $CONFIG";;
-      *) die "--ow: $OW_REPORT — start the daemon (peer \"$OW_PEER\") or launch without --ow";;
+      3) warn "--ow: $OW_REPORT. A cloud tag is served on demand if the daemon is signed in; otherwise every dispatch on it fails.";;
+      1) die "--ow: $OW_REPORT. No session was started. Pull the tag, or correct [open-weight.models] in $CONFIG.";;
+      *) die "--ow: $OW_REPORT. No session was started. Start the daemon (peer \"$OW_PEER\"), or launch without --ow.";;
     esac
   else
-    warn "--ow: $OW_PREFLIGHT is missing (run install.sh); the model map is not checked before launch"
+    warn "--ow: $OW_PREFLIGHT is missing, so the model map is not checked before launch. Run tools/agent-dev/install.sh $TOOL in a clone of the reference that no confined session has written."
   fi
 fi
 
@@ -1322,7 +1322,7 @@ if "${DOCKER[@]}" network create --internal \
      --label "$LABEL" "$NET_INT" >/dev/null 2>&1; then
   CREATED_INT=1
 else
-  warn "WARNING — this engine rejected inhibit_ipv4 (it needs Moby 26+, 2024): the internal network's bridge interface keeps an address inside the engine VM, which a VM-local service bound to 0.0.0.0 could answer on. Upgrading the engine closes it."
+  warn "this engine rejected the inhibit_ipv4 network option, which needs Moby 26 or later. The internal network's bridge interface keeps an address inside the engine VM, and a service in that VM bound to 0.0.0.0 could answer on it. Upgrade the container engine to close this."
   "${DOCKER[@]}" network create --internal --label "$LABEL" "$NET_INT" >/dev/null \
     || die "could not create the session's internal network"
   CREATED_INT=1
@@ -1369,7 +1369,7 @@ PROXY_MOUNTS=(-v "$SQUID_CONF:/etc/$CMD/squid.conf:ro")
     --cap-drop=ALL --security-opt no-new-privileges:true \
     "${PROXY_MOUNTS[@]}" \
     "$TAG" squid -N -f "/etc/$CMD/squid.conf" >/dev/null \
-  || die "could not start the egress proxy (image without squid? run: $CMD build)"
+  || die "the egress proxy did not start, so no session was started. The image may lack squid; run '$CMD build'."
 CREATED_PROXY=1
 "${DOCKER[@]}" network connect --alias proxy "$NET_INT" "$PROXY_NAME" >/dev/null \
   || die "could not attach the egress proxy to the session network"
@@ -1401,19 +1401,19 @@ for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
   sleep 0.3
 done
 if [ "$PROXY_READY" != 1 ]; then
-  warn "WARNING — the egress proxy did not become ready: this session has NO working network (denied, not exposed). Check: docker logs $PROXY_NAME"
+  warn "the egress proxy did not become ready, so this session has no working network: every destination is refused and none is exposed. Run ${DOCKER[*]} logs $PROXY_NAME for the cause."
 elif [ "$EGRESS" = allow-list ]; then
   echo "$CMD: egress: $ALLOW_COUNT allow-list entries, CONNECT :443 only, host and private ranges refused" >&2
 else
-  echo "$CMD: egress: OPEN (any public destination), CONNECT :443 only, host and private ranges refused" >&2
+  echo "$CMD: egress: open to any public destination, CONNECT :443 only, host and private ranges refused" >&2
 fi
 
 # The gateway must actually resolve from the proxy: `docker exec -d` below
-# reports success as soon as socat STARTS, so without this check "bridging ..."
+# reports success as soon as socat STARTS, so without this check "--ide bridges ..."
 # printed for a bridge that carried nothing.
 if [ ${#IDE_PORTS[@]} -gt 0 ] \
    && ! "${DOCKER[@]}" exec "$PROXY_NAME" getent hosts "$IDE_GATEWAY" >/dev/null 2>&1; then
-  warn "--ide: this engine does not resolve $IDE_GATEWAY, so the proxy cannot reach the host machine; continuing without the oracle"
+  warn "--ide: this engine does not resolve $IDE_GATEWAY, so the proxy cannot reach the host machine and the session starts without the oracle."
   IDE_PORTS=()
 fi
 
@@ -1444,9 +1444,9 @@ for i in ${IDE_PORTS[@]+"${!IDE_PORTS[@]}"}; do
   if "${DOCKER[@]}" exec -d "$SESSION_NAME" \
        socat "TCP4-LISTEN:$p,bind=127.0.0.1,reuseaddr,fork" \
              "PROXY:proxy:$IDE_GATEWAY:$p,proxyport=$PROXY_PORT" >/dev/null 2>&1; then
-    echo "$CMD: --ide bridging ${IDE_LABELS[$i]} — 127.0.0.1:$p (session) -> $IDE_GATEWAY:$p through the proxy" >&2
+    echo "$CMD: --ide bridges ${IDE_LABELS[$i]}: 127.0.0.1:$p (session) -> $IDE_GATEWAY:$p through the proxy" >&2
   else
-    warn "--ide: could not start the tunnel for port $p (image without socat? run: $CMD build); continuing without the oracle"
+    warn "--ide: the tunnel for port $p did not start, so the session starts without the oracle. The image may lack socat; run '$CMD build'."
   fi
 done
 
@@ -1460,7 +1460,7 @@ KEY_VALUE=""
 case "$KEY_SOURCE" in
   keychain|file)
     KEY_VALUE="$(read_held_key "$KEY_SOURCE")" || KEY_VALUE=""
-    [ -n "$KEY_VALUE" ] || warn "the stored $CREDENTIAL_VENDOR key could not be read (a locked Keychain?); the session starts without it";;
+    [ -n "$KEY_VALUE" ] || warn "the stored $CREDENTIAL_VENDOR key could not be read, so the session starts without it. A locked Keychain is one cause; unlock it, then start $CMD again.";;
 esac
 rc=0
 if [ -n "$KEY_VALUE" ]; then

@@ -91,6 +91,6 @@ set -euo pipefail
 AGENT_DEV_HOME="${CLAUDE_DEV_HOME:-$HOME/.config/claude-dev}"
 ENGINE="$(dirname "$0")/agent-dev"
 { [ -f "$ENGINE" ] && [ -f "$(dirname "$0")/agent_dev.py" ]; } || ENGINE="$AGENT_DEV_HOME/agent-dev"
-[ -f "$ENGINE" ] || { printf 'claude-dev: missing agent-dev (looked beside %s and in %s) — run install.sh\n' "$0" "$AGENT_DEV_HOME" >&2; exit 1; }
+[ -f "$ENGINE" ] || { printf 'claude-dev: agent-dev was not found beside %s or in %s, so nothing was started. Run tools/agent-dev/install.sh claude in a clone of the reference that no confined session has written.\n' "$0" "$AGENT_DEV_HOME" >&2; exit 1; }
 export AGENT_DEV_TOOL=claude AGENT_DEV_CMD=claude-dev AGENT_DEV_HOME AGENT_DEV_SHIM="$0"
 exec "$ENGINE" "$@"

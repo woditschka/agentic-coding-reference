@@ -197,16 +197,17 @@ def _check_schema(data: dict[str, object], where: str, tables: list[str]) -> Non
             shown = _printable(table)
             kind = f"table [{shown}]" if isinstance(keys, dict) else f"key {shown!r}"
             raise ConfigError(
-                f"unknown {kind} at the top level of {where} — this version has "
-                f"{', '.join('[' + t + ']' for t in tables)}"
+                f"unknown {kind} at the top level of {where}. This version reads "
+                f"{', '.join('[' + t + ']' for t in tables)}. Remove that entry or "
+                "correct its name."
             )
         if not isinstance(keys, dict):
             continue
         for key in sorted(keys):
             if key not in SCHEMA[table]:
                 raise ConfigError(
-                    f"unknown key {table}.{_printable(key)} in {where} — [{table}] takes "
-                    f"{', '.join(SCHEMA[table])}"
+                    f"unknown key {table}.{_printable(key)} in {where}. [{table}] takes "
+                    f"{', '.join(SCHEMA[table])}. Remove that key or correct its name."
                 )
 
 
@@ -244,8 +245,8 @@ def _mount_paths(
     for entry in entries:
         if any(c < " " or "\x7f" <= c <= "\x9f" for c in entry):
             raise ConfigError(
-                f"invalid mounts.{key} entry in {where}: {entry!r} — a path "
-                "carries no control character"
+                f"invalid mounts.{key} entry in {where}: {entry!r}. A path "
+                "holds no control character; correct the entry."
             )
     return tuple(expand_home(entry, home) for entry in entries)
 
@@ -256,8 +257,8 @@ def validate_token(value: str, what: str) -> str:
     # denies, so the invariant belongs to the emitter, not its caller.
     if not value or any(c not in _TOKEN_CHARS for c in value):
         raise ConfigError(
-            f"invalid {what}: {value!r} — letters, digits, dot, hyphen, "
-            "underscore and colon only"
+            f"invalid {what}: {value!r}. It takes letters, digits, dot, hyphen, "
+            "underscore and colon only."
         )
     return value
 
@@ -270,8 +271,8 @@ def validate_domain(entry: str, where: str) -> str:
         raise ConfigError(f"empty allow-list entry in {where}")
     if any(c not in _DOMAIN_CHARS for c in body):
         raise ConfigError(
-            f"invalid allow-list entry in {where}: {entry!r} — letters, digits, "
-            "dots and hyphens only; this is a domain list, not a URL, port or CIDR"
+            f"invalid allow-list entry in {where}: {entry!r}. An entry takes letters, "
+            "digits, dots and hyphens only: it is a domain, not a URL, port or CIDR."
         )
     if ".." in body or body.startswith((".", "-")) or body.endswith((".", "-")):
         raise ConfigError(f"invalid allow-list entry in {where}: {entry!r}")
@@ -282,8 +283,8 @@ def validate_domain(entry: str, where: str) -> str:
     # A numeric host is refused above the allow rule and the rule compares
     # names only, so an address entry would look allowed and behave denied.
     raise ConfigError(
-        f"invalid allow-list entry in {where}: {entry!r} — an address never "
-        "matches a domain rule; name the host instead"
+        f"invalid allow-list entry in {where}: {entry!r}. An address never "
+        "matches a domain rule; name the host instead."
     )
 
 
@@ -312,8 +313,8 @@ def validate_peer(value: str, where: str) -> str:
         or any(c not in _TOKEN_CHARS for c in value)
     ):
         raise ConfigError(
-            f'invalid {where}.peer: {value!r} — "{OW_PEER_HOST}" (the host '
-            "machine), a host name or an IPv4 address; the port is a separate key"
+            f'invalid {where}.peer: {value!r}. It takes "{OW_PEER_HOST}" (the host '
+            "machine), a host name or an IPv4 address; the port is a separate key."
         )
     return value
 
@@ -333,8 +334,8 @@ def validate_model_token(value: object, what: str) -> str:
         or any(c.isspace() or not (" " < c <= "~") for c in value)
     ):
         raise ConfigError(
-            f"invalid {what}: {value!r} — one token of printable ASCII, no "
-            "whitespace, no equals sign, no leading dash"
+            f"invalid {what}: {value!r}. It takes one token of printable ASCII, with "
+            "no whitespace, no equals sign and no leading dash."
         )
     return value
 
@@ -356,8 +357,8 @@ def _open_weight(data: dict[str, object], where: str) -> OpenWeightConfig | None
         # The forward port tunnels CONNECT to 443 for any allowed public name,
         # so a peer there would also be reachable with its whole API.
         raise ConfigError(
-            "open-weight.port 443 is also the forward port's tunnel port — serve the "
-            "peer on another port"
+            "open-weight.port 443 is also the forward port's tunnel port. Serve the "
+            "peer on another port."
         )
     raw_models = table.get("models", {})
     if not isinstance(raw_models, dict):
@@ -373,14 +374,14 @@ def _open_weight(data: dict[str, object], where: str) -> OpenWeightConfig | None
         # Without the map every dispatch names a pinned model the peer does
         # not serve, and fails one request at a time.
         raise ConfigError(
-            f"[open-weight.models] in {where} is empty — map each pinned model name to "
-            "the tag the peer serves"
+            f"[open-weight.models] in {where} is empty. Map each pinned model name to "
+            "the tag the peer serves."
         )
     model = _str(table, "model", models[0][0], "open-weight")
     if model not in dict(models):
         raise ConfigError(
-            f"open-weight.model {model!r} is not a key of [open-weight.models] — the root "
-            "session's model must be a mapped name"
+            f"open-weight.model {model!r} is not a key of [open-weight.models]. The root "
+            "session's model must be a mapped name."
         )
     return OpenWeightConfig(models=tuple(models), model=model, peer=peer, port=port)
 
@@ -398,7 +399,7 @@ def load(path: Path, home: str, *, reads_telemetry: bool = True) -> Config:
         # A key that does nothing would read as policy: refuse it by name.
         raise ConfigError(
             f"{path} has a [telemetry] table, which this tool has no setting "
-            "for — remove it"
+            "for. Remove it."
         )
     tables = sorted(t for t in SCHEMA if reads_telemetry or t != "telemetry")
     _check_schema(data, str(path), tables)
@@ -526,8 +527,8 @@ def _validate_subnet(subnet: str) -> None:
     # raw, above every deny.
     if any(c not in _SUBNET_CHARS for c in subnet):
         raise ConfigError(
-            f"invalid subnet: {subnet!r} — an address and a prefix length; "
-            "hex digits, dots, colons and a slash only"
+            f"invalid subnet: {subnet!r}. It takes an address and a prefix length: "
+            "hex digits, dots, colons and a slash only."
         )
     ipaddress.ip_network(subnet, strict=False)
 
@@ -540,8 +541,8 @@ def _validate_policy(policy: ProxyPolicy) -> None:
     if policy.mode == "allow-list" and not policy.allow:
         needed = policy.mandatory_host or "the hosts the session needs"
         raise ConfigError(
-            f"the allow-list is empty — add at least {needed}, or "
-            "launch with --open-egress"
+            f"the allow-list is empty, so the session could reach nothing. Add at "
+            f"least {needed}, or launch with --open-egress."
         )
     if (policy.ide_gateway is None) != (policy.ide_port is None):
         raise ConfigError("the IDE bridge needs both a gateway and a port")

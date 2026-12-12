@@ -46,7 +46,7 @@ POLICY_TOOLS = frozenset(
 # Named only to make the warning specific; the check is a subset test.
 KNOWN_DANGEROUS = {
     "apply_patch": "writes files (undocumented; Codex patch format)",
-    "execute_tool": "dynamic dispatcher — can reach other tools",
+    "execute_tool": "dynamic dispatcher that can reach other tools",
     "execute_terminal_command": "runs shell commands on the host",
     "execute_run_configuration": "runs a run configuration on the host",
     "build_project": "executes the build toolchain (arbitrary code via build config)",
@@ -275,7 +275,9 @@ class Session:
             payload = sse_payload(line)
             if payload and payload.startswith("/"):
                 return payload
-        raise MCPError("stream closed before the endpoint event — not an MCP server")
+        raise MCPError(
+            "the stream closed before the endpoint event, so this is not an MCP server"
+        )
 
     def post(self, payload: JsonObject) -> None:
         """Send one JSON-RPC message to the endpoint."""
@@ -381,7 +383,7 @@ def _initialize(session: Session) -> JsonObject:
     if not is_jetbrains_mcp_server(server_info):
         raise MCPError(
             f"not a JetBrains IDE MCP server (serverInfo.name="
-            f"{server_info.get('name')!r}) — refusing to treat it as the oracle"
+            f"{server_info.get('name')!r}), so it is not used as the oracle"
         )
     session.post(
         {"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}}
@@ -419,7 +421,7 @@ def _tool_names(session: Session) -> set[str]:
         if not isinstance(cursor, str) or not cursor:
             return names
     raise MCPError(
-        f"tools/list still paginating after {_MAX_TOOL_PAGES} pages — refusing a partial tool list"
+        f"tools/list was still paginating after {_MAX_TOOL_PAGES} pages, so the partial tool list is not used"
     )
 
 
@@ -512,7 +514,7 @@ def check_port(probe: Probe) -> PortResult:
             probe.host,
             probe.port,
             PROTOCOL,
-            error=f"HTTP {exc.code} — not an MCP server",
+            error=f"HTTP {exc.code}, so this is not an MCP server",
         )
     except (urllib.error.URLError, OSError):
         return PortResult("unreachable", probe.host, probe.port, UNREACHABLE)
@@ -562,8 +564,8 @@ def _project_note(result: PortResult) -> str:
     if result.project_open is True:
         return f"project {path} is open"
     if result.project_open is False:
-        return f"project {path} is NOT open"
-    return f"project {path} unverifiable — {result.project_unverifiable or 'unknown cause'}"
+        return f"project {path} is not open"
+    return f"project {path} is unverifiable: {result.project_unverifiable or 'unknown cause'}"
 
 
 def _bridge_line(result: PortResult) -> str:
@@ -578,7 +580,7 @@ _DRIFT_ADVICE = (
     "",
     "  These are reachable from any container on the Docker VM, with or without",
     "  a bridge: the IDE's MCP server has no authentication and its loopback bind",
-    "  does not confine it. Remove them in the IDE to actually restrict access:",
+    "  does not confine it. Remove them in the IDE to restrict access:",
     "    Settings -> Tools -> MCP Server -> Exposed Tools",
     "  Keep exactly these enabled (the read-only policy set):",
 )
@@ -589,10 +591,12 @@ def _report_lines(result: PortResult, *, label: str, compact: bool) -> list[str]
     where = f"{result.host}:{result.port}"
     tag = f"{label} " if label else ""
     if result.status == "unreachable":
-        return [f"ide-preflight: {tag}no IDE on {where} — oracle unavailable"]
+        return [
+            f"ide-preflight: {tag}no IDE answers on {where}, so the oracle is unavailable"
+        ]
     if result.status == "protocol_error":
         return [
-            f"ide-preflight: {tag}{where} answered but is not a usable oracle — {result.error}"
+            f"ide-preflight: {tag}{where} answered but is not a usable oracle: {result.error}"
         ]
     # Names are sanitized for display only; the raw names already drove
     # classify, so a look-alike name was flagged as drift there.
@@ -602,20 +606,20 @@ def _report_lines(result: PortResult, *, label: str, compact: bool) -> list[str]
     note = _project_note(result)
     if compact and not result.extras:
         return [
-            f"ide-preflight: {tag}{server} {version} on {where} — "
-            f"OK: exposed set within policy ({len(exposed)} tools)"
+            f"ide-preflight: {tag}{server} {version} on {where}: "
+            f"the exposed set is within policy ({len(exposed)} tools)"
             + (f"; {note}" if note else "")
         ]
     lines = [
         f"ide-preflight: {tag}{server} {version} on {where}",
-        f"  exposed: {len(exposed)} tool(s) — {', '.join(exposed)}",
+        f"  exposed: {len(exposed)} tool(s): {', '.join(exposed)}",
     ]
     if note:
         lines.append(f"  {note}")
     if not result.extras:
-        lines.append("  verdict: OK — exposed set is within policy")
+        lines.append("  verdict: the exposed set is within policy")
         return lines
-    lines.append(f"  verdict: DRIFT — {len(result.extras)} tool(s) outside policy:")
+    lines.append(f"  verdict: {len(result.extras)} tool(s) outside the policy:")
     lines.extend(f"    - {sanitize(tool)}: {describe(tool)}" for tool in result.extras)
     lines.extend(_DRIFT_ADVICE)
     lines.extend(f"    [x] {tool}" for tool in result.allowed)
@@ -652,7 +656,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         "--connect-timeout",
         type=float,
         default=1.0,
-        help="TCP connect bound — keeps pod launch fast when no IDE is running (default 1s)",
+        help="TCP connect bound; it keeps a launch fast when no IDE is running (default 1s)",
     )
     parser.add_argument(
         "--bridge-ports",
@@ -693,7 +697,7 @@ def main(argv: list[str] | None = None) -> int:
     if not servers:
         if not args.bridge_ports:
             print(
-                f"ide-preflight: no IDE MCP server configured in {config_path} — nothing to check"
+                f"ide-preflight: no IDE MCP server is configured in {config_path}, so there is nothing to check"
             )
         return OK
     results = [

@@ -70,7 +70,7 @@ class InProjectCopy(CommandFixture):
             tool = command.removesuffix("-dev")
             with self.subTest(command=command):
                 result = self.run_script(self.copy_checkout(command), "access")
-                self.assertIn(f"tools/agent-dev/install.sh {tool})", result.stderr)
+                self.assertIn(f"tools/agent-dev/install.sh {tool},", result.stderr)
 
     def test_help_answers_before_the_check_as_the_usage_reference_must(self):
         for command in COMMANDS:
@@ -207,7 +207,11 @@ class EngineChoice(CommandFixture):
                 shutil.copy(TOOLS_DIR / command, alone)
                 result = self.run_script(alone, "access")
                 self.assert_refused(
-                    result, "missing agent-dev", str(alone), str(self.data[command])
+                    result,
+                    "agent-dev was not found",
+                    str(alone),
+                    str(self.data[command]),
+                    f"install.sh {command.removesuffix('-dev')} ",
                 )
 
     def test_the_engine_refuses_to_run_without_a_command(self):

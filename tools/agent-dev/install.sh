@@ -154,10 +154,10 @@ case "$MODE" in
     else
       write_config "$DATA/$POLICY"
     fi
-    "$BIN/$CMD" help >/dev/null || { echo "smoke test failed: $BIN/$CMD help" >&2; exit 1; }
+    "$BIN/$CMD" help >/dev/null || { echo "install.sh: $BIN/$CMD help did not run, so the install is not confirmed. Run it by hand for the error." >&2; exit 1; }
     echo "installed command: $BIN/$CMD"
     echo "installed data:    $DATA/{$(IFS=,; echo "${managed[*]}"),$POLICY}"
-    case ":$PATH:" in *":$BIN:"*) ;; *) echo "NOTE: $BIN is not on PATH — add it to use '$CMD' directly";; esac
+    case ":$PATH:" in *":$BIN:"*) ;; *) echo "install.sh: $BIN is not on PATH, so '$CMD' runs only by its full path. Add $BIN to PATH.";; esac
     ;;
   reset-config)
     mkdir -p "$DATA"

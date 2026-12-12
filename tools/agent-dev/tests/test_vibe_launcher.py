@@ -436,7 +436,9 @@ class Plan(VibeLauncher):
     def test_a_policy_without_the_api_host_warns_by_name(self):
         text = POLICY.read_text().replace('"api.mistral.ai",', "")
         (self.data / "vibe-dev.toml").write_text(text)
-        self.assertIn("api.mistral.ai is not on the allow-list", self.access().stderr)
+        err = self.access().stderr
+        self.assertIn("api.mistral.ai is not on the allow-list", err)
+        self.assertIn("--allow api.mistral.ai", err)
 
 
 class FirstRun(VibeLauncher):
@@ -721,7 +723,7 @@ class ProjectKeys(VibeLauncher):
     def test_forget_project_names_the_key_verb_when_no_key_is_held(self):
         self.hold_in_project()
         result = self.run_command("key", "--forget-project")
-        self.assertIn("run: vibe-dev key", result.stderr)
+        self.assertIn("Run 'vibe-dev key'", result.stderr)
 
     def test_forget_project_in_a_project_without_a_key_removes_nothing(self):
         other = self.hold_in_another_project()
