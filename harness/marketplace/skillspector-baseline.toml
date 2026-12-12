@@ -207,12 +207,6 @@ reason = "Starts the project's copy of the grading engine, scripts/agent-team/gr
 [[rules]]
 id = 'AST4'
 path = 'init.py'
-message = '*"git", "-C", str(*'
-reason = 'Reads git state of the target project, with an argument list.'
-
-[[rules]]
-id = 'AST4'
-path = 'init.py'
 message = '*sys.executable,*"rules-file" / "refresh-chapters.py"*'
 reason = 'Starts the bundled chapter refresh, a file of this plugin, under the running interpreter.'
 
@@ -226,13 +220,13 @@ reason = 'The install check starts each copied engine once under the running int
 id = 'AST3'
 path = 'init.py'
 message = '*module_from_spec(spec)'
-reason = 'Loads rules-file/migrate-rules-file.py, a file of this plugin, from a fixed path.'
+reason = 'Loads rules-file/migrate-rules-file.py or _engine/scripts/agent-team/gitcall.py, files of this plugin, from fixed paths.'
 
 [[rules]]
 id = 'AST3'
 path = 'init.py'
 message = '*exec_module(module)'
-reason = 'Loads rules-file/migrate-rules-file.py, a file of this plugin, from a fixed path.'
+reason = 'Loads rules-file/migrate-rules-file.py or _engine/scripts/agent-team/gitcall.py, files of this plugin, from fixed paths.'
 
 [[rules]]
 id = 'AST3'

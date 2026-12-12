@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
 """Pin the scaffold contract of init.py: create once, fill without leaks, honor the declared layout."""
 
+import contextlib
 import importlib.util
+import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import tomllib
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from _loader import ROOT, load
 
@@ -45,6 +49,7 @@ HARNESS_TABLE_SPELLINGS = (
 )
 ENGINE_PREFIX = "python3 scripts/agent-team/"
 A_PROJECT_EDIT = "# kept by the project\n"
+UNLOADABLE_GIT_MODULE = "init: gitcall.py could not be loaded"
 SCAFFOLDED_FILES = (
     "AGENTS.md",
     "docs/prd.md",
@@ -568,6 +573,48 @@ class Scaffold(unittest.TestCase):
         run_init(self.target, "go")
         first_line = self.read("AGENTS.md").splitlines()[0]
         self.assertRegex(first_line, HARNESS_STAMP)
+
+
+class GitModule(unittest.TestCase):
+    """The scaffolder reads git through the engines' git module, in a clone and in a plugin."""
+
+    def test_a_plugin_layout_loads_the_module_from_its_engine_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plugin = Path(tmp).resolve()
+            home = plugin / "_engine" / init_mod.ENGINE_DIR
+            home.mkdir(parents=True)
+            shutil.copy(ROOT / "core" / init_mod.ENGINE_DIR / init_mod.GIT_MODULE, home)
+            with mock.patch.object(init_mod, "HERE", plugin):
+                module = init_mod._gitcall()
+            self.assertEqual(Path(module.__file__), home / init_mod.GIT_MODULE)
+
+    def test_a_tree_without_the_module_is_refused_by_name(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(init_mod, "HERE", Path(tmp)),
+            self.assertRaises(init_mod.InitError) as raised,
+        ):
+            init_mod._gitcall()
+        self.assertIn(init_mod.GIT_MODULE, raised.exception.message)
+
+    def test_a_target_outside_a_git_work_tree_gets_no_untrack_note(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = run_init(Path(tmp), "go", channel="manifest")
+        self.assertNotIn("need-untracking", result.stdout)
+        self.assertNotIn("git", result.stderr)
+
+    def test_a_module_that_cannot_load_ends_in_one_line_and_a_failing_exit(self):
+        refusal = init_mod.InitError(init_mod.FAILURE_EXIT, UNLOADABLE_GIT_MODULE)
+        err = io.StringIO()
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(init_mod, "_gitcall", side_effect=refusal),
+            contextlib.redirect_stderr(err),
+        ):
+            argv = ["init.py", "go", tmp, SOME_PROJECT_NAME, SOME_DESCRIPTION]
+            code = init_mod.main([*argv, "", "", "manifest"])
+        self.assertEqual(code, init_mod.FAILURE_EXIT)
+        self.assertEqual(err.getvalue(), UNLOADABLE_GIT_MODULE + "\n")
 
 
 if __name__ == "__main__":

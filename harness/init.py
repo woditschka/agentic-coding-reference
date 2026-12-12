@@ -36,6 +36,7 @@ import subprocess
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import ModuleType
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -43,6 +44,7 @@ import write_guard  # noqa: E402
 from registry import (  # noqa: E402
     ALL_TOOLS,
     CHANNELS,
+    ENGINE_DIR,
     FAILURE_EXIT,
     LEGACY_RULES_FILES,
     RULES_FILE,
@@ -56,6 +58,9 @@ from registry import (  # noqa: E402
     read_stamp,
 )
 
+# Where the engines sit beside this file: a clone of the reference, a plugin.
+ENGINE_HOMES = ("core", "_engine")
+GIT_MODULE = "gitcall.py"
 USAGE = (
     "usage: init.py <stack> <target> <project-name> <project-description> "
     "[harness-version] [tools-csv] [channel]"
@@ -439,17 +444,11 @@ def _imports_rules_file(path: Path) -> bool:
     # The migration script owns the import test and ships beside this file in
     # the harness tree and in a plugin alike.
     script = HERE / "rules-file" / "migrate-rules-file.py"
-    spec = importlib.util.spec_from_file_location("migrate_rules_file", script)
-    if spec is None or spec.loader is None:
-        raise InitError(
-            FAILURE_EXIT,
-            f"init: {script} could not be loaded, so init stopped; files written "
-            "before it stay. Restore the file by reinstalling the plugin or "
-            "updating the clone of the reference, then run init again.",
-        )
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
+    module = _load_by_path(
+        "migrate_rules_file",
+        script,
+        "so init stopped; files written before it stay.",
+    )
     return bool(module.imports_rules_file(path))
 
 
@@ -635,19 +634,14 @@ def tracked_runtime_note(plan: Plan) -> str:
     # A new .gitignore does not untrack what is already committed. Git is
     # never run against the user's repository beyond the read; the report
     # carries the exact command.
-    if plan.channel == DEFAULT_CHANNEL or not _inside_git_worktree(plan.target):
+    if plan.channel == DEFAULT_CHANNEL:
         return ""
     runtime_paths = _runtime_paths(INIT_SRC / "core" / GITIGNORE_BLOCK)
     if not runtime_paths:
         return ""
     excludes = _extension_excludes(plan.target)
-    result = subprocess.run(
-        ["git", "-C", str(plan.target), "ls-files", "--", *runtime_paths, *excludes],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    tracked = [line for line in result.stdout.splitlines() if line.strip()]
+    # None outside a git work tree: there is nothing to untrack.
+    tracked = _gitcall().tracked_files([*runtime_paths, *excludes], plan.target)
     if not tracked:
         return ""
     report(
@@ -684,14 +678,35 @@ def _extension_excludes(target: Path) -> list[str]:
         return []
 
 
-def _inside_git_worktree(target: Path) -> bool:
-    result = subprocess.run(
-        ["git", "-C", str(target), "rev-parse", "--is-inside-work-tree"],
-        capture_output=True,
-        text=True,
-        check=False,
+def _gitcall() -> ModuleType:
+    # The engines' git module owns every git argument list and its
+    # environment. It ships with the engines: under core/ in a clone of the
+    # reference, under _engine/ in a plugin.
+    homes = [HERE / home / ENGINE_DIR / GIT_MODULE for home in ENGINE_HOMES]
+    script = next((home for home in homes if home.is_file()), homes[0])
+    return _load_by_path(
+        "harness_gitcall",
+        script,
+        "so git was not asked which harness runtime files it tracks; the "
+        "scaffolded files stay.",
     )
-    return result.returncode == 0
+
+
+def _load_by_path(name: str, script: Path, undone: str) -> ModuleType:
+    # A file of this tree at a fixed path, loaded under a name of its own:
+    # its file name holds a hyphen, or it sits outside the import path.
+    spec = importlib.util.spec_from_file_location(name, script)
+    if spec is None or spec.loader is None or not script.is_file():
+        raise InitError(
+            FAILURE_EXIT,
+            f"init: {script} could not be loaded, {undone} Restore the file "
+            "by reinstalling the plugin or updating the clone of the "
+            "reference, then run init again.",
+        )
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
 
 
 def main(argv: list[str]) -> int:
@@ -715,7 +730,11 @@ def main(argv: list[str]) -> int:
             "path writable, then run init again."
         )
         return FAILURE_EXIT
-    tracked_note = tracked_runtime_note(plan)
+    try:
+        tracked_note = tracked_runtime_note(plan)
+    except InitError as exc:
+        report(exc.message)
+        return exc.code
     # A token init was asked to fill must not survive into a consumer's docs.
     if tally.leaks:
         for rel, token in tally.leaks:

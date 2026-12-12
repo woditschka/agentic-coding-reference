@@ -36,7 +36,16 @@ HTTPS_PREFIX = "https://"
 # sanction naming git anywhere else in the shipped trees is refused; an
 # unsanctioned git call already fails at its line.
 GIT_GATEWAY = "harness/core/scripts/agent-team/gitcall.py"
-SHIPPED_GIT_TREES = ("harness/core/", "harness/stacks/", "harness/marketplace/")
+SHIPPED_GIT_TREES = (
+    "harness/core/",
+    "harness/stacks/",
+    "harness/marketplace/",
+    # The producer modules a plugin bundles beside its engines.
+    "harness/init.py",
+    "harness/registry.py",
+    "harness/upgrade_floor.py",
+    "harness/write_guard.py",
+)
 # The gateway's module name: its runner is private, and each public
 # operation owns its argument list.
 GIT_GATEWAY_MODULE = "gitcall"

@@ -155,8 +155,8 @@ why    = "local git tag, show and archive of the release a project was installed
 
 [[sanctioned_spawner]]
 path   = "harness/init.py"
-spawns = ["git", "sys.executable"]
-why    = "spawns refresh-chapters.py (setup.sh's own path) + local git queries"
+spawns = ["sys.executable"]
+why    = "spawns refresh-chapters.py (setup.sh's own path)"
 
 [[sanctioned_spawner]]
 path   = "harness/materialize.py"
