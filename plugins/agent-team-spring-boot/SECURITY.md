@@ -2,7 +2,7 @@
 
 This plugin is a working harness, not a single prompt. Its hooks guard the handoff log, its scripts run git on the project and start one another, and one skill regroups unpushed commits on request.
 
-A scanner that matches patterns counts each of those as a risk. A static scan with NVIDIA SkillSpector 2.13.9 (`--no-llm`) reports 43 to 46 findings, depending on the stack: 17 high, three low, the rest medium, none critical. Their sum reaches the top score of 100, so the report's headline reads severity "critical" and "do not install". Three properties of such a scan explain the rating:
+A scanner that matches patterns counts each of those as a risk. A static scan with NVIDIA SkillSpector 2.13.9 (`--no-llm`) reports 37 to 40 findings, depending on the stack: 11 high, three low, the rest medium, none critical. Their sum reaches the top score of 100, so the report's headline reads severity "critical" and "do not install". Three properties of such a scan explain the rating:
 
 - **It measures what a plugin can do.** A hook, a child process and a git command each score, however narrowly the plugin uses them.
 - **It matches words.** A sentence that forbids an action scores like one that directs it.

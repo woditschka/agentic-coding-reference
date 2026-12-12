@@ -3,7 +3,7 @@
   "plugins": {
     "agent-team-generic": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "083d338ec9d02e5c09294747657d7579890251a53f376eabe908e82e195646d1",
+      "digest": "a112a357d37d42d6efcc5a5bfa17faf56fbd3e35e44469852d7d27035ccc13a9",
       "findings": {
         "AS1 skills/audit-agents/SKILL.md": 1,
         "AS1 skills/materialize/procedure.md": 1,
@@ -30,7 +30,6 @@
         "RA1 skills/review-workflow/SKILL.md": 1,
         "RA2 rules-file/managed-chapters.md": 1,
         "TM1 setup.sh": 1,
-        "TM1 skills/prepare-ship/SKILL.md": 6,
         "TM3 skills/security-checks/SKILL.md": 1
       },
       "open": {},
@@ -49,14 +48,14 @@
       ],
       "score": 100,
       "severities": {
-        "HIGH": 17,
+        "HIGH": 11,
         "LOW": 3,
         "MEDIUM": 23
       }
     },
     "agent-team-go": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "02bf891dbfd891dc7cb72f115f44a36f2313dec4edc02596e546b3eb08d49867",
+      "digest": "fc78821a6d8e7d742e0c9dc34b98630551e738559fd988f3177d9ecf0a7b0dd2",
       "findings": {
         "AS1 skills/audit-agents/SKILL.md": 1,
         "AS1 skills/materialize/procedure.md": 1,
@@ -84,8 +83,7 @@
         "P2 skills/doctor/templates/ubiquitous-language.md": 1,
         "RA1 skills/review-workflow/SKILL.md": 1,
         "RA2 rules-file/managed-chapters.md": 1,
-        "TM1 setup.sh": 1,
-        "TM1 skills/prepare-ship/SKILL.md": 6
+        "TM1 setup.sh": 1
       },
       "open": {},
       "open_advice": "CAUTION",
@@ -103,14 +101,14 @@
       ],
       "score": 100,
       "severities": {
-        "HIGH": 17,
+        "HIGH": 11,
         "LOW": 3,
         "MEDIUM": 26
       }
     },
     "agent-team-spring-boot": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "316f613008ab8167bc876178539906309f7700ff323886cd0b33751bee2f6f15",
+      "digest": "1150d8ff1e658fa57ab9117b5a70d98d1091780834c4bd854eec0c156016ceec",
       "findings": {
         "AS1 skills/audit-agents/SKILL.md": 1,
         "AS1 skills/materialize/procedure.md": 1,
@@ -138,8 +136,7 @@
         "P2 skills/doctor/templates/ubiquitous-language.md": 1,
         "RA1 skills/review-workflow/SKILL.md": 1,
         "RA2 rules-file/managed-chapters.md": 1,
-        "TM1 setup.sh": 1,
-        "TM1 skills/prepare-ship/SKILL.md": 6
+        "TM1 setup.sh": 1
       },
       "open": {},
       "open_advice": "CAUTION",
@@ -157,7 +154,7 @@
       ],
       "score": 100,
       "severities": {
-        "HIGH": 17,
+        "HIGH": 11,
         "LOW": 3,
         "MEDIUM": 26
       }
