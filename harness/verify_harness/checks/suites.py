@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import registry
@@ -164,8 +165,12 @@ def _commits_suites(stack: str) -> bool:
     return isinstance(harness, dict) and harness.get("suites") == "committed"
 
 
-def _scratch_install_passes(b: Battery, stack: str) -> bool:
-    """Install one stack into an empty directory, every tool surface on, and let the install run its suites."""
+def _scratch_install(stack: str) -> tuple[str, str] | None:
+    """Install one stack into an empty directory, every tool surface on, and let the install run its suites.
+
+    Returns the failed step's label and output, or None when both steps pass.
+    It reports nothing itself, so installs can run beside each other.
+    """
     with tempfile.TemporaryDirectory() as scratch:
         for label, argv in (
             (
@@ -187,12 +192,15 @@ def _scratch_install_passes(b: Battery, stack: str) -> bool:
                 (sys.executable, str(HERE / "materialize.py"), stack, scratch),
             ),
         ):
-            if (
-                _run_suite(b, argv, ROOT, f"scratch install of {stack}: {label}")
-                is None
-            ):
-                return False
-    return True
+            result = subprocess.run(
+                list(argv), capture_output=True, text=True, cwd=ROOT, check=False
+            )
+            if result.returncode != 0:
+                return (
+                    f"scratch install of {stack}: {label}",
+                    result.stdout + result.stderr,
+                )
+    return None
 
 
 def check_sample_suites(b: Battery) -> None:
@@ -208,14 +216,20 @@ def check_sample_suites(b: Battery) -> None:
             "keeps the committed form under test"
         )
         return
-    passing = [
-        _sample_suite_passes(b, stack)
-        if stack in committed
-        else _scratch_install_passes(b, stack)
-        for stack in STACKS
-    ]
+    scratch = [stack for stack in STACKS if stack not in committed]
+    # Each scratch install works in a directory of its own, so the installs
+    # run beside each other and beside the committed samples' suites. Their
+    # failures are reported afterwards, in the stacks' order.
+    with ThreadPoolExecutor(max_workers=max(len(scratch), 1)) as pool:
+        installs = [pool.submit(_scratch_install, stack) for stack in scratch]
+        passing = [_sample_suite_passes(b, stack) for stack in committed]
+        for install in installs:
+            failure = install.result()
+            if failure is not None:
+                b.fail(failure[0])
+                b.show_fail(failure[1])
+            passing.append(failure is None)
     if all(passing):
-        scratch = [stack for stack in STACKS if stack not in committed]
         b.record_pass(
             f"all suites pass (committed: {', '.join(committed)}; "
             f"scratch install: {', '.join(scratch) or 'none'})"

@@ -223,4 +223,4 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-12-07** — Publish each release's plugins alone on a `marketplace` branch, built from the release tag and held to it at push ([ADR](adr/2026-12-07-the-plugins-ship-alone-on-a-branch.md)).
 - **2026-12-07** — Move the OpenCode target to OpenCode 2 in its native form ([ADR](adr/2026-12-07-the-opencode-target-moves-to-opencode-2.md)).
 - **2026-12-10** — Compare the plugin's copied engines with its checksum list at session start, in the doctor and before approval; the launcher design is measured and set aside ([ADR](adr/2026-12-10-the-plugin-keeps-its-engines-in-the-project.md)).
-- **2026-12-11** — Time every battery step and run parallel-safe test suites beside each other; a full run falls from 18 to 15 minutes.
+- **2026-12-12** — Time every battery step and run parallel-safe suites, the sample installs and the eval view check beside each other; a full run falls from 18 to 8 minutes ([ADR](adr/2026-12-12-the-battery-runs-marked-suites-beside-each-other.md)).

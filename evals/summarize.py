@@ -21,6 +21,7 @@ import sys
 import tempfile
 import tomllib
 from collections.abc import Callable, Iterable, Iterator, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
@@ -4097,12 +4098,16 @@ def _run_folder(out_dir: Path) -> RunFolder | None:
 
 def render_run_pages() -> dict[Path, str]:
     """Render every run folder's page, keyed by its README.md path."""
-    pages: dict[Path, str] = {}
-    for result_path in sorted(RUNS_DIR.glob("*/*/result.json")):
-        folder = _run_folder(result_path.parent)
-        if folder is not None:
-            pages[result_path.parent / "README.md"] = render_run_page(folder)
-    return pages
+    # Loading a folder starts one process for its board and waits for it, so
+    # the folders load on threads. map keeps the sorted order.
+    out_dirs = [path.parent for path in sorted(RUNS_DIR.glob("*/*/result.json"))]
+    with ThreadPoolExecutor() as pool:
+        folders = list(pool.map(_run_folder, out_dirs))
+    return {
+        out_dir / "README.md": render_run_page(folder)
+        for out_dir, folder in zip(out_dirs, folders, strict=True)
+        if folder is not None
+    }
 
 
 def trend_views(runs: list[Run], notes: tuple[Note, ...] = ()) -> dict[Path, str]:
