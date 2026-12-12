@@ -211,8 +211,9 @@ def main(argv: list[str]) -> int:
     # into another file, such as the user-level settings.
     if not _stays_inside(target_path, root.resolve()):
         print(
-            "refresh-settings: the settings file is a broken symlink or resolves "
-            "outside the project through one — replace it with a real file",
+            "refresh-settings: the settings file is a broken symlink, or "
+            "leads out of the project through one, so it was not changed. "
+            "Replace it with a real file.",
             file=sys.stderr,
         )
         return FAILURE_EXIT

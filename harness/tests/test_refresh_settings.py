@@ -104,7 +104,9 @@ class EnsurePresentRefresh(unittest.TestCase):
         self.settings.symlink_to(outside)
         result = self.run_refresh()
         self.assertEqual(result.returncode, 1)
-        self.assertIn("resolves outside the project", result.stderr)
+        self.assertIn(
+            "leads out of the project through one, so it was not changed", result.stderr
+        )
         self.assertEqual(outside.read_text(encoding="utf-8"), "{}\n")
 
     def test_a_settings_symlink_inside_the_project_is_followed(self):

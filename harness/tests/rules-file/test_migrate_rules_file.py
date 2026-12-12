@@ -142,18 +142,18 @@ class Links(MigrationCase):
     def test_a_symlink_to_another_file_is_refused(self):
         self.plant("elsewhere.md")
         (self.target / "CLAUDE.md").symlink_to("elsewhere.md")
-        self.assert_refused("points at neither AGENTS.md nor the legacy rules file")
+        self.assert_refused("leads neither to AGENTS.md nor to the legacy rules file")
 
     def test_a_broken_symlink_is_refused(self):
         (self.target / "CLAUDE.md").symlink_to("gone.md")
-        self.assert_refused("CLAUDE.md is a broken symlink")
+        self.assert_refused("CLAUDE.md is a symlink that leads to no file")
 
     def test_a_symlinked_claude_directory_never_reaches_a_file_outside(self):
         outside = self.holder / "outside"
         outside.mkdir()
         (outside / "CLAUDE.md").write_text("the user's own rules\n", encoding="utf-8")
         (self.target / ".claude").symlink_to(outside)
-        self.assert_refused("sits behind a symlink that leaves the project")
+        self.assert_refused("is behind a symlink that leads out of the project")
 
 
 class Refusals(MigrationCase):
@@ -237,7 +237,9 @@ class Imports(MigrationCase):
         before = self.snapshot()
         result = run_script(self.target)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("carries more content", result.stdout)
+        self.assertIn(
+            "CLAUDE.md imports AGENTS.md and holds more content", result.stdout
+        )
         self.assertEqual(self.snapshot(), before)
 
     def test_a_stub_is_never_renamed_into_a_rules_file_importing_itself(self):
@@ -255,7 +257,9 @@ class Imports(MigrationCase):
 
     def test_a_nested_file_is_never_moved_into_a_rules_file_importing_itself(self):
         self.plant(".claude/CLAUDE.md", THE_IMPORT + AUTHORED)
-        self.assert_refused("remove the import line")
+        self.assert_refused(
+            "would import itself after the rename, so nothing was renamed. Remove the import line"
+        )
 
     def test_a_stub_beside_a_renamed_nested_file_reports_no_missing_rules_file(self):
         self.plant("CLAUDE.md", THE_IMPORT)
@@ -268,7 +272,10 @@ class Imports(MigrationCase):
     def test_a_local_file_that_imports_the_rules_file_is_still_reported(self):
         self.plant("AGENTS.md")
         self.plant("CLAUDE.local.md", THE_IMPORT)
-        self.assertIn("CLAUDE.local.md is present", run_script(self.target).stdout)
+        self.assertIn(
+            "CLAUDE.local.md exists, and Claude Code reads it",
+            run_script(self.target).stdout,
+        )
 
     def test_a_workspace_member_with_a_legacy_file_is_named_and_left(self):
         self.plant("AGENTS.md")
@@ -328,7 +335,7 @@ class Imports(MigrationCase):
         result = run_script(self.target)
         self.assertIn(
             "the old name is still written in the title of AGENTS.md, "
-            "docs/testing-principles.md:3 — edit each mention",
+            "docs/testing-principles.md:3. Edit each mention.",
             result.stdout,
         )
         self.assertEqual(
@@ -343,7 +350,9 @@ class Imports(MigrationCase):
     def test_more_mentions_than_are_shown_are_counted(self):
         self.plant("CLAUDE.md", "# Rules\n")
         self.plant("docs/a.md", "CLAUDE.md\n" * 9)
-        self.assertIn("docs/a.md:6 and 3 more —", run_script(self.target).stdout)
+        self.assertIn(
+            "docs/a.md:6 and 3 more. Edit each mention.", run_script(self.target).stdout
+        )
 
     def test_a_member_path_the_filesystem_cannot_name_is_left_out(self):
         self.plant("CLAUDE.md")
@@ -382,7 +391,7 @@ class Imports(MigrationCase):
         self.plant("CLAUDE.md")
         (self.holder / "CLAUDE.md").write_text("above\n", encoding="utf-8")
         result = run_script(self.target)
-        self.assertIn("sits above the project", result.stdout)
+        self.assertIn("is in a folder above the project", result.stdout)
         self.assertIn("holding the one line @AGENTS.md", result.stdout)
 
     def test_a_project_with_the_stub_gets_no_note_about_a_file_above(self):
@@ -400,7 +409,7 @@ class Imports(MigrationCase):
         self.plant("AGENTS.md")
         self.plant("CLAUDE.local.md", "mine\n")
         result = run_script(self.target)
-        self.assertIn("CLAUDE.local.md is present", result.stdout)
+        self.assertIn("CLAUDE.local.md exists, and Claude Code reads it", result.stdout)
         self.assertTrue((self.target / "CLAUDE.local.md").is_file())
 
 

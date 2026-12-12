@@ -162,10 +162,16 @@ class Pruner:
         if self.sliver is None or not under(rel, self.sliver):
             # Outside the namespaces this channel's installs own, a consumer
             # file at a colliding name would be unrecoverable.
+            where = (
+                "the folders this install owns are not known"
+                if self.sliver is None
+                else "it lies outside the folders this install owns"
+            )
             return (
-                f"prune: retired path present, not auto-removed: {shown} "
-                "— remove by hand, or declare it in [harness] extensions "
-                "to keep it"
+                f"prune: {shown} has the name of a file an earlier harness "
+                f"release installed, and {where}, so it was left in place. "
+                "Remove it by hand, or list it in [harness] extensions to "
+                "keep it."
             )
         if not _contained(candidate, self.target_resolved):
             return f"prune: skipped {shown} (resolves outside the project)"
@@ -246,20 +252,26 @@ def prune(
     """Prune the target against the plugin's manifest and return the exit code."""
     manifest = plugin_root / "retired-paths.txt"
     if not manifest.is_file():
-        print("prune: no bundled retired-paths.txt — nothing to prune")
+        print(
+            "prune: the plugin carries no retired-paths.txt, so there is "
+            "nothing to remove."
+        )
         return 0
     entries = parse_manifest(manifest.read_text(encoding="utf-8"))
     pruner = Pruner(plugin_root, target, dry_run=dry_run, former_layout=former_layout)
     if pruner.sliver is None:
         print(
-            "prune: bundled registry unreadable — reporting only, removing "
-            "nothing (fail-safe)",
+            "prune: the plugin's list of installed paths could not be read, "
+            "so nothing is removed and each file an earlier release left is "
+            "only named. Reinstall the plugin.",
             file=sys.stderr,
         )
     if pruner.extensions is None:
         print(
-            "prune: scripts/layout.toml unparseable — pruning nothing "
-            "(fail-safe; fix the [harness] table and re-run setup)",
+            "prune: scripts/layout.toml could not be read as TOML, or its "
+            "[harness] extensions is not a list of paths, so no file an "
+            "earlier release left was removed. Correct the file, then run "
+            "the plugin's materialize skill again.",
             file=sys.stderr,
         )
         return 0

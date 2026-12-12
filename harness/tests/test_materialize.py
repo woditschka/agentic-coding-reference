@@ -342,7 +342,7 @@ class LayoutParsing(unittest.TestCase):
         target = a_target(self, DUPLICATE_KEY_LAYOUT)
         result = run_script("go", str(target))
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("unparseable", result.stderr)
+        self.assertIn("scripts/layout.toml is not valid TOML", result.stderr)
         self.assertFalse((target / ".claude/skills").exists())
 
     def test_unknown_stack_fails_loud_and_installs_nothing(self):
@@ -361,7 +361,7 @@ class LayoutParsing(unittest.TestCase):
         target = a_target(self, NON_TABLE_LAYOUT)
         result = run_script("go", str(target))
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("[harness] is not a table", result.stderr)
+        self.assertIn("scripts/layout.toml is not a table", result.stderr)
 
     def test_invalid_channel_value_fails_loud_and_installs_nothing(self):
         # A typo'd channel would install the full runtime into a marketplace
@@ -454,7 +454,7 @@ class UndeclaredTools(unittest.TestCase):
                 target = a_target(self, layout)
                 result = run_script("record-tools", str(target))
                 self.assertEqual(result.returncode, 1)
-                self.assertIn('add `tools = ["claude"]`', result.stderr)
+                self.assertIn('Add `tools = ["claude"]`', result.stderr)
                 self.assertIn("by hand", result.stderr)
                 self.assertEqual(self.layout(target), layout)
 
@@ -498,7 +498,10 @@ class UndeclaredTools(unittest.TestCase):
     def test_a_missing_layout_fails_naming_init(self):
         result = run_script("record-tools", str(a_target(self)))
         self.assertEqual(result.returncode, 1)
-        self.assertIn("run /init first", result.stderr)
+        self.assertIn(
+            "scripts/layout.toml does not exist, so nothing was written. Run /init first",
+            result.stderr,
+        )
 
     def test_an_unknown_flag_is_a_usage_error(self):
         result = run_script(
@@ -993,7 +996,7 @@ class RecordExtension(unittest.TestCase):
         (target / ".gitignore").write_text(".claude/\n")
         r = self._record(target, AN_EXTENSION_SKILL)
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertIn("still gitignored", r.stderr)
+        self.assertIn("git still ignores .claude/skills/perf-review", r.stderr)
 
 
 class PlanInstall(unittest.TestCase):
@@ -1106,7 +1109,10 @@ class RulesFileMigration(unittest.TestCase):
                 (target / rel).symlink_to(outside)
                 result = run_script("go", str(target), "--no-verify")
                 self.assertEqual(result.returncode, 1)
-                self.assertIn("resolves outside the project", result.stderr)
+                self.assertIn(
+                    "leads out of the project through one, so nothing was installed",
+                    result.stderr,
+                )
                 self.assertEqual(outside.read_text(encoding="utf-8"), "keep\n")
                 self.assertFalse((target / ".claude" / "agents").exists())
 

@@ -70,7 +70,10 @@ def _git(*argv: str) -> bytes:
     )
     if result.returncode != 0:
         detail = result.stderr.decode("utf-8", "replace").strip()
-        raise OwnChangesError(f"git {argv[0]} failed: {detail}")
+        raise OwnChangesError(
+            f"git {argv[0]} failed in the clone of the reference ({detail}), "
+            "so nothing was compared. Resolve what git names, then run it again."
+        )
     return result.stdout
 
 
@@ -85,8 +88,9 @@ def release_of(date: str) -> str:
         if stamped == date:
             return tag
     raise OwnChangesError(
-        f"no release tag in this reference carries the date {date} — fetch the "
-        "tags (git fetch --tags), or compare the engines by hand"
+        f"no release tag in this reference carries the date {date}, so the "
+        "installed release is unknown. Fetch the tags with git fetch --tags, "
+        "or compare the project's scripts/agent-team/ with a release by hand."
     )
 
 
@@ -122,8 +126,9 @@ def baseline_of(stack: str, date: str) -> Baseline:
     }
     if not any(rel.startswith(engines) for rel in files):
         raise OwnChangesError(
-            f"{release} holds no engine file — its layout is older than this "
-            "comparison reads; compare the engines by hand"
+            f"{release} holds no engine file, because its layout is older "
+            "than this comparison reads. Compare the project's "
+            "scripts/agent-team/ with that release by hand."
         )
     return Baseline(release, date, files, engines)
 
@@ -154,7 +159,10 @@ def _is_suite(rel: str, engines: str) -> bool:
 def write_baseline(into: Path, baseline: Baseline, rels: list[str]) -> None:
     """Write the installed form of the named files under a new or empty directory."""
     if into.exists() and (not into.is_dir() or any(into.iterdir())):
-        raise OwnChangesError(f"{into} exists and is not an empty directory")
+        raise OwnChangesError(
+            f"{into} exists and is not an empty directory, so nothing was "
+            "written. Name a new or an empty directory."
+        )
     with write_guard.write_scope(into):
         for rel in rels:
             dest = into / rel
@@ -169,8 +177,9 @@ def report(target: Path, stack: str, into: Path | None) -> int:
     date = installed_date(rules) if rules is not None else None
     if date is None:
         raise OwnChangesError(
-            f"{target} carries no release date in its rules file — the installed "
-            "release is unknown; compare the engines with git diff"
+            f"{target} carries no release date in its rules file, so the "
+            "installed release is unknown. Compare the project's "
+            "scripts/agent-team/ with a release by hand."
         )
     baseline = baseline_of(stack, date.isoformat())
     found = differences(target, baseline)
@@ -199,7 +208,11 @@ def main(argv: list[str]) -> int:
         return USAGE_EXIT
     target = logical_abspath(argv[2])
     if not target.is_dir():
-        print(f"own-changes: no such target directory {argv[2]}", file=sys.stderr)
+        print(
+            f"own-changes: the folder {target} does not exist, so nothing was "
+            "compared. Run it again with the project's folder.",
+            file=sys.stderr,
+        )
         return FAILURE_EXIT
     try:
         return report(target, argv[1], Path(argv[4]) if with_into else None)
