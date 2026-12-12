@@ -28,10 +28,10 @@ if [ ${#targets[@]} -eq 0 ]; then
   while IFS= read -r s; do [ -n "$s" ] || continue; stacks+=("$s"); done <<< "$(python3 -P -c 'import sys; sys.path.insert(0, sys.argv[1])
 from registry import STACKS
 print("\n".join(STACKS))' "$here")"
-  # The loop cannot see the subshell's exit status. A failed read yields zero
-  # elements; an empty STACKS tuple yields one blank element (the blank line
-  # print emits). Both mean no roster — fail loud rather than exit 0 having
-  # materialized nothing (or worse, the samples/ parent itself).
+  # The loop cannot see the subshell's exit status. A failed read and an
+  # empty STACKS tuple both yield zero elements. Both mean no roster — fail
+  # loud rather than exit 0 having materialized nothing (or worse, the
+  # samples/ parent itself).
   if [ -z "${stacks[*]-}" ]; then
     echo "materialize-samples: could not read STACKS from registry.py" >&2
     exit 1

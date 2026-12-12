@@ -42,7 +42,8 @@ to a file of its own under .battery-times/ at the repository root, named by
 the run's start time. Git ignores the folder. The Python suite steps (4, 6,
 6b, 6bc) run a test file or class marked parallel_safe beside the others, one
 process per core, and every other file in order; VERIFY_HARNESS_WORKERS=1 runs
-them all in order. Tier 0 of the maintainer loop runs it after
+them all in order, and the sample step's scratch installs with them. The eval
+view check loads its run folders on threads under either setting. Tier 0 of the maintainer loop runs it after
 every edit, via propagate-harness.sh after a /harness edit; scripts/push.sh
 and the GitHub Actions workflow run it with --strict, and the pre-push hook
 refuses a tree with no recorded pass.

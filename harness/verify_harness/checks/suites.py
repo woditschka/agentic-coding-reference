@@ -219,16 +219,21 @@ def check_sample_suites(b: Battery) -> None:
     scratch = [stack for stack in STACKS if stack not in committed]
     # Each scratch install works in a directory of its own, so the installs
     # run beside each other and beside the committed samples' suites. Their
-    # failures are reported afterwards, in the stacks' order.
-    with ThreadPoolExecutor(max_workers=max(len(scratch), 1)) as pool:
-        installs = [pool.submit(_scratch_install, stack) for stack in scratch]
+    # failures are reported afterwards, in the stacks' order. One worker runs
+    # everything in order.
+    if worker_count() == 1:
         passing = [_sample_suite_passes(b, stack) for stack in committed]
-        for install in installs:
-            failure = install.result()
-            if failure is not None:
-                b.fail(failure[0])
-                b.show_fail(failure[1])
-            passing.append(failure is None)
+        failures = [_scratch_install(stack) for stack in scratch]
+    else:
+        with ThreadPoolExecutor(max_workers=max(len(scratch), 1)) as pool:
+            installs = [pool.submit(_scratch_install, stack) for stack in scratch]
+            passing = [_sample_suite_passes(b, stack) for stack in committed]
+            failures = [install.result() for install in installs]
+    for failure in failures:
+        if failure is not None:
+            b.fail(failure[0])
+            b.show_fail(failure[1])
+        passing.append(failure is None)
     if all(passing):
         b.record_pass(
             f"all suites pass (committed: {', '.join(committed)}; "

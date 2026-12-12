@@ -8,9 +8,9 @@ A release upgrades a project from its own minor line or the line before; an olde
 
 ## [Unreleased]
 
-- The `access` listing of `claude-dev`, `opencode-dev` and `vibe-dev` no longer stops with "printf: write error: Interrupted system call" when a busy Mac reads it through a pipe. The plugin's setup, the statusline and the cache report no longer start the child process that causes the same error.
+- The `access` listing of `claude-dev`, `opencode-dev` and `vibe-dev` no longer stops with "printf: write error: Interrupted system call" when a busy Mac reads it through a pipe. The plugin's setup, the statusline and the cache report are closed against the same error.
 
-**To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. The dev commands update with `/install-claude-dev`, `/install-opencode-dev` and `/install-vibe-dev`.
+**To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. The dev commands update with `/install-claude-dev`, `/install-opencode-dev` and `/install-vibe-dev`, the statusline and the cache report with `/install-harness-statusline`.
 
 ## [0.6.4] - 2026-12-11
 
