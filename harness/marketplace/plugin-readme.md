@@ -49,9 +49,9 @@ The scripts are Python and need `python3` 3.11 or later, first on the `PATH`. Th
 
 ## For a security review
 
-This plugin is a working harness, not a single prompt. Its hooks guard the handoff log, its scripts run git on the project and start one another, and one skill regroups unpushed commits on request. A scanner that matches patterns rates such a plugin "do not install". Under the baseline the plugin ships, a static NVIDIA SkillSpector scan leaves no finding open and rates it "caution". It withholds "safe" because it inspects nine files only in part.
+This plugin is a working harness, not a single prompt. Its hooks guard the handoff log, its scripts run git on the project and start one another, and one skill regroups unpushed commits on request. A scanner that matches patterns rates such a plugin "do not install". Under the baseline the plugin ships, a static NVIDIA SkillSpector scan leaves no finding open and rates it "caution". It withholds "safe" because it inspects seven files only in part.
 
-[`SECURITY.md`](SECURITY.md) gives the figures of one scan, the reason for each group of findings, the nine files and why the rating stays at caution, and what a reviewer can check.
+[`SECURITY.md`](SECURITY.md) gives the figures of one scan, the reason for each group of findings, the seven files and why the rating stays at caution, and what a reviewer can check.
 
 Three facts hold for the plugin's scripts:
 

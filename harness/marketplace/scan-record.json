@@ -3,7 +3,7 @@
   "plugins": {
     "agent-team-generic": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "a112a357d37d42d6efcc5a5bfa17faf56fbd3e35e44469852d7d27035ccc13a9",
+      "digest": "7c670b67a1dff2aaa12312a9a85a703abb9127072b4e9e88fb8b37916ef5e1d4",
       "findings": {
         "AS1 skills/audit-agents/SKILL.md": 1,
         "AS1 skills/materialize/procedure.md": 1,
@@ -42,8 +42,6 @@
         "_engine/scripts/agent-team/handoff/gates.py",
         "_engine/scripts/agent-team/handoff/records.py",
         "hooks/hooks.json",
-        "prune-retired.py",
-        "rules-file/migrate-rules-file.py",
         "rules-file/refresh-chapters.py"
       ],
       "score": 100,
@@ -55,7 +53,7 @@
     },
     "agent-team-go": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "fc78821a6d8e7d742e0c9dc34b98630551e738559fd988f3177d9ecf0a7b0dd2",
+      "digest": "03c4a01ef93ce3dbad49c427fe89cfa9fa7252a503827d97a8069f8d7e9dc3d2",
       "findings": {
         "AS1 skills/audit-agents/SKILL.md": 1,
         "AS1 skills/materialize/procedure.md": 1,
@@ -95,8 +93,6 @@
         "_engine/scripts/agent-team/handoff/gates.py",
         "_engine/scripts/agent-team/handoff/records.py",
         "hooks/hooks.json",
-        "prune-retired.py",
-        "rules-file/migrate-rules-file.py",
         "rules-file/refresh-chapters.py"
       ],
       "score": 100,
@@ -108,7 +104,7 @@
     },
     "agent-team-spring-boot": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "1150d8ff1e658fa57ab9117b5a70d98d1091780834c4bd854eec0c156016ceec",
+      "digest": "56381900a5d1e9474e7f24de4c75fc67aaf7152388af0b0e7b11da5150f2e71c",
       "findings": {
         "AS1 skills/audit-agents/SKILL.md": 1,
         "AS1 skills/materialize/procedure.md": 1,
@@ -148,8 +144,6 @@
         "_engine/scripts/agent-team/handoff/gates.py",
         "_engine/scripts/agent-team/handoff/records.py",
         "hooks/hooks.json",
-        "prune-retired.py",
-        "rules-file/migrate-rules-file.py",
         "rules-file/refresh-chapters.py"
       ],
       "score": 100,
