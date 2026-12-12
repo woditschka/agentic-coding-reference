@@ -308,7 +308,7 @@ The rating is a sound cue to read before installing. Three files in each plugin 
 - **`README.md` § For a security review.** What holds for the plugin's scripts: no network, guarded child processes and writes, the standard library only.
 - **`.skillspector-baseline.yaml`.** The same reasons in the form the scanner reads. Each entry names a rule, a file or folder, and a pattern for the matched text. The hook file has one entry for all its hooks. The scanner applies the file only under `--use-shipped-baseline`; `--show-suppressed` prints each finding beside its reason.
 
-With the baseline applied no finding stays open, and the rating is "caution", not "safe". The scanner gives "safe" only to a plugin it inspected in full, and it reads nine files only in part. The causes it names are spans where its parser cannot tell where a quoted command ends, text its deterministic layer cannot evaluate, and the hook registration file. Each plugin's `SECURITY.md` names the files. The harness does not reshape working code to fit a scanner's parser, so "caution" is the result a reviewer sees.
+With the baseline applied no finding stays open, and the rating is "caution", not "safe". The scanner gives "safe" only to a plugin it inspected in full, and it reads seven files only in part. The causes it names are spans where its parser cannot tell where a quoted command ends, text its deterministic layer cannot evaluate, and the hook registration file. Each plugin's `SECURITY.md` names the files. The harness does not reshape working code to fit a scanner's parser, so "caution" is the result a reviewer sees.
 
 The figures are those of `harness/marketplace/scan-record.json`. `/scan-plugins` reruns the scan before a release and holds the result against that record.
 

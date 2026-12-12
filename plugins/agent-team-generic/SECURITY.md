@@ -39,12 +39,12 @@ The first command reproduces each finding with its file and line.
 
 ## Why the rating stays at caution
 
-Every finding has its reason in the baseline, and the scanner still withholds "safe". That rating needs two things: no open finding, and every file inspected in full. The static scan inspects nine of this plugin's files only in part and says so in its report, under three causes:
+Every finding has its reason in the baseline, and the scanner still withholds "safe". That rating needs two things: no open finding, and every file inspected in full. The static scan inspects seven of this plugin's files only in part and says so in its report, under three causes:
 
 | Cause the scanner names | Files |
 |---|---|
 | A span where its bounded parser could not determine where a command or an expansion ends. The spans hold error messages that quote a command with a value filled in at run time | `backlog.py`, `doctor.py`, `handoff.py`, `handoff/gates.py` and `handoff/records.py` under [`_engine/scripts/agent-team/`](_engine/scripts/agent-team/), and [`rules-file/refresh-chapters.py`](rules-file/refresh-chapters.py) |
-| "Obfuscated instruction text could not be fully evaluated by the deterministic layer". The report names no line | `doctor.py` in the engine directory, [`prune-retired.py`](prune-retired.py), [`rules-file/migrate-rules-file.py`](rules-file/migrate-rules-file.py) |
+| "Obfuscated instruction text could not be fully evaluated by the deterministic layer". The report names no line | `doctor.py` in the engine directory |
 | "Artifact contents could not be fully interpreted" | [`hooks/hooks.json`](hooks/hooks.json) |
 
 A baseline explains findings; it cannot complete an inspection. The files are plain Python and JSON, and a reviewer reads them in full where the scanner does not. The harness does not reshape working code to fit a scanner's parser, so the rating under the baseline is "caution" with no open finding.
