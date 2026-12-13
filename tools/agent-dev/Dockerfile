@@ -1,4 +1,4 @@
-# agent-dev image — Debian 13 slim + Amazon Corretto 25 + Node 24 + current Go
+# agent-dev image — Debian 13 slim + Amazon Corretto 25 + Node 26 + current Go
 # + golangci-lint,
 # then one stage per agent tool: `claude` is Claude Code, `opencode` is
 # OpenCode, `vibe` is Mistral Vibe and `codex` is OpenAI's Codex CLI. Each
@@ -76,16 +76,16 @@ RUN set -eux; \
     apt-get update && apt-get install -y java-25-amazon-corretto-jdk; \
     rm -rf /var/lib/apt/lists/*
 
-# ── Node 24 (official nodejs.org distribution) ──
+# ── Node 26 (official nodejs.org distribution) ──
 # Each download lands in a file before it is read: `sh` has no pipefail, so a
 # transfer that breaks off inside a pipe would pass on the reader's status.
 RUN set -eux; \
     narch="$(dpkg --print-architecture)"; case "$narch" in amd64) narch=x64;; esac; \
-    name="node-v24\.[0-9]+\.[0-9]+-linux-${narch}\.tar\.xz"; \
-    curl -fsSL -o /tmp/node-index https://nodejs.org/dist/latest-v24.x/; \
+    name="node-v26\.[0-9]+\.[0-9]+-linux-${narch}\.tar\.xz"; \
+    curl -fsSL -o /tmp/node-index https://nodejs.org/dist/latest-v26.x/; \
     file="$(sed -nE "/${name}/{s/.*(${name}).*/\1/p;q;}" /tmp/node-index)"; \
     test -n "$file"; \
-    curl -fsSL -o /tmp/node.tar.xz "https://nodejs.org/dist/latest-v24.x/${file}"; \
+    curl -fsSL -o /tmp/node.tar.xz "https://nodejs.org/dist/latest-v26.x/${file}"; \
     tar -C /usr/local --strip-components=1 -xJf /tmp/node.tar.xz; \
     rm -f /tmp/node-index /tmp/node.tar.xz; \
     chown -R root:root /usr/local/bin /usr/local/lib /usr/local/include /usr/local/share  # tarball carries a build uid; PATH dirs stay root-owned
