@@ -63,6 +63,9 @@ from registry import (  # noqa: E402
     marketplace_excludes,
     read_harness_layout,
     runtime_files,
+    shown,
+    shown_line,
+    shown_path,
     unsafe_extension_path,
 )
 from retired_paths import covered, read_manifest  # noqa: E402
@@ -106,8 +109,10 @@ class MaterializeError(Exception):
 
 
 def report(message: str) -> None:
-    """Write one line to stderr."""
-    print(message, file=sys.stderr)
+    """Write a message to stderr, each of its lines as plain text."""
+    # The values a message carries are made plain where it is built; this
+    # holds a line that carried one as it came.
+    print("\n".join(shown_line(line) for line in message.split("\n")), file=sys.stderr)
 
 
 def _printable(text: str) -> str:
@@ -338,7 +343,7 @@ def show_plan(plan: Install) -> int:
     )
     print(
         f"plan stack={plan.stack} channel={plan.channel} tools={' '.join(plan.tools)} "
-        f"→ {plan.target} (dry run — nothing written)"
+        f"→ {shown_path(plan.target)} (dry run — nothing written)"
     )
     print(f"  create:    {len(created)} runtime file(s)")
     print(f"  overwrite: {len(overwritten)} runtime file(s) (harness-owned; replaced)")
@@ -659,13 +664,13 @@ def record_extension(target: Path, ext_path: str) -> int:
     resolved = (target / ext_path).resolve()
     if not resolved.is_relative_to(target.resolve()):
         report(
-            f"materialize: {ext_path} leads out of {target}, so it was not "
+            f"materialize: {ext_path} leads out of {shown_path(target)}, so it was not "
             "recorded. Name a path inside the project."
         )
         return FAILURE_EXIT
     if not (target / ext_path).exists():
         report(
-            f"materialize: {ext_path} does not exist under {target}, so it "
+            f"materialize: {ext_path} does not exist under {shown_path(target)}, so it "
             "was not recorded. Create the file first, or correct the path."
         )
         return FAILURE_EXIT
@@ -690,7 +695,7 @@ def record_extension(target: Path, ext_path: str) -> int:
             )
             return FAILURE_EXIT
     state = ", ".join(changed) if changed else "already recorded"
-    print(f"record-extension {ext_path}: {state}")
+    print(f"record-extension {shown(ext_path)}: {state}")
     return 0
 
 
@@ -719,13 +724,13 @@ def record_tools(target: Path, *, show: bool) -> int:
     if position is None:
         raise MaterializeError(
             FAILURE_EXIT,
-            f"materialize: {layout} declares the harness table in a form "
+            f"materialize: {shown_path(layout)} declares the harness table in a form "
             f"record-tools cannot place a line in, so nothing was written. "
             f"{by_hand}",
         )
     if show:
         print(
-            f"record-tools would add to {layout} [harness]: {line}\n"
+            f"record-tools would add to {shown_path(layout)} [harness]: {line}\n"
             "  detected from the agent directories present; a directory another "
             "tool created counts too, so correct the list before accepting it"
         )
@@ -738,14 +743,14 @@ def record_tools(target: Path, *, show: bool) -> int:
     except tomllib.TOMLDecodeError as exc:
         raise MaterializeError(
             FAILURE_EXIT,
-            f"materialize: adding the tools line would leave {layout} "
-            f"invalid ({exc}), so nothing was written. {by_hand}",
+            f"materialize: adding the tools line would leave {shown_path(layout)} "
+            f"invalid ({shown(exc)}), so nothing was written. {by_hand}",
         ) from None
     if written != tools:
         raise MaterializeError(
             FAILURE_EXIT,
             f"materialize: the tools line could not be added inside the "
-            f"[harness] table of {layout}, so nothing was written. {by_hand}",
+            f"[harness] table of {shown_path(layout)}, so nothing was written. {by_hand}",
         )
     write_guard.write_text(layout, new_text, encoding="utf-8")
     print(f"record-tools: added {line}")
@@ -772,7 +777,7 @@ def record_suites(target: Path, mode: str, *, show: bool) -> int:
         print("record-suites: no [harness] table in layout.toml — left for /init")
         return 0
     if show:
-        print(f"record-suites would add to {layout} [harness]: {line}")
+        print(f"record-suites would add to {shown_path(layout)} [harness]: {line}")
         return 0
     new_text = _with_line(lines, position, line, "\r\n" if "\r\n" in text else "\n")
     # The edited text is parsed before it lands, so a layout the insertion
@@ -782,14 +787,14 @@ def record_suites(target: Path, mode: str, *, show: bool) -> int:
     except tomllib.TOMLDecodeError as exc:
         raise MaterializeError(
             FAILURE_EXIT,
-            f"materialize: adding the suites line would leave {layout} "
-            f"invalid ({exc}), so nothing was written. {by_hand}",
+            f"materialize: adding the suites line would leave {shown_path(layout)} "
+            f"invalid ({shown(exc)}), so nothing was written. {by_hand}",
         ) from None
     if written != mode:
         raise MaterializeError(
             FAILURE_EXIT,
             f"materialize: the suites line could not be added inside the "
-            f"[harness] table of {layout}, so nothing was written. {by_hand}",
+            f"[harness] table of {shown_path(layout)}, so nothing was written. {by_hand}",
         )
     write_guard.write_text(layout, new_text, encoding="utf-8")
     print(f"record-suites: added {line}")
@@ -827,7 +832,7 @@ def _declare_extension(layout: Path, ext_path: str) -> list[str]:
     if match is None:
         raise MaterializeError(
             FAILURE_EXIT,
-            f"materialize: [harness] in {layout} has no entry of the form "
+            f"materialize: [harness] in {shown_path(layout)} has no entry of the form "
             "`extensions = [...]` on one line, so the path was not recorded. "
             "Write the key in that form, as `extensions = []` when it is "
             "absent, then run the command again.",
@@ -881,7 +886,7 @@ class Request:
 
 def _no_layout(layout: Path) -> str:
     return (
-        f"materialize: {layout} does not exist, so nothing was written. Run "
+        f"materialize: {shown_path(layout)} does not exist, so nothing was written. Run "
         "/init first, which scaffolds it."
     )
 
@@ -979,7 +984,7 @@ def materialize(request: Request) -> int:
     ]
     print(
         f"materialized stack={plan.stack} channel={plan.channel} tools={' '.join(plan.tools)}: "
-        f"{copied} file(s) into {plan.target}"
+        f"{copied} file(s) into {shown_path(plan.target)}"
     )
     for line in (*skills_lines, *mirrored):
         print(line)

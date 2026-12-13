@@ -1205,23 +1205,29 @@ def _bounce_cap(
     # the one before. Several entries appended in one dispatch, a split's
     # slices say, are one attempt. The engine's review-plan follows every
     # build-pass and breaks no run.
+    # An earlier record counts as bounced unless the record says otherwise:
+    # the engine recorded decisions after it, and none carries this gate's
+    # rule. Such a record passed its gate, and the run ends before it. With
+    # no engine decision after it, nothing is known and it counts.
     floor = answered_line(ctx.records, "bounce-non-convergence")
     run, fresh = 0, True
-    for earlier in reversed(ctx.records):
-        if earlier.no > entry.no:
-            # The run is the bounced record's: a late record after it ends nothing.
-            continue
-        if earlier.no <= floor:
-            break
+    decided: set[str | None] = set()
+    # The run is the bounced record's: a late record after it ends nothing,
+    # and nothing at or before an answered halt counts.
+    within = (e for e in reversed(ctx.records) if floor < e.no <= entry.no)
+    for earlier in within:
         record = earlier.record
         if type(record) is type(entry.record):
-            if not fresh:
+            if not fresh or (decided and rule not in decided):
                 break
             run, fresh = run + 1, False
+            decided = set()
         elif isinstance(record, DispatchStart):
             fresh = fresh or earlier.author == entry.author
         elif isinstance(record, RouteDecision):
             fresh = fresh or _names(record, entry.author)
+            if earlier.author == ROUTE_ENGINE:
+                decided.add(record.rule)
         elif isinstance(record, SUBSTANTIVE_CLASSES) and not isinstance(
             record, ReviewPlan
         ):

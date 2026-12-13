@@ -20,6 +20,7 @@ import accounting
 from handoff import validate_record
 from handoff.autofix import AUTOFIX_LINE_CAP
 from handoff.gates import MAX_ACCEPTANCE_CRITERIA
+from handoff.records import SHIPPED_AGENTS
 from handoff.routing import SILENT_REPEATS
 
 from tests.support import (
@@ -1964,6 +1965,111 @@ class OverrideRefusals(RouteCase):
         ):
             with self.subTest(name=name):
                 self.refused("--next names no agent", agents=(name,))
+
+    def test_a_name_no_agent_of_the_project_carries_is_refused(self):
+        self.refused(
+            "--next names no agent of the project: no-such-agent",
+            agents=("feature-implementer", "no-such-agent"),
+        )
+
+    def test_every_agent_the_harness_ships_may_be_named(self):
+        for name in sorted(SHIPPED_AGENTS):
+            with self.subTest(name=name):
+                code, _, err = self.override(agents=(name,))
+                self.assertEqual(code, 0, err)
+
+    def test_a_reviewer_the_layout_adds_may_be_named(self):
+        self.layout.write_text(
+            '[harness]\nextra_reviewers = ["api-contract-reviewer"]\n',
+            encoding="utf-8",
+        )
+        code, _, err = self.override(agents=("api-contract-reviewer",))
+        self.assertEqual(code, 0, err)
+
+    def test_an_agent_the_project_defines_for_any_tool_may_be_named(self):
+        for definition in (
+            ".claude/agents/schema-migrator.md",
+            ".github/agents/schema-migrator.agent.md",
+            ".opencode/agents/schema-migrator.md",
+            ".vibe/agents/schema-migrator.toml",
+            ".codex/agents/schema-migrator.toml",
+        ):
+            with self.subTest(definition=definition):
+                path = Path(definition)
+                path.parent.mkdir(parents=True)
+                path.write_text("x\n", encoding="utf-8")
+                code, _, err = self.override(agents=("schema-migrator",))
+                self.assertEqual(code, 0, err)
+                path.unlink()
+                self.refused(
+                    "--next names no agent of the project: schema-migrator",
+                    agents=("schema-migrator",),
+                )
+
+    def test_a_name_that_only_resembles_a_definition_is_refused(self):
+        agents = Path(".claude/agents")
+        agents.mkdir(parents=True)
+        (agents / "README.md").write_text("x\n", encoding="utf-8")
+        (agents / "linked.md").symlink_to(self.layout)
+        (agents / "folder.md").mkdir()
+        for name in ("readme", "linked", "folder"):
+            with self.subTest(name=name):
+                self.refused(
+                    f"--next names no agent of the project: {name}", agents=(name,)
+                )
+
+    def test_a_definition_in_a_linked_agents_folder_is_refused(self):
+        elsewhere = Path("elsewhere")
+        elsewhere.mkdir()
+        (elsewhere / "outsider.md").write_text("x\n", encoding="utf-8")
+        Path(".claude").mkdir()
+        Path(".claude/agents").symlink_to(elsewhere.resolve(), target_is_directory=True)
+        self.refused(
+            "--next names no agent of the project: outsider", agents=("outsider",)
+        )
+
+    def test_a_definition_under_a_linked_tool_folder_is_refused(self):
+        elsewhere = Path("elsewhere")
+        (elsewhere / "agents").mkdir(parents=True)
+        (elsewhere / "agents" / "outsider.md").write_text("x\n", encoding="utf-8")
+        Path(".claude").symlink_to(elsewhere.resolve(), target_is_directory=True)
+        self.refused(
+            "--next names no agent of the project: outsider", agents=("outsider",)
+        )
+
+    def test_a_layout_given_on_the_command_line_adds_no_agent(self):
+        other = Path("other.toml")
+        other.write_text('[harness]\nextra_reviewers = ["api-reviewer"]\n')
+        self.lines_before = len(self.log_lines())
+        result = self.run_cli(
+            "route-override",
+            "--file",
+            str(self.log),
+            "--schemas",
+            str(self.schemas),
+            "--layout",
+            str(other),
+            "--req-id",
+            A_SLICE,
+            "--next",
+            "api-reviewer",
+            "--reason",
+            "why",
+        )
+        self.assert_refused(result, "--next names no agent of the project")
+
+    def test_a_layout_that_cannot_name_the_reviewers_refuses_with_its_cause(self):
+        for text, cause in (
+            ("[harness\n", "cannot be parsed"),
+            ('[harness]\nextra_reviewers = "api-reviewer"\n', "extra_reviewers"),
+        ):
+            with self.subTest(text=text):
+                self.layout.write_text(text, encoding="utf-8")
+                self.lines_before = len(self.log_lines())
+                result = self.override(agents=("api-reviewer",))
+                self.assert_refused(result, "")
+                self.assertIn(cause, result[2])
+                self.assertIn("the agents of the project cannot be told", result[2])
 
     def test_one_bad_name_among_good_ones_refuses_the_whole_override(self):
         self.refused(

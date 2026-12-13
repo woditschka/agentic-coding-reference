@@ -4,13 +4,16 @@ What each release means for a project that uses the harness, newest first. Each 
 
 A release upgrades a project from its own minor line or the line before; an older install is offered a fresh one. The rule and both ways forward: [adoption guide § The upgrade window](docs/adoption-guide.md#the-upgrade-window).
 
-<!-- Entry style: AGENTS.md § Changelog Entries. -->
+<!-- Entry style: .claude/skills/release-version/SKILL.md § Changelog style. -->
 
 ## [Unreleased]
 
 - The skills now sit in `.agents/skills/` for every tool; edit a skill there. `.claude/skills/` is a copy that `/materialize` rewrites where the tools include `claude`; it stops and names a file that was written in the copy. An edit in `.agents/skills/` reaches Claude Code at the next `/materialize`.
+- `/materialize` renames a declared extension from `.claude/skills/` to `.agents/skills/`, in `scripts/layout.toml` and in `.gitignore`. It does so too when the files were moved by hand.
 - `/materialize` stops before it writes when `.agents/skills` or `.claude/skills` is a symbolic link, and names the path.
-- Codex CLI arrives as a fifth tool, marked experimental: the five eval tasks have each run once on it, and the four with a held-out test passed. Setup and known gaps: [adoption guide](docs/adoption-guide.md#codex-cli-one-time-setup).
+- Codex CLI arrives as a fifth tool, marked experimental: the five eval tasks have each run four times on it, and the four with a held-out test passed. Setup and known gaps: [adoption guide](docs/adoption-guide.md#codex-cli-one-time-setup).
+- The rules chapter the harness keeps in `AGENTS.md` is rewritten: each section opens with what it is for, and the rules follow as short points. The main session never records a coordinator's recommendation as an override of the router's dispatch, and never sends new work to an existing agent.
+- On Codex CLI a reviewer, the coordinator, the review planner and the grader are refused the patch tool. The doctor warns for a `.codex/hooks.json` entry that runs the guard without its mode.
 - `codex-dev` runs OpenAI's Codex CLI in the container confinement of `claude-dev`; `/install-codex-dev` installs it, and `codex-dev login --device-auth` logs in once for every project. One device login and five headless eval sessions have run in it; `--ow` is not offered.
 - A project can carry any of the five tools without Claude Code: `/init` takes the tool list as named.
 - `.vibe/config.toml` needs no `skill_paths` line. The doctor warns for an older one and names the line to delete.
@@ -18,6 +21,9 @@ A release upgrades a project from its own minor line or the line before; an olde
 - The `access` listing of `claude-dev`, `opencode-dev` and `vibe-dev` no longer stops with "printf: write error: Interrupted system call" when a busy Mac reads it through a pipe. The plugin's setup, the statusline and the cache report are closed against the same error.
 - The doctor's failing and warning rows state what was found, then the step to take as a sentence of its own. The refusals of an install or an upgrade follow the same form, as do the lines about a legacy `CLAUDE.md` and about a file the plugin's setup could not remove.
 - `claude-dev`, `opencode-dev` and `vibe-dev` state what happened and what was left undone, then the step to take as a sentence of its own. Where a file of the install is missing, the line gives the full install command.
+- `route-override` refuses a `--next` name that is no agent of the project. An agent is one the harness ships, a reviewer the layout adds, or one with a definition file in a tool's agents folder.
+- The halt after three bounces at one gate no longer counts a record that the recorded routing decisions show passed its gate. A loop kept alive by a typed override after a passed gate is not capped.
+- `/init` and `/materialize` print a project's folder and the values of its layout file as plain text on one line, at most 200 characters, or 1,024 for a path.
 - The dev image of `claude-dev`, `opencode-dev`, `vibe-dev` and `codex-dev` carries Node 26 in place of Node 24. The command's `update` rebuilds it.
 - `claude-dev`, `opencode-dev`, `vibe-dev` and `codex-dev` say so on exit when the session container was not removed and may still write to the project. A script that starts one reads the outcome from the file it names in `AGENT_DEV_EXIT_FILE`.
 

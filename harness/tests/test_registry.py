@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Pin registry.read_harness_layout: tomllib grammar parity and fail-loud validation."""
 
+import json
 import os
 import tempfile
 import tomllib
@@ -110,6 +111,39 @@ class ReaderFailsLoud(unittest.TestCase):
         msg = self._err(UNKNOWN_TOOL_LAYOUT)
         self.assertIn("unknown tool(s) bogus-tool", msg)
 
+    def test_an_unknown_tool_name_reaches_the_message_as_plain_bounded_text(self):
+        name = "to\x1b[31mol\u202e\nnext line" + "x" * 5_000
+        msg = self._err(f"[harness]\ntools = [{json.dumps(name)}]\n")
+        self.assertIn("unknown tool(s) to[31molnext line", msg)
+        for ch in ("\x1b", "\u202e", "\n"):
+            self.assertNotIn(ch, msg)
+        self.assertLess(len(msg), 1_000)
+
+    def test_a_long_list_of_unknown_tools_is_named_in_part_with_its_count(self):
+        names = [f"tool-{n:03}" for n in range(300)]
+        msg = self._err(f"[harness]\ntools = {json.dumps(names)}\n")
+        self.assertIn("tool-000", msg)
+        self.assertNotIn("tool-299", msg)
+        self.assertIn(f"and {300 - registry.NAMES_SHOWN} more", msg)
+
+    def test_a_folder_name_reaches_the_message_as_plain_text(self):
+        with tempfile.TemporaryDirectory() as td:
+            folder = Path(td) / "pro\x1b[31mject\u202e\nnext line"
+            folder.mkdir()
+            target = _target_with_layout(folder, UNKNOWN_TOOL_LAYOUT)
+            with self.assertRaises(registry.LayoutError) as ctx:
+                registry.read_harness_layout(target)
+        msg = str(ctx.exception)
+        self.assertIn("pro[31mjectnext line", msg)
+        for ch in ("\x1b", "\u202e", "\n"):
+            self.assertNotIn(ch, msg)
+
+    def test_a_value_outside_a_closed_set_is_shown_to_a_bound(self):
+        for key in ("channel", "suites"):
+            with self.subTest(key=key):
+                msg = self._err(f'[harness]\n{key} = "{"x" * 5_000}"\n')
+                self.assertLess(len(msg), 1_000)
+
     def test_a_non_string_extension_entry_is_rejected(self):
         msg = self._err(NON_STRING_EXTENSION_LAYOUT)
         self.assertIn("[harness] extensions is not a list of strings", msg)
@@ -144,10 +178,15 @@ class UnsafeExtensionPath(unittest.TestCase):
         for ok in ("scripts/deploy.sh", ".claude/skills/mine", "docs/x.md"):
             self.assertFalse(registry.unsafe_extension_path(ok), ok)
 
+    def test_a_path_with_a_space_other_than_the_ascii_one_is_safe(self):
+        for ok in ("docs/my\u00a0notes.md", "docs/\u30e1\u30e2\u3000a.md"):
+            self.assertFalse(registry.unsafe_extension_path(ok), repr(ok))
+
     def test_empty_separator_padded_control_traversing_and_absolute_paths_are_unsafe(
         self,
     ):
         bad = ["", ".", "a,b", 'a"b', "a\\b", " padded ", "a\x1bb", "../up", "/abs"]
+        bad += ["a\u202eb", "a\u2028b", "a\u200bb"]
         for p in bad:
             self.assertTrue(registry.unsafe_extension_path(p), repr(p))
 

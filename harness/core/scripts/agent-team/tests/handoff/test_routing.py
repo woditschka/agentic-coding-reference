@@ -1864,6 +1864,43 @@ class BounceCeiling(unittest.TestCase):
 
         self.assertEqual(decision.rule, "bounce-non-convergence")
 
+    def test_a_record_the_engine_did_not_bounce_ends_the_run(self):
+        # The first entry passed its gate and the designer was dispatched; a
+        # later order brought the product expert back. It counted as a bounce.
+        passed = [
+            a_start(PRODUCT),
+            self.a_record_of("prd-entry"),
+            a_decision(DESIGNER, rule="prd-approved"),
+            an_override(PRODUCT),
+        ]
+        bounced = [
+            self.a_record_of("prd-entry"),
+            a_decision(PRODUCT, rule="prd-gate-failed"),
+        ]
+
+        third = self.failing(
+            "prd-entry", *passed, *bounced * 2, self.a_record_of("prd-entry")
+        )
+        fourth = self.failing(
+            "prd-entry", *passed, *bounced * 3, self.a_record_of("prd-entry")
+        )
+
+        self.assertEqual(third.rule, "prd-gate-failed")
+        self.assertEqual(fourth.rule, "bounce-non-convergence")
+
+    def test_a_bounce_decided_after_another_decision_still_counts(self):
+        attempt = [
+            self.a_record_of("prd-entry"),
+            a_decision(DESIGNER, rule="consultation-dispatch"),
+            a_decision(PRODUCT, rule="prd-gate-failed"),
+        ]
+
+        decision = self.failing(
+            "prd-entry", *attempt * 3, self.a_record_of("prd-entry")
+        )
+
+        self.assertEqual(decision.rule, "bounce-non-convergence")
+
     def test_a_recorded_dispatch_of_another_agent_separates_nothing(self):
         attempt = [a_decision(DESIGNER), self.a_record_of("prd-entry")]
 

@@ -1,6 +1,6 @@
 # Codex CLI
 
-OpenAI's Codex CLI is an additional target of the harness, beside Copilot CLI, OpenCode and Mistral Vibe. The target is experimental: it is built and passes the battery. The five eval tasks have each run once on it, and the four with a held-out test passed. Claude Code is the main tool: the reference is maintained with it, every recorded eval run executed on it, and nothing in its target changes for Codex. A project selects Codex as one more entry in `[harness] tools`, and receives `.codex/agents/` and `.codex/hooks/` beside the surfaces it already has. Codex's agents run on OpenAI models, `gpt-6.3-astra` and `gpt-6.2-sol`.
+OpenAI's Codex CLI is an additional target of the harness, beside Copilot CLI, OpenCode and Mistral Vibe. The target is experimental: it is built and passes the battery. The five eval tasks have each run four times on it, and the four with a held-out test passed. Claude Code is the main tool: the reference is maintained with it, every recorded eval run executed on it, and nothing in its target changes for Codex. A project selects Codex as one more entry in `[harness] tools`, and receives `.codex/agents/` and `.codex/hooks/` beside the surfaces it already has. Codex's agents run on OpenAI models, `gpt-6.3-astra` and `gpt-6.2-sol`.
 
 The pipeline is the same on Codex: one rules file, one skills tree, the same agent bodies, engines and ledger. Two things differ. The tool has its own formats for agents, hooks and skill discovery. And a Codex agent file grants no tool and names no spawn default, each answered by one guard registered for Codex alone. The sections below state both, then the model pins and what has been observed.
 
@@ -49,9 +49,9 @@ Three guards Claude Code runs have no Codex counterpart. The message guard canno
 | File | Holds |
 |---|---|
 | `.codex/config.toml` | `[agents] max_concurrent_threads_per_session = 32`, and no sandbox or approval value |
-| `.codex/hooks.json` | the roster notice, the spawn guard, the reviewer edit guard, the ledger write guard and the stop guard |
+| `.codex/hooks.json` | the roster notice, the spawn guard, the patch guard, the ledger write guard and the stop guard |
 
-A sandbox or approval value in the project config would outrank the same key in the user's own config, so the skeleton sets neither. The doctor's `codex-config` check warns for a guard the hook file does not register, for a cap left at six, and for an `AGENTS.md` above 32,768 bytes.
+A sandbox or approval value in the project config would outrank the same key in the user's own config, so the skeleton sets neither. The doctor's `codex-config` check warns for a guard the hook file does not register, or registers without its mode. It also warns for a cap left at six and an `AGENTS.md` above 32,768 bytes.
 
 Codex reads the skills from `.agents/skills/`, where every project holds them as real files; `materialize` installs them there. No link and no config entry is involved ([ADR](adr/2026-12-12-the-skills-tree-follows-the-tools.md)). The doctor's `skills-tree` check holds that folder, and Claude Code's copy of it.
 
@@ -67,13 +67,13 @@ Two properties of Codex have one guard each. Both come from one script, `.codex/
 - **On Claude Code.** No counterpart is needed: the agent name is the spawn argument.
 - **State.** Tested against the logged payload shape. No denial has been observed in a session.
 
-### A Reviewer Is Refused the Patch Tool
+### An Agent That Changes No File Is Refused the Patch Tool
 
-- **Property.** A Codex agent file grants and withholds no tool, so a reviewer holds `apply_patch` and the shell.
-- **Measure.** A `PreToolUse` hook on `apply_patch` denies the call inside an agent whose `agent_type` is one of the project's reviewers. The reviewers are the ones the doctor reads: the floor roster and the project's `extra_reviewers`.
-- **Limit.** The guard reads the patch tool alone. A reviewer's shell command that writes a file passes. The diff the gate and the human read is the control behind it.
-- **Failure mode.** The guard fails open: a missing script, an unreadable payload or reviewer roster, or a Python older than 3.11 lets the patch pass.
-- **On Claude Code.** The reviewers' frontmatter grants no edit tool. The coordinator, the review planner and the grader are denied the edit tools there too. On Codex those three hold the patch tool, and no guard refuses them.
+- **Property.** A Codex agent file grants and withholds no tool, so every agent holds `apply_patch` and the shell.
+- **Measure.** A `PreToolUse` hook on `apply_patch` denies the call inside an agent whose `agent_type` is one of the project's reviewers, or the coordinator, the review planner or the grader. The reviewers are the ones the doctor reads: the floor roster and the project's `extra_reviewers`. The other three are the `no_edit` list of `scripts/agent-team/doctor-expectations.toml`.
+- **Limit.** The guard reads the patch tool alone. A shell command that writes a file passes, inside any of these agents. The diff the gate and the human read is the control behind it.
+- **Failure mode.** The guard fails open: a missing script, an unreadable payload, roster or list, or a Python older than 3.11 lets the patch pass.
+- **On Claude Code.** The frontmatter of the reviewers, the coordinator, the review planner and the grader grants no `Edit` tool.
 - **State.** A child's tool call was observed to pass `PreToolUse` with its `agent_type`. No denial has been observed.
 
 Two shared guards are registered on Codex with a Codex branch. The stop guard prints `{"decision": "block", "reason": ...}` and finds the project from its own location, so a session started in a subdirectory is held. Its bounds are Claude Code's: one nudge per ledger position, five per session. The ledger write guard reads `Bash` commands, and the file headers of an `apply_patch` call. Whether Codex's patch parser trims a header line, and whether it routes a shell `apply_patch` as the patch tool, are unobserved; the guard reads both forms. A write wrapped in another shell, such as `/bin/zsh -lc '…'`, is the documented limit the guard has on every tool. Neither guard has run in a Codex session.
@@ -115,7 +115,7 @@ Four things were not observed: the cap on open agents, a `PreToolUse` denial, th
 
 ## Running a First Slice
 
-`evals/run_codex.py` runs one frozen eval task in a headless `codex-dev` session, local and outside the trend ([`evals/README.md` § A run on Codex CLI](../evals/README.md#a-run-on-codex-cli)). Each of the five tasks ran once on 2026-12-13, on Codex CLI 0.177.4. One run per task is a check that the pipeline works on the tool. It measures no spread and is no comparison with another tool.
+`evals/run_codex.py` runs one frozen eval task in a headless `codex-dev` session, local and outside the trend ([`evals/README.md` § A run on Codex CLI](../evals/README.md#a-run-on-codex-cli)). Each of the five tasks ran once on 2026-12-13 and three times on 2026-12-14, on Codex CLI 0.177.4. The table holds the first runs. Four runs per task are a check that the pipeline works on the tool and no comparison with another tool.
 
 | Task | Session | Agents started | Review rounds | Ledger | Held-out test | Cost |
 |---|---|---|---|---|---|---|
@@ -126,6 +126,8 @@ Four things were not observed: the cap on open agents, a `PreToolUse` denial, th
 | `visit-cancel` | 1.4 min | 3 | none | 8 records, refused | none: a refusal task | $0.86 |
 
 Every ledger is valid. Costs are the tokens at OpenAI's API list prices; a session on a ChatGPT login is not billed by the token.
+
+The fifteen runs of 2026-12-14 ran on the rules chapter of that day. The twelve feature runs passed their held-out tests and closed with `feature-complete`; the three refusal runs ended on the recorded pause. Cost per run: `owners-page-param` $3.74 to $4.92, `visit-edit` $10.96 to $12.76, `vets-specialty-filter` $10.37 to $12.06, `specialty-directory` $8.94 to $15.14, `visit-cancel` $0.85 to $0.94.
 
 What the five runs showed:
 

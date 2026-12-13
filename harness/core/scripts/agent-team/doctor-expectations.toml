@@ -32,6 +32,14 @@ opencode = ".opencode/agents/{name}.md"
 vibe = ".vibe/agents/{name}.toml"
 codex = ".codex/agents/{name}.toml"
 
+[agents]
+# Beside the reviewers, these agents change no project file: each reads, runs
+# the engines and appends its record. On a tool whose agent file withholds
+# tools, the file grants them no Edit tool. On Codex CLI, whose agent file
+# grants and withholds none, the patch guard reads this list and refuses them
+# the patch tool as it refuses a reviewer.
+no_edit = ["pipeline-coordinator", "review-planner", "change-grader"]
+
 [gate]
 # The engine-provided checks every stack's code-quality-gate skill runs. The
 # build-pass schema takes its verb enumeration from the project's [gate].verbs

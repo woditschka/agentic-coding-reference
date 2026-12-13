@@ -361,13 +361,15 @@ def _declared_extensions(layout: Path) -> list[str]:
 def carried_extensions(target: Path, plan: Settle) -> list[str]:
     """Rename the declared extensions that sat in a former folder, in the layout and in .gitignore; return the report lines.
 
-    The entries are read as TOML. The line is rewritten only where it is the
-    one-line form the scaffold writes; any other form is the project's own
-    text, and the rename is printed for a person to make.
+    An entry also counts when a person moved its files: it names a path in
+    the Claude folder, and the home holds that path. The entries are read as
+    TOML. The line is rewritten only where it is the one-line form the
+    scaffold writes; any other form is the project's own text, and the rename
+    is printed for a person to make.
     """
     formers = {former for former, _ in plan.carried} | set(plan.removed)
     layout = target / "scripts" / "layout.toml"
-    if not formers or not layout.is_file():
+    if not layout.is_file():
         return []
     declared = _declared_extensions(layout)
     renamed = {
@@ -376,6 +378,7 @@ def carried_extensions(target: Path, plan: Settle) -> list[str]:
         for former in formers
         if entry == former or entry.startswith(former + "/")
     }
+    renamed.update(_moved_by_hand(target, plan.home, declared))
     if not renamed:
         return []
     text = layout.read_text(encoding="utf-8")
@@ -401,6 +404,23 @@ def carried_extensions(target: Path, plan: Settle) -> list[str]:
     return lines + reincluded
 
 
+def _moved_by_hand(target: Path, home: str, declared: list[str]) -> dict[str, str]:
+    """Return the entries below the Claude folder whose path the home holds, each with its path there."""
+    former: str = rule().CLAUDE_SKILLS
+    moved = {}
+    for entry in declared:
+        below = entry.rstrip("/")[len(former) :]
+        if not entry.startswith(former + "/") or not below.strip("/"):
+            continue
+        # The entry is the project's text: a path that leaves the home is
+        # never looked up.
+        if ".." in Path(below).parts or "//" in entry or "/./" in entry:
+            continue
+        if (target / (home + below)).exists():
+            moved[entry] = home + entry[len(former) :]
+    return moved
+
+
 def _one_line_entries(inner: str) -> list[str] | None:
     entries = []
     for part in inner.split(","):
@@ -418,14 +438,18 @@ def _rename_reincludes(gitignore: Path, renamed: dict[str, str]) -> list[str]:
     if not gitignore.is_file() or gitignore.is_symlink():
         return []
     by_path = {old.rstrip("/"): new.rstrip("/") for old, new in renamed.items()}
-    lines = gitignore.read_text(encoding="utf-8").splitlines()
+    # Split at the line feed alone, as git reads the file: a separator inside
+    # a line stays in it.
+    text = gitignore.read_text(encoding="utf-8")
+    lines = text.removesuffix("\n").split("\n")
     out = []
     left = []
     for line in lines:
-        match = REINCLUDE.match(line)
+        match = REINCLUDE.match(line.removesuffix("\r"))
         if match is not None and match.group(2) in by_path:
             suffix = match.group(3) or ""
-            out.append(f"!{match.group(1)}{by_path[match.group(2)]}{suffix}")
+            ending = "\r" if line.endswith("\r") else ""
+            out.append(f"!{match.group(1)}{by_path[match.group(2)]}{suffix}{ending}")
             continue
         out.append(line)
         if any(old in line for old in by_path) and not line.lstrip().startswith("#"):

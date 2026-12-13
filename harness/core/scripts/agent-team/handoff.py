@@ -28,6 +28,7 @@ import os
 import re
 import stat
 import time
+import tomllib
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, TypeAlias
@@ -81,6 +82,7 @@ from handoff.records import (
     ROSTER_FLOOR,
     ROUTE_ENGINE,
     ROUTINE_IMPLEMENTER,
+    SHIPPED_AGENTS,
     BuildPass,
     DesignBlock,
     DispatchStart,
@@ -127,6 +129,9 @@ from project import NO_PROJECT_EXIT, NoProjectError, enter_project, from_origin
 
 # The project's own files, spelled from its root.
 DEFAULT_LOG = ".scratch/handoff.jsonl"
+# The doctor's manifest beside this file names where each tool keeps an
+# agent's definition.
+AGENT_MANIFEST = Path(__file__).resolve().parent / "doctor-expectations.toml"
 DEFAULT_SCHEMAS = "schemas/scratch"
 DEFAULT_LAYOUT = "scripts/layout.toml"
 NO_MATCH_EXIT = 3
@@ -756,10 +761,8 @@ def _append_engine_record(
         return None
 
 
-def _override_refusal(args: argparse.Namespace) -> str | None:
-    """Name why an override cannot be recorded, or None when it may."""
-    if not _REQ_ID_ARGV.fullmatch(args.req_id):
-        return "--req-id is not a requirement id"
+def _next_refusal(args: argparse.Namespace) -> str | None:
+    """Name why the override's agents cannot be dispatched, or None when each is an agent of the project."""
     unnamed = [
         agent
         for agent in args.next
@@ -767,6 +770,31 @@ def _override_refusal(args: argparse.Namespace) -> str | None:
     ]
     if unnamed:
         return "--next names no agent: " + ", ".join(sanitize(a) for a in unnamed)
+    # The project's own layout, whatever layout the command was given: the
+    # question is who the project's agents are.
+    try:
+        roster = reviewer_roster(read_layout(DEFAULT_LAYOUT))
+    except SchemaError as exc:
+        return f"{exc}, so the agents of the project cannot be told"
+    if roster.roster is None:
+        return f"{roster.error}, so the agents of the project cannot be told"
+    unknown = _unknown_agents(args.next, roster.roster)
+    if unknown:
+        return (
+            "--next names no agent of the project: "
+            + ", ".join(unknown)
+            + ". An agent is one the harness ships, a reviewer the layout "
+            "adds, or one with a definition file in a tool's agents folder"
+        )
+    return None
+
+
+def _override_refusal(args: argparse.Namespace) -> str | None:
+    """Name why an override cannot be recorded, or None when it may."""
+    if not _REQ_ID_ARGV.fullmatch(args.req_id):
+        return "--req-id is not a requirement id"
+    if refusal := _next_refusal(args):
+        return refusal
     if not args.reason.strip():
         return "--reason is empty"
     log = typed_log(parse_log_lenient(args.file))
@@ -782,8 +810,51 @@ def _override_refusal(args: argparse.Namespace) -> str | None:
     return None
 
 
+def _unknown_agents(names: list[str], roster: tuple[str, ...]) -> list[str]:
+    """Return the plain agent names that are none of the project's agents."""
+    known = SHIPPED_AGENTS | frozenset(roster)
+    definitions = _agent_definition_paths()
+    return [
+        name
+        for name in names
+        if name not in known
+        and not any(
+            _is_definition(path.replace("{name}", name)) for path in definitions
+        )
+    ]
+
+
+def _is_definition(rel: str) -> bool:
+    """Tell whether the project holds a regular file under exactly this name."""
+    path = Path(rel)
+    try:
+        # A file system that folds case answers for README.md when asked for
+        # readme.md, so the name is compared as the folder lists it.
+        listed = any(child.name == path.name for child in path.parent.iterdir())
+        # A link anywhere on the way, the tool's folder included, leads to
+        # files the project does not hold.
+        linked = path.is_symlink() or any(p.is_symlink() for p in path.parents)
+        return listed and path.is_file() and not linked
+    except OSError:
+        return False
+
+
+def _agent_definition_paths() -> tuple[str, ...]:
+    """Return each tool's path of an agent's definition, with {name} for the agent; none when the manifest cannot be read."""
+    try:
+        manifest = tomllib.loads(AGENT_MANIFEST.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ()
+    paths = layout_lookup(manifest, "reviewers.tool_dirs")
+    if not isinstance(paths, dict):
+        return ()
+    return tuple(
+        path for path in paths.values() if isinstance(path, str) and "{name}" in path
+    )
+
+
 def cmd_route_override(args: argparse.Namespace) -> int:
-    """Record a dispatch a human or the coordinator ordered off the table; exit 1 when it cannot be recorded."""
+    """Record a dispatch ordered off the table; exit 1 when it cannot be recorded."""
     refusal = _override_refusal(args)
     if refusal is not None:
         return fail(f"override not recorded: {refusal}")
@@ -1061,7 +1132,7 @@ def _add_query_commands(
     override = sub.add_parser(
         "route-override",
         parents=[common],
-        help="record a dispatch a human or the coordinator ordered off the table",
+        help="record a dispatch ordered off the table",
     )
     override.add_argument(
         "--req-id", required=True, help="the slice the dispatch is for"

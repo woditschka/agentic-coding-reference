@@ -8,8 +8,8 @@ other surfaces each addition touches.
 """
 
 import os
-import re
 import tomllib
+import unicodedata
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -240,7 +240,43 @@ def read_stamp(path: str | Path, caller: str) -> str:
 
 # The one reader of the [harness] table for every producer script. The
 # consumer-shipped doctor keeps its own, since it cannot import this module.
-_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
+# A value of a project file and a folder's name are text the project chose:
+# a message carries each without line breaks, control characters and direction
+# marks, to these bounds, and names so many entries of a list.
+SHOWN_LIMIT = 200
+PATH_SHOWN_LIMIT = 1024
+NAMES_SHOWN = 8
+
+
+def plain_char(ch: str) -> bool:
+    """Tell whether a character prints on one line and changes no terminal state."""
+    # str.isprintable() also refuses every space but the ASCII one; a folder
+    # or file name may hold another, such as the no-break or ideographic space.
+    return ch.isprintable() or unicodedata.category(ch) == "Zs"
+
+
+def shown(value: object, limit: int = SHOWN_LIMIT) -> str:
+    """Return a value as a message prints it: plain text on one line, cut at the bound."""
+    plain = "".join(ch for ch in str(value) if plain_char(ch))
+    return plain if len(plain) <= limit else plain[:limit] + "…"
+
+
+def shown_line(line: str) -> str:
+    """Return one line of a message as plain text, its tabs kept and its length as it is."""
+    return "\t".join(
+        "".join(ch for ch in part if plain_char(ch)) for part in line.split("\t")
+    )
+
+
+def shown_path(path: str | Path) -> str:
+    """Return a path as a message prints it."""
+    return shown(path, PATH_SHOWN_LIMIT)
+
+
+def _shown_names(names: list[str]) -> str:
+    listed = ", ".join(shown(name) for name in names[:NAMES_SHOWN])
+    more = len(names) - NAMES_SHOWN
+    return f"{listed} and {more} more" if more > 0 else listed
 
 
 class LayoutError(Exception):
@@ -280,7 +316,7 @@ def unsafe_extension_path(ext_path: str) -> bool:
         or ext_path == "."
         or any(ch in ext_path for ch in '"[],\\')
         or ext_path != ext_path.strip()
-        or _CONTROL_RE.search(ext_path) is not None
+        or not all(plain_char(ch) for ch in ext_path)
         or ".." in Path(ext_path).parts
         or Path(ext_path).is_absolute()
     )
@@ -294,24 +330,25 @@ def read_harness_layout(target: str | Path) -> HarnessLayout:
     lt = Path(target) / "scripts" / "layout.toml"
     if not lt.is_file():
         return HarnessLayout("copy", False, None, ())
+    named = shown_path(lt)
     try:
         raw = lt.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         raise LayoutError(
-            f"{lt} could not be read ({exc})",
+            f"{named} could not be read ({shown(exc)})",
             "Make the file readable as UTF-8 text.",
         ) from None
     try:
         data = tomllib.loads(raw)
     except tomllib.TOMLDecodeError as exc:
         raise LayoutError(
-            f"{lt} is not valid TOML ({exc})",
+            f"{named} is not valid TOML ({shown(exc)})",
             "Correct the file where the parser's message points.",
         ) from None
     harness = data.get("harness", {})
     if not isinstance(harness, dict):
         raise LayoutError(
-            f"[harness] in {lt} is not a table",
+            f"[harness] in {named} is not a table",
             "Write it as the heading [harness] with its keys below.",
         )
 
@@ -320,22 +357,24 @@ def read_harness_layout(target: str | Path) -> HarnessLayout:
     channel = raw_channel if channel_declared else "copy"
     if channel not in CHANNELS:
         raise LayoutError(
-            f"{lt} [harness] channel {channel!r} is not one of {', '.join(CHANNELS)}",
+            f"{named} [harness] channel {shown(repr(channel))} is not one of "
+            f"{', '.join(CHANNELS)}",
             "Set the key to one of them.",
         )
 
-    tools = _declared_tools(lt, harness.get("tools"))
-    extensions = _declared_extensions(lt, harness.get("extensions", []))
+    tools = _declared_tools(named, harness.get("tools"))
+    extensions = _declared_extensions(named, harness.get("extensions", []))
     suites = harness.get("suites")
     if suites is not None and suites not in SUITE_MODES:
         raise LayoutError(
-            f"{lt} [harness] suites {suites!r} is not one of {', '.join(SUITE_MODES)}",
+            f"{named} [harness] suites {shown(repr(suites))} is not one of "
+            f"{', '.join(SUITE_MODES)}",
             "Set the key to one of them, or remove it.",
         )
     return HarnessLayout(channel, channel_declared, tools, extensions, suites)
 
 
-def _declared_tools(layout: Path, raw_tools: object) -> list[str] | None:
+def _declared_tools(layout: str, raw_tools: object) -> list[str] | None:
     if raw_tools is None:
         return None
     if not (
@@ -351,13 +390,13 @@ def _declared_tools(layout: Path, raw_tools: object) -> list[str] | None:
     if unknown:
         raise LayoutError(
             f"{layout} [harness] tools names unknown tool(s) "
-            f"{', '.join(unknown)}; the tools are {', '.join(ALL_TOOLS)}",
+            f"{_shown_names(unknown)}; the tools are {', '.join(ALL_TOOLS)}",
             "Correct each name, or remove it.",
         )
     return raw_tools
 
 
-def _declared_extensions(layout: Path, raw_exts: object) -> tuple[str, ...]:
+def _declared_extensions(layout: str, raw_exts: object) -> tuple[str, ...]:
     if not (isinstance(raw_exts, list) and all(isinstance(e, str) for e in raw_exts)):
         raise LayoutError(
             f"{layout} [harness] extensions is not a list of strings",
@@ -366,7 +405,7 @@ def _declared_extensions(layout: Path, raw_exts: object) -> tuple[str, ...]:
     bad = [e for e in raw_exts if unsafe_extension_path(e)]
     if bad:
         raise LayoutError(
-            f"{layout} [harness] extensions entry {bad[0]!r} is empty, "
+            f"{layout} [harness] extensions entry {shown(repr(bad[0]))} is empty, "
             "absolute, leads upwards, or carries unsafe characters",
             "Write each entry as a plain path relative to the project's top folder.",
         )

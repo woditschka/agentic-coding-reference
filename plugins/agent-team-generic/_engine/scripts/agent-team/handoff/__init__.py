@@ -121,6 +121,7 @@ from .non_goals import (
     non_goal_delta as non_goal_delta,
 )
 from .records import (
+    COORDINATOR as COORDINATOR,
     DESIGNER as DESIGNER,
     GRADER as GRADER,
     HUMAN as HUMAN,
@@ -136,6 +137,7 @@ from .records import (
     ROSTER_FLOOR as ROSTER_FLOOR,
     ROUTE_ENGINE as ROUTE_ENGINE,
     ROUTINE_IMPLEMENTER as ROUTINE_IMPLEMENTER,
+    SHIPPED_AGENTS as SHIPPED_AGENTS,
     SUBSTANTIVE as SUBSTANTIVE,
     BuildFailure as BuildFailure,
     BuildPass as BuildPass,

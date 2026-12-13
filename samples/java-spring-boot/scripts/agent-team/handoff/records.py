@@ -44,6 +44,21 @@ ROUTE_ENGINE = "route-engine"
 ROOT = "root"
 OVERRIDE_RULE = "override"
 GRADER = "change-grader"
+COORDINATOR = "pipeline-coordinator"
+# The agents the harness ships, by the names a dispatch carries. A project
+# adds reviewers in its layout and agents of its own as definition files.
+SHIPPED_AGENTS = frozenset(
+    (
+        *ROSTER_FLOOR,
+        IMPLEMENTER,
+        ROUTINE_IMPLEMENTER,
+        DESIGNER,
+        PRODUCT,
+        PLANNER,
+        GRADER,
+        COORDINATOR,
+    )
+)
 # Build retries and truncation continuations re-triage at the third strike;
 # the build-failure schema pins the same bound.
 RETRY_CAP = 3

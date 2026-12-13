@@ -83,6 +83,24 @@ message = 'grep the entire harness corpus*'
 reason = "The audit skill searches the project's own agent and skill files for stale references."
 
 [[rules]]
+id = 'AS1'
+path = 'skills/doctor/*'
+message = '*Both Codex files are project-owned*'
+reason = "The doctor checks the project's own two Codex files for the entries the harness needs. It reads no file outside the project."
+
+[[rules]]
+id = 'AS1'
+path = 'init/core/?codex/config.toml'
+message = '~/?codex/config.toml'
+reason = "A comment in the project's Codex config template. It says the template sets no sandbox or approval value, since one would outrank the user's own file. Nothing reads that file."
+
+[[rules]]
+id = 'AS1'
+path = 'registry.py'
+message = "*The project's ?codex/*"
+reason = "A comment. It says the project's two Codex files are project-owned and no surface of the harness."
+
+[[rules]]
 id = 'AS3'
 path = 'skills/audit-agents/*'
 message = 'skills/audit-agents/*'

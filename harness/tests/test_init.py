@@ -7,6 +7,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -571,6 +572,43 @@ class Scaffold(unittest.TestCase):
         self.assertIn("git", result.stderr)
         self.assertIn("rm -r --cached --ignore-unmatch", result.stderr)
 
+    def test_the_untrack_command_quotes_a_declared_extension(self):
+        extension = ".claude/skills/$(touch made)"
+        skill = self.target / ".claude/skills/tdd-workflow/SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text("x\n", encoding="utf-8")
+        layout = self.target / "scripts/layout.toml"
+        layout.parent.mkdir(parents=True)
+        layout.write_text(
+            f"[harness]\nchannel = 'manifest'\nextensions = ['{extension}']\n",
+            encoding="utf-8",
+        )
+        subprocess.run(["git", "init", "-q", str(self.target)], check=True)
+        subprocess.run(["git", "-C", str(self.target), "add", "-A"], check=True)
+        result = run_init(self.target, "go", channel="manifest")
+        command = next(
+            line for line in result.stderr.splitlines() if "rm -r --cached" in line
+        )
+        words = shlex.split(command)
+        self.assertEqual(words[:3], ["git", "-C", str(self.target)])
+        self.assertIn(f":!{extension}", words)
+        # Single quotes: a shell runs the substitution inside double quotes.
+        self.assertIn(f"':!{extension}'", command)
+
+    def test_the_untrack_command_names_no_folder_a_message_would_alter(self):
+        target = self.target.parent / (self.target.name + "\u200bx")
+        skill = target / ".claude/skills/tdd-workflow/SKILL.md"
+        skill.parent.mkdir(parents=True)
+        self.addCleanup(shutil.rmtree, target, ignore_errors=True)
+        skill.write_text("x\n", encoding="utf-8")
+        subprocess.run(["git", "init", "-q", str(target)], check=True)
+        subprocess.run(["git", "-C", str(target), "add", "-A"], check=True)
+        result = run_init(target, "go", channel="manifest")
+        lines = result.stderr.splitlines()
+        command = next(line for line in lines if "rm -r --cached" in line)
+        self.assertNotIn(" -C ", command)
+        self.assertIn("Run it from inside the project folder.", lines)
+
     def test_a_tracked_local_file_is_not_named_as_runtime(self):
         (self.target / ".DS_Store").write_text("x\n", encoding="utf-8")
         subprocess.run(["git", "init", "-q", str(self.target)], check=True)
@@ -662,6 +700,52 @@ THE_SHARED_GUARDS = (
 A_SPAWN_WITHOUT_AN_AGENT = json.dumps(
     {"tool_name": "collaborationspawn_agent", "tool_input": {"task_name": "a"}}
 )
+
+
+class HostileNames(unittest.TestCase):
+    """A folder name is the file system's text: it reaches a line as plain text."""
+
+    A_FOLDER_NAME = "pro\x1b[31mject\u202e\nfake: a line of its own"
+
+    def assert_plain(self, result):
+        for stream in (result.stdout, result.stderr):
+            self.assertNotIn("\x1b", stream)
+            self.assertNotIn("\u202e", stream)
+            self.assertNotIn("\nfake: a line of its own", stream)
+
+    def test_a_scaffold_and_its_repeat_print_the_folder_as_plain_text(self):
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        target = Path(holder.name) / self.A_FOLDER_NAME
+        target.mkdir()
+        for _ in range(2):
+            result = run_init(target, "generic")
+            self.assertIn("pro[31mjectfake: a line of its own", result.stdout)
+            self.assert_plain(result)
+
+    def test_a_refusal_prints_the_folder_as_plain_text(self):
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        target = Path(holder.name) / self.A_FOLDER_NAME
+        self.assert_plain(init_result(target, "generic"))
+        target.mkdir()
+        run_init(target, "generic", channel="copy")
+        refused = init_result(target, "generic", channel="marketplace")
+        self.assertNotEqual(refused.returncode, 0)
+        self.assert_plain(refused)
+
+    @unittest.skipIf(os.geteuid() == 0, "root writes through chmod 500")
+    def test_a_refused_write_names_the_path_as_plain_text(self):
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        target = Path(holder.name) / self.A_FOLDER_NAME
+        (target / "scripts").mkdir(parents=True)
+        (target / "scripts").chmod(0o500)
+        self.addCleanup((target / "scripts").chmod, 0o700)
+        refused = init_result(target, "generic")
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("init: stopped at ", refused.stderr)
+        self.assert_plain(refused)
 
 
 class CodexHookCommands(unittest.TestCase):

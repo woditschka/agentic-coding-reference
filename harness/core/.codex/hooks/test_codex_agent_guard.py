@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Codex agent guard: a spawn names its agent, and a reviewer's patch is refused."""
+"""The Codex agent guard: a spawn names its agent, and a patch is refused inside an agent that changes no file."""
 
 import importlib.util
 import json
@@ -27,6 +27,7 @@ SPAWN_TOOL = "collaborationspawn_agent"
 AN_OPAQUE_MESSAGE = "gAAAAABx"
 A_PATCH = "*** Begin Patch\n*** Add File: note.txt\n+hello\n*** End Patch"
 FLOOR = 'floor = ["code-quality-reviewer", "doc-reviewer"]\n'
+NO_EDIT = '[agents]\nno_edit = ["pipeline-coordinator", "change-grader"]\n'
 
 
 def spawn(tool_name=SPAWN_TOOL, **tool_input):
@@ -78,7 +79,7 @@ class ProjectCase(unittest.TestCase):
         )
         self.layout = self.root / "scripts" / "layout.toml"
         self.manifest.parent.mkdir(parents=True)
-        self.manifest.write_text(f"[reviewers]\n{FLOOR}", encoding="utf-8")
+        self.manifest.write_text(f"[reviewers]\n{FLOOR}{NO_EDIT}", encoding="utf-8")
 
     def define(self, *file_names):
         self.agents.mkdir(parents=True, exist_ok=True)
@@ -178,7 +179,7 @@ class Spawn(ProjectCase):
         reason(self.respond(spawn(task_name="a"), mode="other"))
 
 
-class ReviewerPatch(ProjectCase):
+class RefusedPatch(ProjectCase):
     MODE = "patch"
 
     def test_a_payload_that_cannot_be_read_passes(self):
@@ -192,6 +193,31 @@ class ReviewerPatch(ProjectCase):
         text = reason(self.respond(patch(agent_id="a1", agent_type="doc-reviewer")))
         self.assertIn("doc-reviewer is a reviewer", text)
         self.assertIn("review-feedback", text)
+
+    def test_a_patch_inside_an_agent_the_manifest_lists_is_denied_and_names_it(self):
+        for agent in ("pipeline-coordinator", "change-grader"):
+            with self.subTest(agent=agent):
+                text = reason(self.respond(patch(agent_id="a1", agent_type=agent)))
+                self.assertIn(f"{agent} changes no file", text)
+                self.assertNotIn("reviewer", text)
+                self.assertIn("engine", text)
+
+    def test_a_manifest_without_the_list_still_holds_the_reviewers(self):
+        self.manifest.write_text(f"[reviewers]\n{FLOOR}", encoding="utf-8")
+        self.assertEqual(self.respond(patch(agent_type="change-grader")), "")
+        reason(self.respond(patch(agent_type="doc-reviewer")))
+
+    def test_a_list_that_is_no_list_of_plain_names_holds_no_agent(self):
+        odd = "Change Grader\x1b[31m"
+        for listed in ("7", '"change-grader"', json.dumps([odd])):
+            with self.subTest(listed=listed[:20]):
+                self.manifest.write_text(
+                    f"[reviewers]\n{FLOOR}[agents]\nno_edit = {listed}\n",
+                    encoding="utf-8",
+                )
+                for agent in ("change-grader", odd):
+                    self.assertEqual(self.respond(patch(agent_type=agent)), "")
+                reason(self.respond(patch(agent_type="doc-reviewer")))
 
     def test_a_patch_at_the_root_or_inside_another_agent_passes(self):
         self.assertEqual(self.respond(patch()), "")

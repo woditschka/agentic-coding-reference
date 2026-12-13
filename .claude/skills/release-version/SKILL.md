@@ -96,10 +96,8 @@ and names the remedy.
    release means for a project that uses the harness. The notes of this
    release sit under `## [Unreleased]`; the script stamps them and refuses a
    cut without any.
-   - The style is stated once, in the root `AGENTS.md` § Changelog Entries:
-     one flat list of what a project notices, in its terms, closed by one
-     `**To upgrade:**` line. Follow it; the battery fails a section that
-     leaves the form.
+   - The style is stated once, in § Changelog style below. Follow it; the
+     battery fails a section that leaves the form.
    - Read what is already under the heading, then the commits since the
      baseline. Add a line for each change a project notices that has none,
      and order the list with the most disruptive first.
@@ -138,6 +136,28 @@ and names the remedy.
    release commit and the tag, the `marketplace` branch and its tag, asks once,
    runs the battery, then pushes all four.
    After the tag is pushed, a GitHub Release can be promoted from it later.
+
+## Changelog style
+
+`CHANGELOG.md` is written for a person whose project uses the harness, not for a maintainer. This section is the one statement of its style. The root `AGENTS.md` summarizes it, and the battery checks its form. It holds for a line written with a change as for the notes of a release.
+
+- **One flat list per release.** One line per change, the most disruptive first. No category headings: a rename or a refusal is a change and sits in the list.
+- **Only what a project notices.** A command, a file in the project, a refusal, a rename, a supported tool. The deck, the eval bench, the battery and the maintainer tooling stay in the milestone timeline.
+- **The project's terms.** A line says what the reader sees or does. The mechanism behind it belongs in the docs, behind a link when steps exist.
+- **One closing `**To upgrade:**` line.** The command, then anything the upgrade asks beyond it. Every release from 0.5.0 on has one, also when the command is all. The sections before 0.5.0 were written from the commit history and carry the list alone.
+- **Short.** One or two sentences per line. A release with two lines is complete.
+- **Written when the change is made.** The line goes under `## [Unreleased]` in the commit that makes the change. The release headings are stamped by `harness/release-version.sh`, never by hand.
+
+```markdown
+## [0.6.1] - 2026-12-05
+
+- `/ship` is now `/ship-it`. Claude Code reserves the name `/ship` and no longer loads the old skill.
+- `/new-feature` and `/next` ask before they drop a slice in progress.
+
+**To upgrade:** run `/materialize`, or `marketplace-setup` after the plugin update. It lists the old `ship` skill for removal.
+```
+
+The battery fails a release section with a sub-heading, with prose above the upgrade line, or without that line.
 
 ## Verdict format
 

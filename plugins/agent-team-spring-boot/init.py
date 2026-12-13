@@ -33,6 +33,7 @@ if sys.version_info < (3, 11):  # noqa: UP036  # pragma: no cover
 import importlib.util
 import json
 import re
+import shlex
 import subprocess
 import tomllib
 from dataclasses import dataclass, field
@@ -57,6 +58,9 @@ from registry import (  # noqa: E402
     logical_abspath,
     read_harness_layout,
     read_stamp,
+    shown,
+    shown_line,
+    shown_path,
 )
 
 # Where the engines sit beside this file: a clone of the reference, a plugin.
@@ -119,8 +123,8 @@ class InitError(Exception):
 
 
 def report(message: str) -> None:
-    """Write one line to stderr."""
-    print(message, file=sys.stderr)
+    """Write a message to stderr, each of its lines as plain text."""
+    print("\n".join(shown_line(line) for line in message.split("\n")), file=sys.stderr)
 
 
 @dataclass(frozen=True, slots=True)
@@ -248,7 +252,7 @@ def resolve_plan(request: Request) -> Plan:
     if not target.is_dir():
         raise InitError(
             FAILURE_EXIT,
-            f"init: the target directory {request.target_arg} does not exist, so "
+            f"init: the target directory {shown_path(request.target_arg)} does not exist, so "
             "nothing was written. Create it, or pass the path of an existing project.",
         )
     harness_version = request.harness_version or read_stamp(
@@ -337,7 +341,7 @@ def _channel_in_force(
     if request.channel_arg and request.channel_arg != declared.channel:
         raise InitError(
             FAILURE_EXIT,
-            f"init: {layout} already declares channel = "
+            f"init: {shown_path(layout)} already declares channel = "
             f"'{declared.channel}', and init keeps a declared channel, so nothing "
             "was written. Run init without the channel argument, or edit the "
             "declaration as the adoption guide's Distribution channels section "
@@ -383,7 +387,7 @@ def _tools_in_force(
     if named and set(requested) != set(in_force):
         raise InitError(
             FAILURE_EXIT,
-            f"init: {layout} {source} tools = [{', '.join(in_force)}], and the "
+            f"init: {shown_path(layout)} {source} tools = [{', '.join(in_force)}], and the "
             f"request names [{', '.join(requested)}], so nothing was written. "
             "Run init without the tools argument, or edit [harness] tools in "
             "that file.",
@@ -400,7 +404,7 @@ def has_harness_table(layout: Path) -> bool:
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
         raise InitError(
             FAILURE_EXIT,
-            f"init: {layout} could not be read as TOML ({exc}), so nothing was "
+            f"init: {shown_path(layout)} could not be read as TOML ({shown(exc)}), so nothing was "
             "written. Correct the file, then run init again.",
         ) from None
     return "harness" in data
@@ -656,8 +660,17 @@ def tracked_runtime_note(plan: Plan) -> str:
     )
     # --ignore-unmatch: a partial-tool project lacks some runtime paths, and
     # git rm fails atomically on the first non-matching pathspec.
-    hint = "".join(f' "{p}"' for p in runtime_paths + excludes)
-    report(f'  git -C "{plan.target}" rm -r --cached --ignore-unmatch{hint}')
+    # The line is pasted into a shell, and a folder name or a declared
+    # extension may hold shell syntax: every argument is quoted.
+    hint = "".join(f" {shlex.quote(p)}" for p in runtime_paths + excludes)
+    command = f"rm -r --cached --ignore-unmatch{hint}"
+    if shown_path(plan.target) == str(plan.target):
+        report(f"  git -C {shlex.quote(str(plan.target))} {command}")
+    else:
+        # A message prints the folder's name shortened or without some of its
+        # characters, and a command built from that would name another folder.
+        report(f"  git {command}")
+        report("Run it from inside the project folder.")
     return f", {len(tracked)} tracked-runtime-file(s)-need-untracking"
 
 
@@ -728,7 +741,7 @@ def main(argv: list[str]) -> int:
     except OSError as exc:
         # A refused write, as a sandbox gives for a protected settings file,
         # or any other file error of the scaffold.
-        where = f" at {exc.filename}" if exc.filename else ""
+        where = f" at {shown_path(exc.filename)}" if exc.filename else ""
         report(
             f"init: stopped{where}: {exc.strerror or exc}. Files scaffolded "
             "before it stay, and a second run keeps each as it is. Make the "
@@ -753,7 +766,7 @@ def main(argv: list[str]) -> int:
         f"init stack={plan.request.stack} channel={plan.channel} tools={plan.toml_array}: "
         f"{tally.created} created, {tally.skipped} pre-existing kept, "
         f"gitignore-block-appended={tally.appended}, "
-        f"harness-table-injected={tally.harness_injected}{tracked_note} → {plan.target}"
+        f"harness-table-injected={tally.harness_injected}{tracked_note} → {shown_path(plan.target)}"
     )
     return 0
 

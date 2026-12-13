@@ -658,6 +658,54 @@ class OlderInstall(InstallCase):
         )
         self.assertIn(AN_OWN_SKILL_FILE, self.files_of(HOME))
 
+    def test_an_extension_whose_files_were_moved_by_hand_is_renamed_too(self):
+        # Nothing was carried by the run, so the entry and its re-include
+        # line kept naming the folder the files had left.
+        self.an_older_install("claude")
+        home = self.project / HOME / AN_OWN_SKILL
+        home.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(self.project / CLAUDE_COPY / AN_OWN_SKILL, home)
+        ignore = self.project / ".gitignore"
+        with ignore.open("a", encoding="utf-8") as lines:
+            lines.write(f"!{CLAUDE_COPY}/{AN_OWN_SKILL}\n")
+        stdout = self.materialize()
+        self.assertIn(
+            f"skills: extension {CLAUDE_COPY}/{AN_OWN_SKILL} is now "
+            f"{HOME}/{AN_OWN_SKILL} in {LAYOUT}",
+            stdout,
+        )
+        layout = (self.project / LAYOUT).read_text(encoding="utf-8")
+        self.assertIn(f'extensions = ["{HOME}/{AN_OWN_SKILL}"]', layout)
+        self.assertIn(
+            f"!{HOME}/{AN_OWN_SKILL}", ignore.read_text(encoding="utf-8").splitlines()
+        )
+        self.assertIn(AN_OWN_SKILL_FILE, self.files_of(HOME))
+        self.assertNotIn(f"extension {CLAUDE_COPY}", self.materialize())
+
+    def test_a_renamed_re_include_leaves_every_other_line_of_gitignore_as_written(
+        self,
+    ):
+        # A line was split at a separator inside it, and its second half
+        # became a pattern of its own.
+        self.an_older_install("claude")
+        ignore = self.project / ".gitignore"
+        kept = ignore.read_text(encoding="utf-8")
+        others = "# keep secrets out\u2028!.env\n# a form feed\x0c!.key\nbuild/\n"
+        ignore.write_text(
+            kept + others + f"!{CLAUDE_COPY}/{AN_OWN_SKILL}\n", encoding="utf-8"
+        )
+        self.materialize()
+        after = ignore.read_bytes().decode("utf-8")
+        self.assertIn(others + f"!{HOME}/{AN_OWN_SKILL}\n", after)
+
+    def test_an_extension_in_the_claude_folder_alone_keeps_its_entry(self):
+        # A declared path with no file in the home is not guessed at.
+        self.an_older_install("claude")
+        shutil.rmtree(self.project / CLAUDE_COPY / AN_OWN_SKILL)
+        before = (self.project / LAYOUT).read_text(encoding="utf-8")
+        self.assertNotIn("skills: extension", self.materialize())
+        self.assertEqual((self.project / LAYOUT).read_text(encoding="utf-8"), before)
+
     def test_the_re_include_lines_of_a_carried_extension_are_renamed(self):
         self.an_older_install("claude")
         ignore = self.project / ".gitignore"

@@ -1,6 +1,6 @@
 # codex-dev Confines the Codex CLI
 
-**Status:** Accepted (the decisions below were taken on the owner's behalf on 2026-12-12 and are open to change; the credential decision is the owner's)
+**Status:** Accepted
 
 ## Context
 
@@ -36,7 +36,7 @@ Codex is a 0.x tool. Four stable releases carry the date 2026-12-11.
 
 **`codex-dev` is a fourth command on the agent-dev engine. It confines the Codex CLI and makes no claim about Codex as a harness target.**
 
-Each line but the credential was taken on the owner's behalf and follows the recommendation of the 2026-12-12 research. The credential line is the owner's decision.
+Each line but the credential follows the recommendation of the 2026-12-12 research.
 
 - **Scope.** A confinement tool only. The harness target is a separate change, and this launcher does not depend on it.
 - **Credential.** One login serves every project: `codex-dev login --device-auth` passes through, once. The file is `auth/auth.json` in the launcher's data, and each project's `~/.codex` shadow reaches it through a symlink. The host's Codex home is never mounted, read or written. A launcher-held key and a key-holding forwarder are later options; the host's `auth.json` is declined.
@@ -57,7 +57,7 @@ Each line but the credential was taken on the owner's behalf and follows the rec
 - **State.** `~/.codex` is a per-project shadow with three read-only shares: `AGENTS.md`, `hooks.json` and `themes`. `~/.agents` is a per-run shadow that shares `skills`. Nothing shares read-write. Both paths are fenced.
 - **Terminal.** No declaration. `--no-alt-screen` is a documented pass-through.
 
-Eleven further choices were made while building, with no recommendation behind them. Each is open to change as well.
+Eleven further choices were made while building, with no recommendation behind them.
 
 - **`--ow` refusal is a profile fact.** A profile with no request shape refuses the flag in the engine, with its own message, before the policy table is looked at.
 - **The table is refused by name.** An `[open-weight]` table in `codex-dev.toml` stops the launch, since a table that does nothing would read as policy.

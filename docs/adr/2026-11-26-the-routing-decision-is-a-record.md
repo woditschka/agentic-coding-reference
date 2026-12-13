@@ -1,6 +1,8 @@
 # The Routing Decision Is a Record
 
-**Status:** Accepted
+**Status:** Accepted (the override refuses a name that is no agent of the project, by [2026-12-13](2026-12-13-an-override-names-an-agent-of-the-project.md))
+
+> Amendment 2026-12-13 ([an override names an agent of the project](2026-12-13-an-override-names-an-agent-of-the-project.md)): `route-override` also refuses a name the project carries no agent for. The record's form and the other refusals stand.
 
 ## Context
 

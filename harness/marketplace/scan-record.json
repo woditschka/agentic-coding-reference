@@ -3,9 +3,12 @@
   "plugins": {
     "agent-team-generic": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "7c670b67a1dff2aaa12312a9a85a703abb9127072b4e9e88fb8b37916ef5e1d4",
+      "digest": "0a6b1f3ef94f3543c0a2bd1883f6bd6e37f49bb39af3e698ef152469e6027a2a",
       "findings": {
+        "AS1 init/core/.codex/config.toml": 1,
+        "AS1 registry.py": 1,
         "AS1 skills/audit-agents/SKILL.md": 1,
+        "AS1 skills/doctor/SKILL.md": 1,
         "AS1 skills/materialize/procedure.md": 1,
         "AS3 retired-paths.txt": 1,
         "AS3 skills/audit-agents/SKILL.md": 2,
@@ -14,7 +17,7 @@
         "AST4 _engine/scripts/agent-team/backlog.py": 1,
         "AST4 _engine/scripts/agent-team/gitcall.py": 1,
         "AST4 _engine/scripts/agent-team/handoff/grading_engine.py": 1,
-        "AST4 init.py": 3,
+        "AST4 init.py": 1,
         "AST4 verify-install.py": 1,
         "AST7 _engine/scripts/agent-team/handoff.py": 2,
         "BH1 hooks/hooks.json": 1,
@@ -46,16 +49,19 @@
       ],
       "score": 100,
       "severities": {
-        "HIGH": 11,
+        "HIGH": 14,
         "LOW": 3,
-        "MEDIUM": 23
+        "MEDIUM": 21
       }
     },
     "agent-team-go": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "03c4a01ef93ce3dbad49c427fe89cfa9fa7252a503827d97a8069f8d7e9dc3d2",
+      "digest": "cf954b8edeef2f7d97ee83829edf104cd8099872d7fc1b17f0c68bd5ee0f0eea",
       "findings": {
+        "AS1 init/core/.codex/config.toml": 1,
+        "AS1 registry.py": 1,
         "AS1 skills/audit-agents/SKILL.md": 1,
+        "AS1 skills/doctor/SKILL.md": 1,
         "AS1 skills/materialize/procedure.md": 1,
         "AS3 retired-paths.txt": 1,
         "AS3 skills/audit-agents/SKILL.md": 2,
@@ -64,7 +70,7 @@
         "AST4 _engine/scripts/agent-team/backlog.py": 1,
         "AST4 _engine/scripts/agent-team/gitcall.py": 1,
         "AST4 _engine/scripts/agent-team/handoff/grading_engine.py": 1,
-        "AST4 init.py": 3,
+        "AST4 init.py": 1,
         "AST4 verify-install.py": 1,
         "AST7 _engine/scripts/agent-team/handoff.py": 2,
         "BH1 hooks/hooks.json": 1,
@@ -97,16 +103,19 @@
       ],
       "score": 100,
       "severities": {
-        "HIGH": 11,
+        "HIGH": 14,
         "LOW": 3,
-        "MEDIUM": 26
+        "MEDIUM": 24
       }
     },
     "agent-team-spring-boot": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "56381900a5d1e9474e7f24de4c75fc67aaf7152388af0b0e7b11da5150f2e71c",
+      "digest": "699e7af05168fadf6cbcc1a32a1ba99031b4da91e365f0b009415ecb633bce04",
       "findings": {
+        "AS1 init/core/.codex/config.toml": 1,
+        "AS1 registry.py": 1,
         "AS1 skills/audit-agents/SKILL.md": 1,
+        "AS1 skills/doctor/SKILL.md": 1,
         "AS1 skills/materialize/procedure.md": 1,
         "AS3 retired-paths.txt": 1,
         "AS3 skills/audit-agents/SKILL.md": 2,
@@ -115,7 +124,7 @@
         "AST4 _engine/scripts/agent-team/backlog.py": 1,
         "AST4 _engine/scripts/agent-team/gitcall.py": 1,
         "AST4 _engine/scripts/agent-team/handoff/grading_engine.py": 1,
-        "AST4 init.py": 3,
+        "AST4 init.py": 1,
         "AST4 verify-install.py": 1,
         "AST7 _engine/scripts/agent-team/handoff.py": 2,
         "BH1 hooks/hooks.json": 1,
@@ -148,9 +157,9 @@
       ],
       "score": 100,
       "severities": {
-        "HIGH": 11,
+        "HIGH": 14,
         "LOW": 3,
-        "MEDIUM": 26
+        "MEDIUM": 24
       }
     }
   },

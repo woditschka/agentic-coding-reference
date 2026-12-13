@@ -24,6 +24,7 @@ import importlib
 import json
 import os
 import re
+import shlex
 import tomllib
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
@@ -241,6 +242,21 @@ CODEX_LOG_GUARD = ".claude/hooks/handoff-log-guard.py"
 CODEX_STOP_GUARD = ".claude/hooks/intake-stop-guard.py"
 # A matcher is project-supplied text: one longer than this is not read.
 CODEX_MATCHER_CHARS = 512
+# The agent guard answers in the mode its one argument names, and reads an
+# absent or unknown argument as the spawn mode. An entry that names the
+# script without its mode therefore runs the spawn guard: on the patch tool
+# it denies every patch, and at session start it prints a denial as context.
+CODEX_SPAWN_MODE = "spawn"
+CODEX_GUARD_MODES = (CODEX_SPAWN_MODE, "patch", "session")
+# A hook command is read as the shell splits it, and never run. A run of the
+# guard is a simple command that names the script, or a variable assigned its
+# path, after an interpreter or as its first word. The mode is the word after.
+_CODEX_PUNCTUATION = frozenset("();<>|&")
+_CODEX_COMMAND_BREAKS = frozenset({"{", "}", "then", "else", "do"})
+_CODEX_LEADING_WORDS = frozenset({"if", "elif", "while", "!", "exec", "env", "command"})
+_CODEX_INTERPRETER = re.compile(r"(?:.*/)?python[0-9.]*")
+_CODEX_ASSIGNMENT = re.compile(r"([A-Za-z_]\w*)=(.*)", re.DOTALL)
+_CODEX_VARIABLE = re.compile(r"\$(?:(\w+)|\{(\w+)\})")
 
 
 @dataclass(frozen=True)
@@ -253,6 +269,9 @@ class CodexGuard:
     # Relative to the project root, as the hook command names it.
     script: str
     exposure: str
+    # The argument the command passes the script; empty for a script that
+    # takes none.
+    mode: str = ""
 
 
 CODEX_GUARDS = (
@@ -261,12 +280,14 @@ CODEX_GUARDS = (
         tools=CODEX_SPAWN_TOOLS,
         script=CODEX_AGENT_GUARD,
         exposure="start a harness agent without its definition",
+        mode=CODEX_SPAWN_MODE,
     ),
     CodexGuard(
         event="PreToolUse",
         tools=("apply_patch",),
         script=CODEX_AGENT_GUARD,
-        exposure="let a reviewer change a file with the patch tool",
+        exposure="let an agent that changes no file use the patch tool",
+        mode="patch",
     ),
     CodexGuard(
         event="PreToolUse",
@@ -285,6 +306,7 @@ CODEX_GUARDS = (
         tools=(),
         script=CODEX_AGENT_GUARD,
         exposure="start without the rule and the roster for starting agents",
+        mode="session",
     ),
 )
 
@@ -2740,7 +2762,8 @@ def _codex_hook_results(root: Path) -> list[Result]:
             "codex-config",
             f"{CODEX_HOOKS} registers no {guard.event} hook"
             f"{' on ' + ' and '.join(guard.tools) if guard.tools else ''} that "
-            f"runs {guard.script}, so a Codex session can {guard.exposure}. "
+            f"runs {guard.script}{' ' + guard.mode if guard.mode else ''}, so "
+            f"a Codex session can {guard.exposure}. "
             f"Copy the entry from harness/init/core/{CODEX_HOOKS} in the "
             "reference.",
         )
@@ -2778,8 +2801,7 @@ def _registers_codex_guard(events: object, guard: CodexGuard) -> bool:
     running = [
         group
         for group in (groups if isinstance(groups, list) else [])
-        if isinstance(group, dict)
-        and _codex_group_runs(group.get("hooks"), guard.script)
+        if isinstance(group, dict) and _codex_group_runs(group.get("hooks"), guard)
     ]
     if not guard.tools:
         return bool(running)
@@ -2800,13 +2822,90 @@ def _codex_matcher_selects(matcher: object, tool: str) -> bool:
     return tool in matcher.split("|")
 
 
-def _codex_group_runs(hooks: object, script: str) -> bool:
+def _codex_group_runs(hooks: object, guard: CodexGuard) -> bool:
     return any(
         isinstance(hook, dict)
         and isinstance(hook.get("command"), str)
-        and re.search(rf"(?<![\w.-]){re.escape(script)}(?![\w.-])", hook["command"])
+        and re.search(
+            rf"(?<![\w.-]){re.escape(guard.script)}(?![\w.-])", hook["command"]
+        )
+        and _codex_command_runs_mode(hook["command"], guard)
         for hook in (hooks if isinstance(hooks, list) else [])
     )
+
+
+def _codex_command_runs_mode(command: str, guard: CodexGuard) -> bool:
+    """Tell whether every run of the guard's script in a hook command is in the guard's mode."""
+    if not guard.mode:
+        return True
+    modes = {
+        _codex_mode_of(argument)
+        for argument in _codex_script_arguments(command, guard.script)
+    }
+    return modes == {guard.mode}
+
+
+def _codex_mode_of(argument: str | None) -> str:
+    """Return the mode the guard runs in for an argument; empty when the argument is known at run time alone."""
+    if argument is None:
+        return CODEX_SPAWN_MODE
+    if "$" in argument or "`" in argument:
+        return ""
+    # The guard reads an argument that names no mode as the spawn mode.
+    return argument if argument in CODEX_GUARD_MODES else CODEX_SPAWN_MODE
+
+
+def _codex_script_arguments(command: str, script: str) -> list[str | None]:
+    """Return the first argument of each run of the script in a hook command; None for a run without one."""
+    arguments: list[str | None] = []
+    holders: set[str] = set()
+    for words in _codex_simple_commands(command):
+        rest = list(words)
+        while rest and (assigned := _CODEX_ASSIGNMENT.fullmatch(rest[0])):
+            rest.pop(0)
+            if _codex_names_script(assigned.group(2), script, holders):
+                holders.add(assigned.group(1))
+        while rest and rest[0] in _CODEX_LEADING_WORDS:
+            rest.pop(0)
+        if rest and _CODEX_INTERPRETER.fullmatch(rest[0]):
+            rest.pop(0)
+            while rest and rest[0].startswith("-"):
+                rest.pop(0)
+        if rest and _codex_names_script(rest[0], script, holders):
+            arguments.append(rest[1] if len(rest) > 1 else None)
+    return arguments
+
+
+def _codex_names_script(word: str, script: str, holders: set[str]) -> bool:
+    variable = _CODEX_VARIABLE.fullmatch(word)
+    if variable is not None:
+        return (variable.group(1) or variable.group(2)) in holders
+    return word == script or word.endswith("/" + script)
+
+
+def _codex_simple_commands(command: str) -> Iterator[list[str]]:
+    """Yield the words of each simple command, as a POSIX shell splits the text; none when it cannot be split."""
+    lexer = shlex.shlex(
+        command.replace("\\\n", " ").replace("\n", " ; "),
+        posix=True,
+        punctuation_chars=True,
+    )
+    lexer.whitespace_split = True
+    try:
+        tokens = list(lexer)
+    except ValueError:
+        return
+    words: list[str] = []
+    for token in tokens:
+        if set(token) <= _CODEX_PUNCTUATION or token in _CODEX_COMMAND_BREAKS:
+            # A redirection ends the arguments as a separator does.
+            if words:
+                yield words
+            words = []
+        else:
+            words.append(token)
+    if words:
+        yield words
 
 
 def check_version_skew(root: Path, version_date_file: Path) -> list[Result]:

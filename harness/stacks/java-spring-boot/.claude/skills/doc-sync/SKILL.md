@@ -26,7 +26,7 @@ Synchronize `docs/prd.md` and `docs/system-design.md` with the current codebase.
 
 ### Phase 1: Explore Current Codebase
 
-Build a complete picture of what is implemented — via a read-only exploration subagent where the tool offers one (Claude Code: Explore), else by reading directly:
+Build a complete picture of what is implemented — via a read-only exploration subagent where the tool offers one the project admits (Claude Code: Explore), else by reading directly:
 
 1. Read all Java source files under the `prod_roots` declared in `scripts/layout.toml` -- note every class, record, field, method
 2. Read `src/main/resources/application.yml` for configuration properties

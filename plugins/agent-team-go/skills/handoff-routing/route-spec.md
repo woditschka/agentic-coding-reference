@@ -204,7 +204,7 @@ Routing:
 
 `route --record` appends the decision it prints as a `route-decision` record: `decision`, `rule`, `next`, the `then` owners, and `basis`, the ledger length it read. The engine is its author, and the agent append path refuses the type. A repeated halt or `escalate` decision appends nothing. A repeated dispatch is recorded again, which is how `route` counts an agent that returns nothing. A decision about the call itself (`unknown-req-id`, `dirty-log`, `halt-standing`) is never recorded. The record is not substantive: the rows that route on agent records skip it. The paragraphs below name what reads it; each holds only for a slice that records its decisions.
 
-**The named start.** The append gate refuses a `dispatch-start` whose author the slice's latest `route-decision` does not name. A slice with none is ungated. A refused start ends that dispatch: the agent does no work and reports the refusal. `route-override --req-id <id> --next <agent> --reason <text>` records a dispatch a human or the coordinator orders off the table, with rule `override` and author `root`; the named agent may then start. The command refuses `human` or any name that is no agent name, a slice with no records, and a slice whose halt has no answer. Root dispatches the named agent straight after the override, and runs `route --record` again only after that agent returns. The bounce cap also reads the record: a recorded dispatch naming an author counts as a fresh attempt.
+**The named start.** The append gate refuses a `dispatch-start` whose author the slice's latest `route-decision` does not name. A slice with none is ungated. A refused start ends that dispatch: the agent does no work and reports the refusal. `route-override --req-id <id> --next <agent> --reason <text>` records a dispatch a human, the coordinator or a root-applied procedure orders off the table, with rule `override` and author `root`; the named agent may then start. The command refuses `human`, a name that is not shaped as an agent name or is no agent of the project, a slice with no records, and a slice whose halt has no answer. An agent of the project is one the harness ships, a reviewer the layout adds, or one with a definition file in a tool's agents folder. Root dispatches the named agent straight after the override, and runs `route --record` again only after that agent returns. The bounce cap also reads the record: a recorded dispatch naming an author counts as a fresh attempt.
 
 **The standing halt.** While a `blocked` `route-decision` of a standing rule has no answer, `route` returns `halt-standing` for that requirement, with the halt's `halt_line` and `halt_rule`. No agent record, no question to the human, no later decision and no override lifts it; only the answer does. The check runs before every other row. A halt holds its own requirement: another requirement in the same ledger routes on its own records. The standing rules are:
 
@@ -240,7 +240,7 @@ Each recovery ladder is bounded on its own. Five ceilings bound what they compos
 
 | Rule | Halts when |
 |---|---|
-| `bounce-non-convergence` | a fourth `prd-entry`, `design-block`, `build-pass` or `build-failure` in a row fails its gate, each after a fresh dispatch of its author |
+| `bounce-non-convergence` | a fourth `prd-entry`, `design-block`, `build-pass` or `build-failure` in a row fails its gate, each after a fresh dispatch of its author; a record the engine's recorded decisions show was not bounced ends the row |
 | `retriage-non-convergence` | a fourth superseding `design-block` follows one `prd-entry` |
 | `abort-repeat` | the implementer aborts a second time with the same reason on one slice; `prerequisite-missing` halts on its own rule |
 | `consultation-non-convergence` | one author raises a sixth `consultation-request` on one `design-block` |
@@ -344,7 +344,7 @@ Substantive records (closed enum): `build-pass`, `build-failure`, `review-feedba
 
 Detection reads `.scratch/handoff.jsonl` alone; `route` fires the implementer's and the experts' recovery rows the moment the rule is satisfied, and the coordinator fires recovery on `escalate` states.
 
-`pipeline-coordinator` is exempt from the contract — its output is a routing recommendation in the response stream, not a substantive `.scratch/` record, so "start without substantive record" would always fire. The terminal `change-grader` is exempt: its verdict's value never routes, and `route` re-dispatches it on features without a verdict (`grade-continue`), or with no record at all. Built-in agents not defined under `.claude/agents/` (e.g. `general-purpose`, `Explore`) are out of scope for this contract; root carries the dispatch-discipline for those per `AGENTS.md` § Tool-call budget.
+`pipeline-coordinator` is exempt from the contract — its output is a routing recommendation in the response stream, not a substantive `.scratch/` record, so "start without substantive record" would always fire. The terminal `change-grader` is exempt: its verdict's value never routes, and `route` re-dispatches it on features without a verdict (`grade-continue`), or with no record at all. A tool's built-in agents, which have no definition file in the project, are out of scope for this contract.
 
 ### Continuation steps
 

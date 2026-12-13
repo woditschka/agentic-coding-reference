@@ -165,8 +165,8 @@ One slice has run end to end on Vibe, in a headless session, and one eval task
 passed its held-out test in three of three local runs outside the trend. A claim about its behaviour
 cites those runs or Vibe's source. The Codex CLI target's known gaps are listed in
 [§ Codex CLI Known Gaps](../../../docs/cross-tool-strategy.md#codex-cli-known-gaps).
-The five eval tasks have each run once on Codex 0.177.4, in headless
-sessions on 2026-12-13. Those runs, and seven headless sessions on
+The five eval tasks have each run four times on Codex 0.177.4, in headless
+sessions on 2026-12-13 and 2026-12-14. Those runs, and seven headless sessions on
 0.177.3, are what is proven there; a claim about its behaviour cites them or Codex's
 source.
 

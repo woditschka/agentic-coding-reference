@@ -1,6 +1,8 @@
 # A Review Counts Only for Current Inputs, and Recovery Is Bounded
 
-**Status:** Accepted
+**Status:** Accepted (the bounce count reads the recorded decisions since 2026-12-13; see note)
+
+> Amendment 2026-12-13: `bounce-non-convergence` stops counting at a record the engine's recorded decisions show was not sent back at its gate. A record with no recorded decision after it still counts. A loop a human keeps alive by override after a passed gate is not capped; each round needs a typed override.
 
 ## Context
 

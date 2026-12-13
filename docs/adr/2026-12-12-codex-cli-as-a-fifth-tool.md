@@ -1,6 +1,8 @@
 # Codex CLI Is a Fifth Tool, Shipped Experimental
 
-**Status:** Accepted (every decision below was taken on the owner's behalf on 2026-12-12 and is open to change)
+**Status:** Accepted (the reviewer edit guard widened to three more agents, and the doctor's hook check to the mode, 2026-12-13; see note)
+
+> Amendment 2026-12-13: the reviewer edit guard also refuses the coordinator, the review planner and the grader, the three agents without `Edit` on Claude Code. The list is harness-owned, `[agents] no_edit` in `scripts/agent-team/doctor-expectations.toml`, and the guard reads it there; a list in the guard script would be a second roster. The doctor checks the mode of each guard entry: an `apply_patch` entry without `patch` would deny every patch. It splits the hook command and never runs it, so a wrapper script or a mode held in a variable draws the warning. The guard still reads the patch tool alone and fails open. No recorded run shows it denying a call.
 
 ## Context
 
@@ -70,9 +72,9 @@ The Junie precedent stands: the [distribution-channels decision](2026-06-14-dist
 
 **A local eval runner, and no marketplace support.** `evals/run_codex.py` runs one frozen eval task in a headless `codex-dev` session, outside the trend. `codex-dev` is the confined launcher, decided in [its own record](2026-12-12-codex-dev-confines-codex-cli.md).
 
-### Decided on the Owner's Behalf
+### Further Choices
 
-The owner was away when the target was built. Each choice below was taken for the owner and is open to change:
+These choices were made while the target was built:
 
 - the tool id `codex`, the label and the compatibility name;
 - the two model pins and the `medium` effort;

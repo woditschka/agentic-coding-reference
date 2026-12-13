@@ -229,3 +229,6 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-12-12** — Add `codex-dev`, a fourth confined launcher, for OpenAI's Codex CLI; one login serves every project ([ADR](adr/2026-12-12-codex-dev-confines-codex-cli.md)).
 - **2026-12-12** — Move the skills to `.agents/skills`, which four tools read themselves, with a generated copy for Claude Code; no project holds a link ([ADR](adr/2026-12-12-the-skills-tree-follows-the-tools.md)).
 - **2026-12-13** — Add a local eval runner for Codex CLI; each of the five tasks runs once, and the four with a held-out test pass.
+- **2026-12-13** — Refuse the patch tool to every Codex CLI agent that changes no file; the doctor checks each guard entry's mode ([ADR](adr/2026-12-12-codex-cli-as-a-fifth-tool.md)).
+- **2026-12-13** — Refuse a route override that names no agent of the project ([ADR](adr/2026-12-13-an-override-names-an-agent-of-the-project.md)).
+- **2026-12-13** — Rewrite the managed rules chapter with each section's intent first; `owners-page-param` passed in four of four runs across Claude Code, Codex CLI and Mistral Vibe.

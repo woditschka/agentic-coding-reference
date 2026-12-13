@@ -298,9 +298,9 @@ NVIDIA SkillSpector 2.13.9 scanned each plugin directory statically (`--no-llm`)
 
 | Plugin | Findings | Critical | High | Score | With the shipped baseline |
 |---|---|---|---|---|---|
-| `agent-team-generic` | 37 | 0 | 11 | 100 | none open, score 0, caution |
-| `agent-team-go` | 40 | 0 | 11 | 100 | none open, score 0, caution |
-| `agent-team-spring-boot` | 40 | 0 | 11 | 100 | none open, score 0, caution |
+| `agent-team-generic` | 38 | 0 | 14 | 100 | none open, score 0, caution |
+| `agent-team-go` | 41 | 0 | 14 | 100 | none open, score 0, caution |
+| `agent-team-spring-boot` | 41 | 0 | 14 | 100 | none open, score 0, caution |
 
 The rating is a sound cue to read before installing. Three files in each plugin serve that reading:
 
@@ -348,7 +348,7 @@ A heredoc `append` cannot pass on the allow-list, so the classifier judges it; o
 
 [`codex-cli.md`](codex-cli.md) states what differs on this target and why; this section is the setup.
 
-A project may select the Codex CLI target, and it is experimental. It is built from the source and help text of Codex CLI 0.177.3 and undated documentation fetched 2026-12-12, and passes the battery. The five eval tasks have each run once on it, in headless `codex-dev` sessions on 2026-12-13, outside the trend. The four with a held-out test passed. The known gaps are listed in [`cross-tool-strategy.md` § Codex CLI Known Gaps](cross-tool-strategy.md#codex-cli-known-gaps).
+A project may select the Codex CLI target, and it is experimental. It is built from the source and help text of Codex CLI 0.177.3 and undated documentation fetched 2026-12-12, and passes the battery. The five eval tasks have each run four times on it, in headless `codex-dev` sessions on 2026-12-13 and 2026-12-14, outside the trend. The four with a held-out test passed. The known gaps are listed in [`cross-tool-strategy.md` § Codex CLI Known Gaps](cross-tool-strategy.md#codex-cli-known-gaps).
 
 1. **Trust the project.** Codex reads `.codex/agents/`, `.codex/config.toml` and `.codex/hooks.json` in a trusted project only. An interactive `codex` asks on first start. A headless `codex exec` takes `--trust`, which records the trust in the user's Codex config.
 2. **Review the hooks.** With `--trust` alone no project hook ran (0.177.3, 2026-12-12), so a session without the review runs with no guard. The documentation says a changed hook is skipped until reviewed again. Read from documentation, unobserved. If the hash covers the registration alone, an upgrade asks nothing and the review does not cover the script. Whether Codex reports a skipped hook was not recorded. The doctor cannot see hook trust and passes with every guard skipped.

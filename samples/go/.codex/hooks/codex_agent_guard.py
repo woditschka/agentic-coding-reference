@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
-"""Hold a Codex CLI session to starting agents by name, and a reviewer to patching no file.
+"""Hold a Codex CLI session to starting agents by name, and an agent that changes no file to patching none.
 
 Codex CLI starts an agent from its definition only when a spawn names it as
 `agent_type`. Without one the first tool generation starts a copy of the root
 session or the built-in default agent; the second generation, the one
 observed, was not read. A Codex agent file also grants and withholds no
-tool, so a reviewer holds the patch tool. Three Codex hooks run this script,
+tool, so every agent holds the patch tool. Three Codex hooks run this script,
 each naming its mode as the one argument:
 
 * `session`, on `SessionStart`, prints the rule and the roster as context for
   the session. It is advice, and carries no decision.
 * `patch`, on `PreToolUse` for `apply_patch`, denies the call inside an agent
-  whose `agent_type` is one of the project's reviewers, and passes every
-  other call. A shell command that writes a file is not read. This mode
-  fails open: a payload or a roster that cannot be read passes.
+  whose `agent_type` is one of the project's reviewers or one of the agents
+  the manifest lists as changing no file, and passes every other call. A
+  shell command that writes a file is not read. This mode fails open: a
+  payload or a roster that cannot be read passes.
 * `spawn`, on `PreToolUse` for the spawn tool, denies a spawn whose
   `agent_type` is not the name of a definition under `.codex/agents/`. This
   mode fails closed: a payload that cannot be read denies. An argument that
@@ -23,8 +24,9 @@ The roster is the directory: every definition under `.codex/agents/`, the
 project's own beside the harness's. A built-in Codex agent that the project
 does not define is refused. The reviewers are the ones the doctor reads: the
 floor in `scripts/agent-team/doctor-expectations.toml` and `extra_reviewers`
-in `scripts/layout.toml`. The project is the folder two above this file's,
-so the session's working directory plays no part.
+in `scripts/layout.toml`. The other agents that change no file are `no_edit`
+under `[agents]` in the same manifest. The project is the folder two above
+this file's, so the session's working directory plays no part.
 """
 
 import sys
@@ -82,6 +84,11 @@ PATCH_REFUSED = (
     "the patch was refused and nothing was written. Report the finding in "
     "the review-feedback record instead."
 )
+PATCH_REFUSED_NO_EDIT = (
+    f"{PROGRAM}: {{agent}} changes no file, so the patch was refused and "
+    "nothing was written. Return the result in the reply, or append the "
+    "agent's record through the engine."
+)
 
 # A file name or a declared name reaches the model's context, so only a plain
 # name is listed or printed, and only so many of them.
@@ -133,11 +140,16 @@ def _names(table: dict[str, object], section: str, key: str) -> set[str]:
     }
 
 
-def reviewers(project: Path = PROJECT) -> set[str]:
+def reviewers(manifest: dict[str, object], project: Path = PROJECT) -> set[str]:
     """Return the project's reviewer names: the manifest's floor and the layout's extras."""
-    floor = _names(_table(project / MANIFEST), "reviewers", "floor")
+    floor = _names(manifest, "reviewers", "floor")
     extras = _names(_table(project / LAYOUT), "harness", "extra_reviewers")
     return floor | extras
+
+
+def no_edit_agents(manifest: dict[str, object]) -> set[str]:
+    """Return the names the manifest lists as changing no file, beside the reviewers."""
+    return _names(manifest, "agents", "no_edit")
 
 
 def is_defined(name: str, project: Path = PROJECT) -> bool:
@@ -176,9 +188,14 @@ def _payload(payload_text: str) -> dict[str, object]:
 
 def _patch_response(payload: dict[str, object], project: Path) -> str:
     agent = payload.get("agent_type")
-    if not isinstance(agent, str) or agent not in reviewers(project):
+    if not isinstance(agent, str):
         return ""
-    return denial(PATCH_REFUSED.format(agent=agent))
+    manifest = _table(project / MANIFEST)
+    if agent in reviewers(manifest, project):
+        return denial(PATCH_REFUSED.format(agent=agent))
+    if agent in no_edit_agents(manifest):
+        return denial(PATCH_REFUSED_NO_EDIT.format(agent=agent))
+    return ""
 
 
 def _spawn_response(payload: dict[str, object], project: Path) -> str:

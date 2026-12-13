@@ -391,6 +391,67 @@ class LayoutParsing(unittest.TestCase):
         self.assertFalse((target / ".claude/skills").exists())
 
 
+class HostileNames(unittest.TestCase):
+    """A folder name is the file system's text: it reaches a line as plain text."""
+
+    A_FOLDER_NAME = "pro\x1b[31mject\u202e\nfake: a line of its own"
+
+    def a_project(self, layout):
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        target = Path(holder.name) / self.A_FOLDER_NAME
+        (target / "scripts").mkdir(parents=True)
+        (target / "scripts/layout.toml").write_text(layout, encoding="utf-8")
+        return target
+
+    def assert_plain(self, result):
+        for stream in (result.stdout, result.stderr):
+            self.assertNotIn("\x1b", stream)
+            self.assertNotIn("\u202e", stream)
+            self.assertNotIn("\nfake: a line of its own", stream)
+
+    def test_an_install_and_its_preview_print_the_folder_as_plain_text(self):
+        target = self.a_project(COPY_LAYOUT)
+        for flags in (("--dry-run",), ("--no-verify",)):
+            with self.subTest(flags=flags):
+                result = run_script("generic", str(target), *flags)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("pro[31mjectfake: a line of its own", result.stdout)
+                self.assert_plain(result)
+
+    def test_a_refusal_prints_the_folder_as_plain_text(self):
+        target = self.a_project(COPY_LAYOUT + f'tools = ["{UNKNOWN_TOOL}"]\n')
+        result = run_script("generic", str(target))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(UNKNOWN_TOOL, result.stderr)
+        self.assert_plain(result)
+
+    def test_a_folder_that_does_not_exist_is_named_as_plain_text(self):
+        result = run_script("generic", f"/nowhere/{self.A_FOLDER_NAME}")
+        self.assertNotEqual(result.returncode, 0)
+        self.assert_plain(result)
+
+    def test_the_record_verbs_print_the_folder_as_plain_text(self):
+        target = self.a_project(COPY_LAYOUT)
+        for verb in (
+            ("record-extension", str(target), "docs/absent.md"),
+            ("record-tools", str(target), "--show"),
+            ("record-suites", str(target), "committed", "--show"),
+        ):
+            with self.subTest(verb=verb[0]):
+                result = run_script(*verb)
+                self.assertIn(
+                    "pro[31mjectfake: a line of its own",
+                    result.stdout + result.stderr,
+                )
+                self.assert_plain(result)
+
+    def test_a_failing_suites_lines_keep_their_tabs(self):
+        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+            materialize.report("verify: a\tb\x1b[31m\n  next\tline")
+        self.assertEqual(stderr.getvalue(), "verify: a\tb[31m\n  next\tline\n")
+
+
 class UndeclaredTools(unittest.TestCase):
     """No optional tool is pre-selected, and a missing tools list is written only on request."""
 

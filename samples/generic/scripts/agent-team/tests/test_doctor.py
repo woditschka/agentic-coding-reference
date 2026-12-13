@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -2169,18 +2170,22 @@ def a_conforming_codex_hook_file():
     agent_guard = ".codex/hooks/codex_agent_guard.py"
     log_guard = ".claude/hooks/handoff-log-guard.py"
 
-    def run(script):
-        return {"type": "command", "command": a_codex_command(script)}
+    def run(script, mode=""):
+        command = a_codex_command(script) + (f" {mode}" if mode else "")
+        return {"type": "command", "command": command}
 
     return {
         "hooks": {
-            "SessionStart": [{"hooks": [run(agent_guard)]}],
+            "SessionStart": [{"hooks": [run(agent_guard, "session")]}],
             "PreToolUse": [
                 {
                     "matcher": "|".join(doctor.CODEX_SPAWN_TOOLS),
-                    "hooks": [run(agent_guard)],
+                    "hooks": [run(agent_guard, "spawn")],
                 },
-                {"matcher": "apply_patch", "hooks": [run(agent_guard), run(log_guard)]},
+                {
+                    "matcher": "apply_patch",
+                    "hooks": [run(agent_guard, "patch"), run(log_guard)],
+                },
                 {"matcher": "Bash", "hooks": [run(log_guard)]},
             ],
             "Stop": [{"hooks": [run(".claude/hooks/intake-stop-guard.py")]}],
@@ -2303,7 +2308,9 @@ class CodexConfig(DoctorCase):
         advisories = self.advisories()
         self.assertEqual(len(advisories), len(doctor.CODEX_GUARDS))
         self.assertIn("start a harness agent without its definition", advisories[0])
-        self.assertIn("let a reviewer change a file", advisories[1])
+        self.assertIn(
+            "let an agent that changes no file use the patch tool", advisories[1]
+        )
         self.assertIn("write the handoff log without the engine", advisories[2])
         self.assertEqual(self.failures(), [])
 
@@ -2325,6 +2332,131 @@ class CodexConfig(DoctorCase):
             "apply_patch and Bash that runs .claude/hooks/handoff-log-guard.py",
             advisory,
         )
+
+    def agent_guard_hook(self, event, group=0):
+        """Return the registered hook that runs the agent guard in one group of an event."""
+        hooks = self.registered["hooks"][event][group]["hooks"]
+        (hook,) = [h for h in hooks if "codex_agent_guard.py" in h["command"]]
+        return hook
+
+    def replace_mode(self, hook, mode, other=""):
+        """Put another mode, or none, where the hook's command names its mode."""
+        # The mode follows the script's path, or the variable that holds it.
+        named = re.compile(rf"""(codex_agent_guard\.py"|"\$f") {mode}(?!\w)""")
+        self.assertRegex(hook["command"], named)
+        hook["command"] = named.sub(
+            lambda found: found.group(1) + (f" {other}" if other else ""),
+            hook["command"],
+        )
+        self.write_hooks(self.registered)
+
+    def test_a_patch_entry_without_its_mode_warns(self):
+        # Without a mode the guard answers as the spawn guard, and denies
+        # every patch.
+        hook = self.agent_guard_hook("PreToolUse", group=1)
+        self.replace_mode(hook, "patch")
+        (advisory,) = self.advisories()
+        self.assertIn(
+            "apply_patch that runs .codex/hooks/codex_agent_guard.py patch", advisory
+        )
+        self.assertEqual(self.failures(), [])
+
+    def test_a_session_entry_without_its_mode_warns(self):
+        hook = self.agent_guard_hook("SessionStart")
+        self.replace_mode(hook, "session")
+        (advisory,) = self.advisories()
+        self.assertIn(
+            "SessionStart hook that runs .codex/hooks/codex_agent_guard.py session",
+            advisory,
+        )
+
+    def test_a_spawn_entry_in_another_mode_warns(self):
+        hook = self.agent_guard_hook("PreToolUse")
+        self.replace_mode(hook, "spawn", "patch")
+        (advisory,) = self.advisories()
+        self.assertIn("that runs .codex/hooks/codex_agent_guard.py spawn", advisory)
+
+    def test_a_spawn_entry_without_a_mode_counts(self):
+        # The guard reads an absent mode as spawn.
+        hook = self.agent_guard_hook("PreToolUse")
+        self.replace_mode(hook, "spawn")
+        self.assertEqual(self.advisories(), [])
+
+    def test_a_mode_after_the_scripts_own_path_counts(self):
+        for event, group, mode in (
+            ("PreToolUse", 0, "spawn"),
+            ("PreToolUse", 1, "patch"),
+            ("SessionStart", 0, "session"),
+        ):
+            hook = self.agent_guard_hook(event, group)
+            hook["command"] = f"python3 .codex/hooks/codex_agent_guard.py {mode}"
+        self.write_hooks(self.registered)
+        self.assertEqual(self.advisories(), [])
+
+    def test_a_mode_named_only_in_a_message_does_not_count(self):
+        hook = self.agent_guard_hook("PreToolUse", group=1)
+        hook["command"] = (
+            'f=.codex/hooks/codex_agent_guard.py; python3 "$f" || '
+            "echo the patch guard did not run"
+        )
+        self.write_hooks(self.registered)
+        (advisory,) = self.advisories()
+        self.assertIn("codex_agent_guard.py patch", advisory)
+
+    GUARD = ".codex/hooks/codex_agent_guard.py"
+
+    def advisories_for(self, event, group, command):
+        self.registered = a_conforming_codex_hook_file()
+        self.agent_guard_hook(event, group)["command"] = command
+        self.write_hooks(self.registered)
+        return self.advisories()
+
+    def test_a_mode_is_read_as_the_shell_passes_it(self):
+        for command in (
+            f'python3 {self.GUARD} "patch"',
+            f"python3 {self.GUARD} 'patch'",
+            f'python3 {self.GUARD} p"atch"',
+            f"python3 {self.GUARD} \\\n  patch",
+            f"python3 -I {self.GUARD} patch >/dev/null 2>&1",
+            f"exec /usr/bin/python3.12 ./{self.GUARD} patch",
+            f'f={self.GUARD}; test -f "$f" || exit 0; python3 "${{f}}" patch || exit 0',
+            f'echo "$f session"; python3 {self.GUARD} patch',
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self.advisories_for("PreToolUse", 1, command), [])
+
+    def test_a_mode_that_is_not_the_guards_own_argument_does_not_count(self):
+        for command in (
+            f'f={self.GUARD}; python3 "$f" || echo "$f patch failed"',
+            f"python3 other.py patch; python3 {self.GUARD}",
+            f"echo {self.GUARD} patch",
+            f"true # python3 {self.GUARD} patch",
+            f"python3 {self.GUARD} -- patch",
+            f'python3 {self.GUARD} "$MODE"',
+            f"python3 {self.GUARD} patch; python3 {self.GUARD} session",
+            f"python3 {self.GUARD} 'patch",
+        ):
+            with self.subTest(command=command):
+                (advisory,) = self.advisories_for("PreToolUse", 1, command)
+                self.assertIn("codex_agent_guard.py patch", advisory)
+
+    def test_a_spawn_entry_that_runs_another_mode_or_nothing_warns(self):
+        for command in (
+            f'python3 {self.GUARD} "patch"',
+            f"python3 {self.GUARD} 'session'",
+            f"M=patch; python3 {self.GUARD} $M",
+            f"python3 {self.GUARD} \\\n patch",
+            f"echo {self.GUARD} spawn",
+            f"true # python3 {self.GUARD} spawn",
+        ):
+            with self.subTest(command=command):
+                (advisory,) = self.advisories_for("PreToolUse", 0, command)
+                self.assertIn("codex_agent_guard.py spawn", advisory)
+
+    def test_a_spawn_entry_with_an_argument_the_guard_reads_as_spawn_counts(self):
+        for command in (f"python3 {self.GUARD}", f"python3 {self.GUARD} other"):
+            with self.subTest(command=command):
+                self.assertEqual(self.advisories_for("PreToolUse", 0, command), [])
 
     def test_a_matcher_absent_or_a_star_selects_every_tool(self):
         for matcher in (None, "*", ""):
