@@ -31,6 +31,7 @@ Thumbs.db
 # A bare "dir/" form would defeat that: git never descends into an ignored
 # directory, so a re-include under it cannot take effect. The copy channel
 # commits the runtime and carries only the sections above this one.
+.agents/skills/*
 .claude/skills/*
 .claude/agents/*
 .claude/hooks/*
@@ -39,6 +40,8 @@ Thumbs.db
 .opencode/agents/*
 .vibe/agents/*
 .vibe/hooks/*
+.codex/agents/*
+.codex/hooks/*
 schemas/scratch/*
 scripts/agent-team/gate.sh
 scripts/agent-team/layout-defaults.toml

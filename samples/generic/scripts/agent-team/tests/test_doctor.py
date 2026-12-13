@@ -4,6 +4,7 @@
 import contextlib
 import hashlib
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -20,7 +21,18 @@ import doctor
 
 SCRIPTS = Path(__file__).resolve().parent.parent
 MANIFEST = SCRIPTS / "doctor-expectations.toml"
-TEMPLATES = SCRIPTS.parents[1] / ".claude/skills/doctor/templates"
+# The templates sit in the skills folder the project's tools choose.
+TEMPLATES = next(
+    (
+        folder
+        for folder in (
+            SCRIPTS.parents[1] / skills / "doctor/templates"
+            for skills in doctor.SKILLS_FOLDERS
+        )
+        if folder.is_dir()
+    ),
+    SCRIPTS.parents[1] / doctor.SKILLS_FOLDERS[0] / "doctor/templates",
+)
 # The comparison module ships beside the hooks on every channel; the
 # marketplace check loads the plugin's copy from the plugin's hooks folder.
 COMPARISON = SCRIPTS.parents[1] / ".claude/hooks/engine_copies.py"
@@ -47,7 +59,7 @@ def setUpModule():
             "marketplace channel) — suite skipped"
         )
     raise RuntimeError(
-        f".claude/skills/doctor/templates missing on the '{channel}' channel — "
+        f"the doctor templates are missing on the '{channel}' channel — "
         "materialize the runtime (or the install is broken)"
     )
 
@@ -99,6 +111,7 @@ REVIEWER_TOOL_DIRS = {
     "copilot": ".github/agents/{name}.agent.md",
     "opencode": ".opencode/agents/{name}.md",
     "vibe": ".vibe/agents/{name}.toml",
+    "codex": ".codex/agents/{name}.toml",
 }
 VIBE_CONFIG = ".vibe/config.toml"
 VIBE_HOOKS = ".vibe/hooks.toml"
@@ -134,7 +147,7 @@ VIBE_SKILLS_ENTRY = 'skill_paths = [".claude/skills"]\n'
 VIBE_ALLOWLIST = (
     '[tools.bash]\nallowlist = ["cat", "python3 scripts/agent-team/handoff.py"]\n'
 )
-A_CONFORMING_VIBE_CONFIG = VIBE_SKILLS_ENTRY + VIBE_ALLOWLIST
+A_CONFORMING_VIBE_CONFIG = VIBE_ALLOWLIST
 A_BROADER_ALLOWLIST = '[tools.bash]\nallowlist = ["python3"]\n'
 A_NARROWER_ALLOWLIST = (
     '[tools.bash]\nallowlist = ["python3 scripts/agent-team/handoff.py append"]\n'
@@ -1947,38 +1960,445 @@ class UndeclaredTools(DoctorCase):
                 )
 
 
+CLAUDE_SKILLS = ".claude/skills"
+SHARED_SKILLS = ".agents/skills"
+A_SKILL_FILE = "tdd-workflow/SKILL.md"
+ANOTHER_SKILL_FILE = "adr-template/SKILL.md"
+SOME_SKILL_TEXT = "# a skill\n"
+
+
+class SkillsTree(DoctorCase):
+    """The skills sit in the shared folder, with a copy for Claude Code, in real files."""
+
+    def use_tools(self, *tools):
+        self.write("scripts/layout.toml", HarnessTable(tools=tools).render())
+
+    def hold(self, folder, *files, text=SOME_SKILL_TEXT):
+        for rel in files or (ANOTHER_SKILL_FILE, A_SKILL_FILE):
+            self.write(f"{folder}/{rel}", text)
+
+    def skills_rows(self):
+        return [(r.status, r.detail) for r in self.rows("skills-tree")]
+
+    def test_a_tree_without_a_skills_folder_is_skipped(self):
+        self.assertEqual(self.statuses("skills-tree"), [doctor.SKIP])
+
+    def test_a_project_without_claude_passes_with_the_shared_folder_alone(self):
+        for tools in (("codex",), ("vibe",), ("vibe", "codex"), ("opencode",)):
+            with self.subTest(tools=tools):
+                self.use_tools(*tools)
+                self.hold(SHARED_SKILLS)
+                self.assertEqual(
+                    self.skills_rows(),
+                    [(doctor.PASS, f"the skills sit in {SHARED_SKILLS}")],
+                )
+
+    def test_a_claude_project_passes_with_an_equal_copy_and_says_where_to_edit(self):
+        for tools in (("claude",), ("claude", "vibe"), ("claude", "codex")):
+            with self.subTest(tools=tools):
+                self.use_tools(*tools)
+                self.hold(SHARED_SKILLS)
+                self.hold(CLAUDE_SKILLS)
+                ((status, detail),) = self.skills_rows()
+                self.assertEqual(status, doctor.PASS)
+                self.assertIn(f"{CLAUDE_SKILLS} is Claude Code's copy", detail)
+                self.assertIn(
+                    f"the install stops on a file written in {CLAUDE_SKILLS}",
+                    detail,
+                )
+
+    def test_a_project_without_a_tools_list_holds_both_folders(self):
+        self.write("scripts/layout.toml", HarnessTable(tools=None).render())
+        self.hold(SHARED_SKILLS)
+        self.assert_failure_mentions(f"{CLAUDE_SKILLS} does not exist")
+        self.hold(CLAUDE_SKILLS)
+        self.assertEqual(self.statuses("skills-tree"), [doctor.PASS])
+
+    def test_a_claude_folder_in_a_project_without_claude_fails(self):
+        self.use_tools("codex")
+        self.hold(SHARED_SKILLS)
+        self.hold(CLAUDE_SKILLS)
+        self.assert_failure_mentions(
+            f"{CLAUDE_SKILLS} exists, and the project's tools include no Claude Code"
+        )
+        self.assert_failure_mentions(f"removes {CLAUDE_SKILLS}")
+
+    def test_an_install_from_before_the_home_moved_fails_naming_the_move(self):
+        # Skills under the Claude folder alone passed: four tools read none.
+        for tools in (("claude",), ("claude", "vibe"), ("codex",)):
+            with self.subTest(tools=tools):
+                self.use_tools(*tools)
+                self.hold(CLAUDE_SKILLS)
+                self.assert_failure_mentions(
+                    f"{SHARED_SKILLS} does not exist, and the project's "
+                    f"skills sit in {CLAUDE_SKILLS}"
+                )
+                self.assert_failure_mentions(
+                    f"which moves the skills to {SHARED_SKILLS}"
+                )
+
+    def test_a_claude_project_fails_without_the_copy(self):
+        self.use_tools("claude", "codex")
+        self.hold(SHARED_SKILLS)
+        self.assert_failure_mentions(
+            f"{CLAUDE_SKILLS} does not exist, so Claude Code finds no skill"
+        )
+        self.assert_failure_mentions(
+            f"which rewrites {CLAUDE_SKILLS} from {SHARED_SKILLS}"
+        )
+
+    def record_the_copy(self):
+        """Write the record an install leaves: the digest of each file now in the copy."""
+        copy = self.root / CLAUDE_SKILLS
+        lines = [
+            f"{hashlib.sha256(path.read_bytes()).hexdigest()}  "
+            f"{path.relative_to(copy).as_posix()}\n"
+            for path in sorted(copy.rglob("*"))
+            if path.is_file()
+        ]
+        (copy / ".copy-of-agents-skills").write_text(
+            "# Generated copy.\n" + "".join(lines), encoding="utf-8"
+        )
+
+    def test_an_edit_in_the_copy_fails_naming_the_skill_and_where_it_belongs(self):
+        self.use_tools("claude", "codex")
+        self.hold(SHARED_SKILLS)
+        for drift in ("edited", "added"):
+            with self.subTest(drift=drift):
+                shutil.rmtree(self.root / CLAUDE_SKILLS, ignore_errors=True)
+                self.hold(CLAUDE_SKILLS)
+                self.record_the_copy()
+                if drift == "edited":
+                    self.hold(CLAUDE_SKILLS, A_SKILL_FILE, text="# edited\n")
+                else:
+                    self.hold(CLAUDE_SKILLS, "tdd-workflow/notes.md")
+                self.assert_failure_mentions(
+                    f"{CLAUDE_SKILLS} was edited: the skill(s) tdd-workflow."
+                )
+                self.assert_failure_mentions(f"Move the edit to {SHARED_SKILLS} first")
+
+    def test_a_copy_the_home_outdated_fails_as_stale_with_the_repair(self):
+        # One row for both cases sent a person to look for an edit in the
+        # copy when the home had changed.
+        self.use_tools("claude", "codex")
+        self.hold(SHARED_SKILLS)
+        for drift in ("home edited", "missing in the copy", "home dropped it"):
+            with self.subTest(drift=drift):
+                shutil.rmtree(self.root / CLAUDE_SKILLS, ignore_errors=True)
+                self.hold(SHARED_SKILLS)
+                self.hold(CLAUDE_SKILLS)
+                self.record_the_copy()
+                if drift == "home edited":
+                    self.hold(SHARED_SKILLS, A_SKILL_FILE, text="# edited\n")
+                elif drift == "missing in the copy":
+                    (self.root / CLAUDE_SKILLS / A_SKILL_FILE).unlink()
+                else:
+                    (self.root / SHARED_SKILLS / A_SKILL_FILE).unlink()
+                self.assert_failure_mentions(
+                    f"{CLAUDE_SKILLS} is stale: {SHARED_SKILLS} changed in the "
+                    "skill(s) tdd-workflow"
+                )
+                self.assert_failure_mentions("Run /materialize")
+
+    def test_a_difference_without_a_record_counts_as_an_edit_in_the_copy(self):
+        self.use_tools("claude")
+        self.hold(SHARED_SKILLS)
+        self.hold(CLAUDE_SKILLS)
+        self.hold(SHARED_SKILLS, A_SKILL_FILE, text="# edited\n")
+        self.assert_failure_mentions(f"{CLAUDE_SKILLS} was edited")
+
+    def test_the_skills_of_a_row_are_named_in_order_and_counted_past_three(self):
+        self.use_tools("claude")
+        five = [f"skill-{n}/SKILL.md" for n in range(5)]
+        self.hold(SHARED_SKILLS, *five)
+        self.hold(CLAUDE_SKILLS, *five, text="# every file edited\n")
+        self.assert_failure_mentions(
+            "was edited: the skill(s) skill-0, skill-1, skill-2 and 2 more."
+        )
+
+    def test_an_equal_length_edit_in_the_copy_fails(self):
+        self.use_tools("claude")
+        self.hold(SHARED_SKILLS)
+        self.hold(CLAUDE_SKILLS, text=SOME_SKILL_TEXT.replace("a", "b"))
+        self.assertEqual(self.statuses("skills-tree"), [doctor.FAIL])
+
+    def test_a_link_at_either_folder_fails_and_is_never_followed(self):
+        for link, real in (
+            (CLAUDE_SKILLS, SHARED_SKILLS),
+            (SHARED_SKILLS, CLAUDE_SKILLS),
+        ):
+            with self.subTest(link=link):
+                self.use_tools("claude", "codex")
+                for folder in (link, real):
+                    shutil.rmtree(self.root / folder, ignore_errors=True)
+                    if (self.root / folder).is_symlink():
+                        (self.root / folder).unlink()
+                self.hold(real)
+                (self.root / link).parent.mkdir(exist_ok=True)
+                (self.root / link).symlink_to(f"../{real}")
+                self.assert_failure_mentions(f"{link} is a symbolic link")
+                self.assertEqual(self.statuses("skills-tree"), [doctor.FAIL])
+
+    def test_the_marketplace_channel_is_skipped(self):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        materialize(root, HarnessTable(channel="marketplace", tools=("claude",)))
+        rows = [r for r in doctor.run(root, MANIFEST) if r.check == "skills-tree"]
+        self.assertEqual([r.status for r in rows], [doctor.SKIP])
+
+
+CODEX_CONFIG = ".codex/config.toml"
+CODEX_HOOKS = ".codex/hooks.json"
+
+
+def a_codex_command(script):
+    return f'python3 "$(git rev-parse --show-toplevel)/{script}"'
+
+
+THE_SCAFFOLDED_CODEX_HOOKS = (
+    Path(__file__).resolve().parents[4] / "init" / "core" / ".codex" / "hooks.json"
+)
+
+
+def a_conforming_codex_hook_file():
+    """The hook file `init` scaffolds, where the reference holds it; else the same registrations."""
+    # Read from the skeleton in the reference, so a typo there fails here.
+    # An installed project holds no skeleton and gets the registrations.
+    if THE_SCAFFOLDED_CODEX_HOOKS.is_file():
+        return json.loads(THE_SCAFFOLDED_CODEX_HOOKS.read_text(encoding="utf-8"))
+    agent_guard = ".codex/hooks/codex_agent_guard.py"
+    log_guard = ".claude/hooks/handoff-log-guard.py"
+
+    def run(script):
+        return {"type": "command", "command": a_codex_command(script)}
+
+    return {
+        "hooks": {
+            "SessionStart": [{"hooks": [run(agent_guard)]}],
+            "PreToolUse": [
+                {
+                    "matcher": "|".join(doctor.CODEX_SPAWN_TOOLS),
+                    "hooks": [run(agent_guard)],
+                },
+                {"matcher": "apply_patch", "hooks": [run(agent_guard), run(log_guard)]},
+                {"matcher": "Bash", "hooks": [run(log_guard)]},
+            ],
+            "Stop": [{"hooks": [run(".claude/hooks/intake-stop-guard.py")]}],
+        }
+    }
+
+
+class CodexConfig(DoctorCase):
+    """A project that carries Codex registers the guards and raises the agent cap."""
+
+    HARNESS = HarnessTable(tools=("claude", "codex"))
+
+    def setUp(self):
+        super().setUp()
+        (self.root / ".git").mkdir()
+        self.write(CODEX_CONFIG, "[agents]\nmax_concurrent_threads_per_session = 32\n")
+        self.registered = a_conforming_codex_hook_file()
+        self.write_hooks(self.registered)
+
+    def write_hooks(self, registered):
+        self.write(CODEX_HOOKS, json.dumps(registered))
+
+    def advisories(self):
+        return [r.detail for r in self.rows("codex-config") if r.status == doctor.WARN]
+
+    def test_a_conforming_project_passes_with_the_hook_file_row(self):
+        self.assertEqual(self.statuses("codex-config"), [doctor.PASS])
+
+    def test_the_passing_hook_row_says_the_doctor_cannot_see_hook_trust(self):
+        # A project whose hooks Codex skips passed with no word on it.
+        detail = self.rows("codex-config")[0].detail
+        self.assertIn("skips a project hook until it is trusted", detail)
+        self.assertIn("passes with every guard skipped", detail)
+
+    def test_the_scaffolded_matcher_names_the_spawn_tools_the_doctor_holds(self):
+        (spawn_group, *_) = self.registered["hooks"]["PreToolUse"]
+        self.assertEqual(spawn_group["matcher"], "|".join(doctor.CODEX_SPAWN_TOOLS))
+
+    def test_a_missing_stop_or_session_entry_warns(self):
+        for event, exposure in (
+            ("Stop", "end a turn while the router names a dispatch"),
+            ("SessionStart", "start without the rule and the roster"),
+        ):
+            with self.subTest(event=event):
+                registered = a_conforming_codex_hook_file()
+                del registered["hooks"][event]
+                self.write_hooks(registered)
+                (advisory,) = self.advisories()
+                self.assertIn(f"registers no {event} hook that runs", advisory)
+                self.assertIn(exposure, advisory)
+
+    def test_a_matcher_is_compared_as_names_and_never_run_as_a_pattern(self):
+        # A project's matcher went through re.fullmatch with no bound.
+        slow_to_match = "(a+)+$"
+        too_long = "|".join(
+            [*doctor.CODEX_SPAWN_TOOLS, "x" * doctor.CODEX_MATCHER_CHARS]
+        )
+        for matcher in (slow_to_match, ".*spawn_agent", too_long):
+            with self.subTest(matcher=matcher[:20]):
+                registered = a_conforming_codex_hook_file()
+                registered["hooks"]["PreToolUse"][0]["matcher"] = matcher
+                self.write_hooks(registered)
+                (advisory,) = self.advisories()
+                self.assertIn("start a harness agent without its definition", advisory)
+
+    def test_a_project_without_codex_carries_no_row(self):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        materialize(root, HarnessTable(tools=TOOLS_BEFORE_VIBE))
+        rows = [r for r in doctor.run(root, MANIFEST) if r.check == "codex-config"]
+        self.assertEqual(rows, [])
+
+    def test_the_marketplace_channel_says_no_plugin_serves_codex(self):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        materialize(
+            root, HarnessTable(channel="marketplace", tools=("claude", "codex"))
+        )
+        rows = [r for r in doctor.run(root, MANIFEST) if r.check == "codex-config"]
+        self.assertEqual([r.status for r in rows], [doctor.SKIP])
+        self.assertIn("no plugin serves Codex CLI", rows[0].detail)
+
+    def test_a_rules_override_file_fails(self):
+        self.write("AGENTS.override.md", "# other rules\n")
+        self.assert_failure_mentions(
+            "AGENTS.override.md exists, and Codex CLI reads it in place of AGENTS.md"
+        )
+
+    def test_a_rules_file_past_the_bytes_codex_reads_warns_with_its_size(self):
+        rules = self.root / "AGENTS.md"
+        text = rules.read_text(encoding="utf-8")
+        padded = text + "x" * (doctor.CODEX_RULES_FILE_BYTES + 1 - len(text)) + "\n"
+        rules.write_text(padded, encoding="utf-8")
+        (advisory,) = self.advisories()
+        self.assertIn(f"AGENTS.md holds {len(padded)} bytes", advisory)
+        self.assertEqual(self.failures(), [])
+
+    def test_a_config_that_leaves_the_default_agent_cap_warns(self):
+        for config in (
+            None,
+            "",
+            "[agents]\nmax_concurrent_threads_per_session = 6\n",
+            "[agents]\nmax_concurrent_threads_per_session = true\n",
+            "[agents\n",
+        ):
+            with self.subTest(config=config):
+                (self.root / CODEX_CONFIG).unlink(missing_ok=True)
+                if config is not None:
+                    self.write(CODEX_CONFIG, config)
+                (advisory,) = self.advisories()
+                self.assertIn("at most 6 agents open", advisory)
+                self.assertEqual(self.failures(), [])
+
+    def test_the_older_key_for_the_agent_cap_counts(self):
+        self.write(CODEX_CONFIG, "[agents]\nmax_threads = 16\n")
+        self.assertEqual(self.advisories(), [])
+
+    def test_a_missing_hook_file_draws_one_advisory_per_guard(self):
+        (self.root / CODEX_HOOKS).unlink()
+        advisories = self.advisories()
+        self.assertEqual(len(advisories), len(doctor.CODEX_GUARDS))
+        self.assertIn("start a harness agent without its definition", advisories[0])
+        self.assertIn("let a reviewer change a file", advisories[1])
+        self.assertIn("write the handoff log without the engine", advisories[2])
+        self.assertEqual(self.failures(), [])
+
+    def test_a_spawn_guard_that_misses_one_tool_generation_warns(self):
+        groups = self.registered["hooks"]["PreToolUse"]
+        groups[0]["matcher"] = "multi_agent_v1spawn_agent"
+        self.write_hooks(self.registered)
+        (advisory,) = self.advisories()
+        self.assertIn(
+            "collaborationspawn_agent and multi_agent_v1spawn_agent", advisory
+        )
+
+    def test_a_log_guard_on_the_shell_alone_warns(self):
+        groups = self.registered["hooks"]["PreToolUse"]
+        groups[1]["hooks"] = groups[1]["hooks"][:1]
+        self.write_hooks(self.registered)
+        (advisory,) = self.advisories()
+        self.assertIn(
+            "apply_patch and Bash that runs .claude/hooks/handoff-log-guard.py",
+            advisory,
+        )
+
+    def test_a_matcher_absent_or_a_star_selects_every_tool(self):
+        for matcher in (None, "*", ""):
+            with self.subTest(matcher=matcher):
+                registered = a_conforming_codex_hook_file()
+                for group in registered["hooks"]["PreToolUse"]:
+                    group.pop("matcher")
+                    if matcher is not None:
+                        group["matcher"] = matcher
+                self.write_hooks(registered)
+                self.assertEqual(self.advisories(), [])
+
+    def test_a_hook_file_that_cannot_be_read_as_registrations_warns_and_never_fails(
+        self,
+    ):
+        deeply_nested = "[" * 100_000
+        for text in (
+            "{",
+            "[]",
+            '{"hooks": []}',
+            '{"hooks": {"PreToolUse": 7}}',
+            '{"hooks": {"PreToolUse": [{"matcher": "(", "hooks": 7}]}}',
+            deeply_nested,
+        ):
+            with self.subTest(text=text[:30]):
+                self.write(CODEX_HOOKS, text)
+                self.assertEqual(len(self.advisories()), len(doctor.CODEX_GUARDS))
+                self.assertEqual(self.failures(), [])
+
+    def test_a_project_below_its_repositorys_top_folder_warns(self):
+        (self.root / ".git").rmdir()
+        (advisory,) = self.advisories()
+        self.assertIn("top folder of the git repository", advisory)
+
+
 class VibeConfig(DoctorCase):
-    """A project that carries Vibe bridges the skills tree and pre-approves the engine."""
+    """A project that carries Vibe pre-approves the engine and needs no skill_paths entry."""
 
     def write_config(self, text):
         (self.root / VIBE_CONFIG).write_text(text, encoding="utf-8")
 
-    def test_the_scaffolded_shape_passes_both_rows(self):
-        self.assertEqual(self.statuses("vibe-config"), [doctor.PASS, doctor.PASS])
+    def test_the_scaffolded_shape_passes_with_the_allowlist_row(self):
+        self.assertEqual(self.statuses("vibe-config"), [doctor.PASS])
+
+    def test_an_older_skill_paths_entry_is_flagged_with_the_step_and_never_fails(self):
+        # The entry was required while the skills sat in the Claude folder.
+        self.write_config(VIBE_SKILLS_ENTRY + VIBE_ALLOWLIST)
+        advisory, allowlist = self.rows("vibe-config")
+        self.assertEqual(
+            (advisory.status, allowlist.status), (doctor.WARN, doctor.PASS)
+        )
+        self.assertIn(
+            "skill_paths in .vibe/config.toml names .claude/skills", advisory.detail
+        )
+        self.assertIn("Delete the entry '.claude/skills'", advisory.detail)
+        self.assertEqual(self.failures(), [])
 
     def test_a_missing_config_fails_naming_init(self):
         (self.root / VIBE_CONFIG).unlink()
         self.assert_failure_mentions(f"{VIBE_CONFIG} does not exist")
         self.assert_failure_mentions("Run /init")
 
-    def test_a_config_without_the_skills_tree_fails_naming_the_entry(self):
-        self.write_config(VIBE_ALLOWLIST)
-        self.assert_failure_mentions(
-            "skill_paths in .vibe/config.toml lacks '.claude/skills'"
-        )
-
     def test_a_config_without_the_engine_on_the_allowlist_fails(self):
-        self.write_config(VIBE_SKILLS_ENTRY)
+        self.write_config("")
         self.assert_failure_mentions(
             "allowlist in .vibe/config.toml lacks 'python3 scripts/agent-team/handoff.py'"
         )
 
     def test_a_broader_prefix_covers_the_engine(self):
-        self.write_config(VIBE_SKILLS_ENTRY + A_BROADER_ALLOWLIST)
-        self.assertEqual(self.statuses("vibe-config"), [doctor.PASS, doctor.PASS])
+        self.write_config(A_BROADER_ALLOWLIST)
+        self.assertEqual(self.statuses("vibe-config"), [doctor.PASS])
 
     def test_a_narrower_prefix_does_not_cover_the_engine(self):
-        self.write_config(VIBE_SKILLS_ENTRY + A_NARROWER_ALLOWLIST)
+        self.write_config(A_NARROWER_ALLOWLIST)
         self.assert_failure_mentions(
             "allowlist in .vibe/config.toml lacks 'python3 scripts/agent-team/handoff.py'"
         )
@@ -1996,7 +2416,7 @@ class VibeConfig(DoctorCase):
                     path.write_text(hooks, encoding="utf-8")
                 self.assertEqual(
                     self.statuses("vibe-config"),
-                    [doctor.PASS, doctor.PASS, *advisories],
+                    [doctor.PASS, *advisories],
                 )
                 self.assertEqual(self.failures(), [])
 

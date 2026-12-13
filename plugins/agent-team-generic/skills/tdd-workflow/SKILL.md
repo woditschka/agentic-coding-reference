@@ -3,7 +3,7 @@ name: tdd-workflow
 description: >-
   TDD cycle process and design-check decision tree for feature implementation.
   Load when implementing features using test-driven development.
-compatibility: claude-code, github-copilot, opencode, mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe, openai-codex
 reads:
   - docs/system-design.md
   - docs/ubiquitous-language.md

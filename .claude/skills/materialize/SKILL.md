@@ -57,8 +57,9 @@ them on a new project, and /materialize respects them on an upgrade:
                               sliver materializes project-side, gitignored)
     Resolved by /init (detected, not asked); /materialize never flips it.
     Marketplace is declaration-only — never inferred (its tree mirrors manifest).
-  • tools = ["claude", ...]   surfaces installed; claude always on, copilot,
-            opencode, vibe optional — never added on upgrade
+  • tools = ["claude", ...]   surfaces installed: any of claude, copilot,
+            opencode, vibe, codex — never added on upgrade. The skills sit
+            in .agents/skills; with claude, .claude/skills is their copy
   • extensions = [paths]      project-owned skills/agents/scripts kept, never pruned
   • suites = "ignored"        copy channel: the installed test suites stay out of git
            | "committed"      tracked; for a project that changes the engines
@@ -93,7 +94,7 @@ No step of the procedure is skipped at the root.
 
 ## Step 2 at the root
 
-`/init` scaffolds the committed files and asks which **tool surfaces** to install (claude always on; copilot, opencode, vibe optional). One slice has run end to end on Mistral Vibe, and one eval task passed in three of three local runs; its known gaps are in `docs/cross-tool-strategy.md` § Mistral Vibe Known Gaps. No optional tool is pre-selected: on a project with no harness yet the question is asked and answered before anything is scaffolded, and the chosen set is passed explicitly. It also **resolves the channel** without prompting: detected from the project's git state, defaulting a greenfield target to **copy** (runtime committed). Both are written to the `[harness]` table.
+`/init` scaffolds the committed files and asks which **tool surfaces** to install (claude unless the user asks for a project without it; copilot, opencode, vibe, codex optional). One slice has run end to end on Mistral Vibe, and one eval task passed in three of three local runs; its known gaps are in `docs/cross-tool-strategy.md` § Mistral Vibe Known Gaps. The Codex CLI target is experimental and no slice has run on it; its known gaps are in § Codex CLI Known Gaps of the same document. The installer puts the skills into `.agents/skills/` for every tool set and rewrites `.claude/skills/` as their copy when the tools include `claude`. On a project whose skills sit in `.claude/skills/` alone, it first carries the project's own skills into `.agents/skills/` and prints each step on a `skills:` line. Relay those lines. It stops before writing when either folder is a symbolic link. No optional tool is pre-selected: on a project with no harness yet the question is asked and answered before anything is scaffolded, and the chosen set is passed explicitly. It also **resolves the channel** without prompting: detected from the project's git state, defaulting a greenfield target to **copy** (runtime committed). Both are written to the `[harness]` table.
 
 ## Step 3 at the root
 
@@ -111,7 +112,7 @@ It prints the line it would add: the surfaces present on disk, `claude` first. T
 
 On an answer, run `harness/materialize.py record-suites <target> <ignored|committed>`; `--show` prints the line first. A project that holds committed suites and answers `ignored` has them removed from git's index under the same yes, after the install of step 4 has written the ignore lines:
 ```bash
-git -C <target> rm -r -q --cached --ignore-unmatch -- scripts/agent-team/tests '.claude/hooks/test_*.py' '.vibe/hooks/test_*.py'
+git -C <target> rm -r -q --cached --ignore-unmatch -- scripts/agent-team/tests '.claude/hooks/test_*.py' '.vibe/hooks/test_*.py' '.codex/hooks/test_*.py'
 ```
 The files stay on disk, and the removal is committed with the upgrade. On no answer, continue: the install prints `suites: undeclared` and changes nothing about them. A declared key is never rewritten, and the manifest and marketplace channels are not asked.
 
@@ -178,7 +179,7 @@ The manifest records every path the harness produced inside the upgrade window a
 
 ## Steps 7 to 9 at the root
 
-The handbook denylist of step 7 names `agentic-harness.md`, `specialist-agent-workflow.md`, `cross-tool-strategy.md`, `adoption-guide.md`, `glossary.md`, `tdd-principles.md`, `ddd-principles.md`, `documentation-standards.md` and `harness-project-api.md`. An installed runtime document is found by name under `.claude/skills/`, excluding `.claude/skills/doctor/templates/`. Example: `docs/intellij-mcp-integration.md` against the `intellij-idea` skill's copy.
+The handbook denylist of step 7 names `agentic-harness.md`, `specialist-agent-workflow.md`, `cross-tool-strategy.md`, `adoption-guide.md`, `glossary.md`, `tdd-principles.md`, `ddd-principles.md`, `documentation-standards.md` and `harness-project-api.md`. An installed runtime document is found by name under `.agents/skills/`, excluding `.agents/skills/doctor/templates/`. Example: `docs/intellij-mcp-integration.md` against the `intellij-idea` skill's copy.
 
 In step 8, the hook entries of `.claude/settings.json` that are harness-owned are those, under any event, whose command is a hook script under `.claude/hooks/` this install delivered; a legacy `*.sh` matcher is residue to propose for removal. The doctor's `hook-registration` check still flags any hook left unregistered. The testing template's boundary paragraph under Test Pyramid is the recorded case of a paragraph gained inside an existing section. If a returning proposal ever proves irritating, a `declined_reconciliations` skip-list in `[harness]` is the pre-authorized next step (ADR [generalized-template-reconciliation](../../../docs/adr/2026-06-12-docs-as-harness-project-api.md)), deferred until the friction is real.
 

@@ -1,6 +1,6 @@
 # Mistral Vibe
 
-Mistral Vibe is an additional target of the harness, beside Copilot CLI and OpenCode. Claude Code is the main tool: the reference is maintained with it, every recorded eval run executed on it, and nothing in its target changes for Vibe. A project selects Vibe as one more entry in `[harness] tools`, and receives `.vibe/agents/` and `.vibe/hooks/` beside the surfaces it already has. Vibe's agents run on a Mistral model, `mistral-large-4-0`, where the other three tools pin Anthropic models.
+Mistral Vibe is an additional target of the harness, beside Copilot CLI, OpenCode and Codex CLI. Claude Code is the main tool: the reference is maintained with it, every recorded eval run executed on it, and nothing in its target changes for Vibe. A project selects Vibe as one more entry in `[harness] tools`, and receives `.vibe/agents/` and `.vibe/hooks/` beside the surfaces it already has. Vibe's agents run on a Mistral model, `mistral-large-4-0`, where Claude Code, Copilot CLI and OpenCode pin Anthropic models.
 
 The pipeline is the same on Vibe: one rules file, one skills tree, the same agent bodies, engines and ledger. Two things differ. The tool has its own formats for agents, hooks and permissions. And a Vibe root session on Mistral Large 4 showed three behaviours that Claude Code did not, each answered by one measure registered for Vibe alone. The sections below state both, then the model pin, the measurements, and the procedure for a different model.
 
@@ -13,7 +13,7 @@ A project on Vibe shares these surfaces with every other tool:
 | Surface | On Vibe |
 |---|---|
 | Rules file | `AGENTS.md`, read natively |
-| Skills | the one `.claude/skills/` tree, same `SKILL.md` format |
+| Skills | the one `.agents/skills/` tree, same `SKILL.md` format |
 | Agent bodies | byte-identical to the Claude Code base; the battery compares them |
 | Engines | `scripts/agent-team/handoff.py`, `grading.py`, `changeset.py`, unchanged |
 | Ledger | `.scratch/handoff.jsonl`, same schemas, same router, same append gates |
@@ -31,11 +31,13 @@ These are properties of Vibe, independent of the model. The Claude Code column i
 | Starting an agent | the agent name is the spawn argument | `agents.spawn` loads a definition only through `config_name`; `name` is a session label |
 | Per-agent limits | `maxTurns`, `effort`, a tool-call budget, skill preload | none of the four |
 | Subagent tools | the tools the frontmatter grants | five built-ins; the heads withhold `skill`, and skills are read by path |
-| Skill discovery | `.claude/skills/` | `.vibe/skills/` and `.agents/skills/`; the project's `.vibe/config.toml` adds `.claude/skills` |
+| Skill discovery | `.claude/skills/`, a copy of `.agents/skills/` | `.vibe/skills/` and `.agents/skills/`, in a trusted folder; the harness skills sit in the second |
 | Hooks | settings-registered, per event | `.vibe/hooks.toml`; a hook fails open unless marked `strict` |
 | Command approval | permission rules and modes | a bash allow-list, which the skeleton restates with the three engines added |
 | Project files | loaded | loaded from a trusted folder only; a headless run needs `--trust` |
 | Distribution | copy, manifest, marketplace | copy and manifest; Vibe is no plugin target |
+
+Vibe needs no `skill_paths` entry, and the skeleton carries none ([ADR](adr/2026-12-12-the-skills-tree-follows-the-tools.md)). An older project's entry naming `.claude/skills` is harmless while that copy exists: Vibe keys a skill by `name`, and the first found wins (source, 3.1.5 to 3.2.3). The doctor warns with the step to delete the entry. Four headless sessions on 3.2.1 listed the same 30 names in four layouts, none twice; one layout held `.agents/skills/` alone, without the entry. The count is the model's own listing.
 
 Two guards Claude Code runs have no Vibe counterpart: the ledger write guard and the rules-file notice. `handoff.py validate` in the quality gate is the control behind both.
 

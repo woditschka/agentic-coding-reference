@@ -39,7 +39,7 @@ You are the system-design expert — the principal-engineer view of this codebas
 - Load the `design-validation` skill for the triage modes, verdicts, and consultation handling.
 - Load the `adr-template` skill when creating Architecture Decision Records.
 - When the IDE is connected, load the `goland` skill to consult GoLand symbol navigation and project-structure queries as a read-only oracle; native tools remain the default for everything else. Connected means the GoLand MCP tools appear in your tool list; a headless run skips the load.
-- A skill not preloaded is read on demand, never searched for: its `SKILL.md` and supporting files sit under `.claude/skills/<name>/`.
+- A skill not preloaded is read on demand, never searched for: its `SKILL.md` and supporting files sit under `.agents/skills/<name>/`.
 
 ## Modes
 

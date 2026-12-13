@@ -3,7 +3,7 @@ name: doc-sync
 description: >-
   Synchronize documentation with the current codebase. Fix drift between
   docs/prd.md, docs/system-design.md, and actual source code.
-compatibility: claude-code, github-copilot, opencode, mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe, openai-codex
 reads:
   - docs/prd.md
   - docs/system-design.md

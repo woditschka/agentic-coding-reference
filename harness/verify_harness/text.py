@@ -18,7 +18,7 @@ FENCE_MARKS = ("```", "~~~")
 BINARY_PROBE_BYTES = 8192
 
 LOCAL_SKILL_LINK = "../skills/"
-SIBLING_SKILL_LINK = "../../.claude/skills/"
+SIBLING_SKILL_LINK = "../../.agents/skills/"
 
 
 def strip_frontmatter(text: str) -> list[str]:

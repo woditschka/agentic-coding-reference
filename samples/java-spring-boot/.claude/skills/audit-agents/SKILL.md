@@ -4,7 +4,7 @@ description: >-
   Audit the agentic configuration for consistency, coherence, and conciseness.
   Load when modifying agent definitions, skills, or pipeline structure,
   or to verify cross-tool parity.
-compatibility: claude-code, github-copilot, opencode, mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe, openai-codex
 metadata:
   version: "2.0"
   author: team
@@ -17,11 +17,11 @@ This skill audits a committed harness runtime and applies to the **copy channel*
 ## When to Run
 
 Run this audit after any change to:
-- Agent definitions (`.claude/agents/`, `.github/agents/`, `.opencode/agents/`, `.vibe/agents/`)
-- Skills (`.claude/skills/`)
+- Agent definitions (`.claude/agents/`, `.github/agents/`, `.opencode/agents/`, `.vibe/agents/`, `.codex/agents/`)
+- Skills (`.agents/skills/`)
 - Pipeline state files or templates (`.claude/templates/`)
 - AGENTS.md agent-related sections
-- `.claude/agents/README.md`
+- The agents README, `README.md` in the tool's agents directory (`.claude/agents/` where the project carries Claude Code)
 
 ## Audit Checklist
 
@@ -82,42 +82,43 @@ Patterns that look like duplication but routinely pass the drift test (do not fl
 
 ### 3. Cross-Tool Parity
 
-For each agent, compare all four tool versions (`.claude/`, `.github/`, `.opencode/`, `.vibe/`). A `.vibe` version is a TOML file: its `instructions` string is the body and its top-level keys are the frontmatter:
+For each agent, compare all five tool versions (`.claude/`, `.github/`, `.opencode/`, `.vibe/`, `.codex/`). A `.vibe` or `.codex` version is a TOML file whose top-level keys are the frontmatter. Its body is the `instructions` string on Vibe and the `developer_instructions` string on Codex:
 - [ ] Same persona text (first paragraph after frontmatter).
 - [ ] Same skill references (identical skill names in body).
 - [ ] Same document references (same files and sections).
 - [ ] Same write scope (if defined in any version, must be in all).
 - [ ] Same review process steps (same numbered list).
-- [ ] Client-specific tools are expected, not parity gaps: an MCP server or skill wired to only one runtime (declared in that client's `tools:` or skill set) is correct by design. Its absence from `.opencode/`, `.github/` or `.vibe/` is not a finding.
+- [ ] Client-specific tools are expected, not parity gaps: an MCP server or skill wired to only one runtime (declared in that client's `tools:` or skill set) is correct by design. Its absence from `.opencode/`, `.github/`, `.vibe/` or `.codex/` is not a finding.
 - [ ] Correct model mapping. Each tier maps across tools as follows; flag only deviations from this table:
 
-  | Tier | Claude Code | GitHub Copilot | OpenCode | Mistral Vibe |
-  |------|-------------|----------------|----------|--------------|
-  | Sonnet | `claude-sonnet-5-5` | `['Claude Sonnet 5.5 (copilot)', 'Claude Sonnet 5 (copilot)']` | `openrouter/anthropic/claude-sonnet-5.5` | `mistral-large-4-0` |
-  | Opus | `claude-opus-5-5` | `['Claude Opus 5.5 (copilot)', 'Claude Opus 5 (copilot)']` | `openrouter/anthropic/claude-opus-5.5` | `mistral-large-4-0` |
+  | Tier | Claude Code | GitHub Copilot | OpenCode | Mistral Vibe | Codex CLI |
+  |------|-------------|----------------|----------|--------------|-----------|
+  | Sonnet | `claude-sonnet-5-5` | `['Claude Sonnet 5.5 (copilot)', 'Claude Sonnet 5 (copilot)']` | `openrouter/anthropic/claude-sonnet-5.5` | `mistral-large-4-0` | `gpt-6.2-sol` |
+  | Opus | `claude-opus-5-5` | `['Claude Opus 5.5 (copilot)', 'Claude Opus 5 (copilot)']` | `openrouter/anthropic/claude-opus-5.5` | `mistral-large-4-0` | `gpt-6.3-astra` |
 
-  Both tiers are symmetric across three tools today: Claude Code, GitHub Copilot, and OpenRouter all serve Claude Opus 5.5 and Claude Sonnet 5.5. Mistral Vibe runs one model: every head pins the same built-in alias in `active_model`, the tier variant included, and the battery fails any other value. The Mistral Vibe target is built from Vibe's source and documentation. One slice has run end to end on Vibe, in a headless session, and one eval task passed its held-out test in three of three local runs outside the trend. A Vibe head carries no `toolCallBudget` and no turn cap, so no budget reaches the agent there. An OpenCode head carries no `toolCallBudget` either and keeps its `steps` cap. The Copilot pin is a two-entry fallback chain: Copilot silently substitutes its session default for an unavailable model, so the chain pins the fallback to the prior same-tier release. Pins advance with the harness release that ships them; report upstream drift to the harness maintainer rather than editing pins locally.
-- [ ] Tool permissions match intent (reviewers append their record through the handoff script — shell access, not an edit tool, is the load-bearing grant; a write grant serves only `.scratch/tmp/` scratch space; OpenCode's denied `edit` action covers the write tool too, so scratch output there goes through the shell. An OpenCode head states denials alone, since the tool allows each action by default: compare its denials with what the Claude Code grant leaves out, not rule for rule. A Vibe head grants by `enabled_tools`, where search runs through `bash`).
+  Both tiers are symmetric across three tools today: Claude Code, GitHub Copilot, and OpenRouter all serve Claude Opus 5.5 and Claude Sonnet 5.5. Mistral Vibe runs one model: every head pins the same built-in alias in `active_model`, the tier variant included, and the battery fails any other value. The Mistral Vibe target is built from Vibe's source and documentation. One slice has run end to end on Vibe, in a headless session, and one eval task passed its held-out test in three of three local runs outside the trend. A Vibe head carries no `toolCallBudget` and no turn cap, so no budget reaches the agent there. Codex CLI keeps the two tiers on OpenAI models, each head at `model_reasoning_effort = "medium"`, and the battery holds the pin to the tier of the `.claude` base. A Codex head carries no budget and no turn cap either: Codex drops an agent file that holds a key it does not know. The Codex CLI target is experimental, and no slice has run on it. An OpenCode head carries no `toolCallBudget` either and keeps its `steps` cap. The Copilot pin is a two-entry fallback chain: Copilot silently substitutes its session default for an unavailable model, so the chain pins the fallback to the prior same-tier release. Pins advance with the harness release that ships them; report upstream drift to the harness maintainer rather than editing pins locally.
+- [ ] Tool permissions match intent (reviewers append their record through the handoff script — shell access, not an edit tool, is the load-bearing grant; a write grant serves only `.scratch/tmp/` scratch space; OpenCode's denied `edit` action covers the write tool too, so scratch output there goes through the shell. An OpenCode head states denials alone, since the tool allows each action by default: compare its denials with what the Claude Code grant leaves out, not rule for rule. A Vibe head grants by `enabled_tools`, where search runs through `bash`. A Codex head grants and withholds nothing: every Codex agent holds the session's shell and patch tools, and a hook refuses a reviewer the patch tool).
 - [ ] Every OpenCode mirror denies `question`: a dispatched agent never converses, and a question for the human is a `consultation-request`. The battery gates the key; whether a body still routes its questions through the log is judgment.
 - [ ] Every Vibe head sets `agent_type = "subagent"` and an `enabled_tools` list. Vibe gives a project subagent no question tool, no MCP tool and no web tool, so none is granted there. The battery gates the keys and the tool names.
+- [ ] Every Codex head holds exactly `name`, `description`, `model`, `model_reasoning_effort` and `developer_instructions`, and `name` equals the file name without its suffix. The battery gates the keys, the name and both pins.
 - [ ] Web grants collapse per client capability (Copilot has `fetch` but no search tool; Vibe has neither in a subagent), and a collapse may only narrow, never widen. An agent whose Claude dialect holds the search-only posture (`WebSearch` granted, `WebFetch` omitted) carries no `fetch` in Copilot.
-- [ ] A tier variant (`variant-of:` frontmatter, `<base>-routine` name) varies the tier and only the tier. Its `.claude` copy pins the checklist tier's model and effort; every other frontmatter key matches the base apart from `name`, `description`, and `variant-of`. The mirrors carry the model pin, so the saving lands on Claude Code, Copilot and OpenCode; the Vibe variant runs the plain implementer's model. Copilot, OpenCode and Vibe carry no effort knob, by design and not a parity gap.
+- [ ] A tier variant (`variant-of:` frontmatter, `<base>-routine` name) varies the tier and only the tier. Its `.claude` copy pins the checklist tier's model and effort; every other frontmatter key matches the base apart from `name`, `description`, and `variant-of`. The mirrors carry the model pin, so the saving lands on Claude Code, Copilot, OpenCode and Codex CLI; the Vibe variant runs the plain implementer's model. Copilot, OpenCode and Vibe carry no effort knob, by design and not a parity gap.
 
 ### 4. Reference Integrity
 
-The rule is uniform: **every path-shaped string in agent and skill files must resolve to an existing file or directory.** Path-shaped means a token containing `/` and ending in a known extension (`.md`, `.yaml`, `.yml`, `.json`, `.jsonl`, `.sh`, or a source-file extension) or referring to a known directory (`docs/`, `.claude/`, `.github/`, `.opencode/`, `.scratch/`, `schemas/`, or a source root declared in `scripts/layout.toml`).
+The rule is uniform: **every path-shaped string in agent and skill files must resolve to an existing file or directory.** Path-shaped means a token containing `/` and ending in a known extension (`.md`, `.yaml`, `.yml`, `.json`, `.jsonl`, `.sh`, or a source-file extension) or referring to a known directory (`docs/`, `.agents/`, `.claude/`, `.github/`, `.opencode/`, `.vibe/`, `.codex/`, `.scratch/`, `schemas/`, or a source root declared in `scripts/layout.toml`).
 
 - [ ] `AGENTS.md` is the only rules file. No `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`, or `.github/copilot-instructions.md` sits beside it, and no agent or skill tells an agent to create one. A root `CLAUDE.md` holding only the line `@AGENTS.md` is the sanctioned import stub and passes. The doctor's `rules-file-shadow` check is the mechanical half for the three `CLAUDE` names; the Copilot file is this item's alone.
-- [ ] Every path-shaped reference in `.claude/agents/`, `.claude/skills/`, `.claude/templates/`, `.github/agents/`, `.opencode/agents/`, `.vibe/agents/`, `AGENTS.md`, and `docs/` resolves to a real file or directory. The check includes — but is not limited to — `docs/X.md`, `docs/X.md#anchor`, `.claude/templates/X.md`, `.scratch/*`, source files, `schemas/scratch/X.schema.json`.
+- [ ] Every path-shaped reference in `.claude/agents/`, `.agents/skills/`, `.claude/templates/`, `.github/agents/`, `.opencode/agents/`, `.vibe/agents/`, `.codex/agents/`, `AGENTS.md`, and `docs/` resolves to a real file or directory. The check includes — but is not limited to — `docs/X.md`, `docs/X.md#anchor`, `.claude/templates/X.md`, `.scratch/*`, source files, `schemas/scratch/X.schema.json`.
 - [ ] Exemption: a fictional path inside an explicitly illustrative example — a skill's example records, a template placeholder — need not resolve, but it must not collide with a real artifact.
 - [ ] Every `docs/X.md#anchor` reference points to an existing heading or `<a id="...">` anchor.
-- [ ] **Self-audit:** apply the same check to this skill (`.claude/skills/audit-agents/SKILL.md`). Stale references in the audit skill itself propagate into every audit run.
+- [ ] **Self-audit:** apply the same check to this skill (`.agents/skills/audit-agents/SKILL.md`). Stale references in the audit skill itself propagate into every audit run.
 
 Use grep to find candidates. The alternation below covers the universal doc and config extensions; append your stack's source-file extension(s) — a Go project adds `go`, a Java project adds `java` — so source references are caught too:
 
 ```
 grep -rohE '[A-Za-z0-9_./-]+\.(md|ya?ml|json|jsonl|sh)' \
-  .claude/ .github/ .opencode/ .vibe/ AGENTS.md docs/ | sort -u
+  .agents/ .claude/ .github/ .opencode/ .vibe/ .codex/ AGENTS.md docs/ | sort -u
 ```
 
 Then check each against the filesystem. Same for directory references.
@@ -125,9 +126,9 @@ Then check each against the filesystem. Same for directory references.
 ### 5. Review Output Records
 
 Verify the floor `author` values match across all locations:
-- Reviewer agent files (all four tools — each names its own `author` value)
+- Reviewer agent files (all five tools — each names its own `author` value)
 - `review-workflow` skill reviewer table
-- `.claude/agents/README.md` agent table
+- The agents README's agent table
 
 The roster is the floor plus any `extra_reviewers` declared in `scripts/layout.toml [harness]`. `schemas/scratch/review-feedback.schema.json` validates `author` by the `*-reviewer` shape pattern, not a closed enum — the roster's authority is the floor (harness-owned) plus the declared extras (doctor-enforced), not the schema.
 
@@ -189,7 +190,7 @@ Expected `review-feedback.verdict` enum (distinct from design-block): `approved`
 
 Verify the quality gate matches across all locations:
 - [ ] AGENTS.md "Quality Gate" section lists all required checks.
-- [ ] `.claude/skills/code-quality-gate/SKILL.md` required checks table matches AGENTS.md.
+- [ ] `.agents/skills/code-quality-gate/SKILL.md` required checks table matches AGENTS.md.
 - [ ] Code-quality-reviewer agent permitted commands include the gate's format check. Reviewers trust the `build-pass` record as gate verification; a reviewer re-running tests does so as a review instrument (coverage, dynamic analysis), never to re-verify the gate.
 - [ ] The quality-gate pipeline (see AGENTS.md) includes all required checks.
 - [ ] Gate-command pre-approval stays user-local: the committed `.claude/settings.json` registers the hooks; format-command permissions belong in the uncommitted `.claude/settings.local.json` or the tool's allowlist, never a committed file.
@@ -208,7 +209,7 @@ Verify agents do NOT contain:
 
 ### 10. Reviewer Conduct
 
-For each reviewer agent in all four tool directories — the four-reviewer floor (code-quality, test, security, doc) plus any `extra_reviewers` declared in `scripts/layout.toml [harness]`:
+For each reviewer agent in all five tool directories — the four-reviewer floor (code-quality, test, security, doc) plus any `extra_reviewers` declared in `scripts/layout.toml [harness]`:
 - [ ] Reviewer Conduct section present.
 - [ ] Includes `/tmp` prohibition: "Never use system `/tmp`; use `.scratch/tmp/`".
 - [ ] Lists permitted commands explicitly.
@@ -246,9 +247,9 @@ The consultation roundtrip is the mechanism by which an in-flight specialist (ty
 
 The `system-design-expert` operates in two demand-driven modes plus the fix dispatch; verify each is documented consistently:
 
-- [ ] `system-design-expert` agent (all four tool versions) names triage + consultation as the two modes, the fix dispatch as the third dispatch shape, and lists the six verdicts.
+- [ ] `system-design-expert` agent (all five tool versions) names triage + consultation as the two modes, the fix dispatch as the third dispatch shape, and lists the six verdicts.
 - [ ] `design-validation` skill enumerates the six verdicts with content guidance per verdict.
-- [ ] `.claude/skills/handoff-routing/agentic-harness.md` § The system-design-expert role in depth lists the same six verdicts.
+- [ ] `.agents/skills/handoff-routing/agentic-harness.md` § The system-design-expert role in depth lists the same six verdicts.
 - [ ] `design-block.schema.json` enum exactly matches the six verdict names.
 - [ ] The `foundational` path covers both greenfield projects and adoption (extracting candidate vocabulary from existing docs and source); same description across the system-design-expert agent, `design-validation`, and `agentic-harness.md`.
 
@@ -269,9 +270,9 @@ Per [`agentic-harness.md`](../handoff-routing/agentic-harness.md) § Principles 
 Truncation recovery fires on a deterministic signal read from `.scratch/handoff.jsonl` alone — the slice's latest `dispatch-start` with no substantive, consultation or grader record after its line. Verify every description of the mechanism agrees:
 
 - [ ] `handoff-routing` skill § Dispatch Truncation Detection states the deterministic, state-only rule, keyed on the slice's latest start.
-- [ ] The router fires truncation recovery the moment the state rule is satisfied: `route` executes the implementer's and the experts' recovery rows; the `pipeline-coordinator` (all four tool versions) fires recovery for escalated states. The test is behavioral, not lexical. Flag any router or coordinator prose that makes recovery wait on, depend on, or defer to anything outside `.scratch/handoff.jsonl` — a root or parent signal, external confirmation, human notification. Also flag prose that calls the state-only signal insufficient, ambiguous, or unreliable. If recovery could stall while the truncation signal already sits in state, it is a finding regardless of wording.
-- [ ] `.claude/skills/handoff-routing/agentic-harness.md` § Dispatch-Event Contract and Recovery Paths describes the same deterministic, filesystem-only detection.
-- [ ] The substantive-record enum (the records that satisfy the implicit stop) matches across the sources that enumerate it: the `SUBSTANTIVE` constant in `scripts/agent-team/handoff/records.py` (the executable source), `route-spec.md`, and `.claude/skills/handoff-routing/agentic-harness.md`. The `handoff-routing` SKILL.md and the coordinator must reference the term and its route-spec home, not restate the enum.
+- [ ] The router fires truncation recovery the moment the state rule is satisfied: `route` executes the implementer's and the experts' recovery rows; the `pipeline-coordinator` (all five tool versions) fires recovery for escalated states. The test is behavioral, not lexical. Flag any router or coordinator prose that makes recovery wait on, depend on, or defer to anything outside `.scratch/handoff.jsonl` — a root or parent signal, external confirmation, human notification. Also flag prose that calls the state-only signal insufficient, ambiguous, or unreliable. If recovery could stall while the truncation signal already sits in state, it is a finding regardless of wording.
+- [ ] `.agents/skills/handoff-routing/agentic-harness.md` § Dispatch-Event Contract and Recovery Paths describes the same deterministic, filesystem-only detection.
+- [ ] The substantive-record enum (the records that satisfy the implicit stop) matches across the sources that enumerate it: the `SUBSTANTIVE` constant in `scripts/agent-team/handoff/records.py` (the executable source), `route-spec.md`, and `.agents/skills/handoff-routing/agentic-harness.md`. The `handoff-routing` SKILL.md and the coordinator must reference the term and its route-spec home, not restate the enum.
 
 The check is on the detection *mechanism*, not a single stale phrase: flag any file that describes truncation as undetectable from state or dependent on an out-of-band trigger.
 
@@ -294,6 +295,6 @@ When applying fixes for the issues this audit surfaces, three anti-patterns recu
 
 The rule: if the list might grow, name the shape and parenthesize the current members.
 
-**Spread-check every stale reference.** A stale string almost never appears in one file. Before declaring a fix done, grep the entire harness corpus (`.claude/`, `.github/`, `.opencode/`, `.vibe/`, `docs/`, `AGENTS.md`) for the original token and fix every occurrence in one pass. Piecemeal fixing across audit runs is how zombie references accumulate.
+**Spread-check every stale reference.** A stale string almost never appears in one file. Before declaring a fix done, grep the entire harness corpus (`.agents/`, `.claude/`, `.github/`, `.opencode/`, `.vibe/`, `.codex/`, `docs/`, `AGENTS.md`) for the original token and fix every occurrence in one pass. Piecemeal fixing across audit runs is how zombie references accumulate.
 
 **Redundancy check on new content.** When a finding's fix adds a checklist item, process step, or section, verify no sibling item already covers it. If step 1 says "read every Go file under `internal/`", a step 2 enumerating four files under `internal/` is dead weight — fold or delete.

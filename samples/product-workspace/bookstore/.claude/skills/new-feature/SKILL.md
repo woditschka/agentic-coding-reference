@@ -5,7 +5,7 @@ description: >-
   Load when the user invokes /new-feature, or asks in those words to start a
   new feature or to reset the pipeline state. A feature mentioned in passing
   is not a request to clear anything.
-compatibility: claude-code, github-copilot, opencode, mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe, openai-codex
 metadata:
   version: "1.0"
   author: team

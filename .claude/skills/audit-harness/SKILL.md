@@ -72,12 +72,12 @@ build-binding file is a FAIL, never a skip. A non-zero exit is a hard stop —
 fix the source and re-run before going further.
 
 The agent-body-parity step guards the render contract. Mirror bodies
-(`.opencode/`, `.github/`, `.vibe/`) are rendered from the `.claude` base by
+(`.opencode/`, `.github/`, `.vibe/`, `.codex/`) are rendered from the `.claude` base by
 `harness/render-agent-mirrors.py` (propagate-harness runs it first), never edited by
 hand; the render also prunes a mirror whose base is gone. The step compares
-every agent's four per-tool copies — core and each stack — byte-for-byte after
-frontmatter. A `.vibe` copy is TOML: the step parses it and compares its
-`instructions` string. It asserts the location-correct skill-link form per directory. A
+every agent's five per-tool copies — core and each stack — byte-for-byte after
+frontmatter. A `.vibe` or `.codex` copy is TOML: the step parses it and compares its
+`instructions` string on Vibe, `developer_instructions` on Codex. It asserts the location-correct skill-link form per directory. A
 missing copy, a sibling-only copy, a wrong file suffix, an empty body, or an
 empty roster fails. Most parity failures mean a forgotten render or a
 hand-edited mirror: fix the `.claude` base and re-run the render. A missing
@@ -104,7 +104,7 @@ the numbering, and a renumbering must not invalidate this table.
 | Retired section | Now proven by |
 |---|---|
 | Samples match source; skill parity between samples; orphans | the materialization-faithfulness step (extras count) |
-| Cross-tool layout rules (no `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`, or `.github/copilot-instructions.md` beside `AGENTS.md`, at the root, in a sample, or in a workspace member; skills in `.claude/skills/` only, all surfaces present); copy-channel invariants (`channel="copy"`, `extensions=[]`, runtime tracked, `.gitignore` scope) | the layout-invariants step |
+| Cross-tool layout rules (no `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`, or `.github/copilot-instructions.md` beside `AGENTS.md`, at the root, in a sample, or in a workspace member; skills in `.agents/skills/` with an equal copy in `.claude/skills/`, no link at either, no per-tool skills directory, all surfaces present); copy-channel invariants (`channel="copy"`, `extensions=[]`, runtime tracked, `.gitignore` scope) | the layout-invariants step |
 | Skills-table name rows (samples and root, both directions), agents README roster, init skeleton coverage, brief roster, sample `docs/adr/` holds only README.md | the roster step — row *descriptions* stay judgment (check 5) |
 | Template placeholders confined to documented locations (per-file allowlist) | the placeholder step — token *placement* inside an allowed brief stays judgment |
 | Root handbook vs installed copy (pinned delta); sample doc self-containment | the handbook-delta step — a change to `handbook-delta.expected` itself is reviewed as content drift |
@@ -112,7 +112,7 @@ the numbering, and a renumbering must not invalidate this table.
 | `design-block` / `review-feedback` verdict enums | the enum-sync step |
 | Stack-agnostic core (no stack token in `harness/core/`) | the stack-agnostic-core step |
 | Root markdown links resolve, including `#fragment` anchors against heading slugs and `<a id>` anchors | the link-integrity step — bare path tokens outside link syntax stay judgment (check 5) |
-| Byte-level agent body parity across the four tool copies | the agent-body-parity step |
+| Byte-level agent body parity across the five tool copies | the agent-body-parity step |
 | Every base agent's on-demand skill rule and preload names; no agents-dir-relative skill link; rendered plugin agents carry the per-tool skill path | the skill-reach step — whether a body-cited skill is must-execute (preload or restate) or consult-on-occasion stays judgment (check 1) |
 | The Scoping Pre-Check's canonical text and its five role restatements, line for line | the scoping-pre-check-pin step — whether a restatement still says what the canonical text means is judgment (check 1); a change to `scoping-pre-check.expected` is reviewed as content drift |
 
@@ -131,7 +131,7 @@ a diff on **either side** of the comparison triggers it.
 | a canonical comparison home: `schemas/scratch/`, the `handoff-routing` skill, a roster or the `TOOLS` registry in `harness/registry.py` (the sole roster home — `registry.sh` carries none) | checks 5–6; check 2 for a tool-roster change |
 
 When the diff touches an agent or skill body, never skip or shortcut check 1.
-Layer 1's parity step proves the four copies are *identical*; `/audit-agents`
+Layer 1's parity step proves the five copies are *identical*; `/audit-agents`
 judges what the battery cannot — whether the shared body is *sound* (thin
 persona, correct skill references, no stack fact in core).
 
@@ -140,7 +140,7 @@ persona, correct skill references, no stack fact in core).
 **1. Agent config depth — delegated to `/audit-agents`.** The per-agent rules
 are owned by the `audit-agents` skill that ships inside every sample. It covers
 thinness, write scope, reference integrity, reviewer conduct, state/enum
-checks, and the four-tool comparison with the model-mapping table. On a `full` run, use the
+checks, and the five-tool comparison with the model-mapping table. On a `full` run, use the
 identity the battery proves: core-sourced bodies are byte-identical in all
 three samples. Run `/audit-agents` fully in one sample; in the other two, audit
 only the stack-sourced files (`harness/stacks/<stack>/…`) and the frontmatter
@@ -155,15 +155,19 @@ proves the bodies identical. Map every finding back to source:
 
 Then re-materialize and re-run to confirm the finding clears.
 
-**2. Semantic cross-tool parity.** The battery's parity step proves the four
+**2. Semantic cross-tool parity.** The battery's parity step proves the five
 per-tool bodies are *identical*; judge what identical bytes cannot show. Does the model mapping fit
 each tool? Do tool permissions in the frontmatter match the body's needs? Can
-all four tools actually follow the instructions, or only Claude Code? The
+all five tools actually follow the instructions, or only Claude Code? The
 Mistral Vibe target's known gaps are listed in
 [`docs/cross-tool-strategy.md` § Mistral Vibe Known Gaps](../../../docs/cross-tool-strategy.md#mistral-vibe-known-gaps).
 One slice has run end to end on Vibe, in a headless session, and one eval task
 passed its held-out test in three of three local runs outside the trend. A claim about its behaviour
-cites those runs or Vibe's source.
+cites those runs or Vibe's source. The Codex CLI target's known gaps are listed in
+[§ Codex CLI Known Gaps](../../../docs/cross-tool-strategy.md#codex-cli-known-gaps).
+No slice has run on Codex. Five headless sessions and two further ones on
+0.177.3 are what is proven there; a claim about its behaviour cites them or
+Codex's source.
 
 **3. Consultation routing semantics.** Verify the roundtrip is described
 consistently across the samples:
@@ -249,7 +253,7 @@ misses, not close calls.
   - **lost coverage**: did slimming a check drop a guarantee, or did it migrate? A diff touching `harness/handbook-delta.expected` is a re-pin of the handbook delta — review it as content drift, not as a mechanical update.
   - **links and anchors** the diff adds or moves resolve. Repo-wide sweeps are owned elsewhere — file links by the battery's link step, anchors by check 5 — never re-run here.
   - **writing standards**: ≤30 words per sentence, data over adjectives.
-- **Skill cross-tool reach** — byte parity is Layer 1's job, and whether all four tools can follow a changed body is check 2's — re-ask neither here. Judge only the delivery surface the diff touched: does a `compatibility:` frontmatter change narrow which tools load the skill? Does the marketplace channel still deliver it (OpenCode and Mistral Vibe are not plugin targets)?
+- **Skill cross-tool reach** — byte parity is Layer 1's job, and whether all five tools can follow a changed body is check 2's — re-ask neither here. Judge only the delivery surface the diff touched: does a `compatibility:` frontmatter change narrow which tools load the skill? Does the marketplace channel still deliver it (the plugins serve Claude Code alone)?
 - **Producer/reviewer/design-stage symmetry** — when a change adds or moves a principle, a quality-bar clause, or a reference brief, check it reached every stage the peer dimensions reach. Those stages: the producer (feature-implementer), the design gate (system-design-expert / `design-validation`), the reviewer (`*-review` skill), and the self-review clause walk. A dimension wired into only some stages is the gap the security-principles change existed to close.
 - **The change as a whole**: does it raise the bar against the goal it set, or only move things around? Read it against the four tests in `docs/agentic-harness.md` § How the Harness Behaves; a test it trades is named, or is a finding.
 

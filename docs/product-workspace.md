@@ -75,6 +75,7 @@ Reading a sibling needs no grant in Claude Code; the grants gate writes. The ses
 | OpenCode | None by default: OpenCode 2 allows a path outside the project. An `external_directory` allow rule per member, where the project asks for outside paths | The umbrella's project config, committed |
 | Copilot CLI | The per-location `allowed_directories` list | The user's config directory; no launch flag replaces it |
 | Mistral Vibe | `--add-dir <member>`, once per member | The launch command; no config key replaces it |
+| Codex CLI | `--add-dir <member>`, once per member | The launch command; read from the help text of 0.177.3, not run |
 | claude-dev | A read-write mount | The operator's launch policy |
 
 The doctor's check of the two committed grants against the member list is pending (§ Implementation Status). Nesting a member inside the umbrella is rejected for three reasons. The member enters the umbrella's snapshot as an embedded-repository link. Ignoring it hides it from the file tools' search. Its rules file loads on access.

@@ -12,6 +12,7 @@ import tomllib
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
+from unittest import mock
 
 _HERE = Path(__file__).resolve().parent
 _HOOK = _HERE / "intake-stop-guard.py"
@@ -120,6 +121,20 @@ class _Project:
         runner = runner or runner_for(A_DISPATCH)
         clock = (lambda: now) if now else hook.utc_now
         return hook.decide(json.dumps(payload), "", runner, clock)
+
+    def codex(self, runner=None, now=None, **payload):
+        payload = {
+            "hook_event_name": "Stop",
+            "session_id": "s1",
+            "turn_id": "t1",
+            "stop_hook_active": False,
+            **payload,
+        }
+        payload.setdefault("cwd", str(self.root))
+        runner = runner or runner_for(A_DISPATCH)
+        clock = (lambda: now) if now else hook.utc_now
+        with mock.patch.object(hook, "OWN_PROJECT", str(self.root)):
+            return hook.decide(json.dumps(payload), "", runner, clock)
 
     def append_record(self, **fields):
         with self.ledger.open("a") as log:
@@ -511,6 +526,67 @@ class Vibe(unittest.TestCase):
             self.assertEqual(proj.vibe(), ALLOW)
 
 
+class Codex(unittest.TestCase):
+    """A Stop payload that carries a turn id, as Codex CLI 0.177.3 sends it."""
+
+    def test_an_owed_dispatch_prints_the_block_form(self):
+        with _Project() as proj:
+            code, out, err = proj.codex()
+        self.assertEqual((code, err), (0, ""))
+        response = json.loads(out)
+        self.assertEqual(response["decision"], "block")
+        self.assertIn("tdd-implementer, code-reviewer", response["reason"])
+
+    def test_a_continued_turn_is_held_when_the_ledger_moved(self):
+        # One turn chain spans a headless run: reading stop_hook_active
+        # would cap the run at one nudge, where Claude Code gets five.
+        with _Project() as proj:
+            proj.codex()
+            proj.append_record()
+            out = proj.codex(stop_hook_active=True)[1]
+        self.assertEqual(json.loads(out)["decision"], "block")
+
+    def test_a_session_is_nudged_five_times_and_no_more(self):
+        with _Project() as proj:
+            held = 0
+            for _ in range(hook.MAX_NUDGES_PER_SESSION + 2):
+                held += proj.codex(stop_hook_active=True) != ALLOW
+                proj.append_record()
+        self.assertEqual(held, hook.MAX_NUDGES_PER_SESSION)
+
+    def test_a_session_started_below_the_project_root_is_held(self):
+        # The payload's cwd is where the session started, not the project.
+        with _Project() as proj:
+            below = proj.root / "src"
+            below.mkdir()
+            out = proj.codex(cwd=str(below))[1]
+        self.assertEqual(json.loads(out)["decision"], "block")
+
+    def test_the_same_ledger_position_blocks_once(self):
+        with _Project() as proj:
+            proj.codex()
+            self.assertEqual(proj.codex(), ALLOW)
+
+    def test_a_human_message_in_the_transcript_does_not_stand_the_guard_down(self):
+        with _Project(rows=[human_row(AFTER)]) as proj:
+            out = proj.codex(transcript_path=str(proj.transcript))[1]
+        self.assertEqual(json.loads(out)["decision"], "block")
+
+    def test_every_fail_open_case_prints_nothing_and_exits_zero(self):
+        with _Project() as proj:
+            self.assertEqual(proj.codex(runner_for({"decision": "blocked"})), ALLOW)
+            self.assertEqual(proj.codex(runner_for(returncode=1)), ALLOW)
+            self.assertEqual(proj.codex(session_id=7), ALLOW)
+            self.assertEqual(proj.codex(session_id=None), ALLOW)
+            proj.state.mkdir()
+            self.assertEqual(proj.codex(), ALLOW)
+
+    def test_a_stop_payload_without_a_turn_id_is_read_as_claude_code(self):
+        with _Project() as proj:
+            code, out, _err = proj.stop(stop_hook_active=True)
+        self.assertEqual((code, out), (BLOCK, ""))
+
+
 class EndToEnd(unittest.TestCase):
     def run_hook(self, payload, project_dir):
         return subprocess.run(
@@ -542,6 +618,30 @@ class EndToEnd(unittest.TestCase):
         self.assertIn("Run the loop", claude.stderr)
         self.assertEqual((vibe.returncode, vibe.stderr), (0, ""))
         self.assertEqual(json.loads(vibe.stdout)["decision"], "deny")
+
+    def test_codex_reads_the_block_decision_on_stdout(self):
+        stub = f"print({json.dumps(A_DISPATCH)!r})\n"
+        with _Project() as proj:
+            (proj.root / "scripts" / "agent-team" / "handoff.py").write_text(stub)
+            installed = proj.root / ".claude" / "hooks" / _HOOK.name
+            installed.parent.mkdir(parents=True)
+            shutil.copy(_HOOK, installed)
+            below = proj.root / "src"
+            below.mkdir()
+            stop = {"hook_event_name": "Stop", "session_id": "s1", "turn_id": "t1"}
+            stop.update(cwd=str(below), stop_hook_active=False)
+            codex = subprocess.run(
+                [sys.executable or "python3", str(installed)],
+                input=json.dumps(stop),
+                capture_output=True,
+                text=True,
+                cwd=below,
+                env={},
+                timeout=SOME_TIMEOUT,
+                check=False,
+            )
+        self.assertEqual((codex.returncode, codex.stderr), (0, ""))
+        self.assertEqual(json.loads(codex.stdout)["decision"], "block")
 
 
 def vibe_registration():

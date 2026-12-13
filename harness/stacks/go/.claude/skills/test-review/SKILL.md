@@ -4,7 +4,7 @@ description: >-
   Test quality checklist, security testing requirements, dynamic analysis,
   and test organization conventions for Go applications.
   Load when conducting test reviews.
-compatibility: claude-code, github-copilot, opencode, mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe, openai-codex
 reads:
   - docs/testing-principles.md
   - docs/system-design.md

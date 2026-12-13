@@ -47,3 +47,4 @@ scripts/agent-team/tests/
 .github/copilot/settings.local.json
 .opencode/node_modules/
 .opencode/bun.lock
+.codex/hooks/test_*.py

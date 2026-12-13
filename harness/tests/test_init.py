@@ -6,6 +6,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -20,6 +21,8 @@ from _loader import ROOT, load
 _INIT = ROOT / "init.py"
 
 init_mod = load("init_mod", "init.py")
+# The doctor imports the project rule from the folder it sits in.
+sys.path.insert(0, str(ROOT / "core" / "scripts" / "agent-team"))
 doctor = load("doctor", "core/scripts/agent-team/doctor.py")
 
 SOME_PROJECT_NAME = "Widget"
@@ -40,7 +43,9 @@ REALIZATION_SLOT_COMMENT = "<!-- How this project implements"
 A_FILLED_CHAPTER_MIN_CHARS = 100
 VIBE_CONFIG = ".vibe/config.toml"
 VIBE_HOOKS = ".vibe/hooks.toml"
-VIBE_SKILLS_BRIDGE = 'skill_paths = [".claude/skills"]'
+CODEX_CONFIG = ".codex/config.toml"
+CODEX_HOOKS = ".codex/hooks.json"
+SKILLS_FOLDERS = (".agents/skills", ".claude/skills")
 HARNESS_TABLE_SPELLINGS = (
     '  [harness]\n  channel = "copy"\n',
     '[ harness ]\nchannel = "copy"\n',
@@ -218,20 +223,13 @@ class Scaffold(unittest.TestCase):
         self.assertFalse((self.target / VIBE_CONFIG).exists())
         self.assertFalse((self.target / VIBE_HOOKS).exists())
 
-    def test_the_vibe_config_bridges_the_skills_tree_and_pre_approves_the_engine(self):
-        run_init(self.target, "generic", tools="claude, vibe")
-        config = self.read(VIBE_CONFIG)
-        self.assertIn(VIBE_SKILLS_BRIDGE, config)
-        self.assertIn('"python3 scripts/agent-team/handoff.py"', config)
-
-    def test_the_scaffolded_vibe_config_satisfies_the_doctor(self):
+    def test_the_vibe_config_pre_approves_the_engine_and_names_no_skills_folder(self):
+        # Vibe reads .agents/skills itself: an entry would be flagged.
         run_init(self.target, "generic", tools="claude, vibe")
         config = tomllib.loads(self.read(VIBE_CONFIG))
-        rows = [
-            doctor._vibe_skill_paths_result(config),
-            doctor._vibe_allowlist_result(config),
-        ]
-        self.assertEqual([row.status for row in rows], [doctor.PASS, doctor.PASS])
+        self.assertNotIn("skill_paths", config)
+        self.assertEqual(doctor._vibe_skill_paths_results(config), [])
+        self.assertEqual(doctor._vibe_allowlist_result(config).status, doctor.PASS)
 
     def test_the_vibe_config_pre_approves_only_engines_the_harness_ships(self):
         run_init(self.target, "generic", tools="claude, vibe")
@@ -274,6 +272,92 @@ class Scaffold(unittest.TestCase):
             # A fail-open hook passes when its script is absent; the strict
             # guard runs it unchecked, so an absent script denies.
             self.assertEqual("test -f" in hook["command"], not hook.get("strict"))
+
+    def test_the_codex_files_land_only_for_a_project_that_carries_codex(self):
+        run_init(self.target, "generic", tools="claude, vibe")
+        for rel in (CODEX_CONFIG, CODEX_HOOKS):
+            self.assertFalse((self.target / rel).exists(), rel)
+
+    def test_the_scaffolded_codex_files_satisfy_the_doctor(self):
+        run_init(self.target, "generic", tools="claude, codex")
+        events = json.loads(self.read(CODEX_HOOKS))["hooks"]
+        for guard in doctor.CODEX_GUARDS:
+            with self.subTest(guard=guard.exposure):
+                self.assertTrue(doctor._registers_codex_guard(events, guard))
+        self.assertEqual(doctor._codex_agent_cap_results(self.target), [])
+
+    def test_the_codex_config_sets_the_agent_cap_and_nothing_else(self):
+        run_init(self.target, "generic", tools="claude, codex")
+        config = tomllib.loads(self.read(CODEX_CONFIG))
+        self.assertEqual(list(config), ["agents"])
+        self.assertEqual(list(config["agents"]), ["max_concurrent_threads_per_session"])
+
+    def test_the_codex_hooks_file_runs_a_shipped_hook_at_each_registered_event(self):
+        run_init(self.target, "generic", tools="claude, codex")
+        events = json.loads(self.read(CODEX_HOOKS))["hooks"]
+        registered = [
+            (event, group.get("matcher"), len(group["hooks"]))
+            for event, groups in events.items()
+            for group in groups
+        ]
+        self.assertEqual(
+            registered,
+            [
+                ("SessionStart", None, 1),
+                (
+                    "PreToolUse",
+                    "collaborationspawn_agent|multi_agent_v1spawn_agent|spawn_agent",
+                    1,
+                ),
+                ("PreToolUse", "apply_patch", 2),
+                ("PreToolUse", "Bash", 1),
+                ("Stop", None, 1),
+            ],
+        )
+        commands = [
+            (group.get("matcher"), hook["command"])
+            for groups in events.values()
+            for group in groups
+            for hook in group["hooks"]
+        ]
+        for matcher, command in commands:
+            (script,) = set(re.findall(r"/(\.[a-z]+/hooks/[a-z_-]+\.py)", command))
+            self.assertTrue((ROOT / "core" / script).is_file(), script)
+            # Only the spawn guard's command refuses; every other entry
+            # passes whatever fails.
+            self.assertEqual("exit 2" in command, "spawn_agent" in (matcher or ""))
+            self.assertEqual("exit 0" in command, "spawn_agent" not in (matcher or ""))
+
+    def test_the_scaffold_places_no_skills_folder_and_no_link(self):
+        # The skills are the installer's; init once placed a link for Codex.
+        for tools in ("claude", "claude, codex", "codex", "vibe, codex"):
+            with self.subTest(tools=tools):
+                target = Path(tempfile.mkdtemp())
+                self.addCleanup(shutil.rmtree, target)
+                run_init(target, "generic", tools=tools)
+                for folder in SKILLS_FOLDERS:
+                    self.assertFalse((target / folder).exists(), folder)
+                    self.assertFalse((target / folder).is_symlink(), folder)
+
+    def test_a_tool_list_is_taken_as_named_with_or_without_claude(self):
+        # claude was forced into every list, so no project could do without.
+        for tools, written in (
+            ("codex", '["codex"]'),
+            ("vibe, codex", '["vibe", "codex"]'),
+            ("claude, vibe", '["claude", "vibe"]'),
+            ("", '["claude"]'),
+        ):
+            with self.subTest(tools=tools):
+                target = Path(tempfile.mkdtemp())
+                self.addCleanup(shutil.rmtree, target)
+                run_init(target, "generic", tools=tools)
+                layout = (target / "scripts/layout.toml").read_text(encoding="utf-8")
+                self.assertIn(f"tools = {written}", layout)
+
+    def test_the_marketplace_channel_scaffolds_no_codex_file(self):
+        run_init(self.target, "generic", tools="claude,codex", channel="marketplace")
+        for rel in (CODEX_CONFIG, CODEX_HOOKS):
+            self.assertFalse((self.target / rel).exists(), rel)
 
     def test_an_omitted_tool_list_scaffolds_claude_alone(self):
         run_init(self.target, "generic")
@@ -345,12 +429,6 @@ class Scaffold(unittest.TestCase):
                 result = run_init(target, "generic")
                 self.assertIn("harness-table-injected=0", result.stdout)
                 self.assertEqual(layout.read_text(encoding="utf-8"), spelling)
-
-    def test_claude_is_forced_on(self):
-        run_init(self.target, "generic", tools="opencode", channel="copy")
-        self.assertIn(
-            'tools = ["claude", "opencode"]', self.read("scripts/layout.toml")
-        )
 
     def test_legacy_layout_gains_harness_table_additively(self):
         self.write_layout(LEGACY_LAYOUT)
@@ -573,6 +651,112 @@ class Scaffold(unittest.TestCase):
         run_init(self.target, "go")
         first_line = self.read("AGENTS.md").splitlines()[0]
         self.assertRegex(first_line, HARNESS_STAMP)
+
+
+CORE = ROOT / "core"
+THE_CODEX_GUARD = ".codex/hooks/codex_agent_guard.py"
+THE_SHARED_GUARDS = (
+    ".claude/hooks/handoff-log-guard.py",
+    ".claude/hooks/intake-stop-guard.py",
+)
+A_SPAWN_WITHOUT_AN_AGENT = json.dumps(
+    {"tool_name": "collaborationspawn_agent", "tool_input": {"task_name": "a"}}
+)
+
+
+class CodexHookCommands(unittest.TestCase):
+    """The command strings of the scaffolded hooks file, run as Codex runs them."""
+
+    def setUp(self):
+        git = shutil.which("git")
+        if git is None or shutil.which("python3") is None:
+            self.skipTest("git and python3 are needed to run the hook commands")
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.project = Path(td.name).resolve() / "project"
+        self.below = self.project / "src"
+        self.below.mkdir(parents=True)
+        subprocess.run([git, "init", "-q"], cwd=self.project, check=True)
+        events = json.loads(
+            (ROOT / "init" / "core" / CODEX_HOOKS).read_text(encoding="utf-8")
+        )["hooks"]
+        self.commands = [
+            (group.get("matcher", event), hook["command"])
+            for event, groups in events.items()
+            for group in groups
+            for hook in group["hooks"]
+        ]
+        (self.spawn,) = [c for m, c in self.commands if "spawn_agent" in m]
+        self.others = [c for m, c in self.commands if "spawn_agent" not in m]
+
+    def install(self, *scripts):
+        for script in scripts:
+            placed = self.project / script
+            placed.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(CORE / script, placed)
+
+    def run_command(self, command, payload="{}", cwd=None, env=None):
+        return subprocess.run(
+            ["/bin/sh", "-c", command],
+            input=payload,
+            capture_output=True,
+            text=True,
+            cwd=cwd or self.below,
+            env=env,
+            timeout=60,
+            check=False,
+        )
+
+    def assert_every_other_entry_passes(self, **run):
+        for command in self.others:
+            with self.subTest(command=command[-60:]):
+                done = self.run_command(command, **run)
+                self.assertEqual((done.returncode, done.stdout), (0, ""))
+
+    def test_a_missing_guard_script_refuses_the_spawn_and_says_what_to_run(self):
+        # The refusal used to be the interpreter's own "can't open file".
+        done = self.run_command(self.spawn, A_SPAWN_WITHOUT_AN_AGENT)
+        self.assertEqual((done.returncode, done.stdout), (2, ""))
+        self.assertIn(f"no file at {self.project / THE_CODEX_GUARD}", done.stderr)
+        self.assertIn("the spawn was refused", done.stderr)
+        self.assertIn("Run /materialize", done.stderr)
+        self.assert_every_other_entry_passes()
+
+    def test_a_folder_outside_a_repository_refuses_the_spawn_with_its_own_line(self):
+        outside = self.project.parent / "no-repository"
+        outside.mkdir()
+        env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(outside.parent)}
+        done = self.run_command(self.spawn, cwd=outside, env=env)
+        self.assertEqual((done.returncode, done.stdout), (2, ""))
+        self.assertIn("git found no repository", done.stderr)
+        self.assert_every_other_entry_passes(cwd=outside, env=env)
+
+    def test_a_missing_interpreter_refuses_the_spawn(self):
+        # Exit 127 from the shell is no deny code: the spawn used to pass.
+        self.install(THE_CODEX_GUARD, *THE_SHARED_GUARDS)
+        tools = self.project.parent / "bin"
+        tools.mkdir()
+        (tools / "git").symlink_to(shutil.which("git"))
+        env = {**os.environ, "PATH": str(tools)}
+        done = self.run_command(self.spawn, A_SPAWN_WITHOUT_AN_AGENT, env=env)
+        self.assertEqual((done.returncode, done.stdout), (2, ""))
+        self.assertIn("python3 did not run the guard", done.stderr)
+        self.assert_every_other_entry_passes(env=env)
+
+    def test_an_installed_guard_answers_from_a_folder_below_the_root(self):
+        self.install(THE_CODEX_GUARD, *THE_SHARED_GUARDS)
+        defined = self.project / ".codex/agents/test-reviewer.toml"
+        defined.parent.mkdir(parents=True)
+        defined.write_text('name = "test-reviewer"\n', encoding="utf-8")
+        refused = self.run_command(self.spawn, A_SPAWN_WITHOUT_AN_AGENT)
+        self.assertEqual((refused.returncode, refused.stderr), (0, ""))
+        decision = json.loads(refused.stdout)["hookSpecificOutput"]
+        self.assertEqual(decision["permissionDecision"], "deny")
+        named = json.dumps({"tool_input": {"agent_type": "test-reviewer"}})
+        passed = self.run_command(self.spawn, named)
+        self.assertEqual((passed.returncode, passed.stdout, passed.stderr), (0, "", ""))
+        (session,) = [c for m, c in self.commands if m == "SessionStart"]
+        self.assertIn("test-reviewer", self.run_command(session).stdout)
 
 
 class GitModule(unittest.TestCase):

@@ -39,7 +39,7 @@ You are the feature implementer, the only agent that writes production code. You
 - Load the `code-quality-gate` skill before running the quality gate.
 - Load the `review-workflow` skill when processing reviewer feedback; the steps live in its `reference.md` § Processing Reviews. The stall check — detecting a pass-roster reviewer whose record never arrived — belongs to `route` and root (`handoff-routing` skill § Reviewer Stall Check), before you are dispatched.
 - When the IDE is connected, load the `intellij-idea` skill to use IntelliJ as a read-only semantic oracle (inspections, symbol lookup, type info). After an edit batch call `get_file_problems` first — it is the only tool that refreshes the IDE's view of disk, so the others answer from before your edits until it runs. You remain the sole writer via native tools and Gradle remains the only compiler (`./gradlew build`); native tools also stay the default for read, edit, and search. Connected means the IntelliJ MCP tools appear in your tool list; a headless run skips the load.
-- A skill not preloaded is read on demand, never searched for: its `SKILL.md` and supporting files sit under `.claude/skills/<name>/`.
+- A skill not preloaded is read on demand, never searched for: its `SKILL.md` and supporting files sit under `.agents/skills/<name>/`.
 
 ## Dispatch Order
 
@@ -68,7 +68,7 @@ Other documents:
 - **PRD:** `docs/prd.md` — requirement details
 - **Ubiquitous Language:** `docs/ubiquitous-language.md` — the domain terms new names use
 - **System Design:** `docs/system-design.md` — patterns, conventions, guardrails, and § Scale and Load, the rows that justify a selection past the free tier
-- **TDD Principles:** `.claude/skills/tdd-workflow/tdd-principles.md` — Red-Green-Refactor cycle, design check gate, § Fit for the Workload
+- **TDD Principles:** `.agents/skills/tdd-workflow/tdd-principles.md` — Red-Green-Refactor cycle, design check gate, § Fit for the Workload
 - **Architecture Principles:** `docs/architecture-principles.md` — immutability, invariants at construction, anti-corruption at uncontrolled boundaries
 - **Testing Principles:** `docs/testing-principles.md` — test structure, refactoring patterns, data naming conventions
 - **Security Principles:** `docs/security-principles.md` — the project's trust boundaries and the stack's high-bar defaults. The non-negotiable laws are harness-owned in `tdd-principles.md` § Secure by Design; the `secure-by-design` self-review clause walks both.

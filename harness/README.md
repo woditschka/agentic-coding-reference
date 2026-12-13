@@ -7,7 +7,7 @@ This tree is the one place the harness is authored. The sample projects (`sample
 The split that matters: **runtime vs. project-owned.**
 
 - `core/` and `stacks/<stack>/` hold the **runtime**: skills, agents, hooks, schemas, the engines under `scripts/agent-team/`. `materialize.py` copies them into a target byte-for-byte (a copy, not a render: agents are pre-expanded per tool surface). Under the manifest channel this runtime is **gitignored** in the consumer. Upgrading is a re-`materialize`, never a merge.
-- `init/` holds skeletons for the files the **project owns and commits**: `AGENTS.md`, `.claude/settings.json`, `scripts/layout.toml` (with the channel declaration), `scripts/backlog.sh` (the `/next` tracker connector), `.vibe/config.toml` and `.vibe/hooks.toml` (only for a project whose tools include `vibe`), and the `docs/` brief roster. The roster is sourced from the doctor templates under `core/.claude/skills/doctor/templates/`; a stack's `<brief>.realization.md` beside them fills that brief's `## Language Realization` section. `init.py` lays these down once and never overwrites an existing project file.
+- `init/` holds skeletons for the files the **project owns and commits**: `AGENTS.md`, `.claude/settings.json`, `scripts/layout.toml` (with the channel declaration), `scripts/backlog.sh` (the `/next` tracker connector), `.vibe/config.toml` and `.vibe/hooks.toml` (only for a project whose tools include `vibe`), `.codex/config.toml` and `.codex/hooks.json` (only for one whose tools include `codex`), and the `docs/` brief roster. The roster is sourced from the doctor templates under `core/.claude/skills/doctor/templates/`; a stack's `<brief>.realization.md` beside them fills that brief's `## Language Realization` section. `init.py` lays these down once and never overwrites an existing project file.
 
 `init/` is deliberately a sibling of `core/`/`stacks/`, not nested under them, so `materialize.py` (which walks `core` then `stacks/<stack>`) never copies the init skeletons into a target's runtime. The annotated tree:
 
@@ -16,7 +16,7 @@ harness/
 ├── core/            Runtime files identical across every stack (the de-stackify target).
 ├── stacks/<stack>/  Runtime files specific to one stack (agent bodies, lint rules, schemas, scripts/agent-team/layout-defaults.toml).
 ├── init/            Skeletons for the files a CONSUMER owns and commits (NOT runtime).
-│   ├── core/        Project-owned files identical across stacks (settings.json, .vibe/config.toml, .vibe/hooks.toml, scripts/backlog.sh, gitignore block).
+│   ├── core/        Project-owned files identical across stacks (settings.json, .vibe/config.toml, .vibe/hooks.toml, .codex/config.toml, .codex/hooks.json, scripts/backlog.sh, gitignore block).
 │   └── stacks/<stack>/  Project-owned files per stack (AGENTS.md, scripts/layout.toml).
 ├── rules-file/      Managed AGENTS.md chapters and their refresher; the legacy CLAUDE.md migration.
 ├── marketplace/     Producer-side marketplace assets (setup.sh, materialize skill, engines notice, install check, the scan account: SECURITY.md source, baseline source, scan-record.json); hooks.json renders from the settings skeleton plus the notice. The plugin runs core's hooks under their own names, and core/.claude/hooks/engine_copies.py compares the engines.
@@ -107,6 +107,9 @@ harness/
 │                    (materialize, init, package-marketplace, render-agent-mirrors):
 │                    each declares its write roots via write_scope(); battery step 1i
 │                    bans raw writes everywhere else (ADR 2026-07-19, now in 2026-07-02-tiered-maintainer-workflow).
+├── skills_tree.py   Where an install puts the skills: the source prefix mapped to
+│                    .agents/skills, the one move of an older install, and the
+│                    rewrite of Claude Code's copy (ADR 2026-12-12).
 ├── confinement-policy.toml  The one explicit manifest of every sanctioned exception
 │                    to the confinement gates (steps 1h/1i): writers, spawners,
 │                    egress, shell egress, network files — each entry with its why.
@@ -166,7 +169,7 @@ A greenfield setup runs both. The `/init` and `/materialize` skills are the inte
 
 A stack starts in `registry.py`: its `STACKS` entry and its `STACK_MARKERS` row, without which detection falls back to generic. It then needs its `stacks/<stack>/` tree, its `init/stacks/<stack>/` skeletons, a `BUILD_BINDINGS` row in `verify_harness/checks/suites.py`, its `STACK_LABELS` and `PLUGIN_STACK_TOKENS` rows in `package-marketplace.py`, and an entry in the install simulation of `tests/test-marketplace.sh`. Two edits are conditional. `PH_ALLOW` in `verify_harness/checks/sync.py` gains a row when the stack keeps template tokens in a committed file. The stack's build tokens join that module's `CORE_STACK_TOKENS` and the leak regex of `tests/test-generic-stack.sh`, so the stack-agnostic guards see them.
 
-A tool is one `TOOLS` row in `registry.py`: every producer-side mapping from tool to directory derives from it. Four authored steps follow. The per-agent mirror frontmatters come first; a row whose suffix is `.toml` takes a head of top-level keys closed by the `instructions` line instead. The frontmatter vocabulary pin in `verify_harness/checks/sync.py` is the second. The shipped doctor rosters are the third: `RUNTIME_PATHS` and `MARKETPLACE_PLUGIN_PATHS` in the doctor, `[reviewers.tool_dirs]` in its manifest, the grading planner's `RUNTIME_PREFIXES`, and the rendered `.gitignore` skeleton. The skeleton layouts under `init/stacks/*/scripts/layout.toml` are the fourth. `tests/test_materialize.py` gates the registry against the rosters. A tool that needs a project-owned config file ships its skeleton under `init/core/` and names it in `TOOL_SKELETONS` in `init.py`, as `.vibe/config.toml` does.
+A tool is one `TOOLS` row in `registry.py`: every producer-side mapping from tool to directory derives from it. Four authored steps follow. The per-agent mirror frontmatters come first; a row whose suffix is `.toml` takes a head of top-level keys instead, closed by the line that opens the row's `body_key`: `instructions` on Vibe, `developer_instructions` on Codex. The frontmatter vocabulary pin in `verify_harness/checks/sync.py` is the second. The shipped doctor rosters are the third: `RUNTIME_PATHS` and `MARKETPLACE_PLUGIN_PATHS` in the doctor, `[reviewers.tool_dirs]` in its manifest, the grading planner's `RUNTIME_PREFIXES`, and the rendered `.gitignore` skeleton. The skeleton layouts under `init/stacks/*/scripts/layout.toml` are the fourth. `tests/test_materialize.py` gates the registry against the rosters. A tool that needs a project-owned config file ships its skeleton under `init/core/` and names it in `TOOL_SKELETONS` in `init.py`, as `.vibe/config.toml` does. Where a project's skills sit is one function, `skills_folders` in `core/scripts/agent-team/project.py`; `skills_tree.py` holds what an install does with it.
 
 ## The stack-agnostic invariant
 

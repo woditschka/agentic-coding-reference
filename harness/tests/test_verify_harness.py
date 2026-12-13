@@ -136,7 +136,7 @@ class StripFrontmatter(unittest.TestCase):
 class NormLinks(unittest.TestCase):
     def test_sibling_form_normalizes_to_base_form(self):
         self.assertEqual(
-            text.norm_links(["see [x](../../.claude/skills/foo/SKILL.md)"]),
+            text.norm_links(["see [x](../../.agents/skills/foo/SKILL.md)"]),
             ["see [x](../skills/foo/SKILL.md)"],
         )
 
@@ -499,7 +499,7 @@ class SkillReach(unittest.TestCase):
             core, plugins = self._tree(td)
             self._agent(core, "good.md")
             (plugins / "agent-team-x/agents/a.md").write_text(
-                "`.claude/skills/a/`", encoding="utf-8"
+                "`.agents/skills/a/`", encoding="utf-8"
             )
             problems = self._problems(core, plugins)
             self.assertIn("survives the claude plugin render", problems)
@@ -2252,7 +2252,8 @@ class TomlMirror(unittest.TestCase):
             encoding="utf-8",
         )
         self.base = sync._AgentFile.load(base_path)
-        self.mirror = Path(td.name) / "sample.toml"
+        self.mirror = Path(td.name) / sync.VIBE_AGENTS / "sample.toml"
+        self.mirror.parent.mkdir(parents=True)
 
     def _write(self, head=HEAD, body=MIRROR_BODY):
         self.mirror.write_text(f"{head}instructions = '''{body}'''\n", encoding="utf-8")
@@ -2339,6 +2340,178 @@ class TomlMirror(unittest.TestCase):
         self.assertIn("`active_model` is not", self._vocabulary()[0])
 
 
+class SkillsFolders(unittest.TestCase):
+    """A sample holds its skills in the home and an equal copy for Claude Code, in real files."""
+
+    HOME = ".agents/skills"
+    COPY = ".claude/skills"
+    A_SKILL = "tdd-workflow/SKILL.md"
+
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.project = Path(td.name)
+        for folder in (self.HOME, self.COPY):
+            self.hold(folder)
+
+    def hold(self, folder, text="# a skill\n"):
+        path = self.project / folder / self.A_SKILL
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def problems(self):
+        return sync._skills_folder_problems(self.project, "samples/x")
+
+    def record_the_copy(self):
+        rule = sync.skills_tree.rule()
+        copy = self.project / self.COPY
+        digests = {rel: rule.file_digest(copy / rel) for rel in rule.skill_files(copy)}
+        (copy / rule.COPY_RECORD).write_text(
+            rule.copy_record_text(digests), encoding="utf-8"
+        )
+
+    def test_the_home_with_an_equal_recorded_copy_passes(self):
+        self.record_the_copy()
+        self.assertEqual(self.problems(), [])
+
+    def test_a_copy_without_its_record_fails(self):
+        # The next install reads the record to tell a stale file from an
+        # edited one; a sample without it was installed some other way.
+        (problem,) = self.problems()
+        self.assertIn(
+            f"samples/x/{self.COPY}/.copy-of-agents-skills does not record", problem
+        )
+
+    def test_a_link_at_either_folder_fails(self):
+        # The link Codex once reached the skills through passed this check.
+        for folder, other in ((self.HOME, self.COPY), (self.COPY, self.HOME)):
+            with self.subTest(folder=folder):
+                shutil.rmtree(self.project / folder)
+                (self.project / folder).symlink_to(f"../{other}")
+                (problem,) = self.problems()
+                self.assertIn(f"samples/x/{folder} is a symbolic link", problem)
+                (self.project / folder).unlink()
+                self.hold(folder)
+
+    def test_a_missing_folder_fails(self):
+        for folder in (self.HOME, self.COPY):
+            with self.subTest(folder=folder):
+                shutil.rmtree(self.project / folder)
+                (problem,) = self.problems()
+                self.assertIn(f"samples/x/{folder} is no directory", problem)
+                self.hold(folder)
+
+    def test_a_copy_that_differs_fails_naming_the_file(self):
+        self.hold(self.COPY, "# edited\n")
+        (problem,) = self.problems()
+        self.assertIn(f"first in {self.A_SKILL}", problem)
+        self.hold(self.COPY)
+        (self.project / self.COPY / "extra.md").write_text("x", encoding="utf-8")
+        (problem,) = self.problems()
+        self.assertIn("first in extra.md", problem)
+
+
+class CodexMirror(unittest.TestCase):
+    """A Codex mirror holds the body as `developer_instructions`, under a head of four keys."""
+
+    DESCRIPTION = "Reviews a sample."
+    BODY = "\n# Sample\n\nOne body.\n"
+    HEAD = (
+        'name = "sample"\n'
+        f'description = "{DESCRIPTION}"\n'
+        f'model = "{sync.CODEX_ROUTINE_TIER_PIN}"\n'
+        f'model_reasoning_effort = "{sync.CODEX_EFFORT_PIN}"\n'
+    )
+
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        layer = Path(td.name)
+        self.base_path = layer / sync.CLAUDE_AGENTS / "sample.md"
+        self.mirror = layer / sync.CODEX_AGENTS / "sample.toml"
+        self.base_path.parent.mkdir(parents=True)
+        self.mirror.parent.mkdir(parents=True)
+        self._write_base("claude-sonnet-5-5")
+
+    def _write_base(self, model):
+        self.base_path.write_text(
+            f"---\nname: sample\ndescription: {self.DESCRIPTION}\n"
+            f"model: {model}\n---{self.BODY}",
+            encoding="utf-8",
+        )
+
+    def _write(self, head=HEAD, key="developer_instructions"):
+        self.mirror.write_text(f"{head}{key} = '''{self.BODY}'''\n", encoding="utf-8")
+
+    def _parity(self):
+        return sync._mirror_problems(sync._AgentFile.load(self.base_path), self.mirror)
+
+    def _vocabulary(self):
+        return sync._frontmatter_problems(self.mirror, sync.CODEX_AGENTS)
+
+    def test_a_rendered_mirror_matches_its_base(self):
+        self._write()
+        self.assertEqual(self._parity(), [])
+        self.assertEqual(self._vocabulary(), [])
+
+    def test_a_body_under_the_key_of_another_tool_fails_both_checks(self):
+        # Codex drops a file that carries a key it does not know.
+        self._write(key="instructions")
+        self.assertIn("no `developer_instructions` string", self._parity()[0])
+        self.assertIn(
+            "out-of-vocabulary head key `instructions`", self._vocabulary()[0]
+        )
+
+    def test_a_key_codex_does_not_know_is_out_of_vocabulary(self):
+        for line in ("toolCallBudget = 27\n", 'sandbox_mode = "read-only"\n'):
+            with self.subTest(line=line):
+                self._write(head=self.HEAD + line)
+                problems = self._vocabulary()
+                self.assertEqual(len(problems), 1)
+                self.assertIn("out-of-vocabulary head key", problems[0])
+
+    def test_a_name_that_is_not_the_file_stem_fails(self):
+        self._write(head=self.HEAD.replace('"sample"', '"Sample"'))
+        self.assertIn("`name` is not the file stem `sample`", self._vocabulary()[0])
+
+    def test_a_base_on_the_higher_tier_takes_the_higher_pin(self):
+        for family in sync.CODEX_HIGHER_TIER_FAMILIES:
+            with self.subTest(family=family):
+                self._write_base(f"claude-{family}-5-5")
+                self._write()
+                problems = self._vocabulary()
+                self.assertEqual(len(problems), 1)
+                self.assertIn(
+                    f'`model` is not "{sync.CODEX_HIGHER_TIER_PIN}"', problems[0]
+                )
+                self._write(
+                    head=self.HEAD.replace(
+                        sync.CODEX_ROUTINE_TIER_PIN, sync.CODEX_HIGHER_TIER_PIN
+                    )
+                )
+                self.assertEqual(self._vocabulary(), [])
+
+    def test_a_routine_base_on_the_higher_pin_fails(self):
+        self._write(
+            head=self.HEAD.replace(
+                sync.CODEX_ROUTINE_TIER_PIN, sync.CODEX_HIGHER_TIER_PIN
+            )
+        )
+        self.assertIn(
+            f'`model` is not "{sync.CODEX_ROUTINE_TIER_PIN}"', self._vocabulary()[0]
+        )
+
+    def test_another_effort_level_fails(self):
+        self._write(head=self.HEAD.replace(f'"{sync.CODEX_EFFORT_PIN}"', '"high"'))
+        self.assertIn("`model_reasoning_effort` is not", self._vocabulary()[0])
+
+    def test_the_variant_gate_reads_the_codex_model_key(self):
+        self._write()
+        self.assertEqual(
+            sync._mirror_model_pin(self.mirror), sync.CODEX_ROUTINE_TIER_PIN
+        )
+
+
 class VariantRule(unittest.TestCase):
     """The tier variant pins the other tier, on the base and on every mirror."""
 
@@ -2347,9 +2520,10 @@ class VariantRule(unittest.TestCase):
     def _agent(self, path, **keys):
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.name.endswith(sync.TOML_MIRROR_SUFFIX):
+            surface = sync._mirror_surface(path)
             path.write_text(
-                f'active_model = "{keys["model"]}"\n'
-                f"instructions = '''{self.BODY}'''\n",
+                f'{sync.TOML_MODEL_KEYS[surface]} = "{keys["model"]}"\n'
+                f"{sync.TOML_BODY_KEYS[surface]} = '''{self.BODY}'''\n",
                 encoding="utf-8",
             )
             return

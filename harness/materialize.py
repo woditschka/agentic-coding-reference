@@ -10,7 +10,10 @@ The producer-side installer: a byte-identical copy of harness/core/ then
 harness/stacks/<stack>/, limited to the tool surfaces and the channel the
 target declares, followed by the refreshes of the harness-owned lines in the
 project's files. A legacy CLAUDE.md is folded into AGENTS.md: planned before
-the install, renamed after it. It never deletes otherwise: extras are reported for the /materialize skill to
+the install, renamed after it. Claude Code's copy of the skills,
+.claude/skills, is rewritten from .agents/skills, or removed where the tools
+hold no Claude Code; a project file found there alone stops the install. It
+never deletes otherwise: extras are reported for the /materialize skill to
 classify. A project whose installed harness is older than the upgrade floor
 stops before the first write; --fresh installs over it and migrates nothing.
 Stdlib only.
@@ -40,6 +43,7 @@ from typing import Protocol
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import skills_tree  # noqa: E402
 import upgrade_floor  # noqa: E402
 import write_guard  # noqa: E402
 from registry import (  # noqa: E402
@@ -124,6 +128,16 @@ class Install:
     # has not, and then nothing about them changes.
     suites: str | None = None
 
+    @property
+    def skills(self) -> skills_tree.SkillsFolders:
+        """Return where this project's skills sit, by its tools."""
+        return skills_tree.folders_for(self.tools)
+
+    @property
+    def home(self) -> str:
+        """Return the skills folder the install writes into."""
+        return self.skills.home
+
 
 def runtime_dirs() -> list[str]:
     """Return the harness-owned runtime directories, derived from the doctor's runtime roster."""
@@ -180,8 +194,16 @@ def resolve_tools(target: Path, declared: list[str] | None) -> list[str]:
 
 def excluded_prefixes(tools: list[str], channel: str) -> list[str]:
     """Return the runtime path prefixes an install leaves out for these tools and this channel."""
+    # .claude/hooks/ is installed for every tool set. The project's
+    # .claude/settings.json, which init scaffolds whatever the tools, registers
+    # its scripts, and the doctor fails a registration without its script.
+    # Vibe and Codex register two of the scripts in their own hook files.
     prefixes = [
-        p for tool, row in TOOLS.items() if tool not in tools for p in row["surfaces"]
+        p
+        for tool, row in TOOLS.items()
+        if tool not in tools
+        for p in row["surfaces"]
+        if p != HOOK_DIRS["claude"]
     ]
     if channel == "marketplace":
         prefixes.extend(marketplace_excludes())
@@ -191,6 +213,8 @@ def excluded_prefixes(tools: list[str], channel: str) -> list[str]:
 def _install_pairs(stack: str, prefixes: list[str]) -> Iterator[tuple[str, Path]]:
     # One enumeration serves the copy and the plan, so the preview cannot
     # drift from the copy it previews; the stack layer comes last and wins.
+    # A prefix names a path of the harness tree. The path yielded is the one
+    # in the project: a skill lands in the home.
     for layer in ("core", f"stacks/{stack}"):
         src = HERE / layer
         if not src.is_dir():
@@ -198,7 +222,7 @@ def _install_pairs(stack: str, prefixes: list[str]) -> Iterator[tuple[str, Path]
         for rel in runtime_files(src):
             if any(rel.startswith(p) for p in prefixes):
                 continue
-            yield rel, src / rel
+            yield skills_tree.placed(rel), src / rel
 
 
 def install(stack: str, target: Path, prefixes: list[str]) -> tuple[set[str], int]:
@@ -303,9 +327,12 @@ def show_plan(plan: Install) -> int:
     # candidates only.
     created, overwritten = plan_install(plan.stack, plan.target, plan.prefixes)
     produced = set(created) | set(overwritten)
+    moves = _plan_skills(plan, produced)
     extras = sorted(
         scan_present(
-            plan.target, runtime_dirs(), former_layout=on_former_layout(plan.target)
+            plan.target,
+            _scanned_dirs(),
+            former_layout=on_former_layout(plan.target),
         )
         - produced
     )
@@ -331,6 +358,8 @@ def show_plan(plan: Install) -> int:
             "  refresh:   AGENTS.md managed chapters (harness-owned regions rewritten)"
         )
     print("  refresh:   .gitignore runtime paths, .claude/settings.json keys (ensured)")
+    for line in _skills_plan_lines(plan, moves):
+        print(f"  skills:    {line}")
     retired = read_manifest()
     for label, rels in (
         ("create", created),
@@ -342,6 +371,39 @@ def show_plan(plan: Install) -> int:
             print(_extra_line(rel, retired) if label == "extras" else rel)
     print("--- end plan ---")
     return 0
+
+
+def _plan_skills(plan: Install, produced: set[str]) -> skills_tree.Settle:
+    # Off the copy and manifest channels the plugin supplies the skills, and
+    # the project's folders are left as they are.
+    if plan.channel == "marketplace":
+        return skills_tree.Settle(plan.home)
+    try:
+        return skills_tree.plan_settle(plan.target, plan.skills, produced)
+    except skills_tree.SkillsTreeError as exc:
+        raise MaterializeError(FAILURE_EXIT, f"materialize: {exc}") from None
+
+
+def _skills_plan_lines(plan: Install, moves: skills_tree.Settle) -> list[str]:
+    if plan.channel == "marketplace":
+        return []
+    lines = [f"the skills sit in {plan.home}"]
+    if moves.carried:
+        lines.append(f"{len(moves.carried)} project file(s) carried to {plan.home}")
+        lines.extend(f"  carried {skills_tree.shown(rel)}" for _, rel in moves.carried)
+    lines.extend(
+        f"{former} removed (no Claude Code among the tools)" for former in moves.removed
+    )
+    if plan.skills.mirror is not None:
+        lines.append(f"{plan.skills.mirror} rewritten as a copy of {plan.home}")
+    lines.extend(skills_tree.copy_lines(moves, plan.skills.mirror))
+    return lines
+
+
+def _scanned_dirs() -> list[str]:
+    # Claude Code's copy holds the project's own skills a second time; the
+    # home alone is scanned for extras.
+    return [d for d in runtime_dirs() if d != skills_tree.rule().CLAUDE_SKILLS]
 
 
 def _extra_line(rel: str, retired: list[str]) -> str:
@@ -886,7 +948,8 @@ def resolve_install(request: Request) -> Install:
     )
     # Every destination of the copy, before the first one is written.
     _refuse_escaping_paths(
-        target, (rel for rel, _ in _install_pairs(plan.stack, plan.prefixes))
+        target,
+        (rel for rel, _ in _install_pairs(plan.stack, plan.prefixes)),
     )
     return plan
 
@@ -901,12 +964,25 @@ def materialize(request: Request) -> int:
         return show_plan(plan)
     migration, planned = plan_rules_file(plan.target)
     former_layout = on_former_layout(plan.target)
+    produced = {rel for rel, _ in _install_pairs(plan.stack, plan.prefixes)}
+    moves = _plan_skills(plan, produced)
     with write_guard.write_scope(plan.target):
-        installed, copied = install(plan.stack, plan.target, plan.prefixes)
+        try:
+            skills_lines = skills_tree.settle(plan.target, moves)
+            skills_lines += skills_tree.carried_extensions(plan.target, moves)
+            installed, copied = install(plan.stack, plan.target, plan.prefixes)
+            mirrored = _write_mirror(plan)
+        except skills_tree.SkillsTreeError as exc:
+            raise MaterializeError(FAILURE_EXIT, f"materialize: {exc}") from None
+    mirrored += [
+        f"skills: {line}" for line in skills_tree.copy_lines(moves, plan.skills.mirror)
+    ]
     print(
         f"materialized stack={plan.stack} channel={plan.channel} tools={' '.join(plan.tools)}: "
         f"{copied} file(s) into {plan.target}"
     )
+    for line in (*skills_lines, *mirrored):
+        print(line)
     migrate_rules_file(plan.target, migration)
     for line in planned:
         print(f"rules file: {line}")
@@ -921,6 +997,16 @@ def materialize(request: Request) -> int:
         )
         return FAILURE_EXIT
     return 0
+
+
+def _write_mirror(plan: Install) -> list[str]:
+    if plan.channel == "marketplace" or plan.skills.mirror is None:
+        return []
+    count = skills_tree.write_mirror(plan.target, plan.skills)
+    return [
+        f"skills: {plan.skills.mirror} rewritten as a copy of {plan.home}, "
+        f"{count} file(s) — edit skills in {plan.home}"
+    ]
 
 
 # The project-owned files the refreshes write in place. The copy runs under
@@ -1049,7 +1135,7 @@ def _report_extras(plan: Install, installed: set[str], *, former_layout: bool) -
     # One path per line between the markers, so the /materialize skill can
     # parse them.
     extras = sorted(
-        scan_present(plan.target, runtime_dirs(), former_layout=former_layout)
+        scan_present(plan.target, _scanned_dirs(), former_layout=former_layout)
         - installed
     )
     retired = read_manifest()

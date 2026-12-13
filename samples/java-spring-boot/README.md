@@ -51,7 +51,7 @@ coordinator → requirements-expert → design-expert → implementer → review
 | doc-reviewer | Sonnet | Documentation coherence |
 | change-grader | Opus | Advisory grade: how much human attention the passing change deserves |
 
-Agents are thin wrappers. Workflow logic lives in portable skills under `.claude/skills/`. Handoff conditions live in the `handoff-routing` skill; the scratch directory lifecycle in the `handoff-append` skill's [`scratch-contract.md`](.claude/skills/handoff-append/scratch-contract.md).
+Agents are thin wrappers. Workflow logic lives in portable skills under `.agents/skills/`. Handoff conditions live in the `handoff-routing` skill; the scratch directory lifecycle in the `handoff-append` skill's [`scratch-contract.md`](.claude/skills/handoff-append/scratch-contract.md).
 
 ## Template Skills
 
@@ -81,17 +81,18 @@ This implementation doubles as a project template. Materializing and harvesting 
 ├── .claude/
 │   ├── agents/                     # 11 Claude Code agents
 │   ├── hooks/                      # Five Claude Code hook guards
-│   ├── skills/                     # Portable skills (incl. doctor, audit-agents)
+│   ├── skills/                     # Claude Code's generated copy of .agents/skills
 │   └── templates/                  # Scratch file templates
+├── .agents/skills/                 # Portable skills (incl. doctor, audit-agents)
 ├── .github/agents/                 # 11 Copilot agents
 ├── .opencode/agents/               # 11 OpenCode agents
-├── .vibe/                          # 11 Mistral Vibe agents, and the project config naming .claude/skills
+├── .vibe/                          # 11 Mistral Vibe agents, and the project config
 ├── docs/                           # Project-owned briefs: PRD, system design, ADRs, vocabulary, testing + architecture principles
 └── .scratch/                       # Agent workspace (git-ignored)
 ```
 
 ## More Information
 
-- **Agent harness overview (loops, agents, handoff contract):** [`.claude/skills/handoff-routing/agentic-harness.md`](.claude/skills/handoff-routing/agentic-harness.md)
+- **Agent harness overview (loops, agents, handoff contract):** [`.agents/skills/handoff-routing/agentic-harness.md`](.agents/skills/handoff-routing/agentic-harness.md)
 - **Full agent reference:** [`.claude/agents/README.md`](.claude/agents/README.md)
 - **Project instructions:** [`AGENTS.md`](AGENTS.md)

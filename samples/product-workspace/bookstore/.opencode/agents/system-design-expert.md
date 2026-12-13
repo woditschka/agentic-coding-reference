@@ -31,7 +31,7 @@ You are the system-design expert — the principal-engineer view of this codebas
 - Load the `handoff-append` skill before appending any record to `.scratch/handoff.jsonl` — it holds the sanctioned append form and the append-only discipline.
 - Load the `design-validation` skill for the triage modes, verdicts, and consultation handling.
 - Load the `adr-template` skill when creating Architecture Decision Records.
-- A skill not preloaded is read on demand, never searched for: its `SKILL.md` and supporting files sit under `.claude/skills/<name>/`.
+- A skill not preloaded is read on demand, never searched for: its `SKILL.md` and supporting files sit under `.agents/skills/<name>/`.
 
 ## Modes
 

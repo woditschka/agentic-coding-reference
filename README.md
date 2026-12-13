@@ -39,11 +39,11 @@ A path into your own project with no clone: run in the project's Claude Code ses
 > /agent-team:materialize   # scaffold a new project, install the engines; run again after every plugin update
 ```
 
-The project needs its build in place and `python3` 3.11 or later. The plugins serve Claude Code; a project on Copilot CLI, OpenCode or Mistral Vibe installs through `/materialize`. Channels and upgrades: the [adoption guide](docs/adoption-guide.md#adopt-in-a-project).
+The project needs its build in place and `python3` 3.11 or later. The plugins serve Claude Code; a project on Copilot CLI, OpenCode, Mistral Vibe or Codex CLI installs through `/materialize`. Channels and upgrades: the [adoption guide](docs/adoption-guide.md#adopt-in-a-project).
 
 ### Try a reference implementation
 
-Needed once: one agent tool installed ([Claude Code](https://code.claude.com/docs/en/overview), [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli), [OpenCode](https://opencode.ai/docs/), or [Mistral Vibe](https://docs.mistral.ai/vibe/code/cli), a target with one slice run end to end and one eval task passed in three of three local runs) and a clone of this repository. Two self-contained samples follow, explicit Go versus convention-driven Spring Boot; each sample's `AGENTS.md` is its authoritative guide.
+Needed once: one agent tool installed ([Claude Code](https://code.claude.com/docs/en/overview), [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli), [OpenCode](https://opencode.ai/docs/), [Mistral Vibe](https://docs.mistral.ai/vibe/code/cli), a target with one slice run end to end and one eval task passed in three of three local runs, or [Codex CLI](https://github.com/openai/codex), an experimental target with no slice run) and a clone of this repository. Two self-contained samples follow, explicit Go versus convention-driven Spring Boot; each sample's `AGENTS.md` is its authoritative guide.
 
 ```bash
 git clone https://github.com/woditschka/agentic-coding-reference.git
@@ -62,11 +62,11 @@ Two more samples: [`samples/generic/`](samples/generic/) carries no build toolch
 
 ### Use with an agent tool
 
-Open any sample directory. Configuration loads automatically; one `AGENTS.md` and one `.claude/skills/` tree serve all four tools. The Mistral Vibe target is built from Vibe 3.1.5's source and documentation and passes the battery. One slice has run end to end on Vibe, in a headless session, and one eval task passed its held-out test in three of three local runs outside the trend. Its known gaps are listed in the [cross-tool strategy](docs/cross-tool-strategy.md#mistral-vibe-known-gaps).
+Open any sample directory. Configuration loads automatically, except on Codex CLI, where you trust the project and review its hooks first; one `AGENTS.md` and one `.agents/skills/` tree serve all five tools, with a generated copy in `.claude/skills/` for Claude Code. The Mistral Vibe target is built from Vibe 3.1.5's source and documentation and passes the battery. One slice has run end to end on Vibe, in a headless session with the skills in `.claude/skills/`. One eval task passed its held-out test in three of three local runs outside the trend. Its known gaps are listed in the [cross-tool strategy](docs/cross-tool-strategy.md#mistral-vibe-known-gaps). The Codex CLI target is experimental: built from Codex CLI 0.177.3's source and help text, passing the battery, with no slice run. Its known gaps are [listed there too](docs/cross-tool-strategy.md#codex-cli-known-gaps).
 
 ```bash
 cd samples/go/                     # or samples/java-spring-boot/, samples/generic/
-claude                             # or copilot, opencode, vibe
+claude                             # or copilot, opencode, vibe, codex
 > Let's discuss the feature for rate-limiting the public API
 ```
 
@@ -103,7 +103,7 @@ Then work from the project itself.
 
 ```bash
 cd ../my-service
-claude                             # or copilot, opencode, vibe
+claude                             # or copilot, opencode, vibe, codex
 > Let's discuss the feature for rate-limiting the public API
 ```
 
@@ -122,6 +122,7 @@ The steps, the three distribution channels, and the no-clone plugin install are 
 ### Go further
 
 - **Choose or configure an agent tool.** [`cross-tool-strategy.md`](docs/cross-tool-strategy.md) holds the rules-file, skill, and agent matrices, the IDE paths, and the tool-choice framework.
+- **Run it on Codex CLI.** [`codex-cli.md`](docs/codex-cli.md): an experimental target on OpenAI models, with no slice run; what is shared, and the handling that exists there alone.
 - **Run it on Mistral Vibe.** [`mistral-vibe.md`](docs/mistral-vibe.md): an additional target on a Mistral model, measured on one eval task; what is shared, and the handling that exists there alone.
 - **Run it on open-weight models.** [`open-weight-models.md`](docs/open-weight-models.md) maps the two pinned tiers to a provider, per tool.
 - **Run it with more than one person.** [`human-teams.md`](docs/human-teams.md): one checkout and one slice per person; claims live in the team's tracker.

@@ -16,7 +16,7 @@ This architecture treats the filesystem as the coordination layer. Not memory. N
 
 The pipeline enforces separation of concerns: agents that think about *what* to build never touch code. Agents that write code never decide *what* to build. The coordinator never implements anything. Once that boundary breaks, context pollution makes every agent worse.
 
-The pipeline runs as four concentric, nested loops. The loop model, the handoff contract, the blocking signals, and the recovery paths are methodology and live in [`agentic-harness.md`](agentic-harness.md). Each sample carries a trimmed agent-facing copy at `.claude/skills/handoff-routing/agentic-harness.md` (divergence pinned in `harness/handbook-delta.expected`). Document ownership lives in [`harness-project-api.md`](harness-project-api.md#file-roster) and the [`document-writing` skill](../harness/core/.claude/skills/document-writing/documentation-standards.md). This section keeps only what those homes do not carry.
+The pipeline runs as four concentric, nested loops. The loop model, the handoff contract, the blocking signals, and the recovery paths are methodology and live in [`agentic-harness.md`](agentic-harness.md). Each sample carries a trimmed agent-facing copy at `.agents/skills/handoff-routing/agentic-harness.md` (divergence pinned in `harness/handbook-delta.expected`). Document ownership lives in [`harness-project-api.md`](harness-project-api.md#file-roster) and the [`document-writing` skill](../harness/core/.claude/skills/document-writing/documentation-standards.md). This section keeps only what those homes do not carry.
 
 **The what/how boundary, by example.** The PRD describes behavior in language-agnostic terms. The `prd-authoring` skill enforces the litmus test: if it would change when switching languages, it belongs in `system-design.md`. Three contrasts show the line:
 
@@ -108,24 +108,30 @@ Claiming the harness has reached the highest bar would contradict the project's 
 
 ## 3. Project Structure
 
-One layout serves all four tools. The Mistral Vibe target is built from Vibe 3.1.5's source and documentation and passes the battery. One slice has run end to end on Vibe, in a headless session, and one eval task passed its held-out test in three of three local runs outside the trend ([known gaps](cross-tool-strategy.md#mistral-vibe-known-gaps)). The tree is the canonical shape of an adopted project. It holds the project's rules file and briefs, the portable skills, the per-tool agent definitions, and the committed schemas and scripts the engines read. The gitignored `.scratch/` working state sits beside them. The per-tool tags mark which tool reads each surface.
+One layout serves all five tools. The Mistral Vibe target is built from Vibe 3.1.5's source and documentation and passes the battery. One slice has run end to end on Vibe, in a headless session with the skills in `.claude/skills/`. One eval task passed its held-out test in three of three local runs outside the trend ([known gaps](cross-tool-strategy.md#mistral-vibe-known-gaps)). The Codex CLI target is experimental, with no slice run ([known gaps](cross-tool-strategy.md#codex-cli-known-gaps)). The tree is the canonical shape of an adopted project. It holds the project's rules file and briefs, the portable skills, the per-tool agent definitions, and the committed schemas and scripts the engines read. The gitignored `.scratch/` working state sits beside them. The per-tool tags mark which tool reads each surface.
 
 ```text
 your-project/
-├── AGENTS.md            # [CC][CP][OC][MV] Project rules — the single source of truth
+├── AGENTS.md            # [CC][CP][OC][MV][CX] Project rules — the single source of truth
 ├── .claude/
 │   ├── agents/          # [CC] The eleven pipeline agents (roster: agentic-harness.md § Specialist Agents)
-│   ├── skills/          # [CC][CP][OC][MV] The portable skills — every tool reads this one tree;
-│   │                    #   the sample AGENTS.md skills table is the battery-gated roster
-│   ├── hooks/           # [CC][MV] The five hook guards Claude Code runs; Vibe runs two of them
+│   ├── skills/          # [CC] Generated copy of .agents/skills
+│   ├── hooks/           # [CC][MV][CX] The five hook guards Claude Code runs; Vibe runs two, Codex registers two
 │   └── settings.json    # [CC] Hooks, env vars, permissions
 ├── .github/agents/      # [CP] Same eleven agents, `.agent.md` suffix
 ├── .opencode/agents/    # [OC] Same eleven agents
 ├── .vibe/
 │   ├── agents/          # [MV] Same eleven agents, one `.toml` file each
-│   ├── config.toml      # [MV] Project-owned: the `.claude/skills` search path and the bash allow-list
+│   ├── config.toml      # [MV] Project-owned: the bash allow-list
 │   ├── hooks.toml       # [MV] Project-owned: the stop guard, two strict guards, the roster notice
 │   └── hooks/           # [MV] The spawn guard script and its suite
+├── .codex/
+│   ├── agents/          # [CX] Same eleven agents, one `.toml` file each
+│   ├── config.toml      # [CX] Project-owned: the cap on open agents
+│   ├── hooks.json       # [CX] Project-owned: four guards and the roster notice
+│   └── hooks/           # [CX] The agent guard script and its suite
+├── .agents/skills       # [CP][OC][MV][CX] The portable skills, the home of the one tree;
+│                        #   the sample AGENTS.md skills table is the battery-gated roster
 ├── .scratch/            # [ALL] Pipeline state, gitignored — handoff.jsonl, escalations.md, tmp/
 ├── schemas/scratch/     # [ALL] One <type>.schema.json per handoff record — committed;
 │                        #   the roster lives in the handoff-routing skill § State Files
@@ -137,7 +143,7 @@ your-project/
 └── src/                 # Application source code
 ```
 
-**Legend:** `[CC]` = Claude Code, `[CP]` = GitHub Copilot CLI, `[OC]` = OpenCode, `[MV]` = Mistral Vibe, `[ALL]` = tool-agnostic
+**Legend:** `[CC]` = Claude Code, `[CP]` = GitHub Copilot CLI, `[OC]` = OpenCode, `[MV]` = Mistral Vibe, `[CX]` = Codex CLI, `[ALL]` = tool-agnostic
 
 The tree stops at two levels by design: the file-level truth is the committed samples themselves. Browsing `samples/go/` or `samples/java-spring-boot/` is reading the canonical layout, and it cannot go stale.
 
@@ -147,11 +153,11 @@ The tree stops at two levels by design: the file-level truth is the committed sa
 
 ## 4. Reference Implementations
 
-The pipeline is three file types: a **rules file** (`AGENTS.md`), portable **skills** (`.claude/skills/`), and per-tool **agent definitions**. The live, authoritative copies live in the Go and Java samples; the handoff contract is the Handoff Contract section of [`agentic-harness.md`](agentic-harness.md#handoff-contract). This section shows the one pattern worth seeing up close: the same agent ported across four tools, where the prompt **body is identical** and only the **frontmatter** differs.
+The pipeline is three file types: a **rules file** (`AGENTS.md`), portable **skills** (`.agents/skills/`), and per-tool **agent definitions**. The live, authoritative copies live in the Go and Java samples; the handoff contract is the Handoff Contract section of [`agentic-harness.md`](agentic-harness.md#handoff-contract). This section shows the one pattern worth seeing up close: the same agent ported across five tools, where the prompt **body is identical** and only the **frontmatter** differs.
 
 ### Skills and routing
 
-Skills are tool-agnostic: all four tools read `.claude/skills/`, Mistral Vibe through the `skill_paths` entry of `.vibe/config.toml`. The `handoff-routing` skill carries the routing contract and state-file inventory; the executable table lives in its `route-spec.md` companion. The skill lives in each sample. No per-tool variant exists.
+Skills are tool-agnostic. Four tools read `.agents/skills/`, and Claude Code reads `.claude/skills/`, a copy the installer rewrites from it. The `handoff-routing` skill carries the routing contract and state-file inventory; the executable table lives in its `route-spec.md` companion. The skill lives in each sample. No per-tool variant exists.
 
 ### Agents: one body, four frontmatters
 
@@ -189,7 +195,7 @@ emits. Start by running `route` — its decision names the state you are
 resolving.
 ```
 
-The body is byte-identical across tools; only the frontmatter changes. A Vibe agent file holds the body as the `instructions` string of a TOML file, under a head of top-level keys. Every Vibe agent file pins one model, so the tier variant runs the plain implementer's model there. The per-tool matrix is the version-stamped [`cross-tool-strategy.md` § Agents / Subagents](cross-tool-strategy.md#agents--subagents). It covers file paths, frontmatter vocabularies, tool-grant forms, model-pin syntax with the Copilot fallback chain, effort and turn-cap mappings, and invocation differences. The `audit-agents` skill in each sample owns the parity rules and flags any deviation.
+The body is byte-identical across tools; only the frontmatter changes. A Vibe agent file holds the body as the `instructions` string of a TOML file, under a head of top-level keys. A Codex agent file has the same shape, with the body under `developer_instructions`. Every Vibe agent file pins one model, so the tier variant runs the plain implementer's model there. The per-tool matrix is the version-stamped [`cross-tool-strategy.md` § Agents / Subagents](cross-tool-strategy.md#agents--subagents). It covers file paths, frontmatter vocabularies, tool-grant forms, model-pin syntax with the Copilot fallback chain, effort and turn-cap mappings, and invocation differences. The `audit-agents` skill in each sample owns the parity rules and flags any deviation.
 
 ---
 
@@ -215,7 +221,7 @@ Three phases move a project from a single rules file to the full pipeline: Claud
 
 **Do first:**
 1. Create `AGENTS.md` in project root with build commands, conventions, and forbidden patterns
-2. Create `.claude/skills/handoff-routing/` with SKILL.md (routing contract) and route-spec.md (the executable table)
+2. Create `.agents/skills/handoff-routing/` with SKILL.md (routing contract) and route-spec.md (the executable table)
 3. Define two agents: `pipeline-coordinator` and one specialist (start with `feature-implementer`)
 4. Create `schemas/scratch/` and commit the seven record schemas the gates read first (`intake-decision`, `dispatch-start`, `prd-entry`, `design-block`, `build-failure`, `build-pass`, `review-feedback`) — the routing gate validates inbound records against these
 5. Create `.scratch/` directory (containing the empty `handoff.jsonl`) and add `.scratch/` to `.gitignore`
@@ -243,18 +249,19 @@ Three phases move a project from a single rules file to the full pipeline: Claud
 
 ### Phase 3: Add Further Tools (Week 5–8, one tool at a time)
 
-The steps are the same for every additional tool: install and authenticate, verify it reads `AGENTS.md`, verify it discovers skills in `.claude/skills/`, and create its agent definitions. A tool that searches other skill directories takes a search-path entry instead of a copy. The definitions keep the same personas under tool-specific frontmatter. Each tool's distinct win and the choice framework live in [`cross-tool-strategy.md` § 3. Tool Comparison: Decision Framework](cross-tool-strategy.md).
+The steps are the same for every additional tool: install and authenticate, verify it reads `AGENTS.md`, verify it discovers skills in `.agents/skills/`, and create its agent definitions. A tool that reads another folder alone takes a generated copy, as Claude Code does. The definitions keep the same personas under tool-specific frontmatter. Each tool's distinct win and the choice framework live in [`cross-tool-strategy.md` § 3. Tool Comparison: Decision Framework](cross-tool-strategy.md).
 
 | Tool | Agent definitions | Tool-specific setup |
 |---|---|---|
 | OpenCode | `.opencode/agents/` | Per-agent model selection in the agent file |
 | Copilot CLI | `.github/agents/` (`.agent.md`) | Optional: org-level agents in `.github-private` (Enterprise); path-specific `.instructions.md` under `.github/instructions/` |
-| Mistral Vibe | `.vibe/agents/` (`.toml`) | Trust the folder once; `.vibe/config.toml` names `.claude/skills` in `skill_paths` and pre-approves the handoff engine. One slice has run end to end on Vibe, and one eval task passed in three of three local runs ([known gaps](cross-tool-strategy.md#mistral-vibe-known-gaps)) |
+| Mistral Vibe | `.vibe/agents/` (`.toml`) | Trust the folder once; `.vibe/config.toml` pre-approves the handoff engine. One slice has run end to end on Vibe, and one eval task passed in three of three local runs ([known gaps](cross-tool-strategy.md#mistral-vibe-known-gaps)) |
+| Codex CLI | `.codex/agents/` (`.toml`) | Trust the project and review its hooks once. Experimental: no slice has run ([known gaps](cross-tool-strategy.md#codex-cli-known-gaps)) |
 
 ### What to Avoid at Every Phase
 
 - **Do not create extra rules files.** No `CLAUDE.md`, no `copilot-instructions.md`. `AGENTS.md` is the single source of truth (see [`cross-tool-strategy.md` §1](cross-tool-strategy.md#1-cross-tool-compatibility)).
-- **Do not duplicate skills across paths.** `.claude/skills/` is the portable location. Period.
+- **Do not duplicate skills by hand.** `.agents/skills/` is the home. The one copy, `.claude/skills/`, is generated.
 - **Do not put workflow logic in agent definitions.** Skills are portable; agents are not. Keep agents thin.
 - **Do not skip the manual phase.** Watch the pipeline run before automating it.
 - **Do not over-invest in frontier capabilities today.** The tooling is moving fast. Build for coordinated routing with parallel review (stages 4–5) and design for upward evolution.

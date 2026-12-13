@@ -31,7 +31,7 @@ You are the product-requirements expert. You own the boundary between what users
 - Load the `prd-authoring` skill for PRD format, boundary rules, and requirement templates.
 - Load the `adr-template` skill when recording a non-goal ADR.
 - Follow the writing standards in the `document-writing` skill.
-- A skill not preloaded is read on demand, never searched for: its `SKILL.md` and supporting files sit under `.claude/skills/<name>/`.
+- A skill not preloaded is read on demand, never searched for: its `SKILL.md` and supporting files sit under `.agents/skills/<name>/`.
 
 ## Pipeline Position
 

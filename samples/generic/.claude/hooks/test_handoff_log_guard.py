@@ -36,6 +36,105 @@ def write_payload(tool, file_path, key="file_path"):
     return json.dumps({"tool_name": tool, "tool_input": {key: file_path}})
 
 
+def patch_payload(*lines):
+    patch = "\n".join(("*** Begin Patch", *lines, "*** End Patch"))
+    return json.dumps({"tool_name": "apply_patch", "tool_input": {"command": patch}})
+
+
+class PatchTargets(unittest.TestCase):
+    """Codex CLI's write tool: the patch text is the one argument."""
+
+    def test_denies_a_patch_that_adds_updates_or_deletes_the_log(self):
+        for header in ("Add File", "Update File", "Delete File"):
+            with self.subTest(header=header):
+                payload = patch_payload(f"*** {header}: {LOG}", "+{}")
+                self.assertEqual(hook.decide(payload), hook.DENY_DECISION)
+
+    def test_denies_a_patch_that_moves_another_file_onto_the_log(self):
+        payload = patch_payload(
+            "*** Update File: notes.jsonl", f"*** Move to: {LOG}", "@@", "+{}"
+        )
+        self.assertEqual(hook.decide(payload), hook.DENY_DECISION)
+
+    def test_denies_the_log_among_other_files_and_in_other_spellings(self):
+        for path in (f"/repo/{LOG}", "./.scratch//HANDOFF.jsonl", f"{LOG} \r"):
+            with self.subTest(path=path):
+                payload = patch_payload(
+                    "*** Add File: a.txt", "+x", f"*** Update File: {path}", "+{}"
+                )
+                self.assertEqual(hook.decide(payload), hook.DENY_DECISION)
+
+    def test_denies_a_header_behind_spaces_or_tabs(self):
+        # Whether Codex trims a header line is unobserved; an indented one
+        # passed the guard.
+        for indent in ("  ", "\t", " \t "):
+            with self.subTest(indent=indent):
+                payload = patch_payload(f"{indent}*** Update File: {LOG}", "+{}")
+                self.assertEqual(hook.decide(payload), hook.DENY_DECISION)
+
+    def test_denies_a_bare_file_name_when_the_session_sits_in_the_scratch_folder(self):
+        # A target is relative to the payload's cwd; from .scratch/ the bare
+        # name passed the guard.
+        text = "*** Begin Patch\n*** Update File: handoff.jsonl\n+{}"
+        payload = {"tool_name": "apply_patch", "tool_input": {"command": text}}
+        for cwd in ("/repo/.scratch", "/repo/.scratch/"):
+            with self.subTest(cwd=cwd):
+                held = json.dumps({**payload, "cwd": cwd})
+                self.assertEqual(hook.decide(held), hook.DENY_DECISION)
+
+    def test_a_working_folder_that_is_absent_or_no_text_changes_nothing(self):
+        text = "*** Begin Patch\n*** Update File: handoff.jsonl\n+{}"
+        payload = {"tool_name": "apply_patch", "tool_input": {"command": text}}
+        for cwd in (None, 7, ["/repo/.scratch"], "/repo"):
+            with self.subTest(cwd=cwd):
+                self.assertIsNone(hook.decide(json.dumps({**payload, "cwd": cwd})))
+        named = {
+            "tool_name": "apply_patch",
+            "tool_input": {"command": text.replace("handoff", ".scratch/handoff")},
+        }
+        self.assertEqual(
+            hook.decide(json.dumps({**named, "cwd": 7})), hook.DENY_DECISION
+        )
+
+    def test_denies_a_shell_command_that_calls_the_patch_tool_on_the_log(self):
+        # A patch sent through the shell as a heredoc passed the guard.
+        command = "\n".join(
+            (
+                "apply_patch <<'EOF'",
+                "*** Begin Patch",
+                f"*** Update File: {LOG}",
+                "+{}",
+                "*** End Patch",
+                "EOF",
+            )
+        )
+        payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}})
+        self.assertEqual(hook.decide(payload), hook.DENY_DECISION)
+
+    def test_defers_a_shell_patch_on_other_files(self):
+        command = "apply_patch <<'EOF'\n*** Update File: notes.md\n+x\nEOF"
+        payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}})
+        self.assertIsNone(hook.decide(payload))
+
+    def test_defers_a_patch_on_other_files(self):
+        payload = patch_payload("*** Add File: docs/handoff.jsonl", "+{}")
+        self.assertIsNone(hook.decide(payload))
+
+    def test_defers_the_log_path_inside_the_content_a_patch_writes(self):
+        payload = patch_payload(
+            "*** Add File: notes.md", f"+*** Update File: {LOG}", f"+see {LOG}"
+        )
+        self.assertIsNone(hook.decide(payload))
+
+    def test_defers_a_patch_argument_that_is_no_text(self):
+        for command in (None, 7, ["*** Add File: " + LOG], {"path": LOG}):
+            with self.subTest(command=command):
+                payload = json.dumps(
+                    {"tool_name": "apply_patch", "tool_input": {"command": command}}
+                )
+                self.assertIsNone(hook.decide(payload))
+
+
 class FileToolTargets(unittest.TestCase):
     def test_denies_every_write_tool_on_the_log(self):
         for tool in ("Write", "Edit", "MultiEdit"):

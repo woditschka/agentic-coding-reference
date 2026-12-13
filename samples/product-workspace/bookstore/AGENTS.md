@@ -99,7 +99,7 @@ The project turns on Claude Code's experimental agent-teams capability (`CLAUDE_
 
 ### Skills (Portable Workflow Knowledge)
 
-Pipeline logic lives in skills, not in agent definitions. All four tools read them from `.claude/skills/` in the project, Mistral Vibe through the `skill_paths` entry of `.vibe/config.toml`. Claude Code also reads them from the plugin cache on the marketplace channel.
+Pipeline logic lives in skills, not in agent definitions. They sit in `.agents/skills/` in the project, where Copilot CLI, OpenCode, Mistral Vibe and Codex CLI read them. Claude Code reads `.claude/skills/`, a copy the installer rewrites from `.agents/skills/` on every run: edit a skill in `.agents/skills/`. On the marketplace channel Claude Code reads them from the plugin cache.
 
 | Skill | Purpose |
 |-------|---------|

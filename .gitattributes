@@ -20,10 +20,12 @@ plugins/** linguist-generated=true
 # layout.toml, settings.json, stack.sh, build files) stay fully reviewable.
 samples/*/.claude/agents/** linguist-generated=true
 samples/*/.claude/skills/** linguist-generated=true
+samples/*/.agents/skills/** linguist-generated=true
 samples/*/.claude/templates/** linguist-generated=true
 samples/*/.github/agents/** linguist-generated=true
 samples/*/.opencode/agents/** linguist-generated=true
 samples/*/.vibe/agents/** linguist-generated=true
+samples/*/.codex/agents/** linguist-generated=true
 samples/*/schemas/** linguist-generated=true
 samples/*/scripts/agent-team/** linguist-generated=true
 

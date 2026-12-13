@@ -103,7 +103,9 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-12-07 | [The OpenCode Target Moves to OpenCode 2](2026-12-07-the-opencode-target-moves-to-opencode-2.md) | Accepted |
 | 2026-12-07 | [The Plugins Ship Alone on a Branch](2026-12-07-the-plugins-ship-alone-on-a-branch.md) | Accepted (a root `.gitignore` joins the branch's content, by [2026-12-10](2026-12-10-the-plugin-keeps-its-engines-in-the-project.md)) |
 | 2026-12-10 | [The Plugin Keeps Its Engines in the Project](2026-12-10-the-plugin-keeps-its-engines-in-the-project.md) | Accepted |
+| 2026-12-12 | [Codex CLI Is a Fifth Tool, Shipped Experimental](2026-12-12-codex-cli-as-a-fifth-tool.md) | Accepted (every decision below was taken on the owner's behalf on 2026-12-12 and is open to change; no slice has run on Codex CLI) |
 | 2026-12-12 | [codex-dev Confines the Codex CLI](2026-12-12-codex-dev-confines-codex-cli.md) | Accepted (the decisions below were taken on the owner's behalf on 2026-12-12 and are open to change; the credential decision was changed on the owner's word the same day) |
 | 2026-12-12 | [Prepare-Ship Rewinds Through a Guarded Command](2026-12-12-prepare-ship-rewinds-through-a-guarded-command.md) | Accepted (the move, the clean check, the detached HEAD, the backup and the failed move amended by [2026-12-12](2026-12-12-the-rewind-moves-by-a-checkout-that-overwrites-nothing.md)) |
 | 2026-12-12 | [The Battery Runs Marked Suites Beside Each Other](2026-12-12-the-battery-runs-marked-suites-beside-each-other.md) | Accepted |
 | 2026-12-12 | [The Rewind Moves by a Checkout That Overwrites Nothing](2026-12-12-the-rewind-moves-by-a-checkout-that-overwrites-nothing.md) | Accepted |
+| 2026-12-12 | [The Skills Sit in `.agents/skills`, With a Copy for Claude Code](2026-12-12-the-skills-tree-follows-the-tools.md) | Accepted (decided by the owner on 2026-12-12) |

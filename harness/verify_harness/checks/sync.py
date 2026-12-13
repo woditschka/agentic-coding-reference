@@ -18,6 +18,7 @@ from typing import Any
 import changelog
 import registry
 import retired_paths
+import skills_tree
 import upgrade_floor
 from registry import STACKS, TOOLS
 
@@ -58,7 +59,7 @@ PH_ALLOW = re.compile(
     r"|harness/core/scripts/agent-team/tests/test_doctor\.py$"
     r"|plugins/[a-z-]+/skills/doctor/"
     r"|plugins/[a-z-]+/_engine/scripts/agent-team/tests/test_doctor\.py$"
-    r"|samples/[a-z-]+/(?:[a-z-]+/)?\.claude/skills/doctor/"
+    r"|samples/[a-z-]+/(?:[a-z-]+/)?\.(?:claude|agents)/skills/doctor/"
     r"|samples/[a-z-]+/(?:[a-z-]+/)?scripts/agent-team/tests/test_doctor\.py$"
     r"|samples/[a-z-]+/(?:[a-z-]+/)?AGENTS\.md$"
     r"|samples/[a-z-]+/(?:[a-z-]+/)?docs/(prd|system-design)\.md$"
@@ -155,9 +156,13 @@ CLAUDE_AGENTS = TOOLS["claude"]["agents_dir"]
 COPILOT_AGENTS = TOOLS["copilot"]["agents_dir"]
 OPENCODE_AGENTS = TOOLS["opencode"]["agents_dir"]
 VIBE_AGENTS = TOOLS["vibe"]["agents_dir"]
+CODEX_AGENTS = TOOLS["codex"]["agents_dir"]
 # A mirror surface with this suffix holds TOML: a head of top-level keys and
-# the body as the `instructions` string, where the others hold frontmatter.
+# the body as one string, where the others hold frontmatter. The registry row
+# names the key the body sits under; the key of the model pin is each tool's.
 TOML_MIRROR_SUFFIX = ".toml"
+TOML_BODY_KEYS = registry.mirror_body_keys()
+TOML_MODEL_KEYS = {VIBE_AGENTS: "active_model", CODEX_AGENTS: "model"}
 # The checker parses the mirror surfaces on its own so one parsing bug
 # cannot pass both it and the renderer.
 MIRROR_SURFACES = registry.mirror_surfaces()
@@ -196,6 +201,7 @@ CLAUDE_CODE_BUNDLED_SKILLS = frozenset(
 # the harness's own key, valid on the surfaces whose tool passes over a key it
 # does not know; variant-of is its render key on the .claude surface only.
 # OpenCode and Vibe take neither: each reports a key outside its schema.
+# Codex CLI drops a file that carries one.
 HARNESS_FRONTMATTER_KEYS = frozenset({"toolCallBudget"})
 FRONTMATTER_VOCABULARY: dict[str, frozenset[str]] = {
     CLAUDE_AGENTS: frozenset(
@@ -260,6 +266,18 @@ FRONTMATTER_VOCABULARY: dict[str, frozenset[str]] = {
             "tools",
         }
     ),
+    # Codex CLI 0.177.3 refuses an agent file with a key it does not know and
+    # drops the file. The pin is the five keys the harness writes, not the
+    # tool's whole schema: a sixth key is a reviewed change to this pin.
+    CODEX_AGENTS: frozenset(
+        {
+            "name",
+            "description",
+            "model",
+            "model_reasoning_effort",
+            "developer_instructions",
+        }
+    ),
 }
 # OpenCode 2.4.5, the actions its built-in tools check (permissions page).
 OPENCODE_PERMISSION_ACTIONS = frozenset(
@@ -305,6 +323,13 @@ VIBE_MODEL_PIN = "mistral-large-4-0"
 # (mistralai_vibe_local_harness/vibe/_subagents/_models.py
 # MAX_DECLARED_INSTRUCTION_CHARS).
 VIBE_INSTRUCTION_CHARS = 64 * 1024
+# Codex CLI runs two models, by the tier of the .claude base: the first where
+# the base pins one of the named higher-tier families, the second elsewhere.
+# Every head pins one effort level.
+CODEX_HIGHER_TIER_PIN = "gpt-6.3-astra"
+CODEX_ROUTINE_TIER_PIN = "gpt-6.2-sol"
+CODEX_HIGHER_TIER_FAMILIES = ("opus", "fable")
+CODEX_EFFORT_PIN = "medium"
 
 ADOPTION_TRIO = ("init", "materialize", "harvest")
 ADOPTION_CHAPTER = "## Adopt in a Project"
@@ -315,6 +340,8 @@ VERBATIM_OWNED_FILES = frozenset(
         "scripts/layout.toml",
         ".vibe/config.toml",
         ".vibe/hooks.toml",
+        ".codex/config.toml",
+        ".codex/hooks.json",
     }
 )
 
@@ -649,11 +676,16 @@ def _toml_mirror(path: Path) -> dict[str, Any] | None:
         return None
 
 
+def _mirror_surface(path: Path) -> str:
+    """Return the agents directory a mirror file sits in, as the registry names it."""
+    return f"{path.parent.parent.name}/{path.parent.name}"
+
+
 def _mirror_model_pin(path: Path) -> str:
-    """Return the model a mirror pins: `active_model` in a TOML head, `model` in frontmatter."""
+    """Return the model a mirror pins: its surface's model key in a TOML head, `model` in frontmatter."""
     if not path.name.endswith(TOML_MIRROR_SUFFIX):
         return _AgentFile.load(path).scalar("model")
-    pin = (_toml_mirror(path) or {}).get("active_model")
+    pin = (_toml_mirror(path) or {}).get(TOML_MODEL_KEYS[_mirror_surface(path)])
     return pin if isinstance(pin, str) else ""
 
 
@@ -675,13 +707,14 @@ def _description_drift(
 
 
 def _toml_mirror_problems(base: _AgentFile, mirror_path: Path) -> list[str]:
-    """Compare one TOML mirror's `instructions` and `description` against its base."""
+    """Compare one TOML mirror's body string and `description` against its base."""
     data = _toml_mirror(mirror_path)
     if data is None:
         return [f"{rel(mirror_path)} does not parse as TOML"]
-    instructions = data.get("instructions")
+    body_key = TOML_BODY_KEYS[_mirror_surface(mirror_path)]
+    instructions = data.get(body_key)
     if not isinstance(instructions, str):
-        return [f"no `instructions` string in {rel(mirror_path)}"]
+        return [f"no `{body_key}` string in {rel(mirror_path)}"]
     problems = []
     if LOCAL_SKILL_LINK in instructions.replace(SIBLING_SKILL_LINK, ""):
         problems.append(
@@ -958,6 +991,37 @@ def _vibe_head_problems(file: Path, data: dict[str, Any]) -> list[str]:
     return problems
 
 
+def _codex_pin_for(base_model: str) -> str:
+    """Return the Codex model a base's tier maps to."""
+    higher = any(family in base_model for family in CODEX_HIGHER_TIER_FAMILIES)
+    return CODEX_HIGHER_TIER_PIN if higher else CODEX_ROUTINE_TIER_PIN
+
+
+def _codex_head_problems(file: Path, data: dict[str, Any]) -> list[str]:
+    """Check the values of a Codex head the pipeline depends on."""
+    problems = []
+    stem = file.name.removesuffix(TOML_MIRROR_SUFFIX)
+    if data.get("name") != stem:
+        problems.append(
+            f"`name` is not the file stem `{stem}` in {rel(file)} — the root "
+            "starts an agent by this name, and the router names the stem"
+        )
+    base = file.parent.parent.parent / CLAUDE_AGENTS / f"{stem}.md"
+    if base.is_file():
+        pin = _codex_pin_for(_AgentFile.load(base).scalar("model"))
+        if data.get("model") != pin:
+            problems.append(
+                f'`model` is not "{pin}" in {rel(file)} — the pin follows the '
+                f"tier of {rel(base)}"
+            )
+    if data.get("model_reasoning_effort") != CODEX_EFFORT_PIN:
+        problems.append(
+            f'`model_reasoning_effort` is not "{CODEX_EFFORT_PIN}" in '
+            f"{rel(file)} — every head pins this level"
+        )
+    return problems
+
+
 def _toml_head_problems(file: Path, agents_dir: str) -> list[str]:
     """Check one TOML agent file's top-level keys against its surface's pin."""
     data = _toml_mirror(file)
@@ -974,6 +1038,8 @@ def _toml_head_problems(file: Path, agents_dir: str) -> list[str]:
     ]
     if agents_dir == VIBE_AGENTS:
         problems.extend(_vibe_head_problems(file, data))
+    if agents_dir == CODEX_AGENTS:
+        problems.extend(_codex_head_problems(file, data))
     return problems
 
 
@@ -1006,9 +1072,9 @@ def _frontmatter_problems(file: Path, agents_dir: str) -> list[str]:
 # the plugin-root variable.
 ON_DEMAND_RULE = (
     "A skill not preloaded is read on demand, never searched for: its `SKILL.md` "
-    "and supporting files sit under `.claude/skills/<name>/`."
+    "and supporting files sit under `.agents/skills/<name>/`."
 )
-PROJECT_SKILL_PATH = "`.claude/skills/"
+PROJECT_SKILL_PATH = "`.agents/skills/"
 PLUGIN_SKILL_PATH = "`${CLAUDE_PLUGIN_ROOT}/skills/"
 SKILLS_SECTION = re.compile(r"^## Skills\n(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
 
@@ -1480,6 +1546,53 @@ def check_faithfulness(b: Battery) -> None:
         b.record_pass("samples == materialize(/harness)")
 
 
+# Codex CLI reads this file in place of AGENTS.md in the same directory.
+CODEX_RULES_OVERRIDE = "AGENTS.override.md"
+
+
+def _skills_folder_problems(project: Path, shown: str) -> list[str]:
+    """Hold a sample's skills to the rule: the home, Claude Code's equal copy, real files, no link."""
+    # A sample enables Claude Code, so it holds both folders.
+    home, copy = skills_tree.rule().SKILLS_FOLDERS
+    linked = [
+        f"{shown}/{folder} is a symbolic link — the skills sit in real files "
+        f"in {home}, with a copy in {copy}"
+        for folder in (home, copy)
+        if (project / folder).is_symlink()
+    ]
+    if linked:
+        return linked
+    missing = [
+        f"{shown}/{folder} is no directory — a sample holds its skills in "
+        f"{home} and Claude Code's copy in {copy}; re-materialize the samples"
+        for folder in (home, copy)
+        if not (project / folder).is_dir()
+    ]
+    if missing:
+        return missing
+    rule = skills_tree.rule()
+    state = rule.copy_state(project / home, project / copy)
+    differing = sorted((*state.stale, *state.edited))
+    if differing:
+        return [
+            f"{shown}/{copy} differs from {shown}/{home}, first in "
+            f"{differing[0]} — edit the skill in /harness and re-materialize "
+            "the samples"
+        ]
+    # The record of what the install wrote: the next install reads it to tell
+    # a file the home outdated from a file written in the copy.
+    written = {
+        rel: rule.file_digest(project / copy / rel)
+        for rel in rule.skill_files(project / copy)
+    }
+    if rule.read_copy_record(project / copy) != written:
+        return [
+            f"{shown}/{copy}/{rule.COPY_RECORD} does not record the files "
+            "beside it — re-materialize the samples"
+        ]
+    return []
+
+
 def _surface_presence_problems(stack: str) -> list[str]:
     """Check one sample against the cross-tool layout rules."""
     sample = ROOT / "samples" / stack
@@ -1494,15 +1607,18 @@ def _surface_presence_problems(stack: str) -> list[str]:
         ".claude/CLAUDE.md",
         "CLAUDE.local.md",
         ".github/copilot-instructions.md",
+        CODEX_RULES_OVERRIDE,
         *mirror_skill_dirs,
     )
-    required = ("AGENTS.md", *agent_dirs, ".claude/skills")
+    required = ("AGENTS.md", *agent_dirs)
     problems = [
         f"samples/{stack}/{path} exists — AGENTS.md is the single rules "
-        "file and skills live in .claude/skills/ only"
+        "file, and skills sit in .agents/skills/ with Claude Code's copy in "
+        ".claude/skills/"
         for path in forbidden
-        if (sample / path).exists()
+        if (sample / path).exists() or (sample / path).is_symlink()
     ]
+    problems.extend(_skills_folder_problems(sample, f"samples/{stack}"))
     problems.extend(
         f"samples/{stack}/{path} missing — required by the cross-tool "
         "compatibility rules"
@@ -1513,9 +1629,14 @@ def _surface_presence_problems(stack: str) -> list[str]:
 
 
 def _tracked_files(path: str) -> str:
-    """Return git's listing of the tracked files under path."""
+    """Return git's listing of the files under path that are tracked, or new and not ignored.
+
+    A folder the working tree has just gained is not in the index yet, and
+    the battery runs before the commit that adds it. An ignored file is in
+    neither listing.
+    """
     return subprocess.run(
-        ["git", "ls-files", path],
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", path],
         capture_output=True,
         text=True,
         cwd=ROOT,
@@ -1540,18 +1661,25 @@ def _copy_channel_problems(stack: str) -> list[str]:
             f"samples/{stack}/scripts/layout.toml extensions is not [] — the "
             "samples declare none; a non-empty list weakens orphan detection",
         ),
-        (
-            not _tracked_files(f"samples/{stack}/.claude/skills").strip(),
-            f"samples/{stack} runtime is untracked — the copy channel commits it",
+        *(
+            (
+                not _tracked_files(f"samples/{stack}/{folder}").strip(),
+                f"samples/{stack}/{folder} is absent or ignored — the copy "
+                "channel commits the runtime",
+            )
+            for folder in skills_tree.rule().SKILLS_FOLDERS
         ),
         (
             not re.search(r"^\.scratch/", gitignore_text, re.MULTILINE),
             f"samples/{stack}/.gitignore does not ignore .scratch/",
         ),
-        (
-            ".claude/skills" in gitignore_text,
-            f"samples/{stack}/.gitignore ignores the runtime — the copy "
-            "channel commits it",
+        *(
+            (
+                folder in gitignore_text,
+                f"samples/{stack}/.gitignore ignores {folder} — the copy "
+                "channel commits the runtime",
+            )
+            for folder in skills_tree.rule().SKILLS_FOLDERS
         ),
     )
     return [message for broken, message in rules if broken]
@@ -1744,6 +1872,8 @@ def _owned_file_problems(stack: str) -> list[str]:
         ("scripts/backlog.sh", HERE / "init/core/scripts/backlog.sh"),
         (".vibe/config.toml", HERE / "init/core/.vibe/config.toml"),
         (".vibe/hooks.toml", HERE / "init/core/.vibe/hooks.toml"),
+        (".codex/config.toml", HERE / "init/core/.codex/config.toml"),
+        (".codex/hooks.json", HERE / "init/core/.codex/hooks.json"),
         (".gitignore", HERE / "init/core/gitignore-runtime.txt"),
     ]
     stack_sh = HERE / "init/stacks" / stack / "scripts/stack.sh"

@@ -59,7 +59,15 @@ except ImportError:
 # the import error.
 try:
     import gitcall
-    from project import NO_PROJECT_EXIT, NoProjectError, find_project_root, printable
+    from project import (
+        NO_PROJECT_EXIT,
+        SKILLS_FOLDERS,
+        NoProjectError,
+        copy_state,
+        find_project_root,
+        printable,
+        skills_folders,
+    )
 except ImportError:
     if __name__ == "__main__":
         raise
@@ -137,6 +145,7 @@ PLUGIN_HOOKS = "hooks"
 # The runtime the marketplace plugin supplies; a second copy in the project
 # tree loads every skill and agent twice.
 MARKETPLACE_PLUGIN_PATHS = (
+    ".agents/skills",
     ".claude/skills",
     ".claude/agents",
     ".claude/hooks",
@@ -144,6 +153,8 @@ MARKETPLACE_PLUGIN_PATHS = (
     ".opencode/agents",
     ".vibe/agents",
     ".vibe/hooks",
+    ".codex/agents",
+    ".codex/hooks",
 )
 # How many paths a channel failure names; the count carries the rest.
 NAMED_PATHS = 5
@@ -159,14 +170,14 @@ RUN_INIT = (
     "Run /init from a clone of the reference, or /agent-team:init on a plugin install"
 )
 
-# Mistral Vibe reads skills from its own directories and asks before a shell
-# command outside its allow-list. The project-owned config file bridges both:
-# it names the skills tree and pre-approves the handoff engine.
+# Mistral Vibe reads the skills from .agents/skills itself, and asks before a
+# shell command outside its allow-list. The project-owned config file
+# pre-approves the handoff engine. An older install's file also names the
+# Claude folder in skill_paths, which is no longer needed.
 VIBE_TOOL = "vibe"
 # The one tool a marketplace plugin serves.
 PLUGIN_TOOL = "claude"
 VIBE_CONFIG = ".vibe/config.toml"
-VIBE_SKILLS_PATH = ".claude/skills"
 VIBE_ENGINE_COMMAND = "python3 scripts/agent-team/handoff.py"
 # The project-owned hook file is never overwritten, so a project that chose
 # Vibe before a later hook shipped lacks its entry.
@@ -201,10 +212,87 @@ VIBE_GUARDS = (
     ),
 )
 
+# Codex CLI runs a project hook from .codex/hooks.json, holds a default cap
+# on open agents, and reads AGENTS.override.md in place of AGENTS.md. Two
+# project-owned files answer the first two: the hook file, and a config file
+# that raises the agent cap. Where its skills sit is the skills-tree check's.
+CODEX_TOOL = "codex"
+CODEX_CONFIG = ".codex/config.toml"
+CODEX_HOOKS = ".codex/hooks.json"
+CODEX_RULES_OVERRIDE = "AGENTS.override.md"
+# Codex CLI 0.177.3: the bytes of project rules files one session reads
+# (project_doc_max_bytes), and the agents one session holds open by default.
+CODEX_RULES_FILE_BYTES = 32 * 1024
+CODEX_DEFAULT_OPEN_AGENTS = 6
+CODEX_AGENT_CAP_KEYS = (
+    "agents.max_concurrent_threads_per_session",
+    "agents.max_threads",
+)
+# The spawn tool as a hook payload names it: under the second tool
+# generation, under the first, and bare. The scaffolded matcher joins these
+# three names, and a suite holds the two to each other.
+CODEX_SPAWN_TOOLS = (
+    "collaborationspawn_agent",
+    "multi_agent_v1spawn_agent",
+    "spawn_agent",
+)
+CODEX_AGENT_GUARD = ".codex/hooks/codex_agent_guard.py"
+CODEX_LOG_GUARD = ".claude/hooks/handoff-log-guard.py"
+CODEX_STOP_GUARD = ".claude/hooks/intake-stop-guard.py"
+# A matcher is project-supplied text: one longer than this is not read.
+CODEX_MATCHER_CHARS = 512
+
+
+@dataclass(frozen=True)
+class CodexGuard:
+    """One guard entry: its event, the tools its matcher must select, its script, and what a session can do without it."""
+
+    event: str
+    # Empty for an event that selects no tool: any entry of the event counts.
+    tools: tuple[str, ...]
+    # Relative to the project root, as the hook command names it.
+    script: str
+    exposure: str
+
+
+CODEX_GUARDS = (
+    CodexGuard(
+        event="PreToolUse",
+        tools=CODEX_SPAWN_TOOLS,
+        script=CODEX_AGENT_GUARD,
+        exposure="start a harness agent without its definition",
+    ),
+    CodexGuard(
+        event="PreToolUse",
+        tools=("apply_patch",),
+        script=CODEX_AGENT_GUARD,
+        exposure="let a reviewer change a file with the patch tool",
+    ),
+    CodexGuard(
+        event="PreToolUse",
+        tools=("apply_patch", "Bash"),
+        script=CODEX_LOG_GUARD,
+        exposure="write the handoff log without the engine",
+    ),
+    CodexGuard(
+        event="Stop",
+        tools=(),
+        script=CODEX_STOP_GUARD,
+        exposure="end a turn while the router names a dispatch",
+    ),
+    CodexGuard(
+        event="SessionStart",
+        tools=(),
+        script=CODEX_AGENT_GUARD,
+        exposure="start without the rule and the roster for starting agents",
+    ),
+)
+
 # Harness runtime content: never tracked by git on the manifest and
 # marketplace channels, never ignored by it on the copy channel. The consumer
 # .gitignore block is rendered from this list.
 RUNTIME_PATHS = [
+    ".agents/skills",
     ".claude/skills",
     ".claude/agents",
     ".claude/hooks",
@@ -213,6 +301,8 @@ RUNTIME_PATHS = [
     ".opencode/agents",
     ".vibe/agents",
     ".vibe/hooks",
+    ".codex/agents",
+    ".codex/hooks",
     "schemas/scratch",
     "scripts/agent-team/gate.sh",
     "scripts/agent-team/layout-defaults.toml",
@@ -1058,6 +1148,7 @@ SUITE_PATHSPECS = (
     "scripts/agent-team/tests",
     ".claude/hooks/test_*.py",
     ".vibe/hooks/test_*.py",
+    ".codex/hooks/test_*.py",
 )
 
 
@@ -2276,6 +2367,130 @@ def check_marketplace_tools(project: Project) -> list[Result]:
     ]
 
 
+def _tools_in_force(spec: ReviewerSpec, project: Project) -> list[str]:
+    """Return the tools that decide where the skills sit: the declared list, else Claude Code and the surfaces on disk."""
+    declared = lookup(project.layout, "harness.tools")
+    if _is_string_list(declared):
+        return [tool for tool in declared if tool in spec.surfaces]
+    present = [
+        tool
+        for tool, surface in spec.surfaces.items()
+        if (project.root / surface.directory).is_dir()
+    ]
+    return list(dict.fromkeys([PLUGIN_TOOL, *present]))
+
+
+def check_skills_tree(manifest: Manifest, project: Project) -> list[Result]:
+    """Hold the skills folders to the tools: the home where they say, its copy equal to it, no link and no other folder."""
+    spec = manifest.reviewers
+    if spec is None or project.layout_fault is not None:
+        return []
+    if project.channel == "marketplace":
+        return [
+            skipped(
+                "skills-tree",
+                "marketplace channel: the plugin supplies the skills, so the "
+                "project holds no skills folder",
+            )
+        ]
+    root = project.root
+    linked = [folder for folder in SKILLS_FOLDERS if (root / folder).is_symlink()]
+    if linked:
+        return [
+            failed(
+                "skills-tree",
+                f"{folder} is a symbolic link, and the harness keeps skills "
+                "in real files, so the skills were not checked. Remove the "
+                f"link, then {_lower_first(RUN_MATERIALIZE)}.",
+            )
+            for folder in linked
+        ]
+    if not any((root / folder).is_dir() for folder in SKILLS_FOLDERS):
+        return [
+            skipped(
+                "skills-tree",
+                "no skills folder present — runtime not materialized in tree",
+            )
+        ]
+    folders = skills_folders(_tools_in_force(spec, project))
+    return _skills_folder_results(root, folders.home, folders.mirror)
+
+
+def _skills_folder_results(root: Path, home: str, mirror: str | None) -> list[Result]:
+    if not (root / home).is_dir():
+        # An install from before the home moved: its skills sit in the Claude
+        # folder alone.
+        return [
+            failed(
+                "skills-tree",
+                f"{home} does not exist, and the project's skills sit in "
+                f"{', '.join(f for f in SKILLS_FOLDERS if (root / f).is_dir())}, "
+                "where Copilot CLI, OpenCode, Mistral Vibe and Codex CLI do "
+                f"not all read them. {RUN_MATERIALIZE}, which moves the "
+                f"skills to {home}.",
+            )
+        ]
+    stray = [
+        folder
+        for folder in SKILLS_FOLDERS
+        if folder not in (home, mirror) and (root / folder).exists()
+    ]
+    if stray:
+        return [
+            failed(
+                "skills-tree",
+                f"{folder} exists, and the project's tools include no Claude "
+                f"Code, the one tool that reads it. {RUN_MATERIALIZE}, which "
+                f"removes {folder}; it stops on a file written there, to be "
+                f"moved to {home} or deleted first.",
+            )
+            for folder in stray
+        ]
+    if mirror is None:
+        return [passed("skills-tree", f"the skills sit in {home}")]
+    return [_skills_mirror_result(root, home, mirror)]
+
+
+def _skills_mirror_result(root: Path, home: str, mirror: str) -> Result:
+    """Hold Claude Code's copy to the home: the same files with the same bytes."""
+    rewrite = f"{RUN_MATERIALIZE}, which rewrites {mirror} from {home}"
+    if not (root / mirror).is_dir():
+        return failed(
+            "skills-tree",
+            f"{mirror} does not exist, so Claude Code finds no skill. {rewrite}.",
+        )
+    state = copy_state(root / home, root / mirror)
+    if state.edited:
+        return failed(
+            "skills-tree",
+            f"{mirror} was edited: {_skills_named(state.edited)}. Claude "
+            "Code reads other skill text there than the other tools, and the "
+            f"install stops on it. Move the edit to {home} first, or delete "
+            f"the file in {mirror}. {rewrite}.",
+        )
+    if state.stale:
+        return failed(
+            "skills-tree",
+            f"{mirror} is stale: {home} changed in "
+            f"{_skills_named(state.stale)}, so Claude Code reads older skill "
+            f"text than the other tools. {rewrite}.",
+        )
+    return passed(
+        "skills-tree",
+        f"the skills sit in {home}, and {mirror} is Claude Code's copy of "
+        f"it. Skills are edited in {home}: the install stops on a file "
+        f"written in {mirror} and names it",
+    )
+
+
+def _skills_named(paths: Sequence[str]) -> str:
+    """Return the skills these paths belong to, the first three by name and the rest as a count."""
+    names = list(dict.fromkeys(printable(rel.split("/", 1)[0]) for rel in paths))
+    shown = ", ".join(names[:3])
+    more = len(names) - 3
+    return f"the skill(s) {shown}" + (f" and {more} more" if more > 0 else "")
+
+
 def check_vibe_config(manifest: Manifest, project: Project) -> list[Result]:
     """Check the project config Mistral Vibe needs to reach the skills and the handoff engine."""
     spec = manifest.reviewers
@@ -2291,8 +2506,8 @@ def check_vibe_config(manifest: Manifest, project: Project) -> list[Result]:
         return [
             skipped(
                 "vibe-config",
-                "marketplace channel: no plugin serves Mistral Vibe, so no "
-                "skills tree sits in the project to bridge",
+                "marketplace channel: no plugin serves Mistral Vibe, so the "
+                "project holds no skills folder for it",
             )
         ]
     path = project.root / VIBE_CONFIG
@@ -2300,8 +2515,8 @@ def check_vibe_config(manifest: Manifest, project: Project) -> list[Result]:
         return [
             failed(
                 "vibe-config",
-                f"{VIBE_CONFIG} does not exist, so Mistral Vibe finds no "
-                f"skill under {VIBE_SKILLS_PATH}/. {RUN_INIT}, which scaffolds "
+                f"{VIBE_CONFIG} does not exist, so Mistral Vibe asks before "
+                f"each handoff engine command. {RUN_INIT}, which scaffolds "
                 "the file.",
             )
         ]
@@ -2317,23 +2532,30 @@ def check_vibe_config(manifest: Manifest, project: Project) -> list[Result]:
             )
         ]
     return [
-        _vibe_skill_paths_result(config),
+        *_vibe_skill_paths_results(config),
         _vibe_allowlist_result(config),
         *_vibe_hook_results(project.root),
     ]
 
 
-def _vibe_skill_paths_result(config: Table) -> Result:
+def _vibe_skill_paths_results(config: Table) -> list[Result]:
+    """Advise when skill_paths still names a skills folder: Vibe reads the home itself."""
     paths = lookup(config, "skill_paths")
-    names = paths if _is_string_list(paths) else []
-    if any(name.removeprefix("./").rstrip("/") == VIBE_SKILLS_PATH for name in names):
-        return passed("vibe-config", f"skill_paths names {VIBE_SKILLS_PATH}")
-    return failed(
-        "vibe-config",
-        f"skill_paths in {VIBE_CONFIG} lacks {VIBE_SKILLS_PATH!r}, so Mistral "
-        f'Vibe finds no harness skill. Add skill_paths = ["{VIBE_SKILLS_PATH}"] '
-        "to that file.",
+    named = sorted(
+        {
+            name.removeprefix("./").rstrip("/")
+            for name in (paths if _is_string_list(paths) else [])
+        }.intersection(SKILLS_FOLDERS)
     )
+    return [
+        warned(
+            "vibe-config",
+            f"skill_paths in {VIBE_CONFIG} names {folder}, and Mistral Vibe "
+            f"reads the skills from {SKILLS_FOLDERS[0]} without an entry. "
+            f"Delete the entry {folder!r} from skill_paths in that file.",
+        )
+        for folder in named
+    ]
 
 
 def _vibe_hook_results(root: Path) -> list[Result]:
@@ -2410,6 +2632,180 @@ def _vibe_allowlist_result(config: Table) -> Result:
         f"the [tools.bash] allowlist in {VIBE_CONFIG} lacks "
         f"{VIBE_ENGINE_COMMAND!r}, so every engine command asks for approval "
         "and a headless run denies it. Add that entry to the allowlist.",
+    )
+
+
+def check_codex_config(manifest: Manifest, project: Project) -> list[Result]:
+    """Check the project files Codex CLI needs to reach the guards and the rules file."""
+    spec = manifest.reviewers
+    if spec is None:
+        return []
+    # A project that never chose Codex carries no row: the tool counts only
+    # when the layout declares it or its agent directory is on disk.
+    declared = lookup(project.layout, "harness.tools")
+    chosen = _is_string_list(declared) and CODEX_TOOL in declared
+    if not chosen and not (project.root / spec.surfaces[CODEX_TOOL].directory).is_dir():
+        return []
+    if project.channel == "marketplace":
+        return [
+            skipped(
+                "codex-config",
+                "marketplace channel: no plugin serves Codex CLI, so the "
+                "project holds no hook file for it",
+            )
+        ]
+    root = project.root
+    return [
+        *_codex_rules_file_results(root),
+        *_codex_agent_cap_results(root),
+        *_codex_hook_results(root),
+    ]
+
+
+def _codex_rules_file_results(root: Path) -> list[Result]:
+    results = []
+    override = root / CODEX_RULES_OVERRIDE
+    if override.is_symlink() or override.exists():
+        results.append(
+            failed(
+                "codex-config",
+                f"{CODEX_RULES_OVERRIDE} exists, and Codex CLI reads it in place "
+                f"of {RULES_FILE}, so a Codex session misses the project's "
+                f"rules. Move its content into {RULES_FILE}, then delete it.",
+            )
+        )
+    try:
+        size = (root / RULES_FILE).stat().st_size
+    except OSError:
+        return results
+    if size > CODEX_RULES_FILE_BYTES:
+        results.append(
+            warned(
+                "codex-config",
+                f"{RULES_FILE} holds {size} bytes, and Codex CLI reads "
+                f"{CODEX_RULES_FILE_BYTES} bytes of project rules files, so a "
+                f"Codex session gets the file cut short. Shorten {RULES_FILE}, "
+                f"or set project_doc_max_bytes in {CODEX_CONFIG}.",
+            )
+        )
+    return results
+
+
+def _codex_agent_cap_results(root: Path) -> list[Result]:
+    """Advise when the project config leaves the cap on open agents at Codex's default."""
+    config = _bounded_table(root / CODEX_CONFIG, tomllib.loads)
+    caps = [lookup(config, key) for key in CODEX_AGENT_CAP_KEYS]
+    if any(
+        isinstance(cap, int)
+        and not isinstance(cap, bool)
+        and cap > CODEX_DEFAULT_OPEN_AGENTS
+        for cap in caps
+    ):
+        return []
+    return [
+        warned(
+            "codex-config",
+            f"{CODEX_CONFIG} sets no {CODEX_AGENT_CAP_KEYS[0]} above "
+            f"{CODEX_DEFAULT_OPEN_AGENTS}, so a Codex session holds at most "
+            f"{CODEX_DEFAULT_OPEN_AGENTS} agents open, finished ones "
+            f"included, and one slice starts more. {RUN_INIT}, which "
+            "scaffolds a missing file, or add the key under [agents] in an "
+            "existing one.",
+        )
+    ]
+
+
+def _bounded_table(path: Path, parse: Callable[[str], object]) -> Table:
+    """Return a project file parsed as a table; empty when it is absent, too long or unreadable."""
+    # A project file is untrusted input: only a regular file is read, and
+    # only to the bound.
+    try:
+        if not path.is_file():
+            return {}
+        with path.open("rb") as handle:
+            raw = handle.read(SETTINGS_READ_LIMIT + 1)
+        if len(raw) > SETTINGS_READ_LIMIT:
+            return {}
+        parsed = parse(raw.decode("utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def _codex_hook_results(root: Path) -> list[Result]:
+    """Advise once per guard the hook file does not register, and state what the doctor cannot see."""
+    events = _bounded_table(root / CODEX_HOOKS, json.loads).get("hooks")
+    results = [
+        warned(
+            "codex-config",
+            f"{CODEX_HOOKS} registers no {guard.event} hook"
+            f"{' on ' + ' and '.join(guard.tools) if guard.tools else ''} that "
+            f"runs {guard.script}, so a Codex session can {guard.exposure}. "
+            f"Copy the entry from harness/init/core/{CODEX_HOOKS} in the "
+            "reference.",
+        )
+        for guard in CODEX_GUARDS
+        if not _registers_codex_guard(events, guard)
+    ]
+    if not results:
+        # Observed on Codex CLI 0.177.3: a project hook did not run until it
+        # was trusted. That trust sits outside the project.
+        results.append(
+            passed(
+                "codex-config",
+                f"{CODEX_HOOKS} registers the {len(CODEX_GUARDS)} harness "
+                "entries. Codex CLI skips a project hook until it is "
+                "trusted, and the doctor cannot see that trust: this row "
+                "passes with every guard skipped",
+            )
+        )
+    if not (root / ".git").exists():
+        results.append(
+            warned(
+                "codex-config",
+                f"the hook commands in {CODEX_HOOKS} find their scripts from "
+                "the top folder of the git repository, and this project is "
+                "not one, so no guard script is found and every spawn is "
+                "denied. Make the project a repository of its own, or write "
+                "each script's own path into the commands.",
+            )
+        )
+    return results
+
+
+def _registers_codex_guard(events: object, guard: CodexGuard) -> bool:
+    groups = events.get(guard.event) if isinstance(events, dict) else None
+    running = [
+        group
+        for group in (groups if isinstance(groups, list) else [])
+        if isinstance(group, dict)
+        and _codex_group_runs(group.get("hooks"), guard.script)
+    ]
+    if not guard.tools:
+        return bool(running)
+    return all(
+        any(_codex_matcher_selects(group.get("matcher"), tool) for group in running)
+        for tool in guard.tools
+    )
+
+
+def _codex_matcher_selects(matcher: object, tool: str) -> bool:
+    """Tell whether a hook group's matcher selects the tool: absent or a star selects all, else one of its alternatives names it."""
+    if matcher is None or matcher in ("", "*", ".*"):
+        return True
+    if not isinstance(matcher, str) or len(matcher) > CODEX_MATCHER_CHARS:
+        return False
+    # The matcher is the project's text and is never run as a pattern: its
+    # alternatives are compared as plain names.
+    return tool in matcher.split("|")
+
+
+def _codex_group_runs(hooks: object, script: str) -> bool:
+    return any(
+        isinstance(hook, dict)
+        and isinstance(hook.get("command"), str)
+        and re.search(rf"(?<![\w.-]){re.escape(script)}(?![\w.-])", hook["command"])
+        for hook in (hooks if isinstance(hooks, list) else [])
     )
 
 
@@ -2500,7 +2896,9 @@ def run(
     results.extend(check_hook_registration(root, project.channel))
     results.extend(check_marketplace_tools(project))
     results.extend(check_suites(project))
+    results.extend(check_skills_tree(manifest, project))
     results.extend(check_vibe_config(manifest, project))
+    results.extend(check_codex_config(manifest, project))
     results.extend(check_required_chapters(root))
     results.extend(check_harness_stamp(root))
     results.extend(check_rules_file_shadow(root))

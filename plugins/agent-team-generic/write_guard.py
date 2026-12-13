@@ -19,6 +19,7 @@ __all__ = [
     "copy",
     "mkdir",
     "remove_tree",
+    "rename",
     "unlink",
     "write_scope",
     "write_text",
@@ -107,6 +108,11 @@ def _umask() -> int:
 def remove_tree(dst: Path) -> None:
     """Delete a tree inside the declared scope, ignoring errors."""
     shutil.rmtree(_guard(dst, follow=False), ignore_errors=True)
+
+
+def rename(src: Path, dst: Path) -> None:
+    """Rename one entry to another name, both inside the declared scope; neither end is followed as a link."""
+    _guard(src, follow=False).rename(_guard(dst, follow=False))
 
 
 def unlink(dst: Path, *, missing_ok: bool = False) -> None:

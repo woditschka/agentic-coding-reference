@@ -38,7 +38,7 @@ Read `[harness] channel` from the source's `scripts/layout.toml` first. On the m
 
 | Category | Source | Harness (core ∪ stacks/<stack>) |
 |---|---|---|
-| Skills | `<project>/.claude/skills/` (whole tree: SKILL.md, carried reference docs, doctor templates and manifest, engines) | `.claude/skills/` |
+| Skills | `<project>/.agents/skills/` (whole tree: SKILL.md, carried reference docs, doctor templates and manifest, engines). A project that holds no `.agents/skills/` predates the move: read `<project>/.claude/skills/` there. Where both exist, `.claude/skills/` is a generated copy and is not read | `.claude/skills/`, where the harness keeps its skill source |
 | Claude Code agents | `<project>/.claude/agents/*.md` | `.claude/agents/*.md` |
 | Copilot agents | `<project>/.github/agents/*.agent.md` | `.github/agents/*.agent.md` |
 | OpenCode agents | `<project>/.opencode/agents/*.md` | `.opencode/agents/*.md` |

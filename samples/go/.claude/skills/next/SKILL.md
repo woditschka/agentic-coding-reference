@@ -6,7 +6,7 @@ description: >-
   Load when the user invokes /next, or asks in those words what to work on
   next. A "what's next" about the task in hand is not a request to reset
   anything.
-compatibility: claude-code, github-copilot, opencode, mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe, openai-codex
 reads:
   - docs/prd.md
 metadata:

@@ -70,6 +70,7 @@ TOOL_SURFACES = (
     ".github/agents",
     ".opencode/agents",
     ".vibe/agents",
+    ".codex/agents",
 )
 ENGINE_SLIVER = (
     "scripts/agent-team/handoff.py",
@@ -227,8 +228,8 @@ class ExtrasDetection(unittest.TestCase):
         self.assertEqual(extras_of(run_materialize("go", target)), [])
 
         extras = (
-            ".claude/skills/tdd-workflow/STALE.md",
-            ".claude/skills/custom-x/SKILL.md",
+            ".agents/skills/tdd-workflow/STALE.md",
+            ".agents/skills/custom-x/SKILL.md",
             "scripts/agent-team/retired-engine.py",
         )
         project_owned = (
@@ -258,8 +259,11 @@ class ExtrasDetection(unittest.TestCase):
         plant(target, "scripts/my-own-tool.py")
         reported = extras_of(run_materialize("go", target))
         self.assertIn(A_RETIRED_ENGINE + RETIRED_NOTE, reported)
-        self.assertIn(A_RETIRED_SKILL + RETIRED_NOTE, reported)
         self.assertNotIn("scripts/my-own-tool.py", reported)
+        # A retired skill of an older install is the harness's own leftover:
+        # the move of the skills drops it and carries it nowhere.
+        for folder in (".claude/skills", ".agents/skills"):
+            self.assertFalse((target / folder / "ship").exists(), folder)
 
     def test_a_retired_name_beside_the_engine_directory_is_the_projects(self):
         # Once the engine directory exists, scripts/ holds the project's own
@@ -267,10 +271,8 @@ class ExtrasDetection(unittest.TestCase):
         target = a_target(self)
         run_materialize("go", target)
         plant(target, A_RETIRED_ENGINE)
-        plant(target, A_RETIRED_SKILL)
         reported = extras_of(run_materialize("go", target))
         self.assertNotIn(A_RETIRED_ENGINE + RETIRED_NOTE, reported)
-        self.assertIn(A_RETIRED_SKILL + RETIRED_NOTE, reported)
 
     def test_a_retired_directory_outside_the_runtime_dirs_is_reported(self):
         # A retired tool surface is no runtime dir any more, so the extras
@@ -517,6 +519,7 @@ class Suites(unittest.TestCase):
         "scripts/agent-team/tests/",
         ".claude/hooks/test_*.py",
         ".vibe/hooks/test_*.py",
+        ".codex/hooks/test_*.py",
     )
 
     def with_suites(self, mode):
@@ -539,7 +542,7 @@ class Suites(unittest.TestCase):
     def test_ignored_lays_the_suites_down_and_ignores_them(self):
         target = a_target(self, self.with_suites("ignored"))
         out = run_materialize("go", target)
-        self.assertIn("suites: ignored (gitignore: 3 path(s) added)", out)
+        self.assertIn("suites: ignored (gitignore: 4 path(s) added)", out)
         self.assertTrue((target / "scripts/agent-team/tests").is_dir())
         self.assertLessEqual(set(self.SUITE_LINES), set(self.gitignore(target)))
         self.assertIn(

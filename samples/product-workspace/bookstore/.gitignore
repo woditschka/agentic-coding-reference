@@ -15,3 +15,4 @@ __pycache__/
 *.pyc
 .DS_Store
 Thumbs.db
+.codex/hooks/test_*.py

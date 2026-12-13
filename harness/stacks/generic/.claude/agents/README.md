@@ -32,7 +32,7 @@ When interpreting evaluation findings, fix in this order: (1) gaps that let code
 
 **Agents own behavior.** Each agent is a thin wrapper: persona, tool permissions, model selection. Domain mechanics live in the skills the agent references.
 
-**Skills own knowledge.** Portable workflow logic lives in the harness's skills, under `.claude/skills/` in the project or in the plugin cache on the marketplace channel. Claude Code reads either form; GitHub Copilot, OpenCode and Mistral Vibe read the project form.
+**Skills own knowledge.** Portable workflow logic lives in the harness's skills, under `.agents/skills/` in the project or in the plugin cache on the marketplace channel. GitHub Copilot, OpenCode, Mistral Vibe and Codex CLI read the project form. Claude Code reads its copy of it in `.claude/skills/`, or the plugin's.
 
 **Project docs own truth.** Requirements (`docs/prd.md`), architecture (`docs/system-design.md`), and decisions (`docs/adr/`) are the authoritative sources.
 
@@ -52,7 +52,7 @@ When interpreting evaluation findings, fix in this order: (1) gaps that let code
 | **doc-reviewer** | Doc coherence, structure, writing | Sonnet | `.scratch/handoff.jsonl` (`review-feedback` record, `author: "doc-reviewer"`) |
 | **change-grader** | Grade passing changes for how much human attention they deserve before merge (terminal, advisory) | Opus | `.scratch/handoff.jsonl` (`grader-features`, `grader-verdict` records) |
 
-The Model column names the tier on Claude Code, GitHub Copilot and OpenCode. On Mistral Vibe every agent pins one model, so `feature-implementer-routine` runs the plain implementer's model there. A Vibe agent file carries no tool-call budget and no turn cap. An OpenCode agent file carries no tool-call budget and keeps its turn cap. The Mistral Vibe target is built from Vibe's source and documentation. One slice has run end to end on Vibe, in a headless session, and one eval task passed its held-out test in three of three local runs outside the trend.
+The Model column names the tier on Claude Code, GitHub Copilot and OpenCode. Codex CLI keeps the two tiers on OpenAI models. On Mistral Vibe every agent pins one model, so `feature-implementer-routine` runs the plain implementer's model there. A Vibe or Codex agent file carries no tool-call budget and no turn cap, and a Codex agent file withholds no tool. The Codex CLI target is experimental: no slice has run on it. An OpenCode agent file carries no tool-call budget and keeps its turn cap. The Mistral Vibe target is built from Vibe's source and documentation. One slice has run end to end on Vibe, in a headless session, and one eval task passed its held-out test in three of three local runs outside the trend.
 
 ## Skills
 

@@ -9,12 +9,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import project
 from project import (
+    CLAUDE_SKILLS,
     LAYOUT,
     NO_PROJECT_EXIT,
     REPOSITORY_MARK,
+    SHARED_SKILLS,
     NoProjectError,
     find_project_root,
+    skills_folders,
 )
 
 _ENGINES = Path(__file__).resolve().parent.parent
@@ -41,6 +45,41 @@ GIT_ENV = {
     "GIT_CONFIG_GLOBAL": os.devnull,
     "GIT_CONFIG_SYSTEM": os.devnull,
 }
+
+THE_FIVE_TOOLS = ("claude", "copilot", "opencode", "vibe", "codex")
+
+
+def every_tool_set():
+    """Return each of the 31 non-empty sets of the five tools."""
+    return [
+        tuple(tool for bit, tool in enumerate(THE_FIVE_TOOLS) if mask >> bit & 1)
+        for mask in range(1, 1 << len(THE_FIVE_TOOLS))
+    ]
+
+
+class SkillsFoldersRule(unittest.TestCase):
+    """Where a project's skills sit, for every set of the five tools."""
+
+    def test_the_home_is_the_shared_folder_for_every_tool_set(self):
+        for tools in every_tool_set():
+            with self.subTest(tools=tools):
+                self.assertEqual(skills_folders(tools).home, SHARED_SKILLS)
+
+    def test_the_claude_folder_is_a_copy_exactly_when_claude_is_chosen(self):
+        for tools in every_tool_set():
+            with self.subTest(tools=tools):
+                mirror = CLAUDE_SKILLS if "claude" in tools else None
+                self.assertEqual(skills_folders(tools).mirror, mirror)
+
+    def test_every_folder_is_either_held_or_absent(self):
+        for tools in every_tool_set():
+            with self.subTest(tools=tools):
+                folders = skills_folders(tools)
+                self.assertEqual(
+                    sorted((*folders.present, *folders.absent)),
+                    sorted((CLAUDE_SKILLS, SHARED_SKILLS)),
+                )
+                self.assertEqual(CLAUDE_SKILLS in folders.absent, "claude" not in tools)
 
 
 def a_directory(case):
@@ -69,6 +108,63 @@ def a_project(case):
     (root / A_SUBDIRECTORY).mkdir(parents=True)
     (root / ".gitignore").write_text(".scratch/\n", encoding="utf-8")
     return root
+
+
+class CopyRecord(unittest.TestCase):
+    """The record in Claude Code's copy is read from a project, so only the form the installer writes counts."""
+
+    A_DIGEST = "a" * 64
+
+    def setUp(self):
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        self.copy = Path(holder.name) / "copy"
+        self.copy.mkdir()
+
+    def record(self, text):
+        (self.copy / project.COPY_RECORD).write_text(text, encoding="utf-8")
+        return project.read_copy_record(self.copy)
+
+    def test_a_written_record_reads_back(self):
+        text = project.copy_record_text({"b/SKILL.md": self.A_DIGEST})
+        self.assertEqual(self.record(text), {"b/SKILL.md": self.A_DIGEST})
+
+    def test_a_line_in_another_form_is_skipped_and_the_rest_is_read(self):
+        read = self.record(
+            f"junk\n{self.A_DIGEST} one-space.md\nABC  short.md\n"
+            f"{self.A_DIGEST}  kept.md\n"
+        )
+        self.assertEqual(read, {"kept.md": self.A_DIGEST})
+
+    def test_a_path_that_leaves_the_folder_is_skipped(self):
+        read = self.record(
+            f"{self.A_DIGEST}  ../outside.md\n{self.A_DIGEST}  /etc/hosts\n"
+            f"{self.A_DIGEST}  a/../../b.md\n"
+        )
+        self.assertEqual(read, {})
+
+    def test_a_record_past_the_size_limit_counts_as_no_record(self):
+        line = f"{self.A_DIGEST}  kept.md\n"
+        many = line * (project.COPY_RECORD_LIMIT // len(line) + 1)
+        self.assertEqual(self.record(many), {})
+
+    def test_a_linked_record_is_never_read(self):
+        real = self.copy.parent / "elsewhere"
+        real.write_text(f"{self.A_DIGEST}  kept.md\n", encoding="utf-8")
+        (self.copy / project.COPY_RECORD).symlink_to(real)
+        self.assertEqual(project.read_copy_record(self.copy), {})
+
+    def test_the_record_itself_is_no_skill_file(self):
+        self.record("")
+        (self.copy / "a.md").write_text("x", encoding="utf-8")
+        self.assertEqual(project.skill_files(self.copy), ["a.md"])
+
+    def test_a_file_browsers_own_file_is_no_skill_file(self):
+        (self.copy / "a").mkdir()
+        (self.copy / "a" / "SKILL.md").write_text("x", encoding="utf-8")
+        for name in (".DS_Store", "a/.DS_Store", "Thumbs.db", "a/desktop.ini"):
+            (self.copy / name).write_text("", encoding="utf-8")
+        self.assertEqual(project.skill_files(self.copy), ["a/SKILL.md"])
 
 
 class ProjectRoot(unittest.TestCase):

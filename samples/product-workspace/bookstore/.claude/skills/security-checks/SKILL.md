@@ -4,7 +4,7 @@ description: >-
   Security-review checklist, threat model, severity classification, and
   supply chain verification — language-agnostic, with per-section slots a
   stack fills in. Load when conducting security reviews.
-compatibility: claude-code, github-copilot, opencode, mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe, openai-codex
 reads:
   - docs/security-principles.md
 metadata:

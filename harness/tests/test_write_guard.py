@@ -43,6 +43,8 @@ class WriteScope(unittest.TestCase):
                 lambda: wg.write_text(victim, "clobber"),
                 lambda: wg.remove_tree(self.outside),
                 lambda: wg.unlink(victim),
+                lambda: wg.rename(victim, self.inside / "taken.txt"),
+                lambda: wg.rename(self.inside, self.outside / "moved"),
             ):
                 with self.assertRaises(wg.WriteOutsideScopeError):
                     verb()
@@ -131,6 +133,16 @@ class WriteScope(unittest.TestCase):
         with wg.write_scope(self.inside), self.assertRaises(OSError):
             wg.write_text(self.inside / "nodir" / "f.txt", ANY_TEXT)
         self.assertEqual(list(self.inside.rglob("*.tmp")), [])
+
+    def test_rename_inside_the_scope_moves_the_folder_with_its_files(self):
+        # The skills move of an older install ends on one rename.
+        staged = self.inside / "staged"
+        staged.mkdir()
+        (staged / "f.txt").write_text(ANY_TEXT)
+        with wg.write_scope(self.inside):
+            wg.rename(staged, self.inside / "final")
+        self.assertFalse(staged.exists())
+        self.assertEqual((self.inside / "final/f.txt").read_text(), ANY_TEXT)
 
     def test_remove_tree_inside_the_scope_deletes_the_tree(self):
         doomed = self.inside / "doomed"

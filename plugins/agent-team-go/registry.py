@@ -34,17 +34,21 @@ class ToolSpec(TypedDict):
     plugin: bool
     label: str
     compat: str
+    # The key a TOML mirror holds its body under; empty for a markdown mirror.
+    body_key: str
 
 
 # Everything the harness owns under a project's scripts/ sits in one directory;
 # the files beside it are the project's. A tool's hook scripts sit in that
 # tool's directory, beside its agents. Claude Code protects .claude/hooks/
 # from a write by a sandboxed command; Vibe runs two of the scripts there and
-# the one in .vibe/hooks/, which it alone runs.
+# the one in .vibe/hooks/, which it alone runs. Codex CLI likewise runs two of
+# them and the one in .codex/hooks/.
 ENGINE_DIR = "scripts/agent-team"
 HOOK_DIRS = {
     "claude": ".claude/hooks/",
     "vibe": ".vibe/hooks/",
+    "codex": ".codex/hooks/",
 }
 # The one module in .claude/hooks/ that is no hook: the comparison of a
 # project's engines with a plugin's checksum list, which the hooks load in a
@@ -59,6 +63,7 @@ TOOLS: dict[str, ToolSpec] = {
         "plugin": True,
         "label": "Claude Code",
         "compat": "claude-code",
+        "body_key": "",
     },
     "copilot": {
         "agents_dir": ".github/agents",
@@ -67,6 +72,7 @@ TOOLS: dict[str, ToolSpec] = {
         "plugin": False,
         "label": "Copilot CLI",
         "compat": "github-copilot",
+        "body_key": "",
     },
     "opencode": {
         "agents_dir": ".opencode/agents",
@@ -75,10 +81,12 @@ TOOLS: dict[str, ToolSpec] = {
         "plugin": False,
         "label": "OpenCode",
         "compat": "opencode",
+        "body_key": "",
     },
     # The .toml suffix selects the TOML mirror format in the renderer and the
-    # battery. The project's .vibe/config.toml and .vibe/hooks.toml are
-    # project-owned, never a surface.
+    # battery, and body_key names the string the body sits under. The
+    # project's .vibe/config.toml and .vibe/hooks.toml are project-owned,
+    # never a surface.
     "vibe": {
         "agents_dir": ".vibe/agents",
         "suffix": ".toml",
@@ -86,6 +94,19 @@ TOOLS: dict[str, ToolSpec] = {
         "plugin": False,
         "label": "Mistral Vibe",
         "compat": "mistral-vibe",
+        "body_key": "instructions",
+    },
+    # Codex CLI drops an agent file that carries a key it does not know, so
+    # the head holds four keys and the body. The project's .codex/config.toml
+    # and .codex/hooks.json are project-owned, never a surface.
+    "codex": {
+        "agents_dir": ".codex/agents",
+        "suffix": ".toml",
+        "surfaces": (".codex/agents/", HOOK_DIRS["codex"]),
+        "plugin": False,
+        "label": "Codex CLI",
+        "compat": "openai-codex",
+        "body_key": "developer_instructions",
     },
 }
 
@@ -154,6 +175,13 @@ def mirror_surfaces() -> tuple[tuple[str, str], ...]:
         for tool, row in TOOLS.items()
         if tool != "claude"
     )
+
+
+def mirror_body_keys() -> dict[str, str]:
+    """Return the body key of every TOML mirror surface, by its agents directory."""
+    return {
+        row["agents_dir"]: row["body_key"] for row in TOOLS.values() if row["body_key"]
+    }
 
 
 def marketplace_excludes() -> tuple[str, ...]:

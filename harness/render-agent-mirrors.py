@@ -7,7 +7,8 @@ Each agent's body below the frontmatter is shared doctrine held once in the
 .claude base; the mirrors keep their hand-owned frontmatter and receive the
 body, with skill links rewritten to the mirror-relative form. A mirror whose
 suffix is .toml keeps a hand-owned head of top-level keys instead, and takes
-the body as the literal string under its closing `instructions` key. A missing
+the body as the literal string under the key its registry row names, which
+closes the head. A missing
 mirror fails loud, since its frontmatter is a per-tool decision; a mirror
 whose base is gone is pruned, never on a layer with failures. Stdlib only.
 """
@@ -21,12 +22,17 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import write_guard  # noqa: E402
-from registry import AGENT_DOC_STEMS, STACKS, mirror_surfaces  # noqa: E402
+from registry import (  # noqa: E402
+    AGENT_DOC_STEMS,
+    STACKS,
+    mirror_body_keys,
+    mirror_surfaces,
+)
 
 # READMEs and wrong-suffix strays are never rendered or pruned.
 MIRROR_SURFACES = mirror_surfaces()
 BASE_LINK_FORM = "../skills/"
-MIRROR_LINK_FORM = "../../.claude/skills/"
+MIRROR_LINK_FORM = "../../.agents/skills/"
 VARIANT_SUFFIX = "-routine"
 
 FENCE = re.compile(r"^---[ \t]*$")
@@ -35,8 +41,8 @@ FENCE = re.compile(r"^---[ \t]*$")
 # string, the body follows raw, and one delimiter line closes the file.
 TOML_SUFFIX = ".toml"
 TOML_DELIMITER = "'''"
-TOML_BODY_OPEN = re.compile(r"^instructions[ \t]*=[ \t]*'''[ \t]*$")
-TOML_BODY_KEY = "instructions"
+# The key the body sits under, by mirror directory: each tool names its own.
+TOML_BODY_KEYS = mirror_body_keys()
 TOML_FIRST_PRINTABLE = 0x20
 # DEL, and the separators splitlines() breaks on beyond the C0 range.
 TOML_REFUSED = "\x7f\x85\u2028\u2029"
@@ -111,10 +117,10 @@ def check_base(base: Path) -> tuple[list[str] | None, str | None]:
     if MIRROR_LINK_FORM in text:
         return None, (
             f"FAIL: {base} uses the mirror link form "
-            "(../../.claude/skills/) — a base uses ../skills/"
+            "(../../.agents/skills/) — a base uses ../skills/"
         )
     # ../../skills/ is broken from .claude/agents/ and would be rewritten to
-    # ../../../.claude/skills/ by the render.
+    # ../../../.agents/skills/ by the render.
     if "../../skills/" in text:
         return (
             None,
@@ -240,14 +246,18 @@ def toml_body_refusal(base_raw: str) -> str | None:
     return None
 
 
-def toml_head(text: str) -> tuple[list[str] | None, str | None]:
-    """Return a TOML mirror's head lines through the `instructions` opener, or the error refusing it."""
+def toml_body_key(mirror: Path) -> str:
+    """Return the key a TOML mirror holds its body under, from its surface's registry row."""
+    return TOML_BODY_KEYS[mirror.parent.parent.name + "/" + mirror.parent.name]
+
+
+def toml_head(text: str, body_key: str) -> tuple[list[str] | None, str | None]:
+    """Return a TOML mirror's head lines through the body key's opener, or the error refusing it."""
     lines = text.split("\n")
-    opener = next(
-        (i for i, line in enumerate(lines) if TOML_BODY_OPEN.match(line)), None
-    )
+    body_open = re.compile(rf"^{re.escape(body_key)}[ \t]*=[ \t]*'''[ \t]*$")
+    opener = next((i for i, line in enumerate(lines) if body_open.match(line)), None)
     if opener is None:
-        return None, "has no `instructions = '''` line closing its head"
+        return None, f"has no `{body_key} = '''` line closing its head"
     # Whatever follows the closing delimiter is hand-owned and the render
     # would drop it, so the mirror is refused before anything is written.
     rest = "\n".join(lines[opener + 1 :])
@@ -270,21 +280,22 @@ def _toml_mirror_text(
             f"FAIL: {mirror} cannot hold its base body — the body contains "
             f"{TOML_DELIMITER}, which a TOML literal string cannot carry"
         )
-    head, error = toml_head(mirror_raw)
+    body_key = toml_body_key(mirror)
+    head, error = toml_head(mirror_raw, body_key)
     if head is None:
         return None, f"FAIL: {mirror} {error}"
     new_text = "\n".join(head + rendered_body + [TOML_DELIMITER]) + "\n"
-    error = _toml_result_error(head, rendered_body, new_text)
+    error = _toml_result_error(head, rendered_body, new_text, body_key)
     if error:
         return None, f"FAIL: {mirror} {error}"
     return new_text, None
 
 
 def _toml_result_error(
-    head: list[str], rendered_body: list[str], new_text: str
+    head: list[str], rendered_body: list[str], new_text: str, body_key: str
 ) -> str | None:
     # The composed file is judged by what a TOML parser reads from it: the
-    # body whole under a top-level `instructions`, and every head key kept.
+    # body whole under the top-level body key, and every head key kept.
     try:
         head_keys = tomllib.loads("\n".join(head[:-1]) + "\n")
     except tomllib.TOMLDecodeError as exc:
@@ -293,12 +304,12 @@ def _toml_result_error(
         result = tomllib.loads(new_text)
     except tomllib.TOMLDecodeError as exc:
         return f"would not parse as TOML once rendered: {exc}"
-    if result.get(TOML_BODY_KEY) != "\n".join(rendered_body) + "\n":
+    if result.get(body_key) != "\n".join(rendered_body) + "\n":
         return (
-            "would not hold the body as a top-level `instructions` string — a "
+            f"would not hold the body as a top-level `{body_key}` string — a "
             "table header in the head moves the key; use dotted keys"
         )
-    del result[TOML_BODY_KEY]
+    del result[body_key]
     if result != head_keys:
         return "would lose or change a head key once rendered"
     return None

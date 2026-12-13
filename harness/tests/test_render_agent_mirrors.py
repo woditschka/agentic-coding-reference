@@ -13,7 +13,7 @@ from _loader import ROOT
 _SCRIPT = ROOT / "render-agent-mirrors.py"
 
 BASE_LINK_PREFIX = "../skills/"
-MIRROR_LINK_PREFIX = "../../.claude/skills/"
+MIRROR_LINK_PREFIX = "../../.agents/skills/"
 IN_BODY_RULE_LINE = "A rule above this line is body content, not a fence."
 
 BASE = f"""---
@@ -46,6 +46,11 @@ VIBE_HEAD = (
     "instructions = '''\n"
 )
 VIBE = VIBE_HEAD + "Stale vibe body.\n'''\n"
+CODEX_MIRROR = ".codex/agents/sample.toml"
+CODEX_HEAD = (
+    'name = "sample"\ndescription = "Sample"\ndeveloper_instructions = \'\'\'\n'
+)
+CODEX = CODEX_HEAD + "Stale codex body.\n'''\n"
 TOML_DELIMITER = "'''"
 UNCARRIABLE_CHARACTERS = {
     "form feed": "\x0c",
@@ -60,8 +65,8 @@ MARKDOWN_MIRRORS = (
     ".opencode/agents/sample.md",
     ".github/agents/sample.agent.md",
 )
-MIRRORS = (*MARKDOWN_MIRRORS, VIBE_MIRROR)
-MIRROR_DIRS = (".opencode/agents", ".github/agents", ".vibe/agents")
+MIRRORS = (*MARKDOWN_MIRRORS, VIBE_MIRROR, CODEX_MIRROR)
+MIRROR_DIRS = (".opencode/agents", ".github/agents", ".vibe/agents", ".codex/agents")
 
 VARIANT = """---
 name: sample-routine
@@ -102,6 +107,7 @@ class MirrorRender(unittest.TestCase):
         self.write(".opencode/agents/sample.md", OPENCODE)
         self.write(".github/agents/sample.agent.md", COPILOT)
         self.write(VIBE_MIRROR, VIBE)
+        self.write(CODEX_MIRROR, CODEX)
 
     def write(self, relpath, text):
         (self.layer / relpath).write_text(text, encoding="utf-8")
@@ -144,6 +150,23 @@ class MirrorRender(unittest.TestCase):
             BASE_LINK_PREFIX, MIRROR_LINK_PREFIX
         )
         self.assertEqual(tomllib.loads(text)["instructions"], expected + "\n")
+
+    def test_each_toml_mirror_holds_the_body_under_the_key_its_tool_reads(self):
+        self.assertEqual(self.run_render().returncode, 0)
+        vibe = tomllib.loads(self.read(VIBE_MIRROR))
+        codex = tomllib.loads(self.read(CODEX_MIRROR))
+        self.assertEqual(codex["developer_instructions"], vibe["instructions"])
+        self.assertNotIn("instructions", codex)
+        self.assertNotIn("developer_instructions", vibe)
+
+    def test_a_head_closed_by_the_key_of_another_tool_is_refused(self):
+        self.write(
+            CODEX_MIRROR, CODEX.replace("developer_instructions", "instructions")
+        )
+        result = self.run_render()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("has no `developer_instructions = ", result.stderr)
+        self.assertIn("Stale codex body.", self.read(CODEX_MIRROR))
 
     def test_a_toml_head_authored_without_a_body_is_filled(self):
         self.write(VIBE_MIRROR, VIBE_HEAD)
@@ -338,6 +361,7 @@ class MirrorRender(unittest.TestCase):
         self.write(f".opencode/agents/{name}.md", OPENCODE)
         self.write(f".github/agents/{name}.agent.md", COPILOT)
         self.write(f".vibe/agents/{name}.toml", VIBE)
+        self.write(f".codex/agents/{name}.toml", CODEX)
 
     def test_variant_body_renders_from_base_and_keeps_its_frontmatter(self):
         self.add_variant_with_mirrors()

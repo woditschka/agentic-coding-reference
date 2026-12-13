@@ -23,7 +23,7 @@ python3 "$harness/init.py" generic "$T" "Widget" "A service on an unsupported st
 python3 "$harness/materialize.py" generic "$T" --no-verify >/dev/null
 
 for f in scripts/agent-team/gate.sh scripts/stack.sh scripts/layout.toml AGENTS.md \
-         .claude/skills/code-quality-gate/SKILL.md docs/testing-principles.md; do
+         .agents/skills/code-quality-gate/SKILL.md .claude/skills/code-quality-gate/SKILL.md docs/testing-principles.md; do
   if [ -f "$T/$f" ]; then echo "ok   present: $f"; else echo "FAIL missing: $f"; fail=1; fi
 done
 

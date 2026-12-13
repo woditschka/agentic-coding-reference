@@ -27,12 +27,13 @@ This page is the index. A document that cites a source keeps its own link. The p
 - [GitHub Copilot CLI documentation](https://docs.github.com/en/copilot/how-tos/copilot-cli) — GitHub. The reference for the custom agents, instructions and skills that the Copilot target is built on.
 - [OpenCode documentation](https://opencode.ai/docs/) — OpenCode. The reference for the agent, permission and provider keys that the OpenCode target is built on.
 - [Mistral Vibe documentation](https://docs.mistral.ai/vibe/code/cli) — Mistral AI. The reference for the installation, configuration and agent format of the Vibe target.
+- [codex source](https://github.com/openai/codex) — OpenAI. The Codex CLI target is built from this source at 0.177.3, the tool's help text and its documentation ([`codex-cli.md`](codex-cli.md)).
 - [mistral-vibe source](https://github.com/mistralai/mistral-vibe) — Mistral AI. The Vibe target is built from this source and the documentation together ([`mistral-vibe.md`](mistral-vibe.md)).
 - [sandbox-runtime](https://github.com/anthropic-experimental/sandbox-runtime) — Anthropic. The package the Claude Code sandbox derives from, and the source for the local-binding setting [`native-sandbox.md`](native-sandbox.md) relaxes.
 
 ## Skills and Community Collections
 
-- [Agent Skills open standard](https://resources.anthropic.com/hubfs/The-Complete-Guide-to-Building-Skill-for-Claude.pdf) — Anthropic. The portable skill format specification behind the one `.claude/skills/` tree the tools share.
+- [Agent Skills open standard](https://resources.anthropic.com/hubfs/The-Complete-Guide-to-Building-Skill-for-Claude.pdf) — Anthropic. The portable skill format specification behind the one `.agents/skills/` tree the tools share.
 - [anthropics/skills](https://github.com/anthropics/skills) — Anthropic. A skills marketplace in the same format, usable across the tools.
 - [awesome-copilot](https://github.com/github/awesome-copilot) — GitHub. Community agents, skills and instructions for the Copilot side.
 - [everything-claude-code](https://github.com/affaan-m/everything-claude-code) — affaan-m. A collection for agent optimization across tools, listed with the community sources of the cross-tool strategy.

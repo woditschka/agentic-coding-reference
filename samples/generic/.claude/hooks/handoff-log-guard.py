@@ -5,8 +5,10 @@ A PreToolUse backstop over the write tools and Bash: the only sanctioned write
 is `python3 scripts/agent-team/handoff.py append`, and a malformed payload defers. Other
 writers (`cp`, `mv`, `rm`, `sed -i`) and a quoted, escaped, or expanded
 spelling of the path are not read. The path is matched without regard to case,
-repeated slashes, or `.` segments. The deterministic control on every tool is
-`handoff.py validate` in the quality gate.
+repeated slashes, or `.` segments. Codex CLI's write tool is `apply_patch`,
+whose one argument is the patch text: there the files the patch's header lines
+name are read. The deterministic control on every tool is `handoff.py
+validate` in the quality gate.
 """
 
 import sys
@@ -44,6 +46,16 @@ DENY_DECISION = json.dumps(
 )
 
 WRITE_TOOLS = frozenset(("Write", "Edit", "MultiEdit", "NotebookEdit"))
+# Codex CLI's write tool. The patch text arrives as `command`, and a header
+# line names each file the patch adds, updates, deletes or moves a file to.
+# A line of file content opens with `+` or `-`. Whether Codex trims a header
+# line is not known, so one behind spaces or tabs counts: a context line of
+# that shape is denied too, which errs toward the log.
+PATCH_TOOL = "apply_patch"
+PATCH_TARGET = re.compile(
+    r"^[ \t]*\*\*\* (?:Add File|Update File|Delete File|Move to): (.*)$",
+    re.MULTILINE,
+)
 
 # The log path as a file-path target, matched per line after normalising and
 # case-folding: absolute and nested forms count, foo.scratch/... does not. A
@@ -187,14 +199,19 @@ def decide(payload_text: str) -> str | None:
         payload = json.loads(payload_text)
         tool = payload.get("tool_name", "")
         tool_input = payload.get("tool_input", {})
+        cwd = payload.get("cwd")
     except (json.JSONDecodeError, AttributeError):
         return None
+    # A payload field is untrusted: a cwd that is no text is read as absent.
+    cwd = cwd if isinstance(cwd, str) else ""
     if not isinstance(tool, str) or not isinstance(tool_input, dict):
         return None
     if tool in WRITE_TOOLS:
         denies = _write_targets_log(tool_input)
+    elif tool == PATCH_TOOL:
+        denies = _patch_targets_log(tool_input.get("command"), cwd)
     elif tool == "Bash":
-        denies = _bash_writes_log(tool_input)
+        denies = _bash_writes_log(tool_input, cwd)
     else:
         denies = False
     return DENY_DECISION if denies else None
@@ -207,17 +224,34 @@ def _write_targets_log(tool_input: dict[str, object]) -> bool:
     )
 
 
-def _names_log(path: str) -> bool:
-    # normpath collapses repeated slashes and `.` and `..` segments.
+def _patch_targets_log(patch: object, cwd: str) -> bool:
+    return isinstance(patch, str) and any(
+        _names_log(target.strip(), cwd) for target in PATCH_TARGET.findall(patch)
+    )
+
+
+def _names_log(path: str, cwd: str = "") -> bool:
+    # normpath collapses repeated slashes and `.` and `..` segments. A
+    # relative path is read from the working folder the payload names, so a
+    # bare file name written from inside .scratch/ counts.
     return any(
-        FILE_PATH_TARGET.search(os.path.normpath(line).casefold()) is not None
+        FILE_PATH_TARGET.search(os.path.normpath(_from(cwd, line)).casefold())
+        is not None
         for line in path.split("\n")
     )
 
 
-def _bash_writes_log(tool_input: dict[str, object]) -> bool:
+def _from(cwd: str, path: str) -> str:
+    return path if not cwd or path.startswith("/") else f"{cwd}/{path}"
+
+
+def _bash_writes_log(tool_input: dict[str, object], cwd: str) -> bool:
     command = tool_input.get("command", "")
-    return isinstance(command, str) and bool(command) and bash_command_denies(command)
+    if not (isinstance(command, str) and command):
+        return False
+    # A shell command can call the patch tool with the patch as a heredoc.
+    patches = PATCH_TOOL in command and _patch_targets_log(command, cwd)
+    return patches or bash_command_denies(command)
 
 
 def main() -> int:

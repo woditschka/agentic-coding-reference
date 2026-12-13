@@ -97,7 +97,7 @@ PLUGIN_ONLY_HOOKS: tuple[PluginHook, ...] = (
 # In a plugin the skills sit in the tool's cache: Claude Code substitutes the
 # variable when it loads the body.
 SKILL_PATH_REWRITES: dict[str, tuple[tuple[str, str], ...]] = {
-    "claude": (("`.claude/skills/", "`${CLAUDE_PLUGIN_ROOT}/skills/"),),
+    "claude": (("`.agents/skills/", "`${CLAUDE_PLUGIN_ROOT}/skills/"),),
 }
 # The checksums of a plugin's engine files, read through hooks/engine_copies.py.
 ENGINE_CHECKSUMS = "engine.sha256"

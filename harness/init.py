@@ -6,8 +6,9 @@
 The producer-side scaffold over harness/init/ (core overlaid with the stack)
 and the doctor's brief templates: the rules file, the settings, the layout
 with its channel declaration, the brief roster, and the .gitignore block. An
-omitted tools-csv means claude alone; every optional tool is named. A
-skeleton one tool alone reads lands only when the project carries that tool. A
+omitted tools-csv means claude alone; a named list is taken as written, with
+or without claude. A skeleton one tool alone reads lands only when the
+project carries that tool. A
 stack's <brief>.realization.md fragment fills the brief's Language Realization
 section. The runtime itself is materialize.py's. Stdlib only.
 
@@ -83,7 +84,12 @@ RUNTIME_SECTION = "# Harness runtime"
 # Skeletons one tool alone reads, keyed by target path. Each lands only in a
 # project whose tools include its reader, outside the marketplace channel,
 # where no plugin serves that tool.
-TOOL_SKELETONS = {".vibe/config.toml": "vibe", ".vibe/hooks.toml": "vibe"}
+TOOL_SKELETONS = {
+    ".vibe/config.toml": "vibe",
+    ".vibe/hooks.toml": "vibe",
+    ".codex/config.toml": "codex",
+    ".codex/hooks.json": "codex",
+}
 
 INIT_SRC = HERE / "init"
 TEMPLATES_REL = Path(".claude") / "skills" / "doctor" / "templates"
@@ -165,10 +171,8 @@ def norm_tools(tools_csv: str) -> list[str]:
 
 
 def tools_toml(tools_csv: str) -> str:
-    """Render the TOML array literal for the tool list, with claude forced on."""
-    tools = norm_tools(tools_csv)
-    if "claude" not in tools:
-        tools.insert(0, "claude")
+    """Render the TOML array literal for the tool list; an empty list is Claude Code alone."""
+    tools = norm_tools(tools_csv) or [DEFAULT_TOOLS_CSV]
     return "[" + ", ".join(f'"{t}"' for t in tools) + "]"
 
 
@@ -350,7 +354,8 @@ def _tools_in_force(
     # scaffolds for a tool the project does not carry. Everywhere else the
     # request is what lands in the layout.
     named = norm_tools(request.tools_csv)
-    requested = tuple(dict.fromkeys(["claude", *(named or [DEFAULT_TOOLS_CSV])]))
+    # The list is taken as named: a project may carry no Claude Code.
+    requested = tuple(dict.fromkeys(named or [DEFAULT_TOOLS_CSV]))
     if not preexisting:
         return requested
     try:
