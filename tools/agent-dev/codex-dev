@@ -4,8 +4,9 @@
 # proxy it cannot reconfigure.
 # The boundary, its limits and the platform notes: tools/agent-dev/README.md.
 # Every fact about Codex below is read from the source and help text of Codex
-# 0.177.3 (2026-12-12). Observed by the owner that day, and nothing more: the
-# image builds, and a device login completes through the proxy.
+# 0.177.3 (2026-12-12). Observed: the image builds and a device login
+# completes through the proxy (2026-12-12); five headless sessions ran in new
+# projects on that login (2026-12-13).
 #
 # Usage (verb style, like `codex`):
 #   codex-dev [options] [-- <codex args>]   run Codex confined (default)

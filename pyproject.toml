@@ -176,6 +176,8 @@ files = [
     # The eval bench: producer-side like the harness/*.py tooling, same
     # grading-tier bar (Any at the parse and subprocess boundaries).
     "evals/run_eval.py",
+    "evals/run_vibe.py",
+    "evals/run_codex.py",
     "evals/summarize.py",
     "evals/render_figure.py",
     "evals/refresh_trend.py",

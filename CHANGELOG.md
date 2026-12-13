@@ -8,18 +8,20 @@ A release upgrades a project from its own minor line or the line before; an olde
 
 ## [Unreleased]
 
-- The skills now sit in `.agents/skills/` for every tool; edit a skill there. `.claude/skills/` is a copy that `/materialize` rewrites where the tools include `claude`; it stops and names a file that was written in the copy.
-- Codex CLI arrives as a fifth tool, marked experimental: no slice has run on it. Setup and known gaps: [adoption guide](docs/adoption-guide.md#codex-cli-one-time-setup).
-- `codex-dev` runs OpenAI's Codex CLI in the container confinement of `claude-dev`; `/install-codex-dev` installs it, and `codex-dev login --device-auth` logs in once for every project. One device login has completed in it; no further session has run, and `--ow` is not offered.
-- A project can carry Codex CLI or Mistral Vibe without Claude Code: `/init` takes the tool list as named.
+- The skills now sit in `.agents/skills/` for every tool; edit a skill there. `.claude/skills/` is a copy that `/materialize` rewrites where the tools include `claude`; it stops and names a file that was written in the copy. An edit in `.agents/skills/` reaches Claude Code at the next `/materialize`.
+- `/materialize` stops before it writes when `.agents/skills` or `.claude/skills` is a symbolic link, and names the path.
+- Codex CLI arrives as a fifth tool, marked experimental: the five eval tasks have each run once on it, and the four with a held-out test passed. Setup and known gaps: [adoption guide](docs/adoption-guide.md#codex-cli-one-time-setup).
+- `codex-dev` runs OpenAI's Codex CLI in the container confinement of `claude-dev`; `/install-codex-dev` installs it, and `codex-dev login --device-auth` logs in once for every project. One device login and five headless eval sessions have run in it; `--ow` is not offered.
+- A project can carry any of the five tools without Claude Code: `/init` takes the tool list as named.
 - `.vibe/config.toml` needs no `skill_paths` line. The doctor warns for an older one and names the line to delete.
 - `/prepare-ship` moves the branch back with `python3 scripts/agent-team/rewind_unpublished_commits.py --to <commit>` and types no `git reset`. The command refuses, with nothing moved, to drop a pushed commit or to overwrite a file no commit holds, and it prints the undo.
 - The `access` listing of `claude-dev`, `opencode-dev` and `vibe-dev` no longer stops with "printf: write error: Interrupted system call" when a busy Mac reads it through a pipe. The plugin's setup, the statusline and the cache report are closed against the same error.
 - The doctor's failing and warning rows state what was found, then the step to take as a sentence of its own. The refusals of an install or an upgrade follow the same form, as do the lines about a legacy `CLAUDE.md` and about a file the plugin's setup could not remove.
 - `claude-dev`, `opencode-dev` and `vibe-dev` state what happened and what was left undone, then the step to take as a sentence of its own. Where a file of the install is missing, the line gives the full install command.
 - The dev image of `claude-dev`, `opencode-dev`, `vibe-dev` and `codex-dev` carries Node 26 in place of Node 24. The command's `update` rebuilds it.
+- `claude-dev`, `opencode-dev`, `vibe-dev` and `codex-dev` say so on exit when the session container was not removed and may still write to the project. A script that starts one reads the outcome from the file it names in `AGENT_DEV_EXIT_FILE`.
 
-**To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. The dev commands update with `/install-claude-dev`, `/install-opencode-dev` and `/install-vibe-dev`, the statusline and the cache report with `/install-harness-statusline`. The first run moves the project's own skills from `.claude/skills/` into `.agents/skills/` and prints each step; on the copy channel, commit both folders. A Vibe project deletes the `skill_paths` line from `.vibe/config.toml`. To add Codex CLI to an existing project, add `codex` to `[harness] tools`, run `/init` for its project files, then `/materialize`.
+**To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. The dev commands update with `/install-claude-dev`, `/install-opencode-dev`, `/install-vibe-dev` and `/install-codex-dev`, the statusline and the cache report with `/install-harness-statusline`. A project that holds a symbolic link at `.agents/skills` or `.claude/skills` replaces it with the real folder first. The first run moves the project's own skills from `.claude/skills/` into `.agents/skills/` and prints each step; on the copy channel, commit both folders. A Vibe project deletes the `skill_paths` line from `.vibe/config.toml`. To add Codex CLI to an existing project, add `codex` to `[harness] tools`, run `/init` for its project files, then `/materialize`.
 
 ## [0.6.4] - 2026-12-11
 

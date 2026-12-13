@@ -1392,7 +1392,22 @@ cleanup(){
       > "$AGENT_HOME/last-egress.log" || true
     "${DOCKER[@]}" rm -f "$PROXY_NAME" >/dev/null 2>&1 || true
   fi
-  [ "$CREATED_POD" = 1 ] && { "${DOCKER[@]}" rm -f "$SESSION_NAME" >/dev/null 2>&1 || true; }
+  if [ "$CREATED_POD" = 1 ]; then
+    "${DOCKER[@]}" rm -f "$SESSION_NAME" >/dev/null 2>&1 || true
+    # A container the engine did not remove may still write to the project.
+    # An engine that does not answer counts as left.
+    local left state=removed
+    if ! left="$("${DOCKER[@]}" ps -aq --filter "name=^/${SESSION_NAME}\$" 2>/dev/null)" || [ -n "$left" ]; then
+      state=left
+      echo "$CMD: the session container $SESSION_NAME was not removed, so it may still run and write to the project. Run '$CMD cleanup' once the engine answers." >&2
+    fi
+    # A program that started the command names a file for the outcome. The
+    # session writes to stderr, so the line above is for a person only; the
+    # file is the caller's, at a path the session cannot reach.
+    if [ -n "${AGENT_DEV_EXIT_FILE:-}" ]; then
+      printf '%s\n' "$state" > "$AGENT_DEV_EXIT_FILE" 2>/dev/null || true
+    fi
+  fi
   # After the session is gone: a sign-out or a new login it left in the
   # shadow becomes the state of the shared login.
   if [ "$CREATED_POD" = 1 ] && [ -n "$LOGIN_LINK_FILE" ]; then (login_link exit) || true; fi

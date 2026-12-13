@@ -5,7 +5,7 @@
 
 > **Scope note:** This guide describes cross-tool support for the sample projects (`samples/go/`, `samples/java-spring-boot/`, and `samples/generic/`). The root of this reference monorepo is itself maintained with Claude Code only. The multi-tool layout (`.github/agents/`, `.opencode/`, `.vibe/`, `.codex/`) lives inside each sample, not at the root.
 
-This document makes three decisions and carries the evidence behind them. They are one rules file (`AGENTS.md`, never a `CLAUDE.md` beside it), one skills tree (`.claude/skills/`), and thin per-tool agent definitions with rendered bodies. § 1 holds the matrices that justify the decisions and the gotchas that enforce them. § 2 covers the IDE paths; § 3 the tool-choice framework.
+This document makes three decisions and carries the evidence behind them. They are one rules file (`AGENTS.md`, never a `CLAUDE.md` beside it), one skills tree (`.agents/skills/`, with a copy for Claude Code), and thin per-tool agent definitions with rendered bodies. § 1 holds the matrices that justify the decisions and the gotchas that enforce them. § 2 covers the IDE paths; § 3 the tool-choice framework.
 
 ---
 
@@ -109,7 +109,7 @@ The model pins name the same release in each tool's syntax on three tools. Mistr
 
 The Copilot pin is a two-entry fallback chain: Copilot silently substitutes its session default for an unavailable model, so the chain pins the fallback to the prior same-tier release. Running the pins on another provider is an operator-side mapping per tool with the pins untouched; [`open-weight-models.md`](open-weight-models.md#the-mapping) carries it, Copilot CLI's session-level own-provider variables included. Invocation differs per tool. Claude Code invokes skills with `/<skill>` and delegates via the Agent tool. OpenCode loads a skill through its `skill` tool and delegates through its `subagent` tool. Copilot CLI uses `/fleet` for parallel review. Mistral Vibe loads a `user-invocable` skill with `/<skill>` and delegates through `agents.spawn`. Vibe rejects an agent file whose `active_model` names an alias the session does not define, and never falls back to the session's model. Codex CLI loads a skill by description or by `$<skill>` and delegates through its spawn tool with `agent_type`.
 
-The tier ladder ([ADR 2026-09-01](adr/2026-06-11-model-tiering.md)) is tool-neutral: the deterministic router names `feature-implementer-routine` for `routine`-rated initial implementations and all-autofix fix rounds, and its decision is the same on every tool. Every recorded run executed on Claude Code; no run has measured Copilot CLI, OpenCode or Codex CLI. On Mistral Vibe the dispatch of a named agent was observed in two interactive sessions. The variant pins the checklist tier's model, so the saving lands on Claude Code, Copilot CLI and OpenCode. On Codex CLI the variant runs the second pin; no price was read. On Mistral Vibe the variant stays as a file, so the router needs no per-tool branch, and it runs the same model as the plain implementer. The Claude Code copy also pins the tier's `effort`; the Copilot, OpenCode and Vibe mirrors carry no effort control, and every Codex head pins `medium`. The battery fails a Vibe head on any other alias, and a Codex head whose model does not follow its base's tier. Adherence is prompt-discipline like every dispatch. `handoff.py tier` re-derives the tier the ledger prescribes; which agent file a tool loaded is not recorded, so adherence shows in cost, never in the ledger.
+The tier ladder ([ADR 2026-09-01](adr/2026-06-11-model-tiering.md)) is tool-neutral: the deterministic router names `feature-implementer-routine` for `routine`-rated initial implementations and all-autofix fix rounds, and its decision is the same on every tool. Every recorded run executed on Claude Code; no run has measured Copilot CLI or OpenCode. On Codex CLI one local eval run dispatched the variant, which made its 45 requests on the second pin. On Mistral Vibe the dispatch of a named agent was observed in two interactive sessions. The variant pins the checklist tier's model, so the saving lands on Claude Code, Copilot CLI and OpenCode. On Codex CLI the variant runs the second pin, which lists at a quarter of the first pin's price. On Mistral Vibe the variant stays as a file, so the router needs no per-tool branch, and it runs the same model as the plain implementer. The Claude Code copy also pins the tier's `effort`; the Copilot, OpenCode and Vibe mirrors carry no effort control, and every Codex head pins `medium`. The battery fails a Vibe head on any other alias, and a Codex head whose model does not follow its base's tier. Adherence is prompt-discipline like every dispatch. `handoff.py tier` re-derives the tier the ledger prescribes; which agent file a tool loaded is not recorded, so adherence shows in cost, never in the ledger.
 
 ### What Holds on Each Tool
 
@@ -199,7 +199,7 @@ Vibe accepts one string as a skill's `compatibility` value and refuses a skill t
 
 [`codex-cli.md`](codex-cli.md) states what is shared, what the tool does differently, and the handling that exists on Codex alone.
 
-A consumer may select the Codex CLI target, and it is experimental. Proven: the target is built from the source and help text of Codex CLI 0.177.3 and undated documentation fetched 2026-12-12, and passes the battery. Five headless `codex exec` sessions on 0.177.3 (2026-12-12) ran in a scratch copy of the generic sample and showed the facts below. Not proven: no slice has run on Codex, and no hook of the harness has run in a session. The conditions for dropping the label are in [ADR 2026-12-12 § Dropping the Experimental Label](adr/2026-12-12-codex-cli-as-a-fifth-tool.md#dropping-the-experimental-label).
+A consumer may select the Codex CLI target, and it is experimental. Proven: the target is built from the source and help text of Codex CLI 0.177.3 and undated documentation fetched 2026-12-12, and passes the battery. Five headless `codex exec` sessions on 0.177.3 (2026-12-12) ran in a scratch copy of the generic sample and showed the facts below. The five eval tasks each ran once on 2026-12-13, by `evals/run_codex.py`, in headless `codex-dev` sessions on Codex CLI 0.177.4. The four with a held-out test passed; the runs are local and outside the trend. Not proven: a slice in an interactive session, a slice entered from the rules file alone, and any guard of the harness denying a call. The conditions for dropping the label are in [ADR 2026-12-12 § Dropping the Experimental Label](adr/2026-12-12-codex-cli-as-a-fifth-tool.md#dropping-the-experimental-label).
 
 Observed in those five sessions, each on Codex CLI 0.177.3 on 2026-12-12:
 
@@ -211,25 +211,46 @@ Observed in those five sessions, each on Codex CLI 0.177.3 on 2026-12-12:
 
 Two further sessions the same day ran on the sample at the last commit, which holds 24 harness skills, with real files and no link. With the skills under `.agents/skills/` a root listed 24 of 24, none twice. With `.claude/skills/` alone it listed none.
 
+Observed in the first eval run of 2026-12-13, of `owners-page-param`:
+
+- The pipeline ran from the router's first decision to the grader's verdict in a 9-minute session. It ran requirements, design, the routine implementer, a planned review and the grade. Three reviewers approved in one round. Its 24 ledger records are valid, and the held-out test passed.
+- The root started nine agents, one per role, each by `agent_type`. Each ran the model its file pins, by the request records Codex stored, and each thread's turn record states the pinned effort.
+- The session hook's notice reached the root as a developer message, under `--dangerously-bypass-hook-trust`.
+- The run made 64 requests on `gpt-6.3-astra`, 44 of them the root's, and 85 on `gpt-6.2-sol`. At OpenAI's API list prices the tokens cost $3.33.
+- The root stopped after the grader's verdict and recorded no closing `feature-complete` decision. The nine recorded Claude Code runs of the task from v0.5.1 on end with one; the earlier ones end at the verdict.
+
+Observed in the four further runs of that day, one per remaining task ([`codex-cli.md` § Running a First Slice](codex-cli.md#running-a-first-slice) holds the table):
+
+- The three feature tasks passed their held-out tests, in sessions of 22 to 27 minutes with 17 to 19 agents started.
+- A design rated `involved` went to the full implementer. Four consultation requests were routed to the design or requirements agent and returned to the requester.
+- The first review round blocked on each feature task. The findings went back through requirements or design, and a later round scoped to the fix approved.
+- On the refusal task the requirements agent asked the owner twice, and the router stopped the run with nothing built.
+- Two feature runs recorded the closing `feature-complete` decision, and one did not.
+- At OpenAI's API list prices the feature runs cost $9.37 to $11.09. `gpt-6.3-astra` carried 80% to 86% of each.
+
 This list is the canonical statement of the known gaps; other documents point here.
 
-- **No slice has run.** No pipeline has started or completed on Codex. Whether a root on the rules file alone runs the router first is unmeasured.
-- **No harness hook has run in a session.** The payload shapes were logged by a probe hook. The spawn guard, the reviewer edit guard, the write guard and the stop guard are tested against those shapes and have not run under Codex. No `PreToolUse` denial has been observed, nor what the model does with one.
+- **Each eval task has run once, in one mode.** The runs were headless, inside `codex-dev`, with the bench's routing sentences in the first user message. Whether a root on the rules file alone runs the router first is unmeasured. One run per task shows no spread and is no comparison with another tool.
+- **The root does not always close the slice.** In two of the four runs that reached a grade, the root stopped at the grader's verdict and recorded no closing `feature-complete` decision.
+- **Reasoning tokens are few at the pinned effort.** Each feature run's request records show under 2,000 reasoning tokens on 180 to 199 `gpt-6.3-astra` requests at `medium`. Why is not known. No run at another effort exists.
+- **No guard has been seen to deny.** The session hook ran in the first eval run. The spawn guard, the reviewer edit guard, the write guard and the stop guard were registered there, and nothing recorded shows whether each ran. They are tested against payload shapes a probe hook logged. No `PreToolUse` denial has been observed, nor what the model does with one.
 - **Hooks need a trust step.** Observed: with `--trust` alone no hook ran. The documentation says a hook runs after review and is skipped again once it changes, keyed to a hash. Read from documentation, unobserved. If the hash covers the registration alone, an upgrade asks nothing and the review does not cover the script. Whether Codex reports a skipped hook was not recorded. A headless run takes `--dangerously-bypass-hook-trust`. The doctor cannot see hook trust: its `codex-config` check passes with every guard skipped.
 - **A message to an agent is not checked.** The `message` of a spawn or a follow-up reaches a hook as an opaque token. A root can hand new work to an existing agent, which bypasses the ledger, and nothing denies it.
 - **Two patch forms are unobserved.** Whether Codex's patch parser trims a header line, and whether it routes a shell `apply_patch` as the patch tool, are unobserved; the guard reads both forms. A write wrapped in another shell, such as `/bin/zsh -lc '…'`, is the documented limit the guard has on every tool.
+- **Three more agents hold the patch tool.** On Claude Code the coordinator, the review planner and the grader are denied the edit tools. The Codex patch guard covers the reviewers alone.
+- **One rules-file instruction is refused.** The tool-call budget chapter names two built-in agent types for a broad search. The Codex spawn guard refuses an agent type without a file in `.codex/agents/`, so that dispatch is denied.
 - **A reviewer can write through the shell.** A Codex agent file grants and withholds no tool. The reviewer edit guard denies the patch tool and reads no shell command.
 - **No turn cap and no tool-call budget.** The Scoping Pre-Check's length estimate has nothing to compare against, so only its scope check works.
-- **Six agents may be open at once, and a finished one counts.** The scaffolded `.codex/config.toml` raises the cap to 32. The cap and the raised value are read from source and unobserved.
+- **Six agents may be open at once, and a finished one counts.** The scaffolded `.codex/config.toml` raises the cap to 32. The cap is read from source and unobserved. With the raised value, one session started 19 agents.
 - **Two tool generations exist.** The observed install ran the second, whose spawn tool reaches a hook as `collaborationspawn_agent`. The first generation's name, `multi_agent_v1spawn_agent`, is read from source and was not seen.
 - **A commit fails in a headless run.** `git add -A && git commit` failed on `.git/index.lock` under `workspace-write`, and `codex exec` rejected the escalation. Whether an interactive session asks is unobserved; the commit is the operator's.
 - **The gate has no network.** `curl` got no response under `workspace-write`. A build that downloads dependencies fails there.
 - **No pre-approval hook and no ask rule.** A Codex `PreToolUse` hook cannot approve, and a path rule cannot ask. Edits to `scripts/agent-team/**` are not held for a question.
 - **The hook commands assume the project is the repository's top folder.** They find their scripts from `git rev-parse --show-toplevel`. The doctor warns for a project below that folder.
-- **No eval runner and no plugin.** `evals/` has no Codex runner, and the marketplace plugins serve Claude Code alone.
-- **No confined session has run.** `codex-dev` is the confined launcher ([ADR](adr/2026-12-12-codex-dev-confines-codex-cli.md)); nothing inside its container is observed.
-- **No interactive session has run.** Every observation is from headless `codex exec`.
-- **What a child agent receives is unobserved.** Only the root listed skills. Whether a child reaches the skills or receives `AGENTS.md` is not known.
+- **Local eval runs, and no plugin.** `evals/run_codex.py` runs one task in a headless `codex-dev` session, outside the trend. No Codex result is in the trend. The marketplace plugins serve Claude Code alone.
+- **Five confined sessions are recorded.** `codex-dev` is the confined launcher ([ADR](adr/2026-12-12-codex-dev-confines-codex-cli.md)). The eval runs are the sessions inside its container that are read; each build and its tests ran there.
+- **No interactive session is recorded.** Every observation is from headless `codex exec`.
+- **What a child agent receives is partly observed.** Codex stored each agent thread of the eval runs as a fork of the root thread. Each stored thread holds the root's skills message and its `AGENTS.md` instructions, then the role's own instructions. The agents wrote valid ledger records for their roles. Whether Codex sends the inherited part to the model is not shown.
 - **No tool grant per agent.** Beyond the reviewer's patch tool, no agent is refused a tool: no web, MCP or skill-tool limit applies.
 - **The documentation carries no version.** Each fact is stamped with the release its source was read at.
 
@@ -388,12 +409,12 @@ This section states what Vibe's source at 3.1.5 shows. One slice has run end to 
 
 ### When to Use Codex CLI
 
-This section states what the source and help text of Codex CLI 0.177.3 and its undated documentation show. The target is experimental: no slice has run on it. The known gaps are listed under [§ Codex CLI Known Gaps](#codex-cli-known-gaps).
+This section states what the source and help text of Codex CLI 0.177.3 and its undated documentation show. The target is experimental: the five eval tasks have each run once on it, and the four with a held-out test passed. The known gaps are listed under [§ Codex CLI Known Gaps](#codex-cli-known-gaps).
 
 **Use it when:**
 - The team standardizes on OpenAI models
 - Commands should run confined without a container: under `--sandbox workspace-write` a commit failed and `curl` got no response in one headless session
-- A confined run is wanted: `codex-dev` runs Codex CLI in the confinement `claude-dev` gives Claude Code ([tools/agent-dev](../tools/agent-dev/README.md#codex-dev)); no confined session has run
+- A confined run is wanted: `codex-dev` runs Codex CLI in the confinement `claude-dev` gives Claude Code ([tools/agent-dev](../tools/agent-dev/README.md#codex-dev)); five headless eval sessions have run in it
 - Per-agent model and reasoning effort must be fixed by the agent file: a role's pins are locked against the root's override
 
 **Where it is strongest:**

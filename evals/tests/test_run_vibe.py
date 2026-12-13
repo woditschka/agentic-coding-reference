@@ -29,6 +29,7 @@ from run_vibe import (
     root_session_id,
     run_session,
     session_prompt,
+    track_runtime,
     vibe_argv,
     vibe_entry_prompt,
 )
@@ -79,6 +80,34 @@ class LayoutRewrite(unittest.TestCase):
             declare_copy_with_vibe(A_LAYOUT.replace('tools = ["claude"]\n', ""))
 
 
+class IgnoreFile(unittest.TestCase):
+    BLOCK = "# Ledger\n.scratch/\n\n# Harness runtime — not committed.\n.claude/agents/*\nschemas/scratch/*\n"
+
+    def test_the_runtime_lines_are_dropped_and_every_other_line_is_kept(self):
+        text = "build/\n.scratch/\n.claude/agents/*\n!.claude/agents/mine.md\nschemas/scratch/*\n"
+
+        self.assertEqual(
+            track_runtime(text, self.BLOCK),
+            "build/\n.scratch/\n!.claude/agents/mine.md\n",
+        )
+
+    def test_a_file_without_runtime_lines_is_unchanged(self):
+        self.assertEqual(
+            track_runtime("build/\n.scratch/", self.BLOCK), "build/\n.scratch/"
+        )
+
+    def test_the_shipped_block_names_the_runtime_lines(self):
+        shipped = run_vibe.RUNTIME_IGNORE_BLOCK.read_text(encoding="utf-8")
+
+        self.assertEqual(
+            track_runtime(".scratch/\n.claude/agents/*\n", shipped), ".scratch/\n"
+        )
+
+    def test_a_block_without_a_runtime_section_is_refused(self):
+        with self.assertRaises(RuntimeError):
+            track_runtime("build/\n", "# Ledger\n.scratch/\n")
+
+
 class CommandLine(unittest.TestCase):
     def test_the_caps_reach_vibe_dev_and_the_prompt_comes_last(self):
         argv = vibe_argv("Fix the pager.", Caps(250, 20.0, 60))
@@ -88,6 +117,14 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(argv[argv.index("--max-price") + 1], "20")
         self.assertEqual(argv[argv.index("--time-limit") + 1], "3600")
         self.assertEqual(argv[-2:], ["-p", "Fix the pager."])
+
+    def test_the_root_runs_the_pinned_model_unless_another_is_named(self):
+        pinned = vibe_argv("Fix the pager.", Caps(250, 20.0, 60))
+        named = vibe_argv("Fix the pager.", Caps(250, 20.0, 60), "another-model")
+
+        self.assertEqual(pinned[pinned.index("--model") + 1], run_vibe.ROOT_MODEL)
+        self.assertEqual(named[named.index("--model") + 1], "another-model")
+        self.assertIn(run_vibe.ROOT_MODEL, run_vibe.PRICES)
 
 
 class Readings(unittest.TestCase):
@@ -341,13 +378,22 @@ def is_alive(pid: int) -> bool:
     return True
 
 
+# What the launcher's exit path does, at the start of a stand-in session.
+THE_LAUNCHER_REPORTS = (
+    "import os; open(os.environ['AGENT_DEV_EXIT_FILE'], 'w').write('{word}\\n'); "
+)
+
+
 class SessionTimeout(unittest.TestCase):
     def setUp(self):
         self.td = tempfile.TemporaryDirectory()
         self.addCleanup(self.td.cleanup)
         self.work = Path(self.td.name)
 
-    def run_script(self, script: str):
+    def run_script(self, script: str, reports: bool = True):
+        """Run a script as the session; by default it first reports as a launcher that removed its container."""
+        if reports:
+            script = THE_LAUNCHER_REPORTS.format(word="removed") + script
         return run_session(
             [sys.executable, "-c", script],
             self.work,
@@ -411,6 +457,32 @@ class SessionTimeout(unittest.TestCase):
     def test_a_session_that_ignores_the_first_signal_is_killed_and_reported(self):
         result = self.run_script(A_SESSION_DEAF_TO_TERM)
         self.assertEqual((result["status"], result["stopped"]), ("timeout", False))
+
+    def test_a_session_whose_launcher_reports_the_container_left_is_not_stopped(self):
+        result = self.run_script(THE_LAUNCHER_REPORTS.format(word="left"))
+
+        self.assertEqual(result["status"], "completed")
+        self.assertFalse(result["stopped"])
+
+    def test_a_session_whose_launcher_left_no_report_is_not_stopped(self):
+        # A launcher killed from outside runs no exit path.
+        result = self.run_script("print('done')", reports=False)
+
+        self.assertEqual(result["status"], "completed")
+        self.assertFalse(result["stopped"])
+
+    def test_text_on_the_sessions_error_stream_does_not_decide(self):
+        said = "the session container x was not removed, so it may still run"
+        result = self.run_script(f"import sys; print({said!r}, file=sys.stderr)")
+
+        self.assertTrue(result["stopped"])
+
+    def test_a_report_from_an_earlier_session_is_not_read(self):
+        (self.work / run_vibe.EXIT_FILE).write_text("removed\n", encoding="ascii")
+
+        result = self.run_script("print('done')", reports=False)
+
+        self.assertFalse(result["stopped"])
 
     def test_a_session_that_ends_in_time_is_completed(self):
         result = self.run_script("print('done')")

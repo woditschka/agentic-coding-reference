@@ -428,6 +428,66 @@ class OwLaunch(unittest.TestCase):
         self.assertNotIn("modelOverrides", session_exec)
 
 
+def lingering_engine_stub() -> str:
+    """The engine stub, with a session container that survives its removal."""
+    listed = (
+        'if [ "$1" = ps ] && [ "$2" = -aq ] && [[ "$*" != *-proxy* ]]; then\n'
+        "  echo 0123456789ab\n"
+        "fi\n"
+    )
+    return engine_stub().replace("exit 0\n", listed + "exit 0\n")
+
+
+def silent_engine_stub() -> str:
+    """The engine stub, with an engine that fails when asked for the session container."""
+    failing = 'if [ "$1" = ps ] && [ "$2" = -aq ] && [[ "$*" != *-proxy* ]]; then exit 1; fi\n'
+    return engine_stub().replace("exit 0\n", failing + "exit 0\n")
+
+
+class SessionContainerLeft(OwLaunch):
+    """The exit path states the fate of the session container: to a person on stderr, to a caller in the file it names."""
+
+    NOTICE = "was not removed, so it may still run and write to the project"
+
+    def launch_reporting(self):
+        report = self.home / "launcher-exit"
+        result, calls = self.launch(AGENT_DEV_EXIT_FILE=str(report))
+        word = report.read_text(encoding="ascii") if report.exists() else None
+        return result, calls, word
+
+    def test_a_removed_session_container_is_reported_as_removed(self):
+        result, _, word = self.launch_reporting()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn(self.NOTICE, result.stderr)
+        self.assertEqual(word, "removed\n")
+
+    def test_a_session_container_still_listed_after_removal_is_reported_as_left(self):
+        write_executable(self.bin_dir / "docker", lingering_engine_stub())
+
+        result, calls, word = self.launch_reporting()
+
+        self.assertIn(self.NOTICE, result.stderr)
+        self.assertIn("claude-dev cleanup", result.stderr)
+        self.assertEqual(word, "left\n")
+        listed = [c for c in calls if c.startswith("ps -aq --filter name=^/")]
+        self.assertTrue(listed and all(c.endswith("$") for c in listed), calls)
+
+    def test_an_engine_that_does_not_answer_counts_as_left(self):
+        write_executable(self.bin_dir / "docker", silent_engine_stub())
+
+        result, _, word = self.launch_reporting()
+
+        self.assertIn(self.NOTICE, result.stderr)
+        self.assertEqual(word, "left\n")
+
+    def test_no_file_is_written_unless_a_caller_names_one(self):
+        result, _ = self.launch()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(list(self.home.glob("launcher-exit")), [])
+
+
 class PermissionPosture(OwLaunch):
     """The launcher injects auto mode unless a passed-through flag names the posture."""
 

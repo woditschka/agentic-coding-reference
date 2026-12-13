@@ -22,7 +22,7 @@ store priced by the table below, and is absent when the store cannot be read.
 
 Usage:
   run_vibe.py --task owners-page-param [--max-turns 250] [--max-price 20]
-              [--time-limit-minutes 60]
+              [--time-limit-minutes 60] [--model mistral-large-4-0]
 
 Stdlib-only. Host tools required: git, vibe-dev, a JVM for the fixture's
 gradle build.
@@ -67,6 +67,9 @@ from summarize import MAX_LEDGER_BYTES
 VIBE_RUNS = SCRATCH / "vibe"
 STACK = "java-spring-boot"
 TOOLS = ("claude", "vibe")
+# The root's model pin, the alias every Vibe agent file pins, as the bench
+# pins its root. An unpinned root would follow the store's active model.
+ROOT_MODEL = "mistral-large-4-0"
 RULES_FILE = "AGENTS.md"
 MESSAGE_GUARD_HOOK = "sendmessage-continue-only"
 SPAWN_TOOL = "agents.spawn"
@@ -80,6 +83,11 @@ KILL_GRACE_S = 600
 # launcher's exit trap removes the container, and killed after this long.
 TERM_GRACE_S = 60
 RUN_RECORD = "vibe-run.json"
+# The launcher writes the fate of the session container to the file this
+# variable names: one word, after its exit path removed the container.
+EXIT_FILE_VARIABLE = "AGENT_DEV_EXIT_FILE"
+EXIT_FILE = "launcher-exit"
+CONTAINER_REMOVED = "removed"
 
 # vibe-dev keeps each project's Vibe home on the host, and Vibe keeps one
 # summary per session there, the root's and each subagent's. The layout is
@@ -110,6 +118,9 @@ class Price(NamedTuple):
 # Read from the model catalog bundled with Vibe 3.2.0 on 2026-12-04.
 PRICES: dict[str, Price] = {"mistral-large-4-0": Price(0.70, 0.07, 2.10)}
 SETUP_TIMEOUT_S = 600
+# The shipped ignore block; its runtime section opens with this comment.
+RUNTIME_IGNORE_BLOCK = REPO / "harness" / "init" / "core" / "gitignore-runtime.txt"
+RUNTIME_SECTION = "# harness runtime"
 
 # The bench's entry text opens with how the plugin channel installs the
 # harness. A copy-channel workspace carries the runtime in the project, so
@@ -135,17 +146,22 @@ def session_prompt(task_prompt: str) -> str:
     return f"{vibe_entry_prompt(RULES_FILE)}\n\n{task_prompt}"
 
 
-def declare_copy_with_vibe(layout_text: str) -> str:
-    """Rewrite the layout's harness identity to the copy channel with the Vibe surface."""
-    tools = ", ".join(f'"{tool}"' for tool in TOOLS)
+def declare_copy_with_tools(layout_text: str, tools: tuple[str, ...]) -> str:
+    """Rewrite the layout's harness identity to the copy channel with the named tools."""
+    listed = ", ".join(f'"{tool}"' for tool in tools)
     text, channels = _CHANNEL_LINE.subn('channel = "copy"', layout_text)
-    text, tool_lists = _TOOLS_LINE.subn(f"tools = [{tools}]", text)
+    text, tool_lists = _TOOLS_LINE.subn(f"tools = [{listed}]", text)
     if channels != 1 or tool_lists != 1:
         raise RuntimeError(
             f"layout declares {channels} channel line(s) and {tool_lists} tools"
             " line(s); expected one of each"
         )
     return text
+
+
+def declare_copy_with_vibe(layout_text: str) -> str:
+    """Rewrite the layout's harness identity to the copy channel with the Vibe surface."""
+    return declare_copy_with_tools(layout_text, TOOLS)
 
 
 @dataclass(frozen=True)
@@ -167,7 +183,7 @@ def oversized(path: Path) -> bool:
     return path.is_file() and path.stat().st_size > MAX_LEDGER_BYTES
 
 
-def _json_lines(path: Path) -> Iterator[dict[str, Any]]:
+def json_lines(path: Path) -> Iterator[dict[str, Any]]:
     """Yield each JSON object line of a file within the ledger size bound."""
     if not path.is_file() or oversized(path):
         return
@@ -192,7 +208,7 @@ def _plan_line(plan: dict[str, Any]) -> str:
 
 def read_ledger(ledger: Path) -> LedgerReading:
     """Read entry order, the slice start, and the review rounds from a ledger."""
-    records = list(_json_lines(ledger))
+    records = list(json_lines(ledger))
     types = [str(record.get("type")) for record in records]
     after_intake = [kind for kind in types if kind != "intake-decision"]
     verdicts = [
@@ -238,7 +254,7 @@ def read_session(stream: Path) -> SessionReading:
     """Read the root's agent starts, its attempted messages to agents, and the guard's denials among them."""
     spawned: list[str] = []
     messages = denied = 0
-    for event in _json_lines(stream):
+    for event in json_lines(stream):
         raw_detail = event.get("detail")
         detail: dict[str, Any] = raw_detail if isinstance(raw_detail, dict) else {}
         if detail.get("hookName") == MESSAGE_GUARD_HOOK and str(
@@ -268,7 +284,7 @@ class Usage:
 
 def root_session_id(stream: Path) -> str | None:
     """Return the session id the stream's first event names, when it is a plain id."""
-    for event in _json_lines(stream):
+    for event in json_lines(stream):
         session = event.get("sessionId")
         if isinstance(session, str) and SESSION_ID_RE.fullmatch(session):
             return session
@@ -298,13 +314,16 @@ def _session_tokens(
     usage = session.get("tokenUsage")
     if not isinstance(usage, dict):
         return None
-    counts = [
-        usage.get(key) for key in ("inputTokens", "cachedInputTokens", "outputTokens")
-    ]
-    if not all(
-        isinstance(count, int) and 0 <= count <= MAX_SESSION_TOKENS for count in counts
-    ):
-        return None
+    counts: list[int] = []
+    for key in ("inputTokens", "cachedInputTokens", "outputTokens"):
+        count = usage.get(key)
+        if (
+            not isinstance(count, int)
+            or isinstance(count, bool)
+            or not 0 <= count <= MAX_SESSION_TOKENS
+        ):
+            return None
+        counts.append(count)
     return counts[0], counts[1], counts[2]
 
 
@@ -365,12 +384,14 @@ class Caps:
     time_limit_minutes: int
 
 
-def vibe_argv(prompt: str, caps: Caps) -> list[str]:
+def vibe_argv(prompt: str, caps: Caps, model: str = ROOT_MODEL) -> list[str]:
     """Build the headless vibe-dev command for one session."""
     return [
         "vibe-dev",
         "--trust",
         "--auto-approve",
+        "--model",
+        model,
         "--max-turns",
         str(caps.max_turns),
         "--max-price",
@@ -391,12 +412,41 @@ def _must(proc: subprocess.CompletedProcess[str], step: str) -> str:
     return proc.stdout
 
 
-def install_harness(workdir: Path, log: Path) -> None:
-    """Scaffold and materialize the working tree's harness with the Vibe surface."""
+def track_runtime(gitignore_text: str, block_text: str) -> str:
+    """Drop the shipped runtime ignore lines from an ignore file, so the copy channel can commit the runtime."""
+    # The fixture's branch may sit on a channel that ignores the runtime. The
+    # doctor fails a copy-channel project whose runtime git ignores.
+    runtime: set[str] = set()
+    in_runtime = False
+    for line in block_text.splitlines():
+        in_runtime = in_runtime or line.lower().startswith(RUNTIME_SECTION)
+        if in_runtime and line.strip() and not line.startswith("#"):
+            runtime.add(line.strip())
+    if not runtime:
+        raise RuntimeError("the shipped ignore block names no runtime section")
+    return "".join(
+        line
+        for line in gitignore_text.splitlines(keepends=True)
+        if line.strip() not in runtime
+    )
+
+
+def install_harness(workdir: Path, log: Path, tools: tuple[str, ...] = TOOLS) -> None:
+    """Scaffold and materialize the working tree's harness with the named tools' surfaces."""
     layout = workdir / "scripts" / "layout.toml"
     layout.write_text(
-        declare_copy_with_vibe(layout.read_text(encoding="utf-8")), encoding="utf-8"
+        declare_copy_with_tools(layout.read_text(encoding="utf-8"), tools),
+        encoding="utf-8",
     )
+    gitignore = workdir / ".gitignore"
+    if gitignore.is_file():
+        gitignore.write_text(
+            track_runtime(
+                gitignore.read_text(encoding="utf-8"),
+                RUNTIME_IGNORE_BLOCK.read_text(encoding="utf-8"),
+            ),
+            encoding="utf-8",
+        )
     version = (REPO / "harness" / "VERSION").read_text(encoding="utf-8").split()[0]
     init = sh(
         [
@@ -407,7 +457,7 @@ def install_harness(workdir: Path, log: Path) -> None:
             "spring-petclinic",
             "Spring PetClinic sample",
             version,
-            ",".join(TOOLS),
+            ",".join(tools),
             "copy",
         ],
         timeout=SETUP_TIMEOUT_S,
@@ -459,6 +509,24 @@ def _end_group(proc: subprocess.Popen[bytes], term_grace_s: float) -> bool:
     return True
 
 
+def container_removed(exit_file: Path) -> bool:
+    """Report whether the launcher recorded that it removed the session container.
+
+    The file sits beside the workspace, which alone is mounted into the
+    session, so the session cannot write it. A launcher that was killed ran
+    no exit path and leaves no file: its container counts as still there.
+    """
+    try:
+        if (
+            exit_file.is_symlink()
+            or exit_file.stat().st_size > len(CONTAINER_REMOVED) + 1
+        ):
+            return False
+        return exit_file.read_text(encoding="ascii").strip() == CONTAINER_REMOVED
+    except (OSError, ValueError):
+        return False
+
+
 class Deadline(NamedTuple):
     """How long a session may run, and how long it has to end once asked."""
 
@@ -474,6 +542,8 @@ def run_session(
     status = "completed"
     code: int | None = None
     stopped = True
+    exit_file = out_dir / EXIT_FILE
+    exit_file.unlink(missing_ok=True)
     with (
         (out_dir / "session.jsonl").open("w", encoding="utf-8") as stream,
         (out_dir / "session.err").open("w", encoding="utf-8") as errors,
@@ -483,6 +553,7 @@ def run_session(
             stdin=subprocess.DEVNULL,
             stdout=stream,
             stderr=errors,
+            env={**os.environ, EXIT_FILE_VARIABLE: str(exit_file)},
             start_new_session=True,
         ) as proc,
     ):
@@ -498,6 +569,7 @@ def run_session(
             raise
     if code not in (0, None):
         status = "error"
+    stopped = stopped and container_removed(exit_file)
     return {
         "status": status,
         "exit": code,
@@ -506,7 +578,7 @@ def run_session(
     }
 
 
-def run_task(task: Task, caps: Caps, out_dir: Path) -> dict[str, Any]:
+def run_task(task: Task, caps: Caps, model: str, out_dir: Path) -> dict[str, Any]:
     """Run one task on Vibe and return the result record."""
     cfg = load_config()
     workdir, log = out_dir / "work", out_dir / "run.log"
@@ -519,11 +591,12 @@ def run_task(task: Task, caps: Caps, out_dir: Path) -> dict[str, Any]:
     result: dict[str, Any] = {
         "task": task.id,
         "caps": asdict(caps),
+        "model": model,
         "baseline": baseline,
     }
     result.update(
         run_session(
-            vibe_argv(session_prompt(task.prompt), caps),
+            vibe_argv(session_prompt(task.prompt), caps, model),
             workdir,
             out_dir,
             Deadline(caps.time_limit_minutes * 60 + KILL_GRACE_S),
@@ -536,7 +609,8 @@ def run_task(task: Task, caps: Caps, out_dir: Path) -> dict[str, Any]:
     result["ledger"] = None if oversized(ledger) else asdict(read_ledger(ledger))
     result["session"] = None if oversized(stream) else asdict(read_session(stream))
     root_id = root_session_id(stream)
-    usage = read_usage(VIBE_STATE, root_id) if root_id else None
+    # A session that was not stopped may still write its store.
+    usage = read_usage(VIBE_STATE, root_id) if root_id and result["stopped"] else None
     result["usage"] = asdict(usage) if usage else None
     # A session that had to be killed ran no exit trap, so its container may
     # still write to the workspace: the held-out test would read a moving tree.
@@ -557,6 +631,9 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--max-turns", type=int, default=250)
     parser.add_argument("--max-price", type=float, default=20.0)
     parser.add_argument("--time-limit-minutes", type=int, default=60)
+    parser.add_argument(
+        "--model", default=ROOT_MODEL, help=f"the root session's model ({ROOT_MODEL})"
+    )
     return parser.parse_args()
 
 
@@ -572,7 +649,7 @@ def main() -> int:
     out_dir.mkdir(parents=True)
     caps = Caps(args.max_turns, args.max_price, args.time_limit_minutes)
     print(f"run_vibe: {out_dir}", flush=True)
-    result = run_task(tasks[args.task], caps, out_dir)
+    result = run_task(tasks[args.task], caps, args.model, out_dir)
     write_json(out_dir / RUN_RECORD, result)
     print(json.dumps(result, indent=2))
     return 0

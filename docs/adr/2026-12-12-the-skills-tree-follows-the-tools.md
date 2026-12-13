@@ -14,9 +14,9 @@ A project's skills are read by five tools from two folders. No folder is read by
 | OpenCode 2.4.5 | reads | reads | listed once, by folder name; `.agents` replaces `.claude` |
 | Copilot CLI | reads | reads | listed once, by `name`; the first found wins |
 
-Until this decision the skills sat in `.claude/skills` alone. Vibe reached them through a `skill_paths` entry in its project config. Codex CLI takes no such key. The Codex target therefore shipped a symbolic link, `.agents/skills`, leading to `../.claude/skills` ([ADR](2026-12-12-codex-cli-as-a-fifth-tool.md)).
+Until this decision the skills sat in `.claude/skills` alone. Vibe reached them through a `skill_paths` entry in its project config. Codex CLI takes no such key. The first build of the Codex target therefore used a symbolic link, `.agents/skills`, leading to `../.claude/skills` ([ADR](2026-12-12-codex-cli-as-a-fifth-tool.md)).
 
-The link was dropped for three reasons. A checkout without link support writes it as a small text file, and Codex would then find no skill; unverified. Three more tools read the link's path, so each reached one tree by two paths. A project without Claude Code still kept its skills under Claude Code's folder.
+The link was rejected for three reasons. A checkout without link support writes it as a small text file, and Codex would then find no skill; unverified. Three more tools read the link's path, so each reached one tree by two paths. A project without Claude Code still kept its skills under Claude Code's folder.
 
 The owner also plans a ready-to-copy branch from which any tool bootstraps a project. A tree that is copied verbatim cannot vary by tool set.
 

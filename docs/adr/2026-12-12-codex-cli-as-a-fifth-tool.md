@@ -1,6 +1,6 @@
 # Codex CLI Is a Fifth Tool, Shipped Experimental
 
-**Status:** Accepted (every decision below was taken on the owner's behalf on 2026-12-12 and is open to change; no slice has run on Codex CLI)
+**Status:** Accepted (every decision below was taken on the owner's behalf on 2026-12-12 and is open to change)
 
 ## Context
 
@@ -39,7 +39,7 @@ The Junie precedent stands: the [distribution-channels decision](2026-06-14-dist
 **The Codex CLI target ships experimental.**
 
 - **A consumer may select it.** `init` and `materialize` offer `codex` beside the other optional tools and say that it is experimental.
-- **It is not a supported path until the label drops.** The target is built from the source and help text of Codex CLI 0.177.3 and undated documentation fetched 2026-12-12, and passes the battery. No slice has run on Codex.
+- **It is not a supported path until the label drops.** The target is built from the source and help text of Codex CLI 0.177.3 and undated documentation fetched 2026-12-12, and passes the battery.
 - **No release waits for a slice on Codex.** That run is the condition in § Dropping the Experimental Label.
 - **The known gaps have one list.** It is [`cross-tool-strategy.md` § Codex CLI Known Gaps](../cross-tool-strategy.md#codex-cli-known-gaps); every other surface points to it. [`codex-cli.md`](../codex-cli.md) is the tool page.
 
@@ -68,7 +68,7 @@ The Junie precedent stands: the [distribution-channels decision](2026-06-14-dist
 
 **The doctor checks** the hook entries, the agent cap, an `AGENTS.override.md` and the rules-file size. On the marketplace channel the row says that no plugin serves Codex CLI.
 
-**No eval runner and no marketplace support.** `codex-dev` is the confined launcher, decided in [its own record](2026-12-12-codex-dev-confines-codex-cli.md); no confined session has run.
+**A local eval runner, and no marketplace support.** `evals/run_codex.py` runs one frozen eval task in a headless `codex-dev` session, outside the trend. `codex-dev` is the confined launcher, decided in [its own record](2026-12-12-codex-dev-confines-codex-cli.md).
 
 ### Decided on the Owner's Behalf
 
@@ -79,7 +79,9 @@ The owner was away when the target was built. Each choice below was taken for th
 - the cap of 32, and no sandbox or approval value in the project config;
 - which hooks are registered, and that the reviewer edit guard is built;
 - the experimental label and what counts as proven;
-- no eval runner and no marketplace support.
+- no marketplace support.
+
+The local eval runner is the owner's request of 2026-12-13.
 
 Choices made while building, in the same standing:
 
@@ -97,13 +99,13 @@ Choices made while building, in the same standing:
 **Positive**
 
 - A fifth tool is one registry row, 23 heads, two skeletons, one Codex-only script, two branches in shared scripts and one doctor check. The renderer gains one row field, not a third format.
-- Two Claude Code guards are registered on Codex from the same scripts. None has run there.
+- Two Claude Code guards are registered on Codex from the same scripts. No recorded run shows either one acting there.
 - Codex is the first mirror with an effort pin and with model pins the root cannot override.
-- A reviewer's role reaches a hook, so a guard that refuses a reviewer the patch tool is registered on the first tool without tool grants. It has not run.
+- A reviewer's role reaches a hook, so a guard that refuses a reviewer the patch tool is registered on the first tool without tool grants. No recorded run shows it acting.
 
 **Negative**
 
-- No slice has run on Codex, and no harness hook has run in a Codex session. Each claim rests on source at one version, on undated documentation, or on five probe sessions.
+- Each eval task has run once on Codex, headless and with the bench's routing sentences in the first message. The session hook is the one harness hook seen to run. Every other claim rests on source at one version, on undated documentation, or on five probe sessions.
 - A root can hand new work to an existing agent. Nothing reads the message.
 - A reviewer can write through the shell. The diff and `handoff.py validate` are the controls.
 - The documentation says Codex skips a changed hook until it is reviewed again, keyed to a hash. Read from documentation, unobserved. If the hash covers the registration alone, an upgrade asks nothing and the review does not cover the script. Whether Codex reports a skipped hook was not recorded.
@@ -130,6 +132,10 @@ The label drops on by-hand runs on Codex CLI 0.177.3 or later, in a scratch copy
 
 They did not show the agent cap, a `PreToolUse` denial, the interactive trust step, or entry into the pipeline from the rules file. No interactive session ran.
 
+**Recorded 2026-12-13.** Each of the five eval tasks ran once on Codex CLI 0.177.4, headless inside `codex-dev`, through `evals/run_codex.py`, outside the trend. The four with a held-out test passed, and the refusal task was refused. They are not the run above either: they ran on the eval fixture, and the bench's routing sentences opened the first user message. The label stands, and the pins stay as decided.
+
+Of the conditions above, the runs met one: a session started more than six agents, 19 at most. They met part of two more. The root started each agent by `agent_type`; a denied spawn was not observed. Four pipelines ran from the router's first decision to the grader's verdict. Two of them recorded no closing `feature-complete` decision, and no `SubagentStart` log was kept. Entry from the rules file alone, an interactive session with its trust step, and any guard denying a call stay unobserved.
+
 ## Implementation
 
 - `harness/registry.py`, `harness/render-agent-mirrors.py`, `harness/verify_harness/checks/sync.py` — the row, the body key, the head and layout checks.
@@ -139,3 +145,4 @@ They did not show the agent cap, a `PreToolUse` denial, the interactive trust st
 - `harness/init/core/.codex/config.toml`, `hooks.json`, `harness/init.py` — the skeletons and their scaffold rule.
 - `harness/core/scripts/agent-team/doctor.py`, `doctor-expectations.toml`, `grading/planner.py` — the `codex-config` check, the reviewer directory and the runtime prefix.
 - `docs/cross-tool-strategy.md`, `docs/codex-cli.md` — the fifth column, the known gaps and the tool page.
+- `evals/run_codex.py` — the local eval runner.

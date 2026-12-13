@@ -225,6 +225,7 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-12-10** — Compare the plugin's copied engines with its checksum list at session start, in the doctor and before approval; the launcher design is measured and set aside ([ADR](adr/2026-12-10-the-plugin-keeps-its-engines-in-the-project.md)).
 - **2026-12-12** — Time every battery step and run parallel-safe suites, the sample installs and the eval view check beside each other; a full run falls from 18 to 8 minutes ([ADR](adr/2026-12-12-the-battery-runs-marked-suites-beside-each-other.md)).
 - **2026-12-12** — Move the `/prepare-ship` rewind into a guarded command that drops no pushed commit and overwrites no file outside a commit ([ADR](adr/2026-12-12-prepare-ship-rewinds-through-a-guarded-command.md)).
-- **2026-12-12** — Add Codex CLI as a fifth tool, shipped experimental: agent files, guards and a doctor check, with no slice run ([ADR](adr/2026-12-12-codex-cli-as-a-fifth-tool.md)).
+- **2026-12-12** — Add Codex CLI as a fifth tool, shipped experimental: agent files, guards and a doctor check ([ADR](adr/2026-12-12-codex-cli-as-a-fifth-tool.md)).
 - **2026-12-12** — Add `codex-dev`, a fourth confined launcher, for OpenAI's Codex CLI; one login serves every project ([ADR](adr/2026-12-12-codex-dev-confines-codex-cli.md)).
 - **2026-12-12** — Move the skills to `.agents/skills`, which four tools read themselves, with a generated copy for Claude Code; no project holds a link ([ADR](adr/2026-12-12-the-skills-tree-follows-the-tools.md)).
+- **2026-12-13** — Add a local eval runner for Codex CLI; each of the five tasks runs once, and the four with a held-out test pass.

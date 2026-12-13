@@ -1,10 +1,10 @@
 # Codex CLI
 
-OpenAI's Codex CLI is an additional target of the harness, beside Copilot CLI, OpenCode and Mistral Vibe. The target is experimental: it is built and passes the battery, and no slice has run on it. Claude Code is the main tool: the reference is maintained with it, every recorded eval run executed on it, and nothing in its target changes for Codex. A project selects Codex as one more entry in `[harness] tools`, and receives `.codex/agents/` and `.codex/hooks/` beside the surfaces it already has. Codex's agents run on OpenAI models, `gpt-6.3-astra` and `gpt-6.2-sol`.
+OpenAI's Codex CLI is an additional target of the harness, beside Copilot CLI, OpenCode and Mistral Vibe. The target is experimental: it is built and passes the battery. The five eval tasks have each run once on it, and the four with a held-out test passed. Claude Code is the main tool: the reference is maintained with it, every recorded eval run executed on it, and nothing in its target changes for Codex. A project selects Codex as one more entry in `[harness] tools`, and receives `.codex/agents/` and `.codex/hooks/` beside the surfaces it already has. Codex's agents run on OpenAI models, `gpt-6.3-astra` and `gpt-6.2-sol`.
 
 The pipeline is the same on Codex: one rules file, one skills tree, the same agent bodies, engines and ledger. Two things differ. The tool has its own formats for agents, hooks and skill discovery. And a Codex agent file grants no tool and names no spawn default, each answered by one guard registered for Codex alone. The sections below state both, then the model pins and what has been observed.
 
-The evidence for the target is under [§ What Has Been Observed](#what-has-been-observed). [`cross-tool-strategy.md` § Codex CLI Known Gaps](cross-tool-strategy.md#codex-cli-known-gaps) owns the tool comparison, the version stamps and the list of known gaps. The decision and its open points are in [ADR 2026-12-12](adr/2026-12-12-codex-cli-as-a-fifth-tool.md). `codex-dev` is the confined launcher ([ADR](adr/2026-12-12-codex-dev-confines-codex-cli.md)); no confined session has run. Every observation here was made on Codex CLI 0.177.3 on 2026-12-12.
+The evidence for the target is under [§ What Has Been Observed](#what-has-been-observed). [`cross-tool-strategy.md` § Codex CLI Known Gaps](cross-tool-strategy.md#codex-cli-known-gaps) owns the tool comparison, the version stamps and the list of known gaps. The decision and its open points are in [ADR 2026-12-12](adr/2026-12-12-codex-cli-as-a-fifth-tool.md). `codex-dev` is the confined launcher ([ADR](adr/2026-12-12-codex-dev-confines-codex-cli.md)); the eval runs of 2026-12-13 ran inside it. Every other observation here was made on Codex CLI 0.177.3 on 2026-12-12.
 
 ## What Is the Same
 
@@ -73,7 +73,7 @@ Two properties of Codex have one guard each. Both come from one script, `.codex/
 - **Measure.** A `PreToolUse` hook on `apply_patch` denies the call inside an agent whose `agent_type` is one of the project's reviewers. The reviewers are the ones the doctor reads: the floor roster and the project's `extra_reviewers`.
 - **Limit.** The guard reads the patch tool alone. A reviewer's shell command that writes a file passes. The diff the gate and the human read is the control behind it.
 - **Failure mode.** The guard fails open: a missing script, an unreadable payload or reviewer roster, or a Python older than 3.11 lets the patch pass.
-- **On Claude Code.** The reviewers' frontmatter grants no edit tool.
+- **On Claude Code.** The reviewers' frontmatter grants no edit tool. The coordinator, the review planner and the grader are denied the edit tools there too. On Codex those three hold the patch tool, and no guard refuses them.
 - **State.** A child's tool call was observed to pass `PreToolUse` with its `agent_type`. No denial has been observed.
 
 Two shared guards are registered on Codex with a Codex branch. The stop guard prints `{"decision": "block", "reason": ...}` and finds the project from its own location, so a session started in a subdirectory is held. Its bounds are Claude Code's: one nudge per ledger position, five per session. The ledger write guard reads `Bash` commands, and the file headers of an `apply_patch` call. Whether Codex's patch parser trims a header line, and whether it routes a shell `apply_patch` as the patch tool, are unobserved; the guard reads both forms. A write wrapped in another shell, such as `/bin/zsh -lc '…'`, is the documented limit the guard has on every tool. Neither guard has run in a Codex session.
@@ -87,7 +87,7 @@ Every Codex agent head pins a model and an effort: all 23 heads in the harness s
 | the higher tier | `model = "gpt-6.3-astra"`, `model_reasoning_effort = "medium"` |
 | the second tier, the routine implementer included | `model = "gpt-6.2-sol"`, `model_reasoning_effort = "medium"` |
 
-The battery fails a head whose model does not follow its base's tier, and any other effort. Both models are in the catalog `codex debug models` printed on 0.177.3. The mapping of tiers to them is a decision, not a measurement: no agent of the harness has run on either. Codex locks a role's model and effort against the root's override. The routine implementer runs the second pin; no price was read.
+The battery fails a head whose model does not follow its base's tier, and any other effort. Both models are in the catalog `codex debug models` printed on 0.177.3. The mapping of tiers to them is a decision, not a measurement. In the eval runs of 2026-12-13 each agent ran the model its head pins, by the request records Codex stored, and each thread's turn record states the pinned effort. No run compares one mapping with another. Codex locks a role's model and effort against the root's override. The routine implementer runs the second pin. At OpenAI's API list prices, read 2026-12-13, the higher pin costs $8 and $40 per million input and output tokens and the second $2 and $10.
 
 Another provider is an operator mapping. `[model_providers]` is ignored in a project config, so it lives in the user's Codex config.
 
@@ -111,11 +111,35 @@ Five headless `codex exec` sessions ran on Codex CLI 0.177.3 on 2026-12-12, in a
 
 Two further sessions the same day ran on the sample at the last commit, which holds 24 harness skills, with real files and no link. With the skills under `.agents/skills/` the root listed 24 of 24, none twice. With `.claude/skills/` alone it listed none.
 
-Four things were not observed: the cap on open agents, a `PreToolUse` denial, the interactive trust step for hooks, and entry into the pipeline from the rules file alone. Nothing ran inside a container. The full list of known gaps is in [`cross-tool-strategy.md` § Codex CLI Known Gaps](cross-tool-strategy.md#codex-cli-known-gaps).
+Four things were not observed: the cap on open agents, a `PreToolUse` denial, the interactive trust step for hooks, and entry into the pipeline from the rules file alone. None of those sessions ran inside a container. The full list of known gaps is in [`cross-tool-strategy.md` § Codex CLI Known Gaps](cross-tool-strategy.md#codex-cli-known-gaps).
 
 ## Running a First Slice
 
-The target has no eval runner. A first slice is a by-hand run, and it is what drops the experimental label.
+`evals/run_codex.py` runs one frozen eval task in a headless `codex-dev` session, local and outside the trend ([`evals/README.md` § A run on Codex CLI](../evals/README.md#a-run-on-codex-cli)). Each of the five tasks ran once on 2026-12-13, on Codex CLI 0.177.4. One run per task is a check that the pipeline works on the tool. It measures no spread and is no comparison with another tool.
+
+| Task | Session | Agents started | Review rounds | Ledger | Held-out test | Cost |
+|---|---|---|---|---|---|---|
+| `owners-page-param` | 8.9 min | 9 | 1 | 24 records, ends at the verdict | passed, 3 of 3 | $3.33 |
+| `visit-edit` | 22.3 min | 18 | 2 | 55 records, closed | passed, 4 of 4 | $10.44 |
+| `vets-specialty-filter` | 26.7 min | 19 | 3 | 55 records, closed | passed, 5 of 5 | $11.09 |
+| `specialty-directory` | 21.8 min | 17 | 2 | 46 records, ends at the verdict | passed, 4 of 4 | $9.37 |
+| `visit-cancel` | 1.4 min | 3 | none | 8 records, refused | none: a refusal task | $0.86 |
+
+Every ledger is valid. Costs are the tokens at OpenAI's API list prices; a session on a ChatGPT login is not billed by the token.
+
+What the five runs showed:
+
+- **Entry.** In each run the router was asked first and the slice start is recorded.
+- **Agents.** Each agent was started by `agent_type` and ran the model its file pins. Each thread's turn record states the pinned effort.
+- **Routing.** A design rated `involved` went to the full implementer, and one fix that needed no design went to the routine one.
+- **Consultation.** Four requests from an implementer went to the design or requirements agent, and control returned to the requester each time.
+- **Review.** The first round blocked on all three feature tasks, with two or three reviewers requesting changes. Findings went back through requirements or design, and a later round, scoped to the fix, approved.
+- **Refusal.** On `visit-cancel` the requirements agent asked the owner twice and the router stopped the run.
+- **Close.** Two runs recorded the closing `feature-complete` decision. In two others the root stopped at the grader's verdict.
+- **Cost.** `gpt-6.3-astra` carried 58% of the bugfix run's cost and 80% to 90% of every other run's. About 94% of a feature run's input tokens were cache reads.
+- **Session hook.** Its notice reached the root as a developer message.
+
+Each run entered the pipeline with the bench's routing sentences in the first user message, so entry from the rules file alone stays unobserved. Nothing recorded shows whether a guard other than the session hook ran.
 
 1. Install a project with `codex` among its tools, and run its doctor.
 2. Start Codex at the project root, trust the project, and review the hooks when Codex asks. A headless run takes `codex exec --trust --dangerously-bypass-hook-trust --sandbox workspace-write` with `< /dev/null`.

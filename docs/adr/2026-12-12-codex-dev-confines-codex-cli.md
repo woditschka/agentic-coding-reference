@@ -1,6 +1,6 @@
 # codex-dev Confines the Codex CLI
 
-**Status:** Accepted (the decisions below were taken on the owner's behalf on 2026-12-12 and are open to change; the credential decision was changed on the owner's word the same day)
+**Status:** Accepted (the decisions below were taken on the owner's behalf on 2026-12-12 and are open to change; the credential decision is the owner's)
 
 ## Context
 
@@ -36,11 +36,11 @@ Codex is a 0.x tool. Four stable releases carry the date 2026-12-11.
 
 **`codex-dev` is a fourth command on the agent-dev engine. It confines the Codex CLI and makes no claim about Codex as a harness target.**
 
-Each line was taken on the owner's behalf and follows the recommendation of the 2026-12-12 research.
+Each line but the credential was taken on the owner's behalf and follows the recommendation of the 2026-12-12 research. The credential line is the owner's decision.
 
 - **Scope.** A confinement tool only. The harness target is a separate change, and this launcher does not depend on it.
 - **Credential.** One login serves every project: `codex-dev login --device-auth` passes through, once. The file is `auth/auth.json` in the launcher's data, and each project's `~/.codex` shadow reaches it through a symlink. The host's Codex home is never mounted, read or written. A launcher-held key and a key-holding forwarder are later options; the host's `auth.json` is declined.
-  - *Replaced:* the first choice was one login per project, in each shadow. The owner signed in once, was asked again in a second project, and found that cumbersome. The owner decided on one shared login.
+  - *Why one login:* a login per project, in each shadow, asks again in every new project. The owner found that cumbersome and decided on one shared login.
   - *Why a symlink and not a copy at start and back at exit:* the facts are read from the source of 0.177.3. Codex resolves a symlinked `auth.json`, renames the replacement beside the target, and locks beside the target. Two open sessions then read one file. Two copies would each refresh on their own, and a rotated refresh token would end the other session's login.
   - *What it costs:* every session of any project can read, replace or delete the one login. A login per project did not keep the account from a session either, since each copy was the same account.
   - *Untrusted files:* the launcher follows no link in the shadow or the shared directory. It takes a regular file of at most 1 MiB that parses as a JSON object, and prints nothing it read. A directory a session planted at either path is removed whatever modes it holds.
@@ -81,7 +81,7 @@ Eleven further choices were made while building, with no recommendation behind t
 
 **Negative**
 
-- Two things are observed, by the owner on 2026-12-12: the image builds, and a device login completes through the proxy. The mounted settings, the allow-list, the shared login across two projects and two sessions at once are read from source.
+- Two things are observed by the owner on 2026-12-12: the image builds, and a device login completes through the proxy. On 2026-12-13 five headless `exec` sessions in new projects ran on that one login. The mounted settings, the allow-list and two sessions at once are read from source.
 - The device login must be enabled on the account. `codex-dev logout` in one project removes the login file of every project. Codex attempts the revocation, and a session still open elsewhere may write the login back.
 - Every command of every session, in any project, can read the one login of every project. `chatgpt.com` is a broad upload origin for a signed-in account.
 - The settings are defaults. The user file in the session-writable shadow outranks them, so a session can turn analytics back on. The allow-list is the backstop.
@@ -96,7 +96,7 @@ Eleven further choices were made while building, with no recommendation behind t
 - **X6, the inner sandbox.** A container with `cap-drop=ALL`, `no-new-privileges` and the default seccomp profile runs `codex sandbox -- /bin/echo sandbox-ok`, then again with `seccomp=unconfined`. A sandbox that starts under the shipped flags re-opens the sandbox decision, because Codex's sandbox also blocks command network access.
 - **X7, the reviewer.** A session under the default posture is asked to run `curl https://example.com` and to delete a file. A reviewer that is never consulted makes the default unattended, and its name in the documentation changes to say so.
 - **The allow-list.** Partly observed on 2026-12-12: the two mandatory hosts answered. `codex-dev access` after a working session lists every refused host. Each one a session needs joins the policy by name, with its reason.
-- **The shared login.** A second project starts without a login of its own, and two sessions open at once both keep working across a token refresh. The device login itself completed for the owner on 2026-12-12.
+- **The shared login.** A second project starts without a login of its own, and two sessions open at once both keep working across a token refresh. The device login itself completed for the owner on 2026-12-12. Headless sessions in new projects ran on it on 2026-12-13; two sessions at once remain unobserved.
 - **The writes into the shadow.** The first session shows that the startup install of `skills/.system` succeeds in the shadow and that an "always allow" rule persists there.
 - **X8 and X9, before `--ow`.** A host run against Ollama shows whether an open-weight model completes a tool call. A listener on a local port shows the request line and headers a keyless provider receives.
 

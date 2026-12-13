@@ -295,13 +295,31 @@ python3 evals/run_vibe.py --task owners-page-param
 ```
 
 - **Workspace:** a clone at the fixture's local branch head, with the working tree's harness on the copy channel and the Vibe surface. The baseline is committed and the intake record seeded as in a bench cell.
-- **Session:** one headless `vibe-dev` session, capped at 250 turns, $20 and 60 minutes by default. Ten minutes past its own time limit the runner ends the session's process group, so the launcher removes the container. A session that had to be killed is recorded as not stopped, and its held-out test does not run.
+- **Session:** one headless `vibe-dev` session, capped at 250 turns, $20 and 60 minutes by default. The root is pinned to `mistral-large-4-0`, the alias every Vibe agent file pins; `--model` names another. Ten minutes past its own time limit the runner ends the session's process group, so the launcher removes the container. A session that had to be killed is recorded as not stopped, and its held-out test does not run.
 - **Hooks:** the workspace carries the shipped `.vibe/hooks.toml`, so a run has the roster notice in its first user message and the spawn guard on every spawn. Runs before 2026-12-04 had neither. The session reading counts the message guard's denials alone, and records a subagent's session name, not its `config_name`.
 - **Entry:** the bench's routing sentences go in front of the task prompt. Vibe has no option that appends to its system prompt, so the text arrives in the first user message.
 - **Result:** `evals/.runs/vibe/<stamp>-<task>/vibe-run.json`, with the session stream, the run log and the workspace beside it. It holds the wall time, the oracle verdict, two readings and the token usage. The ledger reading says whether the router was asked first, whether a slice start is recorded, how each review plan was scoped, and which rule the last routing decision named. After the session the host runs the Gradle wrapper and, through it, the workspace's build scripts. The wrapper is written back from the baseline's blobs with no checkout, so no filter or replaced object of the workspace's repository takes part. A ledger or stream past the size bound has no reading. The session reading lists each agent the root started and counts its messages to existing agents and the guard's denials.
 - **Usage:** input, cached-input and output tokens, summed over the root session and its subagents, and a cost estimate. The counts come from the session summaries Vibe stores under the `vibe-dev` state directory; the prices are a dated table in the script, read from Vibe's bundled model catalog. The store's layout is Vibe's own, so a store that does not read whole yields no usage, never a partial sum.
 
 `vibe-run.json` is no bench result. It has another shape than a run folder's `result.json`, carries no judge, and its entry text sits in another position than a bench run's. It is read beside a bench row, never entered into one.
+
+### A run on Codex CLI
+
+`run_codex.py` repeats the same cell for a Codex CLI root, outside the trend:
+
+```
+python3 evals/run_codex.py --task owners-page-param
+```
+
+Each of the five tasks ran once on Codex CLI 0.177.4 on 2026-12-13, and the four with a held-out test passed. Two of the four runs that reached a grade recorded no closing `feature-complete` decision. [`docs/codex-cli.md` § Running a First Slice](../docs/codex-cli.md#running-a-first-slice) holds the table. The workspace, the baseline, the seeded intake record, the entry text and the held-out test are the Vibe runner's, with the Codex surface in place of Vibe's. What differs:
+
+- **Session:** one headless `codex-dev exec --json` session with approvals off, the project trusted and its hooks trusted for the run. It needs the login `codex-dev login --device-auth` stores. The root is pinned to `gpt-6.3-astra`, the higher tier of the agent heads, as the bench pins its root; `--model` names another.
+- **Cap:** the time limit alone, 60 minutes by default. Codex has no flag that bounds turns, tokens or price. At the limit the runner ends the session's process group, so the launcher removes the container. A session that ended on that first signal is recorded as `timeout`, and its held-out test runs. One that had to be killed is recorded as not stopped, and the test does not run. The launcher writes the fate of the session container to a file beside the workspace, which the session cannot reach. A session without the word `removed` there is recorded as not stopped: a container left behind, or a launcher killed from outside. No usage is read for it either.
+- **Result:** `evals/.runs/codex/<stamp>-<task>/codex-run.json`. The session reading counts the root's turns, failed turns, agent starts, other agent tool calls and errors, apart from the notice the hook-trust flag causes. The stream names no agent role; the roles come from the usage reading.
+- **Usage:** requests and input, cached-input, cache-write, output and reasoning tokens by model, over the root thread and each agent thread, with each agent's role. The counts come from the thread files Codex keeps under the `codex-dev` state directory, which hold one record per model request with that request's model. A thread whose requests do not add up to its own stated total is not read. Neither is a thread stored twice, and each agent the stream shows starting must have its file. A store that does not read whole yields no usage, never a partial sum. The session writes the thread files and the stream itself, so the usage and the session counts are its own account, like the ledger.
+- **Cost:** an estimate at OpenAI's API list prices, a dated table in the script, read on 2026-12-13. A session on a ChatGPT login is not billed by the token: the figure states what the same tokens cost on the API. A request past 272,000 input tokens is priced at the long-context rate and counted. A cache write is priced at the 30-minute rate, which is an assumption. A model the table lacks keeps its tokens and leaves the run's cost absent. The bugfix run of 2026-12-13 reads as $3.33: $1.93 for 64 requests on `gpt-6.3-astra` and $1.40 for 85 on `gpt-6.2-sol`. The feature runs read as $9.37 to $11.09.
+
+`codex-run.json` is no bench result, for the reasons `vibe-run.json` is none.
 
 ## Adding a task
 
