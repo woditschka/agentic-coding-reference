@@ -17,7 +17,9 @@ confined agent turn), a JVM for the SUT's gradle build.
 """
 
 import argparse
+import contextlib
 import datetime
+import fcntl
 import hashlib
 import importlib.util
 import json
@@ -53,6 +55,9 @@ EVALS = Path(__file__).resolve().parent
 REPO = EVALS.parent
 RUNS_DIR = EVALS / "results" / "runs"
 SCRATCH = EVALS / ".runs"
+# Held by the one run that measures; its text names the holder.
+BENCH_LOCK = SCRATCH / "bench.lock"
+HOLDER_CHARS = 200
 GRADLE_TIMEOUT_S = 1800
 # The agent's in-container gradle starts cold every rep, so a first build
 # can cross the 2-minute Bash default mid-build; the raised ceiling makes a
@@ -3827,6 +3832,27 @@ def _sweep(
     return 1 if infra_errors else 0
 
 
+@contextlib.contextmanager
+def one_run_at_a_time(what: str) -> Iterator[None]:
+    """Hold the bench for one measuring run; wait while another run holds it."""
+    # Wall time is a measured fact, and two runs share the host's CPU. The
+    # lock is the operating system's, so a run that dies releases it.
+    SCRATCH.mkdir(parents=True, exist_ok=True)
+    with BENCH_LOCK.open("a+", encoding="utf-8") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            handle.seek(0)
+            holder = sanitize_text(handle.read(HOLDER_CHARS)).strip() or "another run"
+            print(f"waiting: the bench is held by {holder}", flush=True)
+            fcntl.flock(handle, fcntl.LOCK_EX)
+        handle.seek(0)
+        handle.truncate()
+        handle.write(f"{what}, pid {os.getpid()}\n")
+        handle.flush()
+        yield
+
+
 def main() -> int:
     """Run the verb the command line selects."""
     parser, args = _parse_args()
@@ -3854,18 +3880,30 @@ def main() -> int:
         code = do_judge_runs(cfg, use_claude_dev=use_dev, scope=scope)
         regenerate_trend()
         return code
+    if not args.oracle_check and not args.version:
+        parser.error("--version is required (a v* tag or 'dev') unless --oracle-check")
+    if not args.oracle_check and not (args.model or cfg.model):
+        parser.error(
+            "no model pin: set [run].model in evals/config.toml or pass --model — "
+            "an unpinned run falls back to the executing CLI's current default model"
+        )
+    what = "run_eval.py --oracle-check" if args.oracle_check else "a run_eval.py sweep"
+    with one_run_at_a_time(what):
+        return _held_run(args, cfg, tasks, task_ids)
+
+
+def _held_run(
+    args: argparse.Namespace,
+    cfg: Config,
+    tasks: dict[str, Task],
+    task_ids: list[str],
+) -> int:
+    """Run the oracle check or the sweep, with the bench held."""
     base_sha = resolve_base(cfg, offline=args.offline)
     if args.oracle_check:
         selected = [tasks[task_id] for task_id in task_ids]
         return (
             1 if do_oracle_check(cfg, selected, base_sha, keep=args.keep_workdir) else 0
-        )
-    if not args.version:
-        parser.error("--version is required (a v* tag or 'dev') unless --oracle-check")
-    if not (args.model or cfg.model):
-        parser.error(
-            "no model pin: set [run].model in evals/config.toml or pass --model — "
-            "an unpinned run falls back to the executing CLI's current default model"
         )
     sweep = Sweep(
         cfg=cfg,

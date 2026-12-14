@@ -61,6 +61,7 @@ from run_eval import (
     load_tasks,
     log_to,
     make_workspace,
+    one_run_at_a_time,
     resolve_base,
     restore_build_entrypoints,
     run_oracle,
@@ -726,7 +727,12 @@ def main() -> int:
     if args.task not in tasks:
         print(f"run_vibe: unknown task {args.task}", file=sys.stderr)
         return 2
-    task = tasks[args.task]
+    with one_run_at_a_time(f"run_vibe.py {args.task}"):
+        return _run(args, tasks[args.task])
+
+
+def _run(args: argparse.Namespace, task: Task) -> int:
+    """Run the task with the bench held, and print where the result lives."""
     caps = Caps(args.max_turns, args.max_price, args.time_limit_minutes)
     recording = None
     if args.version:

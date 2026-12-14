@@ -66,6 +66,7 @@ from run_eval import (
     load_config,
     load_tasks,
     make_workspace,
+    one_run_at_a_time,
     resolve_base,
     restore_build_entrypoints,
     run_oracle,
@@ -631,7 +632,13 @@ def main() -> int:
     if args.task not in tasks:
         print(f"run_codex: unknown task {args.task}", file=sys.stderr)
         return 2
-    task, caps = tasks[args.task], Caps(args.time_limit_minutes)
+    with one_run_at_a_time(f"run_codex.py {args.task}"):
+        return _run(args, tasks[args.task])
+
+
+def _run(args: argparse.Namespace, task: Task) -> int:
+    """Run the task with the bench held, and print where the result lives."""
+    caps = Caps(args.time_limit_minutes)
     recording = None
     if args.version:
         # Before the scratch folder exists: a refused version leaves nothing.

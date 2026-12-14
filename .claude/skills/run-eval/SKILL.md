@@ -31,7 +31,7 @@ A sweep runs for hours, and its operator does something else meanwhile; one thre
 
 ## The run
 
-5. **One sweep, one cell at a time.** Never start a second sweep or a probe beside it: the bench measures wall time, and a parallel run moves it.
+5. **One sweep, one cell at a time.** Never start a second sweep or a probe beside it: the bench measures wall time, and a parallel run moves it. The runners hold one lock, so a second run waits for the first; a session of a dev launcher outside the bench is not held back and still moves the wall time.
 6. **Start it in the background with its own log.**
    ```bash
    python3 evals/run_eval.py --version <v> --reps <n> [--task <id>] [--judge] --exec claude-dev --keep-workdir > <log> 2>&1

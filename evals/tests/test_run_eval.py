@@ -98,6 +98,79 @@ AN_IMPLEMENTED_RESULT: dict[str, Any] = {
 DEEPLY_NESTED_JSON = "[" * 200_000
 
 
+class OneRunAtATime(unittest.TestCase):
+    """A measuring run holds the bench; the next one waits for it."""
+
+    def setUp(self) -> None:
+        self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
+        patcher = mock.patch.multiple(
+            run_eval, SCRATCH=self.root, BENCH_LOCK=self.root / "bench.lock"
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def held_elsewhere(self) -> bool:
+        """Whether another process finds the bench held."""
+        probe = (
+            "import fcntl, sys\n"
+            "with open(sys.argv[1], 'a+') as handle:\n"
+            "    try:\n"
+            "        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)\n"
+            "    except BlockingIOError:\n"
+            "        sys.exit(3)\n"
+        )
+        done = subprocess.run(
+            [sys.executable, "-c", probe, str(run_eval.BENCH_LOCK)], check=False
+        )
+        return done.returncode == 3
+
+    def test_the_bench_is_held_for_the_run_and_free_after_it(self) -> None:
+        with run_eval.one_run_at_a_time("a sweep"):
+            self.assertTrue(self.held_elsewhere())
+
+        self.assertFalse(self.held_elsewhere())
+
+    def test_the_bench_is_free_after_a_run_that_broke(self) -> None:
+        with self.assertRaises(RuntimeError), run_eval.one_run_at_a_time("a sweep"):
+            raise RuntimeError("a cell broke")
+
+        self.assertFalse(self.held_elsewhere())
+
+    def test_the_lock_names_its_holder(self) -> None:
+        with run_eval.one_run_at_a_time("run_vibe.py visit-edit"):
+            text = run_eval.BENCH_LOCK.read_text(encoding="utf-8")
+
+        self.assertEqual(text, f"run_vibe.py visit-edit, pid {os.getpid()}\n")
+
+    def test_a_second_run_says_who_holds_the_bench_and_waits_for_it(self) -> None:
+        holder = (
+            "import fcntl, sys, time\n"
+            "handle = open(sys.argv[1], 'a+')\n"
+            "fcntl.flock(handle, fcntl.LOCK_EX)\n"
+            "handle.write('a first run, pid 1\\n'); handle.flush()\n"
+            "print('held', flush=True)\n"
+            "time.sleep(1.5)\n"
+        )
+        first = subprocess.Popen(
+            [sys.executable, "-c", holder, str(run_eval.BENCH_LOCK)],
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        self.addCleanup(first.wait)
+        assert first.stdout is not None
+        self.addCleanup(first.stdout.close)
+        first.stdout.readline()
+        said = io.StringIO()
+
+        with mock.patch("sys.stdout", said), run_eval.one_run_at_a_time("a second"):
+            self.assertIsNotNone(first.wait(timeout=10))
+
+        self.assertIn(
+            "waiting: the bench is held by a first run, pid 1", said.getvalue()
+        )
+
+
 class LedgerCopy(unittest.TestCase):
     """The ledger path is the session's to write: only a regular file there is copied."""
 
