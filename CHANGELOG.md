@@ -8,6 +8,8 @@ A release upgrades a project from its own minor line or the line before; an olde
 
 ## [Unreleased]
 
+## [0.6.5] - 2026-12-14
+
 - The skills now sit in `.agents/skills/` for every tool; edit a skill there. `.claude/skills/` is a copy that `/materialize` rewrites where the tools include `claude`; it stops and names a file that was written in the copy. An edit in `.agents/skills/` reaches Claude Code at the next `/materialize`.
 - `/materialize` renames a declared extension from `.claude/skills/` to `.agents/skills/`, in `scripts/layout.toml` and in `.gitignore`. It does so too when the files were moved by hand.
 - `/materialize` stops before it writes when `.agents/skills` or `.claude/skills` is a symbolic link, and names the path.
