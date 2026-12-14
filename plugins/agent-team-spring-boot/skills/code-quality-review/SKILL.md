@@ -4,7 +4,7 @@ description: >-
   Java code quality checklist for Spring Boot applications, plus design
   placement and workload fit against the project's recorded briefs. Load when conducting
   code quality reviews.
-compatibility: claude-code, github-copilot, opencode, mistral-vibe
+compatibility: claude-code, github-copilot, opencode, mistral-vibe, openai-codex
 reads:
   - docs/architecture-principles.md
   - docs/system-design.md

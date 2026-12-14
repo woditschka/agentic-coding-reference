@@ -3,3 +3,4 @@
 scripts/agent-team/tests/
 .claude/hooks/test_*.py
 .vibe/hooks/test_*.py
+.codex/hooks/test_*.py

@@ -23,7 +23,7 @@ NOISY_RETRIES = 2
 SURFACE_KINDS = frozenset({"docs", "test", "config"})
 # The directories an agent tool reads its instructions and wiring from. Every
 # file under one is trust surface, whether or not the harness ships it.
-TOOL_PREFIXES = (".claude/", ".opencode/", ".vibe/", ".agents/")
+TOOL_PREFIXES = (".claude/", ".opencode/", ".vibe/", ".codex/", ".agents/")
 # One tool shares its directory with the host's own files: the workflows
 # under it are the project's, and keep their ordinary classification.
 HOST_PREFIX = ".github/"

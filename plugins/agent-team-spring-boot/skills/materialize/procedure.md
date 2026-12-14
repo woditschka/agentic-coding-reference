@@ -32,6 +32,8 @@ A step a channel marks "does not apply" is skipped with its reason said once to 
 
 4. **Install.** Run the preview first where the channel has one and the overwrite matters. Then run the installer. Relay what it prints.
 
+   **The skills sit in `.agents/skills/`.** A project whose tools include `claude` also holds `.claude/skills/`, a copy the installer rewrites on every run. An install whose skills sit in `.claude/skills/` alone moves once: the installer carries the project's own skills into `.agents/skills/`, renames their `extensions` entries, and prints each step on a `skills:` line. A symbolic link at either folder stops the install before it writes; the message names the path.
+
    **An install older than the upgrade window stops first.** A release upgrades a project from its own minor line or the line before; `<SRC>/UPGRADE-FLOOR` names the oldest release and its date. The installer compares it with the release date in the first line of the project's rules file. An older date exits 3 before the first write and prints both dates. So does a rules file with no date beside an installed runtime. On that exit:
    - Show the user the message. Say that a fresh install replaces the runtime and runs none of the cleanup written for the releases in between.
    - Ask once whether to install fresh. After a yes, run the fresh install.

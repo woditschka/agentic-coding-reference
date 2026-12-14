@@ -11,6 +11,7 @@ from typing import NamedTuple, TypeAlias
 from .cost import CostFigures, CostLookup
 from .ledger import Entry, cycle_round, cycle_start, entry_at, latest_of
 from .records import (
+    COORDINATOR,
     DESIGNER,
     GRADER,
     IMPLEMENTER,
@@ -34,7 +35,6 @@ from .records import (
 from .schema import sanitize
 from .timestamps import elapsed, seconds_of
 
-COORDINATOR = "pipeline-coordinator"
 UNKNOWN_LABEL = "?"
 AGENT_LABELS = {
     IMPLEMENTER: "implementer",

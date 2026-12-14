@@ -10,9 +10,12 @@ allows, so a session is never trapped on an infrastructure error. Claude
 Code's `stop_hook_active` is not read: one turn chain spans a whole headless
 run, so it would cap the run at one nudge. Claude Code runs the guard as a Stop
 hook; Mistral Vibe runs it as a post_agent hook, where the stand-down rule is
-absent. A scratch folder or ledger that leads out of the project stands it
-down, so it writes nowhere else. Of the router's answer, only names of the
-agent-name form reach the session.
+absent. Codex CLI runs it as a Stop hook too, told apart by the `turn_id` its
+payloads carry. There the human-message rule is absent as well, the nudge is
+the `block` decision on stdout, and the project is the folder two above this
+file's, so a session started in a subdirectory is held too. A scratch folder or ledger that
+leads out of the project stands it down, so it writes nowhere else. Of the
+router's answer, only names of the agent-name form reach the session.
 
 Where this file sits decides which channel installed it. In a plugin, hooks/ at
 the plugin's root, the guard first compares the project's engine folders with
@@ -60,6 +63,10 @@ KEPT_SESSIONS = 20
 DISPATCH_START = "dispatch-start"
 STALL_WINDOW = timedelta(minutes=10)
 VIBE_EVENT = "post_agent"
+# Codex CLI names its event as Claude Code does. Every Codex payload carries a
+# turn id, which no Claude Code payload does.
+CODEX_EVENT = "Stop"
+CODEX_MARK = "turn_id"
 # Transcript marks of a row no human typed.
 NOT_TYPED = ("isMeta", "isSidechain", "isCompactSummary", "toolUseResult")
 # The queued-command row and the `origin` kinds are read from this hook's test
@@ -77,7 +84,8 @@ UNNAMED = "unnamed"
 # Where this file sits says which channel installed it, never a variable or a
 # project file. A project install keeps the hooks in .claude/hooks/, which
 # Mistral Vibe reads too; a plugin keeps them in hooks/ at its root, beside its
-# engine list. A project can place files, but cannot move this one.
+# engine list. Codex CLI runs the copy in .claude/hooks/ as well. A project
+# can place files, but cannot move this one.
 PROJECT_TOOL_FOLDERS = frozenset((".claude", ".vibe"))
 PLUGIN_HOOK_FOLDER = "hooks"
 COMPARISON_MODULE = "engine_copies"
@@ -110,6 +118,9 @@ def plugin_root(hook_file: str) -> Path | None:
 
 
 PLUGIN_ROOT = plugin_root(__file__)
+# The project a project install sits in. Codex CLI names no project folder to
+# a hook, and its payload's cwd is the folder the session started in.
+OWN_PROJECT = str(Path(__file__).absolute().parent.parent.parent)
 
 
 def engines_match(project: Path, plugin: Path | None = PLUGIN_ROOT) -> bool:
@@ -336,18 +347,34 @@ def _vibe_post_agent(payload: dict[str, object], outside: Outside) -> Verdict:
     )
 
 
+def _codex_stop(
+    payload: dict[str, object], own_project: str, outside: Outside
+) -> Verdict:
+    # The format of a Codex transcript is not read, so no human message can
+    # be placed. The bounds are the ledger position and the session's count,
+    # as on Claude Code; stop_hook_active is not read here either.
+    text = nudge(own_project, payload["session_id"], lambda _latest: False, outside)
+    return (
+        (ALLOW_EXIT, json.dumps({"decision": "block", "reason": text}), "")
+        if text
+        else ALLOW
+    )
+
+
 def decide(
     payload_text: str,
     project_dir: str,
     runner: Runner = subprocess.run,
     clock: Clock = utc_now,
 ) -> Verdict:
-    """Return the exit code, stdout and stderr for one hook payload of either tool."""
+    """Return the exit code, stdout and stderr for one hook payload of any of the three tools."""
     outside = Outside(runner, clock)
     try:
         payload = json.loads(payload_text)
         if payload.get("hook_event_name") == VIBE_EVENT:
             return _vibe_post_agent(payload, outside)
+        if payload.get("hook_event_name") == CODEX_EVENT and CODEX_MARK in payload:
+            return _codex_stop(payload, OWN_PROJECT, outside)
         return _claude_stop(payload, project_dir, outside)
     except Exception:  # noqa: BLE001 — a backstop never holds a session on its own failure
         return ALLOW

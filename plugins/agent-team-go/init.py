@@ -6,8 +6,9 @@
 The producer-side scaffold over harness/init/ (core overlaid with the stack)
 and the doctor's brief templates: the rules file, the settings, the layout
 with its channel declaration, the brief roster, and the .gitignore block. An
-omitted tools-csv means claude alone; every optional tool is named. A
-skeleton one tool alone reads lands only when the project carries that tool. A
+omitted tools-csv means claude alone; a named list is taken as written, with
+or without claude. A skeleton one tool alone reads lands only when the
+project carries that tool. A
 stack's <brief>.realization.md fragment fills the brief's Language Realization
 section. The runtime itself is materialize.py's. Stdlib only.
 
@@ -32,10 +33,12 @@ if sys.version_info < (3, 11):  # noqa: UP036  # pragma: no cover
 import importlib.util
 import json
 import re
+import shlex
 import subprocess
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import ModuleType
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -43,6 +46,7 @@ import write_guard  # noqa: E402
 from registry import (  # noqa: E402
     ALL_TOOLS,
     CHANNELS,
+    ENGINE_DIR,
     FAILURE_EXIT,
     LEGACY_RULES_FILES,
     RULES_FILE,
@@ -54,8 +58,14 @@ from registry import (  # noqa: E402
     logical_abspath,
     read_harness_layout,
     read_stamp,
+    shown,
+    shown_line,
+    shown_path,
 )
 
+# Where the engines sit beside this file: a clone of the reference, a plugin.
+ENGINE_HOMES = ("core", "_engine")
+GIT_MODULE = "gitcall.py"
 USAGE = (
     "usage: init.py <stack> <target> <project-name> <project-description> "
     "[harness-version] [tools-csv] [channel]"
@@ -78,7 +88,12 @@ RUNTIME_SECTION = "# Harness runtime"
 # Skeletons one tool alone reads, keyed by target path. Each lands only in a
 # project whose tools include its reader, outside the marketplace channel,
 # where no plugin serves that tool.
-TOOL_SKELETONS = {".vibe/config.toml": "vibe", ".vibe/hooks.toml": "vibe"}
+TOOL_SKELETONS = {
+    ".vibe/config.toml": "vibe",
+    ".vibe/hooks.toml": "vibe",
+    ".codex/config.toml": "codex",
+    ".codex/hooks.json": "codex",
+}
 
 INIT_SRC = HERE / "init"
 TEMPLATES_REL = Path(".claude") / "skills" / "doctor" / "templates"
@@ -108,8 +123,8 @@ class InitError(Exception):
 
 
 def report(message: str) -> None:
-    """Write one line to stderr."""
-    print(message, file=sys.stderr)
+    """Write a message to stderr, each of its lines as plain text."""
+    print("\n".join(shown_line(line) for line in message.split("\n")), file=sys.stderr)
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,10 +175,8 @@ def norm_tools(tools_csv: str) -> list[str]:
 
 
 def tools_toml(tools_csv: str) -> str:
-    """Render the TOML array literal for the tool list, with claude forced on."""
-    tools = norm_tools(tools_csv)
-    if "claude" not in tools:
-        tools.insert(0, "claude")
+    """Render the TOML array literal for the tool list; an empty list is Claude Code alone."""
+    tools = norm_tools(tools_csv) or [DEFAULT_TOOLS_CSV]
     return "[" + ", ".join(f'"{t}"' for t in tools) + "]"
 
 
@@ -239,7 +252,7 @@ def resolve_plan(request: Request) -> Plan:
     if not target.is_dir():
         raise InitError(
             FAILURE_EXIT,
-            f"init: the target directory {request.target_arg} does not exist, so "
+            f"init: the target directory {shown_path(request.target_arg)} does not exist, so "
             "nothing was written. Create it, or pass the path of an existing project.",
         )
     harness_version = request.harness_version or read_stamp(
@@ -319,13 +332,16 @@ def _channel_in_force(
     try:
         declared = read_harness_layout(target)
     except LayoutError as exc:
-        raise InitError(FAILURE_EXIT, f"init: {exc}") from exc
+        raise InitError(
+            FAILURE_EXIT,
+            f"init: {exc.cause}, so nothing was scaffolded. {exc.action}",
+        ) from exc
     if not declared.channel_declared:
         return channel
     if request.channel_arg and request.channel_arg != declared.channel:
         raise InitError(
             FAILURE_EXIT,
-            f"init: {layout} already declares channel = "
+            f"init: {shown_path(layout)} already declares channel = "
             f"'{declared.channel}', and init keeps a declared channel, so nothing "
             "was written. Run init without the channel argument, or edit the "
             "declaration as the adoption guide's Distribution channels section "
@@ -342,13 +358,17 @@ def _tools_in_force(
     # scaffolds for a tool the project does not carry. Everywhere else the
     # request is what lands in the layout.
     named = norm_tools(request.tools_csv)
-    requested = tuple(dict.fromkeys(["claude", *(named or [DEFAULT_TOOLS_CSV])]))
+    # The list is taken as named: a project may carry no Claude Code.
+    requested = tuple(dict.fromkeys(named or [DEFAULT_TOOLS_CSV]))
     if not preexisting:
         return requested
     try:
         declared = read_harness_layout(target).tools
     except LayoutError as exc:
-        raise InitError(FAILURE_EXIT, f"init: {exc}") from exc
+        raise InitError(
+            FAILURE_EXIT,
+            f"init: {exc.cause}, so nothing was scaffolded. {exc.action}",
+        ) from exc
     if declared:
         in_force, source = tuple(declared), "already declares"
     elif not has_harness_table(layout):
@@ -367,7 +387,7 @@ def _tools_in_force(
     if named and set(requested) != set(in_force):
         raise InitError(
             FAILURE_EXIT,
-            f"init: {layout} {source} tools = [{', '.join(in_force)}], and the "
+            f"init: {shown_path(layout)} {source} tools = [{', '.join(in_force)}], and the "
             f"request names [{', '.join(requested)}], so nothing was written. "
             "Run init without the tools argument, or edit [harness] tools in "
             "that file.",
@@ -384,7 +404,7 @@ def has_harness_table(layout: Path) -> bool:
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
         raise InitError(
             FAILURE_EXIT,
-            f"init: {layout} could not be read as TOML ({exc}), so nothing was "
+            f"init: {shown_path(layout)} could not be read as TOML ({shown(exc)}), so nothing was "
             "written. Correct the file, then run init again.",
         ) from None
     return "harness" in data
@@ -433,17 +453,11 @@ def _imports_rules_file(path: Path) -> bool:
     # The migration script owns the import test and ships beside this file in
     # the harness tree and in a plugin alike.
     script = HERE / "rules-file" / "migrate-rules-file.py"
-    spec = importlib.util.spec_from_file_location("migrate_rules_file", script)
-    if spec is None or spec.loader is None:
-        raise InitError(
-            FAILURE_EXIT,
-            f"init: {script} could not be loaded, so init stopped; files written "
-            "before it stay. Restore the file by reinstalling the plugin or "
-            "updating the clone of the reference, then run init again.",
-        )
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
+    module = _load_by_path(
+        "migrate_rules_file",
+        script,
+        "so init stopped; files written before it stay.",
+    )
     return bool(module.imports_rules_file(path))
 
 
@@ -629,19 +643,14 @@ def tracked_runtime_note(plan: Plan) -> str:
     # A new .gitignore does not untrack what is already committed. Git is
     # never run against the user's repository beyond the read; the report
     # carries the exact command.
-    if plan.channel == DEFAULT_CHANNEL or not _inside_git_worktree(plan.target):
+    if plan.channel == DEFAULT_CHANNEL:
         return ""
     runtime_paths = _runtime_paths(INIT_SRC / "core" / GITIGNORE_BLOCK)
     if not runtime_paths:
         return ""
     excludes = _extension_excludes(plan.target)
-    result = subprocess.run(
-        ["git", "-C", str(plan.target), "ls-files", "--", *runtime_paths, *excludes],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    tracked = [line for line in result.stdout.splitlines() if line.strip()]
+    # None outside a git work tree: there is nothing to untrack.
+    tracked = _gitcall().tracked_files([*runtime_paths, *excludes], plan.target)
     if not tracked:
         return ""
     report(
@@ -651,8 +660,17 @@ def tracked_runtime_note(plan: Plan) -> str:
     )
     # --ignore-unmatch: a partial-tool project lacks some runtime paths, and
     # git rm fails atomically on the first non-matching pathspec.
-    hint = "".join(f' "{p}"' for p in runtime_paths + excludes)
-    report(f'  git -C "{plan.target}" rm -r --cached --ignore-unmatch{hint}')
+    # The line is pasted into a shell, and a folder name or a declared
+    # extension may hold shell syntax: every argument is quoted.
+    hint = "".join(f" {shlex.quote(p)}" for p in runtime_paths + excludes)
+    command = f"rm -r --cached --ignore-unmatch{hint}"
+    if shown_path(plan.target) == str(plan.target):
+        report(f"  git -C {shlex.quote(str(plan.target))} {command}")
+    else:
+        # A message prints the folder's name shortened or without some of its
+        # characters, and a command built from that would name another folder.
+        report(f"  git {command}")
+        report("Run it from inside the project folder.")
     return f", {len(tracked)} tracked-runtime-file(s)-need-untracking"
 
 
@@ -678,14 +696,35 @@ def _extension_excludes(target: Path) -> list[str]:
         return []
 
 
-def _inside_git_worktree(target: Path) -> bool:
-    result = subprocess.run(
-        ["git", "-C", str(target), "rev-parse", "--is-inside-work-tree"],
-        capture_output=True,
-        text=True,
-        check=False,
+def _gitcall() -> ModuleType:
+    # The engines' git module owns every git argument list and its
+    # environment. It ships with the engines: under core/ in a clone of the
+    # reference, under _engine/ in a plugin.
+    homes = [HERE / home / ENGINE_DIR / GIT_MODULE for home in ENGINE_HOMES]
+    script = next((home for home in homes if home.is_file()), homes[0])
+    return _load_by_path(
+        "harness_gitcall",
+        script,
+        "so git was not asked which harness runtime files it tracks; the "
+        "scaffolded files stay.",
     )
-    return result.returncode == 0
+
+
+def _load_by_path(name: str, script: Path, undone: str) -> ModuleType:
+    # A file of this tree at a fixed path, loaded under a name of its own:
+    # its file name holds a hyphen, or it sits outside the import path.
+    spec = importlib.util.spec_from_file_location(name, script)
+    if spec is None or spec.loader is None or not script.is_file():
+        raise InitError(
+            FAILURE_EXIT,
+            f"init: {script} could not be loaded, {undone} Restore the file "
+            "by reinstalling the plugin or updating the clone of the "
+            "reference, then run init again.",
+        )
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
 
 
 def main(argv: list[str]) -> int:
@@ -702,14 +741,18 @@ def main(argv: list[str]) -> int:
     except OSError as exc:
         # A refused write, as a sandbox gives for a protected settings file,
         # or any other file error of the scaffold.
-        where = f" at {exc.filename}" if exc.filename else ""
+        where = f" at {shown_path(exc.filename)}" if exc.filename else ""
         report(
             f"init: stopped{where}: {exc.strerror or exc}. Files scaffolded "
             "before it stay, and a second run keeps each as it is. Make the "
             "path writable, then run init again."
         )
         return FAILURE_EXIT
-    tracked_note = tracked_runtime_note(plan)
+    try:
+        tracked_note = tracked_runtime_note(plan)
+    except InitError as exc:
+        report(exc.message)
+        return exc.code
     # A token init was asked to fill must not survive into a consumer's docs.
     if tally.leaks:
         for rel, token in tally.leaks:
@@ -723,7 +766,7 @@ def main(argv: list[str]) -> int:
         f"init stack={plan.request.stack} channel={plan.channel} tools={plan.toml_array}: "
         f"{tally.created} created, {tally.skipped} pre-existing kept, "
         f"gitignore-block-appended={tally.appended}, "
-        f"harness-table-injected={tally.harness_injected}{tracked_note} → {plan.target}"
+        f"harness-table-injected={tally.harness_injected}{tracked_note} → {shown_path(plan.target)}"
     )
     return 0
 

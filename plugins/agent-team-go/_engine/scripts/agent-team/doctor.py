@@ -24,6 +24,7 @@ import importlib
 import json
 import os
 import re
+import shlex
 import tomllib
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
@@ -59,7 +60,15 @@ except ImportError:
 # the import error.
 try:
     import gitcall
-    from project import NO_PROJECT_EXIT, NoProjectError, find_project_root, printable
+    from project import (
+        NO_PROJECT_EXIT,
+        SKILLS_FOLDERS,
+        NoProjectError,
+        copy_state,
+        find_project_root,
+        printable,
+        skills_folders,
+    )
 except ImportError:
     if __name__ == "__main__":
         raise
@@ -137,6 +146,7 @@ PLUGIN_HOOKS = "hooks"
 # The runtime the marketplace plugin supplies; a second copy in the project
 # tree loads every skill and agent twice.
 MARKETPLACE_PLUGIN_PATHS = (
+    ".agents/skills",
     ".claude/skills",
     ".claude/agents",
     ".claude/hooks",
@@ -144,18 +154,31 @@ MARKETPLACE_PLUGIN_PATHS = (
     ".opencode/agents",
     ".vibe/agents",
     ".vibe/hooks",
+    ".codex/agents",
+    ".codex/hooks",
 )
 # How many paths a channel failure names; the count carries the rest.
 NAMED_PATHS = 5
 
-# Mistral Vibe reads skills from its own directories and asks before a shell
-# command outside its allow-list. The project-owned config file bridges both:
-# it names the skills tree and pre-approves the handoff engine.
+# The two commands a row names as its action. A copy or manifest project
+# carries neither skill: both run from a clone of the reference, with the
+# project's path. A plugin carries its own. A row adds what the command does.
+RUN_MATERIALIZE = (
+    "Run /materialize from a clone of the reference, or "
+    "/agent-team:materialize on a plugin install"
+)
+RUN_INIT = (
+    "Run /init from a clone of the reference, or /agent-team:init on a plugin install"
+)
+
+# Mistral Vibe reads the skills from .agents/skills itself, and asks before a
+# shell command outside its allow-list. The project-owned config file
+# pre-approves the handoff engine. An older install's file also names the
+# Claude folder in skill_paths, which is no longer needed.
 VIBE_TOOL = "vibe"
 # The one tool a marketplace plugin serves.
 PLUGIN_TOOL = "claude"
 VIBE_CONFIG = ".vibe/config.toml"
-VIBE_SKILLS_PATH = ".claude/skills"
 VIBE_ENGINE_COMMAND = "python3 scripts/agent-team/handoff.py"
 # The project-owned hook file is never overwritten, so a project that chose
 # Vibe before a later hook shipped lacks its entry.
@@ -190,10 +213,108 @@ VIBE_GUARDS = (
     ),
 )
 
+# Codex CLI runs a project hook from .codex/hooks.json, holds a default cap
+# on open agents, and reads AGENTS.override.md in place of AGENTS.md. Two
+# project-owned files answer the first two: the hook file, and a config file
+# that raises the agent cap. Where its skills sit is the skills-tree check's.
+CODEX_TOOL = "codex"
+CODEX_CONFIG = ".codex/config.toml"
+CODEX_HOOKS = ".codex/hooks.json"
+CODEX_RULES_OVERRIDE = "AGENTS.override.md"
+# Codex CLI 0.177.3: the bytes of project rules files one session reads
+# (project_doc_max_bytes), and the agents one session holds open by default.
+CODEX_RULES_FILE_BYTES = 32 * 1024
+CODEX_DEFAULT_OPEN_AGENTS = 6
+CODEX_AGENT_CAP_KEYS = (
+    "agents.max_concurrent_threads_per_session",
+    "agents.max_threads",
+)
+# The spawn tool as a hook payload names it: under the second tool
+# generation, under the first, and bare. The scaffolded matcher joins these
+# three names, and a suite holds the two to each other.
+CODEX_SPAWN_TOOLS = (
+    "collaborationspawn_agent",
+    "multi_agent_v1spawn_agent",
+    "spawn_agent",
+)
+CODEX_AGENT_GUARD = ".codex/hooks/codex_agent_guard.py"
+CODEX_LOG_GUARD = ".claude/hooks/handoff-log-guard.py"
+CODEX_STOP_GUARD = ".claude/hooks/intake-stop-guard.py"
+# A matcher is project-supplied text: one longer than this is not read.
+CODEX_MATCHER_CHARS = 512
+# The agent guard answers in the mode its one argument names, and reads an
+# absent or unknown argument as the spawn mode. An entry that names the
+# script without its mode therefore runs the spawn guard: on the patch tool
+# it denies every patch, and at session start it prints a denial as context.
+CODEX_SPAWN_MODE = "spawn"
+CODEX_GUARD_MODES = (CODEX_SPAWN_MODE, "patch", "session")
+# A hook command is read as the shell splits it, and never run. A run of the
+# guard is a simple command that names the script, or a variable assigned its
+# path, after an interpreter or as its first word. The mode is the word after.
+_CODEX_PUNCTUATION = frozenset("();<>|&")
+_CODEX_COMMAND_BREAKS = frozenset({"{", "}", "then", "else", "do"})
+_CODEX_LEADING_WORDS = frozenset({"if", "elif", "while", "!", "exec", "env", "command"})
+_CODEX_INTERPRETER = re.compile(r"(?:.*/)?python[0-9.]*")
+_CODEX_ASSIGNMENT = re.compile(r"([A-Za-z_]\w*)=(.*)", re.DOTALL)
+_CODEX_VARIABLE = re.compile(r"\$(?:(\w+)|\{(\w+)\})")
+
+
+@dataclass(frozen=True)
+class CodexGuard:
+    """One guard entry: its event, the tools its matcher must select, its script, and what a session can do without it."""
+
+    event: str
+    # Empty for an event that selects no tool: any entry of the event counts.
+    tools: tuple[str, ...]
+    # Relative to the project root, as the hook command names it.
+    script: str
+    exposure: str
+    # The argument the command passes the script; empty for a script that
+    # takes none.
+    mode: str = ""
+
+
+CODEX_GUARDS = (
+    CodexGuard(
+        event="PreToolUse",
+        tools=CODEX_SPAWN_TOOLS,
+        script=CODEX_AGENT_GUARD,
+        exposure="start a harness agent without its definition",
+        mode=CODEX_SPAWN_MODE,
+    ),
+    CodexGuard(
+        event="PreToolUse",
+        tools=("apply_patch",),
+        script=CODEX_AGENT_GUARD,
+        exposure="let an agent that changes no file use the patch tool",
+        mode="patch",
+    ),
+    CodexGuard(
+        event="PreToolUse",
+        tools=("apply_patch", "Bash"),
+        script=CODEX_LOG_GUARD,
+        exposure="write the handoff log without the engine",
+    ),
+    CodexGuard(
+        event="Stop",
+        tools=(),
+        script=CODEX_STOP_GUARD,
+        exposure="end a turn while the router names a dispatch",
+    ),
+    CodexGuard(
+        event="SessionStart",
+        tools=(),
+        script=CODEX_AGENT_GUARD,
+        exposure="start without the rule and the roster for starting agents",
+        mode="session",
+    ),
+)
+
 # Harness runtime content: never tracked by git on the manifest and
 # marketplace channels, never ignored by it on the copy channel. The consumer
 # .gitignore block is rendered from this list.
 RUNTIME_PATHS = [
+    ".agents/skills",
     ".claude/skills",
     ".claude/agents",
     ".claude/hooks",
@@ -202,6 +323,8 @@ RUNTIME_PATHS = [
     ".opencode/agents",
     ".vibe/agents",
     ".vibe/hooks",
+    ".codex/agents",
+    ".codex/hooks",
     "schemas/scratch",
     "scripts/agent-team/gate.sh",
     "scripts/agent-team/layout-defaults.toml",
@@ -229,6 +352,7 @@ RUNTIME_PATHS = [
     "scripts/agent-team/accounting.py",
     "scripts/agent-team/project.py",
     "scripts/agent-team/gitcall.py",
+    "scripts/agent-team/rewind_unpublished_commits.py",
     "scripts/agent-team/backlog.py",
     "scripts/agent-team/changeset.py",
     "scripts/agent-team/changeset/__init__.py",
@@ -260,6 +384,7 @@ RUNTIME_PATHS = [
     "scripts/agent-team/tests/test_append_hardening.py",
     "scripts/agent-team/tests/test_project.py",
     "scripts/agent-team/tests/test_gitcall.py",
+    "scripts/agent-team/tests/test_rewind_unpublished_commits.py",
     "scripts/agent-team/tests/changeset/__init__.py",
     "scripts/agent-team/tests/changeset/test_config.py",
     "scripts/agent-team/tests/changeset/test_workspace.py",
@@ -457,7 +582,9 @@ def read_manifest(path: Path) -> Manifest:
 def _reviewer_spec(raw: Raw) -> ReviewerSpec:
     tool_dirs = raw["tool_dirs"]
     if not isinstance(tool_dirs, dict):
-        raise TypeError("[reviewers] tool_dirs must be a table")
+        raise TypeError(
+            "[reviewers] tool_dirs is not a table, so the reviewer checks cannot run"
+        )
     surfaces = {
         tool: AgentSurface(*template.split("{name}"))
         for tool, template in tool_dirs.items()
@@ -474,13 +601,13 @@ def _required_gate_verbs(gate: object) -> tuple[str, ...]:
     if gate is None:
         return ()
     if not isinstance(gate, dict):
-        raise TypeError(f"[gate] must be a table (got {gate!r})")
+        raise TypeError(f"[gate] is {gate!r}, where a table is expected")
     verbs = gate.get("required_verbs", [])
     if not isinstance(verbs, list) or not all(
         isinstance(verb, str) and verb for verb in verbs
     ):
         raise TypeError(
-            f"[gate] required_verbs must be a list of non-empty strings (got {verbs!r})"
+            f"[gate] required_verbs is {verbs!r}, where a list of non-empty strings is expected"
         )
     return tuple(verbs)
 
@@ -490,7 +617,7 @@ def _full_rebuild_tokens(gate: object) -> tuple[str, ...]:
     tokens = gate.get("full_rebuild_tokens", []) if isinstance(gate, dict) else []
     if not (isinstance(tokens, list) and all(isinstance(t, str) for t in tokens)):
         raise TypeError(
-            f"[gate] full_rebuild_tokens must be a list of strings (got {tokens!r})"
+            f"[gate] full_rebuild_tokens is {tokens!r}, where a list of strings is expected"
         )
     return tuple(tokens)
 
@@ -499,11 +626,13 @@ def _file_spec(entry: Raw) -> FileSpec:
     entry_pattern = entry.get("entry_pattern")
     if entry.get("directory") and entry_pattern is None:
         raise TypeError(
-            f"[[file]] {entry['path']} is a directory entry without an entry_pattern"
+            f"[[file]] {entry['path']} is a directory entry and has no entry_pattern"
         )
     max_words = entry.get("max_words")
     if max_words is not None and not isinstance(max_words, int):
-        raise TypeError(f"[[file]] max_words must be an integer, got {max_words!r}")
+        raise TypeError(
+            f"[[file]] max_words is {max_words!r}, where a whole number is expected"
+        )
     override_key = entry.get("budget_override_key")
     return FileSpec(
         path=entry["path"],
@@ -610,8 +739,22 @@ def check_project_data(manifest: Manifest, project: Project) -> list[Result]:
     fault = project.layout_fault
     if fault is not None:
         if fault.kind == "missing":
-            return [failed("project-data", f"{rel} missing")]
-        return [failed("project-data", f"{rel} unparseable: {fault.detail}")]
+            return [
+                failed(
+                    "project-data",
+                    f"{rel} does not exist, so the project's harness "
+                    f"declarations were not checked. {RUN_INIT}, which "
+                    "scaffolds the file.",
+                )
+            ]
+        return [
+            failed(
+                "project-data",
+                f"{rel} is not valid TOML ({fault.detail}), so the project's "
+                "harness declarations were not checked. Correct the file at "
+                "the place the parser names.",
+            )
+        ]
     layout = project.layout
     results = [_required_key_result(rel, layout, key) for key in manifest.required_keys]
     declarations = (
@@ -627,7 +770,9 @@ def check_project_data(manifest: Manifest, project: Project) -> list[Result]:
 def _required_key_result(rel: str, layout: Table, dotted: str) -> Result:
     value = lookup(layout, dotted)
     if value is None:
-        return failed("project-data", f"{rel}: key {dotted} missing")
+        return failed(
+            "project-data", f"{rel} has no key {dotted}. Add the key to that file."
+        )
     return passed("project-data", f"{dotted} = {value}")
 
 
@@ -637,7 +782,9 @@ def _channel_result(manifest: Manifest, layout: Table) -> Result | None:
         return None
     return failed(
         "project-data",
-        f"channel must be one of {list(manifest.channel_values)}, got {channel!r}",
+        f"harness.channel is {channel!r} in {manifest.project_data_path}, "
+        f"which is not one of {', '.join(manifest.channel_values)}. Set the "
+        "key to the channel the project installs from.",
     )
 
 
@@ -647,7 +794,10 @@ def _spec_version_result(manifest: Manifest, layout: Table) -> Result | None:
         return None
     return failed(
         "project-data",
-        f"spec_version {declared} does not match manifest {manifest.spec_version}",
+        f"harness.spec_version is {declared} in {manifest.project_data_path}, "
+        f"and the installed harness is at {manifest.spec_version}. "
+        f"{RUN_MATERIALIZE}, then set the key to {manifest.spec_version} if "
+        "it still differs.",
     )
 
 
@@ -656,7 +806,9 @@ def _extensions_result(layout: Table) -> Result | None:
     if extensions is None or _is_string_list(extensions):
         return None
     return failed(
-        "project-data", "harness.extensions must be a list of runtime-relative paths"
+        "project-data",
+        "harness.extensions is not a list of paths. Write it as a list of "
+        "quoted paths, each relative to the project's top folder.",
     )
 
 
@@ -667,7 +819,9 @@ def _auto_grade_result(layout: Table) -> Result | None:
     if auto_grade is None or isinstance(auto_grade, bool):
         return None
     return failed(
-        "project-data", f"harness.auto_grade must be a boolean, got {auto_grade!r}"
+        "project-data",
+        f"harness.auto_grade is {auto_grade!r}, where true or false is "
+        "expected, so grading stays on. Write the value without quotes.",
     )
 
 
@@ -678,7 +832,7 @@ def check_file_entry(spec: FileSpec, root: Path) -> list[Result]:
     rel = spec.path
     path = root / rel
     if not path.is_file():
-        return [failed(rel, f"missing — materialize {spec.template}")]
+        return [failed(rel, _absent_roster_entry("this file", spec))]
     sections = parse_sections(path.read_text(encoding="utf-8"))
     results = [passed(rel, "exists")]
     results.extend(
@@ -692,10 +846,21 @@ def check_file_entry(spec: FileSpec, root: Path) -> list[Result]:
     return results
 
 
+def _absent_roster_entry(what: str, spec: FileSpec) -> str:
+    return (
+        f"{what} does not exist. Create it from the doctor skill's template "
+        f"{spec.template}, as that skill's Remedies section describes."
+    )
+
+
 def _section_result(rel: str, sections: Mapping[str, str], name: str) -> Result:
     if name in sections:
         return passed(rel, f"section '{name}' present")
-    return failed(rel, f"required section '## {name}' missing")
+    return failed(
+        rel,
+        f"the section '## {name}' is not in this file. Add the heading with "
+        "its content; the file's template shows the form.",
+    )
 
 
 def _slot_result(rel: str, sections: Mapping[str, str], slot: Slot) -> Result | None:
@@ -706,8 +871,9 @@ def _slot_result(rel: str, sections: Mapping[str, str], slot: Slot) -> Result | 
         return passed(rel, f"slot in '{slot.section}' filled")
     return failed(
         rel,
-        f"section '{slot.section}' lacks required data "
-        f"(pattern {slot.must_match.pattern})",
+        f"the section '{slot.section}' does not hold the data the harness "
+        f"reads from it, a match of the pattern {slot.must_match.pattern}. "
+        "Fill it in as that section of the doctor skill's template shows.",
     )
 
 
@@ -716,12 +882,12 @@ def check_directory_entry(spec: FileSpec, root: Path) -> list[Result]:
     rel = spec.path
     path = root / rel
     if not path.is_dir():
-        return [failed(rel, f"missing — materialize {spec.template}")]
+        return [failed(rel, _absent_roster_entry("this folder", spec))]
     results = [passed(rel, "exists")]
     if (path / "README.md").is_file():
         results.append(passed(rel, "README.md present"))
     else:
-        results.append(failed(rel, f"README.md missing — materialize {spec.template}"))
+        results.append(failed(rel, _absent_roster_entry("its README.md", spec)))
     entries = (
         child
         for child in sorted(path.iterdir())
@@ -734,7 +900,11 @@ def check_directory_entry(spec: FileSpec, root: Path) -> list[Result]:
 def _entry_name_result(rel: str, spec: FileSpec, name: str) -> Result:
     if spec.entry_pattern is not None and spec.entry_pattern.match(name):
         return passed(rel, f"{name} conforms")
-    return failed(rel, f"{name} violates entry naming YYYY-MM-DD-kebab.md")
+    return failed(
+        rel,
+        f"{name} does not follow this folder's naming. Rename it to the "
+        "form YYYY-MM-DD-words-with-hyphens.md.",
+    )
 
 
 def check_cross_doc(manifest: Manifest, root: Path) -> list[Result]:
@@ -761,8 +931,10 @@ def check_cross_doc(manifest: Manifest, root: Path) -> list[Result]:
         results.append(
             failed(
                 "cross-doc",
-                "malformed REQ-ID token(s) — the record schemas require "
-                "REQ-<LETTERS>-<3 digits>: " + ", ".join(malformed),
+                f"{len(malformed)} requirement id(s) are not of the form "
+                "REQ-<LETTERS>-<3 digits>, which the handoff records "
+                f"require: {', '.join(malformed)}. Correct each in "
+                f"{manifest.design_doc} and {manifest.prd}.",
             )
         )
     unknown = sorted(cited - defined)
@@ -770,8 +942,10 @@ def check_cross_doc(manifest: Manifest, root: Path) -> list[Result]:
         results.append(
             failed(
                 "cross-doc",
-                f"cited in {manifest.design_doc} but not defined in {manifest.prd}: "
-                + ", ".join(unknown),
+                f"{manifest.design_doc} cites {len(unknown)} requirement "
+                f"id(s) that {manifest.prd} does not define: "
+                f"{', '.join(unknown)}. Define each in {manifest.prd}, or "
+                "correct the citation.",
             )
         )
     if not results:
@@ -787,8 +961,9 @@ def check_handbook_refs(manifest: Manifest, root: Path) -> list[Result]:
     results = [
         failed(
             "handbook-refs",
-            f"{file.relative_to(root)} references harness-owned doc(s): "
-            + ", ".join(hits),
+            f"{file.relative_to(root)} names handbook document(s) of the "
+            f"harness, which the project does not hold: {', '.join(hits)}. Remove "
+            "each reference, and write the rule it needs into the file itself.",
         )
         for file in _roster_files(manifest, root)
         if (
@@ -821,9 +996,9 @@ def check_handbook_docs_absent(manifest: Manifest, root: Path) -> list[Result]:
         return [
             failed(
                 "handbook-docs",
-                "docs/ holds harness-owned handbook doc(s) — remove them; the "
-                "harness or its reference repo carries the canonical copy: "
-                f"{', '.join(stale)}",
+                f"docs/ holds {len(stale)} handbook document(s) of the "
+                f"harness: {', '.join(stale)}. Remove them from docs/; the "
+                "harness or its reference repository holds the current copy.",
             )
         ]
     return [passed("handbook-docs", "no harness-owned handbook docs in docs/")]
@@ -843,9 +1018,10 @@ def check_channel_invariants(project: Project) -> list[Result]:
             return [
                 failed(
                     "channel",
-                    f"marketplace channel but {len(present)} runtime file(s) on "
-                    f"disk beside the plugin: {', '.join(present[:NAMED_PATHS])} — "
-                    "these load twice; delete the leftovers or declare them as extensions",
+                    f"the project holds {len(present)} harness runtime "
+                    "file(s) that the plugin also supplies, so each loads "
+                    f"twice: {', '.join(present[:NAMED_PATHS])}. Delete them, "
+                    "or list the project's own in [harness] extensions.",
                 )
             ]
     tracked = _tracked_runtime(project.root)
@@ -856,8 +1032,11 @@ def check_channel_invariants(project: Project) -> list[Result]:
         return [
             failed(
                 "channel",
-                f"{channel} channel but {len(tracked)} harness runtime file(s) "
-                f"tracked: {', '.join(tracked[:NAMED_PATHS])}",
+                f"git tracks {len(tracked)} harness runtime file(s), and the "
+                f"{channel} channel keeps the runtime out of git: "
+                f"{', '.join(tracked[:NAMED_PATHS])}. Remove each from git's "
+                "index and keep the file, or list the project's own in "
+                "[harness] extensions.",
             )
         ]
     detail = f"{channel} channel: no harness runtime files tracked"
@@ -991,6 +1170,7 @@ SUITE_PATHSPECS = (
     "scripts/agent-team/tests",
     ".claude/hooks/test_*.py",
     ".vibe/hooks/test_*.py",
+    ".codex/hooks/test_*.py",
 )
 
 
@@ -1003,7 +1183,8 @@ def check_suites(project: Project) -> list[Result]:
         return [
             failed(
                 "suites",
-                f"harness.suites must be one of {', '.join(SUITE_MODES)}, got {mode!r}",
+                f"harness.suites is {mode!r}, which is not one of "
+                f"{', '.join(SUITE_MODES)}. Set the key to one of them.",
             )
         ]
     return [
@@ -1019,9 +1200,9 @@ def _committed_suites(project: Project) -> Result:
     if ignored:
         return warned(
             "suites",
-            f"{len(ignored)} suite file(s) are ignored by git though "
-            'harness.suites is "committed" — remove the suite lines '
-            "from .gitignore, then add the files",
+            f"git ignores {len(ignored)} suite file(s), and harness.suites "
+            'is "committed". Remove the suite lines from .gitignore, then '
+            "add the files with git add.",
         )
     return passed("suites", "committed with the runtime")
 
@@ -1033,9 +1214,9 @@ def _ignored_suites(project: Project) -> Result:
     if tracked:
         return warned(
             "suites",
-            f"{len(tracked)} suite file(s) are tracked though harness.suites "
-            'is "ignored" — untrack them: git rm -r --cached --ignore-unmatch '
-            "-- " + " ".join(f"'{spec}'" for spec in SUITE_PATHSPECS),
+            f"git tracks {len(tracked)} suite file(s), and harness.suites "
+            'is "ignored". Untrack them with git rm -r --cached '
+            "--ignore-unmatch -- " + " ".join(f"'{spec}'" for spec in SUITE_PATHSPECS),
         )
     return passed("suites", "ignored, none tracked")
 
@@ -1055,7 +1236,8 @@ def check_reviewer_roster(manifest: Manifest, project: Project) -> list[Result]:
         return [
             failed(
                 "reviewer-roster",
-                "harness.extra_reviewers must be a list of reviewer names",
+                "harness.extra_reviewers is not a list of reviewer names. "
+                "Write it as a list of quoted names.",
             )
         ]
     extras, results = _declared_extras(spec, names)
@@ -1067,9 +1249,9 @@ def check_reviewer_roster(manifest: Manifest, project: Project) -> list[Result]:
         results.append(
             failed(
                 "reviewer-roster",
-                "harness.tools names no known tool surface — reviewer "
-                "bodies cannot be checked on any channel; fix the "
-                "[harness] tools list",
+                "harness.tools names no tool the harness knows, so no "
+                "reviewer definition was checked. Correct the [harness] "
+                f"tools list in {manifest.project_data_path}.",
             )
         )
         return results
@@ -1094,7 +1276,8 @@ def _declared_extras(
     results = [
         failed(
             "reviewer-roster",
-            f"extra reviewer {name!r} must match the *-reviewer naming convention",
+            f"the extra reviewer's name {name!r} does not end in -reviewer. "
+            "Rename it in harness.extra_reviewers and in its definition file.",
         )
         for name in names
         if not spec.name_pattern.match(name)
@@ -1103,7 +1286,8 @@ def _declared_extras(
     results.extend(
         failed(
             "reviewer-roster",
-            f"{name!r} is a floor reviewer and must not be listed in extra_reviewers",
+            f"{name!r} is one of the reviewers every project has, and "
+            "harness.extra_reviewers lists it. Remove it from that list.",
         )
         for name in shaped
         if name in spec.floor
@@ -1122,15 +1306,17 @@ def _declared_tools(
         # it as the surfaces on disk would pass a roster materialize refuses.
         malformed = failed(
             "reviewer-roster",
-            f"harness.tools must be a list of tool names (got {value!r}) — "
-            f"known: {sorted(spec.surfaces)}",
+            f"harness.tools is {value!r}, where a list of tool names is "
+            "expected. Write it as a list of quoted names from "
+            f"{', '.join(sorted(spec.surfaces))}.",
         )
         return _installed_tools(spec, project.root), [malformed]
     tools = value if _is_string_list(value) else _installed_tools(spec, project.root)
     results = [
         failed(
             "reviewer-roster",
-            f"harness.tools names unknown surface {tool!r} — known: {sorted(spec.surfaces)}",
+            f"harness.tools names {tool!r}, which is not one of "
+            f"{', '.join(sorted(spec.surfaces))}. Correct the name or remove it.",
         )
         for tool in tools
         if tool not in spec.surfaces
@@ -1177,7 +1363,8 @@ def _floor_body_result(root: Path, expected: str) -> Result:
         return passed("reviewer-floor", f"{expected} present")
     return failed(
         "reviewer-floor",
-        f"floor reviewer body missing: {expected} — the four-reviewer floor is mandatory",
+        f"{expected} does not exist, and every project carries this "
+        f"reviewer. {RUN_MATERIALIZE}, which installs the file.",
     )
 
 
@@ -1194,21 +1381,21 @@ def _extra_body_results(
 def _extra_body_result(project: Project, expected: str) -> Result:
     if not (project.root / expected).is_file():
         hint = (
-            " — extras never ship in a plugin; commit the body project-side"
+            " A plugin ships no extra reviewer, so the file is the project's to commit."
             if project.channel == "marketplace"
             else ""
         )
         return failed(
-            "reviewer-roster", f"extra reviewer body missing: {expected}{hint}"
+            "reviewer-roster",
+            f"the extra reviewer's definition {expected} does not exist. Add "
+            f"the file, or remove the reviewer from harness.extra_reviewers.{hint}",
         )
     if expected not in project.extensions:
         return failed(
             "reviewer-roster",
-            f"extra reviewer {expected} not in [harness] "
-            "extensions — list it there to declare it "
-            "project-owned; on manifest the gitignore "
-            "re-include and untracked check also key on "
-            "the entry",
+            f"the extra reviewer's definition {expected} is not listed in "
+            "[harness] extensions, so an install does not know it as the "
+            "project's own. Add the path to that list.",
         )
     return _extra_body_contract(project.root, expected)
 
@@ -1217,15 +1404,20 @@ def _extra_body_contract(root: Path, expected: str) -> Result:
     try:
         text = (root / expected).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
-        return failed("reviewer-roster", f"cannot read {expected}: {exc}")
+        return failed(
+            "reviewer-roster",
+            f"{expected} could not be read ({exc}), so the reviewer was not "
+            "checked. Make the file readable as UTF-8 text.",
+        )
     missing = [token for token in _REQUIRED_REVIEWER_TOKENS if token not in text]
     if missing:
         return failed(
             "reviewer-roster",
-            f"extra reviewer {expected} lacks {', '.join(missing)} — "
-            "every roster reviewer carries the dispatch-start First Tool "
-            "Call stanza and the review-workflow output protocol; without "
-            "dispatch-start, truncation detection is blind to this reviewer",
+            f"the extra reviewer's definition {expected} does not mention "
+            f"{', '.join(missing)}, so the pipeline cannot tell when this "
+            "reviewer starts or how it reports. Add the dispatch-start First "
+            "Tool Call stanza and the review-workflow output protocol, as "
+            "the shipped reviewers carry them.",
         )
     return passed(
         "reviewer-roster",
@@ -1242,8 +1434,9 @@ def _undeclared_body_results(
     return [
         failed(
             "reviewer-roster",
-            f"{name!r} agent body present but not in [harness] "
-            "extra_reviewers — it will not gate; declare it or remove it",
+            f"a reviewer definition for {name!r} exists, and [harness] "
+            "extra_reviewers does not list it, so it never reviews. Add the "
+            "name to that list, or remove the file.",
         )
         for name in sorted(discovered - roster)
     ]
@@ -1294,9 +1487,9 @@ def _fresh_eyes_result(root: Path, body: Path) -> Result:
     if hits:
         return failed(
             "reviewer-fresh-eyes",
-            f"{rel!r} references working memory ({', '.join(hits)}) "
-            "— a reviewer reads the change set, not the "
-            "implementer's working memory (fresh-eyes invariant)",
+            f"{rel!r} refers to the implementer's working notes "
+            f"({', '.join(hits)}), and a reviewer reads the change alone. "
+            "Remove each reference from the file.",
         )
     return passed("reviewer-fresh-eyes", f"{rel!r} reads no working memory")
 
@@ -1309,8 +1502,14 @@ def check_hook_registration(root: Path, channel: str | None) -> list[Result]:
         return [
             failed(
                 "hook-registration",
-                f"{len(scripts)} hook script(s) in .claude/hooks/ but no "
-                ".claude/settings.json to register them",
+                f"{len(scripts)} hook script(s) are in .claude/hooks/ and "
+                "no .claude/settings.json registers them, so none runs. "
+                + (
+                    "Remove them: on the marketplace channel the plugin "
+                    "supplies the hooks."
+                    if channel == "marketplace"
+                    else f"{RUN_MATERIALIZE}, which registers the harness's own hooks."
+                ),
             )
         ]
     results = [_registration_result(rel, registrations) for rel in scripts]
@@ -1359,10 +1558,10 @@ def _registration_result(rel: str, registrations: str) -> Result:
         return passed("hook-registration", f"{name} registered")
     return failed(
         "hook-registration",
-        f"{rel} present but not registered in "
-        ".claude/settings.json — the hook never runs. A registration names "
-        f"it as ${{CLAUDE_PROJECT_DIR}}/{rel}, ./{rel} or {rel}; "
-        "/materialize registers the harness's own hooks (or remove the script)",
+        f"{rel} exists and .claude/settings.json does not register it, so "
+        f"the hook never runs. Register it as ${{CLAUDE_PROJECT_DIR}}/{rel}, "
+        f"./{rel} or {rel}, or remove the script. The materialize skill "
+        "registers the harness's own hooks.",
     )
 
 
@@ -1375,18 +1574,20 @@ def _matcher_results(
             results.append(
                 failed(
                     "hook-registration",
-                    f"settings registers {name} but hooks ship "
-                    "in the plugin on the marketplace channel — leftover from "
-                    "a channel switch; remove the matcher",
+                    f"the project's settings register {name}, and on the "
+                    "marketplace channel the plugin supplies the hooks, so "
+                    "the entry is left from another channel. Remove the "
+                    "entry from the settings file.",
                 )
             )
         elif name not in scripts:
             results.append(
                 failed(
                     "hook-registration",
-                    f"settings registers {name} but the script "
-                    "is absent — the matcher invokes a nonexistent command on "
-                    "every matched tool call; remove it or restore the script",
+                    f"the project's settings register {name}, and that "
+                    "script does not exist, so every matching tool call "
+                    "starts a command that fails. Remove the entry, or "
+                    "restore the script with the materialize skill.",
                 )
             )
     return results
@@ -1404,13 +1605,33 @@ def check_required_chapters(root: Path) -> list[Result]:
     """Check that AGENTS.md carries each harness-managed chapter once, filled."""
     rules_file = root / "AGENTS.md"
     if not rules_file.is_file():
-        return [failed("required-chapter", "no AGENTS.md in project root")]
+        return [failed("required-chapter", _absent_rules_file("its chapters were"))]
     try:
         lines = rules_file.read_text(encoding="utf-8-sig").splitlines()
     except (OSError, UnicodeDecodeError) as exc:
-        return [failed("required-chapter", f"cannot read AGENTS.md: {exc}")]
+        return [
+            failed("required-chapter", _unread_rules_file("its chapters were", exc))
+        ]
     headings = _live_headings(lines)
     return [_chapter_result(title, headings, lines) for title in REQUIRED_CHAPTERS]
+
+
+def _lower_first(sentence: str) -> str:
+    return sentence[:1].lower() + sentence[1:]
+
+
+def _absent_rules_file(unchecked: str) -> str:
+    return (
+        "AGENTS.md does not exist in the project's top folder, so "
+        f"{unchecked} not checked. {RUN_INIT}, which scaffolds the file."
+    )
+
+
+def _unread_rules_file(unchecked: str, exc: Exception) -> str:
+    return (
+        f"AGENTS.md could not be read ({exc}), so {unchecked} not checked. "
+        "Make the file readable as UTF-8 text."
+    )
 
 
 def _live_headings(lines: Sequence[str]) -> Headings:
@@ -1429,19 +1650,25 @@ def _chapter_result(title: str, headings: Headings, lines: Sequence[str]) -> Res
     start = headings.first_at.get(title)
     if start is None:
         return failed(
-            "required-chapter", f"AGENTS.md has no '{title}' chapter — run /materialize"
+            "required-chapter",
+            f"AGENTS.md has no '{title}' chapter. {RUN_MATERIALIZE}, which "
+            "writes the chapter.",
         )
     if headings.occurrences[title] > 1:
         return failed(
             "required-chapter",
-            f"AGENTS.md has {headings.occurrences[title]} '{title}' chapters — keep one (run /materialize)",
+            f"AGENTS.md has {headings.occurrences[title]} '{title}' chapters, "
+            f"where one is expected. Remove all but one. Then "
+            f"{_lower_first(RUN_MATERIALIZE)}, which refreshes the one kept.",
         )
     end = min(
         (index for index in headings.positions if index > start), default=len(lines)
     )
     if not any(line.strip() for line in lines[start + 1 : end]):
         return failed(
-            "required-chapter", f"'{title}' chapter is empty — run /materialize"
+            "required-chapter",
+            f"the '{title}' chapter of AGENTS.md is empty. {RUN_MATERIALIZE}, "
+            "which fills it.",
         )
     return passed("required-chapter", f"'{title}' present and filled")
 
@@ -1450,18 +1677,22 @@ def check_harness_stamp(root: Path) -> list[Result]:
     """Check that AGENTS.md carries one well-formed harness date stamp."""
     rules_file = root / "AGENTS.md"
     if not rules_file.is_file():
-        return [failed("harness-stamp", "no AGENTS.md in project root")]
+        return [failed("harness-stamp", _absent_rules_file("its harness stamp was"))]
     try:
         stamps = _stamp_lines(rules_file.read_bytes().decode("utf-8-sig"))
     except (OSError, UnicodeDecodeError) as exc:
-        return [failed("harness-stamp", f"cannot read AGENTS.md: {exc}")]
+        return [
+            failed("harness-stamp", _unread_rules_file("its harness stamp was", exc))
+        ]
     if not stamps:
         return [_absent_stamp_result()]
     if len(stamps) > 1:
         return [
             failed(
                 "harness-stamp",
-                f"AGENTS.md has {len(stamps)} harness stamps — keep one (run /materialize)",
+                f"AGENTS.md has {len(stamps)} harness stamps, where one is "
+                "expected. Remove all but one. Then "
+                f"{_lower_first(RUN_MATERIALIZE)}, which sets its date.",
             )
         ]
     match = STAMP_WELL_FORMED.match(stamps[0].strip())
@@ -1469,8 +1700,9 @@ def check_harness_stamp(root: Path) -> list[Result]:
         return [
             failed(
                 "harness-stamp",
-                "AGENTS.md harness stamp is malformed — expected "
-                "'<!-- harness: <YYYY-MM-DD> -->' (run /materialize)",
+                "the harness stamp in AGENTS.md is not of the form "
+                f"'<!-- harness: <YYYY-MM-DD> -->'. {RUN_MATERIALIZE}, which "
+                "writes it.",
             )
         ]
     return [passed("harness-stamp", f"harness stamp present: {match.group(1)}")]
@@ -1483,7 +1715,8 @@ def _stamp_lines(text: str) -> list[str]:
 def _absent_stamp_result() -> Result:
     return failed(
         "harness-stamp",
-        "AGENTS.md has no '<!-- harness: <YYYY-MM-DD> -->' stamp — run /materialize",
+        "AGENTS.md has no harness stamp, the line "
+        f"'<!-- harness: <YYYY-MM-DD> -->'. {RUN_MATERIALIZE}, which writes it.",
     )
 
 
@@ -1501,7 +1734,6 @@ LOCAL_RULES_FILE = "CLAUDE.local.md"
 RULES_FILE_IMPORTS = ("@AGENTS.md", "@./AGENTS.md")
 # A project file is untrusted input, and a stub's import line sits at its top.
 RULES_FILE_READ_LIMIT = 65536
-UPGRADE = "the harness upgrade (the materialize skill)"
 
 
 def check_rules_file_shadow(
@@ -1526,10 +1758,11 @@ def check_rules_file_shadow(
         results += [
             warned(
                 "rules-file-shadow",
-                f"{_shown_path(path)} sits above the project — a Claude Code "
-                "session started here reads it in place of AGENTS.md; add a "
-                "root CLAUDE.md holding the one line @AGENTS.md, or move the "
-                "file out of the path",
+                f"{_shown_path(path)} is in a folder above the project, and "
+                "a Claude Code session started in the project reads it in "
+                "place of AGENTS.md. Add a CLAUDE.md in the project's top "
+                "folder holding the one line @AGENTS.md, or move that file "
+                "out of the folders above.",
             )
             for path in _shadowing_ancestors(project, user_level, ceiling)
         ]
@@ -1601,9 +1834,9 @@ def _disabled_reader(project: Path) -> list[Result]:
         failed(
             "rules-file-shadow",
             f"{name} switches off {plugin}, the plugin Claude Code reads "
-            "AGENTS.md with — sessions start without the project rules; "
-            "remove the entry, or add a root CLAUDE.md holding the one "
-            "line @AGENTS.md",
+            "AGENTS.md with, so a session starts without the project's "
+            "rules. Remove that entry, or add a CLAUDE.md in the project's "
+            "top folder holding the one line @AGENTS.md.",
         )
     ]
 
@@ -1654,9 +1887,9 @@ def _member_rules_files(project: Path) -> list[Result]:
     return [
         warned(
             "rules-file-shadow",
-            f"workspace member {_shown_path(Path(key))} ({_shown_path(Path(rel))}) "
-            f"still carries {legacy} and no AGENTS.md — rename it in that "
-            "repository; the upgrade visits the umbrella only",
+            f"the workspace member {_shown_path(Path(key))} ({_shown_path(Path(rel))}) "
+            f"holds its rules in {legacy} and has no AGENTS.md. Rename the "
+            "file in that repository; an upgrade changes the umbrella alone.",
         )
         for key, rel, legacy in _members_to_rename(project)
     ]
@@ -1723,16 +1956,16 @@ def _unconditional_shadow(name: str, path: Path, rules: Path) -> str | None:
     if name == LOCAL_RULES_FILE:
         return _local_shadow(path, rules)
     if path.is_symlink() and not _is_regular(path):
-        return f"{name} is a broken symlink — delete it"
+        return f"{name} is a symlink that leads to no file. Delete it."
     if rules.is_symlink() and not path.is_symlink() and _resolves_to(rules, path):
         return _linked_rules_file(name, path)
     if not _is_regular(rules):
         return _without_rules_file(name, path)
     if path.is_symlink() and _resolves_to(path, rules):
         return (
-            f"{name} is a symlink onto AGENTS.md — Copilot CLI reads the rules "
-            f"twice; run {UPGRADE}, which removes the link or names what "
-            "blocks it"
+            f"{name} is a symlink to AGENTS.md, so Copilot CLI reads the "
+            f"rules twice. {RUN_MATERIALIZE}, which removes the link or names "
+            "what blocks it."
         )
     return None
 
@@ -1741,49 +1974,51 @@ def _local_shadow(path: Path, rules: Path) -> str:
     name = LOCAL_RULES_FILE
     if rules.is_symlink() and not path.is_symlink() and _resolves_to(rules, path):
         return (
-            f"AGENTS.md is a symlink onto {name} — remove the link and rename "
-            f"{name} to AGENTS.md"
+            f"AGENTS.md is a symlink to {name}. Remove the link, then rename "
+            f"{name} to AGENTS.md."
         )
     if path.is_symlink():
-        return f"{name} is a symlink — Claude Code reads it as a rules file; delete it"
+        return (
+            f"{name} is a symlink, and Claude Code reads it as a rules file. Delete it."
+        )
     return (
-        f"{name} exists — Claude Code reads it as a rules file; move its "
-        "content into AGENTS.md or ~/.claude/CLAUDE.md and delete it"
+        f"{name} exists, and Claude Code reads it as a rules file. Move its "
+        "content into AGENTS.md or ~/.claude/CLAUDE.md, then delete it."
     )
 
 
 def _linked_rules_file(name: str, path: Path) -> str:
     if _imports_rules_file(path):
         return (
-            f"AGENTS.md is a symlink onto {name}, which imports it — replace "
-            "the link with the rules as a regular AGENTS.md"
+            f"AGENTS.md is a symlink to {name}, which imports it. Replace "
+            "the link with a regular AGENTS.md that holds the rules."
         )
     return (
-        f"AGENTS.md is a symlink onto {name} — run {UPGRADE}; it removes the "
-        "link and renames the file, or names what blocks it"
+        f"AGENTS.md is a symlink to {name}. {RUN_MATERIALIZE}, which removes "
+        "the link and renames the file, or names what blocks it."
     )
 
 
 def _without_rules_file(name: str, path: Path) -> str:
-    missing = "AGENTS.md is missing or not a regular file"
+    missing = "AGENTS.md is missing or is not a regular file"
     if path.is_symlink():
         return (
-            f"{name} is a symlink and {missing} — replace the link with the "
-            "rules as a regular AGENTS.md"
+            f"{name} is a symlink, and {missing}. Replace the link with a "
+            "regular AGENTS.md that holds the rules."
         )
     if _is_import_stub(path):
         return (
-            f"{name} holds only an import of AGENTS.md and {missing} — restore "
-            f"AGENTS.md, or delete {name}"
+            f"{name} holds only an import of AGENTS.md, and {missing}. "
+            f"Restore AGENTS.md, or delete {name}."
         )
     if _imports_rules_file(path):
         return (
-            f"{name} imports AGENTS.md and {missing} — restore AGENTS.md, or "
-            "remove the import line so that the next upgrade renames the file"
+            f"{name} imports AGENTS.md, and {missing}. Restore AGENTS.md, or "
+            "remove the import line so that the next upgrade renames the file."
         )
     return (
-        f"{name} carries the rules and {missing} — run {UPGRADE}, which "
-        "renames it or names what blocks the rename"
+        f"{name} holds the rules, and {missing}. {RUN_MATERIALIZE}, which "
+        "renames it or names what blocks the rename."
     )
 
 
@@ -1795,15 +2030,16 @@ def _authored_shadow(name: str, path: Path) -> list[Result]:
         return [
             warned(
                 "rules-file-shadow",
-                f"{name} imports AGENTS.md and carries more content — Copilot "
-                "CLI reads both files; move the content into AGENTS.md",
+                f"{name} imports AGENTS.md and holds more content, so "
+                "Copilot CLI reads both files. Move that content into "
+                "AGENTS.md.",
             )
         ]
     return [
         failed(
             "rules-file-shadow",
-            f"{name} exists beside AGENTS.md — Claude Code reads it as the "
-            "rules file; merge its content into AGENTS.md and delete it",
+            f"{name} exists beside AGENTS.md, and Claude Code reads it as "
+            "the rules file. Merge its content into AGENTS.md, then delete it.",
         )
     ]
 
@@ -1918,8 +2154,10 @@ def check_layout_defaults(project: Project) -> list[Result]:
         return [
             warned(
                 "layout-defaults",
-                f"layout.toml restates the stack default for {', '.join(shadowed)}; "
-                "delete the key to follow upgrades",
+                "scripts/layout.toml restates the stack's default for "
+                f"{', '.join(shadowed)}, so a default an upgrade changes does "
+                "not reach the project. Delete each key to follow the "
+                "default, or keep it on purpose.",
             )
         ]
     return [passed("layout-defaults", "stack defaults load; no key shadowed")]
@@ -1932,8 +2170,8 @@ def check_backlog_connector(root: Path) -> list[Result]:
     return [
         warned(
             "backlog-connector",
-            "scripts/backlog.sh missing — /next ranks from git alone until "
-            "/init scaffolds the connector skeleton",
+            "scripts/backlog.sh does not exist, so /next ranks from git "
+            f"alone. {RUN_INIT}, which scaffolds the connector.",
         )
     ]
 
@@ -1946,11 +2184,21 @@ def check_layout_gate(project: Project) -> list[Result]:
     if gate is None:
         return [skipped("layout-gate", "no [gate] table (optional)")]
     if not isinstance(gate, dict):
-        return [failed("layout-gate", f"[gate] must be a table (got {gate!r})")]
+        return [
+            failed(
+                "layout-gate",
+                f"[gate] is {gate!r} in scripts/layout.toml, where a table is "
+                "expected. Write it as a [gate] table with command and verbs.",
+            )
+        ]
     problems: list[str] = []
     command = gate.get("command")
     if not (isinstance(command, str) and command.strip()):
-        problems.append(f"[gate] command must be a non-empty string (got {command!r})")
+        problems.append(
+            f"[gate] command is {_shown_value(command)}, where a non-empty "
+            "string is expected. Set it to the command that runs the "
+            "project's checks."
+        )
     verbs = gate.get("verbs")
     if not (
         isinstance(verbs, list)
@@ -1958,7 +2206,8 @@ def check_layout_gate(project: Project) -> list[Result]:
         and all(isinstance(verb, str) and verb for verb in verbs)
     ):
         problems.append(
-            f"[gate] verbs must be a non-empty list of strings (got {verbs!r})"
+            f"[gate] verbs is {_shown_value(verbs)}, where a non-empty list of strings "
+            "is expected. List the checks the gate command runs."
         )
     if problems:
         return [failed("layout-gate", problem) for problem in problems]
@@ -1984,9 +2233,9 @@ def check_layout_gate_command(manifest: Manifest, project: Project) -> list[Resu
     return [
         warned(
             "layout-gate-command",
-            f"[gate] command carries `{token}` — the gate still passes, and every "
-            "round rebuilds everything; remove the flag to let the build tool skip "
-            "unchanged work, or keep it on purpose",
+            f"the [gate] command carries `{token}`, so every round rebuilds "
+            "everything; the gate still passes. Remove the flag to let the "
+            "build tool skip unchanged work, or keep it on purpose.",
         )
         for token in found
     ]
@@ -2014,9 +2263,9 @@ def check_layout_gate_verbs(manifest: Manifest, project: Project) -> list[Result
         return [
             failed(
                 "layout-gate-verbs",
-                f"[gate] verbs lacks {', '.join(missing)} — the gate skill runs the "
-                "check but a build-pass cannot record an undeclared verb, so it "
-                "drops out unseen; add the verb(s) to scripts/layout.toml [gate]",
+                f"[gate] verbs in scripts/layout.toml lacks {', '.join(missing)}, "
+                "so the handoff log cannot record those checks, though the "
+                "gate runs them. Add them to [gate] verbs in that file.",
             )
         ]
     return [
@@ -2041,15 +2290,16 @@ def _budget_result(spec: FileSpec, budget: Budget, project: Project) -> Result:
     words = count_words((project.root / spec.path).read_text(encoding="utf-8"))
     if words <= ceiling:
         return passed("doc-budget", f"{spec.path} {words}/{ceiling} words ({source})")
-    remedy = "compact source-owned detail and superseded entries (doc-sync skill § Compaction)"
+    remedy = (
+        "Compact source-owned detail and superseded entries, as the doc-sync "
+        "skill's Compaction section describes"
+    )
     if budget.override_key is not None:
-        remedy += (
-            f", or raise {budget.override_key} in layout.toml [harness] deliberately"
-        )
+        remedy += f", or raise {budget.override_key} in scripts/layout.toml on purpose"
     return failed(
         "doc-budget",
-        f"{spec.path} is {words} words, over the {ceiling}-word ceiling "
-        f"({source}) — {remedy}",
+        f"{spec.path} holds {words} words, over its limit of {ceiling} "
+        f"({source}). {remedy}.",
     )
 
 
@@ -2078,10 +2328,11 @@ def check_field_tables(manifest: Manifest, root: Path) -> list[Result]:
         return [
             failed(
                 "field-tables",
-                f"{rel} has {len(hits)} field/parameter table(s) (line(s) {shown}) — "
-                "source is authoritative for field lists; replace each with a one-line "
-                "purpose summary plus a source pointer (document-writing § Prohibited "
-                "Patterns)",
+                f"{rel} holds {len(hits)} field or parameter table(s), at "
+                f"line(s) {shown}, and the source code is the authority for "
+                "such lists. Replace each with one line on its purpose and a "
+                "pointer to the source, as the document-writing skill's "
+                "Prohibited Patterns section asks.",
             )
         ]
     return [passed("field-tables", f"{rel}: no field/parameter tables")]
@@ -2105,9 +2356,10 @@ def check_req_acceptance(manifest: Manifest, root: Path) -> list[Result]:
         return [
             failed(
                 "req-acceptance",
-                f"{rel}: {len(orphans)} requirement(s) mentioned only in prose, with no "
-                f'"Done when" acceptance bullet: {", ".join(orphans[:5])} — give each a '
-                "tagged list item stating its bounded, testable contract",
+                f"{rel} mentions {len(orphans)} requirement(s) in prose "
+                f'alone, with no "Done when" list item: '
+                f"{', '.join(orphans[:5])}. Give each a tagged list item that "
+                "states its bounded, testable contract.",
             )
         ]
     return [
@@ -2129,11 +2381,136 @@ def check_marketplace_tools(project: Project) -> list[Result]:
     return [
         warned(
             "marketplace-tools",
-            "marketplace channel: the plugins serve Claude Code alone, so no "
-            f"agents are installed for {', '.join(unserved)} — a project that "
-            "uses another tool takes the copy or the manifest channel",
+            f"harness.tools names {', '.join(unserved)}, and the plugins "
+            "serve Claude Code alone, so no agents are installed for them. "
+            "Remove those names, or move the project to the copy or the "
+            "manifest channel.",
         )
     ]
+
+
+def _tools_in_force(spec: ReviewerSpec, project: Project) -> list[str]:
+    """Return the tools that decide where the skills sit: the declared list, else Claude Code and the surfaces on disk."""
+    declared = lookup(project.layout, "harness.tools")
+    if _is_string_list(declared):
+        return [tool for tool in declared if tool in spec.surfaces]
+    present = [
+        tool
+        for tool, surface in spec.surfaces.items()
+        if (project.root / surface.directory).is_dir()
+    ]
+    return list(dict.fromkeys([PLUGIN_TOOL, *present]))
+
+
+def check_skills_tree(manifest: Manifest, project: Project) -> list[Result]:
+    """Hold the skills folders to the tools: the home where they say, its copy equal to it, no link and no other folder."""
+    spec = manifest.reviewers
+    if spec is None or project.layout_fault is not None:
+        return []
+    if project.channel == "marketplace":
+        return [
+            skipped(
+                "skills-tree",
+                "marketplace channel: the plugin supplies the skills, so the "
+                "project holds no skills folder",
+            )
+        ]
+    root = project.root
+    linked = [folder for folder in SKILLS_FOLDERS if (root / folder).is_symlink()]
+    if linked:
+        return [
+            failed(
+                "skills-tree",
+                f"{folder} is a symbolic link, and the harness keeps skills "
+                "in real files, so the skills were not checked. Remove the "
+                f"link, then {_lower_first(RUN_MATERIALIZE)}.",
+            )
+            for folder in linked
+        ]
+    if not any((root / folder).is_dir() for folder in SKILLS_FOLDERS):
+        return [
+            skipped(
+                "skills-tree",
+                "no skills folder present — runtime not materialized in tree",
+            )
+        ]
+    folders = skills_folders(_tools_in_force(spec, project))
+    return _skills_folder_results(root, folders.home, folders.mirror)
+
+
+def _skills_folder_results(root: Path, home: str, mirror: str | None) -> list[Result]:
+    if not (root / home).is_dir():
+        # An install from before the home moved: its skills sit in the Claude
+        # folder alone.
+        return [
+            failed(
+                "skills-tree",
+                f"{home} does not exist, and the project's skills sit in "
+                f"{', '.join(f for f in SKILLS_FOLDERS if (root / f).is_dir())}, "
+                "where Copilot CLI, OpenCode, Mistral Vibe and Codex CLI do "
+                f"not all read them. {RUN_MATERIALIZE}, which moves the "
+                f"skills to {home}.",
+            )
+        ]
+    stray = [
+        folder
+        for folder in SKILLS_FOLDERS
+        if folder not in (home, mirror) and (root / folder).exists()
+    ]
+    if stray:
+        return [
+            failed(
+                "skills-tree",
+                f"{folder} exists, and the project's tools include no Claude "
+                f"Code, the one tool that reads it. {RUN_MATERIALIZE}, which "
+                f"removes {folder}; it stops on a file written there, to be "
+                f"moved to {home} or deleted first.",
+            )
+            for folder in stray
+        ]
+    if mirror is None:
+        return [passed("skills-tree", f"the skills sit in {home}")]
+    return [_skills_mirror_result(root, home, mirror)]
+
+
+def _skills_mirror_result(root: Path, home: str, mirror: str) -> Result:
+    """Hold Claude Code's copy to the home: the same files with the same bytes."""
+    rewrite = f"{RUN_MATERIALIZE}, which rewrites {mirror} from {home}"
+    if not (root / mirror).is_dir():
+        return failed(
+            "skills-tree",
+            f"{mirror} does not exist, so Claude Code finds no skill. {rewrite}.",
+        )
+    state = copy_state(root / home, root / mirror)
+    if state.edited:
+        return failed(
+            "skills-tree",
+            f"{mirror} was edited: {_skills_named(state.edited)}. Claude "
+            "Code reads other skill text there than the other tools, and the "
+            f"install stops on it. Move the edit to {home} first, or delete "
+            f"the file in {mirror}. {rewrite}.",
+        )
+    if state.stale:
+        return failed(
+            "skills-tree",
+            f"{mirror} is stale: {home} changed in "
+            f"{_skills_named(state.stale)}, so Claude Code reads older skill "
+            f"text than the other tools. {rewrite}.",
+        )
+    return passed(
+        "skills-tree",
+        f"the skills sit in {home}, and {mirror} is Claude Code's copy of "
+        f"it. Skills are edited in {home}: the install stops on a file "
+        f"written in {mirror} and names it",
+    )
+
+
+def _skills_named(paths: Sequence[str]) -> str:
+    """Return the skills these paths belong to, the first three by name and the rest as a count."""
+    names = list(dict.fromkeys(printable(rel.split("/", 1)[0]) for rel in paths))
+    shown = ", ".join(names[:3])
+    more = len(names) - 3
+    return f"the skill(s) {shown}" + (f" and {more} more" if more > 0 else "")
 
 
 def check_vibe_config(manifest: Manifest, project: Project) -> list[Result]:
@@ -2151,8 +2528,8 @@ def check_vibe_config(manifest: Manifest, project: Project) -> list[Result]:
         return [
             skipped(
                 "vibe-config",
-                "marketplace channel: no plugin serves Mistral Vibe, so no "
-                "skills tree sits in the project to bridge",
+                "marketplace channel: no plugin serves Mistral Vibe, so the "
+                "project holds no skills folder for it",
             )
         ]
     path = project.root / VIBE_CONFIG
@@ -2160,31 +2537,47 @@ def check_vibe_config(manifest: Manifest, project: Project) -> list[Result]:
         return [
             failed(
                 "vibe-config",
-                f"{VIBE_CONFIG} missing — Mistral Vibe finds no skill under "
-                f"{VIBE_SKILLS_PATH}/ without it; run /init, which scaffolds the file",
+                f"{VIBE_CONFIG} does not exist, so Mistral Vibe asks before "
+                f"each handoff engine command. {RUN_INIT}, which scaffolds "
+                "the file.",
             )
         ]
     try:
         config = tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
-        return [failed("vibe-config", f"{VIBE_CONFIG} unreadable: {exc}")]
+        return [
+            failed(
+                "vibe-config",
+                f"{VIBE_CONFIG} could not be read ({exc}), so the Vibe "
+                "settings were not checked. Make the file readable and "
+                "valid TOML.",
+            )
+        ]
     return [
-        _vibe_skill_paths_result(config),
+        *_vibe_skill_paths_results(config),
         _vibe_allowlist_result(config),
         *_vibe_hook_results(project.root),
     ]
 
 
-def _vibe_skill_paths_result(config: Table) -> Result:
+def _vibe_skill_paths_results(config: Table) -> list[Result]:
+    """Advise when skill_paths still names a skills folder: Vibe reads the home itself."""
     paths = lookup(config, "skill_paths")
-    names = paths if _is_string_list(paths) else []
-    if any(name.removeprefix("./").rstrip("/") == VIBE_SKILLS_PATH for name in names):
-        return passed("vibe-config", f"skill_paths names {VIBE_SKILLS_PATH}")
-    return failed(
-        "vibe-config",
-        f"{VIBE_CONFIG} skill_paths lacks {VIBE_SKILLS_PATH!r} — Mistral Vibe "
-        f'finds no harness skill; add skill_paths = ["{VIBE_SKILLS_PATH}"]',
+    named = sorted(
+        {
+            name.removeprefix("./").rstrip("/")
+            for name in (paths if _is_string_list(paths) else [])
+        }.intersection(SKILLS_FOLDERS)
     )
+    return [
+        warned(
+            "vibe-config",
+            f"skill_paths in {VIBE_CONFIG} names {folder}, and Mistral Vibe "
+            f"reads the skills from {SKILLS_FOLDERS[0]} without an entry. "
+            f"Delete the entry {folder!r} from skill_paths in that file.",
+        )
+        for folder in named
+    ]
 
 
 def _vibe_hook_results(root: Path) -> list[Result]:
@@ -2206,11 +2599,11 @@ def _vibe_hook_results(root: Path) -> list[Result]:
         warned(
             "vibe-config",
             f"{VIBE_HOOKS} registers no strict {VIBE_GUARD_EVENT} hook on "
-            f"{guard.match} running {guard.script} — a Mistral "
-            f"Vibe session can {guard.exposure}; add "
+            f"{guard.match} that runs {guard.script}, so a Mistral "
+            f"Vibe session can {guard.exposure}. Add "
             f'a [[hooks]] entry with type = "{VIBE_GUARD_EVENT}", '
             f'match = "{guard.match}", strict = true and '
-            f'command = "python3 {guard.script}"',
+            f'command = "python3 {guard.script}".',
         )
         for guard in VIBE_GUARDS
         if not any(_registers_vibe_guard(entry, guard) for entry in entries)
@@ -2258,10 +2651,261 @@ def _vibe_allowlist_result(config: Table) -> Result:
         return passed("vibe-config", f"bash allowlist covers {VIBE_ENGINE_COMMAND}")
     return failed(
         "vibe-config",
-        f"{VIBE_CONFIG} [tools.bash] allowlist lacks {VIBE_ENGINE_COMMAND!r} — "
-        "every engine command asks for approval, and a headless run denies it; "
-        "add the entry",
+        f"the [tools.bash] allowlist in {VIBE_CONFIG} lacks "
+        f"{VIBE_ENGINE_COMMAND!r}, so every engine command asks for approval "
+        "and a headless run denies it. Add that entry to the allowlist.",
     )
+
+
+def check_codex_config(manifest: Manifest, project: Project) -> list[Result]:
+    """Check the project files Codex CLI needs to reach the guards and the rules file."""
+    spec = manifest.reviewers
+    if spec is None:
+        return []
+    # A project that never chose Codex carries no row: the tool counts only
+    # when the layout declares it or its agent directory is on disk.
+    declared = lookup(project.layout, "harness.tools")
+    chosen = _is_string_list(declared) and CODEX_TOOL in declared
+    if not chosen and not (project.root / spec.surfaces[CODEX_TOOL].directory).is_dir():
+        return []
+    if project.channel == "marketplace":
+        return [
+            skipped(
+                "codex-config",
+                "marketplace channel: no plugin serves Codex CLI, so the "
+                "project holds no hook file for it",
+            )
+        ]
+    root = project.root
+    return [
+        *_codex_rules_file_results(root),
+        *_codex_agent_cap_results(root),
+        *_codex_hook_results(root),
+    ]
+
+
+def _codex_rules_file_results(root: Path) -> list[Result]:
+    results = []
+    override = root / CODEX_RULES_OVERRIDE
+    if override.is_symlink() or override.exists():
+        results.append(
+            failed(
+                "codex-config",
+                f"{CODEX_RULES_OVERRIDE} exists, and Codex CLI reads it in place "
+                f"of {RULES_FILE}, so a Codex session misses the project's "
+                f"rules. Move its content into {RULES_FILE}, then delete it.",
+            )
+        )
+    try:
+        size = (root / RULES_FILE).stat().st_size
+    except OSError:
+        return results
+    if size > CODEX_RULES_FILE_BYTES:
+        results.append(
+            warned(
+                "codex-config",
+                f"{RULES_FILE} holds {size} bytes, and Codex CLI reads "
+                f"{CODEX_RULES_FILE_BYTES} bytes of project rules files, so a "
+                f"Codex session gets the file cut short. Shorten {RULES_FILE}, "
+                f"or set project_doc_max_bytes in {CODEX_CONFIG}.",
+            )
+        )
+    return results
+
+
+def _codex_agent_cap_results(root: Path) -> list[Result]:
+    """Advise when the project config leaves the cap on open agents at Codex's default."""
+    config = _bounded_table(root / CODEX_CONFIG, tomllib.loads)
+    caps = [lookup(config, key) for key in CODEX_AGENT_CAP_KEYS]
+    if any(
+        isinstance(cap, int)
+        and not isinstance(cap, bool)
+        and cap > CODEX_DEFAULT_OPEN_AGENTS
+        for cap in caps
+    ):
+        return []
+    return [
+        warned(
+            "codex-config",
+            f"{CODEX_CONFIG} sets no {CODEX_AGENT_CAP_KEYS[0]} above "
+            f"{CODEX_DEFAULT_OPEN_AGENTS}, so a Codex session holds at most "
+            f"{CODEX_DEFAULT_OPEN_AGENTS} agents open, finished ones "
+            f"included, and one slice starts more. {RUN_INIT}, which "
+            "scaffolds a missing file, or add the key under [agents] in an "
+            "existing one.",
+        )
+    ]
+
+
+def _bounded_table(path: Path, parse: Callable[[str], object]) -> Table:
+    """Return a project file parsed as a table; empty when it is absent, too long or unreadable."""
+    # A project file is untrusted input: only a regular file is read, and
+    # only to the bound.
+    try:
+        if not path.is_file():
+            return {}
+        with path.open("rb") as handle:
+            raw = handle.read(SETTINGS_READ_LIMIT + 1)
+        if len(raw) > SETTINGS_READ_LIMIT:
+            return {}
+        parsed = parse(raw.decode("utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def _codex_hook_results(root: Path) -> list[Result]:
+    """Advise once per guard the hook file does not register, and state what the doctor cannot see."""
+    events = _bounded_table(root / CODEX_HOOKS, json.loads).get("hooks")
+    results = [
+        warned(
+            "codex-config",
+            f"{CODEX_HOOKS} registers no {guard.event} hook"
+            f"{' on ' + ' and '.join(guard.tools) if guard.tools else ''} that "
+            f"runs {guard.script}{' ' + guard.mode if guard.mode else ''}, so "
+            f"a Codex session can {guard.exposure}. "
+            f"Copy the entry from harness/init/core/{CODEX_HOOKS} in the "
+            "reference.",
+        )
+        for guard in CODEX_GUARDS
+        if not _registers_codex_guard(events, guard)
+    ]
+    if not results:
+        # Observed on Codex CLI 0.177.3: a project hook did not run until it
+        # was trusted. That trust sits outside the project.
+        results.append(
+            passed(
+                "codex-config",
+                f"{CODEX_HOOKS} registers the {len(CODEX_GUARDS)} harness "
+                "entries. Codex CLI skips a project hook until it is "
+                "trusted, and the doctor cannot see that trust: this row "
+                "passes with every guard skipped",
+            )
+        )
+    if not (root / ".git").exists():
+        results.append(
+            warned(
+                "codex-config",
+                f"the hook commands in {CODEX_HOOKS} find their scripts from "
+                "the top folder of the git repository, and this project is "
+                "not one, so no guard script is found and every spawn is "
+                "denied. Make the project a repository of its own, or write "
+                "each script's own path into the commands.",
+            )
+        )
+    return results
+
+
+def _registers_codex_guard(events: object, guard: CodexGuard) -> bool:
+    groups = events.get(guard.event) if isinstance(events, dict) else None
+    running = [
+        group
+        for group in (groups if isinstance(groups, list) else [])
+        if isinstance(group, dict) and _codex_group_runs(group.get("hooks"), guard)
+    ]
+    if not guard.tools:
+        return bool(running)
+    return all(
+        any(_codex_matcher_selects(group.get("matcher"), tool) for group in running)
+        for tool in guard.tools
+    )
+
+
+def _codex_matcher_selects(matcher: object, tool: str) -> bool:
+    """Tell whether a hook group's matcher selects the tool: absent or a star selects all, else one of its alternatives names it."""
+    if matcher is None or matcher in ("", "*", ".*"):
+        return True
+    if not isinstance(matcher, str) or len(matcher) > CODEX_MATCHER_CHARS:
+        return False
+    # The matcher is the project's text and is never run as a pattern: its
+    # alternatives are compared as plain names.
+    return tool in matcher.split("|")
+
+
+def _codex_group_runs(hooks: object, guard: CodexGuard) -> bool:
+    return any(
+        isinstance(hook, dict)
+        and isinstance(hook.get("command"), str)
+        and re.search(
+            rf"(?<![\w.-]){re.escape(guard.script)}(?![\w.-])", hook["command"]
+        )
+        and _codex_command_runs_mode(hook["command"], guard)
+        for hook in (hooks if isinstance(hooks, list) else [])
+    )
+
+
+def _codex_command_runs_mode(command: str, guard: CodexGuard) -> bool:
+    """Tell whether every run of the guard's script in a hook command is in the guard's mode."""
+    if not guard.mode:
+        return True
+    modes = {
+        _codex_mode_of(argument)
+        for argument in _codex_script_arguments(command, guard.script)
+    }
+    return modes == {guard.mode}
+
+
+def _codex_mode_of(argument: str | None) -> str:
+    """Return the mode the guard runs in for an argument; empty when the argument is known at run time alone."""
+    if argument is None:
+        return CODEX_SPAWN_MODE
+    if "$" in argument or "`" in argument:
+        return ""
+    # The guard reads an argument that names no mode as the spawn mode.
+    return argument if argument in CODEX_GUARD_MODES else CODEX_SPAWN_MODE
+
+
+def _codex_script_arguments(command: str, script: str) -> list[str | None]:
+    """Return the first argument of each run of the script in a hook command; None for a run without one."""
+    arguments: list[str | None] = []
+    holders: set[str] = set()
+    for words in _codex_simple_commands(command):
+        rest = list(words)
+        while rest and (assigned := _CODEX_ASSIGNMENT.fullmatch(rest[0])):
+            rest.pop(0)
+            if _codex_names_script(assigned.group(2), script, holders):
+                holders.add(assigned.group(1))
+        while rest and rest[0] in _CODEX_LEADING_WORDS:
+            rest.pop(0)
+        if rest and _CODEX_INTERPRETER.fullmatch(rest[0]):
+            rest.pop(0)
+            while rest and rest[0].startswith("-"):
+                rest.pop(0)
+        if rest and _codex_names_script(rest[0], script, holders):
+            arguments.append(rest[1] if len(rest) > 1 else None)
+    return arguments
+
+
+def _codex_names_script(word: str, script: str, holders: set[str]) -> bool:
+    variable = _CODEX_VARIABLE.fullmatch(word)
+    if variable is not None:
+        return (variable.group(1) or variable.group(2)) in holders
+    return word == script or word.endswith("/" + script)
+
+
+def _codex_simple_commands(command: str) -> Iterator[list[str]]:
+    """Yield the words of each simple command, as a POSIX shell splits the text; none when it cannot be split."""
+    lexer = shlex.shlex(
+        command.replace("\\\n", " ").replace("\n", " ; "),
+        posix=True,
+        punctuation_chars=True,
+    )
+    lexer.whitespace_split = True
+    try:
+        tokens = list(lexer)
+    except ValueError:
+        return
+    words: list[str] = []
+    for token in tokens:
+        if set(token) <= _CODEX_PUNCTUATION or token in _CODEX_COMMAND_BREAKS:
+            # A redirection ends the arguments as a separator does.
+            if words:
+                yield words
+            words = []
+        else:
+            words.append(token)
+    if words:
+        yield words
 
 
 def check_version_skew(root: Path, version_date_file: Path) -> list[Result]:
@@ -2278,8 +2922,8 @@ def check_version_skew(root: Path, version_date_file: Path) -> list[Result]:
     return [
         warned(
             "version-skew",
-            f"project engines stamped {stamp_date}, plugin is {plugin_date} — "
-            + _skew_hint(stamp_date, plugin_date),
+            f"AGENTS.md records a harness of {stamp_date}, and the plugin is "
+            f"from {plugin_date}. " + _skew_hint(stamp_date, plugin_date),
         )
     ]
 
@@ -2311,18 +2955,13 @@ def _stamp_date(root: Path) -> str:
 
 
 def _skew_hint(stamp_date: str, plugin_date: str) -> str:
-    # ISO dates order lexically, so the hint names the stale side.
+    # ISO dates order lexically, so the hint gives the stale side's action.
     if stamp_date < plugin_date:
         return (
-            "the plugin updated and the project did not; run the plugin's "
-            "materialize skill so the engine sliver and managed "
-            "chapters match the plugin surfaces"
+            "Run /agent-team:materialize, which brings the project's "
+            "engines and AGENTS.md chapters up to the plugin."
         )
-    return (
-        "the project engines are newer than the plugin — update the "
-        "plugin from the marketplace, then run its "
-        "materialize skill"
-    )
+    return "Update the plugin from the marketplace, then run /agent-team:materialize."
 
 
 def run(
@@ -2356,7 +2995,9 @@ def run(
     results.extend(check_hook_registration(root, project.channel))
     results.extend(check_marketplace_tools(project))
     results.extend(check_suites(project))
+    results.extend(check_skills_tree(manifest, project))
     results.extend(check_vibe_config(manifest, project))
+    results.extend(check_codex_config(manifest, project))
     results.extend(check_required_chapters(root))
     results.extend(check_harness_stamp(root))
     results.extend(check_rules_file_shadow(root))
@@ -2514,6 +3155,16 @@ def render_report(results: Sequence[Result], *, as_json: bool) -> str:
     return f"{lines}\n{failures} failure(s), {len(results)} check(s)"
 
 
+def _manifest_defect(exc: Exception) -> str:
+    # A missing key arrives as the bare key; every other defect as a sentence.
+    return f"it has no key {exc}" if isinstance(exc, KeyError) else str(exc)
+
+
+def _shown_value(value: object) -> str:
+    # An absent key reads as "not set", never as Python's None.
+    return "not set" if value is None else repr(value)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the doctor from the command line and return its exit code."""
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
@@ -2545,9 +3196,22 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.write(f"doctor: {exc}\n")
         return NO_PROJECT_EXIT
     try:
+        read_manifest(args.manifest)
+    except (OSError, tomllib.TOMLDecodeError, KeyError, TypeError, re.error) as exc:
+        sys.stderr.write(
+            f"doctor: the expectations file {printable(str(args.manifest))} "
+            f"could not be used ({printable(_manifest_defect(exc))}), so no "
+            f"check ran. {RUN_MATERIALIZE}, which restores the file.\n"
+        )
+        return 2
+    try:
         results = run(root, args.manifest, args.plugin_version_date)
     except (OSError, tomllib.TOMLDecodeError, KeyError, TypeError, re.error) as exc:
-        sys.stderr.write(f"doctor: {exc}\n")
+        sys.stderr.write(
+            "doctor: the checks stopped on an error and printed no result "
+            f"({printable(str(exc))}). Resolve what the error names, then "
+            "run the doctor again.\n"
+        )
         return 2
     print(render_report(results, as_json=args.json))
     return 1 if any(result.status == FAIL for result in results) else 0

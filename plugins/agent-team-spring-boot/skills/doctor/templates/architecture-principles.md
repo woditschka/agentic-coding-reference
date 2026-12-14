@@ -76,7 +76,7 @@ Direct mapping has two gates: the project owns both ends, **and** the stored sha
 
 ## Language Realization
 
-<!-- How this project implements the catalog in its language and framework: the construct that realizes each pattern, and where each kind of logic is placed. A stack that ships a realization fills this section at init from `.claude/skills/doctor/templates/architecture-principles.realization.md`; otherwise the owner writes it. -->
+<!-- How this project implements the catalog in its language and framework: the construct that realizes each pattern, and where each kind of logic is placed. A stack that ships a realization fills this section at init from `.agents/skills/doctor/templates/architecture-principles.realization.md`; otherwise the owner writes it. -->
 
 ## Naming
 
