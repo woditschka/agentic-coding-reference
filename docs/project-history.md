@@ -232,3 +232,4 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-12-13** — Refuse the patch tool to every Codex CLI agent that changes no file; the doctor checks each guard entry's mode ([ADR](adr/2026-12-12-codex-cli-as-a-fifth-tool.md)).
 - **2026-12-13** — Refuse a route override that names no agent of the project ([ADR](adr/2026-12-13-an-override-names-an-agent-of-the-project.md)).
 - **2026-12-13** — Rewrite the managed rules chapter with each section's intent first; `owners-page-param` passed in four of four runs across Claude Code, Codex CLI and Mistral Vibe.
+- **2026-12-14** — Record runs of a tagged version on Codex CLI and Mistral Vibe as run folders, shown on a tools page beside the Claude Code trend ([ADR](adr/2026-12-14-the-bench-records-tagged-runs-on-codex-cli-and-mistral-vibe.md)).

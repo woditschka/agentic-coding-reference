@@ -25,6 +25,7 @@ import math
 import os
 import re
 import shutil
+import stat
 import statistics
 import subprocess
 import sys
@@ -244,6 +245,10 @@ def _task_from_manifest(task_dir: Path, raw: dict[str, Any]) -> Task:
         req_prefix=req_prefix,
         decisions=decisions,
     )
+    # A run on another tool carries the tool at the end of its folder's task
+    # part, so a task named that way would read as another task's run.
+    if task.id.endswith(tuple(f"-{tool}" for tool in summarize.OTHER_TOOLS)):
+        raise RuntimeError(f"task {task.id}: a task id never ends in a tool's name")
     if (task.kind == KIND_REFUSAL) != (not task.oracles):
         raise RuntimeError(
             f"task {task.id}: a refusal task carries no [[oracle]] table, "
@@ -471,7 +476,7 @@ def _copy_dev_source(src: Path) -> None:
         shutil.copy2(source_file, dest)
 
 
-def _clone_tag_source(version: VersionRef, src: Path) -> None:
+def clone_tag_source(version: VersionRef, src: Path) -> None:
     """Clone the tag into the source without its history."""
     clone = sh(
         [
@@ -505,7 +510,7 @@ def build_marketplace_source(version: VersionRef) -> Path:
         shutil.rmtree(src)
     src.parent.mkdir(parents=True, exist_ok=True)
     if version.kind == "tag":
-        _clone_tag_source(version, src)
+        clone_tag_source(version, src)
     else:
         _copy_dev_source(src)
     shutil.rmtree(src / "evals", ignore_errors=True)
@@ -1701,16 +1706,35 @@ def collect_handoff(workdir: Path, out_dir: Path, log: Path) -> int:
     """Copy the handoff ledger into the run folder and return its record count."""
     # A ledger over the cap is not a pipeline, and copying it would bloat
     # the committed folder.
-    source = workdir / ".scratch" / "handoff.jsonl"
-    if not source.is_file():
+    # The session writes this path. A link at the folder or at the file
+    # would copy a file of the host into a folder that is committed, so
+    # neither is followed, and only a regular file is read, once.
+    try:
+        folder = os.open(
+            workdir / ".scratch", os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY
+        )
+    except OSError:
         return 0
-    if source.stat().st_size > MAX_LEDGER_BYTES:
+    try:
+        descriptor = os.open(
+            "handoff.jsonl",
+            os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+            dir_fd=folder,
+        )
+    except OSError:
+        return 0
+    finally:
+        os.close(folder)
+    with os.fdopen(descriptor, "rb") as handle:
+        if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+            log_to(log, "handoff ledger", "not a regular file — not copied")
+            return 0
+        content = handle.read(MAX_LEDGER_BYTES + 1)
+    if len(content) > MAX_LEDGER_BYTES:
         log_to(log, "handoff ledger", f"over {MAX_LEDGER_BYTES} bytes — not copied")
         return 0
-    shutil.copy2(source, out_dir / "handoff.jsonl")
-    return sum(
-        1 for line in source.read_text(encoding="utf-8").splitlines() if line.strip()
-    )
+    (out_dir / "handoff.jsonl").write_bytes(content)
+    return sum(1 for line in content.splitlines() if line.strip())
 
 
 def collect_egress_log(mode: ExecMode, out_dir: Path) -> None:
@@ -1720,7 +1744,12 @@ def collect_egress_log(mode: ExecMode, out_dir: Path) -> None:
     if mode.name != "claude-dev":
         return
     home = Path(os.environ.get("CLAUDE_DEV_HOME", Path.home() / ".config/claude-dev"))
-    source = home / "last-egress.log"
+    copy_egress_records(home, out_dir)
+
+
+def copy_egress_records(launcher_home: Path, out_dir: Path) -> None:
+    """Copy the access records of a launcher's last session into the run folder."""
+    source = launcher_home / "last-egress.log"
     if not source.is_file():
         return
     records = [
@@ -1803,25 +1832,44 @@ def route_decision(workdir: Path) -> str | None:
     """Return the routing engine's post-session decision, or None when it cannot decide."""
     # `dispatch` marks a pipeline that ended with work still owed; `blocked`
     # marks a designed halt.
-    engine = f"{engine_dir(workdir)}/handoff.py"
-    if not (workdir / engine).is_file():
-        return None
-    proc = subprocess.run(
-        [sys.executable, engine, "route"],
-        cwd=workdir,
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
-    )
+    return route_answer(workdir)[0]
+
+
+def route_answer(
+    workdir: Path, engine: Path | None = None
+) -> tuple[str | None, str | None]:
+    """Return the routing engine's post-session decision and the rule it names, None for each it does not state.
+
+    The engine is the workspace's own unless one is named: a copy outside
+    the workspace is one the session could not change.
+    """
+    script = engine or workdir / engine_dir(workdir) / "handoff.py"
+    if not script.is_file():
+        return None, None
+    try:
+        proc = subprocess.run(
+            [sys.executable, str(script), "route"],
+            cwd=workdir,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return None, None
     if proc.returncode != 0:
-        return None
+        return None, None
     try:
         decision = json.loads(proc.stdout)
     except ValueError:
-        return None
-    value = decision.get("decision") if isinstance(decision, dict) else None
-    return value if isinstance(value, str) else None
+        return None, None
+    if not isinstance(decision, dict):
+        return None, None
+    value, rule = decision.get("decision"), decision.get("rule")
+    return (
+        value if isinstance(value, str) else None,
+        rule if isinstance(rule, str) else None,
+    )
 
 
 UsageRow = tuple[Any, dict[str, Any]]
@@ -2908,8 +2956,11 @@ def _collect(cell: CellRun, result: dict[str, Any], session_id: str | None) -> N
         # summarize's parser is the single grader-verdict reader.
         "grader_verdict": guard(summarize.ledger_grader_verdict, cell.out_dir),
         "consultation_requests": guard(consultation_requests, cell.out_dir) or 0,
-        "route_decision": guard(route_decision, cell.workdir),
     }
+    # The rule tells the end of a slice from a standing halt: both block.
+    route, rule = guard(route_answer, cell.workdir) or (None, None)
+    result["pipeline"]["route_decision"] = route
+    result["pipeline"]["route_rule"] = rule
     if costs is not None:
         result["agent"]["accounted"] = costs["total"]
         result["agent"]["models"] = costs["models"]
@@ -3349,12 +3400,24 @@ def _best_rebuild(
     return best
 
 
+def _claude_folder(out_dir: Path) -> bool:
+    """Tell whether a run folder's manifest names Claude Code, the one tool with transcripts to re-read and a judge."""
+    try:
+        manifest = json.loads((out_dir / "manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return True
+    return (
+        not isinstance(manifest, dict)
+        or summarize.manifest_tool(manifest) == summarize.TOOL_CLAUDE
+    )
+
+
 def do_recost_runs(acc: ModuleType) -> int:
     """Rebuild every committed run's costs from its saved transcripts."""
     # The matching transcript dir is the exact run name or an
     # attempt-suffixed sibling; a run without a usable transcript keeps its
     # recorded figures and is skipped loudly.
-    fixed = skipped = 0
+    fixed = skipped = other_tools = 0
     for result_path in sorted(RUNS_DIR.glob("*/*/result.json")):
         out_dir = result_path.parent
         version, run_name = out_dir.parent.name, out_dir.name
@@ -3363,6 +3426,9 @@ def do_recost_runs(acc: ModuleType) -> int:
         except ValueError:
             print(f"  SKIP {version}/{run_name}: unreadable result.json")
             skipped += 1
+            continue
+        if not _claude_folder(out_dir):
+            other_tools += 1
             continue
         reported = (result.get("agent") or {}).get("total_cost_usd")
         self_report = float(reported) if isinstance(reported, (int, float)) else None
@@ -3384,7 +3450,10 @@ def do_recost_runs(acc: ModuleType) -> int:
         agent["models"] = best[1]["models"]
         write_json(result_path, result)
         fixed += 1
-    print(f"recost: {fixed} run(s) rebuilt, {skipped} skipped")
+    print(
+        f"recost: {fixed} run(s) rebuilt, {skipped} skipped,"
+        f" {other_tools} on another tool left as recorded"
+    )
     return 0
 
 
@@ -3427,6 +3496,9 @@ def _judge_candidates(
         except (OSError, ValueError):
             continue
         if scope.tasks and (manifest.get("task") or {}).get("id") not in scope.tasks:
+            continue
+        # A run on another tool carries no judged score.
+        if summarize.manifest_tool(manifest) != summarize.TOOL_CLAUDE:
             continue
         if (manifest.get("task") or {}).get("kind") == KIND_REFUSAL:
             print(f"  SKIP {out_dir.name}: refusal task — no judgeable change")

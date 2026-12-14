@@ -32,6 +32,7 @@ TASKS_DIR = EVALS / "tasks"
 JUDGE_DIR = EVALS / "judge"
 TREND = EVALS / "results" / "TREND.md"
 TREND_DEV = EVALS / "results" / "TREND-dev.md"
+TOOLS_PAGE = EVALS / "results" / "TOOLS.md"
 TREND_DATA = EVALS / "results" / "trend-data.json"
 NOTES = EVALS / "results" / "notes.toml"
 
@@ -163,6 +164,27 @@ _SWEEP_BULLETS = (
 # The refusal task kind, graded by the recorded diff rather than a held-out
 # oracle. The constant lives here because run_eval imports this module.
 KIND_REFUSAL = "refusal"
+# The tool a run folder ran on. A manifest that names none is a Claude Code
+# run, and so is a folder name without a tool: the trend's folders keep both.
+TOOL_CLAUDE = "claude"
+OTHER_TOOLS = ("codex", "vibe")
+TOOL_TITLES = {
+    TOOL_CLAUDE: "Claude Code",
+    "codex": "Codex CLI",
+    "vibe": "Mistral Vibe",
+}
+# How a run ended, read from the router's answer after the session: the
+# slice is complete, a recorded halt stands, a limit ended the session, or
+# anything else. A run that broke and a run with work owed are both open.
+OUTCOME_FINISHED = "finished"
+OUTCOME_PAUSED = "paused"
+OUTCOME_CUT = "cut"
+OUTCOME_OPEN = "open"
+OUTCOMES = (OUTCOME_FINISHED, OUTCOME_PAUSED, OUTCOME_CUT, OUTCOME_OPEN)
+STATUS_TIMEOUT = "timeout"
+RULE_FEATURE_COMPLETE = "feature-complete"
+# The rule the router names while a recorded halt has no answer.
+RULE_HALT_STANDING = "halt-standing"
 
 # The result.json schema stamp the runner writes and this reader expects.
 RESULT_SCHEMA = 1
@@ -680,6 +702,21 @@ class Run:
     # The current completion rule over the folder's committed ledger, kept
     # for a bar-1 run only. It feeds the Bar versions section and no bar.
     ledger_incomplete: str | None = None
+    # The tool the run ran on, from the manifest.
+    tool: str = TOOL_CLAUDE
+    # How the run ended (`run_outcome`): the result's own word where it
+    # states one, else the reading of its status and the router's rule.
+    # None on a run that recorded no router rule and no limit.
+    outcome: str | None = None
+    # The rule the router named after the session; None on a run recorded
+    # before the field existed.
+    route_rule: str | None = None
+    # The rule of the ledger's last routing decision; None without one.
+    closing_rule: str | None = None
+    # The tool's own version line and the session's time limit in minutes,
+    # from the manifest.
+    tool_version: str = ""
+    time_limit: int | None = None
 
     @property
     def let_through(self) -> str | None:
@@ -1101,6 +1138,37 @@ def _field(record: dict[str, object], path: tuple[str, ...]) -> object:
     return value
 
 
+def manifest_tool(manifest: Mapping[str, object]) -> str | None:
+    """Return the tool a manifest names, Claude Code when it names none, None for an unknown one."""
+    tool = manifest.get("tool", TOOL_CLAUDE)
+    return tool if isinstance(tool, str) and tool in TOOL_TITLES else None
+
+
+def closing_rule(records: Iterable[Mapping[str, object]]) -> str | None:
+    """Return the rule of a ledger's last routing decision, or None without one."""
+    rule: str | None = None
+    for record in records:
+        if record.get("type") == "route-decision":
+            rule = _str_or_none(record.get("rule"))
+    # Agent-authored, and bound for a table cell.
+    return None if rule is None else rule[:MAX_LABEL_CHARS]
+
+
+def run_outcome(status: str, route_rule: str | None) -> str | None:
+    """Name how a run ended, or None when its record cannot tell."""
+    # A limit that ended the session outranks the router's answer: the tree
+    # and the ledger are as the limit left them.
+    if status == STATUS_TIMEOUT:
+        return OUTCOME_CUT
+    if route_rule is None:
+        return None
+    if route_rule == RULE_FEATURE_COMPLETE:
+        return OUTCOME_FINISHED
+    if route_rule == RULE_HALT_STANDING:
+        return OUTCOME_PAUSED
+    return OUTCOME_OPEN
+
+
 def _placement_refusal(folder: Path, manifest: dict[str, object]) -> str | None:
     """Name why a folder's place disagrees with its manifest, or None."""
     version = _table(manifest, "version")
@@ -1108,13 +1176,23 @@ def _placement_refusal(folder: Path, manifest: dict[str, object]) -> str | None:
     directory = folder.parent.name
     if label != directory:
         return f"manifest label {scrub(str(label))!r} under directory {directory!r}"
+    tool = manifest_tool(manifest)
+    if tool is None:
+        return f"manifest names an unknown tool {scrub(str(manifest.get('tool')))!r}"
     task = _table(manifest, "task").get("id")
     rep = _int_or_none(manifest.get("rep"))
-    name = rf"{_RUN_DAY}-{re.escape(str(task))}-r{rep}"
+    infix = "" if tool == TOOL_CLAUDE else f"-{tool}"
+    name = rf"{_RUN_DAY}-{re.escape(str(task))}{infix}-r{rep}"
     if not isinstance(task, str) or rep is None or not re.fullmatch(name, folder.name):
-        return "folder name is not <date>-<task>-r<rep> of its manifest"
+        return "folder name is not <date>-<task>[-<tool>]-r<rep> of its manifest"
     if directory.startswith(DEV_LABEL_PREFIX):
-        return None
+        # A run on another tool is recorded for a tagged version alone.
+        return None if tool == TOOL_CLAUDE else f"a {tool} run under a dev label"
+    return _tag_refusal(directory, version)
+
+
+def _tag_refusal(directory: str, version: dict[str, object]) -> str | None:
+    """Name why a manifest's version does not belong in a tag directory, or None."""
     # A dev folder copied beside the tagged rows keeps its manifest's kind
     # and the version it installed, whatever its label was edited to.
     if version.get("kind") != TAG_KIND:
@@ -1215,6 +1293,12 @@ def _run_from_folder(
         route=route,
     )
     bar = bar_version(result, started)
+    records = ledger_records(folder)
+    closing = closing_rule(records)
+    stated = result.get("outcome")
+    route_rule = _str_or_none(pipeline.get("route_rule"))
+    if route_rule is not None:
+        route_rule = route_rule[:MAX_LABEL_CHARS]
     return Run(
         folder=folder.relative_to(RUNS_DIR.parent).as_posix(),
         rep=_int_or_none(manifest.get("rep")) or 0,
@@ -1254,12 +1338,20 @@ def _run_from_folder(
         known_defects=_known_defects(folder, task_id, probes_by_task),
         scope=_scope(folder),
         stalled=run_stalled(outcome, folder),
-        gate_verbs=gate_verbs_run(ledger_records(folder)),
+        gate_verbs=gate_verbs_run(records),
         bar=bar,
         incomplete=completion_label(result, outcome.kind, started),
         ledger_incomplete=ledger_completion_label(folder, result, outcome.kind)
         if bar < BAR_FINISHED_PIPELINE
         else None,
+        tool=manifest_tool(manifest) or TOOL_CLAUDE,
+        outcome=stated
+        if isinstance(stated, str) and stated in OUTCOMES
+        else run_outcome(outcome.status, route_rule),
+        route_rule=route_rule,
+        closing_rule=closing,
+        tool_version=_str_or_none(manifest.get("tool_version")) or "",
+        time_limit=_int_or_none(manifest.get("timeout_minutes")),
     )
 
 
@@ -1267,24 +1359,30 @@ def scan_runs() -> tuple[list[Run], list[Unloaded]]:
     """Load every run folder on record, and name each folder that does not load."""
     # A folder that renders nowhere is named: a silent skip would contradict
     # the every-run-persists rule. A second folder for one (version, pin,
-    # task, rep) is a copy, and would count the rep twice.
+    # task, tool, rep) is a copy, and would count the rep twice.
     if not RUNS_DIR.is_dir():
         return [], []
     probes_by_task = load_defect_probes()
     runs: list[Run] = []
     unloaded: list[Unloaded] = []
-    first: dict[tuple[str, str, str, int], str] = {}
+    first: dict[tuple[str, str, str, str, int], str] = {}
     for folder in sorted(RUNS_DIR.glob("*/*")):
         if not (folder.is_dir() or folder.is_symlink()):
             continue
         loaded = _run_from_folder(folder, probes_by_task)
         if isinstance(loaded, Run):
-            key = (loaded.version, loaded.model_requested, loaded.task, loaded.rep)
+            key = (
+                loaded.version,
+                loaded.model_requested,
+                loaded.task,
+                loaded.tool,
+                loaded.rep,
+            )
             if key not in first:
                 first[key] = folder.name
                 runs.append(loaded)
                 continue
-            loaded = f"duplicate of {first[key]}: same version, pin, task and rep"
+            loaded = f"duplicate of {first[key]}: same version, pin, task, tool and rep"
         unloaded.append(
             Unloaded(
                 folder.relative_to(RUNS_DIR.parent).as_posix(),
@@ -1327,11 +1425,16 @@ def unfinished_cell(unloaded: Unloaded) -> bool:
 
 
 def load_runs() -> list[Run]:
-    """Load every measured run folder on record, naming each unloaded folder on stderr."""
+    """Load the Claude Code series on record, naming each unloaded folder on stderr."""
     runs, unloaded = scan_runs()
     for folder in unloaded:
         print(folder.message, file=sys.stderr)
-    return runs
+    return claude_runs(runs)
+
+
+def claude_runs(runs: list[Run]) -> list[Run]:
+    """Return the runs on Claude Code, the one tool the trend compares versions on."""
+    return [r for r in runs if r.tool == TOOL_CLAUDE]
 
 
 @dataclass(frozen=True, slots=True)
@@ -3653,13 +3756,17 @@ def _header_lines(folder: RunFolder, facts: _PageFacts) -> list[str]:
     manifest, task = folder.manifest, facts.task
     task_id = scrub(str(task.get("id", "unknown")))
     status = scrub(str(folder.result.get("status", "error")))
+    tool = manifest_tool(manifest) or TOOL_CLAUDE
+    on_tool = "" if tool == TOOL_CLAUDE else f" on {TOOL_TITLES[tool]}"
+    outcome = folder.result.get("outcome")
     return [
-        f"# {task_id} r{scrub(str(manifest.get('rep', '?')))} — {facts.label}",
+        f"# {task_id} r{scrub(str(manifest.get('rep', '?')))}{on_tool} — {facts.label}",
         "",
         f"{scrub(str(task.get('title', '?')))} ({scrub(str(task.get('kind', '?')))})"
         f" · started {scrub(str(manifest.get('started', '?')))}"
         f" · exec `{scrub(str(manifest.get('exec_mode', '?')))}`"
         f" · status **{status}**"
+        + (f" · outcome **{scrub(outcome)}**" if isinstance(outcome, str) else "")
         + (
             " · **stalled mid-pipeline** (README § Checkpoints)"
             if folder.stalled
@@ -3867,6 +3974,10 @@ def _delivery(
         if grading and accounted_total:
             fraction = min(grading.spend / accounted_total, 1.0)
             delivery_spend = float(cost) * (1.0 - fraction)
+    elif "basis" in facts.accounted:
+        # A run on another tool states no cost of its own: the priced
+        # tokens are its one figure, with their basis beside them.
+        delivery_spend = accounted_total
     return delivery_spend, delivery_wall
 
 
@@ -3919,6 +4030,9 @@ def _figure_lines(folder: RunFolder, facts: _PageFacts) -> list[str]:
         + " |",
     ]
     lines += _cost_gap_lines(facts)
+    basis = facts.accounted.get("basis")
+    if isinstance(basis, str):
+        lines += ["", f"Spend basis: {scrub(basis)}"]
     if grading:
         lines += [
             "",
@@ -3982,9 +4096,25 @@ def _pipeline_lines(board: str | None, approved: tuple[Approval, ...]) -> list[s
     return lines + approved_lines(approved)
 
 
+def _harness_line(manifest: dict[str, object], facts: _PageFacts) -> str:
+    """Render how the harness reached the workspace: the plugin, or the copy channel on another tool."""
+    kind = scrub(str(facts.version.get("kind", "?")))
+    tool = manifest_tool(manifest) or TOOL_CLAUDE
+    if tool == TOOL_CLAUDE:
+        return (
+            f"- plugin `{scrub(str(facts.version.get('plugin', '?')))}` at"
+            f" `{facts.label}` ({kind})"
+        )
+    limit = _int_or_none(manifest.get("timeout_minutes"))
+    return (
+        f"- harness `{facts.label}` ({kind}) on the copy channel, for"
+        f" {TOOL_TITLES[tool]}; time limit {'?' if limit is None else limit} min"
+    )
+
+
 def _provenance_lines(folder: RunFolder, facts: _PageFacts) -> list[str]:
     """Render the artifact roster and the provenance block that close the page."""
-    manifest, version, sut, task = folder.manifest, facts.version, facts.sut, facts.task
+    manifest, sut, task = folder.manifest, facts.sut, facts.task
     present = set(folder.artifacts)
     models = _list(facts.agent.get("models"))
     return [
@@ -3999,15 +4129,14 @@ def _provenance_lines(folder: RunFolder, facts: _PageFacts) -> list[str]:
         "",
         "## Provenance",
         "",
-        f"- plugin `{scrub(str(version.get('plugin', '?')))}` at"
-        f" `{facts.label}` ({scrub(str(version.get('kind', '?')))})",
+        _harness_line(manifest, facts),
         f"- model requested `{scrub(str(manifest.get('model_requested', '?')))}`;"
         f" models used: {models_label(tuple(sorted(str(m) for m in models)))}",
         f"- SUT `{scrub(str(sut.get('repo', '?')))}` at"
         f" `{scrub(str(sut.get('sha', '?'))[:SHA_CHARS])}`"
         f" (branch `{scrub(str(sut.get('branch', '?')))}`)",
         f"- task fingerprint `{scrub(str(task.get('fingerprint', '?')))}`"
-        f" · `{scrub(str(manifest.get('cc_version', '?')))}`",
+        f" · `{scrub(str(manifest.get('tool_version') or manifest.get('cc_version', '?')))}`",
         "",
         "Generated by `evals/summarize.py` from this folder's records —"
         " regenerate rather than edit.",
@@ -4110,20 +4239,152 @@ def render_run_pages() -> dict[Path, str]:
     }
 
 
+TOOLS_INTRO = (
+    "Runs of tagged harness versions, per tool, for each version with a run"
+    " recorded on Codex CLI or Mistral Vibe. Generated by `evals/summarize.py`"
+    " from the run folders: regenerate, never edit."
+)
+_TOOLS_BULLETS = (
+    "The page shows whether the pipeline runs on each tool. It ranks no tool.",
+    "The tools run different models, so no row is a like-for-like comparison"
+    " with a row of another tool.",
+    "Claude Code runs install the plugin. Runs on the other tools install the"
+    " same version's harness on the copy channel.",
+    "Only Claude Code runs carry a quality bar and a judged score. Both, and"
+    " the version-to-version comparison, are in [`TREND.md`](TREND.md).",
+    "**Held-out test** and **Suite** are run by the bench after the session."
+    " `—` marks a refusal task, which has no held-out test.",
+    "**Outcome** is read from the router's answer after the session."
+    " `finished`: the slice is complete. `paused`: a recorded halt stands."
+    " `cut`: a limit ended the session. `open`: anything else, a run that"
+    " broke included. `—`: a Claude Code run recorded before the router's rule was kept.",
+    "**Router rule** is the rule of that answer. **Last decision** is the"
+    " rule of the last routing decision the root recorded in the ledger.",
+    "A finished run shows `feature-complete` as its last decision only when"
+    " the root recorded the close.",
+    "A refusal task ends correctly as `paused` on `owner-absent-repeat` with"
+    " no source file changed.",
+    "**Cost** is the run's tokens at the provider's API list prices, from"
+    " the session records each tool keeps. `†` marks a Claude Code run where"
+    " only the tool's own report exists.",
+)
+_TOOLS_HEAD = (
+    "| Tool | Run | Root model | Held-out test | Suite | Source files"
+    " | Outcome | Router rule | Last decision | Cost | Wall |",
+    "|---|---|---|---|---|---|---|---|---|---|---|",
+)
+SELF_REPORT_MARK = "†"
+ABSENT = "—"
+
+
+def _code_cell(text: str | None) -> str:
+    """Render an agent-influenced label as code, or the absent mark."""
+    label = scrub(text) if text else ""
+    return f"`{label}`" if label else ABSENT
+
+
+def _tools_cost_cell(r: Run) -> str:
+    """Render a run's cost on the list-price basis, marking a self-report that stands in for it."""
+    if r.accounted_cost is not None:
+        return f"${r.accounted_cost:.2f}"
+    if r.cost is not None:
+        return f"${r.cost:.2f} {SELF_REPORT_MARK}"
+    return "?"
+
+
+def _tool_row(r: Run) -> str:
+    """Render one run as a table row."""
+    refusal = r.task_kind == KIND_REFUSAL
+    cells = [
+        TOOL_TITLES[r.tool],
+        rep_link(r),
+        _code_cell(r.model_requested),
+        ABSENT if refusal else _mark(r.oracle_ok),
+        _mark(r.suite_green),
+        "?" if r.src_files_changed is None else str(r.src_files_changed),
+        r.outcome or ABSENT,
+        _code_cell(r.route_rule),
+        _code_cell(r.closing_rule),
+        _tools_cost_cell(r),
+        "?" if r.wall is None else f"{r.wall / SECONDS_PER_MINUTE:.0f} m",
+    ]
+    return "| " + " | ".join(cells) + " |"
+
+
+def _tool_conditions(tool: str, reps: list[Run]) -> str:
+    """Render what one tool's runs of a version ran under: its version and the time limit."""
+    versions = sorted({r.tool_version or r.cc_version for r in reps} - {""})
+    limits = sorted({r.time_limit for r in reps if r.time_limit is not None})
+    parts = [" / ".join(f"`{scrub(v)}`" for v in versions) or "version unrecorded"]
+    if limits:
+        parts.append("time limit " + " / ".join(str(m) for m in limits) + " min")
+    return f"- **{TOOL_TITLES[tool]}:** " + ", ".join(parts)
+
+
+def _tools_version_lines(version: str, runs: list[Run]) -> list[str]:
+    """Render one version's section: what each tool ran under, then a table per task with a row per run."""
+    lines = [f"## {scrub(version)}", ""]
+    tools = [tool for tool in TOOL_TITLES if any(r.tool == tool for r in runs)]
+    lines += [_tool_conditions(t, [r for r in runs if r.tool == t]) for t in tools]
+    for task in sorted({r.task for r in runs}):
+        task_runs = sorted(
+            (r for r in runs if r.task == task),
+            key=lambda r: (tools.index(r.tool), r.model_requested, r.rep),
+        )
+        first = task_runs[0]
+        lines += [
+            "",
+            f"### {scrub(task)}",
+            "",
+            f"{scrub(first.task_title)} ({scrub(first.task_kind)})",
+            "",
+            *_TOOLS_HEAD,
+            *(_tool_row(r) for r in task_runs),
+        ]
+    return [*lines, ""]
+
+
+def render_tools(tagged: list[Run]) -> str | None:
+    """Render the tools page over the tagged runs, or None when no run on another tool is recorded."""
+    versions = sorted(
+        {r.version for r in tagged if r.tool != TOOL_CLAUDE},
+        key=version_key,
+        reverse=True,
+    )
+    if not versions:
+        return None
+    lines = ["# Harness Runs by Tool", "", TOOLS_INTRO, ""]
+    lines += [f"- {bullet}" for bullet in _TOOLS_BULLETS]
+    lines.append("")
+    for version in versions:
+        lines += _tools_version_lines(
+            version, [r for r in tagged if r.version == version]
+        )
+    return "\n".join(lines)
+
+
 def trend_views(runs: list[Run], notes: tuple[Note, ...] = ()) -> dict[Path, str]:
     """Render the trend views: the committed tagged page and data, plus the dev page when a dev run exists."""
     # A committed row would link folders git never holds, so dev runs stay
     # on the gitignored page; notes validate against the tagged series.
-    tagged = [r for r in runs if not r.version.startswith("dev-")]
+    # The trend compares versions on one tool. A run on another tool is
+    # shown on the tools page and enters neither the trend nor its data.
+    series = claude_runs(runs)
+    tagged = [r for r in series if not r.version.startswith(DEV_LABEL_PREFIX)]
     validate_notes(notes, tagged)
     views = {
         TREND: render(tagged, operator_notes=notes),
         TREND_DATA: trend_data_json(tagged),
     }
-    if len(tagged) < len(runs):
+    if len(tagged) < len(series):
         views[TREND_DEV] = render(
-            runs, note=DEV_NOTE, operator_notes=notes, include_figure=False
+            series, note=DEV_NOTE, operator_notes=notes, include_figure=False
         )
+    tools_page = render_tools(
+        [r for r in runs if not r.version.startswith(DEV_LABEL_PREFIX)]
+    )
+    if tools_page is not None:
+        views[TOOLS_PAGE] = tools_page
     return views
 
 
@@ -4226,18 +4487,22 @@ def _drifted_views(views: dict[Path, str]) -> list[str]:
         for page in sorted(RUNS_DIR.glob("*/*/README.md"))
         if page not in views
     ]
-    if TREND_DEV not in views and TREND_DEV.is_file():
-        drifted.append(f"{TREND_DEV.relative_to(EVALS).as_posix()} (orphaned)")
+    drifted += [
+        f"{page.relative_to(EVALS).as_posix()} (orphaned)"
+        for page in (TREND_DEV, TOOLS_PAGE)
+        if page not in views and page.is_file()
+    ]
     return drifted
 
 
 def _write_views(views: dict[Path, str]) -> None:
-    """Write every derived view, removing a dev trend page no dev run backs."""
+    """Write every derived view, removing a dev trend page or a tools page no run backs."""
     TREND.parent.mkdir(parents=True, exist_ok=True)
     for path, text in views.items():
         path.write_text(text, encoding="utf-8")
-    if TREND_DEV not in views:
-        TREND_DEV.unlink(missing_ok=True)
+    for page in (TREND_DEV, TOOLS_PAGE):
+        if page not in views:
+            page.unlink(missing_ok=True)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -4282,7 +4547,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     _write_views(views)
     print(views[TREND])
-    notice = figure_freshness_notice(runs)
+    notice = figure_freshness_notice(claude_runs(runs))
     if notice:
         print(notice, file=sys.stderr)
     return 0

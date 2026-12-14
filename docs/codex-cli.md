@@ -115,7 +115,7 @@ Four things were not observed: the cap on open agents, a `PreToolUse` denial, th
 
 ## Running a First Slice
 
-`evals/run_codex.py` runs one frozen eval task in a headless `codex-dev` session, local and outside the trend ([`evals/README.md` § A run on Codex CLI](../evals/README.md#a-run-on-codex-cli)). Each of the five tasks ran once on 2026-12-13 and three times on 2026-12-14, on Codex CLI 0.177.4. The table holds the first runs. Four runs per task are a check that the pipeline works on the tool and no comparison with another tool.
+`evals/run_codex.py` runs one frozen eval task in a headless `codex-dev` session, outside the trend ([`evals/README.md` § A run on Codex CLI](../evals/README.md#a-run-on-codex-cli)). A run of a tagged version is recorded as a run folder ([§ A recorded run on Codex CLI or Mistral Vibe](../evals/README.md#a-recorded-run-on-codex-cli-or-mistral-vibe)). Each of the five tasks ran once on 2026-12-13 and three times on 2026-12-14, on Codex CLI 0.177.4. The table holds the first runs. Four runs per task are a check that the pipeline works on the tool and no comparison with another tool.
 
 | Task | Session | Agents started | Review rounds | Ledger | Held-out test | Cost |
 |---|---|---|---|---|---|---|

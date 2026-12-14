@@ -98,6 +98,65 @@ AN_IMPLEMENTED_RESULT: dict[str, Any] = {
 DEEPLY_NESTED_JSON = "[" * 200_000
 
 
+class LedgerCopy(unittest.TestCase):
+    """The ledger path is the session's to write: only a regular file there is copied."""
+
+    def setUp(self) -> None:
+        self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
+        self.workdir, self.out = self.root / "work", self.root / "out"
+        (self.workdir / ".scratch").mkdir(parents=True)
+        self.out.mkdir()
+        self.ledger = self.workdir / ".scratch" / "handoff.jsonl"
+
+    def copied(self) -> int:
+        return run_eval.collect_handoff(self.workdir, self.out, self.root / "run.log")
+
+    def test_a_ledger_is_copied_and_its_records_counted(self) -> None:
+        self.ledger.write_text('{"type": "a"}\n\n{"type": "b"}\n', encoding="utf-8")
+
+        self.assertEqual(self.copied(), 2)
+        self.assertEqual(
+            (self.out / "handoff.jsonl").read_bytes(), self.ledger.read_bytes()
+        )
+
+    def test_a_link_at_the_ledger_path_is_not_followed(self) -> None:
+        outside = self.root / "a-host-file"
+        outside.write_text("a line of another file\n", encoding="utf-8")
+        self.ledger.symlink_to(outside)
+
+        self.assertEqual(self.copied(), 0)
+        self.assertFalse((self.out / "handoff.jsonl").exists())
+
+    def test_a_link_at_the_ledgers_folder_is_not_followed(self) -> None:
+        outside = self.root / "a-host-folder"
+        outside.mkdir()
+        (outside / "handoff.jsonl").write_text('{"type": "a"}\n', encoding="utf-8")
+        (self.workdir / ".scratch").rmdir()
+        (self.workdir / ".scratch").symlink_to(outside, target_is_directory=True)
+
+        self.assertEqual(self.copied(), 0)
+        self.assertFalse((self.out / "handoff.jsonl").exists())
+
+    def test_a_pipe_at_the_ledger_path_is_not_read(self) -> None:
+        os.mkfifo(self.ledger)
+
+        self.assertEqual(self.copied(), 0)
+        self.assertFalse((self.out / "handoff.jsonl").exists())
+
+    def test_bytes_that_are_no_text_do_not_break_the_copy(self) -> None:
+        self.ledger.write_bytes(b'{"type": "a"}\n\xff\xfe\n')
+
+        self.assertEqual(self.copied(), 2)
+
+    def test_a_ledger_past_the_bound_is_not_copied(self) -> None:
+        with mock.patch.object(run_eval, "MAX_LEDGER_BYTES", 10):
+            self.ledger.write_text('{"type": "a-long-record"}\n', encoding="utf-8")
+
+            self.assertEqual(self.copied(), 0)
+        self.assertFalse((self.out / "handoff.jsonl").exists())
+
+
 class RouteDecision(unittest.TestCase):
     """The post-session routing read: real subprocess against a stub
     engine, fail-open to None on every degraded shape."""
@@ -117,6 +176,21 @@ class RouteDecision(unittest.TestCase):
             'import json; print(json.dumps({"decision": "dispatch", "rule": "x"}))'
         )
         self.assertEqual(run_eval.route_decision(workdir), "dispatch")
+
+    def test_a_named_engine_is_run_in_place_of_the_workspaces_own(self) -> None:
+        workdir = self.a_workspace('print(\'{"decision": "dispatch", "rule": "own"}\')')
+        outside = self.a_workspace(
+            'print(\'{"decision": "blocked", "rule": "named"}\')'
+        )
+        engine = outside / "scripts" / "agent-team" / "handoff.py"
+
+        self.assertEqual(run_eval.route_answer(workdir, engine), ("blocked", "named"))
+
+    def test_an_engine_that_does_not_answer_in_time_reads_none(self) -> None:
+        workdir = self.a_workspace("print('{}')")
+        expired = subprocess.TimeoutExpired("route", 60)
+        with mock.patch.object(subprocess, "run", side_effect=expired):
+            self.assertEqual(run_eval.route_answer(workdir), (None, None))
 
     def test_a_workspace_without_an_engine_reads_none(self) -> None:
         self.assertIsNone(run_eval.route_decision(self.a_workspace(None)))
@@ -780,6 +854,17 @@ class TaskLoader(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             load_tasks(self.tasks_dir_with("feature", with_oracle=False))
 
+    def test_a_task_id_that_ends_in_a_tools_name_is_refused(self) -> None:
+        tasks_dir = self.tasks_dir_with("refusal", with_oracle=False)
+        manifest = tasks_dir / "a-task" / "task.toml"
+        manifest.write_text(
+            manifest.read_text(encoding="utf-8").replace('"a-task"', '"a-task-codex"'),
+            encoding="utf-8",
+        )
+
+        with self.assertRaisesRegex(RuntimeError, "tool's name"):
+            load_tasks(tasks_dir)
+
     def test_the_committed_task_set_loads_clean(self) -> None:
         tasks = load_tasks()
         self.assertIn(REFUSAL_TASK_ID, tasks)
@@ -1079,6 +1164,17 @@ class JudgeRuns(unittest.TestCase):
         payload = json.loads((out / "result.json").read_text(encoding="utf-8"))
         assert isinstance(payload, dict)
         return payload
+
+    def test_a_run_on_another_tool_is_never_judged(self) -> None:
+        out = self.record("r1")
+        manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+        manifest["tool"] = "codex"
+        (out / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+        self.invoke(self.verdict())
+
+        self.assertEqual(self.calls, [])
+        self.assertNotIn("quality_judge", self.result_of(out))
 
     def test_only_unjudged_complete_runs_are_judged(self) -> None:
         already = self.record("r1", judged=True)

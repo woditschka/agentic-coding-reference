@@ -169,7 +169,7 @@ These statements bound the table.
 - A Codex agent has no tool-call budget, no turn cap and no tool grant. Every agent holds the session's shell and patch tools.
 - Read from Vibe's source: the classifier gate exists only in the Unified Harness runtime (`vibe/core/experiments/active.py:55-57`, `vibe/core/agents/models.py:203-211`). Vibe 3.1.5 requires that runtime and refuses to start without it. On the legacy backend the policy carries no override, so every call would ask, as under `ask`.
 
-Every recorded eval run executed on Claude Code. The Copilot CLI and OpenCode columns state what the engine does and what each tool's documentation says; no run has measured either. The Mistral Vibe column states what Vibe's source at 3.1.5 shows, apart from the findings below. The Codex CLI column states what the source and help text of 0.177.3 and the undated documentation show, apart from the observations listed under § Codex CLI Known Gaps.
+Every run in the eval trend executed on Claude Code. The Copilot CLI and OpenCode columns state what the engine does and what each tool's documentation says; no run has measured either. The Mistral Vibe column states what Vibe's source at 3.1.5 shows, apart from the findings below. The Codex CLI column states what the source and help text of 0.177.3 and the undated documentation show, apart from the observations listed under § Codex CLI Known Gaps.
 
 #### Mistral Vibe Known Gaps
 
@@ -248,7 +248,7 @@ This list is the canonical statement of the known gaps; other documents point he
 - **The gate has no network.** `curl` got no response under `workspace-write`. A build that downloads dependencies fails there.
 - **No pre-approval hook and no ask rule.** A Codex `PreToolUse` hook cannot approve, and a path rule cannot ask. Edits to `scripts/agent-team/**` are not held for a question.
 - **The hook commands assume the project is the repository's top folder.** They find their scripts from `git rev-parse --show-toplevel`. The doctor warns for a project below that folder.
-- **Local eval runs, and no plugin.** `evals/run_codex.py` runs one task in a headless `codex-dev` session, outside the trend. No Codex result is in the trend. The marketplace plugins serve Claude Code alone.
+- **Eval runs outside the trend, and no plugin.** `evals/run_codex.py` runs one task in a headless `codex-dev` session. A run of a tagged version is recorded and shown in `evals/results/TOOLS.md`. No Codex result is in the trend. The marketplace plugins serve Claude Code alone.
 - **Five confined sessions are recorded.** `codex-dev` is the confined launcher ([ADR](adr/2026-12-12-codex-dev-confines-codex-cli.md)). The eval runs are the sessions inside its container that are read; each build and its tests ran there.
 - **No interactive session is recorded.** Every observation is from headless `codex exec`.
 - **What a child agent receives is partly observed.** Codex stored each agent thread of the eval runs as a fork of the root thread. Each stored thread holds the root's skills message and its `AGENTS.md` instructions, then the role's own instructions. The agents wrote valid ledger records for their roles. Whether Codex sends the inherited part to the model is not shown.

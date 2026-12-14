@@ -15,14 +15,20 @@ measured on the entry instruction Claude Code runs are measured with. Vibe
 has no option that appends to its system prompt, so the text arrives in the
 first user message.
 
-A run is local. It lands under the ignored evals/.runs/vibe/ as vibe-run.json,
-which is no bench result: it has another shape, carries no judge, and never
-joins the trend. Its cost is an estimate, token counts from Vibe's session
-store priced by the table below, and is absent when the store cannot be read.
+A run lands under the ignored evals/.runs/vibe/ as vibe-run.json, with the
+session transcript and the workspace. It carries no judge and never joins the
+trend. Its cost is an estimate, token counts from Vibe's session store priced
+by the table below, and is absent when the store cannot be read.
+
+Without --version the run installs the working tree's harness and stays
+local. With --version it installs that tag's harness and is also recorded as
+a run folder beside the Claude Code runs of the version (tool_runs.py), for
+the tools page.
 
 Usage:
-  run_vibe.py --task owners-page-param [--max-turns 250] [--max-price 20]
-              [--time-limit-minutes 60] [--model mistral-large-4-0]
+  run_vibe.py --task owners-page-param [--version v0.6.5] [--max-turns 250]
+              [--max-price 20] [--time-limit-minutes 120]
+              [--model mistral-large-4-0]
 
 Stdlib-only. Host tools required: git, vibe-dev, a JVM for the fixture's
 gradle build.
@@ -63,6 +69,15 @@ from run_eval import (
     write_json,
 )
 from summarize import MAX_LEDGER_BYTES
+from tool_runs import (
+    Conditions,
+    Destination,
+    Spend,
+    Tool,
+    harness_source,
+    open_recording,
+    tagged_version,
+)
 
 VIBE_RUNS = SCRATCH / "vibe"
 STACK = "java-spring-boot"
@@ -83,6 +98,12 @@ KILL_GRACE_S = 600
 # launcher's exit trap removes the container, and killed after this long.
 TERM_GRACE_S = 60
 RUN_RECORD = "vibe-run.json"
+# A feature run needs more than 75 minutes on this tool: two of five were cut
+# at that limit on 2026-12-13 and 2026-12-14.
+TIME_LIMIT_MINUTES = 120
+# Vibe names the cap that ended a session in a line of this form on stderr.
+STOP_LINE = re.compile(r"^Stopped: ([a-z][a-z -]{0,40})\r?$", re.MULTILINE)
+STOP_TAIL_BYTES = 4096
 # The launcher writes the fate of the session container to the file this
 # variable names: one word, after its exit path removed the container.
 EXIT_FILE_VARIABLE = "AGENT_DEV_EXIT_FILE"
@@ -118,8 +139,9 @@ class Price(NamedTuple):
 # Read from the model catalog bundled with Vibe 3.2.0 on 2026-12-04.
 PRICES: dict[str, Price] = {"mistral-large-4-0": Price(0.70, 0.07, 2.10)}
 SETUP_TIMEOUT_S = 600
-# The shipped ignore block; its runtime section opens with this comment.
-RUNTIME_IGNORE_BLOCK = REPO / "harness" / "init" / "core" / "gitignore-runtime.txt"
+# The shipped ignore block, within a harness source; its runtime section
+# opens with this comment.
+RUNTIME_IGNORE_BLOCK = Path("harness") / "init" / "core" / "gitignore-runtime.txt"
 RUNTIME_SECTION = "# harness runtime"
 
 # The bench's entry text opens with how the plugin channel installs the
@@ -431,8 +453,10 @@ def track_runtime(gitignore_text: str, block_text: str) -> str:
     )
 
 
-def install_harness(workdir: Path, log: Path, tools: tuple[str, ...] = TOOLS) -> None:
-    """Scaffold and materialize the working tree's harness with the named tools' surfaces."""
+def install_harness(
+    workdir: Path, log: Path, tools: tuple[str, ...] = TOOLS, source: Path = REPO
+) -> None:
+    """Scaffold and materialize a harness source, the working tree's by default, with the named tools' surfaces."""
     layout = workdir / "scripts" / "layout.toml"
     layout.write_text(
         declare_copy_with_tools(layout.read_text(encoding="utf-8"), tools),
@@ -443,15 +467,15 @@ def install_harness(workdir: Path, log: Path, tools: tuple[str, ...] = TOOLS) ->
         gitignore.write_text(
             track_runtime(
                 gitignore.read_text(encoding="utf-8"),
-                RUNTIME_IGNORE_BLOCK.read_text(encoding="utf-8"),
+                (source / RUNTIME_IGNORE_BLOCK).read_text(encoding="utf-8"),
             ),
             encoding="utf-8",
         )
-    version = (REPO / "harness" / "VERSION").read_text(encoding="utf-8").split()[0]
+    version = (source / "harness" / "VERSION").read_text(encoding="utf-8").split()[0]
     init = sh(
         [
             sys.executable,
-            str(REPO / "harness" / "init.py"),
+            str(source / "harness" / "init.py"),
             STACK,
             str(workdir),
             "spring-petclinic",
@@ -466,7 +490,7 @@ def install_harness(workdir: Path, log: Path, tools: tuple[str, ...] = TOOLS) ->
     materialize = sh(
         [
             sys.executable,
-            str(REPO / "harness" / "materialize.py"),
+            str(source / "harness" / "materialize.py"),
             STACK,
             str(workdir),
             "--no-verify",
@@ -578,16 +602,47 @@ def run_session(
     }
 
 
-def run_task(task: Task, caps: Caps, model: str, out_dir: Path) -> dict[str, Any]:
-    """Run one task on Vibe and return the result record."""
+def stop_reason(errors: Path) -> str | None:
+    """Return the cap Vibe names as the end of a session it stopped itself, or None."""
+    try:
+        with errors.open("rb") as handle:
+            handle.seek(max(errors.stat().st_size - STOP_TAIL_BYTES, 0))
+            tail = handle.read().decode("utf-8", errors="replace")
+    except OSError:
+        return None
+    named = STOP_LINE.findall(tail)
+    return named[-1] if named else None
+
+
+def spend_of(usage: Usage | None) -> Spend:
+    """Return a run's price, model and stored counts in the form a run folder records."""
+    if usage is None:
+        return Spend(None, (), None)
+    return Spend(usage.cost_usd, (usage.model,) if usage.model else (), asdict(usage))
+
+
+def run_task(
+    task: Task,
+    caps: Caps,
+    model: str,
+    destination: Destination,
+) -> dict[str, Any]:
+    """Run one task on Vibe and return the result record; a recording is given the run folder's parts as they arise."""
     cfg = load_config()
+    out_dir, recording = destination.out_dir, destination.recording
     workdir, log = out_dir / "work", out_dir / "run.log"
     make_workspace(cfg, resolve_base(cfg, offline=True), workdir)
-    install_harness(workdir, log)
+    if recording:
+        recording.workspace_made(workdir)
+    install_harness(
+        workdir, log, source=harness_source(recording.version) if recording else REPO
+    )
     # The baseline comes first, as in a bench cell: the router records a slice
     # start only when HEAD was committed no later than the intake record.
     baseline = commit_baseline(workdir)
-    seed_intake(task, workdir, log)
+    intake_note = seed_intake(task, workdir, log)
+    if recording:
+        recording.installed(baseline, intake_note)
     result: dict[str, Any] = {
         "task": task.id,
         "caps": asdict(caps),
@@ -602,6 +657,15 @@ def run_task(task: Task, caps: Caps, model: str, out_dir: Path) -> dict[str, Any
             Deadline(caps.time_limit_minutes * 60 + KILL_GRACE_S),
         )
     )
+    # Vibe ends a session at its own cap with an error exit: the cap is the
+    # fact, and a run it ended is told from one that broke.
+    # Only an error exit is read for one: a session that ended on its own
+    # names no cap, whatever its stderr holds.
+    result["stop_reason"] = (
+        stop_reason(out_dir / "session.err") if result["status"] == "error" else None
+    )
+    if recording:
+        recording.after_session(workdir, log, stopped=bool(result["stopped"]))
     ledger = workdir / ".scratch" / "handoff.jsonl"
     stream = out_dir / "session.jsonl"
     # A file past the bound is not read. Its reading is absent, never the
@@ -612,14 +676,27 @@ def run_task(task: Task, caps: Caps, model: str, out_dir: Path) -> dict[str, Any
     # A session that was not stopped may still write its store.
     usage = read_usage(VIBE_STATE, root_id) if root_id and result["stopped"] else None
     result["usage"] = asdict(usage) if usage else None
+
     # A session that had to be killed ran no exit trap, so its container may
     # still write to the workspace: the held-out test would read a moving tree.
-    if task.oracles and result["stopped"]:
+    def measure() -> None:
         restore_build_entrypoints(workdir, baseline, log)
         build = GradleBuild(
             workdir=workdir, log=log, gradle_home=cell_gradle_home(out_dir.name)
         )
-        result["oracle"] = run_oracle(task, build)
+        if recording:
+            recording.suite(build)
+        if task.oracles:
+            result["oracle"] = run_oracle(task, build)
+
+    if result["stopped"] and recording:
+        # A measurement that breaks is named, and the paid run is recorded.
+        recording.step("held-out test", measure)
+    elif result["stopped"] and task.oracles:
+        measure()
+    if recording:
+        folder = recording.close(result, spend_of(usage), log)
+        result["recorded"] = folder.name if folder else None
     return result
 
 
@@ -628,9 +705,14 @@ def _parse_args() -> argparse.Namespace:
         description="Run one frozen eval task on Mistral Vibe, outside the trend."
     )
     parser.add_argument("--task", required=True, help="task id under evals/tasks/")
+    parser.add_argument(
+        "--version",
+        help="a tagged harness version: install it and record the run folder"
+        " (default: the working tree's harness, kept local)",
+    )
     parser.add_argument("--max-turns", type=int, default=250)
     parser.add_argument("--max-price", type=float, default=20.0)
-    parser.add_argument("--time-limit-minutes", type=int, default=60)
+    parser.add_argument("--time-limit-minutes", type=int, default=TIME_LIMIT_MINUTES)
     parser.add_argument(
         "--model", default=ROOT_MODEL, help=f"the root session's model ({ROOT_MODEL})"
     )
@@ -644,12 +726,31 @@ def main() -> int:
     if args.task not in tasks:
         print(f"run_vibe: unknown task {args.task}", file=sys.stderr)
         return 2
+    task = tasks[args.task]
+    caps = Caps(args.max_turns, args.max_price, args.time_limit_minutes)
+    recording = None
+    if args.version:
+        # Before the scratch folder exists: a refused version leaves nothing.
+        version = tagged_version(args.version)
+        harness_source(version)
+        recording = open_recording(
+            Tool("vibe", "vibe-dev", VIBE_DEV_HOME),
+            version,
+            task,
+            Conditions(args.model, caps.time_limit_minutes, TOOLS),
+        )
     stamp = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H%M%SZ")
     out_dir = VIBE_RUNS / f"{stamp}-{args.task}"
     out_dir.mkdir(parents=True)
-    caps = Caps(args.max_turns, args.max_price, args.time_limit_minutes)
     print(f"run_vibe: {out_dir}", flush=True)
-    result = run_task(tasks[args.task], caps, args.model, out_dir)
+    try:
+        result = run_task(task, caps, args.model, Destination(out_dir, recording))
+    except Exception as error:
+        # A folder with a manifest and no result reads as a run in flight,
+        # which a run the operator interrupted stays.
+        if recording:
+            recording.fail(error, out_dir / "run.log")
+        raise
     write_json(out_dir / RUN_RECORD, result)
     print(json.dumps(result, indent=2))
     return 0

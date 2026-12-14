@@ -1098,6 +1098,7 @@ class ViewsCheck(unittest.TestCase):
             ("TREND", results / "TREND.md"),
             ("TREND_DEV", results / "TREND-dev.md"),
             ("TREND_DATA", results / "trend-data.json"),
+            ("TOOLS_PAGE", results / "TOOLS.md"),
         ):
             self.addCleanup(setattr, summarize, name, getattr(summarize, name))
             setattr(summarize, name, path)

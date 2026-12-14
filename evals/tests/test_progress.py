@@ -664,9 +664,16 @@ class MalformedRunFolder(SweepCase):
 class LatestTagged(SweepCase):
     def test_the_default_base_is_the_highest_version_by_number(self) -> None:
         for version in ("v0.4.9", "v0.4.13", A_LABEL):
-            (self.runs / version).mkdir(parents=True)
+            (self.runs / version / "2026-08-04-a-task-r1").mkdir(parents=True)
 
         self.assertEqual(progress.latest_tagged(self.runs), "v0.4.13")
+
+    def test_a_version_recorded_on_another_tool_alone_is_no_base(self) -> None:
+        (self.runs / "v0.4.9" / "2026-08-04-a-task-r1").mkdir(parents=True)
+        for tool in ("codex", "vibe"):
+            (self.runs / "v0.4.13" / f"2026-08-04-a-task-{tool}-r1").mkdir(parents=True)
+
+        self.assertEqual(progress.latest_tagged(self.runs), "v0.4.9")
 
     def test_a_missing_runs_directory_has_no_default_base(self) -> None:
         self.assertIsNone(progress.latest_tagged(self.runs))

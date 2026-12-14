@@ -15,9 +15,14 @@ user message, as on Vibe.
 Codex has no flag that bounds turns, tokens or price. The runner's time limit
 is the one cap: at that limit the session's process group is asked to end.
 
-A run is local. It lands under the ignored evals/.runs/codex/ as
-codex-run.json, which is no bench result: it has another shape, carries no
-judge, and never joins the trend.
+A run lands under the ignored evals/.runs/codex/ as codex-run.json, with the
+session transcript and the workspace. It carries no judge and never joins the
+trend.
+
+Without --version the run installs the working tree's harness and stays
+local. With --version it installs that tag's harness and is also recorded as
+a run folder beside the Claude Code runs of the version (tool_runs.py), for
+the tools page.
 
 The cost is an estimate. The token counts come from the thread files Codex
 keeps under the `codex-dev` state directory, one record per model request
@@ -28,8 +33,8 @@ by the token, so the figure states what the same tokens cost on the API. A
 cache write is priced at the 30-minute rate, which is an assumption.
 
 Usage:
-  run_codex.py --task owners-page-param [--time-limit-minutes 60]
-               [--model gpt-6.3-astra]
+  run_codex.py --task owners-page-param [--version v0.6.5]
+               [--time-limit-minutes 60] [--model gpt-6.3-astra]
 
 The root session runs the pinned model unless --model names another; each
 agent runs the model its own file pins.
@@ -52,6 +57,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 from run_eval import (
+    REPO,
     SCRATCH,
     GradleBuild,
     Task,
@@ -74,6 +80,15 @@ from run_vibe import (
     read_ledger,
     run_session,
     session_prompt,
+)
+from tool_runs import (
+    Conditions,
+    Destination,
+    Spend,
+    Tool,
+    harness_source,
+    open_recording,
+    tagged_version,
 )
 
 CODEX_RUNS = SCRATCH / "codex"
@@ -506,16 +521,38 @@ def codex_argv(prompt: str, model: str) -> list[str]:
     return [*argv, prompt]
 
 
-def run_task(task: Task, caps: Caps, model: str, out_dir: Path) -> dict[str, Any]:
-    """Run one task on Codex and return the result record."""
+def spend_of(usage: Usage | None) -> Spend:
+    """Return a run's price, models and stored counts in the form a run folder records."""
+    if usage is None:
+        return Spend(None, (), None)
+    return Spend(usage.cost_usd, tuple(usage.by_model), asdict(usage))
+
+
+def run_task(
+    task: Task,
+    caps: Caps,
+    model: str,
+    destination: Destination,
+) -> dict[str, Any]:
+    """Run one task on Codex and return the result record; a recording is given the run folder's parts as they arise."""
     cfg = load_config()
+    out_dir, recording = destination.out_dir, destination.recording
     workdir, log = out_dir / "work", out_dir / "run.log"
     make_workspace(cfg, resolve_base(cfg, offline=True), workdir)
-    install_harness(workdir, log, TOOLS)
+    if recording:
+        recording.workspace_made(workdir)
+    install_harness(
+        workdir,
+        log,
+        TOOLS,
+        source=harness_source(recording.version) if recording else REPO,
+    )
     # The baseline comes first, as in a bench cell: the router records a slice
     # start only when HEAD was committed no later than the intake record.
     baseline = commit_baseline(workdir)
-    seed_intake(task, workdir, log)
+    intake_note = seed_intake(task, workdir, log)
+    if recording:
+        recording.installed(baseline, intake_note)
     result: dict[str, Any] = {
         "task": task.id,
         "caps": asdict(caps),
@@ -530,6 +567,8 @@ def run_task(task: Task, caps: Caps, model: str, out_dir: Path) -> dict[str, Any
             Deadline(caps.time_limit_minutes * 60),
         )
     )
+    if recording:
+        recording.after_session(workdir, log, stopped=bool(result["stopped"]))
     ledger = workdir / ".scratch" / "handoff.jsonl"
     stream = out_dir / "session.jsonl"
     # A file past the bound is not read. Its reading is absent, never the
@@ -544,14 +583,27 @@ def run_task(task: Task, caps: Caps, model: str, out_dir: Path) -> dict[str, Any
         else None
     )
     result["usage"] = asdict(usage) if usage else None
+
     # A session that had to be killed ran no exit trap, so its container may
     # still write to the workspace: the held-out test would read a moving tree.
-    if task.oracles and result["stopped"]:
+    def measure() -> None:
         restore_build_entrypoints(workdir, baseline, log)
         build = GradleBuild(
             workdir=workdir, log=log, gradle_home=cell_gradle_home(out_dir.name)
         )
-        result["oracle"] = run_oracle(task, build)
+        if recording:
+            recording.suite(build)
+        if task.oracles:
+            result["oracle"] = run_oracle(task, build)
+
+    if result["stopped"] and recording:
+        # A measurement that breaks is named, and the paid run is recorded.
+        recording.step("held-out test", measure)
+    elif result["stopped"] and task.oracles:
+        measure()
+    if recording:
+        folder = recording.close(result, spend_of(usage), log)
+        result["recorded"] = folder.name if folder else None
     return result
 
 
@@ -560,6 +612,11 @@ def _parse_args() -> argparse.Namespace:
         description="Run one frozen eval task on Codex CLI, outside the trend."
     )
     parser.add_argument("--task", required=True, help="task id under evals/tasks/")
+    parser.add_argument(
+        "--version",
+        help="a tagged harness version: install it and record the run folder"
+        " (default: the working tree's harness, kept local)",
+    )
     parser.add_argument("--time-limit-minutes", type=int, default=60)
     parser.add_argument(
         "--model", default=ROOT_MODEL, help=f"the root session's model ({ROOT_MODEL})"
@@ -574,13 +631,30 @@ def main() -> int:
     if args.task not in tasks:
         print(f"run_codex: unknown task {args.task}", file=sys.stderr)
         return 2
+    task, caps = tasks[args.task], Caps(args.time_limit_minutes)
+    recording = None
+    if args.version:
+        # Before the scratch folder exists: a refused version leaves nothing.
+        version = tagged_version(args.version)
+        harness_source(version)
+        recording = open_recording(
+            Tool("codex", "codex-dev", CODEX_DEV_HOME),
+            version,
+            task,
+            Conditions(args.model, caps.time_limit_minutes, TOOLS),
+        )
     stamp = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H%M%SZ")
     out_dir = CODEX_RUNS / f"{stamp}-{args.task}"
     out_dir.mkdir(parents=True)
     print(f"run_codex: {out_dir}", flush=True)
-    result = run_task(
-        tasks[args.task], Caps(args.time_limit_minutes), args.model, out_dir
-    )
+    try:
+        result = run_task(task, caps, args.model, Destination(out_dir, recording))
+    except Exception as error:
+        # A folder with a manifest and no result reads as a run in flight,
+        # which a run the operator interrupted stays.
+        if recording:
+            recording.fail(error, out_dir / "run.log")
+        raise
     write_json(out_dir / RUN_RECORD, result)
     print(json.dumps(result, indent=2))
     return 0

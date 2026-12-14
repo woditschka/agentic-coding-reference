@@ -27,6 +27,7 @@ from run_codex import (
     run_task,
 )
 from run_vibe import declare_copy_with_tools
+from tool_runs import Destination
 
 ROOT = "01a26b79-d537-7041-a4fe-701deb027b98"
 CHILD = "01a26b79-f7d5-7ae1-a440-d9bd99188a53"
@@ -589,7 +590,7 @@ class HeldOutTest(unittest.TestCase):
                 run_oracle=mock.Mock(return_value={"oracle_passed": True}),
             ),
         ):
-            return run_task(task, Caps(60), ROOT_MODEL, Path(folder))
+            return run_task(task, Caps(60), ROOT_MODEL, Destination(Path(folder)))
 
     def test_a_session_that_was_stopped_has_its_held_out_test_run(self):
         result = self.run_with({"status": "timeout", "stopped": True})

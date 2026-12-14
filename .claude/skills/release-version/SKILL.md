@@ -136,6 +136,11 @@ and names the remedy.
    release commit and the tag, the `marketplace` branch and its tag, asks once,
    runs the battery, then pushes all four.
    After the tag is pushed, a GitHub Release can be promoted from it later.
+   Say when a recording on Codex CLI and Mistral Vibe is due: at the first
+   release of a minor line, and when the range touches either tool's target
+   or the managed rules chapter
+   ([`evals/README.md` § A recorded run on Codex CLI or Mistral Vibe](../../../evals/README.md#a-recorded-run-on-codex-cli-or-mistral-vibe)).
+   It runs on the new tag and spends model usage: name it, never start it.
 
 ## Changelog style
 

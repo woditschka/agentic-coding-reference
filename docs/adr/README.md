@@ -110,3 +110,4 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-12-12 | [The Rewind Moves by a Checkout That Overwrites Nothing](2026-12-12-the-rewind-moves-by-a-checkout-that-overwrites-nothing.md) | Accepted |
 | 2026-12-12 | [The Skills Sit in `.agents/skills`, With a Copy for Claude Code](2026-12-12-the-skills-tree-follows-the-tools.md) | Accepted (decided by the owner on 2026-12-12) |
 | 2026-12-13 | [An Override Names an Agent of the Project](2026-12-13-an-override-names-an-agent-of-the-project.md) | Accepted |
+| 2026-12-14 | [The Bench Records Tagged Runs on Codex CLI and Mistral Vibe](2026-12-14-the-bench-records-tagged-runs-on-codex-cli-and-mistral-vibe.md) | Accepted |

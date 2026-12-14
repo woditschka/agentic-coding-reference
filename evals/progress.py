@@ -17,7 +17,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from summarize import KIND_REFUSAL, Run, bar_version, completion_label, finite
+from summarize import (
+    KIND_REFUSAL,
+    OTHER_TOOLS,
+    Run,
+    bar_version,
+    completion_label,
+    finite,
+)
 
 EVALS = Path(__file__).resolve().parent
 RUNS = EVALS / "results" / "runs"
@@ -29,6 +36,10 @@ LABEL = re.compile(r"dev-[0-9a-f]{8}(-dirty)?|v\d+\.\d+\.\d+", re.ASCII)
 TAGGED = re.compile(r"v(\d+)\.(\d+)\.(\d+)", re.ASCII)
 LABEL_SHAPE = "dev-<8 hex digits>[-dirty] or v<major>.<minor>.<patch>"
 RUN_DATE = r"\d{4}-\d{2}-\d{2}"
+# A run folder on another tool carries the tool before its rep.
+CLAUDE_RUN = re.compile(
+    rf"{RUN_DATE}-(?!.*-(?:{'|'.join(OTHER_TOOLS)})-r\d+\Z).+-r\d+", re.ASCII
+)
 CELL_HEAD = re.compile(r"\[(\d+)/(\d+) · \S+ · (\S+) · r(\d{1,6})\]")
 MILESTONE = re.compile(r"  \[(\d+:\d+)\] (\S+) · (\S+) · \S+(?: — (.*))?")
 IMPLEMENTER = "feature-implementer"
@@ -146,7 +157,7 @@ def task_kinds(tasks_dir: Path) -> dict[str, str]:
 
 
 def latest_tagged(runs_dir: Path) -> str | None:
-    """Return the highest tagged version that has run folders, or None."""
+    """Return the highest tagged version that has Claude Code run folders, or None."""
     try:
         entries = [entry for entry in runs_dir.iterdir() if entry.is_dir()]
     except OSError:
@@ -154,9 +165,18 @@ def latest_tagged(runs_dir: Path) -> str | None:
     versions = [
         (tuple(int(part) for part in match.groups()), entry.name)
         for entry in entries
-        if (match := TAGGED.fullmatch(entry.name))
+        if (match := TAGGED.fullmatch(entry.name)) and _has_claude_run(entry)
     ]
     return max(versions)[1] if versions else None
+
+
+def _has_claude_run(version_dir: Path) -> bool:
+    """Tell whether a version holds a run folder named without a tool, the form of a Claude Code run."""
+    # A version recorded on another tool alone holds no cell a sweep compares with.
+    try:
+        return any(CLAUDE_RUN.fullmatch(entry.name) for entry in version_dir.iterdir())
+    except OSError:
+        return False
 
 
 def cell_folders(version_dir: Path, task: str) -> dict[int, Path]:

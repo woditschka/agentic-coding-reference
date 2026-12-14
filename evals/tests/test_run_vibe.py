@@ -97,7 +97,9 @@ class IgnoreFile(unittest.TestCase):
         )
 
     def test_the_shipped_block_names_the_runtime_lines(self):
-        shipped = run_vibe.RUNTIME_IGNORE_BLOCK.read_text(encoding="utf-8")
+        shipped = (run_vibe.REPO / run_vibe.RUNTIME_IGNORE_BLOCK).read_text(
+            encoding="utf-8"
+        )
 
         self.assertEqual(
             track_runtime(".scratch/\n.claude/agents/*\n", shipped), ".scratch/\n"
