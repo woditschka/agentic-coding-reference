@@ -31,7 +31,7 @@ timeout_minutes = 120
 # Tier C advisory quality judgment (README § Measurement tiers). Runs only with
 # --judge. Model and rubric are pinned and render per row in TREND.md, so a
 # change is a visible series break, never a silent swap.
-model = "claude-opus-5"
+model = "claude-opus-5-5"
 rubric = "judge/rubric-v1.md"
 # Independent samples per judgment; the median per facet is the score.
 samples = 3

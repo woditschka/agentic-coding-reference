@@ -142,7 +142,10 @@ The confinement gate scans two tiers, the shipped runtime and the producer tooli
 |---|---|
 | `evals/run_eval.py` | Run version × task × repetition cells against the fixed system under test; persist one run folder per cell |
 | `evals/summarize.py` | Regenerate every derived view from the run folders and the operator notes; `--check` fails on drift |
+| `evals/java_patch.py` | Read a recorded Java patch by pattern: files, methods, request mappings, added tests and the counts of the fixture's testing rules |
 | `evals/progress.py` | Report a sweep while it runs: each cell on the bench's bar beside a recorded version, and what its ledger shows; writes nothing |
+| `evals/compare_tools.py` | Run one tagged version on every tool through the runners, only the cells still missing, then the judge and the pages; commits nothing |
+| `evals/overview_facts.py` | Print the counts behind the tools page's overview texts, and refuse a recorded text with a figure that occurs nowhere in them |
 | `evals/render_figure.py`, `evals/refresh_trend.py` | Redraw the dated trend figure from the trend data; the two-step refresh |
 | `tools/harness-stats/accounting.py` | The canonical usage-accounting module and pricing table |
 | `tools/agent-dev/agent_dev.py`, `agent_dev_config.py`, `agent_dev_profiles.py`, `claude_dev_scrub.py`, `ide_preflight.py`, `open_weight_preflight.py` | Proxy policy from configuration, one profile per agent tool and the session's settings document it names, the container-private settings replica, the IDE tool-set check, the open-weight model-map check; the engine launcher is bash |

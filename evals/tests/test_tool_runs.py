@@ -227,12 +227,12 @@ class FolderAndManifest(Recorded):
     def test_a_second_run_takes_the_next_repetition(self) -> None:
         self.opened()
 
-        self.assertEqual(self.opened().rep, 2)
+        self.assertTrue(self.opened().out_dir.name.endswith("-r2"))
 
     def test_a_claude_code_run_of_the_task_does_not_take_the_repetition(self) -> None:
         (self.runs / "v9.9.9" / "2026-08-04-visit-edit-r1").mkdir(parents=True)
 
-        self.assertEqual(self.opened().rep, 1)
+        self.assertTrue(self.opened().out_dir.name.endswith("-r1"))
 
     def test_the_manifest_names_what_the_run_ran_under(self) -> None:
         manifest = json.loads((self.opened().out_dir / "manifest.json").read_text())

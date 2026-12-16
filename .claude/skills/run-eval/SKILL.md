@@ -8,8 +8,9 @@ description: >-
   the result alone does not show. Closes with one table for the sweep, what
   it did and did not exercise, and where the result lives. Running and
   reporting only: a dev arm stays local, and recording a tagged sweep is a
-  separate step. Use when the user asks to run an eval, a sweep, a dev arm,
-  or an acceptance arm. Root-only (Claude Code).
+  separate step. Also runs one tagged version on every tool for the tools
+  page. Use when the user asks to run an eval, a sweep, a dev arm, an
+  acceptance arm, or a comparison of the tools. Root-only (Claude Code).
 compatibility: claude-code
 metadata:
   version: "1.0"
@@ -20,7 +21,7 @@ metadata:
 
 A sweep runs for hours, and its operator does something else meanwhile; one three-rep sweep of five tasks ran 3.1 hours and cost $64. This skill makes one sweep predictable before it starts and readable while it runs. Method, tiers and the quality bar are [`evals/README.md`](../../../evals/README.md)'s; nothing here restates them.
 
-**Usage:** `/run-eval [--version <tag>|dev] [--reps N] [--task <id>]`
+**Usage:** `/run-eval [--version <tag>|dev] [--reps N] [--task <id>]`, or `/run-eval --compare <tag> [--reps N]` for the tools side by side
 
 ## Before the start
 
@@ -56,9 +57,24 @@ A sweep runs for hours, and its operator does something else meanwhile; one thre
 14. **State what the sweep exercised and what it did not.** A change that no cell reached is not verified by the sweep. A tagged row with no judge scores is incomplete: `python3 evals/run_eval.py --judge-runs --version <v>` grades its recorded runs from their committed patches, with no agent run.
 15. **Say where the result lives.** A dev arm's folders and `TREND-dev.md` stay local and uncommitted; an ADR's Result paragraph is their record. A tagged sweep leaves run folders and regenerated trend views in the tree, to be recorded as their own commit. A tagged folder with a manifest, no `result.json`, and nothing tracked by git is a running or crashed cell. `python3 evals/summarize.py --check` notes it and passes; a tracked folder without `result.json` fails.
 
+## A comparison of the tools
+
+`/run-eval --compare <tag> [--reps N]` runs one tagged version on Claude Code, Codex CLI and Mistral Vibe. The steps above hold, with these in their place:
+
+1. **Size it with the command.** `python3 evals/compare_tools.py --version <tag> --plan` prints the missing runs per tool with their cost and time. Show the plan and ask once. The v0.6.5 comparison cost about $248 and took about 20 hours.
+2. **Start it after the yes,** in the background with its own log, outside the sandbox:
+   ```bash
+   python3 evals/compare_tools.py --version <tag> --reps <n> --yes > <log> 2>&1
+   ```
+   To pause, send the command one interrupt (`kill -INT <pid>`): it stops after the run in progress, and the same command continues. A second interrupt ends that run. A run that broke, as on a lost login, stops the command. It starts again only once the folder is removed, or with `--keep-broken`. Say what broke, and let the owner choose.
+3. **Report each run as it ends.** `progress.py` reads Claude Code folders alone. For the other two tools, read the run folder's `result.json` and give the same facts.
+4. **Never repeat a run because it missed the bar.** An extra run on one tool tilts the comparison. The owner may order one, and the page then states it.
+5. **Draft the overview texts from the counts.** `python3 evals/overview_facts.py <tag>` prints them. State what each tool did, in the same order for every tool, with no rank, label or verdict. Write a note for each run that missed the bar, from its folder.
+6. **The owner approves the texts before they are recorded** as `[[tool_note]]` entries in `evals/results/notes.toml`. Then run `python3 evals/summarize.py` and `python3 evals/overview_facts.py <tag> --check`, and show the rendered page.
+
 ## What it does NOT do
 
-- **Does not record a tagged sweep.** The notes, the figure and the commit are a separate step.
+- **Does not record a tagged sweep.** The notes, the figure and the commit are a separate step. A comparison adds its overview texts, and its commit waits for the owner too.
 - **Does not define the judge.** The rubric, its blindness and its pin are the README's; the skill only passes the flag.
 - **Does not touch the fixture repository.**
 - **Does not start a sweep without the user's word on its cost.**

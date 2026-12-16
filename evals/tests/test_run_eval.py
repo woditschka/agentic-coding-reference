@@ -248,7 +248,7 @@ class RouteDecision(unittest.TestCase):
         workdir = self.a_workspace(
             'import json; print(json.dumps({"decision": "dispatch", "rule": "x"}))'
         )
-        self.assertEqual(run_eval.route_decision(workdir), "dispatch")
+        self.assertEqual(run_eval.route_answer(workdir)[0], "dispatch")
 
     def test_a_named_engine_is_run_in_place_of_the_workspaces_own(self) -> None:
         workdir = self.a_workspace('print(\'{"decision": "dispatch", "rule": "own"}\')')
@@ -266,11 +266,11 @@ class RouteDecision(unittest.TestCase):
             self.assertEqual(run_eval.route_answer(workdir), (None, None))
 
     def test_a_workspace_without_an_engine_reads_none(self) -> None:
-        self.assertIsNone(run_eval.route_decision(self.a_workspace(None)))
+        self.assertIsNone(run_eval.route_answer(self.a_workspace(None))[0])
 
     def test_a_refusing_engine_reads_none(self) -> None:
         workdir = self.a_workspace("import sys; sys.exit(2)")
-        self.assertIsNone(run_eval.route_decision(workdir))
+        self.assertIsNone(run_eval.route_answer(workdir)[0])
 
     def test_a_version_from_before_the_engine_directory_is_routed_in_its_own_layout(
         self,
@@ -281,11 +281,11 @@ class RouteDecision(unittest.TestCase):
         (workdir / "scripts" / "handoff.py").write_text(
             'print(\'{"decision": "dispatch"}\')', encoding="utf-8"
         )
-        self.assertEqual(run_eval.route_decision(workdir), "dispatch")
+        self.assertEqual(run_eval.route_answer(workdir)[0], "dispatch")
 
     def test_non_json_output_reads_none(self) -> None:
         workdir = self.a_workspace('print("not json")')
-        self.assertIsNone(run_eval.route_decision(workdir))
+        self.assertIsNone(run_eval.route_answer(workdir)[0])
 
 
 class SanitizePatch(unittest.TestCase):
@@ -1238,7 +1238,17 @@ class JudgeRuns(unittest.TestCase):
         assert isinstance(payload, dict)
         return payload
 
-    def test_a_run_on_another_tool_is_never_judged(self) -> None:
+    def scored_by(self, name: str, model: str) -> Path:
+        out = self.record(name, judged=True)
+        payload = self.result_of(out)
+        payload["quality_judge"] |= {
+            "model": model,
+            "rubric": self.cfg.judge.rubric.name,
+        }
+        (out / "result.json").write_text(json.dumps(payload), encoding="utf-8")
+        return out
+
+    def test_a_run_on_another_tool_is_judged(self) -> None:
         out = self.record("r1")
         manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
         manifest["tool"] = "codex"
@@ -1246,8 +1256,34 @@ class JudgeRuns(unittest.TestCase):
 
         self.invoke(self.verdict())
 
+        self.assertTrue(self.result_of(out)["quality_judge"]["post_hoc"])
+
+    def test_another_judges_score_stays_unless_asked(self) -> None:
+        self.scored_by("r1", SOME_MODEL)
+
+        self.invoke(self.verdict())
+
         self.assertEqual(self.calls, [])
-        self.assertNotIn("quality_judge", self.result_of(out))
+
+    def test_a_rejudge_replaces_another_judges_score_alone(self) -> None:
+        replaced = self.scored_by("r1", SOME_MODEL)
+        kept = self.scored_by("r2", self.cfg.judge.model)
+
+        self.invoke(self.verdict(), scope=run_eval.JudgeScope(rejudge=True))
+
+        self.assertTrue(self.result_of(replaced)["quality_judge"]["post_hoc"])
+        self.assertNotIn("post_hoc", self.result_of(kept)["quality_judge"])
+
+    def test_a_failed_rejudge_keeps_the_recorded_score(self) -> None:
+        out = self.scored_by("r1", SOME_MODEL)
+
+        code = self.invoke(
+            self.verdict(error="no parsable samples"),
+            scope=run_eval.JudgeScope(rejudge=True),
+        )
+
+        self.assertEqual(code, 1)
+        self.assertEqual(self.result_of(out)["quality_judge"]["model"], SOME_MODEL)
 
     def test_only_unjudged_complete_runs_are_judged(self) -> None:
         already = self.record("r1", judged=True)

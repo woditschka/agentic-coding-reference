@@ -68,8 +68,10 @@ COST_BASIS = (
     " session and its agents; no bill"
 )
 # The runner's word for how its session ended, as the result's status.
-STATUS_COMPLETE = "complete"
-SESSION_STATUS = {"completed": STATUS_COMPLETE, "timeout": summarize.STATUS_TIMEOUT}
+SESSION_STATUS = {
+    "completed": summarize.STATUS_COMPLETE,
+    "timeout": summarize.STATUS_TIMEOUT,
+}
 STATUS_ERROR = "agent-error"
 UNMEASURED = (
     "the session's container was not removed: the tree could still change,"
@@ -223,7 +225,6 @@ class Recording:
     tool: Tool
     version: VersionRef
     task: Task
-    rep: int
     run_name: str
     attempt: str
     out_dir: Path
@@ -493,7 +494,6 @@ def open_recording(
         tool=tool,
         version=version,
         task=task,
-        rep=rep,
         run_name=run_name,
         attempt=attempt_name(run_name, started),
         out_dir=out_dir,

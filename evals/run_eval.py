@@ -1833,20 +1833,14 @@ def consultation_requests(out_dir: Path) -> int:
     )
 
 
-def route_decision(workdir: Path) -> str | None:
-    """Return the routing engine's post-session decision, or None when it cannot decide."""
-    # `dispatch` marks a pipeline that ended with work still owed; `blocked`
-    # marks a designed halt.
-    return route_answer(workdir)[0]
-
-
 def route_answer(
     workdir: Path, engine: Path | None = None
 ) -> tuple[str | None, str | None]:
     """Return the routing engine's post-session decision and the rule it names, None for each it does not state.
 
     The engine is the workspace's own unless one is named: a copy outside
-    the workspace is one the session could not change.
+    the workspace is one the session could not change. `dispatch` marks a
+    pipeline that ended with work still owed, `blocked` a designed halt.
     """
     script = engine or workdir / engine_dir(workdir) / "handoff.py"
     if not script.is_file():
@@ -3406,7 +3400,7 @@ def _best_rebuild(
 
 
 def _claude_folder(out_dir: Path) -> bool:
-    """Tell whether a run folder's manifest names Claude Code, the one tool with transcripts to re-read and a judge."""
+    """Tell whether a run folder's manifest names Claude Code, the one tool with transcripts to re-read."""
     try:
         manifest = json.loads((out_dir / "manifest.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -3468,6 +3462,9 @@ class JudgeScope:
 
     versions: tuple[str, ...] = ()
     tasks: tuple[str, ...] = ()
+    # Judge again the runs another judge model or rubric scored. Off, a scored
+    # run keeps its score, so a new pin never re-grades the series unasked.
+    rejudge: bool = False
 
 
 ALL_RUNS = JudgeScope()
@@ -3483,10 +3480,23 @@ class _JudgeCandidate:
     epoch: str
 
 
+def _scored(result: dict[str, Any]) -> bool:
+    """Tell whether a recorded run holds a verdict with samples."""
+    verdict = result.get("quality_judge")
+    return isinstance(verdict, dict) and bool(verdict.get("samples"))
+
+
+def _other_judge(cfg: Config, result: dict[str, Any]) -> bool:
+    """Tell whether another model or rubric than the pinned pair gave the verdict."""
+    verdict = result["quality_judge"]
+    pin = (cfg.judge.model, cfg.judge.rubric.name)
+    return (verdict.get("model"), verdict.get("rubric")) != pin
+
+
 def _judge_candidates(
     cfg: Config, runs_dir: Path, scope: JudgeScope
 ) -> tuple[list[_JudgeCandidate], int]:
-    """Select the recorded runs missing a verdict, counting those whose epoch is unavailable."""
+    """Select the recorded runs owed a verdict, counting those whose epoch is unavailable."""
     failures = 0
     eligible: list[_JudgeCandidate] = []
     for result_path in sorted(runs_dir.glob("*/*/result.json")):
@@ -3502,14 +3512,10 @@ def _judge_candidates(
             continue
         if scope.tasks and (manifest.get("task") or {}).get("id") not in scope.tasks:
             continue
-        # A run on another tool carries no judged score.
-        if summarize.manifest_tool(manifest) != summarize.TOOL_CLAUDE:
-            continue
         if (manifest.get("task") or {}).get("kind") == KIND_REFUSAL:
             print(f"  SKIP {out_dir.name}: refusal task — no judgeable change")
             continue
-        existing = result.get("quality_judge")
-        if isinstance(existing, dict) and existing.get("samples"):
+        if _scored(result) and not (scope.rejudge and _other_judge(cfg, result)):
             continue
         prompt = manifest.get("prompt", "")
         epoch = (manifest.get("sut") or {}).get("sha", "")
@@ -3555,6 +3561,9 @@ def _judge_candidate(
     if verdict is None:
         print("  -> empty sanitized patch; nothing to judge")
         return None
+    if "error" in verdict and _scored(candidate.result):
+        print(f"  -> {verdict['error']}; the recorded score stays")
+        return False
     verdict["post_hoc"] = True
     candidate.result["quality_judge"] = verdict
     write_json(candidate.result_path, candidate.result)
@@ -3690,6 +3699,12 @@ def _parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:
         action="store_true",
         help="judge recorded runs missing a Tier C verdict from their "
         "committed patches; no agent runs",
+    )
+    parser.add_argument(
+        "--rejudge",
+        action="store_true",
+        help="with --judge-runs and --version: also judge again the runs "
+        "another judge model or rubric scored, replacing those scores",
     )
     parser.add_argument(
         "--offline",
@@ -3873,10 +3888,16 @@ def main() -> int:
         code = do_recost_runs(load_accounting())
         regenerate_trend()
         return code
+    if args.rejudge and not (args.judge_runs and args.version):
+        parser.error("--rejudge needs --judge-runs and --version")
     if args.judge_runs:
         use_dev = args.exec_mode != "host" and shutil.which("claude-dev") is not None
         print(f"judge executor: {'claude-dev' if use_dev else 'host claude'}")
-        scope = JudgeScope(versions=tuple(args.version), tasks=tuple(args.task))
+        scope = JudgeScope(
+            versions=tuple(args.version),
+            tasks=tuple(args.task),
+            rejudge=args.rejudge,
+        )
         code = do_judge_runs(cfg, use_claude_dev=use_dev, scope=scope)
         regenerate_trend()
         return code

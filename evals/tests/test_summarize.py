@@ -2782,6 +2782,32 @@ class BoardEmbed(unittest.TestCase):
         self.assertTrue(pipeline.strip().endswith("````"))
 
 
+class HtmlSafe(unittest.TestCase):
+    def test_a_tag_is_escaped(self) -> None:
+        self.assertEqual(summarize.html_safe("a <b>"), "a \\<b>")
+
+    def test_a_backslash_before_a_tag_keeps_the_escape(self) -> None:
+        self.assertEqual(summarize.html_safe("\\<img>"), "\\\\\\<img>")
+
+    def test_a_backslash_elsewhere_stays(self) -> None:
+        self.assertEqual(summarize.html_safe("a\\b"), "a\\b")
+
+
+class RouterClause(unittest.TestCase):
+    def test_the_run_page_names_the_routers_answer_and_the_last_decision(self) -> None:
+        result = a_result(
+            pipeline={"route_rule": "halt-standing", "closing_rule": "design-conflict"}
+        )
+
+        self.assertIn(
+            " · router `halt-standing` · last decision `design-conflict`",
+            render_run_page(a_manifest(), result, []),
+        )
+
+    def test_a_run_without_a_recorded_rule_names_none(self) -> None:
+        self.assertNotIn("· router", render_run_page(a_manifest(), a_result(), []))
+
+
 class FenceScrub(unittest.TestCase):
     def test_direction_controls_never_survive_into_the_diff(self) -> None:
         page = render_run_page(a_manifest(), a_result(), [], "+ a\u202eb\n")
