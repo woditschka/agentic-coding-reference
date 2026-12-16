@@ -122,8 +122,8 @@ The steps, the three distribution channels, and the no-clone plugin install are 
 ### Go further
 
 - **Choose or configure an agent tool.** [`cross-tool-strategy.md`](docs/cross-tool-strategy.md) holds the rules-file, skill, and agent matrices, the IDE paths, and the tool-choice framework.
-- **Run it on Codex CLI.** [`codex-cli.md`](docs/codex-cli.md): an experimental target on OpenAI models, on which all 15 recorded eval runs on v0.6.5 cleared the bench's bar; what is shared, and the handling that exists there alone.
-- **Run it on Mistral Vibe.** [`mistral-vibe.md`](docs/mistral-vibe.md): an additional target on a Mistral model, measured on the five eval tasks; what is shared, and the handling that exists there alone.
+- **Run it on Codex CLI.** [`codex-cli.md`](docs/codex-cli.md): an experimental target on OpenAI models, on which all [15 recorded eval runs on v0.6.5](evals/results/TOOLS.md) cleared the bench's bar; what is shared, and the handling that exists there alone.
+- **Run it on Mistral Vibe.** [`mistral-vibe.md`](docs/mistral-vibe.md): an additional target on a Mistral model, [measured on the five eval tasks](evals/results/TOOLS.md); what is shared, and the handling that exists there alone.
 - **Run it on open-weight models.** [`open-weight-models.md`](docs/open-weight-models.md) maps the two pinned tiers to a provider, per tool.
 - **Run it with more than one person.** [`human-teams.md`](docs/human-teams.md): one checkout and one slice per person; claims live in the team's tracker.
 - **Run one product across more than one repository.** [`product-workspace.md`](docs/product-workspace.md), partly built: the umbrella and its members, the tiers of truth, the cross-repository change set.
@@ -177,6 +177,8 @@ The trace above is schematic. The [feature walkthrough](docs/feature-walkthrough
 ## The Eval Bench
 
 Claims about agent harnesses are cheap; measurements are not. **The series is public:** [`TREND.md`](evals/results/TREND.md) prices every released harness version against one fixed subject project, reporting cost per pass, waste, and wall, straight down the versions. Every figure is regenerated from the committed run folders, never hand-edited. The [eval bench](evals/README.md) holds the method: frozen prompts, a machine-verified bar, and an advisory blind judge that keeps quality drift visible. The bench caught its first cost regression in this repository; the fix landed as [ADR 2026-08-07](docs/adr/2026-07-18-design-truth-mid-slice.md) with engine tests pinning it.
+
+**The same tasks on three tools:** [`TOOLS.md`](evals/results/TOOLS.md) shows v0.6.5 on Claude Code, Codex CLI and Mistral Vibe. It gives time, cost, what each tool built and how one judge scored it. It describes each tool and ranks none.
 
 <p align="center">
   <img src="docs/images/eval-trend.drawio.png" width="720" alt="Five aligned panels across every measured harness version: cost of a clearing rep with rolling-mean trends per feature task, falling to between $3 and $6 at v0.4.8, and a flat one-dollar refusal line; each task's median delivery wall in the same encoding; burn rate in dollars per minute, its trends between $0.30 and $0.45 across the series; reliability at 100 percent apart from two single-version dips, with the known-defect clear rate dashed beneath it as a rolling mean, below a third through v0.3.9 and climbing to 100 percent by v0.4.1; and blind-judge quality as one line per rubric facet: doc-fit near 5 throughout, design-fit stepping from about 3.4 to 4 at the first model change and reaching about 4.5, test-quality and maintainability rising from about 3.4 to 4; dashed rules mark the two model changes">
