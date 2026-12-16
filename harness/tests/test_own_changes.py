@@ -3,7 +3,9 @@
 
 import contextlib
 import io
+import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -152,6 +154,21 @@ class CommandLine(unittest.TestCase):
         code, _, err = self.run_main("go", str(target))
         self.assertEqual(code, own_changes.FAILURE_EXIT)
         self.assertIn("no release tag", err)
+
+    @unittest.skipUnless(has_release_tag(), f"this clone holds no {A_RELEASE} tag")
+    def test_a_repository_named_in_the_environment_is_not_read(self):
+        stamp = f"<!-- harness: {A_DATE} -->\n".encode()
+        target = a_project(self, {"AGENTS.md": stamp})
+        elsewhere = a_project(self, {})
+        subprocess.run(["git", "init", "-q", str(elsewhere)], check=True)
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "own_changes.py"), "go", str(target)],
+            env={**os.environ, "GIT_DIR": str(elsewhere / ".git")},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertNotIn("no release tag", result.stderr)
 
     @unittest.skipUnless(has_release_tag(), f"this clone holds no {A_RELEASE} tag")
     def test_a_real_release_is_the_baseline_and_one_edit_is_the_one_change(self):

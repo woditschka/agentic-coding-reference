@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The comparison of a project's engine copies with the plugin's checksum list, and the install step's preview."""
 
+import ast
 import contextlib
 import hashlib
 import io
@@ -281,6 +282,44 @@ class Check(CopiesCase):
         self.assertIn("scripts/agent-team/extra4.py and 2 more", out)
         self.assertNotIn("extra5", out)
         self.assertEqual(out.count("\n"), 1)
+
+
+class ComparisonLoaders(unittest.TestCase):
+    """Each hook and the doctor load the plugin's comparison through a copy of one function: no module is shared between them."""
+
+    LOADERS = (
+        "core/.claude/hooks/handoff-allow.py",
+        "core/.claude/hooks/intake-stop-guard.py",
+        "marketplace/engines-notice.py",
+        "core/scripts/agent-team/doctor.py",
+    )
+    CONSTANTS = ("COMPARISON_MODULE", "PLUGIN_HOOK_FOLDER")
+
+    def loader_in(self, rel):
+        """Return the source of the file's loader and the constants it reads."""
+        source = (ROOT / rel).read_text(encoding="utf-8")
+        body = ast.parse(source).body
+        loader = [
+            ast.get_source_segment(source, node)
+            for node in body
+            if isinstance(node, ast.FunctionDef) and node.name == "_comparison"
+        ]
+        constants = {
+            target.id: ast.literal_eval(node.value)
+            for node in body
+            if isinstance(node, ast.Assign)
+            for target in node.targets
+            if isinstance(target, ast.Name) and target.id in self.CONSTANTS
+        }
+        return loader, constants
+
+    def test_every_copy_of_the_loader_is_the_same(self):
+        expected = self.loader_in(self.LOADERS[0])
+        self.assertEqual(len(expected[0]), 1)
+        self.assertEqual(sorted(expected[1]), sorted(self.CONSTANTS))
+        for rel in self.LOADERS[1:]:
+            with self.subTest(rel=rel):
+                self.assertEqual(self.loader_in(rel), expected)
 
 
 if __name__ == "__main__":

@@ -1062,6 +1062,39 @@ class RecordExtension(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("git still ignores .claude/skills/perf-review", r.stderr)
 
+    def test_the_ignore_question_starts_no_program_the_target_configures(self):
+        target = self._target("manifest")
+        marker = target / "monitor-ran"
+        monitor = target / "monitor.sh"
+        monitor.write_text(f"#!/bin/sh\ntouch '{marker}'\n")
+        monitor.chmod(0o755)
+        for args in (
+            ["init", "-q"],
+            ["add", "scripts/layout.toml"],
+            ["config", "core.fsmonitor", str(monitor)],
+        ):
+            subprocess.run(["git", *args], cwd=target, check=True, capture_output=True)
+
+        r = self._record(target, AN_EXTENSION_SKILL)
+
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(marker.exists())
+
+    def test_a_missing_git_module_ends_in_one_line_that_names_it(self):
+        target = self._target("manifest")
+        err = io.StringIO()
+        with (
+            mock.patch.object(materialize, "HERE", a_target(self, COPY_LAYOUT)),
+            contextlib.redirect_stderr(err),
+        ):
+            code = materialize.main(
+                ["materialize.py", "record-extension", str(target), AN_EXTENSION_SKILL]
+            )
+        self.assertEqual(code, materialize.FAILURE_EXIT)
+        self.assertIn("gitcall.py could not be loaded", err.getvalue())
+        self.assertEqual(err.getvalue().count("\n"), 1)
+        self.assertIn(AN_EXTENSION_SKILL, self._layout(target))
+
 
 class PlanInstall(unittest.TestCase):
     """The --dry-run plan: the source tree stat against the target's disk, no install required."""

@@ -31,7 +31,6 @@ if sys.version_info < (3, 11):  # noqa: UP036  # pragma: no cover
     )
     raise SystemExit(2)
 
-import importlib.util
 import re
 import subprocess
 import tomllib
@@ -59,6 +58,7 @@ from registry import (  # noqa: E402
     USAGE_EXIT,
     HarnessLayout,
     LayoutError,
+    load_module,
     logical_abspath,
     marketplace_excludes,
     read_harness_layout,
@@ -149,18 +149,12 @@ def runtime_dirs() -> list[str]:
     # The roster entries whose last segment has no extension. These trees are
     # wholly harness-owned, so scanning them for extras never touches a
     # project-owned file.
-    spec = importlib.util.spec_from_file_location(
-        "doctor", HERE / "core" / "scripts" / "agent-team" / "doctor.py"
+    doctor = _load_by_path(
+        "harness_doctor",
+        HERE / "core" / ENGINE_DIR / "doctor.py",
+        "so the install stopped after the runtime was written: leftover files "
+        "were not looked for and the suites did not run.",
     )
-    if spec is None or spec.loader is None:
-        raise MaterializeError(
-            FAILURE_EXIT,
-            "materialize: the doctor at harness/core/scripts/agent-team/doctor.py "
-            "could not be loaded. Restore the file in the clone of the "
-            "reference, then run materialize again.",
-        )
-    doctor = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(doctor)
     return [p for p in doctor.RUNTIME_PATHS if "." not in p.rsplit("/", 1)[-1]]
 
 
@@ -269,18 +263,35 @@ class RulesFileMigration(Protocol):
 def _load_migration() -> ModuleType:
     # The migration is a script the plugin also bundles; loading it gives the
     # plan as a value, so nothing here parses its report lines.
-    script = HERE / "rules-file" / "migrate-rules-file.py"
-    spec = importlib.util.spec_from_file_location("migrate_rules_file", script)
-    if spec is None or spec.loader is None:
+    return _load_by_path(
+        "migrate_rules_file",
+        HERE / "rules-file" / "migrate-rules-file.py",
+        "so nothing was installed.",
+    )
+
+
+def _gitcall() -> ModuleType:
+    # The engines' git module owns every git argument list and its
+    # environment, so a target's configuration starts no program.
+    return _load_by_path(
+        "harness_gitcall",
+        HERE / "core" / ENGINE_DIR / "gitcall.py",
+        "so git was not asked whether it ignores the extension; the layout "
+        "file records it.",
+        "run the same command again",
+    )
+
+
+def _load_by_path(
+    name: str, script: Path, undone: str, then: str = "run materialize again"
+) -> ModuleType:
+    module = load_module(name, script)
+    if module is None:
         raise MaterializeError(
             FAILURE_EXIT,
-            f"materialize: {script} could not be loaded, so nothing was "
-            "installed. Restore the file in the clone of the reference, then "
-            "run materialize again.",
+            f"materialize: {script} could not be loaded, {undone} Restore the "
+            f"file in the clone of the reference, then {then}.",
         )
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
     return module
 
 
@@ -864,13 +875,10 @@ def _reinclude(target: Path, ext_path: str) -> bool:
 
 def _still_ignored(target: Path, ext_path: str) -> bool:
     # git never descends into a directory ignored by a bare "dir/" pattern,
-    # so a re-include under one is silently dead; exit 0 means still ignored.
-    probe = subprocess.run(
-        ["git", "-C", str(target), "check-ignore", "-q", "--", ext_path],
-        capture_output=True,
-        check=False,
-    )
-    return probe.returncode == 0
+    # so a re-include under one is silently dead. Where git
+    # gives no answer, in a target outside git above all, the path counts as
+    # not ignored.
+    return _gitcall().is_ignored(ext_path, target) is True
 
 
 @dataclass(frozen=True, slots=True)

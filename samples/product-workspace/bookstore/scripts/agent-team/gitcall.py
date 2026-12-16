@@ -29,7 +29,7 @@ Reading, the repository's state:
 Reading, the files:
     path_prefix, committed_at_head, lines_at_head, paths_changed_since_head,
     untracked_paths, ignored_paths, last_commit_time, tracked_files,
-    ignored_untracked_files, unignored_files, ignored_entries,
+    ignored_untracked_files, is_ignored, unignored_files, ignored_entries,
     ignore_rules_for, reported_ignore_rules.
 Reading, the change between two objects:
     changed_paths, changed_path_listing, line_counts, patch.
@@ -355,6 +355,15 @@ def ignored_untracked_files(pathspecs: Sequence[str], root: Root) -> list[str] |
         "--",
         *pathspecs,
     )
+
+
+def is_ignored(path: str, root: Root) -> bool | None:
+    """Return whether git ignores the path, a path under an ignored directory included; None when git fails."""
+    # Git names a configuration value it cannot read as that file spells it.
+    done = _run("check-ignore", "-q", "--", path, root=root, errors="surrogateescape")
+    if done.returncode not in (0, _NONE_IGNORED):
+        return None
+    return done.returncode == 0
 
 
 def _rules(output: str) -> list[IgnoreRule]:

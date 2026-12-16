@@ -156,7 +156,7 @@ why    = "local git ls-tree of the last tag's runtime — the retired-set deriva
 [[sanctioned_spawner]]
 path   = "harness/own_changes.py"
 spawns = ["git"]
-why    = "local git tag, show and archive of the release a project was installed from"
+why    = "local git tag, show and archive of the release a project was installed from; its git commands read the reference's own clone alone, so they stay outside gitcall.py, which every project ships"
 
 [[sanctioned_spawner]]
 path   = "harness/init.py"
@@ -165,8 +165,8 @@ why    = "spawns refresh-chapters.py (setup.sh's own path)"
 
 [[sanctioned_spawner]]
 path   = "harness/materialize.py"
-spawns = ["git", "sys.executable"]
-why    = "runs the installed suites in the target + a git check-ignore probe"
+spawns = ["sys.executable"]
+why    = "runs the installed suites in the target and the sibling refresh scripts"
 
 # egress
 [[sanctioned_egress]]

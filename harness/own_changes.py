@@ -13,7 +13,9 @@ project's file. Reads the reference's own git history and the target; writes
 nothing but that directory. Stdlib only.
 """
 
+import functools
 import io
+import os
 import subprocess
 import sys
 import tarfile
@@ -30,6 +32,7 @@ from registry import (  # noqa: E402
     HOOK_DIRS,
     STACKS,
     USAGE_EXIT,
+    load_module,
     logical_abspath,
 )
 from upgrade_floor import installed_date, rules_file  # noqa: E402
@@ -64,9 +67,27 @@ class Baseline:
     engines: str = ENGINES
 
 
+@functools.cache
+def _git_environment() -> dict[str, str]:
+    # The engines' canonical environment: a GIT_DIR left by a commit hook
+    # would have git read another repository than this clone.
+    script = HERE / "core" / ENGINE_DIR / "gitcall.py"
+    gitcall = load_module("harness_gitcall", script)
+    if gitcall is None:
+        raise OwnChangesError(
+            f"{script} could not be loaded, so nothing was compared. Restore "
+            "the file in the clone of the reference, then run it again."
+        )
+    environment: dict[str, str] = gitcall.git_environment(os.environ)
+    return environment
+
+
 def _git(*argv: str) -> bytes:
     result = subprocess.run(
-        ["git", "-C", str(HERE), *argv], capture_output=True, check=False
+        ["git", "-C", str(HERE), *argv],
+        capture_output=True,
+        check=False,
+        env=_git_environment(),
     )
     if result.returncode != 0:
         detail = result.stderr.decode("utf-8", "replace").strip()

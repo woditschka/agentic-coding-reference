@@ -7,12 +7,15 @@ them. Adding a stack or a tool starts here; harness/README.md lists the
 other surfaces each addition touches.
 """
 
+import importlib.util
 import os
+import sys
 import tomllib
 import unicodedata
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from types import ModuleType
 from typing import TypedDict
 
 # The exit codes every producer script shares: a usage error and a failure.
@@ -246,6 +249,19 @@ def read_stamp(path: str | Path, caller: str) -> str:
 SHOWN_LIMIT = 200
 PATH_SHOWN_LIMIT = 1024
 NAMES_SHOWN = 8
+
+
+def load_module(name: str, script: Path) -> ModuleType | None:
+    """Load a file of this tree under a name of its own, or return None where it is missing."""
+    # For a script whose file name holds a hyphen, or that sits outside the
+    # import path. The caller words the refusal: it knows what was left undone.
+    spec = importlib.util.spec_from_file_location(name, script)
+    if spec is None or spec.loader is None or not script.is_file():
+        return None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
 
 
 def plain_char(ch: str) -> bool:

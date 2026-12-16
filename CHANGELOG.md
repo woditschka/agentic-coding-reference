@@ -8,6 +8,10 @@ A release upgrades a project from its own minor line or the line before; an olde
 
 ## [Unreleased]
 
+- On the manifest and marketplace channels, recording an extension with `/materialize` no longer starts the file-system monitor program the project's git configuration names.
+
+**To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update.
+
 ## [0.6.5] - 2026-12-14
 
 - The skills now sit in `.agents/skills/` for every tool; edit a skill there. `.claude/skills/` is a copy that `/materialize` rewrites where the tools include `claude`; it stops and names a file that was written in the copy. An edit in `.agents/skills/` reaches Claude Code at the next `/materialize`.

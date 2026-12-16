@@ -140,8 +140,9 @@ ENGINE_DIR = "scripts/agent-team"
 SCHEMA_DIR = "schemas/scratch"
 # The comparison module beside the hooks: the plugin's copy, in its hooks
 # folder, compares; no settings file registers it as a hook.
-HOOK_HELPER_MODULE = "engine_copies.py"
-PLUGIN_HOOKS = "hooks"
+COMPARISON_MODULE = "engine_copies"
+HOOK_HELPER_MODULE = f"{COMPARISON_MODULE}.py"
+PLUGIN_HOOK_FOLDER = "hooks"
 
 # The runtime the marketplace plugin supplies; a second copy in the project
 # tree loads every skill and agent twice.
@@ -3054,9 +3055,11 @@ def check_engine_copies(
             )
         ]
     listing = plugin_root / ENGINE_CHECKSUMS
-    module = plugin_root / PLUGIN_HOOKS / HOOK_HELPER_MODULE
+    module = plugin_root / PLUGIN_HOOK_FOLDER / HOOK_HELPER_MODULE
     try:
-        comparison = _plugin_comparison(module)
+        # The plugin's own copy, never the project's .claude/hooks/ one: the
+        # check compares the project with the plugin, by the plugin's rules.
+        comparison = _comparison(plugin_root)
     except (OSError, ImportError, SyntaxError):
         return [
             failed(
@@ -3123,22 +3126,20 @@ def _shown(names: Sequence[str]) -> str:
     return shown
 
 
-def _plugin_comparison(module: Path) -> ModuleType:
+def _comparison(plugin: Path) -> ModuleType:
     """Import the plugin's comparison module from its hooks folder, ahead of every other place on the import path."""
-    # The plugin's own copy, never the project's .claude/hooks/ one: the
-    # check compares the project with the plugin, by the plugin's rules. A
-    # module of that name imported earlier, or found further down the path,
-    # is not the plugin's, so the one imported must come from its folder.
-    folder = module.parent
-    sys.modules.pop(module.stem, None)
+    folder = plugin / PLUGIN_HOOK_FOLDER
+    # A module of the same name imported earlier, or found further down the
+    # path, is not the plugin's: the one imported must come from its folder.
+    sys.modules.pop(COMPARISON_MODULE, None)
     sys.path.insert(0, str(folder))
     try:
-        loaded = importlib.import_module(module.stem)
+        module = importlib.import_module(COMPARISON_MODULE)
     finally:
         sys.path.remove(str(folder))
-    if Path(loaded.__file__ or "") != module:
-        raise ImportError(f"{module.stem} did not load from {folder}")
-    return loaded
+    if Path(module.__file__ or "") != folder / f"{COMPARISON_MODULE}.py":
+        raise ImportError(f"{COMPARISON_MODULE} did not load from {folder}")
+    return module
 
 
 def render_report(results: Sequence[Result], *, as_json: bool) -> str:

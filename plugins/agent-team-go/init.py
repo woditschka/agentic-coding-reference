@@ -30,7 +30,6 @@ if sys.version_info < (3, 11):  # noqa: UP036  # pragma: no cover
     )
     raise SystemExit(2)
 
-import importlib.util
 import json
 import re
 import shlex
@@ -55,6 +54,7 @@ from registry import (  # noqa: E402
     TOOLS,
     USAGE_EXIT,
     LayoutError,
+    load_module,
     logical_abspath,
     read_harness_layout,
     read_stamp,
@@ -711,19 +711,14 @@ def _gitcall() -> ModuleType:
 
 
 def _load_by_path(name: str, script: Path, undone: str) -> ModuleType:
-    # A file of this tree at a fixed path, loaded under a name of its own:
-    # its file name holds a hyphen, or it sits outside the import path.
-    spec = importlib.util.spec_from_file_location(name, script)
-    if spec is None or spec.loader is None or not script.is_file():
+    module = load_module(name, script)
+    if module is None:
         raise InitError(
             FAILURE_EXIT,
             f"init: {script} could not be loaded, {undone} Restore the file "
             "by reinstalling the plugin or updating the clone of the "
             "reference, then run init again.",
         )
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
     return module
 
 

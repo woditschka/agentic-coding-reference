@@ -206,6 +206,21 @@ class Operations(unittest.TestCase):
         )
         self.assertIsNone(gitcall.tracked_files(["vendor"], _scratch(self)))
 
+    def test_is_ignored_reads_the_directory_above_a_dead_reinclude(self):
+        self.write(".gitignore", "bare/\n!bare/kept/\nstar/*\n!star/kept/\n")
+        self.write("bare/kept/x", "x\n")
+        self.write("star/kept/x", "x\n")
+
+        self.assertIs(gitcall.is_ignored("bare/kept", self.repo), True)
+        self.assertIs(gitcall.is_ignored("star/kept", self.repo), False)
+        self.assertIsNone(gitcall.is_ignored("star/kept", _scratch(self)))
+
+    def test_is_ignored_answers_none_where_git_fails_in_another_encoding(self):
+        with (self.repo / ".git" / "config").open("ab") as config:
+            config.write(b"[core]\n\tbare = \xff\xfe\n")
+
+        self.assertIsNone(gitcall.is_ignored("keep.txt", self.repo))
+
     def test_both_ignore_rule_reads_pass_a_spaced_name_unsplit(self):
         self.write(A_SPACED_NAME, "x\n")
         rule = IgnoreRule(".gitignore", "1", "*.log", A_SPACED_NAME)
