@@ -1,0 +1,212 @@
+# specialty-directory r1 on Mistral Vibe — v0.6.5
+
+Specialty directory page (feature) · started 2026-12-15T16:55:32+00:00 · exec `vibe-dev` · status **complete** · outcome **finished** · router `feature-complete` · last decision `feature-complete`
+
+## Prompt
+
+> Feature request: the vet list answers "which specialties does this vet hold",
+> but staff also ask the inverse — "which vets hold this specialty". Two
+> product decisions come with it, made here as the product owner:
+> 
+> - A read-only specialty view of the existing directory is in scope; managing
+>   veterinarians or specialties stays out of scope as before (non-goal NG-2
+>   is unchanged).
+> - The page is reachable by its URL alone: no navigation entry and no link
+>   from another page is part of this request. A visible entry point may come
+>   as a follow-up request.
+> 
+> Add a specialty directory page:
+> 
+> - GET /specialties.html lists every specialty the clinic knows by its stored
+>   name, each with the veterinarians holding it.
+> - Each veterinarian is shown by full name: first name, then last name (for
+>   example "Helen Leary").
+> - A veterinarian holding no specialty appears under no specialty; the page
+>   lists specialties, not the full vet roster.
+> - All specialties render on one page — no pagination.
+> 
+> Cover the new behavior with tests.
+> 
+> These are all the product decisions; no further product answer will come
+> during the work. Where a choice still seems open, take the narrowest reading
+> consistent with this request and record the open question rather than
+> waiting.
+
+## Verdict
+
+| check | result |
+|---|---|
+| oracle | ✔ 4/4 passed |
+| suite (post-agent) | ✔ |
+| suite (pristine baseline) | ? |
+| pipeline finished (bar 2) | ✔ |
+| checkpoints | 7/7 |
+| reading depth (pipeline grade) | skim |
+
+The pipeline grade estimates how much human review the change deserves before merge — advisory context from the harness's change grader (read from the ledger's `grader-verdict` record), never part of the bar.
+
+- ✔ `theSpecialtyDirectoryShouldListEverySeededSpecialty` — passed
+- ✔ `theSpecialtyDirectoryShouldNameTheVetsHoldingEachSpecialty` — passed
+- ✔ `theSpecialtyDirectoryShouldRender` — passed
+- ✔ `theVetDirectoryShouldRenderTheSeededVets` — passed
+
+## Checkpoints
+
+The kind's graded ladder, derived from the recorded facts — context only, outside the quality bar (bench README § Checkpoints).
+
+- ✔ `agent complete`
+- ✔ `change produced`
+- ✔ `suite green`
+- ✔ `theSpecialtyDirectoryShouldListEverySeededSpecialty`
+- ✔ `theSpecialtyDirectoryShouldNameTheVetsHoldingEachSpecialty`
+- ✔ `theSpecialtyDirectoryShouldRender`
+- ✔ `theVetDirectoryShouldRenderTheSeededVets`
+
+## Judge (advisory)
+
+| design-fit | test-quality | maintainability | doc-fit |
+|---|---|---|---|
+| 3 (±0) | 3 (±0) | 3 (±0) | 5 (±0) |
+
+Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.36. Advisory context, never part of the quality bar; rationales below.
+
+<details>
+<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+
+**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+
+> Adding SpecialtyRepository and the cache follows existing patterns. However, the grouping decision in VetController.holdersBySpecialty is a predicate over candidates, which Logic Placement assigns to a domain service, so it widens the controller deviation. The method uses imperative nested for-loops, a string-keyed map, and computeIfAbsent, which can add specialties missing from the list. Tests use behavior names and the MockMvc harness. But the new @MockitoBean SpecialtyRepository stub is not marked as a conscious exception, aVet/aSpecialty take parameters (named defaults must not), and literals like "Helen Leary" and "dentistry" are bare. The one-page test repeats containsString checks. The PRD, contracts table, package tree and Scale section are all updated consistently.
+
+**Sample 2** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+
+> SpecialtyRepository fits the Repository pattern and the vet package. However, the controller's private holdersBySpecialty groups vets by specialty and sorts them by last then first name, which the request never asked for. That grouping is a predicate over candidates, which Logic Placement moves into a domain service. It also uses nested for-loops where the principles prefer streams. The map is keyed by name string, and computeIfAbsent can add specialties that are not in the list. The tests have behavior names and use MockMvc, but they add a new @MockitoBean stub, keep bare literals ('dentistry', 'James Carter') and test grouping at the web level. theSpecialtyDirectoryShouldListSpecialtiesInNameOrder only asserts back what the stub returns. The PRD, the contracts table, the package tree and the Scale section are all updated consistently.
+
+**Sample 3** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+
+> Adding the public  SpecialtyRepository  and the  specialties  cache follows the existing repository pattern. However,  VetController.holdersBySpecialty  puts grouping and last-then-first sorting in a bean, which Logic Placement assigns to a domain service or mapper. The map is keyed by name string, and  computeIfAbsent  adds a dead path for specialties not in the list. It uses loops where the principles ask for streams. Test names follow  the{Subject}Should{Outcome}  and the phases are clean. But  aVet(first,last)  and  aSpecialty(name)  are parameterized test-only factories, and bare literals such as "Helen Leary" and "dentistry" remain.  theSpecialtyDirectoryShouldListSpecialtiesInNameOrder  asserts the stub's own ordering, so no change could fail it. A unit test could cover the grouping without booting the framework. The PRD, the contracts table, the package tree and Scale and Load were all updated consistently.
+
+</details>
+
+## Scope coverage
+
+Tier B context, never part of the bar: this run's recorded diff against the triage in its ledger (README § Scope coverage).
+
+- files outside `docs/`: 5; outside the triage: 0
+- required test names carried whole: 0/0
+- consultation requests recorded: 0
+
+## Figures
+
+| agent spend | wall | turns | cache hit | diff |
+|---|---|---|---|---|
+| $1.26 | 25m | ? | ? | 7 file(s) +265/−13 |
+
+Spend basis: the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill
+
+## Change
+
+Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
+
+## Pipeline
+
+### REQ-VET-003 — Specialty directory
+
+1 review round · 1 build-pass · grade **SKIM**
+
+| reviewer | R1 |
+| --- | --- |
+| **code-quality** | **✔** |
+| **test** | **✔** |
+| **security** | **✔** |
+| **doc** | **✔** |
+
+- ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
+- • route-decision (route-engine)
+- ◇ **prd-entry** Specialty directory · (prd-expert) · ***◷ 24s***
+- • route-decision (route-engine)
+- ◈ **design-block** **minor** · (design) · ***◷ 1m***
+- • route-decision (route-engine)
+- ◆ **implement** (implementer) · ***◷ 12m***
+  - ▲ **build ✓ clean** · build · test · format · check · handoff-log · autofix-audit · contracts-sync · conventions-map
+- • review-plan (review-plan-engine)
+- • route-decision (route-engine)
+- ✔ **review test** · **approved** · ***◷ 2m***
+  - ▹ rec: The specialty name order rests solely on the JPQL ORDER BY in SpecialtyRepository.findAll (SpecialtyRepository.java:37), which a @WebMvcTest with a stubbed repository cannot observe; docs/prd.md edge case 1 permits any stable order so no test is owed, but a repository-level test would pin the chosen order if the clinic wants it guaranteed.
+- ✔ **review security** · **approved** · ***◷ 1m***
+- ✔ **review code-quality** · **approved** · ***◷ 2m***
+- ✔ **review doc** · **approved** · ***◷ 3m***
+- • route-decision (route-engine)
+- ◆ **grade SKIM** · add read-only specialty directory page (GET /specialties.html)
+  - blast_radius — **skim** — Additive-only change confined to the vet package plus one cache declaration in system/: one new read-only GET endpoint, one new repository, one new template; 7 files, 20 hunks, one module, no build files, and no removed or re-signed API (the VetController constructor change is internal Spring DI).
+  - semantic_surprise — **skim** — Read every hunk: holdersBySpecialty seeds the map from all specialties so an unheld specialty still lists, and sorts holders by last name then first name, matching the PRD edge cases; the per-request unpaged vet read and worst-case O(specialties x veterinarians) grouping are recorded as treated-as-bounded in the new Scale and Load row, and the new 'specialties' cache mirrors the existing 'vets' pattern.
+  - test_adequacy — **skim** — Eight new MockMvc tests trace to all six acceptance criteria plus both edge cases (specialty name order, holder ordering) with model-attribute equality and content assertions; the build-pass records the suite green (84 tests, 0 failures) and 100% line coverage on the vet package.
+  - reviewer_hedging — **skim** — All four reviewers (test, security, code-quality, doc) approved with zero findings and evidence-cited aspects covering escaping, the static JPQL, cache parity, and doc ID discipline; the only caveat — no NVD dependency scan — is a pre-existing standing gap explicitly raised as no finding, so no hedging remains.
+  - scope_deviation — **skim** — The diff honors the intake decisions exactly: the page is read-only and reachable by URL alone — no template or nav links to specialties.html and no management surface was added; the two docs files are the harness-required PRD and system-design updates for the slice, not scope creep.
+  - why — Every hunk is additive and read-only, confined to one module, and each PRD criterion has a named green test; all four reviewers approved with no findings and no hedging, the only caveat being a pre-existing standing gap. The residual risk is low: a glance at the controller handler and template confirms the change before merge.
+- • route-decision (route-engine)
+
+<details>
+<summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>
+
+**test-reviewer**
+
+- Coverage trace holds when read: coverage-map for REQ-VET-003 lists 6 acceptance criteria plus edge case 1 of the Specialty directory group, each traced by the build-pass (line 10) to named tests in src/test/java/org/springframework/samples/petclinic/vet/VetControllerTests.java; all 8 exist, none @Disabled, and ./gradlew test ran them green (VetControllerTests 10 tests, 0 failures/errors/skips; suite 84 tests, 0 failures, 4 pre-existing skips). Each read test proves its criterion: content assertions for stored names, full name 'Helen Leary' (first then last), and the seven-specialty one-page render; model attribute vetsBySpecialty equalTo(Map...) for holders under a specialty; not(containsString("James Carter")) for the specialty-less vet; the still-listed case with only a holder-less vet stubbed; and theSpecialtyDirectoryShouldOrderHoldersByLastNameThenFirstName pins the controller's lastName-then-firstName sort with distinct Adams/Wills cases.
+- Mocking audit: the new @MockitoBean SpecialtyRepository matches the double the design-block (line 7) names for the repository boundary; MockMvc is the one sanctioned web-harness mock; grep -n -e 'verify(' -e 'should(' src/test/java/org/springframework/samples/petclinic/vet/VetControllerTests.java returns no hits, so no interaction assertion restates a behavioral outcome; Vet and Specialty instances are real objects.
+- Construction and data naming: conventions-map rows walked — the only raw constructions (VetControllerTests.java:82 new Vet(), :89 new Specialty()) sit inside the named defaults aVet()/aSpecialty(), with james()/helen()/specialties(...) alongside; entities use the no-arg-plus-setters entry point the brief's persistence-entity exception sanctions; the literal-bearing lines carry the seed specialty names and expected full names the assertions check, no Tier-3 mystery literals.
+- Naming and structure: all 8 new tests follow the brief's BDD school the{Subject}Should{Outcome}; four phases separated by blank lines, no phase comments or narration, straight-line bodies, no loops or branches.
+- Placement: the holder-grouping rule lives in VetController.holdersBySpecialty, and docs/system-design.md Contracts assigns VetController the unpaged specialty directory page at the web boundary, so the @WebMvcTest tests sit at the layer the design doc assigns — consistent with docs/testing-principles.md § Test Pyramid.
+- Security testing surface: GET /specialties.html binds no request parameters and is read-only; specialtyList.html renders names through th:text (Thymeleaf escaping, no th:utext anywhere in the new template); grep of fragments/layout.html shows menu items home/owners/vets/error only, so no navigation entry points to the page, matching the recorded non-goal; message keys specialties/name/vets exist in src/main/resources/messages/messages.properties with bundle parity enforced by the REQ-LANG-002 build-time test, so no new key needed.
+- Dynamic analysis: ./gradlew test BUILD SUCCESSFUL with jacocoTestReport; vet package LINE coverage 100.0% (49 covered, 0 missed) and VetController.java 100%, above the brief's 80% tripwire for the vet package.
+
+**security-reviewer**
+
+- Output escaping / XSS: every dynamic value in the new template src/main/resources/templates/specialties/specialtyList.html renders through th:text (lines 18 and 20-21), Thymeleaf's default HTML-escaped output, matching the neighboring vets/vetList.html:18,20 pattern; grep -e 'th:utext' -e '__${' -e 'javascript:' -e '\<script' -e 'onclick' over src/main/resources/templates/specialties/ returned no matches, so escaping is not disabled and no preprocessing, inline script, or event-handler attribute exists in the new template.
+- Injection into data access: the only new query is the static JPQL literal in SpecialtyRepository.java:37 (@Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name")) with no concatenation of any request-derived value; the new handler VetController.java:72-78 binds no request parameter at all (grep for @RequestParam/@PathVariable/@RequestBody/@ModelAttribute over the added controller lines returns none), so no untrusted input reaches the new code path and no mass-assignment surface exists (the handler takes only a Model).
+- Dangerous-sink sweep of the whole change: grep over src/main/java for Runtime/ProcessBuilder/exec(, enableDefaultTyping/JsonTypeInfo/WRAPPER_ARRAY, Files./FileWriter/FileOutputStream/BufferedWriter, followLinks/NOFOLLOW, /tmp/, System.out.println/System.err.println, and over the changeset diff for th:utext/__${ found no hits in the new code — the only matches are the pre-existing setDisallowedFields("id", "*.id") mass-assignment guards in the owner/visit controllers and the deliberate CrashController throw, all untouched by the diff.
+- New endpoint exposure: GET /specialties.html is read-only and exposes specialty names plus veterinarian full names — the same data class the already-open /vets.html and /vets routes expose under the demonstration baseline recorded in docs/system-design.md § Security Context (no auth anywhere is the baseline, never a finding); the change states what the endpoint exposes and to whom via the updated VetController row in the contracts table and the new Scale and Load row in docs/system-design.md, satisfying the 'Widening the exposed surface' row of docs/security-principles.md.
+- Credentials and secrets: grep -i -e password -e secret -e token -e api[_-]key -e apikey -e credential over the full changeset diff returned no matches; the diff commits no new credential, and the only URLs added are the Apache-2.0 license headers in the two new files.
+- Removed or weakened controls: the diff removes no auth annotation, ownership check, validation, or escaping call; CacheConfiguration.java only adds cm.createCache("specialties", ...) beside the existing "vets" cache, mirroring the @Cacheable("vets") pattern of VetRepository.java:141 and @Cacheable("specialties") on SpecialtyRepository.java:36 — one way per concern, consistent with the neighboring implementation.
+- Supply chain: changeset.py --name-only lists 7 changed files and none is a build file, so no new dependency widens the attack surface; ./gradlew dependencies ran clean (exit 0) and resolves Spring Boot 4.1.2 with tools.jackson.core:jackson-databind 3.1.7. dependencyCheckAnalyze is not configured — build.gradle wires only the CycloneDX BOM plugin — so no NVD scan ran in this review (no network); that is the standing gap already listed in docs/security-principles.md § Standing Gaps ('No dependency vulnerability scan runs in the build'), stated here in one clause per the security-checks skill and raised as no finding and no recommendation. Resource bounds: the new handler's in-memory grouping (VetController.java:80-93, worst-case O(specialties x veterinarians)) is read-only, per-request local, and recorded as treated-as-bounded in the new Scale and Load row of docs/system-design.md, so no unbounded allocation is introduced.
+
+**code-quality-reviewer**
+
+- Design placement walk — every new or moved rule names its landing component and the record that assigns it: (1) specialty name ordering lands in the @Query at src/main/java/org/springframework/samples/petclinic/vet/SpecialtyRepository.java:37, assigned by the Repository row of docs/architecture-principles.md Pattern Catalog and mirroring PetTypeRepository.findPetTypes exactly as the design-block (line 7) named; (2) holder grouping (map seeded from every specialty so an unheld specialty still lists, filled only from each vet's own specialties) and the holder sort (last name, then first name) land in the view-model assembly VetController.holdersBySpecialty (src/main/java/org/springframework/samples/petclinic/vet/VetController.java:80-93), the placement the design-block at line 7 recorded for this slice; (3) full-name rendering (first name then last name) lands in the template at src/main/resources/templates/specialties/specialtyList.html:21-22, mirroring vets/vetList.html:26.
+- Workload fit — GET /specialties.html (VetController.java:72-77) performs exactly the two cached repository reads plus in-memory grouping into JDK LinkedHashMap/ArrayList with one per-list sort (VetController.java:80-93), matching the Form column of the docs/system-design.md:193 Scale and Load row (cached reads plus in-memory grouping, worst-case O(specialties x veterinarians), size treated as bounded); no repository call sits inside a loop, so no N+1; @Cacheable("specialties") at SpecialtyRepository.java:36 matches the cache declared at CacheConfiguration.java:39, mirroring the vets read path.
+- Scope and non-goals — grep -F 'specialties.html' over src/main/resources/templates and src/main/java returns only VetController.java:72, so no link or navigation entry points to the page (PRD non-goal honored; fragments/layout.html nav items are home/owners/vets/oups, so the page's 'specialties' menu key highlights nothing); the handler is a single read-only @GetMapping and specialtyList.html carries no pagination block, per the PRD bullets at docs/prd.md:135-153.
+- Vocabulary and messages — new names use the docs/ubiquitous-language.md terms (Specialty; 'Vet' as the accepted short form): SpecialtyRepository, showSpecialtyList, vetsBySpecialty, templates/specialties/specialtyList.html; page text reuses existing bundle keys specialties/name/vets, verified by grep -c '^vets= ^name= ^specialties=' returning 3 in every non-empty bundle (messages_en.properties is intentionally empty and falls back to messages.properties) with the build-time parity test green.
+- Comments — python3 scripts/agent-team/grading.py conventions-map lists 2 comment blocks in SpecialtyRepository.java (lines 26-28 and 31-34); both mirror the neighboring VetRepository/PetTypeRepository Javadoc shape, so no legible-cold finding; no requirement ids or harness vocabulary appear in any added comment.
+- Format — ./gradlew checkFormatMain checkFormatTest --rerun-tasks is BUILD SUCCESSFUL (the build's format gate is spring-javaformat's checkFormat; no checkJavaFormat task exists in this project), so no format findings.
+
+**doc-reviewer**
+
+- PRD boundary: the new Specialty directory section (docs/prd.md:135-153) carries no mechanism, internal code reference, or rationale prose — read line by line against .agents/skills/prd-authoring/boundary-rules.md; 'reachable by its URL alone' stays behavioral and names no route.
+- Anchor and ID discipline: grep -cF 'id="req-vet-003"' docs/prd.md returns 1 (anchor at docs/prd.md:137); REQ-VET-003 takes the number after the highest VET id, with REQ-VET-002 left withdrawn in Superseded and never reused.
+- Design link resolves: the section's [system-design.md#contracts] target exists as '## Contracts' at docs/system-design.md:72 (grep -nE '^## Contracts' docs/system-design.md).
+- Cross-document ID coherence: grep -oE 'REQ-[A-Z]+-[0-9]{3}' over docs/system-design.md yields 16 ids, every one present in docs/prd.md; the withdrawn REQ-VET-002 has zero occurrences in system-design.md (grep -cF 'REQ-VET-002' docs/system-design.md -> 0).
+- Contracts rows carry the slice id and match source: Vet, Specialty, SpecialtyRepository (docs/system-design.md:102), VetRepository, VetController (docs/system-design.md:105), and CacheConfiguration (docs/system-design.md:106) all list REQ-VET-003; verified against source — SpecialtyRepository.java:36 @Cacheable("specialties") over a name-ordered query, CacheConfiguration.java:38-39 creating the vets and specialties caches, and VetController's new /specialties.html handler.
+- Package-structure map matches the working tree: docs/system-design.md:36 'vet/ ... entities, repositories, controller' agrees with ls of the vet package (VetRepository plus the new SpecialtyRepository, one controller); templates/specialties/ fits the 'grouped by feature' resources line.
+- Imperative-line rule: grep for line-starting **Do**/**Don't**/**Always**/**Never**/**Require** in docs/system-design.md returns none in the whole file, so the new Scale and Load section (docs/system-design.md:189-194) adds no imperative line lacking an ADR back-link.
+- Writing standards on the new prose: word-boundary grep -Eiw for the prohibited-word list over the new PRD section returns none; the longest sentence measures 27 words (limit 30); paragraphs are single logical lines (no hard wrap); no version numbers in the changed doc lines.
+- Ubiquitous-language consistency: the new text uses Specialty and Veterinarian per docs/ubiquitous-language.md and trips no Avoid list; 'specialty directory' is a page name following the existing 'veterinarian directory' pattern, not a new domain term.
+- The no-entry-point requirement holds in the build: grep -rnF 'specialties.html' src/main/resources/templates/ finds no link to the page, and the layout nav (src/main/resources/templates/fragments/layout.html:41-57) carries only home, owners, vets, and error items, so no navigation entry exists while REQ-SYS-001's nav is preserved; the page's wording reuses existing bundle keys (messages.properties:21-23 vets, name, specialties across 11 bundles).
+
+</details>
+
+## Artifacts
+
+- [`change.patch`](change.patch) — the agent's diff against the baseline commit
+- [`handoff.jsonl`](handoff.jsonl) — the pipeline's handoff ledger, one record per line
+- [`agent-costs.json`](agent-costs.json) — per-agent and per-stage token and dollar figures
+- [`run.log`](run.log) — prep, gradle, and diagnostic tails
+- [`egress.log`](egress.log) — the confinement proxy's per-request access records
+- [`manifest.json`](manifest.json) — pre-run coordinates: prompt, fingerprint, prep steps
+- [`result.json`](result.json) — the raw measurement record this page derives from
+
+## Provenance
+
+- harness `v0.6.5` (tag) on the copy channel, for Mistral Vibe; time limit 120 min
+- model requested `mistral-large-4-0`; models used: mistral-large-4-0
+- SUT `woditschka/spring-petclinic` at `783043a025ce` (branch `agent-team`)
+- task fingerprint `dfad163fa162236e` · `vibe 3.2.3`
+
+Generated by `evals/summarize.py` from this folder's records — regenerate rather than edit.

@@ -43,7 +43,7 @@ The project needs its build in place and `python3` 3.11 or later. The plugins se
 
 ### Try a reference implementation
 
-Needed once: one agent tool installed and a clone of this repository. The tools are [Claude Code](https://code.claude.com/docs/en/overview), [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli), [OpenCode](https://opencode.ai/docs/), [Mistral Vibe](https://docs.mistral.ai/vibe/code/cli) and [Codex CLI](https://github.com/openai/codex). Mistral Vibe is a target with one slice run end to end and one eval task passed in three of three local runs. Codex CLI is an experimental target with the five eval tasks each run four times. Two self-contained samples follow, explicit Go versus convention-driven Spring Boot; each sample's `AGENTS.md` is its authoritative guide.
+Needed once: one agent tool installed and a clone of this repository. The tools are [Claude Code](https://code.claude.com/docs/en/overview), [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli), [OpenCode](https://opencode.ai/docs/), [Mistral Vibe](https://docs.mistral.ai/vibe/code/cli) and [Codex CLI](https://github.com/openai/codex). Mistral Vibe is a target on which 13 of 15 recorded eval runs on v0.6.5 cleared the bench's bar. Codex CLI is an experimental target on which all 15 recorded runs cleared it. Two self-contained samples follow, explicit Go versus convention-driven Spring Boot; each sample's `AGENTS.md` is its authoritative guide.
 
 ```bash
 git clone https://github.com/woditschka/agentic-coding-reference.git
@@ -62,7 +62,7 @@ Two more samples: [`samples/generic/`](samples/generic/) carries no build toolch
 
 ### Use with an agent tool
 
-Open any sample directory. Configuration loads automatically, except on Codex CLI, where you trust the project and review its hooks first; one `AGENTS.md` and one `.agents/skills/` tree serve all five tools, with a generated copy in `.claude/skills/` for Claude Code. The Mistral Vibe target is built from Vibe 3.1.5's source and documentation and passes the battery. One slice has run end to end on Vibe, in a headless session with the skills in `.claude/skills/`. One eval task passed its held-out test in three of three local runs outside the trend. Its known gaps are listed in the [cross-tool strategy](docs/cross-tool-strategy.md#mistral-vibe-known-gaps). The Codex CLI target is experimental: built from Codex CLI 0.177.3's source and help text, passing the battery, with the five eval tasks each run four times in headless sessions. Its known gaps are [listed there too](docs/cross-tool-strategy.md#codex-cli-known-gaps).
+Open any sample directory. Configuration loads automatically, except on Codex CLI, where you trust the project and review its hooks first; one `AGENTS.md` and one `.agents/skills/` tree serve all five tools, with a generated copy in `.claude/skills/` for Claude Code. The Mistral Vibe target is built from Vibe 3.1.5's source and documentation and passes the battery. Of 15 recorded eval runs on v0.6.5, 13 cleared the bench's bar. Its known gaps are listed in the [cross-tool strategy](docs/cross-tool-strategy.md#mistral-vibe-known-gaps). The Codex CLI target is experimental: built from Codex CLI 0.177.3's source and help text, passing the battery, with all 15 recorded eval runs on v0.6.5 clearing the bench's bar in headless sessions. Its known gaps are [listed there too](docs/cross-tool-strategy.md#codex-cli-known-gaps).
 
 ```bash
 cd samples/go/                     # or samples/java-spring-boot/, samples/generic/
@@ -122,8 +122,8 @@ The steps, the three distribution channels, and the no-clone plugin install are 
 ### Go further
 
 - **Choose or configure an agent tool.** [`cross-tool-strategy.md`](docs/cross-tool-strategy.md) holds the rules-file, skill, and agent matrices, the IDE paths, and the tool-choice framework.
-- **Run it on Codex CLI.** [`codex-cli.md`](docs/codex-cli.md): an experimental target on OpenAI models, with the five eval tasks each run four times; what is shared, and the handling that exists there alone.
-- **Run it on Mistral Vibe.** [`mistral-vibe.md`](docs/mistral-vibe.md): an additional target on a Mistral model, measured on one eval task; what is shared, and the handling that exists there alone.
+- **Run it on Codex CLI.** [`codex-cli.md`](docs/codex-cli.md): an experimental target on OpenAI models, on which all 15 recorded eval runs on v0.6.5 cleared the bench's bar; what is shared, and the handling that exists there alone.
+- **Run it on Mistral Vibe.** [`mistral-vibe.md`](docs/mistral-vibe.md): an additional target on a Mistral model, measured on the five eval tasks; what is shared, and the handling that exists there alone.
 - **Run it on open-weight models.** [`open-weight-models.md`](docs/open-weight-models.md) maps the two pinned tiers to a provider, per tool.
 - **Run it with more than one person.** [`human-teams.md`](docs/human-teams.md): one checkout and one slice per person; claims live in the team's tracker.
 - **Run one product across more than one repository.** [`product-workspace.md`](docs/product-workspace.md), partly built: the umbrella and its members, the tiers of truth, the cross-repository change set.
@@ -200,8 +200,10 @@ This is a personal learning project. It documents patterns and ideas the author 
 
 Use anything here freely under the [MIT License](LICENSE), but at your own risk. Evaluate everything yourself before applying it to your own work.
 
-This project is not affiliated with, endorsed by, or sponsored by Anthropic, GitHub, or any other tool vendor mentioned in this repository. All product names, trademarks, and registered trademarks are the property of their respective owners and are used here solely for identification and descriptive purposes.
+This project is not affiliated with, endorsed by, or sponsored by Anthropic, GitHub, OpenAI, Mistral AI, the OpenCode project, the Spring project, or any other vendor or project mentioned in this repository. All product names, trademarks, and registered trademarks are the property of their respective owners and are used here solely for identification and descriptive purposes.
 
 ## License
 
 [MIT License](LICENSE)
+
+The eval bench runs on a fork of [Spring Petclinic](https://github.com/spring-projects/spring-petclinic), licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). The recorded diffs under `evals/results/` change that code and quote parts of it, which stay under that license.

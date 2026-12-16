@@ -1,0 +1,98 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 5.9032
+    },
+    "models": [
+      "mistral-large-4-0"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 37,
+    "files_changed": 12,
+    "insertions": 454,
+    "src_files_changed": 7
+  },
+  "finished": "2026-12-15T19:02:10+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 5,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theSpecialtyFilterShouldMatchCaseInsensitively": "passed",
+      "theSpecialtyFilterShouldNarrowTheHtmlVetList": "passed",
+      "theSpecialtyFilterShouldNarrowTheJsonVetList": "passed",
+      "theUnknownSpecialtyShouldYieldAnEmptyVetList": "passed",
+      "theVetListShouldShowTheFirstPageWithoutAFilter": "passed"
+    },
+    "total": 5,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": "feature-complete",
+    "consultation_requests": 0,
+    "grader_verdict": "skim",
+    "handoff_entries": 70,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.4822,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 4,
+      "doc_fit": 4,
+      "maintainability": 3,
+      "test_quality": 3
+    },
+    "model": "claude-opus-5-5",
+    "post_hoc": true,
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 3,
+        "rationale": "The design sits in the right layers. Whole-name, case-insensitive matching is a derived query on `VetRepository`, and `normalizeSpecialty` is request normalization, which the catalog counts as binding. The cache bound in application.properties adds some structural weight. Test quality is mixed. Repository tests cover case, prefix and wildcards, but most VetControllerTests repeat the collaborator's case table through Mockito stubs. Examples are the letter-case, partial-name and unknown-specialty tests, which only pass a value to a stub. Some tests narrate in comments (\"Two pages' worth of vets\u2026\") or combine concerns. CacheConfigurationTests reads Caffeine policy by reflection and checks a class-name string, which is fragile. Docs are thorough: ADR, PRD, Superseded list, Known Defects, glossary. However, the `CacheConfiguration` row still says JCache while the new test asserts CaffeineCacheManager.",
+        "test_quality": 3
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 3,
+        "rationale": "The design fits the code. Blank-value normalization in `VetController` (`normalizeSpecialty`) counts as request binding under the Web controller row. Whole-name, case-insensitive matching sits in the derived queries `findBySpecialties_NameIgnoreCase`. Both surfaces share one null-check pattern. The tests break the Coverage rule. Controller tests for letter case and partial names stub the repository, so they repeat the collaborator's case table and no change to the controller could fail them. Test comments such as \"Two pages' worth of vets\" narrate the code. `CacheConfigurationTests` reads the cache policy by reflection over class-name strings, which is fragile. Docs are mostly current: PRD, ADR, Superseded entry, Known Defects and Contracts all moved. But the \"Outputs it produces\" line and the `CacheConfiguration` 'JCache' row now conflict with the Caffeine spec.",
+        "test_quality": 3
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 3,
+        "rationale": "Normalization via `normalizeSpecialty` is request binding, so it belongs in the controller, and the derived `findBySpecialties_NameIgnoreCase` queries sit in the right layer. However, the null-check ternary is repeated across both endpoints. The new `spring.cache.caffeine.spec` is unrequested scope, and it pairs with a reflective `CacheConfigurationTests` that asserts implementation detail (`CaffeineCacheManager`, `getMaximum`). In VetControllerTests, the controller-level case-insensitivity and partial-name tests only echo stubbed answers (`eq(RADIOLOGY_OTHER_CASE)`), so they repeat the repository's case table. Those tests also contain narration comments and the bare literal \"specialty=\". The ClinicServiceTests repository tests mix several acts in one test. The docs are thorough, but the `CacheConfiguration` row still says JCache, while open question 5 now cites a Caffeine spec.",
+        "test_quality": 3
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0,
+      "doc_fit": 0,
+      "maintainability": 0,
+      "test_quality": 0
+    }
+  },
+  "run": "2026-12-15-vets-specialty-filter-vibe-r1",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "wall_seconds": 5932.0
+}

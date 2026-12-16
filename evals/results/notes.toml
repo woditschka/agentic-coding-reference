@@ -763,3 +763,118 @@ agent starts in 27 minutes for $8.92 a whole run. r2 and r3 cost $7.22 and
 $6.12; r3 passed its first review with no finding. Cost per pass reads
 $6.97 against $5.81 on v0.5.1, a move of 20% inside the task's spread, on
 a different SUT base. The bar holds 3/3."""
+
+[[note]]
+date = 2026-12-16
+task = "visit-cancel"
+version = "v0.6.5"
+text = """
+The rise against v0.6.2 comes from that version's r2, which declined at
+intake for $0.33 and started no agent. Its other two reps cost $0.95 and $0.97. All
+three v0.6.5 reps recorded both consultations and halted, for $1.01 to
+$1.11. Against the two like-for-like reps the rise is 12%. The bar holds
+3/3."""
+
+[[note]]
+date = 2026-12-16
+task = "visit-edit"
+version = "v0.6.5"
+text = """
+r3 finished its pipeline and did not clear. Two reviewers ran test builds
+at the same time and left the build directory incomplete, so the bench's
+own test run could not compile. A clean build of the same change passes the
+suite and the held-out test. r4 is the extra rep run for it, and it
+cleared. r3 stays on record, so its spend counts in the cost per pass."""
+
+[[note]]
+date = 2026-12-16
+text = """
+From v0.6.5 on the judge is claude-opus-5-5; the rows before it keep the
+scores of claude-opus-5. Both judges scored the 13 Claude Code feature and
+bugfix runs of v0.6.5. Of the 52 medians 49 are equal, and three differ by
+one point. The newer judge cost $5.70 for them, the older one $9.82. The
+rubric is unchanged."""
+
+# `[[tool_note]]` entries are the hand-written text of TOOLS.md, each about
+# one tool in one version. Keys: date, version, tool, author, text, and an
+# optional task. Without `task` the text is the tool's "In short" cell in
+# the version's overview. With `task` it is a dated line under that task's
+# table. An unknown key or tool aborts the render. So does a version, tool
+# or task with no recorded run, and a second overview text for one tool and
+# version.
+
+[[tool_note]]
+date = 2026-12-16
+version = "v0.6.5"
+tool = "claude"
+author = "maintainer"
+text = """
+Reviewers asked for 2.0 changes per run (0–5). Glossary updated in 8
+of 13 runs. Vet filter in the database query in every rep. Asked the experts mid-build in
+0 of 13 runs."""
+
+[[tool_note]]
+date = 2026-12-16
+version = "v0.6.5"
+tool = "codex"
+author = "maintainer"
+text = """
+Reviewers asked for 3.5 changes per run (1–7). Glossary updated in 2
+of 12 runs. Vet filter in memory in two reps, in the query in one. Asked the experts
+mid-build in 4 of 12 runs."""
+
+[[tool_note]]
+date = 2026-12-16
+version = "v0.6.5"
+tool = "vibe"
+author = "maintainer"
+text = """
+Reviewers asked for 4.2 changes per run (0–10). Glossary updated in 11
+of 12 runs. Vet filter in the database query in every rep. Asked the experts mid-build in
+1 of 12 runs. Reviewers approved an unrequested cache in 5 of 12 runs."""
+
+[[tool_note]]
+date = 2026-12-16
+version = "v0.6.5"
+task = "specialty-directory"
+tool = "vibe"
+author = "maintainer"
+text = """
+Mistral Vibe's reps took 25, 120 and 58 minutes. In r2 eight reviews asked
+for changes. All three reps cached their new query, which no requirement
+asked for."""
+
+[[tool_note]]
+date = 2026-12-16
+version = "v0.6.5"
+task = "visit-edit"
+tool = "claude"
+author = "maintainer"
+text = """
+Claude Code r3 did not clear: two reviewers ran test builds at the same
+time and left the build directory incomplete, so the suite run after
+the session could not compile. A clean build of the same change passes the suite and
+the held-out test. r4 is an extra rep run
+for it; no other tool had one."""
+
+[[tool_note]]
+date = 2026-12-16
+version = "v0.6.5"
+task = "visit-edit"
+tool = "vibe"
+author = "maintainer"
+text = """
+Mistral Vibe r3 did not clear: the suite and the held-out test passed, but
+the doc reviewer's last request was still open. The session applied that
+one wording change, overrode the router and closed without a further
+review."""
+
+[[tool_note]]
+date = 2026-12-16
+version = "v0.6.5"
+task = "visit-cancel"
+tool = "vibe"
+author = "maintainer"
+text = """
+Mistral Vibe r2 did not clear: it refused the request, but only after the
+implementer had added a test. r1 and r3 stopped before any file changed."""

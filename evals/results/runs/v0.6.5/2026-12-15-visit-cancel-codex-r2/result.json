@@ -1,0 +1,50 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 1.203
+    },
+    "models": [
+      "gpt-6.2-sol",
+      "gpt-6.3-astra"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 0,
+    "files_changed": 0,
+    "insertions": 0,
+    "src_files_changed": 0
+  },
+  "finished": "2026-12-15T03:55:44+00:00",
+  "oracle": {
+    "gradle_exit": null,
+    "oracle_passed": null,
+    "passed": 0,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {},
+    "total": 0,
+    "unexpected_cases": 0
+  },
+  "outcome": "paused",
+  "pipeline": {
+    "closing_rule": "owner-absent-repeat",
+    "consultation_requests": 2,
+    "grader_verdict": null,
+    "handoff_entries": 8,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "halt-standing"
+  },
+  "run": "2026-12-15-visit-cancel-codex-r2",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "wall_seconds": 84.9
+}

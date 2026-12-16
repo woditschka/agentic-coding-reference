@@ -1,0 +1,18 @@
+{
+  "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+  "models": [
+    "mistral-large-4-0"
+  ],
+  "tool": "vibe",
+  "total": {
+    "cost": 2.9527
+  },
+  "usage": {
+    "cached_input_tokens": 19751424,
+    "cost_usd": 2.9527,
+    "input_tokens": 21039047,
+    "model": "mistral-large-4-0",
+    "output_tokens": 318462,
+    "sessions": 17
+  }
+}

@@ -108,7 +108,7 @@ Claiming the harness has reached the highest bar would contradict the project's 
 
 ## 3. Project Structure
 
-One layout serves all five tools. The Mistral Vibe target is built from Vibe 3.1.5's source and documentation and passes the battery. One slice has run end to end on Vibe, in a headless session with the skills in `.claude/skills/`. One eval task passed its held-out test in three of three local runs outside the trend ([known gaps](cross-tool-strategy.md#mistral-vibe-known-gaps)). The Codex CLI target is experimental: the five eval tasks have each run four times ([known gaps](cross-tool-strategy.md#codex-cli-known-gaps)). The tree is the canonical shape of an adopted project. It holds the project's rules file and briefs, the portable skills, the per-tool agent definitions, and the committed schemas and scripts the engines read. The gitignored `.scratch/` working state sits beside them. The per-tool tags mark which tool reads each surface.
+One layout serves all five tools. The Mistral Vibe target is built from Vibe 3.1.5's source and documentation and passes the battery. Of 15 recorded eval runs on v0.6.5, 13 cleared the bench's bar ([known gaps](cross-tool-strategy.md#mistral-vibe-known-gaps)). The Codex CLI target is experimental: all 15 recorded eval runs on v0.6.5 cleared the bench's bar ([known gaps](cross-tool-strategy.md#codex-cli-known-gaps)). The tree is the canonical shape of an adopted project. It holds the project's rules file and briefs, the portable skills, the per-tool agent definitions, and the committed schemas and scripts the engines read. The gitignored `.scratch/` working state sits beside them. The per-tool tags mark which tool reads each surface.
 
 ```text
 your-project/
@@ -255,8 +255,8 @@ The steps are the same for every additional tool: install and authenticate, veri
 |---|---|---|
 | OpenCode | `.opencode/agents/` | Per-agent model selection in the agent file |
 | Copilot CLI | `.github/agents/` (`.agent.md`) | Optional: org-level agents in `.github-private` (Enterprise); path-specific `.instructions.md` under `.github/instructions/` |
-| Mistral Vibe | `.vibe/agents/` (`.toml`) | Trust the folder once; `.vibe/config.toml` pre-approves the handoff engine. One slice has run end to end on Vibe, and one eval task passed in three of three local runs ([known gaps](cross-tool-strategy.md#mistral-vibe-known-gaps)) |
-| Codex CLI | `.codex/agents/` (`.toml`) | Trust the project and review its hooks once. Experimental: the five eval tasks have each run four times ([known gaps](cross-tool-strategy.md#codex-cli-known-gaps)) |
+| Mistral Vibe | `.vibe/agents/` (`.toml`) | Trust the folder once; `.vibe/config.toml` pre-approves the handoff engine. Of 15 recorded eval runs on v0.6.5, 13 cleared the bench's bar ([known gaps](cross-tool-strategy.md#mistral-vibe-known-gaps)) |
+| Codex CLI | `.codex/agents/` (`.toml`) | Trust the project and review its hooks once. Experimental: all 15 recorded eval runs on v0.6.5 cleared the bench's bar ([known gaps](cross-tool-strategy.md#codex-cli-known-gaps)) |
 
 ### What to Avoid at Every Phase
 

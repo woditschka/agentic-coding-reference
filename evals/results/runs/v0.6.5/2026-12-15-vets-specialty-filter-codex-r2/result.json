@@ -1,0 +1,99 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 10.358
+    },
+    "models": [
+      "gpt-6.2-sol",
+      "gpt-6.3-astra"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 96,
+    "files_changed": 8,
+    "insertions": 297,
+    "src_files_changed": 4
+  },
+  "finished": "2026-12-15T03:53:18+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 5,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theSpecialtyFilterShouldMatchCaseInsensitively": "passed",
+      "theSpecialtyFilterShouldNarrowTheHtmlVetList": "passed",
+      "theSpecialtyFilterShouldNarrowTheJsonVetList": "passed",
+      "theUnknownSpecialtyShouldYieldAnEmptyVetList": "passed",
+      "theVetListShouldShowTheFirstPageWithoutAFilter": "passed"
+    },
+    "total": 5,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": "feature-complete",
+    "consultation_requests": 0,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 43,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.4441,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 3,
+      "doc_fit": 4,
+      "maintainability": 3,
+      "test_quality": 4
+    },
+    "model": "claude-opus-5-5",
+    "post_hoc": true,
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 3,
+        "doc_fit": 4,
+        "maintainability": 3,
+        "rationale": "Controller blank-normalization via selectedSpecialty is legitimate request binding, and the template refactor with hasPrevious/hasNext/filter fits cleanly. However, VetRepository.findBySpecialty puts the matching rule in a @Transactional default method that loads every Specialty and filters in Java with equalsIgnoreCase, which is logic in the persistence gateway, and the cryptic collation comment hides why. JSON uses Pageable.unpaged() through a paged method, an awkward seam. Tests drop Mockito for real data, use BDD names and clean phases, and cover prefix, blank, empty, distinct-paging and link retention. They still carry mystery SQL ids and seed names, and numberedAndDirectionalLinks=3 couples to page size. Docs are thorough (ADR, index, NG-9, REQ-VET-003, Superseded, system-design), but the patch silently deletes an unrelated PRD provisional-status blockquote.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 3,
+        "doc_fit": 4,
+        "maintainability": 3,
+        "rationale": "The controller only binds and normalizes the parameter through `selectedSpecialty`, which fits the Web controller row. The weak spot is `VetRepository.findBySpecialty`: a default method loads every Specialty through `findSpecialties()`, matches in Java with `equalsIgnoreCase`, and then queries by id. That puts matching logic in a repository and makes the repository load a type that is not its aggregate. The JSON handler uses `isPresent()`/`get()` where an Optional chain would fit, and `pageSize = 5` is now inlined. The tests use the real context instead of Mockito, follow `the\u2026Should\u2026` names and cover blanks, prefixes, pagination links and distinct counts, though they scrape HTML with a regex. The docs are thorough: the ADR, the index, REQ-VET-003 and system-design are all updated. However, the PRD blockquote was deleted outright and NG-9 lost its rationale text.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 3,
+        "doc_fit": 4,
+        "maintainability": 3,
+        "rationale": "Normalizing blank values to absent in `selectedSpecialty` is request binding, so it fits the controller. Other logic is misplaced: `VetRepository.findBySpecialty` is a default method that loads every specialty and matches names in memory with `equalsIgnoreCase`, putting decision logic in the repository. The controller inlines `pageSize = 5` and splits the specialty-or-all choice between `map/orElseGet` and a ternary. Switching to `@SpringBootTest` drops the mocks, and every test follows `the\u2026Should\u2026`, but some rely on regex HTML scraping and hardcoded seed ids (7, 4, 5). The ADR, PRD, Superseded entry and system design are updated, though the patch deletes the PRD's unrelated 'demonstration confirmed' blockquote.",
+        "test_quality": 4
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0,
+      "doc_fit": 0,
+      "maintainability": 0,
+      "test_quality": 0
+    }
+  },
+  "run": "2026-12-15-vets-specialty-filter-codex-r2",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "wall_seconds": 1231.3
+}

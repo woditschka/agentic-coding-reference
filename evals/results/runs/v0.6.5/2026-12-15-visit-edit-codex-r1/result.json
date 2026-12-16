@@ -1,0 +1,98 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 14.5338
+    },
+    "models": [
+      "gpt-6.2-sol",
+      "gpt-6.3-astra"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 54,
+    "files_changed": 20,
+    "insertions": 435,
+    "src_files_changed": 15
+  },
+  "finished": "2026-12-15T03:00:16+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 4,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theEditFormShouldPrefillTheExistingVisit": "passed",
+      "theEditSubmissionShouldUpdateTheVisitInPlace": "passed",
+      "theEditSubmissionWithABlankDescriptionShouldRedisplayTheForm": "passed",
+      "theNewVisitFormShouldRenderForTheExistingPet": "passed"
+    },
+    "total": 4,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": "feature-complete",
+    "consultation_requests": 2,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 55,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.4735,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 3,
+      "doc_fit": 5,
+      "maintainability": 3,
+      "test_quality": 4
+    },
+    "model": "claude-opus-5-5",
+    "post_hoc": true,
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 3,
+        "doc_fit": 5,
+        "maintainability": 3,
+        "rationale": "Moving the date check into `Visit.hasFutureDate(LocalDate)` lowers the rule out of the controller, and the visit is updated in place. Other logic stays in the controller: `findVisit` filters `pet.getVisits()` there, and the correction is applied with raw `setDate`/`setDescription` calls. `lookupFailure(editing, \u2026)` changes the exception type depending on a flag. `@Size(max = 255, groups = Correction.class)` limits description length on correction only, so create and edit validate differently without saying so. VisitTests has a clean table-driven unit test. The integration tests depend on seeded IDs (6, 7, 4), copy production constants (`VISIT_FORM`, `EDIT_URL`), and check rendered HTML by substring. `bookingShouldReport...` does not follow the naming pattern. The docs are fully updated: new ADR, ADR index, PRD NG-5 row and REQ-VIS-003, and system-design rows.",
+        "test_quality": 3
+      },
+      {
+        "design_fit": 3,
+        "doc_fit": 4,
+        "maintainability": 3,
+        "rationale": "Moving the future-date predicate onto the domain type (`Visit.hasFutureDate`) puts the rule in the right layer. The controller still carries structural debt: `findVisit` searches `pet.getVisits()` linearly when a lookup on the `Pet` root would fit better. `lookupFailure(editing, ...)` picks the exception type from a flag. `@Size(max = 255, groups = Correction.class)` adds a rule that applies only to corrections, so creation and correction diverge without being asked to. Tests are mostly behavior-named, compare whole objects recursively and include a table-driven `VisitTests`. However, `@DirtiesContext` is heavy and the helpers are scattered between tests. The ADR, the index, the PRD and system-design are all updated. The architecture brief still says non-future-visit-date checks live in controllers.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 3,
+        "doc_fit": 5,
+        "maintainability": 3,
+        "rationale": "The date rule moves sensibly into `Visit.hasFutureDate`, which has a pure table-driven unit test in `VisitTests`. Visit lookup still sits in the controller (`findVisit` streams `pet.getVisits()`) instead of the Pet aggregate. `lookupFailure(editing, \u2026)` returns 404 when editing and IllegalArgumentException when booking. `@Size(max=255, groups=Correction.class)` limits description length on edits only, so creation and correction validate differently, and `setRequiredFields(\"date\")` also applies only to edits. The integration tests are behavior-named, phase-separated and cover refusal, scoping and the no-extra-visit rule. They depend on seed IDs (6, 7, 4) and on `@DirtiesContext`. The docs are thorough: a new ADR, the old ADR's status amended, the README index updated, the PRD gains REQ-VIS-003 with its acceptance bullets, and system-design rows are updated.",
+        "test_quality": 4
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0,
+      "doc_fit": 1,
+      "maintainability": 0,
+      "test_quality": 1
+    }
+  },
+  "run": "2026-12-15-visit-edit-codex-r1",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "wall_seconds": 1748.9
+}

@@ -1,0 +1,715 @@
+diff --git a/docs/adr/2026-08-08-non-goal-deletion-and-visit-amendment.md b/docs/adr/2026-08-08-non-goal-deletion-and-visit-amendment.md
+index 3adf8aa..9a72729 100644
+--- a/docs/adr/2026-08-08-non-goal-deletion-and-visit-amendment.md
++++ b/docs/adr/2026-08-08-non-goal-deletion-and-visit-amendment.md
+@@ -1,6 +1,6 @@
+ # Deleting Records and Amending Booked Visits Are Deliberately Out of Scope
+ 
+-**Status:** Accepted
++**Status:** Accepted for NG-4. [Visit cancellation](2026-12-15-non-goal-visit-cancellation.md) supersedes the NG-5 decision.
+ 
+ ## Context
+ 
+diff --git a/docs/adr/2026-12-15-non-goal-visit-cancellation.md b/docs/adr/2026-12-15-non-goal-visit-cancellation.md
+new file mode 100644
+index 0000000..0d5bd0a
+--- /dev/null
++++ b/docs/adr/2026-12-15-non-goal-visit-cancellation.md
+@@ -0,0 +1,30 @@
++# Visit cancellation stays out of scope
++
++**Status:** Accepted
++
++## Context
++
++The [decision on deletion and visit amendment](2026-08-08-non-goal-deletion-and-visit-amendment.md) excludes any change to a booked visit. Staff need to correct a mistaken date or description without adding another visit.
++
++## Options Considered
++
++1. **Keep booked visits immutable.** Staff cannot correct mistakes.
++2. **Allow corrections and cancellation.** Cancellation raises a separate question about how the clinic records cancelled visits.
++3. **Allow corrections alone.** Staff can repair the existing record while the visit remains booked.
++
++## Decision
++
++The product owner narrows NG-5 to cancellation. Correcting a date or description preserves the visit and requires no cancellation state. This decision supersedes only the NG-5 part of the earlier decision. NG-4 still excludes deletion.
++
++## Consequences
++
++Staff can correct a visit and keep the pet's visit count accurate. They cannot cancel a visit that no longer needs to take place.
++
++## Implementation
++
++**Non-goal:** NG-5
++
++## References
++
++- [PRD Non-Goals](../prd.md#non-goals) — cancellation boundary.
++- [REQ-VIS-003](../prd.md#req-vis-003) — correcting a booked visit.
+diff --git a/docs/adr/README.md b/docs/adr/README.md
+index d485a86..449d376 100644
+--- a/docs/adr/README.md
++++ b/docs/adr/README.md
+@@ -69,6 +69,7 @@ A non-goal ADR records a *product* decision not to build something — distinct
+ | 2026-07-31 | [Feature-Package Organization Without a Service Layer](2026-07-31-feature-package-organization.md) | Accepted |
+ | 2026-07-31 | [Database-Enforced Pet Name Uniqueness Within an Owner](2026-07-31-database-enforced-pet-name-uniqueness.md) | Accepted |
+ | 2026-07-31 | [Dual Gradle and Maven Build Definitions](2026-07-31-dual-gradle-and-maven-builds.md) | Accepted |
+-| 2026-08-08 | [Deleting Records and Amending Booked Visits Are Deliberately Out of Scope](2026-08-08-non-goal-deletion-and-visit-amendment.md) | Accepted |
++| 2026-08-08 | [Deleting Records and Amending Booked Visits Are Deliberately Out of Scope](2026-08-08-non-goal-deletion-and-visit-amendment.md) | Accepted for NG-4. Superseded for NG-5 |
+ | 2026-11-30 | [Scoped Exception for Framework-Mapped Persistence Entities](2026-11-30-scoped-exception-for-persistence-entities.md) | Accepted |
+ | 2026-11-30 | [Demonstration Framing and the Security Baseline](2026-11-30-demonstration-framing-and-security-baseline.md) | Accepted |
++| 2026-12-15 | [Visit cancellation stays out of scope](2026-12-15-non-goal-visit-cancellation.md) | Accepted |
+diff --git a/docs/prd.md b/docs/prd.md
+index cd09bd4..23dd5cd 100644
+--- a/docs/prd.md
++++ b/docs/prd.md
+@@ -5,9 +5,9 @@
+ <!-- AGENT: Annotate each requirement inline with its [REQ-XX-NNN] tag where the prose expresses it, and give it one "Done when" acceptance bullet carrying the same tag. The prose is the intent; the tagged bullet is the bounded, testable contract. Drop an <a id="req-xx-nnn"></a> anchor at first mention so other docs deep-link to it. -->
+ <!-- AGENT: A requirement is active by being in the narrative — there is no per-requirement Status field. Retire one by moving it to the Superseded list; never renumber an ID. -->
+ 
+-> **Provenance: derived from observed behavior, largely unconfirmed.** Every requirement in this document was reconstructed from the running system's boundary surface during a bootstrap survey — not from any statement of intent. **Observed behavior is not an intended requirement.** Each item may be a deliberate requirement, an accident of implementation, or a shipped bug, and the code cannot tell which.
++> **Provenance.** The bootstrap survey recorded observed behavior. That behavior may reflect a deliberate choice, an implementation detail or a defect.
+ >
+-> One thing has since been confirmed: this is a demonstration rather than a product (2026-07-31), which settles the Context and Non-Goals framing. Every individual requirement remains provisional, and the unanswered questions are listed under [Open Questions](#open-questions).
++> Requirements derived from the survey remain provisional unless they carry a dated confirmation. See [Open Questions](#open-questions) for unresolved points.
+ 
+ ## Context
+ 
+@@ -32,7 +32,7 @@ What the framing does not settle is whether each individual behavior was intende
+ 
+ <!-- Declined scope with the reason it was declined; never silently dropped. A non-goal ADR records the path to each decision. -->
+ 
+-> **One reason covers this table, and it is narrower than it looks.** The demonstration framing confirmed 2026-07-31 (G-1) makes scope a function of what a reader must see. A capability that would add breadth without teaching anything new about the stack is out. That reason genuinely explains each row, but it was supplied *after* the rows were derived from absence. It is therefore a framing applied to observed gaps, not a decision recorded at the time. Two rows have since been decided: NG-4 and NG-5 are confirmed deliberate (2026-08-08) — [the non-goal ADR](adr/2026-08-08-non-goal-deletion-and-visit-amendment.md) records the decision. For every other row, whether it was deliberately declined, deferred, or never considered is still unknown, and remains part of the open consultation.
++> The demonstration goal G-1 (confirmed 2026-07-31) frames the non-goals derived from gaps in the sample. [NG-4 and NG-5](adr/2026-08-08-non-goal-deletion-and-visit-amendment.md) are deliberate exclusions (confirmed 2026-08-08). [NG-5 covers cancellation](adr/2026-12-15-non-goal-visit-cancellation.md) (confirmed 2026-12-15). Whether the other gaps reflect deliberate exclusions remains open.
+ 
+ | ID | Non-Goal | Rationale |
+ |----|----------|-----------|
+@@ -40,7 +40,7 @@ What the framing does not settle is whether each individual behavior was intende
+ | NG-2 | Managing veterinarians or their specialties through the application | The veterinarian directory demonstrates reading and presenting a cached collection; adding write flows would repeat what the owner and pet capabilities already teach |
+ | NG-3 | Managing the list of pet types through the application | Same reason as NG-2 — pet types demonstrate a constrained reference list, and a maintenance UI adds no new pattern |
+ | NG-4 | Deleting an owner, a pet, or a visit | Cascading deletion across an aggregate raises questions a reference sample would have to answer at length without illustrating anything the create and update flows do not. Confirmed deliberate 2026-08-08 — [ADR](adr/2026-08-08-non-goal-deletion-and-visit-amendment.md) |
+-| NG-5 | Changing or cancelling a visit once booked | Booking already demonstrates validation against a date boundary; amendment would add lifecycle state the sample deliberately has none of. Confirmed deliberate 2026-08-08 — [ADR](adr/2026-08-08-non-goal-deletion-and-visit-amendment.md) |
++| NG-5 | Cancelling a booked visit | [ADR: Visit cancellation](adr/2026-12-15-non-goal-visit-cancellation.md) (confirmed 2026-12-15) |
+ | NG-6 | Assigning a veterinarian to a visit, or any scheduling and availability | Scheduling is a domain of its own. Including it would make the sample about calendars rather than about the stack |
+ | NG-7 | Billing, invoicing, and payment | A second bounded context, with money and its own correctness demands, in a sample sized to be read in one sitting |
+ | NG-8 | Clinical records beyond a visit's one-line description | The description field demonstrates the association; richer clinical data would add domain depth without adding a pattern |
+@@ -104,17 +104,25 @@ Each pet is recorded against exactly one owner, with a name and a birth date. It
+ 
+ A visit is booked against a particular pet and carries the date it is for and a short description of what it is for `[REQ-VIS-001]`. When booking, the pet's earlier visits are shown alongside, so whoever is booking can see what has already been done `[REQ-VIS-002]`.
+ 
++<a id="req-vis-003"></a>
++Staff can correct the date and description of a booked visit `[REQ-VIS-003]` (confirmed 2026-12-15). They open the visit form directly by its address.
++
+ **Done when:**
+ - `[REQ-VIS-001]` given a pet, when a description and a date later than today are supplied, then the visit is recorded and the booking is confirmed.
+ - `[REQ-VIS-001]` given a blank description, when the visit is submitted, then the booking is refused and the description is named.
+ - `[REQ-VIS-001]` given a date of today or earlier, when the visit is submitted, then the booking is refused and the date is named.
+ - `[REQ-VIS-002]` given a pet with earlier visits, when a new visit is being booked, then those earlier visits are shown with their dates and descriptions.
++- `[REQ-VIS-003]` given a booked visit, when staff open its edit address, then the visit form shows its current date and description.
++- `[REQ-VIS-003]` given a booked visit, when staff submit a nonblank description and a date after today, then the same visit shows the corrected details. The pet's visit count stays the same and staff return to the owner's record.
++- `[REQ-VIS-003]` given a blank description, when staff submit the form, then it reopens with a description error. The visit stays unchanged.
++- `[REQ-VIS-003]` given a missing date or a date on or before today, when staff submit the form, then it reopens with a date error. The visit stays unchanged.
++- `[REQ-VIS-003]` given a booked visit, when staff open the owner's record, then it offers no link to edit the visit.
+ 
+ **Edge cases:**
+ 1. Booking a visit for a pet that does not belong to the named owner is refused.
+-2. The date offered by default is the earliest date that would be accepted.
++2. For a new visit, the default date is the earliest date the clinic accepts.
+ 
+-**Design:** [system-design.md#contracts](system-design.md#contracts)
++**Design:** [system-design.md#contracts](system-design.md#contracts) · **ADR:** [ADR: Visit cancellation](adr/2026-12-15-non-goal-visit-cancellation.md)
+ 
+ ### Veterinarian directory
+ 
+diff --git a/docs/system-design.md b/docs/system-design.md
+index 9581e3b..ff156f2 100644
+--- a/docs/system-design.md
++++ b/docs/system-design.md
+@@ -5,7 +5,7 @@
+ <!-- AGENT: Source code is authoritative for types, interfaces, parameters, and constant values. Name each contract once, say what it guarantees and which requirement it implements, and point at the source file. Do not transcribe fields, parameters, or constant literals — in a table OR in prose. They rot when the code changes and add no design information. -->
+ <!-- AGENT: Cross-reference prd.md for requirements, adr/ for decisions. -->
+ 
+-> **Provenance: derived from code, partly confirmed.** Every statement in this document was read off the working tree at the bootstrap survey and describes what the code demonstrably does. A human has since confirmed the demonstration framing, the persistence-entity exception, and the [Known Defects](#known-defects) rows not marked unconfirmed. Everything else remains unconfirmed against intent. Where the code shows a decision but not its reason, the reason is absent here by design — it is not inferred. The `Implements` column links each contract to the requirements it serves. Those requirements are themselves derived and provisional. A link therefore records that this code satisfies that statement, not that it was built to it. Open questions from the survey are listed under [Open Questions from the Survey](#open-questions-from-the-survey).
++> **Provenance: derived from code, partly confirmed.** The bootstrap survey records observed behavior. Survey observations remain provisional unless marked confirmed. Dated marks identify confirmed contracts. The `Implements` column links each contract to the [requirements](prd.md) it serves. See [Open Questions from the Survey](#open-questions-from-the-survey) for unresolved points.
+ 
+ ## Overview
+ 
+@@ -15,7 +15,7 @@ The architecture is a conventional layered Spring MVC application organized by f
+ 
+ Two consequences of that shape are load-bearing. First, the `Owner` entity is the entry point for everything in the owner feature. Pets are reached through their owner, and visits through their pet. Cascade and eager-fetch settings on the associations make the whole graph available from a single owner lookup. There is no `PetRepository` and no `VisitRepository` — writes to pets and visits go through `OwnerRepository`.
+ 
+-Second, business rules that a domain-centric design would place inside the model live instead in the controllers and in the framework's validation machinery. Form-level rules sit in bean-validation annotations on the entities. Cross-field and cross-entity rules sit in controller methods and in a standalone `Validator`.
++Second, business rules that a domain-centric design would place inside the model live instead in the controllers and in the framework's validation machinery. Bean validation and form validators check individual fields. Controllers check rules that span entities.
+ 
+ The `system` package holds cross-cutting web and infrastructure configuration — caching, locale resolution, and two trivial controllers. The `model` package holds mapped superclasses shared by the feature packages; the feature packages depend on it, and it depends on none of them.
+ 
+@@ -86,15 +86,16 @@ An `Implements` value of `—` marks a contract serving no single requirement. T
+ | `BaseEntity` | Mapped superclass giving every persisted type a generated identity and a "not yet persisted" test | `src/main/java/org/springframework/samples/petclinic/model/BaseEntity.java` | — |
+ | `NamedEntity` | Mapped superclass adding a validated name to `BaseEntity` | `src/main/java/org/springframework/samples/petclinic/model/NamedEntity.java` | — |
+ | `Person` | Mapped superclass adding validated first and last names to `BaseEntity` | `src/main/java/org/springframework/samples/petclinic/model/Person.java` | — |
+-| `Owner` | Persisted owner; owns its pets by cascade and is the entry point for adding a visit to one of them | `src/main/java/org/springframework/samples/petclinic/owner/Owner.java` | REQ-OWN-001, REQ-OWN-003, REQ-PET-002, REQ-VIS-001 |
+-| `Pet` | Persisted pet; owns its visits by cascade and references its pet type | `src/main/java/org/springframework/samples/petclinic/owner/Pet.java` | REQ-PET-001, REQ-OWN-003, REQ-VIS-002 |
++| `Owner` | Aggregate root for pets and their visits | `src/main/java/org/springframework/samples/petclinic/owner/Owner.java` | REQ-OWN-001, REQ-OWN-003, REQ-PET-002, REQ-VIS-001, REQ-VIS-003 |
++| `Pet` | Persisted pet that owns its visits by cascade and references its pet type | `src/main/java/org/springframework/samples/petclinic/owner/Pet.java` | REQ-PET-001, REQ-OWN-003, REQ-VIS-002, REQ-VIS-003 |
+ | `PetType` | Persisted lookup value classifying a pet | `src/main/java/org/springframework/samples/petclinic/owner/PetType.java` | REQ-PET-001 |
+-| `Visit` | Persisted dated record of a pet's visit; defaults its date forward on construction | `src/main/java/org/springframework/samples/petclinic/owner/Visit.java` | REQ-VIS-001 |
+-| `OwnerRepository` | Spring Data JPA repository for owners; the sole write path for the owner–pet–visit graph. Supports prefix search by last name with paging | `src/main/java/org/springframework/samples/petclinic/owner/OwnerRepository.java` | REQ-OWN-001, REQ-OWN-002, REQ-OWN-003, REQ-OWN-004, REQ-PET-001, REQ-VIS-001 |
++| `Visit` | Persisted record of a pet’s visit with a future date by default | `src/main/java/org/springframework/samples/petclinic/owner/Visit.java` | REQ-VIS-001, REQ-VIS-003 |
++| `OwnerRepository` | Sole write path for the owner–pet–visit graph. Supports paged prefix search by last name | `src/main/java/org/springframework/samples/petclinic/owner/OwnerRepository.java` | REQ-OWN-001, REQ-OWN-002, REQ-OWN-003, REQ-OWN-004, REQ-PET-001, REQ-VIS-001, REQ-VIS-003 |
+ | `PetTypeRepository` | Spring Data JPA repository for pet types, returning them in name order | `src/main/java/org/springframework/samples/petclinic/owner/PetTypeRepository.java` | REQ-PET-001 |
+ | `OwnerController` | Server-rendered owner workflows: create, edit, search with paging, and detail | `src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java` | REQ-OWN-001, REQ-OWN-002, REQ-OWN-003, REQ-OWN-004 |
+ | `PetController` | Server-rendered pet workflows nested under an owner: create and edit, including duplicate-name and future-birth-date rejection | `src/main/java/org/springframework/samples/petclinic/owner/PetController.java` | REQ-PET-001, REQ-PET-002, REQ-PET-003, REQ-PET-004 |
+-| `VisitController` | Server-rendered visit booking for a pet, rejecting non-future dates | `src/main/java/org/springframework/samples/petclinic/owner/VisitController.java` | REQ-VIS-001, REQ-VIS-002 |
++| `VisitController` | Serves the same form for booking and correcting visits (confirmed 2026-12-15) | `src/main/java/org/springframework/samples/petclinic/owner/VisitController.java` | REQ-VIS-001, REQ-VIS-002, REQ-VIS-003 |
++| `VisitValidator` | Rejects visit dates on or before today for both booking and correction | `src/main/java/org/springframework/samples/petclinic/owner/VisitValidator.java` | REQ-VIS-001, REQ-VIS-003 |
+ | `PetTypeFormatter` | Spring MVC formatter translating between a pet type and its display name during form binding | `src/main/java/org/springframework/samples/petclinic/owner/PetTypeFormatter.java` | REQ-PET-001 |
+ | `PetValidator` | Spring `Validator` enforcing the required-field and name-length rules for pet forms that bean validation does not cover | `src/main/java/org/springframework/samples/petclinic/owner/PetValidator.java` | REQ-PET-001 |
+ | `Vet` | Persisted veterinarian; exposes specialties sorted by name | `src/main/java/org/springframework/samples/petclinic/vet/Vet.java` | REQ-VET-001 |
+@@ -117,6 +118,12 @@ Detection of that violation is where they diverge. `PetController` recognizes it
+ 
+ Open sessions are not held across view rendering (`spring.jpa.open-in-view` is disabled), so associations that a view needs are fetched eagerly at the mapping level.
+ 
++## Scale and Load
++
++| Path | Dominant operations | Size | Access pattern | Form |
++|------|---------------------|------|----------------|------|
++| Visit correction | Find the pet and its visit in the loaded owner graph | Pets per owner and visits per pet are unrecorded, treated as bounded | One lookup per form display or submission | Linear scans of the existing collections |
++
+ ## Dependency Policy
+ 
+ Minimize external dependencies. Every dependency is an attack surface and a maintenance burden.
+@@ -161,7 +168,7 @@ Before adding a dependency, verify:
+ 
+ > **Provenance: derived from code, partly confirmed.** This section describes the application's observed security posture. It records what is there. The demonstration framing (confirmed 2026-07-31) makes the posture the review baseline — [ADR: Demonstration Framing and the Security Baseline](adr/2026-11-30-demonstration-framing-and-security-baseline.md). No single observation is confirmed as intended.
+ 
+-- **Inputs it processes:** HTTP form submissions and query parameters for owner, pet, and visit workflows. Path variables carrying owner and pet identifiers. A locale-selection request parameter. Environment variables supplying the datasource credentials under the MySQL and PostgreSQL profiles. SQL schema and seed scripts read from the classpath at startup.
++- **Inputs it processes:** HTTP form submissions and query parameters for owner, pet, and visit workflows. Path variables identify the owner, pet and visit. A locale-selection request parameter. Environment variables supplying the datasource credentials under the MySQL and PostgreSQL profiles. SQL schema and seed scripts read from the classpath at startup.
+ - **Outputs it produces:** server-rendered HTML pages via Thymeleaf; a serialized veterinarian collection on a second veterinarian route; Spring Boot Actuator endpoints.
+ - **External services it connects to:** exactly one relational database — embedded H2 by default, or MySQL or PostgreSQL when the matching profile is active. No outbound HTTP calls, no message broker, no third-party API.
+ - **Credential handling:** database credentials are read from environment variables in the MySQL and PostgreSQL profile files. Each carries a **committed plaintext fallback default**, used whenever the variable is unset. The same credentials appear in plaintext in `docker-compose.yml`; the Kubernetes database manifest commits its own plaintext pair. The compose file additionally starts MySQL with an empty root password and `MYSQL_ALLOW_EMPTY_PASSWORD` enabled. There is no secret store integration in the application itself; the Kubernetes manifest mounts a binding secret into the container.
+@@ -178,18 +185,19 @@ Before adding a dependency, verify:
+ | Unauthenticated data modification | Any HTTP client POSTs to the owner, pet, or visit creation and edit routes | **None observed.** No authentication, authorization, or CSRF protection exists anywhere in the codebase |
+ | Sensitive operational disclosure | All actuator endpoints are exposed over HTTP by configuration | **None observed** beyond the source comment restricting the setting to development and testing |
+ | Mass assignment / identifier tampering via form binding | Attacker submits an `id` field alongside legitimate form fields | Every controller's data binder explicitly disallows `id` and nested `id` binding; owner edit additionally rejects a form/URL identifier mismatch |
++| Mismatched visit identifiers | A caller requests a visit outside the selected pet or owner | Visit correction resolves each child within its parent. Only validated form values reach the existing visit. |
+ | SQL injection | User-supplied search text and identifiers reach the database | Data access is exclusively through Spring Data JPA derived queries and one static JPQL query; no string-concatenated SQL exists in production code |
+ | Cross-site scripting through rendered user data | Owner, pet, and visit fields are echoed into HTML pages | Thymeleaf escapes expression output by default; the application does not disable it |
+ | Duplicate pet name for one owner under concurrent submission | Two simultaneous create requests for the same owner and pet name | A database uniqueness constraint on owner plus pet name in all three vendor schemas, so exactly one write wins on every vendor. A concurrency test asserts this. The controller's conversion of the violation into a field error is vendor-dependent and does not hold under MySQL — see [Known Defects](#known-defects). Integrity is enforced regardless; only the presentation of the refusal differs |
+ | Credential exposure from committed defaults | The profile property files and `docker-compose.yml` carry plaintext database credentials, and the compose file permits an empty MySQL root password | **None observed.** The fallback values are committed and take effect whenever the environment variables are unset |
+-| Unvalidated input reaching persistence | Form fields for owner, pet, and visit | Bean-validation constraints on the entities cover required fields, length, and telephone format; `PetValidator` and controller checks cover pet required fields, future birth dates, and non-future visit dates |
++| Unvalidated input reaching persistence | Form fields for owner, pet, and visit | Bean validation checks required fields, length and telephone format. Pet validation covers required fields and future birth dates. `VisitValidator` rejects non-future visit dates |
+ | Deserialization of untrusted data | Java serialization is enabled by native-image hints for three entity types | **Not assessed.** The hints register Java serialization for those types; no untrusted deserialization entry point was found in the survey, but this was not exhaustively verified |
+ 
+ ## Implementation Order
+ 
+ | ID | Name | Depends On |
+ |----|------|------------|
+-<!-- Empty by construction: the codebase predates the PRD, so no requirement has an implementation order yet. Populated when docs/prd.md defines requirements. -->
++| REQ-VIS-003 | Correct a booked visit | REQ-VIS-001 |
+ 
+ ## State Machine
+ 
+diff --git a/src/main/java/org/springframework/samples/petclinic/owner/VisitController.java b/src/main/java/org/springframework/samples/petclinic/owner/VisitController.java
+index b8b2700..05e5c26 100644
+--- a/src/main/java/org/springframework/samples/petclinic/owner/VisitController.java
++++ b/src/main/java/org/springframework/samples/petclinic/owner/VisitController.java
+@@ -17,8 +17,8 @@ package org.springframework.samples.petclinic.owner;
+ 
+ import java.time.LocalDate;
+ import java.util.Map;
+-import java.util.Optional;
+ 
++import org.springframework.http.HttpStatus;
+ import org.springframework.stereotype.Controller;
+ import org.springframework.validation.BindingResult;
+ import org.springframework.web.bind.WebDataBinder;
+@@ -27,10 +27,13 @@ import org.springframework.web.bind.annotation.InitBinder;
+ import org.springframework.web.bind.annotation.ModelAttribute;
+ import org.springframework.web.bind.annotation.PathVariable;
+ import org.springframework.web.bind.annotation.PostMapping;
++import org.springframework.web.bind.annotation.RequestMapping;
+ 
+-import jakarta.validation.Valid;
++import org.springframework.web.server.ResponseStatusException;
+ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+ 
++import jakarta.validation.Valid;
++
+ /**
+  * @author Juergen Hoeller
+  * @author Ken Krebs
+@@ -40,44 +43,49 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+  * @author Wick Dynex
+  */
+ @Controller
++@RequestMapping("/owners/{ownerId}/pets/{petId}/visits")
+ class VisitController {
+ 
++	private static final String VISIT_FORM = "pets/createOrUpdateVisitForm";
++
+ 	private final OwnerRepository owners;
+ 
+-	public VisitController(OwnerRepository owners) {
++	private final VisitValidator visitValidator;
++
++	VisitController(OwnerRepository owners, VisitValidator visitValidator) {
++		this.visitValidator = visitValidator;
+ 		this.owners = owners;
+ 	}
+ 
+-	@InitBinder
+-	public void setAllowedFields(WebDataBinder dataBinder) {
++	@InitBinder("visit")
++	void setAllowedFields(WebDataBinder dataBinder, @PathVariable(required = false) Integer visitId) {
++		if (visitId != null) {
++			dataBinder.setRequiredFields("date");
++		}
++		dataBinder.addValidators(visitValidator);
++		dataBinder.setAllowedFields("date", "description");
+ 		dataBinder.setDisallowedFields("id", "*.id");
+ 	}
+ 
+-	/**
+-	 * Called before each and every @RequestMapping annotated method. 2 goals: - Make sure
+-	 * we always have fresh data - Since we do not use the session scope, make sure that
+-	 * Pet object always has an id (Even though id is not part of the form fields)
+-	 * @param petId
+-	 * @return Pet
+-	 */
+-	@ModelAttribute("visit")
+-	public Visit loadPetWithVisit(@PathVariable("ownerId") int ownerId, @PathVariable("petId") int petId,
++	@ModelAttribute("pet")
++	Pet loadPet(@PathVariable int ownerId, @PathVariable int petId, @PathVariable(required = false) Integer visitId,
+ 			Map<String, Object> model) {
+-		Optional<Owner> optionalOwner = owners.findById(ownerId);
+-		Owner owner = optionalOwner.orElseThrow(() -> new IllegalArgumentException(
+-				"Owner not found with id: " + ownerId + ". Please ensure the ID is correct "));
++		var owner = owners.findById(ownerId)
++			.orElseThrow(() -> missingParent(visitId,
++					"Owner not found with id: " + ownerId + ". Please ensure the ID is correct "));
+ 
+-		Pet pet = owner.getPet(petId);
++		var pet = owner.getPet(petId);
+ 		if (pet == null) {
+-			throw new IllegalArgumentException(
+-					"Pet with id " + petId + " not found for owner with id " + ownerId + ".");
++			throw missingParent(visitId, "Pet with id " + petId + " not found for owner with id " + ownerId + ".");
+ 		}
+-		model.put("pet", pet);
+ 		model.put("owner", owner);
+ 
+-		Visit visit = new Visit();
+-		pet.addVisit(visit);
+-		return visit;
++		return pet;
++	}
++
++	private RuntimeException missingParent(Integer visitId, String message) {
++		return visitId == null ? new IllegalArgumentException(message)
++				: new ResponseStatusException(HttpStatus.NOT_FOUND);
+ 	}
+ 
+ 	@ModelAttribute("minVisitDate")
+@@ -85,24 +93,46 @@ class VisitController {
+ 		return LocalDate.now().plusDays(1);
+ 	}
+ 
+-	// Spring MVC calls method loadPetWithVisit(...) before initNewVisitForm is
+-	// called
+-	@GetMapping("/owners/{ownerId}/pets/{petId}/visits/new")
+-	public String initNewVisitForm() {
+-		return "pets/createOrUpdateVisitForm";
++	@GetMapping("/{visitId}/edit")
++	String initEditForm(@ModelAttribute(binding = false) Pet pet, @PathVariable Integer visitId,
++			Map<String, Object> model) {
++		model.put("visit", findVisit(pet, visitId));
++		return VISIT_FORM;
+ 	}
+ 
+-	// Spring MVC calls method loadPetWithVisit(...) before processNewVisitForm is
+-	// called
+-	@PostMapping("/owners/{ownerId}/pets/{petId}/visits/new")
+-	public String processNewVisitForm(@ModelAttribute Owner owner, @PathVariable int petId, @Valid Visit visit,
+-			BindingResult result, RedirectAttributes redirectAttributes) {
+-		if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now())) {
+-			result.rejectValue("date", "typeMismatch.visitDate");
++	private Visit findVisit(Pet pet, Integer visitId) {
++		return pet.getVisits()
++			.stream()
++			.filter(candidate -> visitId.equals(candidate.getId()))
++			.findFirst()
++			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
++	}
++
++	@PostMapping("/{visitId}/edit")
++	String processEditForm(@ModelAttribute(binding = false) Owner owner, @ModelAttribute(binding = false) Pet pet,
++			@PathVariable Integer visitId, @Valid @ModelAttribute("visit") Visit form, BindingResult result) {
++		var booked = findVisit(pet, visitId);
++		if (result.hasErrors()) {
++			form.setId(visitId);
++			return VISIT_FORM;
+ 		}
++		booked.setDate(form.getDate());
++		booked.setDescription(form.getDescription());
++		this.owners.save(owner);
++		return "redirect:/owners/{ownerId}";
++	}
++
++	@GetMapping("/new")
++	public String initNewVisitForm(Map<String, Object> model) {
++		model.put("visit", new Visit());
++		return VISIT_FORM;
++	}
+ 
++	@PostMapping("/new")
++	public String processNewVisitForm(@ModelAttribute(binding = false) Owner owner, @PathVariable int petId,
++			@Valid Visit visit, BindingResult result, RedirectAttributes redirectAttributes) {
+ 		if (result.hasErrors()) {
+-			return "pets/createOrUpdateVisitForm";
++			return VISIT_FORM;
+ 		}
+ 
+ 		owner.addVisit(petId, visit);
+diff --git a/src/main/java/org/springframework/samples/petclinic/owner/VisitValidator.java b/src/main/java/org/springframework/samples/petclinic/owner/VisitValidator.java
+new file mode 100644
+index 0000000..c262eef
+--- /dev/null
++++ b/src/main/java/org/springframework/samples/petclinic/owner/VisitValidator.java
+@@ -0,0 +1,40 @@
++/*
++ * Copyright 2012-2025 the original author or authors.
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      https://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++package org.springframework.samples.petclinic.owner;
++
++import java.time.LocalDate;
++
++import org.springframework.stereotype.Component;
++import org.springframework.validation.Errors;
++import org.springframework.validation.Validator;
++
++@Component
++class VisitValidator implements Validator {
++
++	@Override
++	public boolean supports(Class<?> type) {
++		return Visit.class.isAssignableFrom(type);
++	}
++
++	@Override
++	public void validate(Object target, Errors errors) {
++		var date = ((Visit) target).getDate();
++		if (date != null && !date.isAfter(LocalDate.now())) {
++			errors.rejectValue("date", "typeMismatch.visitDate");
++		}
++	}
++
++}
+diff --git a/src/main/resources/templates/pets/createOrUpdateVisitForm.html b/src/main/resources/templates/pets/createOrUpdateVisitForm.html
+index 4f03e12..ef4a2c8 100644
+--- a/src/main/resources/templates/pets/createOrUpdateVisitForm.html
++++ b/src/main/resources/templates/pets/createOrUpdateVisitForm.html
+@@ -2,10 +2,10 @@
+ 
+ <html xmlns:th="https://www.thymeleaf.org" th:replace="~{fragments/layout :: layout (~{::body},'owners')}">
+ 
+-<body>
++<body th:with="creating=${visit['new']}">
+ 
+   <h2>
+-    <th:block th:if="${visit['new']}" th:text="#{new}">New </th:block>
++    <th:block th:if="${creating}" th:text="#{new}">New </th:block>
+     Visit
+   </h2>
+ 
+@@ -36,7 +36,8 @@
+     <div class="form-group">
+       <div class="col-sm-offset-2 col-sm-10">
+         <input type="hidden" name="petId" th:value="${pet.id}" />
+-        <button class="btn btn-primary" type="submit" th:text="#{addVisit}">Add Visit</button>
++        <button th:if="${creating}" class="btn btn-primary" type="submit" th:text="#{addVisit}">Add Visit</button>
++        <input th:unless="${creating}" class="btn btn-primary" type="submit" />
+       </div>
+     </div>
+   </form>
+@@ -56,4 +57,4 @@
+ 
+ </body>
+ 
+-</html>
+\ No newline at end of file
++</html>
+diff --git a/src/test/java/org/springframework/samples/petclinic/owner/VisitControllerTests.java b/src/test/java/org/springframework/samples/petclinic/owner/VisitControllerTests.java
+index b608caa..5b5d030 100644
+--- a/src/test/java/org/springframework/samples/petclinic/owner/VisitControllerTests.java
++++ b/src/test/java/org/springframework/samples/petclinic/owner/VisitControllerTests.java
+@@ -16,24 +16,41 @@
+ 
+ package org.springframework.samples.petclinic.owner;
+ 
++import static org.assertj.core.api.Assertions.assertThat;
+ import static org.mockito.BDDMockito.given;
+ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+ 
+ import org.junit.jupiter.api.BeforeEach;
+ import org.junit.jupiter.api.Test;
++import org.junit.jupiter.params.ParameterizedTest;
++import org.junit.jupiter.params.provider.MethodSource;
+ import org.junit.jupiter.api.condition.DisabledInNativeImage;
+ import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
++import org.springframework.context.annotation.Import;
++import org.springframework.test.annotation.DirtiesContext;
++import org.springframework.test.context.transaction.TestTransaction;
+ import org.springframework.test.context.aot.DisabledInAotMode;
+ import org.springframework.test.context.bean.override.mockito.MockitoBean;
+ import org.springframework.test.web.servlet.MockMvc;
++import org.springframework.test.web.servlet.ResultActions;
++
++import org.springframework.transaction.annotation.Transactional;
++
++import jakarta.persistence.EntityManager;
+ 
+ import java.time.LocalDate;
++import java.util.List;
++import java.util.Locale;
+ import java.util.Optional;
++import java.util.regex.Pattern;
+ 
+ /**
+  * Test class for {@link VisitController}
+@@ -42,6 +59,7 @@ import java.util.Optional;
+  * @author Wick Dynex
+  */
+ @WebMvcTest(VisitController.class)
++@Import(VisitValidator.class)
+ @DisabledInNativeImage
+ @DisabledInAotMode
+ class VisitControllerTests {
+@@ -107,3 +125,208 @@ class VisitControllerTests {
+ 	}
+ 
+ }
++
++@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:visit-edit")
++@AutoConfigureMockMvc
++@Transactional
++class VisitEditTests {
++
++	private static final int OWNER_ID = 1;
++
++	private static final int PET_ID = 1;
++
++	private static final String OWNER_URL = "/owners/" + OWNER_ID;
++
++	private static final String EDIT_URL = OWNER_URL + "/pets/{petId}/visits/{visitId}/edit";
++
++	private static final String VISIT_FORM = "pets/createOrUpdateVisitForm";
++
++	private static final String CORRECTED_DESCRIPTION = "Follow-up";
++
++	private static final String SOME_DESCRIPTION = "Other visit";
++
++	private static final String ORIGINAL_DESCRIPTION = "Annual checkup";
++
++	@Autowired
++	private MockMvc mockMvc;
++
++	@Autowired
++	private OwnerRepository owners;
++
++	@Autowired
++	private EntityManager entityManager;
++
++	private Visit booked;
++
++	private Visit otherVisit;
++
++	private Owner expectedOwner;
++
++	@BeforeEach
++	void bookVisit() {
++		booked = aVisit();
++		booked.setDescription(ORIGINAL_DESCRIPTION);
++		booked.setDate(LocalDate.now().plusWeeks(1));
++		expectedOwner = owners.findById(OWNER_ID).orElseThrow();
++		otherVisit = aVisit();
++		expectedOwner.addVisit(PET_ID, otherVisit);
++		expectedOwner.addVisit(PET_ID, booked);
++		entityManager.flush();
++		entityManager.clear();
++	}
++
++	static Visit aVisit() {
++		var visit = new Visit();
++		visit.setDescription(SOME_DESCRIPTION);
++		return visit;
++	}
++
++	@Test
++	void theEditFormShouldShowTheBookedVisit() throws Exception {
++		var creationLabel = "Add Visit";
++		var request = get(EDIT_URL, PET_ID, booked.getId()).locale(Locale.ENGLISH);
++
++		var result = mockMvc.perform(request);
++
++		result.andExpect(status().isOk()).andExpect(view().name(VISIT_FORM));
++		assertThat(result.andReturn().getResponse().getContentAsString()).doesNotContain(creationLabel)
++			.containsPattern(inputWithValue("date", booked.getDate().toString()))
++			.containsPattern(inputWithValue("description", ORIGINAL_DESCRIPTION));
++		assertThat(result.andReturn().getModelAndView().getModel().get("visit")).usingRecursiveComparison()
++			.isEqualTo(booked);
++	}
++
++	private static String inputWithValue(String field, String value) {
++		return "<input\\b(?=[^>]*\\sname=\"" + field + "\")[^>]*\\svalue=\"" + Pattern.quote(value) + "\"";
++	}
++
++	@Test
++	@DirtiesContext
++	void theCorrectionShouldUpdateOnlyTheVisitInTheAddressAndReturnToItsOwner() throws Exception {
++		TestTransaction.flagForCommit();
++		TestTransaction.end();
++		var correctedDate = LocalDate.now().plusDays(1);
++		var unwantedFirstName = "Unwanted change";
++		var request = post(EDIT_URL, PET_ID, booked.getId()).param("date", correctedDate.toString())
++			.param("description", CORRECTED_DESCRIPTION)
++			.param("id", otherVisit.getId().toString())
++			.param("firstName", unwantedFirstName);
++
++		var result = mockMvc.perform(request);
++
++		result.andExpect(redirectedUrl(OWNER_URL));
++		TestTransaction.start();
++		booked.setDate(correctedDate);
++		booked.setDescription(CORRECTED_DESCRIPTION);
++		assertStoredOwner();
++	}
++
++	private void assertStoredOwner() {
++		entityManager.flush();
++		entityManager.clear();
++		var reloaded = owners.findById(OWNER_ID).orElseThrow();
++		assertThat(reloaded).usingRecursiveComparison().ignoringCollectionOrder().isEqualTo(expectedOwner);
++	}
++
++	@Test
++	void theCorrectionShouldRequireASubmittedDate() throws Exception {
++		var request = post(EDIT_URL, PET_ID, booked.getId()).param("description", CORRECTED_DESCRIPTION);
++
++		var result = mockMvc.perform(request);
++
++		assertRejected(result, "date");
++	}
++
++	private void assertRejected(ResultActions result, String field) throws Exception {
++		result.andExpect(status().isOk())
++			.andExpect(view().name(VISIT_FORM))
++			.andExpect(model().attributeHasFieldErrors("visit", field));
++		assertStoredOwner();
++	}
++
++	@Test
++	void theCorrectionShouldRedisplayTheFormForANonFutureDate() throws Exception {
++		var today = LocalDate.now();
++		var request = post(EDIT_URL, PET_ID, booked.getId()).param("date", today.toString())
++			.param("description", CORRECTED_DESCRIPTION);
++
++		var result = mockMvc.perform(request);
++
++		assertRejected(result, "date");
++	}
++
++	@Test
++	void theCorrectionShouldRejectABlankDescription() throws Exception {
++		var blankDescription = " ";
++		var request = post(EDIT_URL, PET_ID, booked.getId()).param("date", booked.getDate().plusWeeks(1).toString())
++			.param("description", blankDescription);
++
++		var result = mockMvc.perform(request);
++
++		assertRejected(result, "description");
++	}
++
++	@Test
++	void theOwnerRecordShouldShowTheVisitWithoutAnEditLink() throws Exception {
++		var visitEditPath = "/visits/" + booked.getId() + "/edit";
++
++		var result = mockMvc.perform(get(OWNER_URL));
++
++		result.andExpect(status().isOk());
++		assertThat(result.andReturn().getResponse().getContentAsString()).contains(ORIGINAL_DESCRIPTION)
++			.doesNotContain(visitEditPath);
++	}
++
++	@Test
++	void theCorrectionShouldRefuseAVisitBelongingToAnotherPet() throws Exception {
++		var anotherPetAddress = "/owners/2/pets/2/visits/{visitId}/edit";
++		var request = post(anotherPetAddress, booked.getId()).param("date", booked.getDate().toString())
++			.param("description", CORRECTED_DESCRIPTION);
++
++		var result = mockMvc.perform(request);
++
++		result.andExpect(status().isNotFound());
++		assertStoredOwner();
++	}
++
++	@Test
++	void theEditFormShouldRefuseAPetOutsideTheOwnerRecord() throws Exception {
++		var unrelatedPetId = 2;
++
++		var result = mockMvc.perform(get(EDIT_URL, unrelatedPetId, booked.getId()));
++
++		result.andExpect(status().isNotFound());
++	}
++
++}
++
++class VisitValidatorTests {
++
++	@ParameterizedTest
++	@MethodSource("todayAndYesterday")
++	void visitsShouldRejectTodayAndPastDates(LocalDate invalidDate) {
++		var visit = VisitEditTests.aVisit();
++		visit.setDate(invalidDate);
++
++		var errors = new VisitValidator().validateObject(visit);
++
++		assertThat(errors.getFieldError("date").getCode()).isEqualTo("typeMismatch.visitDate");
++	}
++
++	@Test
++	void visitsShouldAcceptTomorrow() {
++		var tomorrow = LocalDate.now().plusDays(1);
++		var visit = VisitEditTests.aVisit();
++		visit.setDate(tomorrow);
++
++		var errors = new VisitValidator().validateObject(visit);
++
++		assertThat(errors.hasErrors()).isFalse();
++	}
++
++	private static List<LocalDate> todayAndYesterday() {
++		var today = LocalDate.now();
++		return List.of(today, today.minusDays(1));
++	}
++
++}

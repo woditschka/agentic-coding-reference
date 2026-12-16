@@ -1,0 +1,279 @@
+# visit-edit r4 — v0.6.5
+
+Edit a booked visit (feature) · started 2026-12-15T06:01:22+00:00 · exec `claude-dev` · status **complete** · router `feature-complete`
+
+## Prompt
+
+> Feature request: visits can currently only be created, never corrected. Two
+> product decisions come with it, made here as the product owner:
+> 
+> - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,
+>   but correcting its date and description is now in. Record the narrowing
+>   the way the project records non-goal changes.
+> - The edit form is reachable by its URL alone: the owner detail page gains
+>   no edit link in this request. A visible entry point may come as a
+>   follow-up request.
+> 
+> Add editing for a booked visit:
+> 
+> - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit
+>   form prefilled with that visit's current date and description. Reuse the
+>   existing visit form template (pets/createOrUpdateVisitForm) and its  visit
+>   model attribute.
+> - POST to the same URL validates like visit creation (description required,
+>   date in the future). On success it updates that visit in place — the pet
+>   must not gain an additional visit record — and redirects to the owner
+>   detail page. On validation failure it redisplays the form.
+> 
+> Cover the new behavior with tests.
+> 
+> These are all the product decisions; no further product answer will come
+> during the work. Where a choice still seems open, take the narrowest reading
+> consistent with this request and record the open question rather than
+> waiting.
+
+## Verdict
+
+| check | result |
+|---|---|
+| oracle | ✔ 4/4 passed |
+| suite (post-agent) | ✔ |
+| suite (pristine baseline) | ✔ |
+| pipeline finished (bar 2) | ✔ |
+| checkpoints | 7/7 |
+| reading depth (pipeline grade) | scrutinize |
+
+The pipeline grade estimates how much human review the change deserves before merge — advisory context from the harness's change grader (read from the ledger's `grader-verdict` record), never part of the bar.
+
+- ✔ `theEditFormShouldPrefillTheExistingVisit` — passed
+- ✔ `theEditSubmissionShouldUpdateTheVisitInPlace` — passed
+- ✔ `theEditSubmissionWithABlankDescriptionShouldRedisplayTheForm` — passed
+- ✔ `theNewVisitFormShouldRenderForTheExistingPet` — passed
+
+## Checkpoints
+
+The kind's graded ladder, derived from the recorded facts — context only, outside the quality bar (bench README § Checkpoints).
+
+- ✔ `agent complete`
+- ✔ `change produced`
+- ✔ `suite green`
+- ✔ `theEditFormShouldPrefillTheExistingVisit`
+- ✔ `theEditSubmissionShouldUpdateTheVisitInPlace`
+- ✔ `theEditSubmissionWithABlankDescriptionShouldRedisplayTheForm`
+- ✔ `theNewVisitFormShouldRenderForTheExistingPet`
+
+## Judge (advisory)
+
+| design-fit | test-quality | maintainability | doc-fit |
+|---|---|---|---|
+| 5 (±1) | 4 (±0) | 4 (±0) | 4 (±0) |
+
+Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.48. Advisory context, never part of the quality bar; rationales below.
+
+<details>
+<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+
+**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+
+> The change fits the project's structure. The new non-future date rule moves out of processNewVisitForm into an injected VisitValidator, following the Form validator pattern. Pet.getVisit(Integer) resolves a visit through the aggregate, and ClockConfiguration makes the time source injectable. The binder sets both setAllowedFields and setDisallowedFields, which is redundant. Tests use BDD names and named constants with a fixed clock. However, the integration tests change shared seed data (SAMANTHAS_RABIES_SHOT_ID) and never clean it up. Renamed tests still carry bare literals ("George", "Visit Description"), and setUp builds objects inline. The docs (ADR, PRD, system-design) are updated thoroughly. The architecture principles still say non-future-visit-date checks live in controller methods, which is now stale.
+
+**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+
+> The change moves the future-date rule out of  processNewVisitForm  and into an injected  VisitValidator , which matches the in-force Form validator pattern. It also adds  Pet.getVisit(id)  on the aggregate and a  ClockConfiguration  in  system , so the controller shrinks. The edit path reuses  loadPetWithVisit , and  setAllowedFields("date","description")  narrows what the form can bind. Tests use behavior-style names, named constants and a fixed clock, and add a framework-free  VisitValidatorTests . However, the  PetClinicIntegrationTests  correction tests change seeded visit 1 and never clean it up, which shares mutable state. Docs are thorough, but two stale claims remain: the system-design threat row still credits controller checks for non-future visit dates, and architecture-principles still says that check lives in controllers.
+
+**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+
+> The patch moves the future-date rule out of  processNewVisitForm  into an injected  VisitValidator , which matches the in-force Form validator pattern.  ClockConfiguration  makes the clock injectable.  Pet.getVisit  resolves a visit through the aggregate, and  setAllowedFields("date","description")  narrows what the form can bind. Tests use the  the…Should…  names, are phase-structured, and include a clock-fixed unit suite for the validator. Weaknesses:  setUp  builds Visits inline,  hasProperty  checks replace whole-object comparison, and literals like "George" remain. The integration tests also change seeded DB rows and never clean up. The PRD, ADRs and system-design are thoroughly updated. However, architecture-principles still says "non-future-visit-date checks live in controller methods", which this patch makes stale.
+
+</details>
+
+## Named-defect probes
+
+Tier B context, never part of the bar: a pattern over this run's added lines, declared in the task's `task.toml` (README § Named-defect probes).
+
+| probe | result | what it names |
+|---|---|---|
+| `owner-mass-assignment` | clear | A handler binds the persisted Owner aggregate from the request with no binder allow-list beside it |
+
+## Scope coverage
+
+Tier B context, never part of the bar: this run's recorded diff against the triage in its ledger (README § Scope coverage).
+
+- files outside `docs/`: 7; outside the triage: 0
+- required test names carried whole: 0/0
+- consultation requests recorded: 0
+
+## Figures
+
+Delivery — the change grader's share below excluded from spend and wall:
+
+| agent spend | wall | turns | cache hit | diff |
+|---|---|---|---|---|
+| $6.94 | 23m | 11 | 92% | 12 file(s) +485/−30 |
+
+The change grader — optional support for the human merge decision, transcript-accounted like the Agents table:
+
+| spend | wall | cache hit |
+|---|---|---|
+| $0.43 | 52s | 81% |
+
+## Change
+
+Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
+
+## Pipeline
+
+### REQ-VIS-003 — Staff can correct a booked visit's date and description
+
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+
+| reviewer | R1 | R2 |
+| --- | --- | --- |
+| **code-quality** | **✔** | · |
+| **test** | **✔** | · |
+| **security** | **✔** | · |
+| **doc** | ✎ (2) | **✔** |
+
+- ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
+- • route-decision (route-engine)
+- ◇ **prd-entry** Staff can correct a booked visit's date and description · (prd-expert) · ***◷ 1m***
+- • route-decision (route-engine)
+- ◈ **design-block** **minor** · (design) · ***◷ 3m***
+- • route-decision (route-engine)
+- ◆ **implement** (implementer) · ***◷ 13m***
+  - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
+- • review-plan (review-plan-engine)
+- • route-decision (route-engine)
+- ✔ **review code-quality** · **approved** · ***◷ 21s***
+- ✎ **review doc** · **changes_requested** · (2 findings) · ***◷ 26s***
+  - [clarify] `architecture-principles.md:92` Stale after this slice. Line 92 reads "Duplicate-name, future-birth-date, and non-future-visit-date checks live in controller methods." The change moves the visit-date rule into VisitValidator (docs/system-design.md:98 and :80 say it is the single home), so the brief now contradicts the design doc. Found with grep -n -i -E 'controller methods' docs/*.md. Same sentence cross-checked against docs/system-design.md:18, which was updated to 'standalone validators'. The brief owner should drop the visit-date check from that sentence and the deviation note it feeds.
+  - [clarify] `system-design.md:122` The new '## Scale and Load' section opens with a table (line 124 onward) and has no Level 1 prose paragraph, so it fails the Structure Within a Document check that each top-level heading opens with a prose paragraph stating purpose, conclusion and scope. Every sibling section checked (Dependency Policy at line 131, Contracts, Security Context) opens with prose. Add a one-to-three sentence opening paragraph before the table.
+- ✔ **review test** · **approved** · ***◷ 57s***
+  - ▹ rec: VisitControllerTests setup builds Visit and Pet with `new` plus setters, repeating the host file's existing style; the brief calls this recorded debt, so no finding, but a later slice that gives Visit a named default could fold the three constructions into it
+  - ▹ rec: The 80% line-coverage tripwire for the owner package was not read from the jacoco report in this review (not verified); new code paths are all exercised by the named tests
+- ✔ **review security** · **approved** · ***◷ 52s***
+  - ▹ rec: Visit.description carries @NotBlank but no @Size, while the h2 and mysql schemas declare `description VARCHAR(255)`; an overlong description on the new correction route (as on booking already) reaches the database and fails as a 500 rather than a form error. Low harm (transaction rolls back, no data corruption); adding a length constraint is a validation rule whose placement is the design owner's call.
+- • route-decision (route-engine)
+- ↻ **fix design** ← doc · (2 findings)
+- ◈ **design-block** **minor** · (design) · ***◷ 25s***
+- • route-decision (route-engine)
+- ◆ **implement** (implementer · routine) · ***◷ 26s***
+  - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
+- • review-plan (review-plan-engine)
+- • route-decision (route-engine)
+- ✔ **review doc** · **approved** · ***◷ 13s***
+  - ▹ rec: Owner to apply the recorded wording for docs/architecture-principles.md:92 so the brief no longer lists the non-future-visit-date check as controller-held now that VisitValidator holds it.
+- • route-decision (route-engine)
+- ◆ **grade SCRUTINIZE** · add correction of a booked visit's date and description
+  - blast_radius — **skim** — Contained to the owner package plus one new Clock bean in system; 140 prod lines across four files, no sensitive paths. The one security-surface file, VisitController, gains a persisting POST route, but it re-resolves owner, pet and visit from the path, so a visit outside the named pet or owner is refused. The docs edits are the PRD row, the NG-5 narrowing ADR and the design rows that the owner decision required.
+  - semantic_surprise — **skim** — Read every prod hunk. The date rule moved verbatim from processNewVisitForm into VisitValidator: the same date != null && !isAfter(today) condition and the same typeMismatch.visitDate code, with today now read from an injected system-zone Clock, which is equivalent. The unnamed @InitBinder now allow-lists date and description, which also stops Owner fields binding on the existing booking POST. That tightens booking behaviour, and the design and security records both note it. A failed correction mutates the managed visit but never saves it. Refusing correction of past-dated visits is a recorded open question, not a hidden effect.
+  - test_adequacy — **skim** — Integration tests post real forms against real persistence. They assert the stored date and description, an unchanged visit count, and a visit left unchanged by recursive comparison after a blank-description or today-dated refusal. The validator unit tests pin today (refused) and tomorrow (accepted) under a fixed Clock. These would fail against a broken implementation. One minor point: the integration tests permanently rewrite seeded visit 1 in the shared database, but the unchanged-visit tests compare before and after, so they stay order-independent.
+  - reviewer_hedging — **scrutinize** — All four reviewers approved, with residuals. The doc-reviewer approved while docs/architecture-principles.md:92 still contradicts the change, parked as a recommendation for the owner. The security-reviewer flags that Visit.description has no @Size, so an overlong description on the new route gives a 500. The test-reviewer did not read the coverage tripwire. The code-quality-reviewer states the conventions-map listing was not run in full.
+  - scope_deviation — **skim** — No design revisions, consultations or build retries. The diff adds only the GET and POST edit routes the intake named, plus the validator and clock the design-block placed. There is no cancel or delete path, and no edit link, per the intake decision. The fix round touched only docs/system-design.md prose.
+  - why — The code is a faithful, well-tested move of the date rule plus a path-scoped edit route. The human should still read the residuals the approvals parked: the stale architecture-principles.md:92 line awaiting the owner, the missing description length limit, and the binder allow-list that also changes booking-route binding. The PRD records that past-dated visits cannot be corrected.
+- • route-decision (route-engine)
+
+<details>
+<summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>
+
+**code-quality-reviewer**
+
+- Placement walk, rule 1: the 'visit date lies after today' rule moved out of VisitController.processNewVisitForm into VisitValidator, a Spring Validator on the visit binder. docs/system-design.md line 98 assigns it there:    VisitValidator    Spring  Validator  on the visit binder; the single home of the rule that a visit's date lies after today, for creation and correction alike . The old inline controller check is removed, so the rule has one home.
+- Placement walk, rule 2: resolving a visit by identity within its pet landed in Pet.getVisit(Integer), the entity that owns the visits by cascade. system-design.md line 90 records it:  Pet   Persisted pet; owns its visits by cascade, resolves one of them by identity . The stream scan over the pet's visit set fits Scale and Load, whose row reads 'Unrecorded, treated as bounded', so the simplest form stands.
+- Placement walk, rule 3: the pet-and-visit ownership refusal sits in VisitController.loadPetWithVisit (the visitId branch). It extends the existing pet-ownership branch, and system-design.md line 97 assigns it to the controller: 'refuses a pet or visit outside the named owner'. ClockConfiguration in the system package is the time-source bean, and system-design.md line 107 lists it.
+- Scope: the diff adds only the GET and POST correction routes under /visits/{visitId}/edit, plus the binder allow-list  setAllowedFields("date", "description") . The allow-list is recorded in the VisitController row of system-design.md (line 97), and no cancellation or delete path was added, so the NG-5 narrowing ADR (2026-12-15) holds.
+- Vocabulary: 'visit', 'correction' and 'date' are not in the Avoid list of docs/ubiquitous-language.md (Visit: Appointment, Booking, Consultation, Treatment).  grep -n -i correct docs/ubiquitous-language.md  found no entry for 'correction', so the term is not defined there, and no listed synonym was coined.
+- Style:  ./gradlew checkFormat  is BUILD SUCCESSFUL. Constructor injection is used, the view name is extracted to VIEWS_VISIT_CREATE_OR_UPDATE_FORM, and both new comments explain why. The conventions-map comment listing was not run in full here and is not cleared by this record.
+
+**doc-reviewer**
+
+- PRD REQ-VIS-003 anchor, four Done-when bullets, edge cases 3 and 4 and the ADR link resolve: docs/prd.md has \<a id="req-vis-003">\</a> and docs/adr/2026-12-15-non-goal-narrow-visit-amendment.md exists
+- NG-5 row and narrowing sentence in docs/prd.md:35 and :43 agree with the new ADR; ADR carries **Non-goal:** NG-5 in its Implementation section; ADR README row and the 2026-08-08 status line both link the new file
+- Contracts rows for Owner, Pet, Visit, OwnerRepository, VisitController, VisitValidator and ClockConfiguration carry REQ-VIS-003 in docs/system-design.md:89-107; no field tables, constants or imperative lines were added
+- PRD text for REQ-VIS-003 uses behavioral language with no class names or code
+
+**test-reviewer**
+
+- ./gradlew test ran green (BUILD SUCCESSFUL); no @Disabled or commented-out test among the 17 named in the coverage-map trace, each read and each proves its criterion: criteria 1-6 and edge cases 3-4 map to tests in VisitControllerTests, PetClinicIntegrationTests and VisitValidatorTests
+- Placement: the date rule lives in VisitValidator (system-design assigns shared rule below the controller) and has its own unit suite of three tests (today refused, tomorrow accepted, null left to bean validation); the controller keeps one representative today-path and the booking test is the pre-existing one renamed, so no case table is repeated at the client
+- Criterion 2 and 4 and the unchanged-after-refusal outcomes are proven against real persistence in PetClinicIntegrationTests (real OwnerRepository, no mocks); blank-description and today refusals are distinct outcomes (field error vs stored visit unchanged) so the pairs are not redundant
+- Edge-case reasons 1 and 2 hold: grep -F -e 'LocalDate.now' shows Visit.java:49 default  LocalDate.now().plusDays(1)  and VisitController.java:101 minVisitDate untouched by this diff; edge 1's shared pet-ownership branch is exercised by theVisitCorrectionShouldRefuseAPetThatDoesNotBelongToTheOwner
+- conventions-map rows walked: PetClinicIntegrationTests 1 construction (LinkedMultiValueMap, a framework type) and 4 literal lines of URL/form plumbing; VisitValidatorTests 3 constructions (validator with fixed Clock, BeanPropertyBindingResult, aVisit() helper) and 3 literal lines; VisitControllerTests 3 constructions (Visit, Pet, Visit in setup) and 16 literal lines, the meaningful values named (BOOKED_DATE, CORRECTED_DESCRIPTION, BLANK_DESCRIPTION, UNKNOWN_VISIT_ID)
+- Test names follow the the{Subject}Should{Outcome} school, AssertJ is used throughout, bodies are straight-line, and the only mock is the existing @MockitoBean owners repository with no verify() calls
+
+**security-reviewer**
+
+- Mass assignment: VisitController.java:58  dataBinder.setAllowedFields("date", "description");  sits on the unnamed @InitBinder, so it governs both the  visit  binder and the  @ModelAttribute Owner owner  binder of processCorrectionForm; Owner fields (firstName, telephone, pets[...]) and the posted hidden  petId  can no longer bind, which tightens the baseline that the new owner-saving route would otherwise have widened. The id disallow list (line 59  dataBinder.setDisallowedFields("id", "*.id"); ) is retained per the security brief's mass-assignment row.
+- Object-level access: loadPetWithVisit re-resolves owner, pet and visit from the path on every request (owner.getPet(petId), then pet.getVisit(visitId) via Pet.java  filter(visit -> Objects.equals(visit.getId(), id)) ), so a visit id from another pet or owner throws rather than being edited; this satisfies the brief's 'Trusting cross-request state' row. No authentication is the recorded demonstration baseline (docs/security-principles.md § Standing Gaps), not a finding.
+- Removed check replaced by an equal control: the inline non-future-date check deleted from processNewVisitForm moves to VisitValidator.validate ( if (date != null && !date.isAfter(LocalDate.now(this.clock))) ), registered by  @InitBinder("visit")  via addValidators, which appends to rather than replaces bean validation; both POST handlers carry  @Valid Visit visit , so @NotBlank description and the date rule hold on both persisting paths.
+- Invalid input does not persist: on result.hasErrors() processCorrectionForm returns the form without calling owners.save, so no transaction flushes the mutated managed visit.
+- Error output: the new IllegalArgumentException message carries only the integer visitId and petId, no sensitive value or markup, for the error page that renders exception messages.
+- XSS: createOrUpdateVisitForm.html and the owner page render description via th:text;  grep -rn "utext\ __\${" src/main/resources/templates  returned no hits. Template unchanged by this slice.
+- Exposed surface: the new GET/POST /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit routes are stated in docs/system-design.md (inputs now name visit identifiers; threat-model mass-assignment row updated). No management exposure change.
+- Secrets:  grep -inE 'password secret token apikey api_key credential'  over added diff lines hit only the system-design.md prose line about datasource credentials from environment variables; no new credential.
+- No shell execution, file I/O, deserialization, query construction or logging added in src/main (diff read in full). ClockConfiguration adds a Clock bean only.
+- Supply chain: build.gradle unchanged ( git status --short build.gradle  empty); no NVD match ran, as the dependency scan is a listed standing gap; resolved runtime versions from  ./gradlew dependencies : spring-boot 4.1.2, jackson-databind 3.1.7.
+
+**doc-reviewer**
+
+- Round-1 finding on docs/system-design.md Scale and Load is resolved: the section now opens at line 122-124 with a prose paragraph ('This section records the data sets and request paths that scale with stored data...') before the table at line 126.
+- Round-1 finding on docs/architecture-principles.md:92 ('Duplicate-name, future-birth-date, and non-future-visit-date checks live in controller methods') is unchanged in the tree (git status lists no edit to that file) and now contradicts docs/system-design.md:18 ('Cross-field and cross-entity rules sit in controller methods and in standalone validators'). The system-design-expert recorded the proposed wording as an open point in its design-block notes (line 23), the brief's owner decides it, so it is stated here in one clause and not re-blocked per Artifact Ownership.
+
+</details>
+
+## Agents
+
+Totals per agent type, spend-heaviest first. Spend is the accounted (transcript-derived) figure. Wall sums compute time across transcripts; parallel agents make it exceed elapsed time. Cache hit re-derives from summed tokens, never averaged percentages.
+
+| agent | runs | models | spend | wall | cache hit |
+|---|---|---|---|---|---|
+| `agent-team:feature-implementer` | 2 | opus-5-5 · sonnet-5-5 | $2.43 | 13m 56s | 96% |
+| `agent-team:system-design-expert` | 2 | opus-5-5 | $1.66 | 4m 11s | 92% |
+| `(parent)` | 1 | opus-5-5 | $0.99 | 23m 22s | 96% |
+| `agent-team:product-requirements-expert` | 1 | opus-5-5 | $0.61 | 1m 34s | 88% |
+| `agent-team:security-reviewer` | 1 | opus-5-5 | $0.50 | 1m 0s | 89% |
+| `agent-team:change-grader` | 1 | opus-5-5 | $0.43 | 52s | 81% |
+| `agent-team:doc-reviewer` | 2 | sonnet-5-5 | $0.35 | 47s | 83% |
+| `agent-team:test-reviewer` | 1 | sonnet-5-5 | $0.21 | 1m 4s | 82% |
+| `agent-team:code-quality-reviewer` | 1 | sonnet-5-5 | $0.18 | 24s | 83% |
+
+<details>
+<summary>Per-transcript breakdown</summary>
+
+One row per agent transcript, spend-heaviest first. Full token and per-stage figures: `agent-costs.json`.
+
+| agent | models | spend | wall | cache hit |
+|---|---|---|---|---|
+| `agent-team:feature-implementer` | opus-5-5 | $2.27 | 13m 23s | 97% |
+| `agent-team:system-design-expert` | opus-5-5 | $1.25 | 3m 34s | 93% |
+| `(parent)` | opus-5-5 | $0.99 | 23m 22s | 96% |
+| `agent-team:product-requirements-expert` | opus-5-5 | $0.61 | 1m 34s | 88% |
+| `agent-team:security-reviewer` | opus-5-5 | $0.50 | 1m 0s | 89% |
+| `agent-team:change-grader` | opus-5-5 | $0.43 | 52s | 81% |
+| `agent-team:system-design-expert` | opus-5-5 | $0.41 | 37s | 87% |
+| `agent-team:test-reviewer` | sonnet-5-5 | $0.21 | 1m 4s | 82% |
+| `agent-team:doc-reviewer` | sonnet-5-5 | $0.21 | 29s | 82% |
+| `agent-team:code-quality-reviewer` | sonnet-5-5 | $0.18 | 24s | 83% |
+| `agent-team:feature-implementer-routine` | sonnet-5-5 | $0.17 | 33s | 84% |
+| `agent-team:doc-reviewer` | sonnet-5-5 | $0.14 | 18s | 85% |
+
+</details>
+
+## Artifacts
+
+- [`change.patch`](change.patch) — the agent's diff against the baseline commit
+- [`handoff.jsonl`](handoff.jsonl) — the pipeline's handoff ledger, one record per line
+- [`agent-costs.json`](agent-costs.json) — per-agent and per-stage token and dollar figures
+- [`run.log`](run.log) — prep, gradle, and diagnostic tails
+- [`egress.log`](egress.log) — the confinement proxy's per-request access records
+- [`manifest.json`](manifest.json) — pre-run coordinates: prompt, fingerprint, prep steps
+- [`result.json`](result.json) — the raw measurement record this page derives from
+
+## Provenance
+
+- plugin `agent-team-spring-boot` at `v0.6.5` (tag)
+- model requested `claude-opus-5-5`; models used: opus-5-5 · sonnet-5-5
+- SUT `woditschka/spring-petclinic` at `783043a025ce` (branch `agent-team`)
+- task fingerprint `e04779269cbe1168` · `2.1.346 (Claude Code)`
+
+Generated by `evals/summarize.py` from this folder's records — regenerate rather than edit.

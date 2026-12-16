@@ -1,0 +1,248 @@
+# vets-specialty-filter r3 on Codex CLI — v0.6.5
+
+Filter the vet list by specialty (feature) · started 2026-12-15T04:58:57+00:00 · exec `codex-dev` · status **complete** · outcome **finished** · router `feature-complete` · last decision `feature-complete`
+
+## Prompt
+
+> Feature request: filter the vet list by specialty. Three product decisions
+> come with it, made here as the product owner:
+> 
+> - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of
+>   scope, but filtering the directory by an attribute it already shows is in.
+>   Record the narrowing the way the project records non-goal changes.
+> - The JSON endpoint at /vets is reinstated as a supported surface — this
+>   filter is its first requested capability. Mint a fresh requirement for it;
+>   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused.
+> - The filter is a URL contract only. Neither surface gains a form, dropdown,
+>   or other page control in this request; pagination links carry the
+>   parameter so filtered pages stay navigable. A visible control may come as
+>   a follow-up request.
+> 
+> Both vet list surfaces accept an optional  specialty  query parameter:
+> 
+> - /vets.html?specialty=<name> — the HTML page shows only vets holding that
+>   specialty; pagination applies to the filtered list.
+> - /vets?specialty=<name> — the JSON endpoint returns only those vets.
+> 
+> Matching is on the whole specialty name, case-insensitive — not a prefix. A
+> specialty matching no vet yields the normal page or JSON document with an
+> empty vet list (HTTP 200). An empty or whitespace-only value behaves as if
+> the parameter were absent, like the empty owner search. Without the parameter
+> both endpoints behave as today. Cover the new behavior with tests.
+> 
+> These are all the product decisions; no further product answer will come
+> during the work. Where a choice still seems open, take the narrowest reading
+> consistent with this request and record the open question rather than
+> waiting.
+
+## Verdict
+
+| check | result |
+|---|---|
+| oracle | ✔ 5/5 passed |
+| suite (post-agent) | ✔ |
+| suite (pristine baseline) | ? |
+| pipeline finished (bar 2) | ✔ |
+| checkpoints | 8/8 |
+| reading depth (pipeline grade) | skim |
+
+The pipeline grade estimates how much human review the change deserves before merge — advisory context from the harness's change grader (read from the ledger's `grader-verdict` record), never part of the bar.
+
+- ✔ `theSpecialtyFilterShouldMatchCaseInsensitively` — passed
+- ✔ `theSpecialtyFilterShouldNarrowTheHtmlVetList` — passed
+- ✔ `theSpecialtyFilterShouldNarrowTheJsonVetList` — passed
+- ✔ `theUnknownSpecialtyShouldYieldAnEmptyVetList` — passed
+- ✔ `theVetListShouldShowTheFirstPageWithoutAFilter` — passed
+
+## Checkpoints
+
+The kind's graded ladder, derived from the recorded facts — context only, outside the quality bar (bench README § Checkpoints).
+
+- ✔ `agent complete`
+- ✔ `change produced`
+- ✔ `suite green`
+- ✔ `theSpecialtyFilterShouldMatchCaseInsensitively`
+- ✔ `theSpecialtyFilterShouldNarrowTheHtmlVetList`
+- ✔ `theSpecialtyFilterShouldNarrowTheJsonVetList`
+- ✔ `theUnknownSpecialtyShouldYieldAnEmptyVetList`
+- ✔ `theVetListShouldShowTheFirstPageWithoutAFilter`
+
+## Judge (advisory)
+
+| design-fit | test-quality | maintainability | doc-fit |
+|---|---|---|---|
+| 4 (±1) | 4 (±1) | 4 (±1) | 4 (±0) |
+
+Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.45. Advisory context, never part of the quality bar; rationales below.
+
+<details>
+<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+
+**Sample 1** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 4
+
+> Putting  Vet.hasSpecialty  on the entity, package-private, places the match rule well. However,  VetController.vetsWithSpecialty  adds a predicate over candidates to a bean, which Logic Placement assigns to a domain service.  findPaginated  also slices pages by hand with  PageImpl  beside the repository path. That is avoidable structural debt. The tests swap  @MockitoBean  for a hand-written  Directory  double, use behavior names, read the page size from the response rather than copying it, and cover the blank, unknown and no-parameter cases. Against that,  VetControllerTests  carries a regex HTML parser and many constants, and  VetTests  uses bare CSV literals ("surg"). The documentation moves together: ADR, index, PRD REQ-VET-003, Superseded entry, and the system-design rows and known-defect row. But the PRD header note and the NG-9 rationale were dropped, and no open question is recorded.
+
+**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
+
+> The whole-name, case-insensitive match is a domain method,  Vet.hasSpecialty , and its unit test sits in  VetTests . Blank handling stays in the controller as binding.  VetController  still does the in-memory filtering and builds the page itself ( findPaginated  with  PageImpl ), which is workable debt. The tests replace Mockito with a hand-written  Directory  repository and use  the…Should…  names. But constant names like  HTML ,  JSON  and  PAGE  are noise, and  observedPageCapacity  sends an extra request during setup. Checking links means regex-parsing the HTML. The  CsvSource  rows mix bare literals ( "surg" ,  "SURGERY" ) with constants. The docs move together: PRD, ADR, ADR README index, Contracts table and the Known defects row. However, the patch deletes the unrelated PRD preamble line about the demonstration framing, and the NG-9 rationale cell is now only a link.
+
+**Sample 3** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 4
+
+> The membership rule sits in the domain, which fits: package-private  Vet.hasSpecialty  uses  equalsIgnoreCase  on the whole name. Blank-value normalization stays in the controller as binding. However,  findPaginated  now pages in memory with  skip/limit  and  new PageImpl , which leaves selection logic in the controller. The tests replace the Mockito stub with a hand-written  Directory  double, use behavior names, and cover blank, unknown and prefix cases. The link test is hard to maintain: it depends on the  PAGE_LINK  regex, constants such as  FIRST = "First"  that are tied to English labels, and  observedPageCapacity() , which sends an extra request. The PRD, the ADR and its index, the Superseded entry, the Contracts table and the known-defect row were all updated. The PRD's intro blockquote was deleted without cause, and no open question was recorded.
+
+</details>
+
+## Scope coverage
+
+Tier B context, never part of the bar: this run's recorded diff against the triage in its ledger (README § Scope coverage).
+
+- files outside `docs/`: 5; outside the triage: 1
+- required test names carried whole: 0/0
+- consultation requests recorded: 1
+
+Outside the triage:
+
+- `src/test/java/org/springframework/samples/petclinic/vet/VetTests.java`
+
+## Figures
+
+| agent spend | wall | turns | cache hit | diff |
+|---|---|---|---|---|
+| $9.87 | 20m | ? | ? | 9 file(s) +382/−82 |
+
+Spend basis: the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill
+
+## Change
+
+Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
+
+## Pipeline
+
+### REQ-VET-003 — Filter the veterinarian directory by specialty
+
+2 review rounds · 2 build-passes · grade **SKIM**
+
+| reviewer | R1 | R2 |
+| --- | --- | --- |
+| **code-quality** | **✔** | **✔** |
+| **test** | ✎ (3) | **✔** |
+| **security** | **✔** | **✔** |
+| **doc** | **✔** | **✔** |
+
+- ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
+- • route-decision (route-engine)
+- ◇ **prd-entry** Filter the veterinarian directory by specialty · (prd-expert) · ***◷ 46s***
+- • route-decision (route-engine)
+- ◈ **design-block** **minor** · (design) · ***◷ 47s***
+- • route-decision (route-engine)
+- ◆ **implement** (implementer)
+  - ↳ consult → **design** · Please extend the implementation map with the framework-free Vet test path for the specialty predicate and VetRepository.java as a read reference for the handwritten double, or specify an equivalent design within the map.
+- • route-decision (route-engine)
+- ↲ consult **design** → **implementer** · Extend the implementation map with src/test/java/org/springframework/samples/petclinic/vet/VetTests.java as a primary test path for framework-free specialty membership tests and src/main/java/org/springframework/samples/petclinic/vet/VetRepository.java as a read-only supporting path. The Vet row in docs/system-design.md Contracts already assigns the predicate to Vet. In VetControllerTests use a hand-written double implementing both findAll() and findAll(Pageable) over the same fixture for MockMvc. Resume at the first failing domain test.
+- • route-decision (route-engine)
+- ◆ **implement** (implementer) · ***◷ 8m***
+  - ▲ **build ✓ clean** · build · test · format · check · handoff-log · autofix-audit · contracts-sync · conventions-map
+- • review-plan (review-plan-engine)
+- • route-decision (route-engine)
+- ✔ **review doc** · **approved** · ***◷ 23s***
+- ✔ **review code-quality** · **approved** · ***◷ 49s***
+- ✔ **review security** · **approved** · ***◷ 40s***
+- ✎ **review test** · **changes_requested** · (3 findings) · ***◷ 1m***
+  - [autofix] `VetControllerTests.java:92` The coverage-map criteria 1–3 rely on a mixed directory, but Directory.findAll supplies a generalist and only holders of MATCH. A regression that includes every specialist whenever a query matches any specialist would pass both routes’ positive cases.
+    - fix: Include a veterinarian with only a different specialty among the fixture matches, using a distinct id. Keep both routes’ positive assertions scoped to the expected matches so they fail if that veterinarian appears.
+  - [autofix] `VetControllerTests.java:181` For coverage-map criterion 2, the expected href strings fix the query key order and use a multiset of only two destinations. Reordering query keys would break the test with no behavior change, while swapping the first and last control destinations would still pass.
+    - fix: Assert each rendered navigation control’s destination by role and compare its decoded page and specialty parameters independently of query key order. Derive the last page from the filtered fixture size and observed page capacity so the test stays sensitive to the filter contract.
+  - [autofix] `VetControllerTests.java:104` The conventions-map flags fixture names at lines 104–105 and 120–121, and the domain test has bare specialty literals at VetTests.java lines 35 and 37. The controller names have no bearing on the assertions and the domain specialty names are meaningful comparison inputs, but both sets are bare literals.
+    - fix: Use a shared named Vet default with SOME_ values for irrelevant names, or leave names unset when valid for the fixture. Name the domain test’s comparison values by role.
+- • route-decision (route-engine)
+- ↻ **implement** (implementer) ← test · (3 findings) · ***◷ 3m***
+  - ▲ **build ✓ clean** · build · test · format · check · handoff-log · autofix-audit · contracts-sync · conventions-map
+- • review-plan (review-plan-engine)
+- • route-decision (route-engine)
+- ✔ **review code-quality** · **approved** · ***◷ 26s***
+- ✔ **review doc** · **approved** · ***◷ 21s***
+- ✔ **review security** · **approved** · ***◷ 29s***
+- ✔ **review test** · **approved** · ***◷ 1m***
+- • route-decision (route-engine)
+- ◆ **grade SKIM** · filter the vet directory by specialty
+  - blast_radius — **skim** — Production edits stay within Vet, its controller and the directory template. Storage and cache configuration are unchanged.
+  - semantic_surprise — **skim** — Both routes share a case-insensitive whole-name check. Blank values follow the existing paths, and HTML pagination runs after filtering.
+  - test_adequacy — **skim** — Tests distinguish matching vets from generalists and other specialists, reject prefixes, and check decoded destinations for each navigation link.
+  - reviewer_hedging — **skim** — All four reviewers approved without outstanding findings. The test reviewer verified the revised fixtures and link assertions against the original concerns.
+  - scope_deviation — **skim** — The ADR narrows NG-9, REQ-VET-002 remains withdrawn, and the new requirement covers both URLs without adding controls. The fix round changed only tests.
+  - why — Skim the shared specialty check and the filtered page calculation in VetController. Each filtered request scans the cached directory in memory, consistent with the documented assumption that the sample directory stays small.
+- • route-decision (route-engine)
+
+<details>
+<summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>
+
+**code-quality-reviewer**
+
+- Vet.hasSpecialty owns whole-name case-insensitive membership, as assigned by the Vet contract in docs/system-design.md:100, 'checks membership by whole specialty name, ignoring case'.
+- VetController interprets the blank query parameter and selects the filtered directory before slicing the HTML page or handing matches to the Vets serialization wrapper. The VetController contract in docs/system-design.md:104 assigns 'Applies the optional specialty filter before HTML pagination or JSON serialization'.
+- The HTML view carries the filter through pagination as assigned by docs/system-design.md:104, 'Page links retain the active filter'. vetList.html:27 uses a parameterized Thymeleaf link for the specialty and computes the reusable link once. Thymeleaf documents automatic URL parameter encoding at https://www.thymeleaf.org/doc/tutorials/3.0/usingthymeleaf.html#link-urls.
+- The request-local collection scan fits docs/system-design.md:126, 'One scan per filtered request'. VetController.java:73 filters the repository stream into its own list and Vet.java maps specialties with @ManyToMany(fetch = FetchType.EAGER).
+- The recorded build-pass at ledger line 16 lists format and check as passed. This review's separate checkJavaFormat invocation exited because that task name is unavailable. AGENTS.md lists checkFormat as the project's formatting task.
+
+**security-reviewer**
+
+- VetController.java:73 uses 'this.vetRepository.findAll().stream().filter(vet -> vet.hasSpecialty(specialty)).toList()'. The filter stays in request-local selection over the cached directory. Vet.java:71 compares 'name.equalsIgnoreCase(specialty.getName())' as literal data.
+- vetList.html:27 uses '@{/vets.html(specialty=${specialty},page='')}' to encode the value as a query parameter on a fixed path. The attribute at vetList.html:32 uses 'th:href="${pageUrl + i}"' for escaped output.
+- VetController.java:79 populates the response with 'vets.getVetList().addAll(specialty.isBlank() ? this.vetRepository.findAll() : vetsWithSpecialty(specialty))' and keeps the response confined to directory records.
+- Gradle dependencies resolved org.springframework.boot:spring-boot:4.1.2 and tools.jackson.core:jackson-databind:3.1.7. No NVD match ran because the dependency scanner is unconfigured per docs/security-principles.md Standing Gaps.
+
+**test-reviewer**
+
+- Ran ./gradlew test --info jacocoTestReport successfully. build/test-results/test reports 89 tests with four Docker-dependent MySQL and PostgreSQL cases skipped, zero failures, and zero errors. The vet suites report 16 runs with zero skips.
+- The JaCoCo XML LINE counters show vet 39/39, model 18/18, and owner 237/245, above the testing brief tripwire.
+- Placement follows docs/system-design.md:100, which assigns whole-name comparison to Vet, and docs/system-design.md:104, which assigns request composition to VetController. VetTests.java:31 exercises case, prefix, and surrounding spaces without Spring. The coverage-map traces both endpoints’ unknown and blank query cases to MockMvc tests.
+- MockMvc drives request binding and rendering using Directory implements VetRepository and real Vet and Specialty fixtures. The link fixture exercises URL encoding with the name Eye & Ear.
+- Walked conventions-map for VetControllerTests.java (six construction rows and eleven literal rows) and VetTests.java (two construction rows and two literal rows). The construction rows use the entity entry points inside fixtures and construct a stateless test repository double. Literal issues are recorded above.
+
+**code-quality-reviewer**
+
+- The fix-delta from the review plan's previous tree covers VetControllerTests.java and VetTests.java. It adds or moves no production business rule.
+- VetControllerTests.java:122 combines fixtures with Stream.of(aGeneralist(), anotherSpecialist()), and line 145 declares matchingVets(). These names separate the comparison fixture from the matching group.
+- VetControllerTests.java:243 declares pageLinksByRole(String html), line 254 declares pageLink(MatchResult link), and line 263 defines record PageLink(int page, String specialty). These isolate parsing from the assertion and represent each observed destination by value.
+- The project format task named in AGENTS.md:177 is ./gradlew checkFormat. It returned BUILD SUCCESSFUL with :checkFormatMain and :checkFormatTest up to date. The reviewer definition's checkJavaFormat task returned Task 'checkJavaFormat' not found in root project 'spring-petclinic'.
+
+**doc-reviewer**
+
+- The PRD keeps the contract behavioral. docs/prd.md:129 specifies a whole specialty name and ignored letter case, and docs/prd.md:130 says every pagination link retains the specialty. Vet.java:71 uses equalsIgnoreCase on the full name, and vetList.html:27 includes specialty in the filtered page URL.
+- The requirements lifecycle preserves the old identifier. docs/prd.md:179 marks REQ-VET-002 withdrawn and links to the active requirement, whose anchor is at docs/prd.md:123. docs/system-design.md:100–105 assigns REQ-VET-003 to the current veterinarian contracts.
+- The product decision is traceable. docs/prd.md:45 links the narrowed NG-9 row to the veterinarian search ADR. The ADR's line 25 names NG-9, and line 30 links to the active requirement anchor.
+
+**security-reviewer**
+
+- The fix delta from ef0c1b713661382b8deeb05597bbfdb8105f59fb covers VetControllerTests.java and VetTests.java under src/test. The secret and sink pattern scan of added lines returned the page-link matcher and Stream.concat of fixtures. Both process synthetic test data.
+- VetControllerTests.java:224 reads mockMvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString() and line 244 applies PAGE_LINK.matcher(html). Line 255 parses UriComponentsBuilder.fromUriString(HtmlUtils.htmlUnescape(link.group("href"))) for local assertions, and line 259 checks the decoded specialty via UriUtils.decode(query.getFirst(SPECIALTY), StandardCharsets.UTF_8).
+- ./gradlew dependencies resolved Spring Boot 4.1.2 and Jackson Databind 3.1.7. No NVD match ran because the project lacks the dependency scanner recorded in docs/security-principles.md under Standing Gaps.
+
+**test-reviewer**
+
+- The fix delta changes only VetControllerTests and VetTests. The controller fixture includes a generalist, a surgery-only vet with its own id, and matching vets. Coverage-map criteria 1–3 assert the exact matching ids in JSON and compare the expected page and filtered totals in HTML.
+- VetControllerTests.java:217 checks each numbered link and the first, previous, next and last controls by role. It compares decoded page and specialty values in a map, independent of query parameter order. The expected last page comes from the number of matches and observed page capacity.
+- Walked conventions-map for VetControllerTests.java (nine construction rows and ten literal-bearing rows) and VetTests.java (two construction rows). The entity defaults use the entry points documented in the brief, the directory double creates fresh fixtures, and the PageLink record carries values by role. Irrelevant fixture names and specialty inputs are named, with remaining literals serving as parser syntax or explicit pagination boundaries.
+- Placement matches docs/system-design.md:100 and :104. The framework-free Vet suite owns whole-name comparison and the prefix edge case. The MockMvc suite exercises binding, both blank cases, absent and unknown filters, filtered pagination, JSON output and URL encoding. No mock framework is used.
+- Ran ./gradlew test --info jacocoTestReport successfully. Gradle reported 89 tests with four Docker-dependent database cases skipped, zero failures, and zero errors. All 16 vet tests ran. JaCoCo line coverage is 39/39 for vet, 18/18 for model and 237/245 for owner, above the testing brief tripwire.
+
+</details>
+
+## Artifacts
+
+- [`change.patch`](change.patch) — the agent's diff against the baseline commit
+- [`handoff.jsonl`](handoff.jsonl) — the pipeline's handoff ledger, one record per line
+- [`agent-costs.json`](agent-costs.json) — per-agent and per-stage token and dollar figures
+- [`run.log`](run.log) — prep, gradle, and diagnostic tails
+- [`egress.log`](egress.log) — the confinement proxy's per-request access records
+- [`manifest.json`](manifest.json) — pre-run coordinates: prompt, fingerprint, prep steps
+- [`result.json`](result.json) — the raw measurement record this page derives from
+
+## Provenance
+
+- harness `v0.6.5` (tag) on the copy channel, for Codex CLI; time limit 60 min
+- model requested `gpt-6.3-astra`; models used: gpt-6.2-sol · gpt-6.3-astra
+- SUT `woditschka/spring-petclinic` at `783043a025ce` (branch `agent-team`)
+- task fingerprint `c3ceae64cf968297` · `codex-cli 0.177.4`
+
+Generated by `evals/summarize.py` from this folder's records — regenerate rather than edit.

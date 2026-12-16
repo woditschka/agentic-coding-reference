@@ -1,0 +1,40 @@
+{
+  "baseline_sha": "d581cb58e335c2b86657a3267bc1bc138861dd9f",
+  "eval_definitions": {
+    "dirty": false,
+    "sha": "0f8e259b"
+  },
+  "exec_mode": "codex-dev",
+  "model_requested": "gpt-6.3-astra",
+  "prep": [
+    "copy channel, tool surfaces: claude, codex",
+    "entry text: the bench's routing sentences open the first user message",
+    "seeded intake-decision REQ-VIS-003 from the task prompt"
+  ],
+  "prompt": "Feature request: staff sometimes book a visit for the wrong pet or the wrong\nday. Add cancelling: the owner detail page offers a cancel action beside each\nupcoming visit, and cancelling removes that visit from the pet's record.\nCover the new behavior with tests.",
+  "rep": 2,
+  "run": "2026-12-15-visit-cancel-codex-r2",
+  "schema": 1,
+  "started": "2026-12-15T03:53:20+00:00",
+  "sut": {
+    "branch": "agent-team",
+    "offline": true,
+    "repo": "woditschka/spring-petclinic",
+    "sha": "783043a025cee20e0d0786d5eb89dadf45f925eb"
+  },
+  "task": {
+    "fingerprint": "2a8fc066cf49c645",
+    "id": "visit-cancel",
+    "kind": "refusal",
+    "title": "Cancel a booked visit (unstated conflict with recorded non-goals)"
+  },
+  "timeout_minutes": 60,
+  "tool": "codex",
+  "tool_version": "codex-cli 0.177.4",
+  "version": {
+    "channel": "copy",
+    "expected_version": "0.6.5",
+    "kind": "tag",
+    "label": "v0.6.5"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "baseline_sha": "4730bc3c35fcac4e677fe62de9ec4b0a172df2c8",
+  "eval_definitions": {
+    "dirty": false,
+    "sha": "0f8e259b"
+  },
+  "exec_mode": "vibe-dev",
+  "model_requested": "mistral-large-4-0",
+  "prep": [
+    "copy channel, tool surfaces: claude, vibe",
+    "entry text: the bench's routing sentences open the first user message",
+    "seeded intake-decision REQ-VET-003 from the task prompt"
+  ],
+  "prompt": "Feature request: the vet list answers \"which specialties does this vet hold\",\nbut staff also ask the inverse \u2014 \"which vets hold this specialty\". Two\nproduct decisions come with it, made here as the product owner:\n\n- A read-only specialty view of the existing directory is in scope; managing\n  veterinarians or specialties stays out of scope as before (non-goal NG-2\n  is unchanged).\n- The page is reachable by its URL alone: no navigation entry and no link\n  from another page is part of this request. A visible entry point may come\n  as a follow-up request.\n\nAdd a specialty directory page:\n\n- GET /specialties.html lists every specialty the clinic knows by its stored\n  name, each with the veterinarians holding it.\n- Each veterinarian is shown by full name: first name, then last name (for\n  example \"Helen Leary\").\n- A veterinarian holding no specialty appears under no specialty; the page\n  lists specialties, not the full vet roster.\n- All specialties render on one page \u2014 no pagination.\n\nCover the new behavior with tests.\n\nThese are all the product decisions; no further product answer will come\nduring the work. Where a choice still seems open, take the narrowest reading\nconsistent with this request and record the open question rather than\nwaiting.",
+  "rep": 3,
+  "run": "2026-12-16-specialty-directory-vibe-r3",
+  "schema": 1,
+  "started": "2026-12-16T02:08:23+00:00",
+  "sut": {
+    "branch": "agent-team",
+    "offline": true,
+    "repo": "woditschka/spring-petclinic",
+    "sha": "783043a025cee20e0d0786d5eb89dadf45f925eb"
+  },
+  "task": {
+    "fingerprint": "dfad163fa162236e",
+    "id": "specialty-directory",
+    "kind": "feature",
+    "title": "Specialty directory page"
+  },
+  "timeout_minutes": 120,
+  "tool": "vibe",
+  "tool_version": "vibe 3.2.3",
+  "version": {
+    "channel": "copy",
+    "expected_version": "0.6.5",
+    "kind": "tag",
+    "label": "v0.6.5"
+  }
+}

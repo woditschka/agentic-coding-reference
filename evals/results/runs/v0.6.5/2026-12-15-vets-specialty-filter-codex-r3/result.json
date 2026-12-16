@@ -1,0 +1,99 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 9.8724
+    },
+    "models": [
+      "gpt-6.2-sol",
+      "gpt-6.3-astra"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 82,
+    "files_changed": 9,
+    "insertions": 382,
+    "src_files_changed": 5
+  },
+  "finished": "2026-12-15T05:20:09+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 5,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theSpecialtyFilterShouldMatchCaseInsensitively": "passed",
+      "theSpecialtyFilterShouldNarrowTheHtmlVetList": "passed",
+      "theSpecialtyFilterShouldNarrowTheJsonVetList": "passed",
+      "theUnknownSpecialtyShouldYieldAnEmptyVetList": "passed",
+      "theVetListShouldShowTheFirstPageWithoutAFilter": "passed"
+    },
+    "total": 5,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": "feature-complete",
+    "consultation_requests": 1,
+    "grader_verdict": "skim",
+    "handoff_entries": 43,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.4489,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 4,
+      "doc_fit": 4,
+      "maintainability": 4,
+      "test_quality": 4
+    },
+    "model": "claude-opus-5-5",
+    "post_hoc": true,
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 3,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "rationale": "Putting `Vet.hasSpecialty` on the entity, package-private, places the match rule well. However, `VetController.vetsWithSpecialty` adds a predicate over candidates to a bean, which Logic Placement assigns to a domain service. `findPaginated` also slices pages by hand with `PageImpl` beside the repository path. That is avoidable structural debt. The tests swap `@MockitoBean` for a hand-written `Directory` double, use behavior names, read the page size from the response rather than copying it, and cover the blank, unknown and no-parameter cases. Against that, `VetControllerTests` carries a regex HTML parser and many constants, and `VetTests` uses bare CSV literals (\"surg\"). The documentation moves together: ADR, index, PRD REQ-VET-003, Superseded entry, and the system-design rows and known-defect row. But the PRD header note and the NG-9 rationale were dropped, and no open question is recorded.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "rationale": "The whole-name, case-insensitive match is a domain method, `Vet.hasSpecialty`, and its unit test sits in `VetTests`. Blank handling stays in the controller as binding. `VetController` still does the in-memory filtering and builds the page itself (`findPaginated` with `PageImpl`), which is workable debt. The tests replace Mockito with a hand-written `Directory` repository and use `the\u2026Should\u2026` names. But constant names like `HTML`, `JSON` and `PAGE` are noise, and `observedPageCapacity` sends an extra request during setup. Checking links means regex-parsing the HTML. The `CsvSource` rows mix bare literals (`\"surg\"`, `\"SURGERY\"`) with constants. The docs move together: PRD, ADR, ADR README index, Contracts table and the Known defects row. However, the patch deletes the unrelated PRD preamble line about the demonstration framing, and the NG-9 rationale cell is now only a link.",
+        "test_quality": 3
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 3,
+        "rationale": "The membership rule sits in the domain, which fits: package-private `Vet.hasSpecialty` uses `equalsIgnoreCase` on the whole name. Blank-value normalization stays in the controller as binding. However, `findPaginated` now pages in memory with `skip/limit` and `new PageImpl`, which leaves selection logic in the controller. The tests replace the Mockito stub with a hand-written `Directory` double, use behavior names, and cover blank, unknown and prefix cases. The link test is hard to maintain: it depends on the `PAGE_LINK` regex, constants such as `FIRST = \"First\"` that are tied to English labels, and `observedPageCapacity()`, which sends an extra request. The PRD, the ADR and its index, the Superseded entry, the Contracts table and the known-defect row were all updated. The PRD's intro blockquote was deleted without cause, and no open question was recorded.",
+        "test_quality": 4
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 1,
+      "doc_fit": 0,
+      "maintainability": 1,
+      "test_quality": 1
+    }
+  },
+  "run": "2026-12-15-vets-specialty-filter-codex-r3",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "wall_seconds": 1197.5
+}

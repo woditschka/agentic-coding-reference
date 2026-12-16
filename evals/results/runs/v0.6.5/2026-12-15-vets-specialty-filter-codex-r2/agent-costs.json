@@ -1,0 +1,55 @@
+{
+  "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+  "models": [
+    "gpt-6.2-sol",
+    "gpt-6.3-astra"
+  ],
+  "tool": "codex",
+  "total": {
+    "cost": 10.358
+  },
+  "usage": {
+    "by_model": {
+      "gpt-6.2-sol": {
+        "cache_write_input_tokens": 0,
+        "cached_input_tokens": 3803299,
+        "cost_usd": 1.4872,
+        "input_tokens": 4301443,
+        "long_context_requests": 0,
+        "output_tokens": 11060,
+        "reasoning_output_tokens": 1894,
+        "requests": 64
+      },
+      "gpt-6.3-astra": {
+        "cache_write_input_tokens": 0,
+        "cached_input_tokens": 10319009,
+        "cost_usd": 8.8708,
+        "input_tokens": 10790410,
+        "long_context_requests": 0,
+        "output_tokens": 24299,
+        "reasoning_output_tokens": 1564,
+        "requests": 184
+      }
+    },
+    "cost_usd": 10.358,
+    "roles": [
+      "change-grader",
+      "code-quality-reviewer",
+      "code-quality-reviewer",
+      "doc-reviewer",
+      "doc-reviewer",
+      "feature-implementer",
+      "feature-implementer",
+      "pipeline-coordinator",
+      "product-requirements-expert",
+      "product-requirements-expert",
+      "security-reviewer",
+      "security-reviewer",
+      "system-design-expert",
+      "system-design-expert",
+      "test-reviewer",
+      "test-reviewer"
+    ],
+    "threads": 17
+  }
+}

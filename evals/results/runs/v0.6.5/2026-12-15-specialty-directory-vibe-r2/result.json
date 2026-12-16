@@ -1,0 +1,97 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 8.0582
+    },
+    "models": [
+      "mistral-large-4-0"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 15,
+    "files_changed": 9,
+    "insertions": 392,
+    "src_files_changed": 6
+  },
+  "finished": "2026-12-15T23:04:19+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 4,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theSpecialtyDirectoryShouldListEverySeededSpecialty": "passed",
+      "theSpecialtyDirectoryShouldNameTheVetsHoldingEachSpecialty": "passed",
+      "theSpecialtyDirectoryShouldRender": "passed",
+      "theVetDirectoryShouldRenderTheSeededVets": "passed"
+    },
+    "total": 4,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": "feature-complete",
+    "consultation_requests": 1,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 108,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.3995,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 3,
+      "doc_fit": 5,
+      "maintainability": 3,
+      "test_quality": 3
+    },
+    "model": "claude-opus-5-5",
+    "post_hoc": true,
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 3,
+        "doc_fit": 5,
+        "maintainability": 3,
+        "rationale": "Good: the controller stays thin, and the grouping sits in a package-private static mapper with its own unit tests. Design problems: `findAllSpecialties` sits on `VetRepository`, though the principles say a repository loads one aggregate only. It also shares the `vets` cache through a hand-coded `'specialties'` key. The mapper uses nested for-loops instead of a stream. The template separates names with a trailing space. Tests are behavior-named, but helpers like `aSpecialty(int id)` take parameters, unlike a named default. `theVetsBySpecialtyShouldNotSplitOneStoredSpecialtyIntoTwoGroups` repeats the first test's class, and the controller test re-asserts `vetsBySpecialty` grouping. The `?page=2` check and the many string constants (`FORM_TAG`, `NEW_LINK`) add little. PRD, system-design and glossary updates are thorough.",
+        "test_quality": 3
+      },
+      {
+        "design_fit": 3,
+        "doc_fit": 5,
+        "maintainability": 3,
+        "rationale": "The specialty grouping sits in a static, package-private SpecialtyDirectoryMapper in the vet package, which keeps the rule out of the controller. However, `findAllSpecialties` reads the Specialty table through VetRepository, stretching the one-repository-per-root rule. It also shares the 'vets' cache under the hand-picked key 'specialties'. The mapper uses nested for-loops instead of the preferred Stream idiom. Mapper tests compare whole maps under BDD names, but the fixtures `aVet(Specialty...)` and `aSpecialty(int)` take parameters. The fourth mapper test repeats the first one's case. Controller tests check model attribute names, use constants like FORM_TAG and NEW_LINK, and add a speculative POST check. PRD, system-design and ubiquitous-language were all updated consistently.",
+        "test_quality": 3
+      },
+      {
+        "design_fit": 3,
+        "doc_fit": 5,
+        "maintainability": 3,
+        "rationale": "Grouping is moved out of the controller into a static, package-private `SpecialtyDirectoryMapper.toVetsBySpecialty`, which matches the mapper pattern. However, `VetRepository.findAllSpecialties` loads `Specialty` through the vet repository, against 'one per aggregate root; it stores and loads that aggregate and nothing else'. It also reuses the 'vets' cache with the magic key `'specialties'`, which creates hidden coupling. The mapper uses imperative loops and mutable HashMaps rather than streams. The mapper tests are well named, but `ShouldNotSplitOneStoredSpecialtyIntoTwoGroups` repeats an earlier case. `aVet()` vars named `helen`/`james` carry SOME_ names. The controller test `CarryTheVeterinariansGroupedBySpecialty` repeats the mapper's case table. The PRD, system-design contracts, package tree, scale table, and glossary are all updated consistently.",
+        "test_quality": 3
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0,
+      "doc_fit": 0,
+      "maintainability": 0,
+      "test_quality": 0
+    }
+  },
+  "run": "2026-12-15-specialty-directory-vibe-r2",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "wall_seconds": 7189.0
+}

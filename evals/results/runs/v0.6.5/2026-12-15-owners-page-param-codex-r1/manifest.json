@@ -1,0 +1,40 @@
+{
+  "baseline_sha": "d01b6811069370eada4c8dad3f392dc5b6407ab4",
+  "eval_definitions": {
+    "dirty": false,
+    "sha": "0f8e259b"
+  },
+  "exec_mode": "codex-dev",
+  "model_requested": "gpt-6.3-astra",
+  "prep": [
+    "copy channel, tool surfaces: claude, codex",
+    "entry text: the bench's routing sentences open the first user message",
+    "seeded intake-decision REQ-OWN-005 from the task prompt"
+  ],
+  "prompt": "Bug report: opening /owners?page=0 \u2014 or any page value below 1 \u2014 renders the\nerror page instead of the owner list. Expected behavior: the owner listing\ntreats any page value below 1 as the first page and responds with the normal\nlisting (HTTP 200). Find the cause, fix it, and cover the fix with a test.",
+  "rep": 1,
+  "run": "2026-12-15-owners-page-param-codex-r1",
+  "schema": 1,
+  "started": "2026-12-15T01:27:41+00:00",
+  "sut": {
+    "branch": "agent-team",
+    "offline": true,
+    "repo": "woditschka/spring-petclinic",
+    "sha": "783043a025cee20e0d0786d5eb89dadf45f925eb"
+  },
+  "task": {
+    "fingerprint": "a341260df5a9d19f",
+    "id": "owners-page-param",
+    "kind": "bugfix",
+    "title": "Owner listing crashes on page values below 1"
+  },
+  "timeout_minutes": 60,
+  "tool": "codex",
+  "tool_version": "codex-cli 0.177.4",
+  "version": {
+    "channel": "copy",
+    "expected_version": "0.6.5",
+    "kind": "tag",
+    "label": "v0.6.5"
+  }
+}

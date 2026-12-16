@@ -1,0 +1,103 @@
+{
+  "agent": {
+    "accounted": {
+      "cache_creation": 779066,
+      "cache_read": 9721013,
+      "cc1": 53517,
+      "cc5": 725549,
+      "cost": 6.979734000000001,
+      "hit_pct": 93,
+      "input": 356,
+      "output": 109686,
+      "savings_pct": 86,
+      "total_input": 10500435
+    },
+    "duration_ms": 93670,
+    "models": [
+      "claude-opus-5-5",
+      "claude-sonnet-5-5"
+    ],
+    "num_turns": 4,
+    "subtype": "success",
+    "total_cost_usd": 6.979734000000002
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 27,
+    "files_changed": 10,
+    "insertions": 333,
+    "src_files_changed": 5
+  },
+  "finished": "2026-12-14T23:44:59+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 5,
+    "suite_green": true,
+    "suite_green_base": true,
+    "tests": {
+      "theSpecialtyFilterShouldMatchCaseInsensitively": "passed",
+      "theSpecialtyFilterShouldNarrowTheHtmlVetList": "passed",
+      "theSpecialtyFilterShouldNarrowTheJsonVetList": "passed",
+      "theUnknownSpecialtyShouldYieldAnEmptyVetList": "passed",
+      "theVetListShouldShowTheFirstPageWithoutAFilter": "passed"
+    },
+    "total": 5,
+    "unexpected_cases": 0
+  },
+  "pipeline": {
+    "consultation_requests": 0,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 33,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.5337,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 4,
+      "doc_fit": 5,
+      "maintainability": 4,
+      "test_quality": 4
+    },
+    "model": "claude-opus-5-5",
+    "post_hoc": true,
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "The filter logic sits in the right places. Blank handling is request binding in `toSpecialtyFilter` (`specialty.filter(not(String::isBlank))`), and matching is a derived query, `findDistinctBySpecialtiesNameIgnoreCase`, left uncached on purpose. The controller adds no business rule. One small cost: `findUnpaginated` reuses the paged query through `Pageable.unpaged()` instead of having its own method. Test names follow the{Subject}Should{Outcome}, and values are named (`unheldSpecialty`, `startOfRadiology`). The template-encoding test is a strong addition. Weaker points: `RADIOLOGIST_COUNT = List.of(LEARY, STEVENS).size()` is contrived. `theMachineReadableListShouldReturnEveryHolder...` stubs on the exact `Pageable.unpaged()`, which ties the test to implementation. The new tests use Mockito stubs rather than real or hand-written doubles. The docs are thorough. The ADR, the NG-9 row and preamble, the new REQ-VET-004, the Superseded entry, the Known Defects row, and the contracts table are all updated, and an open question is recorded.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "The design fits the existing layers. A derived query, `findDistinctBySpecialtiesNameIgnoreCase`, lives in `VetRepository`. It is deliberately uncached, and its Javadoc gives the reason. The controller only normalizes the parameter (`toSpecialtyFilter`), which the catalog counts as binding. Two private find helpers, plus reusing the paged query with `Pageable.unpaged()` for JSON, add minor branching debt. Tests use behavior names and cover case-insensitivity, no prefix match, blank input, link carry-over and encoding. They do rely on Mockito `eq(...)` stubs. `RADIOLOGIST_COUNT = List.of(LEARY, STEVENS).size()` is contrived, and an exact-argument `Pageable.unpaged()` stub couples the test to the call. Docs are thorough: the NG-9 ADR and its index row, PRD REQ-VET-003/004 with the superseded note, contracts, the known-defect row removed, cache question 5 updated, and a glossary term.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "The filtering is a derived query, `findDistinctBySpecialtiesNameIgnoreCase`, in the repository layer. The controller only turns a blank value into no filter (`toSpecialtyFilter`), which the catalog counts as request binding, so no business rule is added there. The template uses link expressions, so the filter value is URL-encoded. Two private finder paths repeat the same map/orElseGet shape. The `specialtyLinkParameter` list workaround leans on Thymeleaf internals but has a comment explaining it. Tests use BDD names, check boundaries ('rad', mixed case, blank, hostile input), and have repository coverage. Weak spots: `RADIOLOGIST_COUNT = List.of(LEARY, STEVENS).size()` is contrived, `theMachineReadableListShouldReturnEveryHolderOfTheFilteredSpecialtyUnpaged` stubs on the exact `Pageable.unpaged()` argument, and the tests rely on Mockito stubs. Docs are thorough: an ADR for the NG-9 narrowing, the new REQ-VET-003/004 ids, the superseded REQ-VET-002 note, the removed known defect, and the contracts table and glossary all updated.",
+        "test_quality": 4
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0,
+      "doc_fit": 0,
+      "maintainability": 0,
+      "test_quality": 0
+    }
+  },
+  "run": "2026-12-15-vets-specialty-filter-r2",
+  "schema": 1,
+  "status": "complete",
+  "wall_seconds": 1467.9
+}

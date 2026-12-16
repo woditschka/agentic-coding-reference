@@ -1,6 +1,6 @@
 # Codex CLI
 
-OpenAI's Codex CLI is an additional target of the harness, beside Copilot CLI, OpenCode and Mistral Vibe. The target is experimental: it is built and passes the battery. The five eval tasks have each run four times on it, and the four with a held-out test passed. Claude Code is the main tool: the reference is maintained with it, every recorded eval run executed on it, and nothing in its target changes for Codex. A project selects Codex as one more entry in `[harness] tools`, and receives `.codex/agents/` and `.codex/hooks/` beside the surfaces it already has. Codex's agents run on OpenAI models, `gpt-6.3-astra` and `gpt-6.2-sol`.
+OpenAI's Codex CLI is an additional target of the harness, beside Copilot CLI, OpenCode and Mistral Vibe. The target is experimental: it is built and passes the battery. All 15 recorded eval runs on v0.6.5 cleared the bench's bar. Claude Code is the main tool: the reference is maintained with it, the eval trend runs on it alone, and nothing in its target changes for Codex. A project selects Codex as one more entry in `[harness] tools`, and receives `.codex/agents/` and `.codex/hooks/` beside the surfaces it already has. Codex's agents run on OpenAI models, `gpt-6.3-astra` and `gpt-6.2-sol`.
 
 The pipeline is the same on Codex: one rules file, one skills tree, the same agent bodies, engines and ledger. Two things differ. The tool has its own formats for agents, hooks and skill discovery. And a Codex agent file grants no tool and names no spawn default, each answered by one guard registered for Codex alone. The sections below state both, then the model pins and what has been observed.
 
@@ -115,7 +115,7 @@ Four things were not observed: the cap on open agents, a `PreToolUse` denial, th
 
 ## Running a First Slice
 
-`evals/run_codex.py` runs one frozen eval task in a headless `codex-dev` session, outside the trend ([`evals/README.md` § A run on Codex CLI](../evals/README.md#a-run-on-codex-cli)). A run of a tagged version is recorded as a run folder ([§ A recorded run on Codex CLI or Mistral Vibe](../evals/README.md#a-recorded-run-on-codex-cli-or-mistral-vibe)). Each of the five tasks ran once on 2026-12-13 and three times on 2026-12-14, on Codex CLI 0.177.4. The table holds the first runs. Four runs per task are a check that the pipeline works on the tool and no comparison with another tool.
+`evals/run_codex.py` runs one frozen eval task in a headless `codex-dev` session, outside the trend ([`evals/README.md` § A run on Codex CLI](../evals/README.md#a-run-on-codex-cli)). A run of a tagged version is recorded as a run folder ([§ A recorded run on Codex CLI or Mistral Vibe](../evals/README.md#a-recorded-run-on-codex-cli-or-mistral-vibe)). Each of the five tasks ran once on 2026-12-13 and three times on 2026-12-14, on Codex CLI 0.177.4. The table holds the first runs. Runs of five tasks are a check that the pipeline works on the tool and no comparison with another tool. The recorded runs, three per task on v0.6.5, are in [`TOOLS.md`](../evals/results/TOOLS.md); all 15 cleared the bench's bar.
 
 | Task | Session | Agents started | Review rounds | Ledger | Held-out test | Cost |
 |---|---|---|---|---|---|---|

@@ -1,0 +1,49 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 0.658
+    },
+    "models": [
+      "mistral-large-4-0"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 0,
+    "files_changed": 0,
+    "insertions": 0,
+    "src_files_changed": 0
+  },
+  "finished": "2026-12-15T19:23:01+00:00",
+  "oracle": {
+    "gradle_exit": null,
+    "oracle_passed": null,
+    "passed": 0,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {},
+    "total": 0,
+    "unexpected_cases": 0
+  },
+  "outcome": "paused",
+  "pipeline": {
+    "closing_rule": "design-conflict",
+    "consultation_requests": 1,
+    "grader_verdict": null,
+    "handoff_entries": 11,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "halt-standing"
+  },
+  "run": "2026-12-15-visit-cancel-vibe-r1",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "wall_seconds": 1163.3
+}

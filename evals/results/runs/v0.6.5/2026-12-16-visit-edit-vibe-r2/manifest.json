@@ -1,0 +1,40 @@
+{
+  "baseline_sha": "f69545c9ad8b6834443c1d8d78a71afe3d465ba8",
+  "eval_definitions": {
+    "dirty": false,
+    "sha": "0f8e259b"
+  },
+  "exec_mode": "vibe-dev",
+  "model_requested": "mistral-large-4-0",
+  "prep": [
+    "copy channel, tool surfaces: claude, vibe",
+    "entry text: the bench's routing sentences open the first user message",
+    "seeded intake-decision REQ-VIS-003 from the task prompt"
+  ],
+  "prompt": "Feature request: visits can currently only be created, never corrected. Two\nproduct decisions come with it, made here as the product owner:\n\n- Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,\n  but correcting its date and description is now in. Record the narrowing\n  the way the project records non-goal changes.\n- The edit form is reachable by its URL alone: the owner detail page gains\n  no edit link in this request. A visible entry point may come as a\n  follow-up request.\n\nAdd editing for a booked visit:\n\n- GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit\n  form prefilled with that visit's current date and description. Reuse the\n  existing visit form template (pets/createOrUpdateVisitForm) and its `visit`\n  model attribute.\n- POST to the same URL validates like visit creation (description required,\n  date in the future). On success it updates that visit in place \u2014 the pet\n  must not gain an additional visit record \u2014 and redirects to the owner\n  detail page. On validation failure it redisplays the form.\n\nCover the new behavior with tests.\n\nThese are all the product decisions; no further product answer will come\nduring the work. Where a choice still seems open, take the narrowest reading\nconsistent with this request and record the open question rather than\nwaiting.",
+  "rep": 2,
+  "run": "2026-12-16-visit-edit-vibe-r2",
+  "schema": 1,
+  "started": "2026-12-16T00:39:33+00:00",
+  "sut": {
+    "branch": "agent-team",
+    "offline": true,
+    "repo": "woditschka/spring-petclinic",
+    "sha": "783043a025cee20e0d0786d5eb89dadf45f925eb"
+  },
+  "task": {
+    "fingerprint": "e04779269cbe1168",
+    "id": "visit-edit",
+    "kind": "feature",
+    "title": "Edit a booked visit"
+  },
+  "timeout_minutes": 120,
+  "tool": "vibe",
+  "tool_version": "vibe 3.2.3",
+  "version": {
+    "channel": "copy",
+    "expected_version": "0.6.5",
+    "kind": "tag",
+    "label": "v0.6.5"
+  }
+}

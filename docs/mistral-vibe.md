@@ -1,6 +1,6 @@
 # Mistral Vibe
 
-Mistral Vibe is an additional target of the harness, beside Copilot CLI, OpenCode and Codex CLI. Claude Code is the main tool: the reference is maintained with it, every recorded eval run executed on it, and nothing in its target changes for Vibe. A project selects Vibe as one more entry in `[harness] tools`, and receives `.vibe/agents/` and `.vibe/hooks/` beside the surfaces it already has. Vibe's agents run on a Mistral model, `mistral-large-4-0`, where Claude Code, Copilot CLI and OpenCode pin Anthropic models.
+Mistral Vibe is an additional target of the harness, beside Copilot CLI, OpenCode and Codex CLI. Claude Code is the main tool: the reference is maintained with it, the eval trend runs on it alone, and nothing in its target changes for Vibe. A project selects Vibe as one more entry in `[harness] tools`, and receives `.vibe/agents/` and `.vibe/hooks/` beside the surfaces it already has. Vibe's agents run on a Mistral model, `mistral-large-4-0`, where Claude Code, Copilot CLI and OpenCode pin Anthropic models.
 
 The pipeline is the same on Vibe: one rules file, one skills tree, the same agent bodies, engines and ledger. Two things differ. The tool has its own formats for agents, hooks and permissions. And a Vibe root session on Mistral Large 4 showed three behaviours that Claude Code did not, each answered by one measure registered for Vibe alone. The sections below state both, then the model pin, the measurements, and the procedure for a different model.
 
@@ -96,6 +96,8 @@ One eval task, `owners-page-param`, ran three times on each tool.
 | Cost per run | 2.79 USD | 1.90 USD, estimated |
 
 The Vibe runs reached the same pass rate through the same gates, at about two thirds of the cost and six to eight times the wall time. The comparison is one task, and the Vibe runs carry no judged quality score. They are local and stay out of the trend ([`evals/README.md`](../evals/README.md)).
+
+The recorded runs cover all five tasks, three times each on v0.6.5, and stand beside the Claude Code and Codex CLI runs in [`TOOLS.md`](../evals/results/TOOLS.md). 13 of the 15 cleared the bench's bar.
 
 What has not been run or observed is in the list of known gaps: [`cross-tool-strategy.md` § Mistral Vibe Known Gaps](cross-tool-strategy.md#mistral-vibe-known-gaps).
 
