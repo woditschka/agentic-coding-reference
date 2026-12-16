@@ -125,11 +125,13 @@ def section_rows(text: str, heading_pattern: str) -> list[str]:
 
 def fence_state(line: str, fence: str | None) -> str | None:
     """Advance the fenced-code state by one line, returning the open marker or None."""
-    # A block closes only on its own opening marker, so a ~~~ line inside a
-    # ``` block stays literal content.
+    # A block closes only on its own mark, at least as long as the opening
+    # run, so a ~~~ line or a shorter ``` line inside it stays literal content.
     stripped = line.lstrip()
     if fence is None:
-        return stripped[:3] if stripped.startswith(FENCE_MARKS) else None
+        if not stripped.startswith(FENCE_MARKS):
+            return None
+        return stripped[: len(stripped) - len(stripped.lstrip(stripped[0]))]
     return None if stripped.startswith(fence) else fence
 
 

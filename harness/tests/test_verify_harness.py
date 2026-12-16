@@ -629,6 +629,16 @@ class ParityGateHelpers(unittest.TestCase):
     )
     CANON = frozenset({"autofix", "blocked", "clarify", "escalate", "truncation"})
 
+    def test_a_shorter_mark_stays_inside_a_longer_fence(self):
+        body = ["````diff", "```", "## inside", "```", "````", "## After"]
+
+        self.assertEqual(text.h2_headings(body), ["After"])
+
+    def test_a_longer_mark_closes_a_shorter_fence(self):
+        body = ["```", "## inside", "````", "## After"]
+
+        self.assertEqual(text.h2_headings(body), ["After"])
+
     def test_h2_headings_skip_fenced_blocks(self):
         self.assertEqual(
             text.h2_headings(self.BODY), ["One", "Severity Classification", "After"]
