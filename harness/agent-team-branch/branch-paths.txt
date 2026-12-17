@@ -1,0 +1,35 @@
+# What the branch `agent-team` carries, read from the release tag by
+# harness/release-branch.sh. One line per file or folder: its path in the
+# release, then its path on the branch. The README.md is rendered beside them.
+LICENSE LICENSE
+harness/marketplace/branch-gitignore .gitignore
+
+# The two commands, where each supported tool looks for a skill.
+.claude/skills/init .agents/skills/init
+.claude/skills/materialize .agents/skills/materialize
+.claude/skills/init .claude/skills/init
+.claude/skills/materialize .claude/skills/materialize
+harness/materialize-procedure.md harness/materialize-procedure.md
+
+# The installer.
+harness/init.py harness/init.py
+harness/materialize.py harness/materialize.py
+harness/own_changes.py harness/own_changes.py
+harness/refresh-gitignore.py harness/refresh-gitignore.py
+harness/refresh-settings.py harness/refresh-settings.py
+harness/registry.py harness/registry.py
+harness/retired_paths.py harness/retired_paths.py
+harness/skills_tree.py harness/skills_tree.py
+harness/upgrade_floor.py harness/upgrade_floor.py
+harness/write_guard.py harness/write_guard.py
+harness/agent-team-branch/channels.txt harness/CHANNELS
+
+# What it reads.
+harness/UPGRADE-FLOOR harness/UPGRADE-FLOOR
+harness/VERSION harness/VERSION
+harness/VERSION-DATE harness/VERSION-DATE
+harness/core harness/core
+harness/init harness/init
+harness/retired-paths.txt harness/retired-paths.txt
+harness/rules-file harness/rules-file
+harness/stacks harness/stacks

@@ -1,8 +1,8 @@
-# Local files a checkout of the plugins gains; none belongs to a release.
+# Local files a checkout of this branch gains; none belongs to a release.
 # Operating-system metadata
 .DS_Store
 Thumbs.db
 
-# Python bytecode of the plugins' scripts
+# Python bytecode
 __pycache__/
 *.pyc

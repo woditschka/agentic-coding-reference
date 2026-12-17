@@ -8,8 +8,8 @@ description: >-
   harness/release-version.sh, which stamps harness/VERSION (+ release date),
   runs propagate-harness.sh (propagate + full battery), then creates the local
   chore(release) commit and the annotated v<VERSION> tag, and builds the
-  release's commit on the local marketplace branch with the tag
-  mp-v<VERSION>. It STOPS there and
+  release's commit on the local branches marketplace, with the tag
+  mp-v<VERSION>, and agent-team, with the tag cp-v<VERSION>. It STOPS there and
   prints the push command; it never pushes or publishes unasked. Run on a
   clean tree once the feature work is committed. Root-only (Claude Code).
 compatibility: claude-code
@@ -50,10 +50,11 @@ whether the cut goes on; with a changed plugin the script refuses it. Offer
 the model stage once (`/scan-plugins model`): its findings are read before the
 cut and never block it.
 
-A **current marketplace branch**. The release adds one commit to the
-`marketplace` branch, on top of the published one. Run `git fetch <push remote>` first,
-or have the owner run it, so that remote's `marketplace` is current. A clone
-that builds without it cannot push the branch: `scripts/push.sh` refuses it
+**Current generated branches**. The release adds one commit to each of the
+branches `marketplace` and `agent-team`, on top of the published one. Run
+`git fetch <push remote>` first, or have the owner run it, so that remote's
+two branches are current. A clone
+that builds without them cannot push: `scripts/push.sh` refuses it
 and names the remedy.
 
 ## Process
@@ -119,10 +120,13 @@ and names the remedy.
    manifest at the first release of a minor line, stamps `VERSION` + `VERSION-DATE` (and
    the adoption guide's team-pinning `ref` example), runs
    `propagate-harness.sh`, then creates the `chore(release)` commit and the
-   annotated tag. Last it runs `harness/marketplace-branch.sh build`, which
-   adds the release's plugins as one commit to the local `marketplace` branch
-   and tags it `mp-v<VERSION>`
+   annotated tag. Last it runs `harness/release-branch.sh build` twice. The
+   first adds the release's plugins as one commit to the local `marketplace`
+   branch and tags it `mp-v<VERSION>`
    ([ADR](../../../docs/adr/2026-12-07-the-plugins-ship-alone-on-a-branch.md)).
+   The second adds its installer to the local `agent-team` branch and tags it
+   `cp-v<VERSION>`
+   ([ADR](../../../docs/adr/2026-12-16-the-agent-team-ships-as-files-on-a-branch.md)).
    A failure there leaves the release commit and tag in place; the script
    names the command to repeat.
    `VERSION-DATE` is the deterministic release date `materialize` writes into
@@ -133,8 +137,8 @@ and names the remedy.
 
 6. **Stop.** Relay the push command the script prints — do not execute it
    ([push requires approval](../../../AGENTS.md)). `scripts/push.sh` lists the
-   release commit and the tag, the `marketplace` branch and its tag, asks once,
-   runs the battery, then pushes all four.
+   release commit and the tag, the `marketplace` and `agent-team` branches and
+   their tags, asks once, runs the battery, then pushes all six.
    After the tag is pushed, a GitHub Release can be promoted from it later.
    Say when a recording on Codex CLI and Mistral Vibe is due: at the first
    release of a minor line, and when the range touches either tool's target
@@ -172,7 +176,7 @@ The battery fails a release section with a sub-heading, with prose above the upg
 Baseline:  <last tag or "first release">
 Bump:      <current> → <new> (<major|minor|patch>) — <one-line reason>
 Propagate: propagate-harness PASS | FAIL (<step>)
-Created:   commit chore(release): v<new>  +  tag v<new>  +  branch marketplace, tag mp-v<new>  (local, unpushed)
+Created:   commit chore(release): v<new>  +  tag v<new>  +  branch marketplace, tag mp-v<new>  +  branch agent-team, tag cp-v<new>  (local, unpushed)
 
 Next (run manually): scripts/push.sh
 ```

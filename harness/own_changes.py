@@ -98,10 +98,14 @@ def _git(*argv: str) -> bytes:
     return result.stdout
 
 
+def _tags(pattern: str) -> list[str]:
+    return _git("tag", "--list", pattern, "--sort=-version:refname").decode().split()
+
+
 def release_of(date: str) -> str:
     """Return the newest release tag stamped with the date, and raise when no tag carries it."""
-    tags = _git("tag", "--list", "v*", "--sort=-version:refname").decode().split()
-    for tag in tags:
+    # The branch `agent-team` carries its releases under tags of its own.
+    for tag in [*_tags("v*"), *_tags("cp-v*")]:
         try:
             stamped = _git("show", f"{tag}:./VERSION-DATE").decode().strip()
         except OwnChangesError:
@@ -111,7 +115,9 @@ def release_of(date: str) -> str:
     raise OwnChangesError(
         f"no release tag in this reference carries the date {date}, so the "
         "installed release is unknown. Fetch the tags with git fetch --tags, "
-        "or compare the project's scripts/agent-team/ with a release by hand."
+        "which in a clone of the branch agent-team also downloads the "
+        "reference's history. Or compare the project's scripts/agent-team/ "
+        "with a release by hand."
     )
 
 

@@ -4,15 +4,14 @@ description: >-
   Install or upgrade a project's harness by completely replacing its
   harness-owned runtime with the current /harness. Front-end for the shared
   procedure (harness/materialize-procedure.md), bound to a clone of the
-  reference. Detects the stack from the build marker, scaffolds project-owned
-  files via /init when they are missing, stops an install older than the
+  reference or of its branch agent-team. Detects the stack from the build
+  marker, scaffolds project-owned files via /init when they are missing, stops an install older than the
   upgrade window and offers a fresh one, asks once about the copy channel's
   suites, carries a project's own engine changes over, replaces the runtime,
   removes stale orphans, preserves project extensions (asking when unsure),
   folds a legacy CLAUDE.md into AGENTS.md, respects the declared channel,
   verifies the installed suites, and validates with the doctor. Load when the
   user invokes `/materialize <project-path>`.
-compatibility: claude-code
 metadata:
   version: "1.0"
   author: team
@@ -20,11 +19,13 @@ metadata:
 
 # Materialize
 
-Bring a project's harness to the current `/harness` by **completely replacing its harness-owned runtime**. This is the "out" leg of the steady-state loop: *materialize out → evolve in the project → harvest back*. Runs from the monorepo root; `/harness` is the source.
+Bring a project's harness to the current `/harness` by **completely replacing its harness-owned runtime**. This is the "out" leg of the steady-state loop: *materialize out → evolve in the project → harvest back*. Runs from the top folder of the clone; `/harness` is the source.
 
 The steps are the shared procedure's, [`harness/materialize-procedure.md`](../../../harness/materialize-procedure.md): read it first, then follow its ten steps with the bindings and the root's part of each step below. A plugin's `materialize` skill binds the same procedure to the plugin.
 
-**Usage:** `/materialize <project-path>` (e.g., `/materialize ../widget`, or `samples/go` for a sample).
+**Two clones carry this skill.** A clone of the reference holds everything this file names. A clone of the branch `agent-team` holds the installer, its sources and the `init` skill. There, a document under `docs/`, the samples, their installer and `/harvest` are found in the [main branch](https://github.com/woditschka/agentic-coding-reference). The installer on that branch serves the copy and the manifest channel. It refuses a marketplace project before it writes: relay its message and stop. "The root" below is the top folder of either clone. The branch's history starts with its first release. So where the history check of step 5 finds no commit there, ask the user. Step 3 finds an older release after `git fetch --tags`, which downloads the reference's history as well: say so before running it.
+
+**Usage:** `/materialize <project-path>` (e.g., `/materialize ../widget`).
 
 When invoked with **no argument**, print this block and stop:
 
@@ -69,7 +70,6 @@ create or overwrite, surfaces excluded, extras kept — and write nothing.
 
 Examples:
   /materialize ../my-service      onboard or upgrade a project
-  /materialize samples/go         re-materialize a sample (idempotent)
 ```
 
 ## Root Bindings
@@ -78,7 +78,7 @@ Examples:
 |---|---|
 | `<project>` | `<target>`, the path in `$ARGUMENTS` |
 | the installer | `harness/materialize.py <stack> <target>`; preview `--dry-run`; fresh install `--fresh` |
-| the init skill | `/init <target>` |
+| the init skill | `/init <target>`, the skill beside this one |
 | `<SRC>` | `harness/` |
 | `<BRIEF-TEMPLATES>` | `harness/core/.claude/skills/doctor/templates/`, with `harness/stacks/<stack>/.claude/skills/doctor/templates/` for a realization fragment |
 | the questions of step 3 | the tools line, the suites key, the project's own engine changes: § Step 3 at the root |
@@ -94,7 +94,7 @@ No step of the procedure is skipped at the root.
 
 ## Step 2 at the root
 
-`/init` scaffolds the committed files and asks which **tool surfaces** to install (claude unless the user asks for a project without it; copilot, opencode, vibe, codex optional). One slice has run end to end on Mistral Vibe, and one eval task passed in three of three local runs; its known gaps are in `docs/cross-tool-strategy.md` § Mistral Vibe Known Gaps. The Codex CLI target is experimental: the five eval tasks have each run four times on it, and the four with a held-out test passed. Its known gaps are in § Codex CLI Known Gaps of the same document. The installer puts the skills into `.agents/skills/` for every tool set and rewrites `.claude/skills/` as their copy when the tools include `claude`. On a project whose skills sit in `.claude/skills/` alone, it first carries the project's own skills into `.agents/skills/` and prints each step on a `skills:` line. Relay those lines. It stops before writing when either folder is a symbolic link. No optional tool is pre-selected: on a project with no harness yet the question is asked and answered before anything is scaffolded, and the chosen set is passed explicitly. It also **resolves the channel** without prompting: detected from the project's git state, defaulting a greenfield target to **copy** (runtime committed). Both are written to the `[harness]` table.
+`/init` scaffolds the committed files and asks which **tool surfaces** to install (claude unless the user asks for a project without it; copilot, opencode, vibe, codex optional). Of 15 recorded eval runs on v0.6.5, 13 cleared the bar on Mistral Vibe and all 15 on Codex CLI, whose target is experimental. Their known gaps: [Mistral Vibe](https://github.com/woditschka/agentic-coding-reference/blob/main/docs/cross-tool-strategy.md#mistral-vibe-known-gaps), [Codex CLI](https://github.com/woditschka/agentic-coding-reference/blob/main/docs/cross-tool-strategy.md#codex-cli-known-gaps). The installer puts the skills into `.agents/skills/` for every tool set and rewrites `.claude/skills/` as their copy when the tools include `claude`. On a project whose skills sit in `.claude/skills/` alone, it first carries the project's own skills into `.agents/skills/` and prints each step on a `skills:` line. Relay those lines. It stops before writing when either folder is a symbolic link. No optional tool is pre-selected: on a project with no harness yet the question is asked and answered before anything is scaffolded, and the chosen set is passed explicitly. It also **resolves the channel** without prompting: detected from the project's git state, defaulting a greenfield target to **copy** (runtime committed). Both are written to the `[harness]` table.
 
 ## Step 3 at the root
 
@@ -122,7 +122,7 @@ harness/own_changes.py <stack> <target> --into <new-scratch-dir>
 ```
 It names the release the project was installed from, by the date in its rules file, and lists each engine and hook file that differs from that release. The installed form of each changed file lands under the scratch directory. For each listed file, show the user `diff -u <scratch-dir>/<path> <target>/<path>`: that diff is the project's change. Keep the diffs for the step after the install. A `missing` file is one the project deleted; name it and ask whether it stays deleted. The report's `note:` line applies to a project installed from a commit between two releases: the list then also holds what the harness changed up to that commit. Say so, and let the user name the changes that are the project's.
 
-When the command exits 1, it says why: no release date in the rules file, or no tag of that date in this reference (`git fetch --tags`). Tell the user that the project's changes could not be read, and ask before step 4 overwrites the engines. Under `ignored`, or with no file listed, skip this and the carry-over.
+When the command exits 1, it says why: no release date in the rules file, or no tag of that date in this clone (`git fetch --tags`). Tell the user that the project's changes could not be read, and ask before step 4 overwrites the engines. Under `ignored`, or with no file listed, skip this and the carry-over.
 
 ## Step 4 at the root
 
@@ -181,11 +181,13 @@ The manifest records every path the harness produced inside the upgrade window a
 
 The handbook denylist of step 7 names `agentic-harness.md`, `specialist-agent-workflow.md`, `cross-tool-strategy.md`, `adoption-guide.md`, `glossary.md`, `tdd-principles.md`, `ddd-principles.md`, `documentation-standards.md` and `harness-project-api.md`. An installed runtime document is found by name under `.agents/skills/`, excluding `.agents/skills/doctor/templates/`. Example: `docs/intellij-mcp-integration.md` against the `intellij-idea` skill's copy.
 
-In step 8, the hook entries of `.claude/settings.json` that are harness-owned are those, under any event, whose command is a hook script under `.claude/hooks/` this install delivered; a legacy `*.sh` matcher is residue to propose for removal. The doctor's `hook-registration` check still flags any hook left unregistered. The testing template's boundary paragraph under Test Pyramid is the recorded case of a paragraph gained inside an existing section. If a returning proposal ever proves irritating, a `declined_reconciliations` skip-list in `[harness]` is the pre-authorized next step (ADR [generalized-template-reconciliation](../../../docs/adr/2026-06-12-docs-as-harness-project-api.md)), deferred until the friction is real.
+In step 8, the hook entries of `.claude/settings.json` that are harness-owned are those, under any event, whose command is a hook script under `.claude/hooks/` this install delivered; a legacy `*.sh` matcher is residue to propose for removal. The doctor's `hook-registration` check still flags any hook left unregistered. The testing template's boundary paragraph under Test Pyramid is the recorded case of a paragraph gained inside an existing section. If a returning proposal ever proves irritating, a `declined_reconciliations` skip-list in `[harness]` is the pre-authorized next step (ADR [generalized-template-reconciliation](https://github.com/woditschka/agentic-coding-reference/blob/main/docs/adr/2026-06-12-docs-as-harness-project-api.md)), deferred until the friction is real.
 
 Step 9 is also the forward edge of `/harvest`. Harvest pulls a generic improvement up from one project into the source. The managed chapters push it back down to every project once the headings are in place; steps 8 and 9 propose the rest.
 
 ## Step 10 at the root
+
+The `audit-docs` skill sits in the project, not in this clone. Read it at `<target>/.claude/skills/audit-docs/SKILL.md` or `<target>/.agents/skills/audit-docs/SKILL.md` and follow it for the project, or ask the user to run it there.
 
 The summary's **installed** line carries the surface set from the `tools=…` line, the count of runtime files, and the `verified: N vendored suite(s)` line.
 

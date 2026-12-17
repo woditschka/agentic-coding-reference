@@ -10,9 +10,10 @@
 # build on stops the run before the battery starts. The remote is the one a
 # plain `git push` of the branch would use.
 #
-# The marketplace branch travels with a release. When the local branch
-# `marketplace` or one of its tags (mp-v*) is ahead of the remote, both join
-# the list and the push. harness/marketplace-branch.sh builds them.
+# Two generated branches travel with a release: `marketplace` with its tags
+# mp-v*, and `agent-team` with its tags cp-v*. A local one that is ahead of
+# the remote joins the list and the push, and so does a tag the remote lacks.
+# harness/release-branch.sh builds them.
 #
 # Ask: the list is shown and one answer starts the rest. Without a terminal
 # the script pushes nothing unless --yes is given.
@@ -83,9 +84,9 @@ if ! git config "remote.$remote.url" >/dev/null; then
 fi
 head="$(git rev-parse HEAD)"
 
-marketplace="marketplace"
 remote_refs="$(git ls-remote "$remote" "refs/heads/$branch" 'refs/tags/v*' \
-  "refs/heads/$marketplace" 'refs/tags/mp-v*')"
+  refs/heads/marketplace 'refs/tags/mp-v*' \
+  refs/heads/agent-team 'refs/tags/cp-v*')"
 
 # Print the hash the remote holds for one ref, or nothing.
 remote_hash() {
@@ -122,58 +123,92 @@ tags="$(
   done
 )"
 
-# The marketplace branch grows by one commit per release and is never rewound.
-marketplace_head="$(git rev-parse -q --verify "refs/heads/$marketplace^{commit}" || true)"
-push_marketplace=0
-marketplace_tags=""
-if [ -n "$marketplace_head" ] && [ "$branch" != "$marketplace" ]; then
-  remote_marketplace="$(remote_hash "refs/heads/$marketplace")"
+# A generated branch grows by one commit per release and is never rewound.
+# Append what the remote lacks of branch $1, with tags $2*, to three lists:
+# the refspecs to push, the tags to push, and the lines that show both. $3 is
+# the file that marks a release as one that carries the branch.
+generated_refspecs=""
+generated_tags=""
+generated_list=""
+evaluate_generated() {
+  generated="$1"
+  prefix="$2"
+  marker="$3"
+  generated_head="$(git rev-parse -q --verify "refs/heads/$generated^{commit}" || true)"
+  if [ "$branch" = "$generated" ]; then
+    return 0
+  fi
+  if [ -z "$generated_head" ]; then
+    # A release goes out with its branches or not at all.
+    for tag in $tags; do
+      if git cat-file -e "$tag:$marker" 2>/dev/null; then
+        echo "push: $tag has no local branch $generated; nothing was pushed" >&2
+        echo "      run: harness/release-branch.sh build $generated ${tag#v}, then run again" >&2
+        exit 1
+      fi
+    done
+    return 0
+  fi
+  remote_generated="$(remote_hash "refs/heads/$generated")"
   # A local branch behind the published one has nothing to push.
-  if [ -n "$remote_marketplace" ] && [ "$remote_marketplace" != "$marketplace_head" ] &&
-    ! git cat-file -e "$remote_marketplace^{commit}" 2>/dev/null; then
-    echo "push: $remote/$marketplace holds commits this clone has not fetched;" >&2
-    echo "      run: git fetch $remote $marketplace, then run again" >&2
+  if [ -n "$remote_generated" ] && [ "$remote_generated" != "$generated_head" ] &&
+    ! git cat-file -e "$remote_generated^{commit}" 2>/dev/null; then
+    echo "push: $remote/$generated holds commits this clone has not fetched;" >&2
+    echo "      run: git fetch $remote $generated, then run again" >&2
     exit 1
   fi
   behind=0
-  if [ -n "$remote_marketplace" ] &&
-    git merge-base --is-ancestor "$marketplace_head" "$remote_marketplace" 2>/dev/null; then
+  if [ -n "$remote_generated" ] &&
+    git merge-base --is-ancestor "$generated_head" "$remote_generated" 2>/dev/null; then
     behind=1
   fi
-  if [ "$remote_marketplace" != "$marketplace_head" ] && [ "$behind" -eq 0 ]; then
-    if [ -n "$remote_marketplace" ] &&
-      ! git merge-base --is-ancestor "$remote_marketplace" "$marketplace_head" 2>/dev/null; then
-      echo "push: $remote/$marketplace holds commits the local branch does not build on;" >&2
-      echo "      delete the local branch and its unpushed mp-v tags" >&2
-      echo "      (git branch -D $marketplace; git tag -d mp-v<version>), build the" >&2
-      echo "      release again with harness/marketplace-branch.sh, then run again" >&2
+  if [ "$remote_generated" != "$generated_head" ] && [ "$behind" -eq 0 ]; then
+    if [ -n "$remote_generated" ] &&
+      ! git merge-base --is-ancestor "$remote_generated" "$generated_head" 2>/dev/null; then
+      echo "push: $remote/$generated holds commits the local branch does not build on;" >&2
+      echo "      delete the local branch and its unpushed $prefix tags" >&2
+      echo "      (git branch -D $generated; git tag -d $prefix<version>), build the" >&2
+      echo "      release again with harness/release-branch.sh, then run again" >&2
       exit 1
     fi
-    push_marketplace=1
+    # Held here as the hook holds them, so a clone without the hook pushes no
+    # other content under these names.
+    sh harness/release-branch.sh verify "$generated_head" "refs/heads/$generated" </dev/null || {
+      echo "push: $generated is not the content of a release; nothing was pushed" >&2
+      exit 1
+    }
+    generated_refspecs="$generated_refspecs$generated_head:refs/heads/$generated "
+    # A subject is free text: control bytes are dropped here as below.
+    generated_list="$generated_list  branch $generated, generated from the release:
+$(
+      if [ -n "$remote_generated" ]; then
+        git --no-pager log --format='    %h %s' "$remote_generated..$generated_head"
+      else
+        git --no-pager log --format='    %h %s' "$generated_head"
+      fi | LC_ALL=C tr -d '\000-\010\013-\037\177'
+    )
+"
   fi
-  marketplace_tags="$(
-    git tag --list 'mp-v*' --merged "$marketplace_head" | while read -r tag; do
+  new_tags="$(
+    git tag --list "$prefix*" --merged "$generated_head" | while read -r tag; do
       [ -n "$(remote_hash "refs/tags/$tag")" ] || printf '%s ' "$tag"
     done
   )"
-  # Held here as the hook holds them, so a clone without the hook pushes no
-  # other content under these names.
-  if [ "$push_marketplace" -eq 1 ]; then
-    sh harness/marketplace-branch.sh verify "$marketplace_head" "refs/heads/$marketplace" </dev/null || {
-      echo "push: $marketplace is not the plugins of a release; nothing was pushed" >&2
+  for tag in $new_tags; do
+    sh harness/release-branch.sh verify "$(git rev-parse "refs/tags/$tag^{commit}")" "refs/tags/$tag" </dev/null || {
+      echo "push: tag $tag is not the content of a release; nothing was pushed" >&2
       exit 1
     }
-  fi
-  for tag in $marketplace_tags; do
-    sh harness/marketplace-branch.sh verify "$(git rev-parse "refs/tags/$tag^{commit}")" "refs/tags/$tag" </dev/null || {
-      echo "push: tag $tag is not the plugins of a release; nothing was pushed" >&2
-      exit 1
-    }
+    generated_tags="$generated_tags$tag "
+    generated_list="$generated_list  tag $tag
+"
   done
-fi
+}
+evaluate_generated marketplace mp-v harness/marketplace/branch-readme.md
+evaluate_generated agent-team cp-v harness/agent-team-branch/branch-readme.md
 
 if [ "$push_branch" -eq 0 ] && [ -z "$tags" ] &&
-  [ "$push_marketplace" -eq 0 ] && [ -z "$marketplace_tags" ]; then
+  [ -z "$generated_refspecs" ] && [ -z "$generated_tags" ]; then
   echo "push: $remote holds $branch and every release tag on it; nothing to push"
   exit 0
 fi
@@ -188,17 +223,7 @@ fi
 for tag in $tags; do
   echo "  tag $tag"
 done
-if [ "$push_marketplace" -eq 1 ]; then
-  echo "  branch $marketplace, the plugins alone:"
-  if [ -n "$remote_marketplace" ]; then
-    git --no-pager log --format='    %h %s' "$remote_marketplace..$marketplace_head"
-  else
-    git --no-pager log --format='    %h %s' "$marketplace_head"
-  fi | LC_ALL=C tr -d '\000-\010\013-\037\177'
-fi
-for tag in $marketplace_tags; do
-  echo "  tag $tag"
-done
+printf '%s' "$generated_list"
 
 # --- ask --------------------------------------------------------------------
 
@@ -244,8 +269,10 @@ fi
 # The evaluated commit is pushed by hash, so the push is the list shown above.
 set --
 [ "$push_branch" -eq 0 ] || set -- "$head:refs/heads/$branch"
-[ "$push_marketplace" -eq 0 ] || set -- "$@" "$marketplace_head:refs/heads/$marketplace"
-for tag in $tags $marketplace_tags; do
+for refspec in $generated_refspecs; do
+  set -- "$@" "$refspec"
+done
+for tag in $tags $generated_tags; do
   set -- "$@" "refs/tags/$tag"
 done
 exec git push --atomic "$remote" "$@"

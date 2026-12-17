@@ -32,6 +32,8 @@ from verify_harness.text import HERE, ROOT, read_text, rel
 _CTRL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 DISCOVER = (sys.executable, "-m", "unittest", "discover", "-s", "tests", "-t", ".")
 SCRIPT_SUITE_FLOOR = 16
+# The branches harness/release-branch.sh generates from a release tag.
+RELEASE_BRANCHES = ("marketplace", "agent-team")
 HOOK_SUITE_FLOOR = 4
 PINNED_TOOLS = ("mypy", "bandit")
 CONFINEMENT_BINARIES = ("squid", "socat")
@@ -745,29 +747,30 @@ def check_eval_suites(b: Battery) -> None:
         b.record_pass(verdict)
 
 
-def check_marketplace_branch(b: Battery) -> None:
-    """Hold the local marketplace branch to the plugins of the latest release tag.
+def check_release_branches(b: Battery) -> None:
+    """Hold the local marketplace and agent-team branches to the latest release tag.
 
-    Part of the marketplace step, and run under --quick too: the branch is
-    built from a tag, so no pending change in the tree can alter it.
+    Part of the marketplace step, and run under --quick too: the branches are
+    built from a tag, so no pending change in the tree can alter them.
     """
-    proc = subprocess.run(
-        ["sh", str(HERE / "marketplace-branch.sh"), "check"],
-        capture_output=True,
-        text=True,
-        cwd=ROOT,
-        check=False,
-    )
-    if proc.returncode:
-        b.fail(f"marketplace branch: {proc.stderr.strip()}")
-    else:
-        b.record_pass(proc.stdout.strip())
+    for branch in RELEASE_BRANCHES:
+        proc = subprocess.run(
+            ["sh", str(HERE / "release-branch.sh"), "check", branch],
+            capture_output=True,
+            text=True,
+            cwd=ROOT,
+            check=False,
+        )
+        if proc.returncode:
+            b.fail(f"{branch} branch: {proc.stderr.strip()}")
+        else:
+            b.record_pass(proc.stdout.strip())
 
 
 def check_marketplace_faithfulness(b: Battery) -> None:
     """Re-render the marketplace and flag only what the render changes."""
     b.note("marketplace faithfulness")
-    check_marketplace_branch(b)
+    check_release_branches(b)
     if b.quick:
         b.skip("--quick: harness/ and plugins/ proven untouched by the guard")
         return

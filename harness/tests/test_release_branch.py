@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The marketplace branch: one commit per release holding the plugins alone, and a push held to the release tag.
+"""The generated branches, shown on the marketplace one: one commit per release, and a push held to its tag.
 
 Each test builds on the push gate's scratch repository, with the real branch
 script beside the real hook and push script.
@@ -16,7 +16,7 @@ from test_push_gate import REPO, PushGateCase
 # the repository, so the battery runs this script beside the others.
 suite_mark = parallel_safe
 
-SCRIPT = "harness/marketplace-branch.sh"
+SCRIPT = "harness/release-branch.sh"
 TEMPLATE = "harness/marketplace/branch-readme.md"
 IGNORES = "harness/marketplace/branch-gitignore"
 THE_BRANCH_IGNORES = [".DS_Store", "Thumbs.db", "__pycache__/", "*.pyc"]
@@ -59,7 +59,7 @@ class BranchCase(PushGateCase):
         return self.run_script(SCRIPT, *args)
 
     def built(self, version=A_RELEASE):
-        result = self.branch_script("build", version)
+        result = self.branch_script("build", BRANCH, version)
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def git(self, *args):
@@ -156,7 +156,7 @@ class Build(BranchCase):
         self.built(THE_NEXT_RELEASE)
         tip = self.git("rev-parse", BRANCH)
 
-        result = self.branch_script("build", A_RELEASE)
+        result = self.branch_script("build", BRANCH, A_RELEASE)
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(f"v{A_RELEASE} is older", result.stderr)
@@ -169,7 +169,7 @@ class Build(BranchCase):
         self.release(THE_NEXT_RELEASE)
         self.git("tag", "-a", f"mp-v{THE_NEXT_RELEASE}", "-m", "x", "HEAD")
 
-        result = self.branch_script("build", THE_NEXT_RELEASE)
+        result = self.branch_script("build", BRANCH, THE_NEXT_RELEASE)
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("exists on another commit", result.stderr)
@@ -181,7 +181,7 @@ class Build(BranchCase):
         self.write(A_PLUGIN_FILE, "the next content")
         self.release(THE_NEXT_RELEASE)
 
-        result = self.branch_script("build", THE_NEXT_RELEASE)
+        result = self.branch_script("build", BRANCH, THE_NEXT_RELEASE)
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("no marketplace commit", result.stderr)
@@ -192,7 +192,7 @@ class Build(BranchCase):
             self.release(version)
             self.built(version)
 
-        result = self.branch_script("build", "1.2.10")
+        result = self.branch_script("build", BRANCH, "1.2.10")
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("v1.2.10 is older", result.stderr)
@@ -250,7 +250,7 @@ class Build(BranchCase):
         self.built(THE_NEXT_RELEASE)
         self.git("update-ref", f"refs/remotes/origin/{BRANCH}", published)
 
-        result = self.branch_script("build", THE_NEXT_RELEASE)
+        result = self.branch_script("build", BRANCH, THE_NEXT_RELEASE)
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("does not build on origin", result.stderr)
@@ -263,13 +263,13 @@ class Build(BranchCase):
         self.assertEqual(self.git("rev-parse", f"{BRANCH}^"), published)
 
     def test_a_version_without_a_release_tag_is_refused(self):
-        result = self.branch_script("build", "9.9.9")
+        result = self.branch_script("build", BRANCH, "9.9.9")
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("no release tag v9.9.9", result.stderr)
 
     def test_a_version_that_is_no_version_is_refused(self):
-        result = self.branch_script("build", "1.2.3; echo x")
+        result = self.branch_script("build", BRANCH, "1.2.3; echo x")
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("no MAJOR.MINOR.PATCH version", result.stderr)
@@ -278,7 +278,7 @@ class Build(BranchCase):
         self.git("rm", "-q", TEMPLATE)
         self.release("0.9.0")
 
-        result = self.branch_script("build", "0.9.0")
+        result = self.branch_script("build", BRANCH, "0.9.0")
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("predates the marketplace branch", result.stderr)
@@ -292,7 +292,7 @@ class Build(BranchCase):
 
 class Check(BranchCase):
     def test_a_clone_without_the_branch_passes(self):
-        result = self.branch_script("check")
+        result = self.branch_script("check", BRANCH)
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("nothing to compare", result.stdout)
@@ -300,31 +300,41 @@ class Check(BranchCase):
     def test_a_built_branch_passes(self):
         self.built()
 
-        self.assertEqual(self.branch_script("check").returncode, 0)
+        self.assertEqual(self.branch_script("check", BRANCH).returncode, 0)
 
     def test_a_branch_behind_the_latest_release_fails(self):
         self.built()
         self.release(THE_NEXT_RELEASE)
 
-        result = self.branch_script("check")
+        result = self.branch_script("check", BRANCH)
 
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn(f"build {THE_NEXT_RELEASE}", result.stderr)
+        self.assertIn(f"build {BRANCH} {THE_NEXT_RELEASE}", result.stderr)
 
     def test_a_commit_with_other_content_fails(self):
         self.built()
         self.a_commit_on_the_branch(f"marketplace v{A_RELEASE}")
 
-        result = self.branch_script("check")
+        result = self.branch_script("check", BRANCH)
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("does not hold the plugins", result.stderr)
+
+    def test_a_commit_that_says_more_than_its_release_fails(self):
+        self.built()
+        tree = self.git("rev-parse", f"{BRANCH}^{{tree}}")
+        message = f"{BRANCH} v{A_RELEASE}\n\nmore"
+        commit = self.git("commit-tree", tree, "-m", message)
+        self.git("update-ref", f"refs/heads/{BRANCH}", commit)
+        result = self.branch_script("check", BRANCH)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("is no marketplace commit of", result.stderr)
 
     def test_a_commit_that_names_no_release_fails(self):
         self.built()
         self.a_commit_on_the_branch("a hand-made commit")
 
-        self.assertNotEqual(self.branch_script("check").returncode, 0)
+        self.assertNotEqual(self.branch_script("check", BRANCH).returncode, 0)
 
 
 class Pushed(BranchCase):
@@ -356,11 +366,25 @@ class Pushed(BranchCase):
 
         self.assertIn("nothing to push", result.stdout)
 
-    def test_a_clone_without_the_branch_pushes_as_before(self):
+    def test_a_new_release_without_its_branch_is_not_pushed(self):
+        result = self.push("--yes")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(f"build {BRANCH} {A_RELEASE}", result.stderr)
+        self.assertEqual(self.pushed_commit(), "")
+
+    def test_a_clone_without_the_branch_pushes_later_commits(self):
+        self.built()
+        self.push("--yes")
+        self.git("branch", "-D", BRANCH)
+        self.write("notes.md", "a later commit")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "a later commit")
+
         result = self.push("--yes")
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.pushed_ref(f"refs/heads/{BRANCH}"), "")
+        self.assertEqual(self.pushed_commit(), self.git("rev-parse", "HEAD"))
 
     def test_a_branch_with_other_content_is_refused_by_the_hook(self):
         self.built()
@@ -380,7 +404,7 @@ class Pushed(BranchCase):
         result = self.git_fails("push", "origin", BRANCH)
 
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("not the plugins of a release", result.stderr)
+        self.assertIn("not the content of a release", result.stderr)
 
     def test_a_slim_tag_on_a_commit_with_other_content_is_refused(self):
         self.built()
@@ -417,7 +441,7 @@ class Pushed(BranchCase):
         self.release(THE_NEXT_RELEASE)
         self.built(THE_NEXT_RELEASE)
 
-        result = self.branch_script("check")
+        result = self.branch_script("check", BRANCH)
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(f"does not hold the plugins of v{A_RELEASE}", result.stderr)
@@ -449,7 +473,7 @@ class Pushed(BranchCase):
         result = self.push("--yes")
 
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn(f"tag mp-v{A_RELEASE} is not the plugins", result.stderr)
+        self.assertIn(f"tag mp-v{A_RELEASE} is not the content", result.stderr)
         self.assertEqual(self.pushed_ref(f"refs/tags/mp-v{A_RELEASE}"), "")
 
     def test_a_branch_with_other_content_is_refused_without_the_hook(self):
@@ -460,7 +484,7 @@ class Pushed(BranchCase):
         result = self.push("--yes")
 
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("not the plugins of a release", result.stderr)
+        self.assertIn("not the content of a release", result.stderr)
         self.assertEqual(self.pushed_ref(f"refs/heads/{BRANCH}"), "")
         self.assertEqual(self.battery_runs(), [])
 

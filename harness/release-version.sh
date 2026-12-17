@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Cut one lockstep harness version: stamp VERSION (+ its release date), run
 # propagate-harness.sh (propagate + full battery), then create the release commit and
-# the annotated v<VERSION> tag, and build the release's commit on the local
-# marketplace branch with the tag mp-v<VERSION>. Stops there — it never
+# the annotated v<VERSION> tag, and build the release's commit on the two local
+# generated branches: marketplace with the tag mp-v<VERSION>, agent-team with
+# the tag cp-v<VERSION>. Stops there — it never
 # pushes; it prints the push command instead. The /release-version skill is the interactive
 # front-end: it evaluates the semver bump and confirms with the user, then
 # calls this with the agreed version.
@@ -105,8 +106,8 @@ python3 "$here/changelog.py" release "$new" "$(cat "$here/VERSION-DATE")"
 # adopter copy-pasting it never pins one version back. sed -i portability:
 # BSD sed needs the empty suffix argument; GNU sed accepts it too.
 guide="$here/../docs/adoption-guide.md"
-sed -i '' -E "s/\"ref\": \"v[0-9]+\.[0-9]+\.[0-9]+\"/\"ref\": \"v$new\"/" "$guide" 2>/dev/null \
-  || sed -i -E "s/\"ref\": \"v[0-9]+\.[0-9]+\.[0-9]+\"/\"ref\": \"v$new\"/" "$guide"
+sed -i '' -E "s/\"ref\": \"mp-v[0-9]+\.[0-9]+\.[0-9]+\"/\"ref\": \"mp-v$new\"/" "$guide" 2>/dev/null \
+  || sed -i -E "s/\"ref\": \"mp-v[0-9]+\.[0-9]+\.[0-9]+\"/\"ref\": \"mp-v$new\"/" "$guide"
 
 # The tree was clean at the guard above, so a battery failure reverts the stamp
 # and its propagation wholesale — fix at source, then re-run the same version.
@@ -123,14 +124,19 @@ git add -A
 git commit -m "chore(release): v$new"
 git tag -a "v$new" -m "harness v$new"
 
-# The marketplace branch gets the release's plugins as one commit and a slim
-# tag, both built from the tag above. A failure here leaves the release
-# commit and its tag in place: the build is repeatable by hand.
-if ! "$here/marketplace-branch.sh" build "$new"; then
-  echo "FAIL: the release is cut, the marketplace branch is not built — fix, then run: harness/marketplace-branch.sh build $new" >&2
-  exit 1
-fi
+# The marketplace branch gets the release's plugins and the agent-team branch
+# its installer, each as one commit and a slim tag built from the tag above. A
+# failure here leaves the release commit and its tag in place: the build is
+# repeatable by hand.
+unbuilt=0
+for branch in marketplace agent-team; do
+  if ! "$here/release-branch.sh" build "$branch" "$new"; then
+    echo "FAIL: the release is cut, the $branch branch is not built — fix, then run: harness/release-branch.sh build $branch $new" >&2
+    unbuilt=1
+  fi
+done
+[ "$unbuilt" -eq 0 ] || exit 1
 
 echo
-echo "Created: commit chore(release): v$new  +  tag v$new  +  branch marketplace, tag mp-v$new  (local, unpushed)"
+echo "Created: commit chore(release): v$new  +  tag v$new  +  branch marketplace, tag mp-v$new  +  branch agent-team, tag cp-v$new  (local, unpushed)"
 echo "Next (run manually): scripts/push.sh"

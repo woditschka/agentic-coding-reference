@@ -4,6 +4,10 @@
 
 > Amendment 2026-12-10 ([the plugin keeps its engines in the project](2026-12-10-the-plugin-keeps-its-engines-in-the-project.md)): the branch also carries a root `.gitignore`, rendered from `harness/marketplace/branch-gitignore`, for operating-system metadata and bytecode. The one commit per release stands.
 
+> Amendment 2026-12-16 ([the agent team ships as files on a branch](2026-12-16-the-agent-team-ships-as-files-on-a-branch.md)): the script is `harness/release-branch.sh` and builds a second branch, `agent-team`, for the tools the plugins do not serve.
+
+> Amendment 2026-12-17: the branch has carried three releases, so the README and the adoption guide install from it, and the guide's pinned example names an `mp-v` tag.
+
 ## Context
 
 The reference repository is the plugin marketplace: `.claude-plugin/marketplace.json` and `plugins/` sit on `main` beside the source they are built from ([ADR](2026-06-14-distribution-channels.md)). A project that adds the marketplace clones all of it. At v0.6.2 the three plugins hold 5.8 MB, and the repository's packed history holds 74 MB of source, samples, eval results, slides and documentation.
@@ -52,7 +56,6 @@ The branch carries the files the recorded scan read ([ADR](2026-12-07-a-release-
 
 ## Not Decided
 
-- Whether the install commands in the README and the adoption guide name the branch first. They name `main` first until the branch has carried a release.
 - A branch for a tool other than Claude Code. It would take a suffixed name and its own manifest.
 
 ## Implementation

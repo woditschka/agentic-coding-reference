@@ -3,13 +3,13 @@ name: init
 description: >-
   Scaffold the project-owned files a new harness consumer commits — its
   AGENTS.md rules file, .claude/settings.json, scripts/layout.toml (with the
-  channel declaration — copy by default), scripts/backlog.sh (the /next
+  channel declaration — copy by default), scripts/stack.sh (what each build
+  check runs), scripts/backlog.sh (the /next
   tracker connector, unbound until a team binds it), the docs/ brief roster, and the
   .gitignore block. Detects the target's stack (Go, Java Spring Boot, or the
   generic fallback) from its build marker. Does NOT install the runtime; that is materialize. Never
   overwrites a project file that already exists. Load when the user invokes
   `/init <project-path>`.
-compatibility: claude-code
 metadata:
   version: "1.0"
   author: team
@@ -17,7 +17,9 @@ metadata:
 
 # Init
 
-Scaffold the **project-owned** files a harness consumer commits. Runs from the monorepo root; `/harness` is the source. Init lays down only what the project owns and edits — it never installs the runtime. The runtime (skills, agents, hooks, schemas, engines) is delivered separately by `materialize`: committed into the repo under the **copy** channel (the default), gitignored under **manifest**, or — under **marketplace** — the tool surfaces ship as a plugin and only the engine sliver materializes project-side (gitignored). A greenfield setup runs init once, then materialize once — or just `/materialize`, which runs `/init` first when the project-owned files are missing.
+Scaffold the **project-owned** files a harness consumer commits. Runs from the top folder of a clone of the reference, or of its branch `agent-team`; `/harness` is the source. Init lays down only what the project owns and edits — it never installs the runtime. The runtime (skills, agents, hooks, schemas, engines) is delivered separately by `materialize`: committed into the repo under the **copy** channel (the default), gitignored under **manifest**, or — under **marketplace** — the tool surfaces ship as a plugin and only the engine sliver materializes project-side (gitignored). A greenfield setup runs init once, then materialize once — or just `/materialize`, which runs `/init` first when the project-owned files are missing.
+
+On the branch `agent-team` the scaffolder refuses the marketplace channel, whose projects are scaffolded by the plugin. A document this file names under `docs/` that is not the project's own is in the [main branch](https://github.com/woditschka/agentic-coding-reference).
 
 **Usage:** `/init <project-path> [channel]` (e.g., `/init ../widget`; `/init ../widget marketplace` on a marketplace install)
 
@@ -88,7 +90,7 @@ Init passes the resolved channel to `init.py`, which injects the `[harness]` tab
 3. **Gather identity.** Infer where possible, ask only on a miss:
    - Project name: Go `go.mod` `module <path>` (last segment); Java `settings.gradle` `rootProject.name`, `pom.xml` `<artifactId>`, or the target directory name. Confirm with the user.
    - Project description: ask the user (one sentence).
-   - Tool surfaces: ask which AI tools to install — **claude** is in the set unless the user asks for a project without Claude Code; **copilot**, **opencode**, **vibe**, **codex** are optional, in any combination. List the four and offer no default: none is pre-selected. The answer is required before the scaffolder runs; "none" is an answer and means **claude** alone. The scaffolder takes the list as named and adds no tool. The skills are installed into `.agents/skills/` for every set; a set with **claude** also gets the generated copy `.claude/skills/`. The scaffolder places neither folder: `materialize` does. On the marketplace channel the set is **claude** alone and the question is skipped: the plugins serve Claude Code only. The chosen set goes to `[harness] tools`; `materialize` installs only these and never adds one on upgrade. With **vibe** in the set, outside the marketplace channel, the scaffolder also writes the project-owned `.vibe/config.toml` and `.vibe/hooks.toml`. When offering Mistral Vibe, say that one slice has run end to end on it and one eval task passed in three of three local runs. Name the known gaps in `docs/cross-tool-strategy.md` § Mistral Vibe Known Gaps. With **codex** in the set, outside the marketplace channel, the scaffolder also writes the project-owned `.codex/config.toml` and `.codex/hooks.json`. When offering Codex CLI, say that the target is experimental and that the five eval tasks have each run four times on it, and the four with a held-out test passed. Name the known gaps in `docs/cross-tool-strategy.md` § Codex CLI Known Gaps.
+   - Tool surfaces: ask which AI tools to install — **claude** is in the set unless the user asks for a project without Claude Code; **copilot**, **opencode**, **vibe**, **codex** are optional, in any combination. List the four and offer no default: none is pre-selected. The answer is required before the scaffolder runs; "none" is an answer and means **claude** alone. The scaffolder takes the list as named and adds no tool. The skills are installed into `.agents/skills/` for every set; a set with **claude** also gets the generated copy `.claude/skills/`. The scaffolder places neither folder: `materialize` does. On the marketplace channel the set is **claude** alone and the question is skipped: the plugins serve Claude Code only. The chosen set goes to `[harness] tools`; `materialize` installs only these and never adds one on upgrade. With **vibe** in the set, outside the marketplace channel, the scaffolder also writes the project-owned `.vibe/config.toml` and `.vibe/hooks.toml`. When offering Mistral Vibe, say that 13 of its 15 recorded eval runs on v0.6.5 cleared the bar, and name its [known gaps](https://github.com/woditschka/agentic-coding-reference/blob/main/docs/cross-tool-strategy.md#mistral-vibe-known-gaps). With **codex** in the set, outside the marketplace channel, the scaffolder also writes the project-owned `.codex/config.toml` and `.codex/hooks.json`. When offering Codex CLI, say that the target is experimental, that all 15 recorded eval runs on v0.6.5 cleared the bar, and name its [known gaps](https://github.com/woditschka/agentic-coding-reference/blob/main/docs/cross-tool-strategy.md#codex-cli-known-gaps).
    - Channel: **resolve, do not ask** — apply the resolution order under § Channel: detect, never prompt. The resolved value goes to `[harness] channel`.
 4. **Harness date** stamps the briefs' provenance comments (`<!-- harness: <date> -->`). Leave it to `init.py`, which reads `harness/VERSION-DATE` — the release date written by `release-version`. The artifact version itself stays a plugin/marketplace concern; the optional harness-version argument remains only for back-compat.
 5. **Run the scaffolder** (harness-version omitted; channel omitted = copy). Always pass the chosen tools as the tools-csv, exactly as chosen, never an empty argument; the script reads an omitted list as `claude` alone:
@@ -105,7 +107,7 @@ Init passes the resolved channel to `init.py`, which injects the `[harness]` tab
 Scaffolded the project-owned files for <project-name> (<stack>).
 
 Install the runtime, then validate:
-1. Install the runtime: run /materialize <project-path> from the reference root
+1. Install the runtime: run /materialize <project-path> from the same folder
    (skip when /materialize invoked this scaffold — it installs the runtime next).
    Under the copy channel, commit the runtime afterward; under manifest it is
    gitignored.

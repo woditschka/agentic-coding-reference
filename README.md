@@ -10,7 +10,7 @@ Describe a feature. Specialist agents carry it through requirements, design, TDD
 
 **Seen, not claimed:** [a real recorded run](docs/feature-walkthrough.md) takes a bug report to a reviewed, graded, merge-ready change in 10 minutes for $3.90, catching a paging regression the green test suite missed.
 
-> **TL;DR** — Coding agents forget and drift. Better prompts do not fix that; engineering discipline does. This reference turns TDD, DDD, ADRs, ubiquitous language, and durable specs into the memory and feedback substrate an agentic coding workflow runs on. Decisions survive across sessions. Nested feedback loops catch drift before it compounds. The pipeline is not the point; the disciplines are. Adopt it with `/materialize` or the `agent-team` marketplace plugins, and run it with Claude Code, Copilot CLI, or OpenCode.
+> **TL;DR** — Coding agents forget and drift. Better prompts do not fix that; engineering discipline does. This reference turns TDD, DDD, ADRs, ubiquitous language, and durable specs into the memory and feedback substrate an agentic coding workflow runs on. Decisions survive across sessions. Nested feedback loops catch drift before it compounds. The pipeline is not the point; the disciplines are. Install it as a plugin in Claude Code, or as files in Claude Code, Codex CLI, Copilot CLI, Mistral Vibe or OpenCode.
 
 ## My Journey So Far
 
@@ -28,66 +28,60 @@ The tools change constantly; what holds underneath changes slowly, and that is w
 
 **New to agentic coding?** The [primer](docs/agentic-coding-primer.md) defines the terms this page uses: agent, skill, subagent, hook, MCP, context window, TDD, DDD, ADR. **The idea in 40 minutes:** [the conference deck](https://woditschka.github.io/agentic-coding-reference/deck/) runs in the browser, with a lightning version and recorded eval runs (or [offline from a clone](docs/deck/)). **The idea in one run:** the [feature walkthrough](docs/feature-walkthrough.md) narrates a committed run record by record.
 
-### Install as a plugin
+The agent team installs into your project in one of two forms:
 
-A path into your own project with no clone: run in the project's Claude Code session. This repository is the plugin marketplace.
+| Form | Works in | What you get |
+|---|---|---|
+| [**Install the plugin**](#install-the-plugin) | Claude Code | The quickest start. Agents and skills stay in the plugin, outside your repository |
+| [**Install the files**](#install-the-files) | Claude Code, Codex CLI, Copilot CLI, Mistral Vibe, OpenCode | The whole team as files in your project, for one tool or several |
+
+The team is open-closed. [The open part](#adapt-the-team-the-open-part) is yours to change in either form. [The closed part](#change-the-core-the-closed-part) is changed in this repository, as a maintainer.
+
+Both forms need a project with its build in place, and `python3` 3.11 or later, `git` and `bash` on the machine. Both end with the same command, `materialize`: it puts the files the team needs into your project, keeps every file you own, and checks the result.
+
+### Install the plugin
+
+Run in your project's Claude Code session:
 
 ```bash
-> /plugin marketplace add woditschka/agentic-coding-reference
+> /plugin marketplace add woditschka/agentic-coding-reference#marketplace
 > /plugin install agent-team-spring-boot@agent-team   # or agent-team-go / agent-team-generic
 # restart the tool — plugin skills load at session start
-> /agent-team:materialize   # scaffold a new project, install the engines; run again after every plugin update
+> /agent-team:materialize
 ```
 
-The project needs its build in place and `python3` 3.11 or later. The plugins serve Claude Code; a project on Copilot CLI, OpenCode, Mistral Vibe or Codex CLI installs through `/materialize`. Channels and upgrades: the [adoption guide](docs/adoption-guide.md#adopt-in-a-project).
+To upgrade, update the plugin and run `/agent-team:materialize` again.
 
-### Try a reference implementation
+### Install the files
 
-Needed once: one agent tool installed and a clone of this repository. The tools are [Claude Code](https://code.claude.com/docs/en/overview), [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli), [OpenCode](https://opencode.ai/docs/), [Mistral Vibe](https://docs.mistral.ai/vibe/code/cli) and [Codex CLI](https://github.com/openai/codex). Mistral Vibe is a target on which 13 of 15 recorded eval runs on v0.6.5 cleared the bench's bar. Codex CLI is an experimental target on which all 15 recorded runs cleared it. Two self-contained samples follow, explicit Go versus convention-driven Spring Boot; each sample's `AGENTS.md` is its authoritative guide.
+The branch [`agent-team`](https://github.com/woditschka/agentic-coding-reference/tree/agent-team) holds the installer alone. Clone it beside your project, start your tool there, and name the project:
 
 ```bash
-git clone https://github.com/woditschka/agentic-coding-reference.git
-cd agentic-coding-reference
-
-# Go — samples/go/AGENTS.md
-cd samples/go/
-make ci                      # the full quality gate; needs Go and golangci-lint (AGENTS.md, Toolchain)
-
-# Java Spring Boot — samples/java-spring-boot/AGENTS.md
-cd samples/java-spring-boot/
-./gradlew build              # compile, format check, test, package
+git clone --branch agent-team --single-branch https://github.com/woditschka/agentic-coding-reference.git agent-team
+cd agent-team
+claude --add-dir ../my-service
+> /materialize ../my-service
 ```
 
-Two more samples: [`samples/generic/`](samples/generic/) carries no build toolchain, and [`samples/product-workspace/`](samples/product-workspace/) runs one product across four repositories (partly built).
+The [branch's README](https://github.com/woditschka/agentic-coding-reference/tree/agent-team#install) has the start command for each tool. To upgrade, run `git pull` and `/materialize` again. Installs with Claude Code and Codex CLI have been tested; Copilot CLI, Mistral Vibe and OpenCode have not yet.
 
-### Use with an agent tool
+### Start work
 
-Open any sample directory. Configuration loads automatically, except on Codex CLI, where you trust the project and review its hooks first; one `AGENTS.md` and one `.agents/skills/` tree serve all five tools, with a generated copy in `.claude/skills/` for Claude Code. The Mistral Vibe target is built from Vibe 3.1.5's source and documentation and passes the battery. Of 15 recorded eval runs on v0.6.5, 13 cleared the bench's bar. Its known gaps are listed in the [cross-tool strategy](docs/cross-tool-strategy.md#mistral-vibe-known-gaps). The Codex CLI target is experimental: built from Codex CLI 0.177.3's source and help text, passing the battery, with all 15 recorded eval runs on v0.6.5 clearing the bench's bar in headless sessions. Its known gaps are [listed there too](docs/cross-tool-strategy.md#codex-cli-known-gaps).
+Open your project in the tool and describe a feature. Codex CLI asks you first to trust the project and review its hooks.
 
 ```bash
-cd samples/go/                     # or samples/java-spring-boot/, samples/generic/
-claude                             # or copilot, opencode, vibe, codex
 > Let's discuss the feature for rate-limiting the public API
 ```
 
 The session interviews you, then the specialists take over; every hop is appended to `.scratch/handoff.jsonl`. Watch it from a second terminal with `python3 scripts/agent-team/handoff.py view`.
 
-### Adopt in your own project
-
-One command onboards a new project and upgrades an existing one.
-
-```bash
-cd agentic-coding-reference
-claude
-> /materialize ../my-service       # installs the runtime; project files are kept
-```
-
-An upgrade replaces the runtime whole (skills, agents, schemas, `scripts/agent-team/`) and keeps every project-owned file. It works from the current or the previous minor line; an older install is offered a fresh one ([the upgrade window](docs/adoption-guide.md#the-upgrade-window)). What each release asks of your project is in the [changelog](CHANGELOG.md). Those files, and the specialist whose opinion each brief carries:
+These files are yours. An upgrade keeps them and replaces the rest:
 
 ```text
 my-service/
 ├── AGENTS.md                      # project rules; only the harness-managed chapters inside are replaced; a legacy CLAUDE.md is renamed to it
 ├── scripts/layout.toml            # stack binding, distribution channel, workspace members
+├── scripts/stack.sh               # what each build check runs
 ├── scripts/backlog.sh             # the /next tracker connector, unbound until a team binds it
 └── docs/
     ├── testing-principles.md      # the test reviewer's opinion: what to test, doubles, naming
@@ -99,25 +93,31 @@ my-service/
     └── adr/
 ```
 
-Then work from the project itself.
+Channels, the [upgrade window](docs/adoption-guide.md#the-upgrade-window) and switching are in the [adoption guide](docs/adoption-guide.md). What each release asks of your project is in the [changelog](CHANGELOG.md).
 
-```bash
-cd ../my-service
-claude                             # or copilot, opencode, vibe, codex
-> Let's discuss the feature for rate-limiting the public API
-```
+### Adapt the team: the open part
 
-The steps, the three distribution channels, and the no-clone plugin install are in the [Adoption Guide](docs/adoption-guide.md).
-
-### Make the agent team work your way
-
-**Open-closed.** Closed is the way of working: specialist agents, TDD-first, strategic DDD, XP-style nested loops, and spec-driven delivery through a PRD, a system design, and ADRs. That [kernel](docs/harness-project-api.md#the-kernel--what-no-brief-can-vary) is replaced whole on every upgrade. Open is what the specialists hold as opinion: what to test, how to layer, where the security bar sits. The three house-style briefs ship those as defaults.
+Open is what the specialists hold as opinion: what to test, how to layer, where the security bar sits. The three house-style briefs ship those as defaults, and you change them in your own project. Open as well are the build checks, the tracker, and [reviewers and skills of your own](docs/harness-project-api.md#runtime-ownership-tools-extensions-and-suites). An upgrade keeps all of it.
 
 **Agreement first.** The human team agrees on what its norms are, then writes that agreement into the briefs. Humans and the agent team then work on the same written basis: every specialist enforces the norms as its own convictions, and every person can read what they are.
 
 **Norms evolve.** The agreement is iterative. When a norm changes, the brief changes with it, and the agent team does the legwork of refactoring the codebase to the new norm at the [whole-codebase level](docs/force-multiplier.md).
 
 **Two habits make the briefs carry.** Write principles with their reasons, not instruction lists: a specialist that knows what a rule protects applies it to the case the list never named ([Principles Over Rigid Rules](docs/agentic-harness.md#principles-over-rigid-rules)). And do not draft them by hand: hold the discussion in the session on the strongest model available and let it write the brief. On existing code, `/derive-briefs` drafts from the source first. [Customize after onboarding](docs/adoption-guide.md#customize-after-onboarding) lists what the project fills, tunes, and declares as its own.
+
+### Change the core: the closed part
+
+Closed is the way of working: specialist agents, TDD-first, strategic DDD, XP-style nested loops, and spec-driven delivery through a PRD, a system design, and ADRs. Every upgrade replaces that [kernel](docs/harness-project-api.md#the-kernel--what-no-brief-can-vary) whole, so a change to it is made here, at the source, in Claude Code:
+
+```bash
+git clone https://github.com/woditschka/agentic-coding-reference.git
+cd agentic-coding-reference
+claude
+```
+
+- **Source.** The team is written once, in [`harness/`](harness/README.md). [`AGENTS.md`](AGENTS.md) holds the maintainer loop.
+- **To and from a project.** `/materialize ../my-service` installs the team as it stands in the clone. `/harvest ../my-service` pulls a project's improvements back.
+- **Samples.** Each runs in all five tools, to try the team or a change to it. [`go`](samples/go/) is explicit, [`java-spring-boot`](samples/java-spring-boot/) convention-driven, [`generic`](samples/generic/) carries no build toolchain. [`product-workspace`](samples/product-workspace/) runs one product across four repositories (partly built). Each sample's `AGENTS.md` is its guide.
 
 ### Go further
 
@@ -166,7 +166,7 @@ You: "Let's discuss the feature for rate-limiting the public API"
 → feature-implementer runs the TDD inner loop (red → green → refactor)
   ├─ a question the triage missed? consultation-request → answer → control
   │  returns to the implementer, never forward
-  └─ appends build-pass (quality gate: build, test, lint, deps-check)
+  └─ appends build-pass (quality gate: dependencies, format, lint, test, build)
 → reviewer roster in parallel: security · code-quality · tests · docs
 → change-grader (advisory): how much human attention the passing change
   deserves — nothing auto-merges; you make the merge decision

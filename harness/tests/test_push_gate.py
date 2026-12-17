@@ -294,6 +294,27 @@ class Push(PushGateCase):
             self.pushed_tag("v1.2.3"), self._git(self.work, "rev-parse", "v1.2.3")
         )
 
+    def test_a_release_without_its_generated_branch_is_not_pushed(self):
+        for name, marker in (
+            ("marketplace", "harness/marketplace/branch-readme.md"),
+            ("agent-team", "harness/agent-team-branch/branch-readme.md"),
+        ):
+            with self.subTest(branch=name):
+                self.assertTrue((REPO / marker).is_file())
+                path = self.work / marker
+                path.parent.mkdir(parents=True)
+                path.write_text("readme")
+                self._git(self.work, "add", "-A")
+                self._git(self.work, "commit", "-q", "-m", name)
+                self.tag("v1.2.3")
+                result = self.push("--yes")
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f"no local branch {name}", result.stderr)
+                self.assertEqual(self.pushed_commit(), "")
+                self._git(self.work, "tag", "-d", "v1.2.3")
+                self._git(self.work, "rm", "-q", marker)
+                self._git(self.work, "commit", "-q", "-m", "without")
+
     def test_a_release_tag_left_behind_by_an_earlier_push_is_pushed(self):
         self.push("--yes")
         self.tag("v1.2.3")

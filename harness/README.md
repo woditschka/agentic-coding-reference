@@ -69,10 +69,13 @@ harness/
 │                    the changelog,
 │                    propagate-harness, create commit + tag. The first release of
 │                    a minor line also moves UPGRADE-FLOOR and trims the manifest.
-│                    Then builds the marketplace branch for the release.
-├── marketplace-branch.sh  The branch that holds a release's plugins alone: build one
-│                    commit and the tag mp-v<version> from a release tag, check the
+│                    Then builds the two generated branches for the release.
+├── release-branch.sh  The two generated branches: marketplace holds a release's
+│                    plugins, agent-team its installer. Build one commit and the tag
+│                    mp-v<version> or cp-v<version> from a release tag, check the
 │                    local branch (battery), verify a pushed ref (pre-push hook).
+├── agent-team-branch/  What the agent-team branch carries: the list of paths, the
+│                    README template, and the channels its installer serves.
 ├── own_changes.py   What a project changed in its engines since the release it was
 │                    installed from: the list, and the installed form for a diff.
 ├── retired_paths.py  The retired-paths manifest module: parse/coverage helpers and

@@ -56,8 +56,10 @@ from registry import (  # noqa: E402
     LayoutError,
     load_module,
     logical_abspath,
+    not_served,
     read_harness_layout,
     read_stamp,
+    served_channels,
     shown,
     shown_line,
     shown_path,
@@ -234,6 +236,12 @@ def parse_request(argv: list[str]) -> Request:
             FAILURE_EXIT,
             f"init: unknown channel {channel!r}, so nothing was written. "
             "Pass copy, manifest or marketplace.",
+        )
+    if channel not in served_channels():
+        raise InitError(
+            FAILURE_EXIT,
+            f"init: this installer does not serve the {channel} channel, so "
+            f"nothing was written. {not_served(channel)}",
         )
     return Request(
         stack,

@@ -9,6 +9,7 @@ A release upgrades a project from its own minor line or the line before; an olde
 ## [Unreleased]
 
 - On the manifest and marketplace channels, recording an extension with `/materialize` no longer starts the file-system monitor program the project's git configuration names.
+- The branch `agent-team` holds the installer alone, for Claude Code, Codex CLI, GitHub Copilot CLI, Mistral Vibe and OpenCode. Clone it and run `/materialize <project-path>` there (`$materialize` in Codex CLI); the [adoption guide](docs/adoption-guide.md#adopt-in-a-project) has the steps. The tag `cp-v<version>` names one release.
 
 **To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update.
 
