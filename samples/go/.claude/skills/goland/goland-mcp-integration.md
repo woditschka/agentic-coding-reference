@@ -2,7 +2,7 @@
 
 GoLand serves as Claude Code's read-only semantic oracle — not a second editor and not a build tool. The agent stays the sole writer; the Go toolchain stays the only thing that compiles. GoLand answers questions plain text cannot: resolved types, references, inspections.
 
-This is harness tooling, not product architecture, and it is optional: when the server is absent, every workflow falls back to the native tools plus `go build` / `go vet` / `scripts/agent-team/build-tool.sh lint`. It is wired and working for Claude Code; the Copilot CLI agents are wired too but gated by an upstream bug (see [§ Connect from Copilot CLI](#connect-from-copilot-cli)).
+This is harness tooling, not product architecture, and it is optional: when the server is absent, every workflow falls back to the native tools plus `scripts/agent-team/build-tool.sh build` and `scripts/agent-team/build-tool.sh lint`. It is wired and working for Claude Code; the Copilot CLI agents are wired too but gated by an upstream bug (see [§ Connect from Copilot CLI](#connect-from-copilot-cli)).
 
 This document covers how to connect the server and why the exposed tool set is what it is. Runtime usage — when the agent routes to each tool, index-lag coherence, the resolution-claim citation rule — lives in the [`goland` skill](SKILL.md). The connection health check lives in the [`goland-doctor` skill](../goland-doctor/SKILL.md).
 

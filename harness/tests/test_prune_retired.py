@@ -220,6 +220,53 @@ class OutputAndCleanup(unittest.TestCase):
             run_prune(plugin, target)
             self.assertFalse(scratch.exists())
 
+    def test_a_removed_engine_takes_its_bytecode_and_empty_folders_along(self):
+        with tempfile.TemporaryDirectory() as td:
+            plugin, target = make_fixture(Path(td), "scripts/old/engine.py\n")
+            cache = target / "scripts/old/__pycache__"
+            cache.mkdir(parents=True)
+            (target / "scripts/old/engine.py").write_text(SOME_CONTENT)
+            (cache / "engine.cpython-311.pyc").write_bytes(b"")
+            (target / "scripts/layout.toml").unlink()
+            run_prune(plugin, target)
+            self.assertFalse((target / "scripts/old").exists())
+            self.assertTrue((target / "scripts").is_dir())
+
+    def test_bytecode_that_cannot_go_stops_no_removal(self):
+        with tempfile.TemporaryDirectory() as td:
+            plugin, target = make_fixture(Path(td), "scripts/a.py\nscripts/b.py\n")
+            for name in ("a", "b"):
+                (target / f"scripts/{name}.py").write_text(SOME_CONTENT)
+            (target / "scripts/__pycache__/a.x.pyc").mkdir(parents=True)
+            result = run_prune(plugin, target)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse((target / "scripts/b.py").exists())
+
+    def test_a_gate_script_goes_only_where_the_plugin_ships_one(self):
+        for shipped in (False, True):
+            with self.subTest(shipped=shipped), tempfile.TemporaryDirectory() as td:
+                plugin, target = make_fixture(Path(td), "scripts/gate.sh\n")
+                gate = target / "scripts/gate.sh"
+                gate.write_text(SOME_CONTENT)
+                if shipped:
+                    (plugin / "_engine/scripts/agent-team/gate.sh").write_text("")
+                run_prune(plugin, target)
+                self.assertEqual(gate.exists(), not shipped)
+
+    def test_the_bytecode_and_folder_of_a_kept_file_stay(self):
+        with tempfile.TemporaryDirectory() as td:
+            plugin, target = make_fixture(Path(td), "scripts/old/engine.py\n")
+            cache = target / "scripts/old/__pycache__"
+            cache.mkdir(parents=True)
+            for name in ("engine", "mine"):
+                (target / f"scripts/old/{name}.py").write_text(SOME_CONTENT)
+                (cache / f"{name}.cpython-311.pyc").write_bytes(b"")
+            run_prune(plugin, target)
+            self.assertTrue((target / "scripts/old/mine.py").is_file())
+            self.assertEqual(
+                [p.name for p in cache.iterdir()], ["mine.cpython-311.pyc"]
+            )
+
     def test_an_empty_tree_behind_a_symlinked_parent_is_never_removed(self):
         with tempfile.TemporaryDirectory() as td:
             plugin, target = make_fixture(Path(td), "scripts/legacy/\n")

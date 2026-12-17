@@ -13,9 +13,9 @@ stack's <brief>.realization.md fragment fills the brief's Language Realization
 section. The runtime itself is materialize.py's. Stdlib only.
 
 A file the project already holds is kept, with three stated changes:
-the managed chapters of the rules file are refreshed, a layout without the
-harness table gains it, and missing sections of the .gitignore block are
-appended.
+a layout without the harness table gains it, missing sections of the
+.gitignore block are appended, and a project new to the harness gains the
+release date and the managed chapters in its rules file.
 """
 
 import sys
@@ -426,9 +426,14 @@ def _tool_skeleton_applies(plan: Plan, rel: str) -> bool:
 def scaffold(plan: Plan) -> Tally:
     """Write every project-owned file the target lacks and return the tally."""
     tally = Tally()
+    # A layout file means the harness was here before this run.
+    upgrading = plan.layout.is_file() and (plan.target / RULES_FILE).is_file()
     with write_guard.write_scope(plan.target):
         _overlay_skeletons(plan, tally)
-        _refresh_chapters(plan.target)
+        # On an upgrade the first line of the rules file says which release the
+        # project holds. The installer reads it before it refreshes the file.
+        if not upgrading:
+            _refresh_chapters(plan.target)
         _inject_harness_table(plan, tally)
         _normalize_fresh_layout(plan)
         _scaffold_briefs(plan, tally)

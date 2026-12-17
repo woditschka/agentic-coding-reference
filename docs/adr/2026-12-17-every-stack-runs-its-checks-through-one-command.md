@@ -35,7 +35,7 @@ Something is a verb when an agent needs to run it alone.
 | `scan-vulnerabilities` | Known vulnerabilities are looked up | no |
 | `clean` | Build output is removed | no |
 
-- **Only `apply-fixes` changes source.** Every other verb reports, or writes build output. A reviewer runs any verb but that one.
+- **Only `apply-fixes` changes source.** Every other verb reports, or writes build output. A reviewer runs the verbs its own list permits, never that one.
 - **`verify --feature <id>` is the whole gate:** the five build checks, then the handoff log, the autofix audit and the design-doc sync. The conventions map stays its own command, since it lists and does not judge.
 - **`stack.sh` translates a test's name** into the build tool's form, so no brief carries that syntax.
 - **A build that formats its source is told not to.** Some builds run the formatter before they compile. A check then rewrites source, so `stack.sh` has to leave that step out of every verb but `apply-fixes`. The shipped file says how, and the upgrade asks.

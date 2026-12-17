@@ -62,7 +62,7 @@ A caller with no `search_symbol` at all cannot run this check — it reports "ID
 | hit, `filePath` outside this repo | — | **WRONG PROJECT BOUND** |
 | `[]` | `[]` (module declares deps) | **CONNECTED — MODEL NOT LOADED** (Go module not synced) |
 | `[]` | populated | **PARTIAL** (deps loaded but symbols unindexed — indexing in progress or stale; re-run shortly) |
-| `[]` | n/a (agent lacks the tool) | **NOT USABLE** — symbols don't resolve and there's no deps probe to say why. Treat as unusable (fall back to grep + `go build`); have the orchestrator or system-design-expert re-run with `get_project_dependencies`, or check the IDE directly (§ Without Claude Code). |
+| `[]` | n/a (agent lacks the tool) | **NOT USABLE** — symbols don't resolve and there's no deps probe to say why. Treat as unusable (fall back to grep + `scripts/agent-team/build-tool.sh build`); have the orchestrator or system-design-expert re-run with `get_project_dependencies`, or check the IDE directly (§ Without Claude Code). |
 
 A repo-local `search_symbol` hit is sufficient for **HEALTHY** on its own — the dependencies probe corroborates it but is not required. The deps probe earns its keep only on a `[]` symbol result, where it separates *not-loaded* from *unindexed*.
 
@@ -79,7 +79,7 @@ GoLand MCP Oracle — Status
   Right project: <yes — KnownSymbol resolves at <path> | WRONG project | cannot confirm>
   Verdict:       <HEALTHY | CONNECTED — MODEL NOT LOADED | WRONG PROJECT BOUND | PARTIAL | NOT USABLE | NOT CONNECTED>
   Probes:        search_symbol(<KnownSymbol>)=<M hits>, get_project_dependencies=<N libs | n/a for this agent>
-  Trust oracle?  <YES — use at the chokepoints | NO — fall back to grep + go build>
+  Trust oracle?  <YES — use at the chokepoints | NO — fall back to grep + build-tool.sh>
   Remedy:        <none | the matching remedy below>
 ```
 

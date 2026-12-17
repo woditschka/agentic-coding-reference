@@ -1065,7 +1065,7 @@ def _committed_runtime(project: Project, extensions: Sequence[str]) -> Result:
             "channel",
             f"git ignores {len(ignored)} harness runtime file(s), so a commit "
             f"leaves them out of the copy channel: {_with_origins(project.root, ignored[:NAMED_PATHS])}. "
-            "Remove those ignore lines (/materialize removes the harness block), "
+            "Remove those ignore lines (/materialize proposes it), "
             "then commit the runtime.",
         )
     return passed("channel", "copy channel: git ignores no harness runtime file")

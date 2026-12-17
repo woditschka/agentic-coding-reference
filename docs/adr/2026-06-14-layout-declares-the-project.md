@@ -2,6 +2,8 @@
 
 **Status:** Accepted
 
+> Amendment 2026-12-17 ([every stack runs its checks through one command](2026-12-17-every-stack-runs-its-checks-through-one-command.md)): the generic stack's verb contract holds on every stack. The script is `scripts/agent-team/build-tool.sh`, and two verbs have new names.
+
 ## Context
 
 The spec names `scripts/layout.toml` as the home for the facts engines consume. Before a schema joins a published plugin interface, every fact it duplicates must collapse to one source, because changing a published schema later is breaking.

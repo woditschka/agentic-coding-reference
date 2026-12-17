@@ -213,9 +213,8 @@ fi
 rm -rf "$T2"
 
 # --- 7. manifest channel: build-tool.sh is treated as runtime (ignored + untracked) ---
-# build-tool.sh is the one individual runtime script that lives in the stack layer, not
-# core. The core runtime lists (gitignore-runtime.txt and the doctor's
-# RUNTIME_PATHS) must still cover it, or a manifest/marketplace generic consumer
+# The core runtime lists (gitignore-runtime.txt and the doctor's
+# RUNTIME_PATHS) must cover it, or a manifest/marketplace generic consumer
 # commits harness runtime while the doctor's channel invariant reports it clean.
 if command -v git >/dev/null 2>&1; then
   T3="$(mktemp -d)"

@@ -15,6 +15,20 @@ ENGINE = Path(__file__).resolve().parents[1] / "bounded_check.py"
 RETURNS_WITHIN = 20
 
 
+def is_running(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    try:
+        facts = Path(f"/proc/{pid}/stat").read_text()
+    except OSError:
+        return True
+    # In a container whose first process collects no orphans, an ended process
+    # stays listed, in state Z. The state follows the name in parentheses.
+    return facts.rpartition(")")[2].split()[0] != "Z"
+
+
 class BoundedCheckTest(unittest.TestCase):
     def setUp(self):
         scratch = tempfile.TemporaryDirectory()
@@ -85,9 +99,7 @@ class BoundedCheckTest(unittest.TestCase):
         pid = int(written)
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
-            try:
-                os.kill(pid, 0)
-            except ProcessLookupError:
+            if not is_running(pid):
                 return
             time.sleep(0.05)
         self.fail(f"process {pid} is still running")

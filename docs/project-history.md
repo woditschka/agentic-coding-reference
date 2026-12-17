@@ -235,3 +235,6 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-12-14** — Record runs of a tagged version on Codex CLI and Mistral Vibe as run folders, shown on a tools page beside the Claude Code trend ([ADR](adr/2026-12-14-the-bench-records-tagged-runs-on-codex-cli-and-mistral-vibe.md)).
 - **2026-12-16** — Record v0.6.5 on Claude Code, Codex CLI and Mistral Vibe, three runs per task, and show on one page what each tool built and how one judge scored it ([ADR](adr/2026-12-14-the-bench-records-tagged-runs-on-codex-cli-and-mistral-vibe.md)).
 - **2026-12-16** — Publish each release's installer alone on an `agent-team` branch, with `/materialize` where each of the five tools looks for a skill ([ADR](adr/2026-12-16-the-agent-team-ships-as-files-on-a-branch.md)).
+- **2026-12-17** — Run one build check at a time per project, with a limit on every wait and every run ([ADR](adr/2026-12-17-checks-take-turns-and-always-end.md)).
+- **2026-12-17** — Run the checks of every stack through one script, with the project's own commands bound in one file ([ADR](adr/2026-12-17-every-stack-runs-its-checks-through-one-command.md)).
+- **2026-12-17** — Build the Go, Java and bookstore samples for real in the battery and on GitHub ([ADR](adr/2026-07-02-tiered-maintainer-workflow.md)).

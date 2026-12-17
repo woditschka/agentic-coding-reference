@@ -1037,6 +1037,23 @@ def _check_gate_vocabulary(cell: CellRun, prep: list[str]) -> None:
         prep.append("gate vocabulary: every required gate verb declared")
 
 
+def lacks_build_bindings(workdir: Path) -> bool:
+    """Tell whether the installed gate would call bindings the SUT does not have."""
+    scripts = workdir / "scripts"
+    return (scripts / "agent-team" / "build-tool.sh").is_file() and not (
+        scripts / "stack.sh"
+    ).is_file()
+
+
+def _check_build_bindings(cell: CellRun) -> None:
+    """Fail the cell when no build in it could pass for want of the SUT's bindings."""
+    if lacks_build_bindings(cell.workdir):
+        raise RuntimeError(
+            "the SUT has no scripts/stack.sh — the version's gate runs every check "
+            "through it, so no build in the cell could pass"
+        )
+
+
 def prep_harness(cell: CellRun) -> list[str]:
     """Install the harness at the version under test and return the executed steps."""
     # Registration runs on the host CLI: into the cell's fresh config dir in
@@ -2893,6 +2910,7 @@ def _install(cell: CellRun, manifest: dict[str, Any]) -> str:
         )
     # After the era swap: the layout the cell runs under is the one checked.
     _check_gate_vocabulary(cell, manifest["prep"])
+    _check_build_bindings(cell)
     # Before the intake is seeded: a recorded intake obligates a dispatch,
     # and the stop guard would hold the probe session to it.
     manifest["prep"].append(check_rules_in_context(cell))

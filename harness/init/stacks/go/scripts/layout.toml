@@ -111,14 +111,6 @@ extra_reviewers = []
 # reads as true, so an upgrade keeps grading on unless the project opts out.
 auto_grade = true
 
-# Risk-proportional review.
-# Optional: an absent [review] table uses the engine defaults below, so the
-# pipeline runs risk-proportional review out of the box. grading.py
-# review-plan classifies each change and either buys a surface-matched roster
-# (docs-only -> doc-reviewer; small clean prod -> the planner judges) or fails
-# closed to the full four-reviewer battery. The floor never shrinks — a plan
-# only narrows which floor reviewers run on a given pass, never removes one from
-# the roster the doctor enforces.
 # [checks]
 # Limits for the checks build-tool.sh runs, in seconds; 0 means no limit. The values
 # shown are the defaults.
@@ -140,6 +132,14 @@ auto_grade = true
 command = "scripts/agent-team/build-tool.sh verify"
 verbs = ["handoff-log", "check-dependencies", "check-format", "lint", "test", "build", "autofix-audit", "contracts-sync", "conventions-map"]
 
+# Risk-proportional review.
+# Optional: an absent [review] table uses the engine defaults below, so the
+# pipeline runs risk-proportional review out of the box. grading.py
+# review-plan classifies each change and either buys a surface-matched roster
+# (docs-only -> doc-reviewer; small clean prod -> the planner judges) or fails
+# closed to the full four-reviewer battery. The floor never shrinks — a plan
+# only narrows which floor reviewers run on a given pass, never removes one from
+# the roster the doctor enforces.
 [review]
 # Full-battery opt-out. "risk" (default) runs the risk ladder. "always-full"
 # reproduces pre-plan behavior: every pass dispatches the whole roster.

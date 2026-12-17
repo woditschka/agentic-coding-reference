@@ -32,7 +32,7 @@ The lines below name each tree and the rule it carries. A doc's opening states w
 
 ## Self-Contained Implementations
 
-The `samples/go/`, `samples/java-spring-boot/`, and `samples/generic/` directories are **self-contained projects** — each with its own committed `AGENTS.md`, `docs/` briefs, and `scripts/layout.toml`. Go and Java carry a full build toolchain; the generic sample binds its build through the `scripts/stack.sh` verb stubs. Their runtime (agents, skills, hooks, schemas, engines) is materialized from `/harness` on the copy channel and committed. When working inside any of them:
+The `samples/go/`, `samples/java-spring-boot/`, and `samples/generic/` directories are **self-contained projects** — each with its own committed `AGENTS.md`, `docs/` briefs, `scripts/layout.toml`, and `scripts/stack.sh`, which binds the build checks. Go and Java carry a full build toolchain; the generic sample's bindings are stubs. Their runtime (agents, skills, hooks, schemas, engines) is materialized from `/harness` on the copy channel and committed. When working inside any of them:
 
 - Follow that project's `AGENTS.md` — it is the authoritative source for build commands, conventions, and agent workflow.
 - Do not apply Go conventions to Java or vice versa.

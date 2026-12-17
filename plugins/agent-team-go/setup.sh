@@ -5,8 +5,8 @@
 #
 # --preview runs the checks below, names each copied engine file that differs
 # from the plugin and would be replaced, names each entry in scripts/agent-team/
-# or schemas/scratch/ the plugin does not list and setup would leave, and stops
-# before the first write. It starts no file of the project. Every python3 call runs isolated (-I) and writes no bytecode (-B).
+# or schemas/scratch/ the plugin does not list and setup would leave, names each
+# file of an older release setup would delete, and stops before the first write. It starts no file of the project. Every python3 call runs isolated (-I) and writes no bytecode (-B).
 #
 # Run this after installing an agent-team plugin from the marketplace,
 # and AGAIN after every plugin update: the plugin cache advances on update,
@@ -197,6 +197,9 @@ fi
 # schemas/scratch/ the install leaves in place. The names come from the plugin's checksum list.
 if [ -n "$preview" ]; then
   python3 -I -B "$here/hooks/engine_copies.py" "$here" "$target"
+  # shellcheck disable=SC2086  # the flag is one word or nothing
+  python3 -I -B "$here/prune-retired.py" "$here" "$target" --dry-run $former_layout |
+    sed -n '/^prune: would remove /p'
   exit
 fi
 

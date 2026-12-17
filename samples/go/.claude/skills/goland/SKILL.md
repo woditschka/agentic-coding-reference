@@ -95,7 +95,7 @@ Do **not** use `get_project_modules` as the health check: a bare module lists fi
 
 ## The Go toolchain stays canonical
 
-`scripts/agent-team/build-tool.sh verify` is the authoritative quality gate — see the `code-quality-gate` skill. The toolchain is also the **only** compiler signal: this server exposes no build tool, deliberately. Compiler errors are exactly the information `go build` already reconstructs from disk, so an IDE build earns no slot under the exposure policy (see [`goland-mcp-integration.md`](goland-mcp-integration.md) § Excluded by policy). The toolchain also reads disk directly where the IDE's index may lag.
+`scripts/agent-team/build-tool.sh verify --feature <req_id>` is the authoritative quality gate — see the `code-quality-gate` skill. The toolchain is also the **only** compiler signal: this server exposes no build tool, deliberately. Compiler errors are exactly the information `go build` already reconstructs from disk, so an IDE build earns no slot under the exposure policy (see [`goland-mcp-integration.md`](goland-mcp-integration.md) § Excluded by policy). The toolchain also reads disk directly where the IDE's index may lag.
 
 GoLand's `get_file_problems` is a fast **pre-check** while iterating — inspections the toolchain cannot give you. It never replaces the toolchain gate that runs before code review and in CI: a clean `get_file_problems` does not substitute for a green toolchain gate, and after out-of-band edits it may be a false green (see § Coherence).
 
@@ -119,7 +119,7 @@ This requirement binds at four chokepoints (§ Where the workflow calls this in)
 
 Native tools are the baseline for everything — reading, editing, text search, git, the build gate. Add an IDE call only for the narrow band it uniquely serves: **Go symbol resolution, type info, and inspections.** If a question isn't one of those, you don't need the IDE.
 
-Keep tool use minimal and purposeful: fewer, sharper calls beat many. If the MCP server is not connected — or connected but failing the health check (§ Connection health check) — the semantic step simply isn't available; drop it and proceed on the native baseline (for compile/problem checks, that's `go build` / `go vet` / `scripts/agent-team/build-tool.sh lint`). Don't ask the user to start the IDE (the § Connection health check resync is the one exception).
+Keep tool use minimal and purposeful: fewer, sharper calls beat many. If the MCP server is not connected — or connected but failing the health check (§ Connection health check) — the semantic step simply isn't available; drop it and proceed on the native baseline (for compile/problem checks, that's `scripts/agent-team/build-tool.sh build` and `scripts/agent-team/build-tool.sh lint`). Don't ask the user to start the IDE (the § Connection health check resync is the one exception).
 
 ## Where the workflow calls this in
 

@@ -111,6 +111,6 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-12-12 | [The Skills Sit in `.agents/skills`, With a Copy for Claude Code](2026-12-12-the-skills-tree-follows-the-tools.md) | Accepted (decided by the owner on 2026-12-12) |
 | 2026-12-13 | [An Override Names an Agent of the Project](2026-12-13-an-override-names-an-agent-of-the-project.md) | Accepted |
 | 2026-12-14 | [The Bench Records Tagged Runs on Codex CLI and Mistral Vibe](2026-12-14-the-bench-records-tagged-runs-on-codex-cli-and-mistral-vibe.md) | Accepted |
-| 2026-12-16 | [The Agent Team Ships as Files on a Branch](2026-12-16-the-agent-team-ships-as-files-on-a-branch.md) | Proposed |
+| 2026-12-16 | [The Agent Team Ships as Files on a Branch](2026-12-16-the-agent-team-ships-as-files-on-a-branch.md) | Accepted |
 | 2026-12-17 | [Checks Take Turns and Always End](2026-12-17-checks-take-turns-and-always-end.md) | Accepted |
 | 2026-12-17 | [Every Stack Runs Its Checks Through One Command](2026-12-17-every-stack-runs-its-checks-through-one-command.md) | Accepted |

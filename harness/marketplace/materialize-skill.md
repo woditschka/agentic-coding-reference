@@ -48,7 +48,7 @@ The plugin asks nothing in this step. Three questions a clone asks have no place
 
 ## Step 4 in the plugin
 
-Run the preview first, before the installer and before any command that starts a project engine: `bash "${CLAUDE_PLUGIN_ROOT}/setup.sh" --preview`. It writes nothing, and its comparison is the plugin's own `hooks/engine_copies.py`, so no file in the project runs. For each copied engine file on disk that differs from the plugin's checksum list, it prints `setup: would replace <path> (differs from the plugin)`. Such a file is an edited copy, or one an older release installed. Files in `scripts/agent-team/` or `schemas/scratch/` the list does not name are named on one line with their count, bytecode and old suites in `scripts/agent-team/` aside. The install keeps them and stops before it starts the engines. A closing line follows: how to keep an edit, or that nothing would be replaced. Relay each such line before the install, so the user can copy an edit aside and move a named file. The install overwrites every copied path, a declared `[harness] extensions` entry included.
+Run the preview first, before the installer and before any command that starts a project engine: `bash "${CLAUDE_PLUGIN_ROOT}/setup.sh" --preview`. It writes nothing, and its comparison is the plugin's own `hooks/engine_copies.py`, so no file in the project runs. For each copied engine file on disk that differs from the plugin's checksum list, it prints `setup: would replace <path> (differs from the plugin)`. Such a file is an edited copy, or one an older release installed. Files in `scripts/agent-team/` or `schemas/scratch/` the list does not name are named on one line with their count, bytecode and old suites in `scripts/agent-team/` aside. The install keeps them and stops before it starts the engines. A closing line follows: how to keep an edit, or that nothing would be replaced. Last, `prune: would remove <path> (retired)` names each file of an older release the install deletes. Git does not hold those files, so a deletion is permanent. Relay each such line before the install, so the user can copy an edit aside and move a named file. The install overwrites every copied path, a declared `[harness] extensions` entry included.
 
 Run the installer through the Bash tool, from the project root:
 
@@ -94,7 +94,13 @@ The documents the harness installs sit in the plugin: `${CLAUDE_PLUGIN_ROOT}/ski
 
 The plugin registers its hooks through its own `hooks/hooks.json`, so no hook entry of the settings template is harness-owned in the project. The template's `hooks` block is never proposed for adoption here: an entry copied from it names a script the project does not hold. A hook entry already in the project's `.claude/settings.json` whose command names such a script is residue of another channel: propose removing it.
 
-The installer runs no settings refresh. The comparison of `.claude/settings.json` covers the agent-teams `env` flag and the `permissions.ask` rule alone.
+The installer runs no settings refresh. The comparison of `.claude/settings.json` covers the agent-teams `env` flag, the `permissions.ask` rule and the marketplace's `ref`.
+
+**The `ref` follows the plugin.** An `extraKnownMarketplaces` entry of this harness can name one release, such as `v1.2.3` or `mp-v1.2.3`. A teammate then installs that release. Propose the same form with the version in `${CLAUDE_PLUGIN_ROOT}/VERSION`. A `ref` that names a branch, or none, stays.
+
+The `suites` key of the layout template is not proposed: a plugin installs no test suite.
+
+List a former engine path in the project's own files with `git grep -nE 'scripts/(handoff|grading|changeset|doctor|backlog|accounting)\.py|scripts/(gate\.sh|layout-defaults\.toml)'`, and propose each fix. A `scripts/gate.sh` on Go or Java is the project's own.
 
 ## Step 10 in the plugin
 

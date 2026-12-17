@@ -482,9 +482,10 @@ def run_refresh(script: Path, *args: str | Path) -> str:
 
 
 def _diagnostic_tail(stderr: str, count: int = DIAGNOSTIC_LINES) -> list[str]:
-    return [
-        _CONTROL_CHARS.sub("", line) for line in stderr.strip().splitlines()[-count:]
-    ]
+    lines = [_CONTROL_CHARS.sub("", line) for line in stderr.strip().splitlines()]
+    # The tail of a long report rarely holds the name of the test that failed.
+    earlier = [x for x in lines[:-count] if x.startswith(("FAIL: ", "ERROR: "))]
+    return earlier[:count] + lines[-count:]
 
 
 # The directories whose test_ siblings run one file at a time, beside the

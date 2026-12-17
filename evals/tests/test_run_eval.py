@@ -1023,6 +1023,28 @@ class GateVocabularyCheck(unittest.TestCase):
         )
 
 
+class BuildBindingsCheck(unittest.TestCase):
+    """The prep gate that refuses a cell whose every build would fail unbound."""
+
+    def test_only_a_gate_that_calls_missing_bindings_is_refused(self) -> None:
+        for gate, bindings, lacks in (
+            (True, False, True),
+            (True, True, False),
+            (False, False, False),
+        ):
+            with (
+                self.subTest(gate=gate, bindings=bindings),
+                tempfile.TemporaryDirectory() as holder,
+            ):
+                scripts = Path(holder) / "scripts"
+                (scripts / "agent-team").mkdir(parents=True)
+                if gate:
+                    (scripts / "agent-team" / "build-tool.sh").touch()
+                if bindings:
+                    (scripts / "stack.sh").touch()
+                self.assertEqual(run_eval.lacks_build_bindings(Path(holder)), lacks)
+
+
 class ProjectSettingsRewrite(unittest.TestCase):
     """The settings scrub that pins the workspace to the eval marketplace."""
 

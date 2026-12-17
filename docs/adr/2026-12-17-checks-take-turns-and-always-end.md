@@ -33,10 +33,11 @@ Taking turns brings a risk of its own: a run that never ends would stop everyone
 - **No run waits for input.** Its standard input is closed.
 - **In doubt, run.** Where the lock cannot be taken for any reason but another run, the check runs and says so.
 - **On Windows outside WSL 2, a check runs directly.** The lock and the stop need system calls Windows does not have. `build-tool.sh` says so in one line, and the check runs without a turn and without a limit.
-- **A review always ends.** A reviewer that did not get its turn after three calls names the check as not run and gives its verdict on what it read. The `build-pass` record stands.
+- **A review always ends.** A reviewer that did not get its turn after three calls, or whose check was stopped at its limit, names the check as not run and gives its verdict on what it read. The `build-pass` record stands.
+- **An implementation always ends.** A check the change keeps from ending is an ordinary `build-failure`, three at most. A limit too short for the project's build, or a tenth call in a row without a turn, halts the slice for the human.
 - **Exceptions are the project's.** `can_run_beside_others` names the verbs that share nothing. `apply-fixes` and `clean` are never among them.
 
-The script enforces all of these but one: the limit of three calls is an instruction. Without it the turn still frees, since every run ends. A reviewer that goes silent is `route`'s: one retry, then the human (`handoff-routing` § Reviewer Stall Check).
+The script enforces all of these but two: how often a reviewer and an implementer call again is an instruction. Without it the turn still frees, since every run ends. A reviewer that goes silent is `route`'s: one retry, then the human (`handoff-routing` § Reviewer Stall Check).
 
 Every time is a setting in `scripts/layout.toml`, and each is optional. A check can have its own longest time; the others take `default`:
 
@@ -54,7 +55,7 @@ default = 900
 
 `0` means no limit, for the wait and for a check. The stop always has one. A check without a limit can hold the turn for good, and the others then hand back after their wait. The defaults hold none.
 
-The agents read one sentence: "Run checks through `build-tool.sh`; it takes care of checks that run at the same time."
+The agents read one intention, "Run checks through `build-tool.sh`; it takes care of checks that run at the same time", and what follows an exit 75 or 124.
 
 ## Consequences
 
@@ -78,7 +79,12 @@ The agents read one sentence: "Run checks through `build-tool.sh`; it takes care
 
 ## Proof Before It Ships
 
-Each of these is a test that fails when it does not end in a set time: a check that never returns, one that asks for input, one that calls `build-tool.sh` again, one that leaves a process behind, a killed `build-tool.sh`, a lock file that cannot be written, and three callers at once.
+Each of these is a test that fails when it does not end in a set time:
+
+- a check that never returns, asks for input, calls `build-tool.sh` again, or leaves a process behind
+- a killed `build-tool.sh`
+- a project folder that cannot be opened, and a note that cannot be written
+- three callers at once
 
 ## Not Known
 

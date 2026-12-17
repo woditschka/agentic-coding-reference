@@ -7,7 +7,7 @@ This tree is the one place the harness is authored. The sample projects (`sample
 The split that matters: **runtime vs. project-owned.**
 
 - `core/` and `stacks/<stack>/` hold the **runtime**: skills, agents, hooks, schemas, the engines under `scripts/agent-team/`. `materialize.py` copies them into a target byte-for-byte (a copy, not a render: agents are pre-expanded per tool surface). Under the manifest channel this runtime is **gitignored** in the consumer. Upgrading is a re-`materialize`, never a merge.
-- `init/` holds skeletons for the files the **project owns and commits**: `AGENTS.md`, `.claude/settings.json`, `scripts/layout.toml` (with the channel declaration), `scripts/backlog.sh` (the `/next` tracker connector), `.vibe/config.toml` and `.vibe/hooks.toml` (only for a project whose tools include `vibe`), `.codex/config.toml` and `.codex/hooks.json` (only for one whose tools include `codex`), and the `docs/` brief roster. The roster is sourced from the doctor templates under `core/.claude/skills/doctor/templates/`; a stack's `<brief>.realization.md` beside them fills that brief's `## Language Realization` section. `init.py` lays these down once and never overwrites an existing project file.
+- `init/` holds skeletons for the files the **project owns and commits**: `AGENTS.md`, `.claude/settings.json`, `scripts/layout.toml` (with the channel declaration), `scripts/stack.sh` (what each build check runs), `scripts/backlog.sh` (the `/next` tracker connector), `.vibe/config.toml` and `.vibe/hooks.toml` (only for a project whose tools include `vibe`), `.codex/config.toml` and `.codex/hooks.json` (only for one whose tools include `codex`), and the `docs/` brief roster. The roster is sourced from the doctor templates under `core/.claude/skills/doctor/templates/`; a stack's `<brief>.realization.md` beside them fills that brief's `## Language Realization` section. `init.py` lays these down once and never overwrites an existing project file.
 
 `init/` is deliberately a sibling of `core/`/`stacks/`, not nested under them, so `materialize.py` (which walks `core` then `stacks/<stack>`) never copies the init skeletons into a target's runtime. The annotated tree:
 
@@ -17,7 +17,7 @@ harness/
 ├── stacks/<stack>/  Runtime files specific to one stack (agent bodies, lint rules, schemas, scripts/agent-team/layout-defaults.toml).
 ├── init/            Skeletons for the files a CONSUMER owns and commits (NOT runtime).
 │   ├── core/        Project-owned files identical across stacks (settings.json, .vibe/config.toml, .vibe/hooks.toml, .codex/config.toml, .codex/hooks.json, scripts/backlog.sh, gitignore block).
-│   └── stacks/<stack>/  Project-owned files per stack (AGENTS.md, scripts/layout.toml).
+│   └── stacks/<stack>/  Project-owned files per stack (AGENTS.md, scripts/layout.toml, scripts/stack.sh).
 ├── rules-file/      Managed AGENTS.md chapters and their refresher; the legacy CLAUDE.md migration.
 ├── marketplace/     Producer-side marketplace assets (setup.sh, materialize skill, engines notice, install check, the scan account: SECURITY.md source, baseline source, scan-record.json); hooks.json renders from the settings skeleton plus the notice. The plugin runs core's hooks under their own names, and core/.claude/hooks/engine_copies.py compares the engines.
 ├── scan-record.py   Sum a set of SkillSpector reports and compare the sum with

@@ -953,6 +953,13 @@ class VerifyRuntime(unittest.TestCase):
                 1,
             )
 
+    def test_diagnostic_tail_names_a_failing_test_from_further_up(self):
+        stderr = "\n".join(["FAIL: test_a (x.Y.test_a)", *"123456789"])
+        self.assertEqual(
+            materialize._diagnostic_tail(stderr, count=2),
+            ["FAIL: test_a (x.Y.test_a)", "8", "9"],
+        )
+
     def test_diagnostic_tail_strips_control_characters(self):
         # Suite output is target-influenced; a raw ESC in the failure tail
         # could rewrite the operator's terminal.

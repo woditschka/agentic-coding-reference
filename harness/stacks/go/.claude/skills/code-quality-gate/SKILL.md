@@ -19,7 +19,9 @@ Before invoking reviewers, all checks must pass. The same gate runs once per dis
 
 **The gate runs in full on every build.** Go's build and test caches skip work whose inputs are unchanged. Neither the gate command nor an invocation of its checks carries `-count=1`, `go clean -testcache` or `go clean -cache`. Force one only to diagnose a failure that looks stale, and say so in the final message; no record field carries it.
 
-**Run checks through `build-tool.sh`; it takes care of checks that run at the same time.** Exit 75 means another check was still running and this one was not started: go on reading and call again. Exit 124 means the check was stopped at its limit. Neither is a result, so neither is a pass or a finding. The gate is called until it has run: without its result there is no `build-pass`. A check can take minutes, so the call gets the longest time limit the tool allows.
+**Run checks through `build-tool.sh`; it takes care of checks that run at the same time.** Exit 75 means another check was still running and this one was not started: go on reading and call again. Exit 124 means the check was stopped at its limit. Neither is a result: there is no `build-pass` without one. A check can take minutes, so the call gets the longest time limit the tool allows.
+
+**A gate without a result ends the dispatch in one of two ways.** A check the change itself keeps from ending, such as a test that waits forever, is a defect of the change: an ordinary `build-failure`. A limit too short for this project's build, or a tenth exit 75 in a row, is nothing the implementer can repair. It appends a `build-failure` with `abort_reason: "prerequisite-missing"`, which halts the slice for the human. Its `error_output` carries what `build-tool.sh` printed and names the `[checks]` table in `scripts/layout.toml`, where the limits are set.
 
 ### Required Checks
 
@@ -70,7 +72,7 @@ Exit 0 declares the autofix-audit check green; record the outcome alongside the 
 
 ## IDE Static Analysis (optional)
 
-When an IDE semantic oracle is available, run its static-analysis pre-check on the diff before declaring the gate passed: inspection **errors** fail the gate (treat like a compile error); **warnings** seed self-review findings. Accelerator only — `scripts/agent-team/build-tool.sh verify` stays authoritative, and a client without an oracle relies on the checks above. Procedure, error/warning classification, and the stale-index caveat live in the `goland` skill. Report this pre-check honestly: claim it only if the GoLand MCP tool `get_file_problems` actually ran this run (see `goland` § Report only checks you actually ran). An un-run pre-check is reported as "not run / IDE not consulted", never as clean.
+When an IDE semantic oracle is available, run its static-analysis pre-check on the diff before declaring the gate passed: inspection **errors** fail the gate (treat like a compile error); **warnings** seed self-review findings. Accelerator only — `scripts/agent-team/build-tool.sh verify --feature <req_id>` stays authoritative, and a client without an oracle relies on the checks above. Procedure, error/warning classification, and the stale-index caveat live in the `goland` skill. Report this pre-check honestly: claim it only if the GoLand MCP tool `get_file_problems` actually ran this run (see `goland` § Report only checks you actually ran). An un-run pre-check is reported as "not run / IDE not consulted", never as clean.
 
 ## Completion Criteria
 

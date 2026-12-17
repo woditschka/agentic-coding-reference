@@ -216,9 +216,7 @@ class Scaffold(unittest.TestCase):
         run_init(self.target, "go")
         (self.target / "AGENTS.md").write_text("# mine\n", encoding="utf-8")
         result = run_init(self.target, "go")
-        lines = self.read("AGENTS.md").splitlines()
-        self.assertRegex(lines[0], HARNESS_STAMP)
-        self.assertEqual(lines[1:], ["# mine"])
+        self.assertEqual(self.read("AGENTS.md"), "# mine\n")
         self.assertIn("0 created", result.stdout)
 
     def test_fresh_layout_normalized_to_requested_channel_and_tools(self):
@@ -692,6 +690,25 @@ class Scaffold(unittest.TestCase):
         with self.assertRaises(init_mod.InitError) as raised:
             init_mod._fill_realization(plan, "prd.md", dest)
         self.assertIn(REALIZATION_HEADING, raised.exception.message)
+
+    def test_a_rules_file_new_to_the_harness_gains_the_date(self):
+        # An install that stops halfway is then no undated older one.
+        (self.target / "AGENTS.md").write_text("# mine\n", encoding="utf-8")
+        run_init(self.target, "go")
+        lines = self.read("AGENTS.md").splitlines()
+        self.assertRegex(lines[0], HARNESS_STAMP)
+        self.assertEqual(lines[1:], ["# mine"])
+
+    def test_a_kept_rules_file_keeps_the_date_of_its_release(self):
+        run_init(self.target, "go")
+        older = re.sub(
+            r"2\d{3}-\d\d-\d\d", "2026-01-02", self.read("AGENTS.md"), count=1
+        )
+        (self.target / "AGENTS.md").write_text(older, encoding="utf-8")
+        (self.target / "scripts/stack.sh").unlink()
+        run_init(self.target, "go")
+        self.assertEqual(self.read("AGENTS.md"), older)
+        self.assertTrue((self.target / "scripts/stack.sh").is_file())
 
     def test_harness_date_stamped_on_line_one(self):
         run_init(self.target, "go")

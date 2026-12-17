@@ -16,7 +16,7 @@ metadata:
 
 # IntelliJ IDEA (MCP)
 
-IntelliJ is a **read-only semantic oracle**, not a second editor and not a build tool. It never mutates files and never runs code — you, the agent, are the sole writer, using the native `Edit` / `Write` tools, and `./gradlew` is the only thing that compiles. Reach for the IDE tools only when they reveal something text can't: types, references, inspections.
+IntelliJ is a **read-only semantic oracle**, not a second editor and not a build tool. It never mutates files and never runs code — you, the agent, are the sole writer, using the native `Edit` / `Write` tools, and the project's build is the only thing that compiles. Reach for the IDE tools only when they reveal something text can't: types, references, inspections.
 
 These five tools **add** capability rather than duplicate it: none of them reads, searches, or edits files — native `Read` / `Grep` / `Glob` / `Edit` / `Write` already do that, and remain your default for all of it. So there is no "prefer the IDE over the native tool" choice to make and no fallback table — the two sets don't overlap. The IDE tools answer questions native text tools *can't* (what a symbol resolves to, what the inspections say); use them for exactly those questions and nothing else.
 
@@ -71,7 +71,7 @@ All five IDE tools are read-only and you are the sole writer, so the only drift 
 3. **Re-read only after an out-of-band rewrite.** A shell mutation (`scripts/agent-team/build-tool.sh apply-fixes`, `sed`, `mv`) or a user hand-edit changes the file on disk behind your context — re-read then. After your own native `Edit` / `Write`, you already hold the new content; re-reading it buys nothing. The IDE never mutates code, so it is never a reason to re-read — `get_file_problems` (step 1) is how the IDE catches up to you.
 4. **One writer at a time.** Don't edit a file the user is hand-editing in the IDE; take turns.
 
-The refresh in step 1 depends on the IDE's file watcher having noticed the write, so it is not a guarantee. A missed watcher event degrades to a stale answer with no error. `./gradlew` reads disk directly and is unaffected, which is the other reason it stays canonical (§ Gradle Stays Canonical).
+The refresh in step 1 depends on the IDE's file watcher having noticed the write, so it is not a guarantee. A missed watcher event degrades to a stale answer with no error. The build reads disk directly and is unaffected, which is the other reason it stays canonical (§ Gradle Stays Canonical).
 
 ## Connection health check — connected ≠ usable
 
@@ -96,7 +96,7 @@ Do **not** use `get_project_modules` as the health check: a bare module lists fi
 
 ## Gradle Stays Canonical
 
-`scripts/agent-team/build-tool.sh verify` is the authoritative quality gate — see the `code-quality-gate` skill. It is also the **only** compiler signal: this server exposes no build tool, deliberately. Compiler errors are exactly the information Gradle already reconstructs from disk, so an IDE build earns no slot under the exposure policy (see [`intellij-mcp-integration.md`](intellij-mcp-integration.md) § Excluded by policy). Gradle also reads disk directly where the IDE's index may lag.
+`scripts/agent-team/build-tool.sh verify --feature <req_id>` is the authoritative quality gate — see the `code-quality-gate` skill. It is also the **only** compiler signal: this server exposes no build tool, deliberately. Compiler errors are exactly the information Gradle already reconstructs from disk, so an IDE build earns no slot under the exposure policy (see [`intellij-mcp-integration.md`](intellij-mcp-integration.md) § Excluded by policy). Gradle also reads disk directly where the IDE's index may lag.
 
 IntelliJ's `get_file_problems` is a fast **pre-check** while iterating — inspections Gradle cannot give you. It never replaces the Gradle gate that runs before code review and in CI: a clean `get_file_problems` does not substitute for a green Gradle gate, and after out-of-band edits it may be a false green (see § Coherence).
 
@@ -120,7 +120,7 @@ This requirement binds at four chokepoints (§ Where the workflow calls this in)
 
 Native tools are the baseline for everything — reading, editing, text search, git, the build gate. Add an IDE call only for the narrow band it uniquely serves: **Java symbol resolution, type info, and inspections.** If a question isn't one of those, you don't need the IDE.
 
-Keep tool use minimal and purposeful: fewer, sharper calls beat many. If the MCP server is not connected — or connected but failing the health check (§ Connection health check) — the semantic step simply isn't available; drop it and proceed on the native baseline (for compile/problem checks, that's `./gradlew`). Don't ask the user to start the IDE (the § Connection health check reimport is the one exception).
+Keep tool use minimal and purposeful: fewer, sharper calls beat many. If the MCP server is not connected — or connected but failing the health check (§ Connection health check) — the semantic step simply isn't available; drop it and proceed on the native baseline (for compile/problem checks, that's `scripts/agent-team/build-tool.sh build` and `scripts/agent-team/build-tool.sh lint`). Don't ask the user to start the IDE (the § Connection health check reimport is the one exception).
 
 ## Where the workflow calls this in
 

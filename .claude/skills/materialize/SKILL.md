@@ -90,7 +90,7 @@ No step of the procedure is skipped at the root.
 
 ## Step 1 at the root
 
-**If no path is given, print the Usage block above verbatim and stop**: never guess a target or operate on the current directory. The marker table, with the ask-on-multiple-markers and generic-fallback rows, lives in `/init`'s "Precondition" section; the code home is `detect_stack` in `harness/registry.py`. The ask-on-multiple rule is this skill's judgment layer: `detect_stack` itself resolves by order and never asks. The generic stack binds its build in `scripts/stack.sh`.
+**If no path is given, print the Usage block above verbatim and stop**: never guess a target or operate on the current directory. The marker table, with the ask-on-two-stacks and generic-fallback rows, lives in `/init`'s "Precondition" section; the code home is `detect_stack` in `harness/registry.py`. The ask-on-two-stacks rule is this skill's judgment layer: `detect_stack` itself resolves by order and never asks. Every stack binds its build in `scripts/stack.sh`.
 
 ## Step 2 at the root
 
@@ -98,7 +98,7 @@ No step of the procedure is skipped at the root.
 
 ## Step 3 at the root
 
-`channel` (`copy`, `manifest`, or `marketplace`) governs orphan removal (step 6); marketplace behaves like manifest (runtime gitignored, not committed). `tools` is the surface set; on an upgrade `materialize.py` installs only these (or auto-detects the present surfaces when the key is absent) and **never adds a tool the project lacks**. To add or drop a tool, edit `[harness] tools` and re-run.
+`channel` (`copy`, `manifest`, or `marketplace`) governs orphan removal (step 6); marketplace behaves like manifest (runtime gitignored, not committed). `tools` is the surface set; on an upgrade `materialize.py` installs only these (or auto-detects the present surfaces when the key is absent) and **never adds a tool the project lacks**. To add or drop a tool, edit `[harness] tools` and re-run. An added Codex CLI or Mistral Vibe also needs its settings files in `.codex/` or `.vibe/`: the init skill writes the missing ones, so it runs before the install.
 
 **A `[harness]` table without `tools` gets the list written, after a yes.** Show the line first:
 ```bash
@@ -135,7 +135,7 @@ It copies `core ∪ stacks/<stack>` for the resolved tools (overwriting harness-
 The rules-file fold is `harness/rules-file/migrate-rules-file.py`. For a product workspace the script renames in the umbrella only: propose the rename in each member a `rules file:` line names.
 
 Beside the two refreshes the procedure names, the script runs two more, each reporting its own line:
-- **`.vibe/config.toml`, `.vibe/hooks.toml` and the `[gate] command` in `scripts/layout.toml`**: a harness script named at its former path is rewritten to `scripts/agent-team/`, once the script is installed there. The project's `AGENTS.md` and briefs are prose: list a former path there with `git grep -nE 'scripts/(handoff|grading|changeset|doctor|backlog|accounting)\.py|scripts/gate\.sh'` and propose each fix. Nothing else in a file changes.
+- **`.vibe/config.toml`, `.vibe/hooks.toml` and the `[gate] command` in `scripts/layout.toml`**: a harness script named at its former path is rewritten to `scripts/agent-team/`, once the script is installed there. Every other project file keeps what it says: `AGENTS.md`, the briefs, and the comments in `scripts/`. List a former path there with `git grep -nE 'scripts/(handoff|grading|changeset|doctor|backlog|accounting)\.py|scripts/(gate\.sh|layout-defaults\.toml)'` and propose each fix. A hit in an installed file is the harness's, and a `scripts/gate.sh` on Go or Java is the project's own. Nothing else in a file changes.
 - **`.claude/settings.json`**: the agent-teams `env` flag, the `permissions.ask` rule on `scripts/agent-team/`, and one hook entry per delivered hook, under the event the template registers it on.
 
 The first of the two is the one rewrite beyond an additive refresh: it changes a former path and nothing else. The script also restamps the declared `spec_version` in `scripts/layout.toml` to the installed manifest's value, which the doctor checks.
