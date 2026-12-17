@@ -103,13 +103,13 @@ class StatedFigures(unittest.TestCase):
             partial = plugin["partial_files"]
             with self.subTest(plugin=name):
                 for text in (SECURITY, README, GUIDE):
+                    others, go = stated(
+                        r"(?:inspects|reads) (\w+) (?:of this plugin's )?files "
+                        r"only in part \((\w+) in the Go plugin\)",
+                        text,
+                    )
                     self.assertEqual(
-                        stated(
-                            r"(?:inspects|reads) (\w+) (?:of this plugin's )?files "
-                            r"only in part",
-                            text,
-                        ),
-                        (len(partial),),
+                        go if name == "agent-team-go" else others, len(partial)
                     )
                 for path in partial:
                     self.assertIn(f"`{path.removeprefix(ENGINE_DIR)}`", SECURITY)
