@@ -60,6 +60,8 @@ handoff.py: needs Python 3.11 or later, found 3.9.6 at /usr/bin/python3. Install
 
 The stock `python3` of macOS is 3.9. `python3 --version` shows what a session runs.
 
+The harness is developed and tested on macOS, and CI runs its engine suites on Linux. It is not tested on Windows; WSL 2 gives it a Linux to run on.
+
 ### Onboard or upgrade: the steps
 
 Step 1 runs in the shell; every later step is a skill, run inside Claude Code from the monorepo root via `/skill-name <args>`. On the installer branch, the start command per tool is in its README. The same command onboards a new project and upgrades an existing one.

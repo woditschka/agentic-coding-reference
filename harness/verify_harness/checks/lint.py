@@ -237,6 +237,7 @@ IMPORT_LOCAL_ROOTS = {
     "accounting",
     "doctor",
     "backlog",
+    "bounded_check",
     "gitcall",
     "project",
 }
@@ -402,6 +403,7 @@ IMPORT_ALLOWED: dict[str, set[str]] = {
     "doctor.py": {"gitcall", "grading.config", "project"},
     "accounting.py": set(),
     "backlog.py": {"gitcall", "project"},
+    "bounded_check.py": {"project"},
     "rewind_unpublished_commits.py": {"gitcall"},
 }
 IMPORT_ENTRIES = ("handoff.py", "grading.py", "changeset.py")

@@ -49,6 +49,7 @@ The Python lives in five trees with one direction of flow. The shipped runtime u
 | `changeset/baseline.py` | gateway | The commit a slice's review compares against: the start its first routing decision records, or the merge base with the default branch and the reason |
 | `changeset/emit.py` | verb | The base-ref rule, the tree override a fix-delta review reads, the unfiltered layout check, and the emit verb |
 | `backlog.py` | application | The outer loop's candidate set through the project-owned connector |
+| `bounded_check.py` | application | One check of the project, run in its turn: the lock on the project directory that is the turn, the relay of the check's output, the limits of the `[checks]` table, and the stop of a check's process group. `gate.sh` starts it, and it calls `gate.sh` again |
 | `doctor.py` | application | The blocking validator of a project's briefs against the expectations manifest |
 | `accounting.py` | vendored module | Transcript usage to tokens and list-price cost; the byte-identical copy of the tools module |
 | `project.py` | leaf | The project an engine works on: the nearest directory holding `scripts/layout.toml`, from the working directory up to the top of its git repository. Outside a repository, the working directory alone |
@@ -212,6 +213,7 @@ Exit codes are an interface:
 | `handoff.py` | 0 success; 1 validation, parse, or I/O failure; 2 usage, no project, or a refused default ledger; 3 no matching record. `route` exits 0 with its decision |
 | `grading.py`, `changeset.py` | 0 success; 1 broken layout, unresolved base, git failure, or append failure; 2 no project |
 | `backlog.py` | 0 success; 2 connector or id failure, or no project; the connector's own 3 and 4 are probe sentinels |
+| `bounded_check.py` | the check's own code; 75 not started, another check runs; 124 stopped at its limit; 128 plus the signal when ended from outside; 2 a wrong call |
 | `doctor.py` | 0 no failing check; 1 any failing check; 2 manifest error or no project |
 | Hooks | allow and log-guard always exit 0, with a decision or nothing. Stop-guard and continue-only exit 0 to allow and 2 to block. Under Vibe the stop guard always exits 0 and prints a `deny` response to block. The continue-only guard's exit 2 denies there because its registration is `strict`. The Vibe spawn guard always exits 0 and prints a `deny` response to deny; its registration is `strict`, so a failing run denies as well. Under Codex CLI the stop guard exits 0 and prints a `block` decision to continue the session; it takes the project from its own location. The Codex agent guard exits 0 and prints a `deny` decision; on its own failure in `spawn` mode it denies. On Python older than 3.11 it exits 2 in every mode: the spawn registration refuses, and the other two turn the exit into a pass. The rules-file guard always exits 0, its stdout a plain-text notice added to the session context. Claude Code treats 2 as the blocking exit whose stderr reaches the model; any other non-zero exit is a non-blocking error |
 | `verify-harness.py` | 0 pass; 1 any failure or a refused `--quick`; 2 usage |

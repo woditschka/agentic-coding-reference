@@ -20,7 +20,7 @@ Generic Stack Template: Materialized starting point for the technology-free gene
 
 This project was scaffolded from the harness's **generic stack** — the technology-free template installed when no specific stack (Go, Java/Spring Boot, …) is detected. The pipeline, agents, and skills are complete and stack-agnostic. To make them drive this project's technology, fill in the binding surface — and nothing else:
 
-1. **Bind the lifecycle verbs.** Implement the verb functions in [`scripts/stack.sh`](scripts/stack.sh) — `verb_deps`, `verb_format`, `verb_lint`, `verb_test`, `verb_build`. Until a verb is bound it fails the gate by design.
+1. **Bind the lifecycle verbs.** Implement the verb functions in [`scripts/stack.sh`](scripts/stack.sh) — `verb_check_dependencies`, `verb_check_format`, `verb_lint`, `verb_test`, `verb_build`, then `verb_apply_fixes`, `verb_scan_vulnerabilities` and `verb_clean`. Until a verb is bound it fails the gate by design.
 2. **Specialize the briefs.** Fill the realization sections of `docs/testing-principles.md`, `docs/architecture-principles.md`, `docs/security-principles.md`, and the `docs/prd.md`, `docs/system-design.md`, `docs/ubiquitous-language.md` scaffolds.
 3. **Fill the toolchain and layout.** Complete the Toolchain table below and the classification rules in [`scripts/layout.toml`](scripts/layout.toml).
 
@@ -175,9 +175,11 @@ Fill in the tools, versions, and install steps this stack depends on. The pipeli
 The quality gate runs through one project API — the lifecycle verbs, never a tool name:
 
 ```bash
-scripts/agent-team/gate.sh verify    # run the whole gate: deps, format, lint, test, build
-scripts/agent-team/gate.sh test      # run a single verb
-scripts/agent-team/gate.sh list      # print the canonical verb surface
+scripts/agent-team/gate.sh verify                 # the build checks: check-dependencies, check-format, lint, test, build
+scripts/agent-team/gate.sh verify --feature <id>  # the full gate: the build checks and the harness's own
+scripts/agent-team/gate.sh test <name>            # one test; without a name, all of them
+scripts/agent-team/gate.sh apply-fixes            # write formatting and safe lint fixes
+scripts/agent-team/gate.sh list                   # print every verb
 ```
 
 Bind each verb to this stack's real commands by editing the `verb_*` functions in [`scripts/stack.sh`](scripts/stack.sh). `scripts/agent-team/gate.sh` is harness-owned and replaced on upgrade; do not edit it.
@@ -204,7 +206,7 @@ See the `handoff-append` skill's `scratch-contract.md` for structure, file lifec
 
 ## Quality Gate
 
-Before code review, run `scripts/agent-team/gate.sh verify`. Every lifecycle verb must pass, plus the design-doc sync (`python3 scripts/agent-team/grading.py contracts-sync --feature <req_id>`), the conventions map (`python3 scripts/agent-team/grading.py conventions-map`), the autofix audit (`python3 scripts/agent-team/handoff.py audit-autofix`) and the handoff-log validation (`python3 scripts/agent-team/handoff.py validate`), before invoking reviewers — the `code-quality-gate` skill owns the procedure. An unbound verb fails the gate by design — bind it in `scripts/stack.sh`.
+Before code review, run `scripts/agent-team/gate.sh verify --feature <req_id>`. It runs the build checks, the handoff-log validation, the autofix audit and the design-doc sync. Run the conventions map beside it (`python3 scripts/agent-team/grading.py conventions-map`). Every check must pass before invoking reviewers — the `code-quality-gate` skill owns the procedure. An unbound verb fails the gate by design — bind it in `scripts/stack.sh`.
 
 ## Documentation Updates
 

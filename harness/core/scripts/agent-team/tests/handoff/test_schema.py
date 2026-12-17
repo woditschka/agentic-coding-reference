@@ -542,6 +542,18 @@ class LayoutSourcing(unittest.TestCase):
             sourced["properties"]["verbs"]["items"]["enum"], ["build", "test"]
         )
 
+    def test_a_renamed_check_is_read_under_both_names(self):
+        for listed in ("deps", "check-dependencies"):
+            with self.subTest(listed=listed):
+                sourced = with_layout_sources(
+                    ENUMFROM_SCHEMA, {"gate": {"verbs": [listed, "test"]}}
+                )
+
+                self.assertEqual(
+                    {"deps", "check-dependencies", "test"},
+                    set(sourced["properties"]["verbs"]["items"]["enum"]),
+                )
+
     def test_enum_from_refuses_a_declared_key_that_is_no_list_of_strings(self):
         for verbs in ([], "test", [1, 2], ["build", 3], {"a": 1}):
             with self.subTest(verbs=verbs):

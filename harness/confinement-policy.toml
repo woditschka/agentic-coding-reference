@@ -47,6 +47,10 @@ path = "harness/core/.claude/hooks/intake-stop-guard.py"
 why  = ".scratch/stop-guard.json, the session, its nudge count and the ledger position of the last nudge"
 
 [[sanctioned_writer]]
+path = "harness/core/scripts/agent-team/bounded_check.py"
+why  = ".scratch/check-turn, one line naming the check that runs; never through a link at the folder or the file. The other opens read the project directory, which carries the lock, and the null device"
+
+[[sanctioned_writer]]
 path = "harness/core/scripts/agent-team/changeset/git_facts.py"
 why  = ".scratch/tmp throwaway git index"
 
@@ -72,6 +76,11 @@ why    = "the shipped git gateway: every engine starts git here, an argument lis
 path   = "harness/core/scripts/agent-team/backlog.py"
 spawns = ["bash"]
 why    = "the outer loop's candidate set: bash sources the project-owned scripts/backlog.sh connector (argv-passed path and id, never interpolated)"
+
+[[sanctioned_spawner]]
+path   = "harness/core/scripts/agent-team/bounded_check.py"
+spawns = ["bash"]
+why    = "runs one check of the project: bash starts the script gate.sh names, with the verb and its arguments as an argument list, in a process group it can stop at the project's limit"
 
 [[sanctioned_spawner]]
 path   = "harness/contract-nets.py"

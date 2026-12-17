@@ -50,8 +50,8 @@ mv "$T/scripts/stack.sh.bak" "$T/scripts/stack.sh"
 # --- 3. passes once every verb is bound ---
 cat > "$T/scripts/stack.sh" <<'EOF'
 #!/usr/bin/env bash
-verb_deps()   { return 0; }
-verb_format() { return 0; }
+verb_check_dependencies() { return 0; }
+verb_check_format() { return 0; }
 verb_lint()   { return 0; }
 verb_test()   { return 0; }
 verb_build()  { return 0; }
@@ -65,8 +65,8 @@ fi
 # --- 3b. a verb that calls `exit` (not `return`) cannot short-circuit verify ---
 cat > "$T/scripts/stack.sh" <<'EOF'
 #!/usr/bin/env bash
-verb_deps()   { return 0; }
-verb_format() { return 0; }
+verb_check_dependencies() { return 0; }
+verb_check_format() { return 0; }
 verb_lint()   { exit 0; }   # bad author: exit instead of return
 verb_test()   { false; }    # a real failure AFTER the exit-verb
 verb_build()  { return 0; }
@@ -77,6 +77,97 @@ if [ "$rc" -ne 0 ] && grep -q '== test ==' <<<"$out" && grep -q '== build ==' <<
 else
   echo "FAIL a verb's exit short-circuited verify (later verbs skipped or gate passed)"; printf '%s\n' "$out"; fail=1
 fi
+
+# --- 3c. gate.sh hands a check over once, from any spelling of its path, with
+# or without a layout file, and a verb may call it again ---
+cat > "$T/scripts/stack.sh" <<'EOF'
+#!/usr/bin/env bash
+verb_check_dependencies() { echo ran >> ran; }
+verb_check_format() { return 0; }
+verb_lint()   { scripts/agent-team/gate.sh check-dependencies; }
+verb_test()   { sleep 600; }
+verb_build()  { return 0; }
+EOF
+printf '\n[checks]\nmax_shutdown_seconds = 1\n[checks.max_duration_seconds]\ndefault = 20\ntest = 1\n' >> "$T/scripts/layout.toml"
+ln -s "$T" "$T/linked"
+( cd / && "$T/linked/scripts/agent-team/gate.sh" lint >/dev/null 2>&1 ) && rc=0 || rc=$?
+if [ "$rc" -eq 0 ] && [ "$(wc -l < "$T/ran")" -eq 1 ]; then
+  echo "ok   a verb that calls gate.sh runs once, through a linked path"
+else
+  echo "FAIL a nested gate.sh call did not run exactly once (exit $rc)"; fail=1
+fi
+( cd "$T" && ./scripts/agent-team/gate.sh test >/dev/null 2>&1 ) && rc=0 || rc=$?
+if [ "$rc" -eq 124 ]; then
+  echo "ok   a verb past its limit is stopped with exit 124"
+else
+  echo "FAIL a verb past its limit exited $rc, not 124"; fail=1
+fi
+mv "$T/scripts/layout.toml" "$T/layout.kept"
+git -C "$T" init -q 2>/dev/null || true
+( cd "$T" && ./scripts/agent-team/gate.sh check-dependencies >/dev/null 2>&1 ) && rc=0 || rc=$?
+mv "$T/layout.kept" "$T/scripts/layout.toml"
+if [ "$rc" -eq 0 ]; then
+  echo "ok   a project without a layout file runs its checks"
+else
+  echo "FAIL gate.sh without a layout file exited $rc"; fail=1
+fi
+# On Windows the check runs without the runner, which cannot start there.
+mkdir "$T/windows"
+printf '#!/bin/sh\necho MINGW64_NT-10.0\n' > "$T/windows/uname"
+printf '#!/bin/sh\nexit 99\n' > "$T/windows/python3"
+chmod +x "$T/windows/uname" "$T/windows/python3"
+rm -f "$T/ran"
+out="$( cd "$T" && PATH="$T/windows:$PATH" ./scripts/agent-team/gate.sh check-dependencies 2>&1 )" && rc=0 || rc=$?
+if [ "$rc" -eq 0 ] && [ -f "$T/ran" ] && grep -q 'on Windows checks do not take turns' <<<"$out"; then
+  echo "ok   on Windows a check runs directly and says what it lacks"
+else
+  echo "FAIL the Windows fallback exited $rc: $out"; fail=1
+fi
+rm -rf "$T/linked" "$T/ran" "$T/.git" "$T/windows"
+
+# --- 3d. the verbs: former names, one named test, the full gate ---
+expect() {
+  # expect <label> <exit code> <text the output carries> <gate.sh arguments...>
+  local label="$1" want="$2" text="$3" out rc
+  shift 3
+  out="$( cd "$T" && ./scripts/agent-team/gate.sh "$@" 2>&1 )" && rc=0 || rc=$?
+  if [ "$rc" -eq "$want" ] && grep -qF -- "$text" <<<"$out"; then
+    echo "ok   $label"
+  else
+    echo "FAIL $label: exit $rc, output: $out"; fail=1
+  fi
+}
+# The variables are the dispatcher's own names: the project's must not reach them.
+cat > "$T/scripts/stack.sh" <<'EOF'
+#!/usr/bin/env bash
+here=/nowhere; feature=""; rc=0; cmd=list; CHECKS=()
+verb_deps()   { echo "former deps"; }
+verb_format() { echo "former format"; }
+verb_lint()   { return 0; }
+verb_test()   { echo "test: ${1:-all}"; }
+verb_build()  { return 0; }
+EOF
+expect "a verb bound under its former name runs" 0 "former deps" check-dependencies
+expect "a former name still calls its verb" 0 "former format" format
+expect "test hands on the one test's name" 0 "test: a name with spaces" test "a name with spaces"
+expect "a test's name cannot be an option of the build tool" 2 "usage" test --init-script=x
+expect "a verb that takes no argument refuses one" 2 "usage" lint extra
+expect "an unbound verb outside verify fails" 1 "not implemented yet" scan-vulnerabilities
+expect "verify alone names the full gate" 0 "the full gate is verify --feature" verify
+git -C "$T" init -q
+git -C "$T" add -A
+git -C "$T" -c user.name=t -c user.email=t@example.invalid commit -qm base
+expect "the full gate checks the design doc" 1 "gate: contracts-sync FAILED" verify --feature REQ-NONE-001
+cp -R "$T/docs" "$T/docs.kept"
+printf '\nREQ-ONE-001\n' | tee -a "$T/docs/prd.md" >> "$T/docs/system-design.md"
+git -C "$T" -c user.name=t -c user.email=t@example.invalid commit -qam req
+expect "the full gate passes for a recorded requirement, before any log" 0 "gate: quality gate passed" verify --feature REQ-ONE-001
+mkdir -p "$T/.scratch"
+echo 'not a record' > "$T/.scratch/handoff.jsonl"
+expect "the full gate fails on a broken handoff log" 1 "gate: handoff-log FAILED" verify --feature REQ-ONE-001
+rm -rf "$T/.git" "$T/.scratch" "$T/docs"
+mv "$T/docs.kept" "$T/docs"
+expect "list names every verb" 0 "apply-fixes" list
 
 # --- 4. doctor passes on the materialized briefs ---
 if ( cd "$T" && python3 scripts/agent-team/doctor.py check >/dev/null 2>&1 ); then

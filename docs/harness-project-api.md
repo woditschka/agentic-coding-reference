@@ -153,6 +153,22 @@ One more optional key, `auto_grade`, gates the terminal change-grader. It defaul
 
 Two more optional keys, `prd_max_words` and `system_design_max_words`, raise the doctor's word ceilings on `prd.md` (default 18000) and `system-design.md` (default 12000). Absent means the defaults. `/init` never writes them; a raised ceiling is a deliberate, reviewable edit. `[doctor]`
 
+### The `[checks]` table
+
+A separate optional `[checks]` table sets the limits `scripts/agent-team/gate.sh` runs a check under. The generic stack runs its checks through that script. Every time is in seconds, and `0` means no limit.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `max_wait_for_other_check_seconds` | 60 | How long a check waits for one already running. It is then not started, and exits with 75 |
+| `max_duration_seconds.default` | 900 | How long one call may run. It is then stopped, and exits with 124 |
+| `max_duration_seconds.<verb>` | the default | The same for one verb, `verify` included |
+| `max_shutdown_seconds` | 10 | How long a stopped check may take to end before it is killed. `0` keeps the default |
+| `can_run_beside_others` | none | The verbs that need no turn. Every other verb takes one |
+
+On Windows outside WSL 2 a check runs directly, without a turn and without a limit.
+
+An unusable value is named on stderr and its default holds. With `0` for both the wait and a check's duration, a check that never ends holds up every other one.
+
 ### The `[review]` table
 
 A separate optional `[review]` table configures risk-proportional review dispatch. It declares the review-surface globs (`docs`, `config`), the `size_threshold` line ceiling, the `surface_reviewers` surface→reviewer map, and `mode`. `mode` is either `risk` *(default)* or `always-full`, which reproduces the unconditional full battery: the engine plans it and `route` dispatches it whatever a plan record says. A `docs` glob classifies documentation file types only: `.md`, `.markdown`, `.txt`, `.adoc`, `.rst`, and the figure types `.png`, `.jpg`, `.jpeg`, `.gif`, `.svg`, `.drawio`. Any other file under it takes its other classification. A change that edits `scripts/layout.toml` or `scripts/agent-team/layout-defaults.toml` is reviewed by the full roster over the unfiltered change set. The `security_surface` probe, regexes over added and removed production lines, ships with the stack in `scripts/agent-team/layout-defaults.toml`. That file is harness-owned; the engine merges it under this table key by key, and a project declares the key here only to override the stack's list. A hit keeps the security reviewer on a high plan and on a planner-resolved gray plan. An empty list, shipped or declared, keeps it on every high and gray plan. An absent table uses the stack's shipped defaults, then the engine's; any unclassifiable input fails closed to the full roster. A malformed value fails loudly: no plan is appended, so `route` falls closed to the full battery. The table sizes when each reviewer runs, never roster membership. The four-reviewer floor is untouched, and `surface_reviewers` may name only roster members (the floor plus declared extras). See [Risk-Proportional Review Dispatch](adr/2026-06-18-the-reviewer-roster.md).
