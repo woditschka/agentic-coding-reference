@@ -1,0 +1,83 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "agentic-harness://schemas/scratch/build-pass.schema.json",
+  "title": "Quality-gate success record (build-pass)",
+  "description": "Appended by feature-implementer when the quality gate — the command and verb vocabulary are declared in scripts/layout.toml [gate] — passes. Replaces the legacy 'delete build-failure.md on success' semantics: append-only requires an explicit success marker so the coordinator can route to reviewers based on the latest build-* record being a pass. The retry trail (preceding build-failure records) is preserved for diagnostic purposes.",
+  "type": "object",
+  "required": [
+    "type",
+    "req_id",
+    "ts",
+    "author",
+    "gate_checks_run"
+  ],
+  "properties": {
+    "type": {
+      "const": "build-pass"
+    },
+    "req_id": {
+      "type": "string",
+      "pattern": "^REQ-[A-Z]+-[0-9]{3}$"
+    },
+    "ts": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "author": {
+      "const": "feature-implementer"
+    },
+    "gate_checks_run": {
+      "description": "Which gate verbs ran and passed. Required: build-pass gates the reviewer fan-out, so the record carries a machine-checkable trace of the gate sequence — a build-failure names its failed_check for the same reason. The verb vocabulary is the project's layout.toml [gate] verbs (enumFrom); with no [gate] table the vocabulary check is skipped, never blocking.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enumFrom": "gate.verbs"
+      },
+      "minItems": 1
+    },
+    "duration_seconds": {
+      "description": "Wall-clock time spent in the gate. Optional, useful for monitoring.",
+      "type": "number",
+      "minimum": 0
+    },
+    "coverage": {
+      "description": "The coverage trace: which tests prove each obligation of the slice. One item per acceptance criterion of the slice's latest prd-entry and one per numbered edge case of the requirement's group in docs/prd.md. Optional in the schema so a ledger recorded without it validates; the append gate requires a complete trace for a slice with a prd-entry and names each gap. Every build-pass of a fix round carries the full trace; the latest one counts.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "criterion": {
+            "description": "1-based index into the prd-entry's acceptance_criteria. An item names a criterion or an edge case, never both.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "edge_case": {
+            "description": "The number of a numbered edge case in the requirement's group in docs/prd.md.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "tests": {
+            "description": "The test functions that prove the criterion or edge case. Each matches the test_name_pattern from scripts/layout.toml and is defined in a file under the layout's test globs.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "patternFrom": "test_name_pattern"
+            }
+          },
+          "reason": {
+            "description": "In place of tests. On an edge case: why the case is outside this slice. On a criterion: how it is proven where no test can prove it, as in a documentation, schema, or configuration slice. The test reviewer judges every reason.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          }
+        }
+      }
+    },
+    "cycles": {
+      "description": "The red-green-refactor cycles the appending dispatch ran; 0 for a fix round that changed no behavior. Optional. Every dispatch counts its own, so a slice's total is the sum over its build-pass and build-failure records. The sum is a lower bound: a dispatch truncated without a record leaves nothing to count. It is the slice-size signal's raw input; no router or report reads it yet.",
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}
