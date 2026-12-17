@@ -246,10 +246,10 @@ if [ -f "$here/prune-retired.py" ] && [ -f "$here/retired-paths.txt" ]; then
 fi
 
 # Keep the engines untracked — the marketplace channel's doctor invariant. The
-# bundled refresh ensures every harness runtime path present, additively: a fresh
+# bundled refresh ensures every harness runtime path present: a fresh
 # install gains the whole block, and a plugin UPGRADE that added a runtime path
 # reaches an already-installed project (the append-once freeze this replaces did
-# not). Ensure-present only — a project's own ignores are never touched. This is
+# not). A project's own ignores are never touched. This is
 # the marketplace equivalent of materialize.py's Tier-1 refresh on the copy
 # channel; it re-runs on every setup, like the managed-chapters refresh below.
 gi="$target/.gitignore"

@@ -105,6 +105,14 @@ class IgnoreFile(unittest.TestCase):
             track_runtime(".scratch/\n.claude/agents/*\n", shipped), ".scratch/\n"
         )
 
+    def test_the_engine_lines_of_either_form_are_dropped(self):
+        for line in ("scripts/agent-team/*", "scripts/agent-team/handoff.py"):
+            with self.subTest(line=line):
+                self.assertEqual(
+                    track_runtime(f"{line}\nscripts/mine.log\n", self.BLOCK),
+                    "scripts/mine.log\n",
+                )
+
     def test_a_block_without_a_runtime_section_is_refused(self):
         with self.assertRaises(RuntimeError):
             track_runtime("build/\n", "# Ledger\n.scratch/\n")

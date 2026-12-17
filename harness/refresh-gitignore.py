@@ -9,10 +9,14 @@ metadata. Any other word ensures every line of the block, as the suites block
 needs on the copy channel. The
 marker-free analogue of the chapter refresh: ownership is exact match
 against the shipped block, so no sentinel and no recorded version enter the
-project file. Ensure-present only: a missing line is appended, and a
-project's own ignores and re-includes are never touched. Stdlib only.
+project file. A missing line is appended, and a project's own ignores and
+re-includes are never touched. One migration removes lines: releases up to
+v0.6.6 listed each file of scripts/agent-team/, and the one line for the
+folder takes their place, down to the project's first re-include of a path in
+that folder. Stdlib only.
 """
 
+import re
 import sys
 from pathlib import Path
 
@@ -31,6 +35,13 @@ HEADER = (
 )
 MARKER = "harness runtime"
 
+# The folder holds the engines and nothing of the project's.
+ENGINE_FOLDER = "scripts/agent-team/"
+ENGINE_LINE = f"{ENGINE_FOLDER}*"
+# The copy channel's line for the installed suites, which is no engine file's.
+SUITES_LINE = f"{ENGINE_FOLDER}tests/"
+ENGINE_REINCLUDE = re.compile(rf"!/?{re.escape(ENGINE_FOLDER)}").match
+
 
 def desired_lines(template_text: str, channel: str) -> list[str]:
     """Return the template lines this channel must carry, comments and blanks skipped."""
@@ -44,11 +55,32 @@ def desired_lines(template_text: str, channel: str) -> list[str]:
     return lines
 
 
+def with_one_engine_line(text: str) -> tuple[str, int]:
+    """Name the engine folder once, and return the new text with the number of lines that replaces."""
+    # Git lets the last match win, so a line below a project's own re-include
+    # stays as it is, and the folder's line goes above the re-include.
+    lines = text.splitlines(keepends=True)
+    bare = [line.rstrip() for line in lines]
+    end = next((i for i, line in enumerate(bare) if ENGINE_REINCLUDE(line)), len(bare))
+    listed = [
+        i
+        for i, line in enumerate(bare[:end])
+        if line.startswith(ENGINE_FOLDER) and line not in (ENGINE_LINE, SUITES_LINE)
+    ]
+    if ENGINE_LINE not in bare and (listed or end < len(bare)):
+        lines.insert(listed[0] if listed else end, f"{ENGINE_LINE}\n")
+        listed = [i + 1 for i in listed]
+    dropped = set(listed)
+    return "".join(line for i, line in enumerate(lines) if i not in dropped), len(
+        listed
+    )
+
+
 def refreshed_text(
     existing_text: str, template_text: str, channel: str
 ) -> tuple[str, int]:
     """Return the target's new content and the number of lines appended."""
-    existing = set(existing_text.splitlines())
+    existing = {line.rstrip() for line in existing_text.splitlines()}
     missing = [
         line for line in desired_lines(template_text, channel) if line not in existing
     ]
@@ -93,13 +125,18 @@ def main(argv: list[str]) -> int:
             file=sys.stderr,
         )
         return FAILURE_EXIT
-    existing_text = target.read_text(encoding="utf-8") if target.is_file() else ""
-    out, added = refreshed_text(
-        existing_text, source.read_text(encoding="utf-8"), channel
-    )
-    if added or not target.is_file():
+    existing = target.read_text(encoding="utf-8") if target.is_file() else ""
+    text = existing
+    block = source.read_text(encoding="utf-8")
+    replaced = 0
+    if ENGINE_LINE in desired_lines(block, channel):
+        text, replaced = with_one_engine_line(text)
+    out, added = refreshed_text(text, block, channel)
+    if out != existing or not target.is_file():
         target.write_text(out, encoding="utf-8")
     print(f"gitignore: {added} path(s) added")
+    if replaced:
+        print(f"gitignore: {ENGINE_LINE} replaces {replaced} line(s)")
     return 0
 
 

@@ -147,7 +147,7 @@ class RosterParity(unittest.TestCase):
         self.assertEqual(dirs, expected)
         self.assertIn(".claude/skills", dirs)
         self.assertIn("schemas/scratch", dirs)
-        self.assertNotIn("scripts/agent-team/handoff.py", dirs)
+        self.assertIn("scripts/agent-team", dirs)
 
     def test_gitignore_runtime_matches_doctor_runtime_paths(self):
         template = (ROOT / "init/core/gitignore-runtime.txt").read_text(
@@ -162,19 +162,21 @@ class RosterParity(unittest.TestCase):
         )
         self.assertEqual(gi_paths, sorted(set(doctor.RUNTIME_PATHS)))
 
-    def test_every_shipped_script_is_in_doctor_runtime_paths(self):
-        # The path below scripts/ is kept, not the basename: flattening would
-        # let a subdirectory file hide behind a same-named top-level entry.
-        shipped = set()
-        for scripts_dir in [
-            ROOT / "core/scripts",
-            *(ROOT / "stacks").glob("*/scripts"),
-        ]:
-            for f in scripts_dir.rglob("*"):
-                if f.is_file() and f.suffix != ".pyc" and "__pycache__" not in f.parts:
-                    shipped.add(f"scripts/{f.relative_to(scripts_dir).as_posix()}")
-        doctor_scripts = {p for p in doctor.RUNTIME_PATHS if p.startswith("scripts/")}
-        self.assertEqual(shipped, doctor_scripts)
+    def test_every_shipped_script_sits_under_the_engine_folder(self):
+        # The doctor's roster and the ignore block name the folder alone.
+        outside = [
+            f.relative_to(ROOT).as_posix()
+            for scripts_dir in [
+                ROOT / "core/scripts",
+                *(ROOT / "stacks").glob("*/scripts"),
+            ]
+            for f in scripts_dir.rglob("*")
+            if f.is_file()
+            and "__pycache__" not in f.parts
+            and f.relative_to(scripts_dir).parts[0] != "agent-team"
+        ]
+        self.assertEqual(outside, [])
+        self.assertIn("scripts/agent-team", doctor.RUNTIME_PATHS)
 
     def test_tool_registry_surfaces_covered_by_doctor_runtime_paths(self):
         for tool, row in registry.TOOLS.items():

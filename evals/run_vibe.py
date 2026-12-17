@@ -144,6 +144,7 @@ SETUP_TIMEOUT_S = 600
 # opens with this comment.
 RUNTIME_IGNORE_BLOCK = Path("harness") / "init" / "core" / "gitignore-runtime.txt"
 RUNTIME_SECTION = "# harness runtime"
+ENGINE_FOLDER = "scripts/agent-team/"
 
 # The bench's entry text opens with how the plugin channel installs the
 # harness. A copy-channel workspace carries the runtime in the project, so
@@ -447,10 +448,12 @@ def track_runtime(gitignore_text: str, block_text: str) -> str:
             runtime.add(line.strip())
     if not runtime:
         raise RuntimeError("the shipped ignore block names no runtime section")
+    # A release names the engine folder once or file by file, and the fixture
+    # may sit on the other form.
     return "".join(
         line
         for line in gitignore_text.splitlines(keepends=True)
-        if line.strip() not in runtime
+        if line.strip() not in runtime and not line.startswith(ENGINE_FOLDER)
     )
 
 

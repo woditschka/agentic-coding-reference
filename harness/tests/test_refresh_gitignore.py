@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The gitignore refresh: channel-aware ensure-present lines under a one-time header, never removing anything."""
+"""The gitignore refresh: channel-aware ensure-present lines under a one-time header, and one line for the engine folder."""
 
 import subprocess
 import sys
@@ -14,19 +14,20 @@ _SCRIPT = ROOT / "refresh-gitignore.py"
 rg = load("refresh_gitignore", "refresh-gitignore.py")
 
 COPY = "copy"
+ENGINES = "scripts/agent-team/"
 MANIFEST = "manifest"
 OFFCOPY_CHANNELS = (MANIFEST, "marketplace")
 TEMPLATE = (
     "# Handoff ledger\n.scratch/\n\n"
     "# Operating-system metadata\n.DS_Store\n\n"
-    "# Harness runtime\n.claude/skills/*\nscripts/agent-team/handoff.py\n"
+    "# Harness runtime\n.claude/skills/*\nscripts/agent-team/*\n"
 )
 COPY_LINES = [".scratch/", ".DS_Store"]
 OFFCOPY_LINES = [
     ".scratch/",
     ".DS_Store",
     ".claude/skills/*",
-    "scripts/agent-team/handoff.py",
+    "scripts/agent-team/*",
 ]
 
 
@@ -55,7 +56,7 @@ class RefreshedText(unittest.TestCase):
         self.assertEqual(added, len(OFFCOPY_LINES))
         self.assertIn(rg.HEADER, out)
         self.assertIn(".scratch/\n", out)
-        self.assertTrue(out.endswith("scripts/agent-team/handoff.py\n"))
+        self.assertTrue(out.endswith("scripts/agent-team/*\n"))
 
     def test_existing_lines_are_not_duplicated(self):
         first, _ = rg.refreshed_text("", TEMPLATE, MANIFEST)
@@ -108,6 +109,87 @@ class RefreshedText(unittest.TestCase):
         self.assertEqual(added, len(COPY_LINES))
 
 
+class OneEngineLine(unittest.TestCase):
+    """The lines a release up to v0.6.6 wrote for each engine file become the folder's one."""
+
+    LISTED = (
+        "build/\n"
+        "schemas/scratch/*\n"
+        "scripts/agent-team/handoff.py\n"
+        "scripts/agent-team/handoff/view.py\n"
+        "scripts/agent-team/tests/test_handoff.py\n"
+        "!.claude/skills/my-extension/\n"
+        "scripts/my-tool.log\n"
+    )
+
+    def test_the_folder_line_takes_the_place_of_the_listed_files(self):
+        out, replaced = rg.with_one_engine_line(self.LISTED)
+        self.assertEqual(replaced, 3)
+        self.assertEqual(
+            out,
+            "build/\nschemas/scratch/*\nscripts/agent-team/*\n"
+            "!.claude/skills/my-extension/\nscripts/my-tool.log\n",
+        )
+
+    def test_a_second_run_changes_nothing(self):
+        once, _ = rg.with_one_engine_line(self.LISTED)
+        self.assertEqual(rg.with_one_engine_line(once), (once, 0))
+
+    def test_listed_files_beside_the_folder_line_leave_one_line(self):
+        text = "scripts/agent-team/*\nscripts/agent-team/handoff.py"
+        self.assertEqual(rg.with_one_engine_line(text), ("scripts/agent-team/*\n", 1))
+
+    def test_the_folder_line_keeps_its_place_below_a_suites_line(self):
+        text = (
+            "scripts/agent-team/tests/\n# Harness runtime\n"
+            "scripts/agent-team/handoff.py\n"
+        )
+        self.assertEqual(
+            rg.with_one_engine_line(text),
+            (
+                "scripts/agent-team/tests/\n# Harness runtime\nscripts/agent-team/*\n",
+                1,
+            ),
+        )
+
+    def test_what_git_ignores_of_the_projects_own_stays_the_same(self):
+        listed = "scripts/agent-team/handoff.py\n"
+        cases = {
+            "a path below a re-included folder": (
+                listed + "!scripts/agent-team/mine/\nscripts/agent-team/mine/cache/\n",
+                {"mine/a.py": False, "mine/cache/b": True, "handoff.py": True},
+            ),
+            "a nested re-include": (
+                "scripts/agent-team/*\n!scripts/agent-team/handoff/\n"
+                "scripts/agent-team/handoff/*\n!scripts/agent-team/handoff/mine.py\n",
+                {"handoff/mine.py": False, "handoff/text.py": True},
+            ),
+            "a re-include above the listed files": (
+                "!scripts/agent-team/mine.py\n" + listed,
+                {"mine.py": False, "handoff.py": True, "gate.py": True},
+            ),
+            "a re-include alone": (
+                "!/scripts/agent-team/mine.py",
+                {"mine.py": False, "handoff.py": True},
+            ),
+        }
+        for name, (text, ignored) in cases.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as td:
+                subprocess.run(["git", "init", "-q", td], check=True)
+                migrated, _ = rg.with_one_engine_line(text)
+                out, _ = rg.refreshed_text(migrated, TEMPLATE, MANIFEST)
+                (Path(td) / ".gitignore").write_text(out, encoding="utf-8")
+                for path, expected in ignored.items():
+                    answer = subprocess.run(
+                        ["git", "-C", td, "check-ignore", "-q", ENGINES + path],
+                        check=False,
+                    )
+                    self.assertEqual(answer.returncode == 0, expected, path)
+
+    def test_a_file_without_engine_lines_is_untouched(self):
+        self.assertEqual(rg.with_one_engine_line("build/"), ("build/", 0))
+
+
 class CommandLineContract(unittest.TestCase):
     def run_script(self, *args):
         return subprocess.run(
@@ -154,6 +236,28 @@ class CommandLineContract(unittest.TestCase):
                 f"gitignore: {len(OFFCOPY_LINES)} path(s) added",
             )
             self.assertTrue(target.is_file())
+
+    def test_an_install_off_the_copy_channel_migrates_the_listed_files(self):
+        suites = "# suites\nscripts/agent-team/tests/\n"
+        listed = "scripts/agent-team/handoff.py\nscripts/agent-team/handoff/view.py\n"
+        cases = (
+            (MANIFEST, TEMPLATE, False),
+            ("marketplace", TEMPLATE, False),
+            # The copy channel commits the engines and ignores its suites.
+            (COPY, TEMPLATE, True),
+            ("suites", suites, True),
+        )
+        for channel, block, kept in cases:
+            with self.subTest(channel=channel), tempfile.TemporaryDirectory() as td:
+                template, target = Path(td) / "block.txt", Path(td) / ".gitignore"
+                template.write_text(block, encoding="utf-8")
+                target.write_text(listed, encoding="utf-8")
+                result = self.run_script(str(target), str(template), channel)
+                self.assertEqual(result.returncode, 0)
+                after = target.read_text(encoding="utf-8")
+                self.assertEqual(listed in after, kept)
+                self.assertEqual("scripts/agent-team/*\n" in after, not kept)
+                self.assertEqual("replaces 2 line(s)" in result.stdout, not kept)
 
     def test_a_missing_block_source_fails_loud(self):
         with tempfile.TemporaryDirectory() as td:

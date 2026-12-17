@@ -35,7 +35,7 @@ UNKNOWN_CHANNEL = "floppy"
 SLUGS_OUTSIDE_REGISTRY = ("java", "", "..", "../core", "/etc")
 LEGACY_LAYOUT = 'test_name_pattern = "^Test"\n'
 LEDGER_IGNORE = ".scratch/"
-A_RUNTIME_IGNORE = "scripts/agent-team/doctor.py"
+A_RUNTIME_IGNORE = "scripts/agent-team/*"
 RUNTIME_SKILLS_IGNORE = ".claude/skills/*"
 LOCAL_FILE_IGNORES = (".claude/worktrees/", "__pycache__/", ".DS_Store")
 MANAGED_CHAPTER = "## Agent Usage (Mandatory)"

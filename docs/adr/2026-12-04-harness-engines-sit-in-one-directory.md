@@ -84,7 +84,7 @@ Recorded ledgers and earlier decision records keep the paths they were written w
 
 - The ask rule was observed on Claude Code 2.1.337 on 2026-12-05: three edits under `scripts/agent-team/` each met a prompt offering yes and no only. Whether those sessions ran in accept-edits mode was not recorded, and the rule's behaviour in auto mode is not documented.
 - A script a session runs can still overwrite an engine, a sandboxed command included. The stop guard in `.claude/hooks/` runs the router from the engine directory as a host process, so an overwritten router runs outside the sandbox at the next stop. That held before this decision, and the ask rule does not close it.
-- The runtime roster still names each engine file. One directory entry would do; the roster is also the list the review planner reads, so the change is its own step.
+- The runtime roster still names each engine file. One directory entry would do; the roster is also the list the review planner reads, so the change is its own step. *Closed 2026-12-17: the roster and the ignore block name the folder, and an install replaces the lines an older release wrote for each file.*
 - The release-upgrade suite upgrades a project from two tagged releases on the copy and manifest channels and holds the doctor green. Listing a former engine as retired is held by the materialize suite, and its prune by the marketplace acceptance suite. One installed project has been migrated by hand at the time of writing.
 
 ## Implementation

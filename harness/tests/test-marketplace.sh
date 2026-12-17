@@ -510,17 +510,21 @@ install_sim() {
   done
 
   # setup.sh must ENSURE the .gitignore runtime paths present on every re-run —
-  # the upgrade path. Drop a runtime path and add a project ignore, re-run setup,
-  # and confirm the path is re-ensured while the project's own line survives (the
-  # append-once freeze this replaces would have left the dropped path missing).
-  printf 'my-own-secret/\n' >> "$consumer/.gitignore"
-  grep -vxF 'scripts/agent-team/doctor.py' "$consumer/.gitignore" > "$consumer/.gitignore.x" \
+  # the upgrade path. Drop a runtime path, list two engine files the way releases
+  # up to v0.6.6 did and add a project ignore, then re-run setup. The path is
+  # re-ensured, the folder's one line replaces the listed files, and the
+  # project's own line survives.
+  grep -vxF -e 'schemas/scratch/*' -e 'scripts/agent-team/*' "$consumer/.gitignore" > "$consumer/.gitignore.x" \
     && mv "$consumer/.gitignore.x" "$consumer/.gitignore"
+  printf '%s\n' scripts/agent-team/doctor.py scripts/agent-team/handoff.py my-own-secret/ >> "$consumer/.gitignore"
   if ! bash "$cache/setup.sh" "$consumer" >/dev/null 2>&1; then
     echo "FAIL[$plugin]: setup.sh re-run (gitignore re-ensure) exited non-zero" >&2; fail=1; return
   fi
-  if ! grep -qxF 'scripts/agent-team/doctor.py' "$consumer/.gitignore"; then
+  if ! grep -qxF 'schemas/scratch/*' "$consumer/.gitignore"; then
     echo "FAIL[$plugin]: setup.sh did not re-ensure a dropped runtime path (upgrade freeze)" >&2; fail=1; return
+  fi
+  if [ "$(grep -F 'scripts/agent-team/' "$consumer/.gitignore")" != 'scripts/agent-team/*' ]; then
+    echo "FAIL[$plugin]: setup.sh did not replace the listed engine files with the folder's line" >&2; fail=1; return
   fi
   if [ "$(grep -cxF 'my-own-secret/' "$consumer/.gitignore" || true)" != 1 ]; then
     echo "FAIL[$plugin]: setup.sh lost or duplicated a project .gitignore line" >&2; fail=1; return

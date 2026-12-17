@@ -100,7 +100,7 @@ Every import edge under `core/scripts` is declared in the battery's allow table 
 | `skills_tree.py` | library | Where an install puts the skills: the source prefix mapped to `.agents/skills`, the one move of an older install, and the rewrite of Claude Code's copy |
 | `materialize.py` | application | Copy core then the stack slice into a target, channel- and tool-aware; report extras; delete only a symlink between the two rules-file names and a `.claude/skills` it rewrites or retires |
 | `init.py` | application | Scaffold the project-owned files; never overwrite |
-| `refresh-settings.py`, `refresh-gitignore.py`, `rules-file/refresh-chapters.py` | applications | Ensure-present refreshers of the three project-owned files the harness co-owns |
+| `refresh-settings.py`, `refresh-gitignore.py`, `rules-file/refresh-chapters.py` | applications | Refreshers of the three project-owned files the harness co-owns: each adds what is missing, and the ignore refresh also replaces the lines that named single engine files |
 | `rules-file/migrate-rules-file.py` | application | Fold a legacy `CLAUDE.md` into `AGENTS.md`: one rename, refused when two authored files exist |
 | `render-agent-mirrors.py` | application | Render the per-tool agent bodies from each `.claude` base; prune orphans |
 | `render-route-rules.py`, `render-adr-index.py` | applications | Generate the route-rule inventory and the ADR index from their sources; `--check` detects drift |

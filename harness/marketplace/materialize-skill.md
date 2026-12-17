@@ -82,7 +82,7 @@ A unit of the third source that the plugin ships is a leftover: propose its remo
 
 ## Step 6 in the plugin
 
-A confirmed leftover that git does not track is removed with `rm`, and that removal is permanent. The engine files are gitignored by name, so most leftovers there are untracked. A leftover that git tracks is removed with `git rm -r --ignore-unmatch <paths>`, the listed paths only, which stages the deletion for the project's next commit.
+A confirmed leftover that git does not track is removed with `rm`, and that removal is permanent. The engine folder is gitignored, so a leftover there is untracked. A leftover that git tracks is removed with `git rm -r --ignore-unmatch <paths>`, the listed paths only, which stages the deletion for the project's next commit.
 
 A file the user keeps from the engine directories is moved out of them, beside `scripts/agent-team/` for a script. A skill or agent of the project's own is kept where it is and declared, after a yes. Add its path to `[harness] extensions` in `scripts/layout.toml`, and one line to `.gitignore` below the runtime block, so git tracks it: `!<path>/` for a folder, `!<path>` for a file. The pruner and the doctor both honour the entry.
 

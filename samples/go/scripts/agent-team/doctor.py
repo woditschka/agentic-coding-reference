@@ -327,103 +327,7 @@ RUNTIME_PATHS = [
     ".codex/agents",
     ".codex/hooks",
     "schemas/scratch",
-    "scripts/agent-team/build-tool.sh",
-    "scripts/agent-team/gate.sh",
-    "scripts/agent-team/layout-defaults.toml",
-    "scripts/agent-team/handoff.py",
-    "scripts/agent-team/handoff/__init__.py",
-    "scripts/agent-team/handoff/schema.py",
-    "scripts/agent-team/handoff/records.py",
-    "scripts/agent-team/handoff/ledger.py",
-    "scripts/agent-team/handoff/text.py",
-    "scripts/agent-team/handoff/timestamps.py",
-    "scripts/agent-team/handoff/cost.py",
-    "scripts/agent-team/handoff/findings.py",
-    "scripts/agent-team/handoff/tiers.py",
-    "scripts/agent-team/handoff/roster.py",
-    "scripts/agent-team/handoff/ladder.py",
-    "scripts/agent-team/handoff/scope_lock.py",
-    "scripts/agent-team/handoff/repository.py",
-    "scripts/agent-team/handoff/grading_engine.py",
-    "scripts/agent-team/handoff/non_goals.py",
-    "scripts/agent-team/handoff/autofix.py",
-    "scripts/agent-team/handoff/gates.py",
-    "scripts/agent-team/handoff/board.py",
-    "scripts/agent-team/handoff/routing.py",
-    "scripts/agent-team/handoff/view.py",
-    "scripts/agent-team/accounting.py",
-    "scripts/agent-team/project.py",
-    "scripts/agent-team/gitcall.py",
-    "scripts/agent-team/rewind_unpublished_commits.py",
-    "scripts/agent-team/backlog.py",
-    "scripts/agent-team/bounded_check.py",
-    "scripts/agent-team/changeset.py",
-    "scripts/agent-team/changeset/__init__.py",
-    "scripts/agent-team/changeset/config.py",
-    "scripts/agent-team/changeset/workspace.py",
-    "scripts/agent-team/changeset/git_facts.py",
-    "scripts/agent-team/changeset/baseline.py",
-    "scripts/agent-team/changeset/emit.py",
-    "scripts/agent-team/grading.py",
-    "scripts/agent-team/grading/__init__.py",
-    "scripts/agent-team/grading/config.py",
-    "scripts/agent-team/grading/features.py",
-    "scripts/agent-team/grading/handoff_facts.py",
-    "scripts/agent-team/grading/contracts.py",
-    "scripts/agent-team/grading/coverage.py",
-    "scripts/agent-team/grading/conventions.py",
-    "scripts/agent-team/grading/planner.py",
-    "scripts/agent-team/doctor.py",
-    "scripts/agent-team/doctor-expectations.toml",
-    "scripts/agent-team/tests/__init__.py",
-    "scripts/agent-team/tests/support.py",
-    "scripts/agent-team/tests/test_handoff.py",
-    "scripts/agent-team/tests/test_doctor.py",
-    "scripts/agent-team/tests/test_accounting.py",
-    "scripts/agent-team/tests/test_backlog.py",
-    "scripts/agent-team/tests/test_bounded_check.py",
-    "scripts/agent-team/tests/test_grading.py",
-    "scripts/agent-team/tests/test_changeset.py",
-    "scripts/agent-team/tests/test_review_baseline.py",
-    "scripts/agent-team/tests/test_append_hardening.py",
-    "scripts/agent-team/tests/test_project.py",
-    "scripts/agent-team/tests/test_gitcall.py",
-    "scripts/agent-team/tests/test_rewind_unpublished_commits.py",
-    "scripts/agent-team/tests/changeset/__init__.py",
-    "scripts/agent-team/tests/changeset/test_config.py",
-    "scripts/agent-team/tests/changeset/test_workspace.py",
-    "scripts/agent-team/tests/changeset/test_git_facts.py",
-    "scripts/agent-team/tests/changeset/test_emit.py",
-    "scripts/agent-team/tests/grading/__init__.py",
-    "scripts/agent-team/tests/grading/test_config.py",
-    "scripts/agent-team/tests/grading/test_config_layout.py",
-    "scripts/agent-team/tests/grading/test_features.py",
-    "scripts/agent-team/tests/grading/test_features_layout.py",
-    "scripts/agent-team/tests/grading/test_handoff_facts.py",
-    "scripts/agent-team/tests/grading/test_contracts.py",
-    "scripts/agent-team/tests/grading/test_coverage.py",
-    "scripts/agent-team/tests/grading/test_conventions.py",
-    "scripts/agent-team/tests/grading/test_planner.py",
-    "scripts/agent-team/tests/handoff/__init__.py",
-    "scripts/agent-team/tests/handoff/test_schema.py",
-    "scripts/agent-team/tests/handoff/test_records.py",
-    "scripts/agent-team/tests/handoff/test_ledger.py",
-    "scripts/agent-team/tests/handoff/test_routing_guarantees.py",
-    "scripts/agent-team/tests/handoff/test_text.py",
-    "scripts/agent-team/tests/handoff/test_timestamps.py",
-    "scripts/agent-team/tests/handoff/test_cost.py",
-    "scripts/agent-team/tests/handoff/test_board.py",
-    "scripts/agent-team/tests/handoff/test_findings.py",
-    "scripts/agent-team/tests/handoff/test_tiers.py",
-    "scripts/agent-team/tests/handoff/test_roster.py",
-    "scripts/agent-team/tests/handoff/test_ladder.py",
-    "scripts/agent-team/tests/handoff/test_scope_lock.py",
-    "scripts/agent-team/tests/handoff/test_repository.py",
-    "scripts/agent-team/tests/handoff/test_non_goals.py",
-    "scripts/agent-team/tests/handoff/test_autofix.py",
-    "scripts/agent-team/tests/handoff/test_gates.py",
-    "scripts/agent-team/tests/handoff/test_routing.py",
-    "scripts/agent-team/tests/handoff/test_view.py",
+    "scripts/agent-team",
 ]
 
 # Every roster reviewer states the dispatch-event contract; without
@@ -1066,14 +970,15 @@ def _committed_runtime(project: Project, extensions: Sequence[str]) -> Result:
             f"git ignores {len(ignored)} harness runtime file(s), so a commit "
             f"leaves them out of the copy channel: {_with_origins(project.root, ignored[:NAMED_PATHS])}. "
             "Remove those ignore lines (/materialize proposes it), "
-            "then commit the runtime.",
+            "then commit the runtime. Move a file that is the project's own "
+            "out of the harness's folders.",
         )
     return passed("channel", "copy channel: git ignores no harness runtime file")
 
 
 # The names an editor, a merge or the interpreter gives a file beside the
 # one it works on. The harness ships no file by such a name.
-EDITOR_LEFTOVER_SUFFIXES = (".pyc", "~", ".orig", ".rej", ".bak", ".swp")
+EDITOR_LEFTOVER_SUFFIXES = (".pyc", "~", ".orig", ".rej", ".bak", ".swp", "Thumbs.db")
 
 
 def _ignored_by_design(path: str, *, suites_ignored: bool) -> bool:
@@ -1149,8 +1054,8 @@ def _ignore_origins(root: Path, paths: Sequence[str]) -> dict[str, str]:
 def _ignored_runtime(root: Path) -> list[str] | None:
     # Git's own evaluation: an ignore file at any level and a re-include
     # line both decide, and a tracked file is never listed. The roster names
-    # each engine file and each runtime folder, so a listed path is a runtime
-    # file whatever rule ignores it; the caller sets aside a stray name.
+    # the folders the harness owns, so a listed path is a runtime file whatever
+    # rule ignores it; the caller sets aside a stray name.
     return _git_listed(gitcall.ignored_untracked_files, root, RUNTIME_PATHS)
 
 

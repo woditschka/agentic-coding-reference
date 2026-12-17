@@ -72,7 +72,7 @@ class DoctorRoster(unittest.TestCase):
     def test_the_roster_reads_from_the_doctor(self):
         paths = rgb.runtime_paths(rgb.DOCTOR)
 
-        self.assertIn("scripts/agent-team/handoff.py", paths)
+        self.assertIn("scripts/agent-team", paths)
         self.assertIn(".claude/skills", paths)
 
     def test_a_doctor_without_a_roster_is_an_error(self):
