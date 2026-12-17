@@ -78,7 +78,7 @@ UNLISTED_NOTICE = (
     "{count} file(s) or folder(s) in scripts/agent-team/ or schemas/scratch/ are "
     "not the plugin's, and setup leaves them in place: {names}. Until each is gone, the handoff "
     "command asks before it runs and setup stops before it starts the engines. "
-    "Move or remove each one, then run the plugin's materialize skill again."
+    "Move or remove each one, then run /agent-team:materialize again."
 )
 CHECK_PASSED = "agent-team: the project's harness engines match the plugin."
 CHECK_FAILED = (

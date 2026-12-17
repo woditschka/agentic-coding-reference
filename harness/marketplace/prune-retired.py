@@ -307,7 +307,7 @@ def prune(
             "prune: scripts/layout.toml could not be read as TOML, or its "
             "[harness] extensions is not a list of paths, so no file an "
             "earlier release left was removed. Correct the file, then run "
-            "the plugin's materialize skill again.",
+            "/agent-team:materialize again.",
             file=sys.stderr,
         )
         return 0

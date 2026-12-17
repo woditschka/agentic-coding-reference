@@ -1421,7 +1421,7 @@ def check_hook_registration(root: Path, channel: str | None) -> list[Result]:
                 ),
             )
         ]
-    results = [_registration_result(rel, registrations) for rel in scripts]
+    results = [_registration_result(rel, registrations, channel) for rel in scripts]
     if channel == "marketplace":
         # A registered script is a leftover here, and its matcher row fails:
         # a pass row beside that failure would contradict it.
@@ -1460,17 +1460,23 @@ def _settings_text(root: Path) -> str:
     return text
 
 
-def _registration_result(rel: str, registrations: str) -> Result:
+def _registration_result(rel: str, registrations: str, channel: str | None) -> Result:
     # The whole path, so allow.py is not masked by handoff-allow.py.
     name = rel.rsplit("/", 1)[-1]
     if re.search(rf"{_AT_PROJECT_ROOT}{re.escape(rel)}(?![\w.-])", registrations):
         return passed("hook-registration", f"{name} registered")
+    harness_hook = (
+        "Remove a hook of the harness: on the marketplace channel the plugin "
+        "supplies it."
+        if channel == "marketplace"
+        else f"For a hook of the harness, {_lower_first(RUN_MATERIALIZE)}, "
+        "which registers it."
+    )
     return failed(
         "hook-registration",
         f"{rel} exists and .claude/settings.json does not register it, so "
-        f"the hook never runs. Register it as ${{CLAUDE_PROJECT_DIR}}/{rel}, "
-        f"./{rel} or {rel}, or remove the script. The materialize skill "
-        "registers the harness's own hooks.",
+        f"the hook never runs. {harness_hook} Register any other as "
+        f"${{CLAUDE_PROJECT_DIR}}/{rel}, ./{rel} or {rel}, or remove it.",
     )
 
 
@@ -1495,8 +1501,9 @@ def _matcher_results(
                     "hook-registration",
                     f"the project's settings register {name}, and that "
                     "script does not exist, so every matching tool call "
-                    "starts a command that fails. Remove the entry, or "
-                    "restore the script with the materialize skill.",
+                    "starts a command that fails. For a script of the "
+                    f"harness, {_lower_first(RUN_MATERIALIZE)}, which "
+                    "restores it. For any other, remove the entry.",
                 )
             )
     return results

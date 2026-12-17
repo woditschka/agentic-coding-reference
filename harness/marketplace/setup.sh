@@ -55,7 +55,7 @@ fi
 target="$(cd "$target_arg" && pwd)"
 src="$here/_engine"
 [ -d "$src" ] || {
-  echo "setup: the plugin's engine files are not at $src, so nothing was installed. Reinstall the plugin, then run its materialize skill again." >&2
+  echo "setup: the plugin's engine files are not at $src, so nothing was installed. Reinstall the plugin, then run /agent-team:materialize again." >&2
   exit 1
 }
 
@@ -79,7 +79,7 @@ python3 -I -B -c 'import sys; raise SystemExit(sys.version_info < (3, 11))' || {
 # shellcheck disable=SC2086  # the flag is one word or nothing
 python3 -I -B "$here/upgrade_floor.py" check "$target" "$here/UPGRADE-FLOOR" $fresh || {
   rc=$?
-  [ "$rc" -eq 3 ] || echo "setup: the check of the project's installed harness release did not finish, so nothing was installed. Reinstall the plugin, then run its materialize skill again." >&2
+  [ "$rc" -eq 3 ] || echo "setup: the check of the project's installed harness release did not finish, so nothing was installed. Reinstall the plugin, then run /agent-team:materialize again." >&2
   exit "$rc"
 }
 
@@ -99,7 +99,7 @@ if [ -f "$layout" ]; then
     | sed -n "s/^[[:space:]]*channel[[:space:]]*=[[:space:]]*[\"']\([a-z]*\)[\"'].*/\1/p" \
     | head -n 1)"
   if [ "${declared:-}" != "marketplace" ]; then
-    echo "setup: $layout declares channel = \"${declared:-<unset>}\", and this plugin installs the marketplace channel, so nothing was installed. To keep that channel, run materialize from a clone of the reference. To move to the plugin, follow the channel switch in the adoption guide, then run the plugin's materialize skill again." >&2
+    echo "setup: $layout declares channel = \"${declared:-<unset>}\", and this plugin installs the marketplace channel, so nothing was installed. To keep that channel, run /materialize from a clone of the reference. To move to the plugin, follow the channel switch in the adoption guide, then run /agent-team:materialize again." >&2
     exit 1
   fi
 fi
@@ -163,10 +163,10 @@ for rel in sys.stdin.buffer.read().decode("utf-8", "surrogateescape").split("\0"
         sys.exit(1)
 ' "$target")"; then
   if [ -z "$escaped" ]; then
-    echo "setup: the paths setup writes under $target could not be checked, because python3 or find failed, so nothing was installed. Run the plugin's materialize skill again once the error above is resolved." >&2
+    echo "setup: the paths setup writes under $target could not be checked, because python3 or find failed, so nothing was installed. Run /agent-team:materialize again once the error above is resolved." >&2
     exit 1
   fi
-  echo "setup: $escaped sits behind a broken symlink, or one that leads out of $target, so nothing was installed. Replace that symlink with a real directory or file, then run the plugin's materialize skill again." >&2
+  echo "setup: $escaped sits behind a broken symlink, or one that leads out of $target, so nothing was installed. Replace that symlink with a real directory or file, then run /agent-team:materialize again." >&2
   exit 1
 fi
 
@@ -287,7 +287,7 @@ fi
 # project to move. A failure means a partial copy or a host the engines do not
 # start on: fail loud now, not in the middle of a slice. The behaviour of the engines is tested at the source, before a release.
 if ! python3 -I -B "$here/verify-install.py" "$here" "$target"; then
-  echo "setup: the engines copied into $target failed the check above, so the install stopped before the AGENTS.md refresh. Take the step the check names, then run the plugin's materialize skill again." >&2
+  echo "setup: the engines copied into $target failed the check above, so the install stopped before the AGENTS.md refresh. Take the step the check names, then run /agent-team:materialize again." >&2
   exit 1
 fi
 
@@ -315,6 +315,6 @@ if [ -f "$target/AGENTS.md" ] && [ -f "$here/rules-file/refresh-chapters.py" ]; 
 fi
 
 if [ ! -f "$target/AGENTS.md" ]; then
-  echo "next: the project has no AGENTS.md yet. Scaffold the project-owned files with the plugin's init skill, then run the plugin's materialize skill again."
+  echo "next: the project has no AGENTS.md yet. Scaffold the project-owned files with /agent-team:init, then run /agent-team:materialize again."
 fi
-echo "upgrades: a plugin update changes the plugin alone; the project's engines and AGENTS.md chapters change when this script runs. Run the plugin's materialize skill after every plugin update."
+echo "upgrades: a plugin update changes the plugin alone; the project's engines and AGENTS.md chapters change when this script runs. Run /agent-team:materialize after every plugin update."

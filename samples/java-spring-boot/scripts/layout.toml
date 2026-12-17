@@ -36,9 +36,9 @@ test = [
 ]
 
 # Framework floor for test method names. Handoff validation matches
-# the test names a build-pass coverage trace carries against this pattern. The naming *school*
-# (BDD style: the{Subject}Should{Outcome}) lives in docs/testing-principles.md;
-# this regex is only the machine-checkable floor the framework imposes.
+# the test names a build-pass coverage trace carries against this pattern. The naming
+# style is the project's, in docs/testing-principles.md (Test Naming); this
+# regex is only the machine-checkable floor the framework imposes.
 test_name_pattern = '^[a-z][A-Za-z0-9_]*$'
 
 # Roots under which a changed file is production source.

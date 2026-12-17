@@ -112,7 +112,7 @@ The `audit-docs` skill runs the doctor without the plugin's release date, so its
 
 Claude Code's sandbox refuses a command that writes `.claude/settings.json`, `.claude/skills/` or `.claude/hooks/`. Three steps write there:
 
-- **Step 2**, on a project without the harness: the scaffolder creates `.claude/settings.json`.
+- **Step 2**, on a project without the harness: the scaffolder creates `.claude/settings.json`, or completes one that holds the plugin install's entries alone.
 - **Step 6**: the removal of another channel's skills and hooks.
 - **Step 8**: an accepted change to `.claude/settings.json`. Make it with the file-edit tool, which asks the user and runs outside the sandbox.
 

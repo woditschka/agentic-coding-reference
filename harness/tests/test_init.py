@@ -454,6 +454,43 @@ class Scaffold(unittest.TestCase):
         self.assertNotIn("hooks", settings)
         self.assertIn("env", settings)
 
+    def test_settings_a_plugin_install_wrote_gain_the_skeleton_keys(self):
+        installed = {
+            "extraKnownMarketplaces": {
+                "agent-team": {"source": {"ref": "marketplace"}}
+            },
+            "enabledPlugins": {"agent-team-go@agent-team": True},
+        }
+        path = self.target / ".claude/settings.json"
+        path.parent.mkdir()
+        path.write_text(json.dumps(installed), encoding="utf-8")
+        run_init(self.target, "go", channel="marketplace")
+        settings = json.loads(self.read(".claude/settings.json"))
+        self.assertEqual(settings, settings | installed)
+        self.assertEqual(set(settings) - set(installed), {"env", "permissions"})
+
+    def test_settings_with_a_key_of_the_project_are_kept_as_written(self):
+        for text in (
+            '{"enabledPlugins": {}, "permissions": {"allow": []}}',
+            "{}",
+            "[]",
+            "not json",
+        ):
+            with self.subTest(text=text), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / ".claude/settings.json"
+                path.parent.mkdir()
+                path.write_text(text, encoding="utf-8")
+                run_init(Path(tmp), "go", channel="marketplace")
+                self.assertEqual(path.read_text(encoding="utf-8"), text)
+
+    def test_settings_behind_a_link_out_of_the_project_are_kept_as_written(self):
+        text = '{"enabledPlugins": {}}'
+        with tempfile.TemporaryDirectory() as outside:
+            (Path(outside) / "settings.json").write_text(text, encoding="utf-8")
+            (self.target / ".claude").symlink_to(outside)
+            run_init(self.target, "go", channel="marketplace")
+            self.assertEqual(self.read(".claude/settings.json"), text)
+
     def test_copy_settings_keep_the_hook_matchers(self):
         run_init(self.target, "go")
         self.assertIn(

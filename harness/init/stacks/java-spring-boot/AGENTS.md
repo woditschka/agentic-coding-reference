@@ -70,7 +70,7 @@ See [`docs/system-design.md`](docs/system-design.md) for package structure, patt
 
 - **TDD**: Write failing tests before production code. Bug fixes start with a reproducing test.
 - **No mocks**: All tests use real value objects and real I/O. No Mockito or mock libraries.
-- **Testing principles**: See [`docs/testing-principles.md`](docs/testing-principles.md) for the test pyramid, coverage target, BDD naming conventions, mocking policy, assertion patterns, data naming, and the agent decision checklist.
+- **Testing principles**: See [`docs/testing-principles.md`](docs/testing-principles.md) for the test pyramid, coverage target, test naming, mocking policy, assertion patterns, data naming, and the agent decision checklist.
 
 ## Scratch Directory
 
