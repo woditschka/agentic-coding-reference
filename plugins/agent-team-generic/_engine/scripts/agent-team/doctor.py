@@ -140,8 +140,9 @@ ENGINE_DIR = "scripts/agent-team"
 SCHEMA_DIR = "schemas/scratch"
 # The comparison module beside the hooks: the plugin's copy, in its hooks
 # folder, compares; no settings file registers it as a hook.
-HOOK_HELPER_MODULE = "engine_copies.py"
-PLUGIN_HOOKS = "hooks"
+COMPARISON_MODULE = "engine_copies"
+HOOK_HELPER_MODULE = f"{COMPARISON_MODULE}.py"
+PLUGIN_HOOK_FOLDER = "hooks"
 
 # The runtime the marketplace plugin supplies; a second copy in the project
 # tree loads every skill and agent twice.
@@ -326,6 +327,7 @@ RUNTIME_PATHS = [
     ".codex/agents",
     ".codex/hooks",
     "schemas/scratch",
+    "scripts/agent-team/build-tool.sh",
     "scripts/agent-team/gate.sh",
     "scripts/agent-team/layout-defaults.toml",
     "scripts/agent-team/handoff.py",
@@ -354,6 +356,7 @@ RUNTIME_PATHS = [
     "scripts/agent-team/gitcall.py",
     "scripts/agent-team/rewind_unpublished_commits.py",
     "scripts/agent-team/backlog.py",
+    "scripts/agent-team/bounded_check.py",
     "scripts/agent-team/changeset.py",
     "scripts/agent-team/changeset/__init__.py",
     "scripts/agent-team/changeset/config.py",
@@ -378,6 +381,7 @@ RUNTIME_PATHS = [
     "scripts/agent-team/tests/test_doctor.py",
     "scripts/agent-team/tests/test_accounting.py",
     "scripts/agent-team/tests/test_backlog.py",
+    "scripts/agent-team/tests/test_bounded_check.py",
     "scripts/agent-team/tests/test_grading.py",
     "scripts/agent-team/tests/test_changeset.py",
     "scripts/agent-team/tests/test_review_baseline.py",
@@ -1061,7 +1065,7 @@ def _committed_runtime(project: Project, extensions: Sequence[str]) -> Result:
             "channel",
             f"git ignores {len(ignored)} harness runtime file(s), so a commit "
             f"leaves them out of the copy channel: {_with_origins(project.root, ignored[:NAMED_PATHS])}. "
-            "Remove those ignore lines (/materialize removes the harness block), "
+            "Remove those ignore lines (/materialize proposes it), "
             "then commit the runtime.",
         )
     return passed("channel", "copy channel: git ignores no harness runtime file")
@@ -2176,6 +2180,20 @@ def check_backlog_connector(root: Path) -> list[Result]:
     ]
 
 
+def check_build_bindings(root: Path) -> list[Result]:
+    """Fail when the project-owned file that binds the build verbs is absent."""
+    if (root / "scripts" / "stack.sh").is_file():
+        return [passed("build-bindings", "scripts/stack.sh present")]
+    return [
+        failed(
+            "build-bindings",
+            "scripts/stack.sh does not exist, so every check of "
+            f"scripts/agent-team/build-tool.sh fails. {RUN_INIT}, which "
+            "scaffolds it, and bind each step of the project's own gate there.",
+        )
+    ]
+
+
 def check_layout_gate(project: Project) -> list[Result]:
     """Fail when a present [gate] table has the wrong shape."""
     if not project.layout:
@@ -2983,6 +3001,7 @@ def run(
     results.extend(check_layout_gate_verbs(manifest, project))
     results.extend(check_layout_gate_command(manifest, project))
     results.extend(check_backlog_connector(root))
+    results.extend(check_build_bindings(root))
     results.extend(check_doc_budgets(manifest, project))
     results.extend(check_field_tables(manifest, root))
     results.extend(check_req_acceptance(manifest, root))
@@ -3054,9 +3073,11 @@ def check_engine_copies(
             )
         ]
     listing = plugin_root / ENGINE_CHECKSUMS
-    module = plugin_root / PLUGIN_HOOKS / HOOK_HELPER_MODULE
+    module = plugin_root / PLUGIN_HOOK_FOLDER / HOOK_HELPER_MODULE
     try:
-        comparison = _plugin_comparison(module)
+        # The plugin's own copy, never the project's .claude/hooks/ one: the
+        # check compares the project with the plugin, by the plugin's rules.
+        comparison = _comparison(plugin_root)
     except (OSError, ImportError, SyntaxError):
         return [
             failed(
@@ -3123,22 +3144,20 @@ def _shown(names: Sequence[str]) -> str:
     return shown
 
 
-def _plugin_comparison(module: Path) -> ModuleType:
+def _comparison(plugin: Path) -> ModuleType:
     """Import the plugin's comparison module from its hooks folder, ahead of every other place on the import path."""
-    # The plugin's own copy, never the project's .claude/hooks/ one: the
-    # check compares the project with the plugin, by the plugin's rules. A
-    # module of that name imported earlier, or found further down the path,
-    # is not the plugin's, so the one imported must come from its folder.
-    folder = module.parent
-    sys.modules.pop(module.stem, None)
+    folder = plugin / PLUGIN_HOOK_FOLDER
+    # A module of the same name imported earlier, or found further down the
+    # path, is not the plugin's: the one imported must come from its folder.
+    sys.modules.pop(COMPARISON_MODULE, None)
     sys.path.insert(0, str(folder))
     try:
-        loaded = importlib.import_module(module.stem)
+        module = importlib.import_module(COMPARISON_MODULE)
     finally:
         sys.path.remove(str(folder))
-    if Path(loaded.__file__ or "") != module:
-        raise ImportError(f"{module.stem} did not load from {folder}")
-    return loaded
+    if Path(module.__file__ or "") != folder / f"{COMPARISON_MODULE}.py":
+        raise ImportError(f"{COMPARISON_MODULE} did not load from {folder}")
+    return module
 
 
 def render_report(results: Sequence[Result], *, as_json: bool) -> str:

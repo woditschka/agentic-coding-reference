@@ -2,7 +2,7 @@
 
 GoLand serves as Claude Code's read-only semantic oracle — not a second editor and not a build tool. The agent stays the sole writer; the Go toolchain stays the only thing that compiles. GoLand answers questions plain text cannot: resolved types, references, inspections.
 
-This is harness tooling, not product architecture, and it is optional: when the server is absent, every workflow falls back to the native tools plus `go build` / `go vet` / `make lint`. It is wired and working for Claude Code; the Copilot CLI agents are wired too but gated by an upstream bug (see [§ Connect from Copilot CLI](#connect-from-copilot-cli)).
+This is harness tooling, not product architecture, and it is optional: when the server is absent, every workflow falls back to the native tools plus `scripts/agent-team/build-tool.sh build` and `scripts/agent-team/build-tool.sh lint`. It is wired and working for Claude Code; the Copilot CLI agents are wired too but gated by an upstream bug (see [§ Connect from Copilot CLI](#connect-from-copilot-cli)).
 
 This document covers how to connect the server and why the exposed tool set is what it is. Runtime usage — when the agent routes to each tool, index-lag coherence, the resolution-claim citation rule — lives in the [`goland` skill](SKILL.md). The connection health check lives in the [`goland-doctor` skill](../goland-doctor/SKILL.md).
 
@@ -84,7 +84,7 @@ For what each tool returns in detail, see the [`goland` skill § Available tools
 | Duplicate of the canonical path | `build_project`, `search_text`, `search_regex`, `find_files_by_glob`, `get_file_text_by_path` | The native tools and the Go toolchain gate already produce these answers. See the `build_project` note below. |
 | Off-stack and authoring | database tools, the inspection-script group | Unused by this project. The inspection-script group authors custom GoLand inspections, not application code. |
 
-**On `build_project`.** It fails test 1 on its own terms: compiler errors are exactly what `go build ./...` reconstructs, from the same disk, and the toolchain gate is canonical anyway. The IDE build was a faster route to identical information, never new information. It fails test 2 more narrowly than the Java case does (Go has no build script to poison), but it still puts the IDE on the execution path. It runs the toolchain, and `#cgo` directives in ordinary source files pass flags to the C compiler and linker — a documented code-execution vector. Neither test needs the other.
+**On `build_project`.** It fails test 1 on its own terms: compiler errors are exactly what `scripts/agent-team/build-tool.sh build` reconstructs, from the same disk, and the toolchain gate is canonical anyway. The IDE build was a faster route to identical information, never new information. It fails test 2 more narrowly than the Java case does (Go has no build script to poison), but it still puts the IDE on the execution path. It runs the toolchain, and `#cgo` directives in ordinary source files pass flags to the C compiler and linker — a documented code-execution vector. Neither test needs the other.
 
 It also never did the job its removal appears to cost. The IDE's compile action does not refresh source VFS or PSI — verified in `plugins/mcp-server/` in `JetBrains/intellij-community`, the shared platform behind GoLand — so a green `build_project` never made `search_symbol` current. `get_file_problems` is what refreshes. Losing the IDE build costs a few seconds' earlier notice inside a TDD cycle that compiles anyway when it runs its tests.
 

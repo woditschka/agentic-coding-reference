@@ -24,13 +24,13 @@ A step a channel marks "does not apply" is skipped with its reason said once to 
 
 ## Process
 
-1. **Read the project.** Verify it exists and detect its stack from the build marker. More than one marker is a question to the user. No recognized marker is the generic stack, not an error. A channel whose installer serves one stack binds the stack instead.
+1. **Read the project.** Verify it exists and detect its stack from the build marker. Markers of two stacks are a question to the user. No recognized marker is the generic stack, not an error. A channel whose installer serves one stack binds the stack instead.
 
-2. **Scaffold if needed.** Three states mean the project-owned files are missing or predate the `[harness]` table. The project has neither `AGENTS.md` nor a legacy `CLAUDE.md`. Its `scripts/layout.toml` is absent or has no `[harness]` table. It has no `scripts/backlog.sh`. Run the init skill first. A fully set-up project skips this step. A project that still carries `CLAUDE.md` gets no second rules file from init; step 4 renames the one it has.
+2. **Scaffold if needed.** Three states mean the project-owned files are missing or predate the `[harness]` table. The project has neither `AGENTS.md` nor a legacy `CLAUDE.md`. Its `scripts/layout.toml` is absent or has no `[harness]` table. It has no `scripts/backlog.sh` or no `scripts/stack.sh`. Run the init skill first; it writes what is missing and overwrites nothing. A fully set-up project skips this step. A project that still carries `CLAUDE.md` gets no second rules file from init; step 4 renames the one it has.
 
 3. **Read the channel, and ask what it asks.** Read `[harness] channel` from `scripts/layout.toml`. The channel is never changed by this procedure. Then put the questions of step 3 to the user, each once, each before the install.
 
-4. **Install.** Run the preview first where the channel has one and the overwrite matters. Then run the installer. Relay what it prints.
+4. **Install.** Run the preview first where the channel has one and the overwrite matters. Then run the installer. It can take several minutes and prints at the end, so the call gets the longest time limit the tool allows. Relay what it prints.
 
    **The skills sit in `.agents/skills/`.** A project whose tools include `claude` also holds `.claude/skills/`, a copy the installer rewrites on every run. An install whose skills sit in `.claude/skills/` alone moves once: the installer carries the project's own skills into `.agents/skills/`, renames their `extensions` entries, and prints each step on a `skills:` line. A symbolic link at either folder stops the install before it writes; the message names the path.
 
@@ -88,14 +88,17 @@ A step a channel marks "does not apply" is skipped with its reason said once to 
    | `.gitignore` | `<SRC>/init/core/gitignore-runtime.txt` | The runtime-path lines, the `.scratch/` ledger, and the local files of the agent tools, Python bytecode and operating-system metadata. The project's own ignores and the `!<extension>/` re-includes are its own |
    | `.claude/settings.json` | `<SRC>/init/core/.claude/settings.json` | The agent-teams `env` flag, the `permissions.ask` rule on `scripts/agent-team/`, and the hook entries the channel's skill names. Every other key and hook is the project's |
    | `scripts/layout.toml` | `<SRC>/init/stacks/<stack>/scripts/layout.toml` | The `[harness]` table structure, any key the template gained, and the guiding comments. The classification data, the globs, the module rules and `extensions`, are the project's |
+   | `scripts/stack.sh` | `<SRC>/init/stacks/<stack>/scripts/stack.sh` | The contract in its header, and a verb the template gained. What each verb runs is the project's |
+   | `scripts/backlog.sh` | `<SRC>/init/core/scripts/backlog.sh` | The contract in its header. What the functions do is the project's |
    | `docs/*.md` roster briefs | `<BRIEF-TEMPLATES>/<brief>.md`, with the stack's `<brief>.realization.md` where one ships, as the `## Language Realization` section. `docs/adr/README.md` compares with `adr-README.md` | The skeleton: required headings, new sections, and the stack's realization. The prose is the project's |
 
    - **`.gitignore`**: a path the template dropped that still lingers is proposed for removal. So is a runtime path ignored on the copy channel, where the runtime is committed.
-   - **`.claude/settings.json`**: a hook entry whose script the harness renamed or dropped is inert and proposed for removal. A harness key the project overrode with another value is shown.
+   - **`.claude/settings.json`**: a hook entry whose script the harness renamed or dropped is inert and proposed for removal. A harness key the project overrode with another value is shown. On the copy and the manifest channel an `enabledPlugins` entry of the harness, with its `extraKnownMarketplaces` entry, is proposed for removal: the plugin would run beside the installed files.
    - **`scripts/layout.toml`**: a verb the doctor's manifest requires in `[gate].verbs` and the project lacks is proposed, with the check it lets the ledger record. So is a `[harness]` key the template carries and the project lacks. The project's rule data is never rewritten.
+   - **`scripts/stack.sh`**: agents run `scripts/agent-team/build-tool.sh verify`, and this file says what that runs. The file is a template: confirm that each task it names exists in this build, and propose the build's own name where it does not. A `[gate] command` that is any other command is the gate the project had. Hold each of its steps against the verbs bound here, following a `make` or Gradle target to what it runs. Show the user every step no verb covers, and propose the verb to add it to. Then propose the new command and each verb of the template's `[gate].verbs` the project lacks; a verb the project added stays. Propose the new command wherever a project chapter of `AGENTS.md` names the former one. No step is dropped without the user's word. Two more facts are read from the build and settled the same way. One is whether it formats its source before it compiles, which needs the exclusion the file's header names. The other is whether it has subprojects, whose dependencies `check-dependencies` must name. A Maven build has no shipped binding: propose its commands for every verb. A project that builds with both keeps the build its former gate ran; without one, ask.
    - **`docs/` briefs**: a section the template gained and the brief lacks is proposed as an empty section for the owner to fill. A paragraph the template gained inside a section the brief already carries is proposed beside the section's prose, quoted from the template. A stack fragment is proposed as the filled `## Language Realization` section; a brief without the heading gets the section as new, and one that carries it under an older heading gets a rename and a content difference, classified like any other. Authored prose is never overwritten. Deeper brief work stays with the `audit-docs` skill: point the user there after a brief proposal lands.
 
-   A declined proposal is not stored. It returns at the next run, and a run with no template change and no divergence proposes nothing. A declined proposal for a section a brief requires, or for a `[harness]` key, also fails the doctor in step 10.
+   A declined proposal is not stored. It returns at the next run, and a run with no template change and no divergence proposes nothing. Where the doctor requires what was declined, such as a brief's required section, it fails in step 10.
 
 9. **Review `AGENTS.md` after the refresh (advisory).** The refresh overwrites each managed chapter from its heading to the next `## `. That is right for the chapter and blind to the rest of the file. In a git project, read `git diff -- AGENTS.md`, and read the whole file once. An empty diff of a file git tracks means nothing to review. A file git does not track yet has no diff: read it against the stack's skeleton. Otherwise check five things and propose every fix; `AGENTS.md` is the project's:
    - **Loss.** A removed line that was the project's own content inside a managed chapter. Propose moving it to a chapter of the project's own.
@@ -108,13 +111,14 @@ A step a channel marks "does not apply" is skipped with its reason said once to 
 
    A declined proposal returns at the next run, and the `audit-docs` skill runs the same checks outside an upgrade. The review does not gate the doctor, with one exception: the doctor's `required-chapter` check fails while a managed chapter is missing or empty. An `absent` heading left alone therefore fails step 10.
 
-10. **Validate and summarize.** Run the doctor. Then print one summary:
+10. **Validate and summarize.** Run the doctor. Then run `scripts/agent-team/build-tool.sh verify` once in the project, with the longest time limit the tool allows. A check that fails because its task does not exist goes back to step 8. On the generic stack a verb nobody has bound yet fails, and the summary names it. Then print one summary, and say that the project commits the result:
     - **installed**: what the installer reported, with its verification line.
     - **kept**: the project's units kept, or "none".
     - **removed**: the leftovers removed, or "none".
     - **proposals**: each change of steps 7 to 9 with the user's answer.
     - **docs audit**: after every install or upgrade, run the `audit-docs` skill on the briefs and show its findings to the owner. It proposes and the owner decides.
-    - **doctor**: the pass or fail line. A roster failure is the project's own brief debt: point the user at the `audit-docs` skill, and at the `derive-briefs` skill for a codebase whose briefs nobody has written. The channel's skill says what a `hook-registration` failure means there.
+    - **checks**: the result of each build check.
+    - **doctor**: the pass or fail line. A roster failure is the project's own brief debt: point the user at the `audit-docs` skill, and at the `derive-briefs` skill for a codebase whose briefs nobody has written. The channel's skill says what a `hook-registration` failure means there. A passing row that states a limit, such as the hooks Codex CLI skips until they are trusted, is told to the user.
 
 ## What the Procedure Never Does
 

@@ -9,6 +9,8 @@ own and to paths that resolve inside the target; anything else is reported
 for hand removal. Runs from the read-only plugin cache; stdlib only.
 """
 
+import contextlib
+import glob
 import os
 import re
 import sys
@@ -28,6 +30,10 @@ _CTRL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 _NEVER_PRUNED_PREFIX = ".claude/agents/"
 # The harness's own directory under scripts/.
 _ENGINE_PREFIX = "scripts/agent-team/"
+# One stack alone shipped a gate script, and its plugin still carries it. On
+# any other stack a script of that name is the project's.
+_FORMER_GATE = "scripts/gate.sh"
+_GATE = f"{_ENGINE_PREFIX}gate.sh"
 
 
 def _printable(text: str) -> str:
@@ -141,13 +147,18 @@ class Pruner:
         }
         self.extensions = declared_extensions(target)
         self.removed = 0
+        self.removed_files: list[Path] = []
 
     def kept_reason(self, candidate: Path) -> str | None:
         """Return why a candidate stays, the empty string when silently, or None when the prune removes it."""
         rel = candidate.relative_to(self.target).as_posix()
         shown = _printable(rel)
         # A path the current plugin still produces wins over a stale manifest.
-        if rel in self.produced or rel.startswith(_NEVER_PRUNED_PREFIX):
+        if (
+            rel in self.produced
+            or rel.startswith(_NEVER_PRUNED_PREFIX)
+            or (rel == _FORMER_GATE and _GATE not in self.produced)
+        ):
             return ""
         # Beside the engine directory a file is the project's once the
         # directory exists; a retired name on it is a coincidence.
@@ -190,7 +201,32 @@ class Pruner:
         else:
             candidate.unlink()
             print(f"prune: removed {shown} (retired)")
+            self.removed_files.append(candidate)
         self.removed += 1
+
+    def clean_former_layout(self) -> None:
+        """Remove the bytecode of each removed engine beside the engine directory, then the folders left empty."""
+        for engine in self.removed_files:
+            rel = engine.relative_to(self.target).as_posix()
+            if rel.startswith("scripts/") and not rel.startswith(_ENGINE_PREFIX):
+                # A leftover that will not go is no reason to stop the prune.
+                with contextlib.suppress(OSError):
+                    self._remove_what_it_leaves(engine)
+
+    def _remove_what_it_leaves(self, engine: Path) -> None:
+        cache = engine.parent / "__pycache__"
+        if cache.is_dir() and not cache.is_symlink():
+            for compiled in cache.glob(f"{glob.escape(engine.stem)}.*.pyc"):
+                compiled.unlink()
+            if not any(cache.iterdir()):
+                cache.rmdir()
+        folder = engine.parent
+        while folder != self.target / "scripts":
+            if folder.is_dir() and (folder.is_symlink() or any(folder.iterdir())):
+                return
+            if folder.is_dir():
+                folder.rmdir()
+            folder = folder.parent
 
     def empties(self, entry: str) -> bool:
         """Report whether a prune leaves a retired directory empty, so that it goes too."""
@@ -280,6 +316,7 @@ def prune(
             pruner.prune_file(candidate)
         if entry.endswith("/"):
             pruner.remove_empty_dirs(entry)
+    pruner.clean_former_layout()
     if pruner.removed == 0:
         print("prune: no retired files removed")
     return 0

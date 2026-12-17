@@ -34,11 +34,23 @@ Installed for this stack, beyond the harness core catalogued in the Agent Usage 
 | Tool | Version | Install |
 |------|---------|---------|
 | Go | 1.27 | System package (supports `range int`, `t.Context()`, `strings.SplitSeq`) |
-| golangci-lint | v2.15.0 | Prerequisite. Binary install at this version, per [upstream](https://golangci-lint.run/docs/welcome/install/local/) |
+| golangci-lint | v2.16.0 | Prerequisite. Binary install at this version, per [upstream](https://golangci-lint.run/docs/welcome/install/local/) |
 
 golangci-lint binary lives at `$(go env GOPATH)/bin/golangci-lint`, or on the `PATH`. Do not use `go run` — upstream discourages it (Go version mismatch, untested builds).
 
 ## Build Commands
+
+Agents run the build through one script, and [`scripts/stack.sh`](scripts/stack.sh) says what each verb runs:
+
+```bash
+scripts/agent-team/build-tool.sh verify                 # the build checks: check-dependencies, check-format, lint, test, build
+scripts/agent-team/build-tool.sh verify --feature <id>  # the full gate: the build checks and the harness's own
+scripts/agent-team/build-tool.sh test <name>            # one test; without a name, all of them
+scripts/agent-team/build-tool.sh apply-fixes            # write formatting and safe lint fixes
+scripts/agent-team/build-tool.sh list                   # print every verb
+```
+
+People use the Go commands as before:
 
 ```bash
 go build -o bin/reference             # Build binary
@@ -94,7 +106,7 @@ Follow [Google Go Testing Best Practices](https://google.github.io/styleguide/go
 
 ## Quality Gate
 
-Before code review, run `make ci`. All checks (tidy-check, fmt-check, vet, lint, deps-check, test, build) plus the design-doc sync (`python3 scripts/agent-team/grading.py contracts-sync --feature <req_id>`), the conventions map (`python3 scripts/agent-team/grading.py conventions-map`), the autofix audit (`python3 scripts/agent-team/handoff.py audit-autofix`) and the handoff-log validation (`python3 scripts/agent-team/handoff.py validate`) must pass before invoking reviewers — the `code-quality-gate` skill owns the procedure. If the project uses containers, also run `make podman-build`.
+Before code review, run `scripts/agent-team/build-tool.sh verify --feature <req_id>`. It runs the build checks, the handoff-log validation, the autofix audit and the design-doc sync. Run the conventions map beside it (`python3 scripts/agent-team/grading.py conventions-map`). Every check must pass before invoking reviewers — the `code-quality-gate` skill owns the procedure. If the project uses containers, also run `make podman-build`.
 
 ## Documentation Updates
 

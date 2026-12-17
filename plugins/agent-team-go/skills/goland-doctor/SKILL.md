@@ -14,7 +14,7 @@ metadata:
 
 # goland-doctor — diagnose the GoLand MCP oracle
 
-A responding MCP server is **not** the same as a usable oracle. The tools can answer while bound to a project that never synced its Go module, or to a *different* project than the one you are working in — and then `search_symbol` returns nothing and `get_file_problems` emits false "Unresolved reference" errors on code that `go build ./...` compiles cleanly. This skill runs the minimal probe set that tells the three states apart and prints a plain verdict.
+A responding MCP server is **not** the same as a usable oracle. The tools can answer while bound to a project that never synced its Go module, or to a *different* project than the one you are working in — and then `search_symbol` returns nothing and `get_file_problems` emits false "Unresolved reference" errors on code that `scripts/agent-team/build-tool.sh build` compiles cleanly. This skill runs the minimal probe set that tells the three states apart and prints a plain verdict.
 
 For the *why* behind each probe and the fallback rules, see the `goland` skill (§ Connection health check). This skill is the **runner**; that skill is the **reference** — keep interpretation logic in sync with it.
 
@@ -62,7 +62,7 @@ A caller with no `search_symbol` at all cannot run this check — it reports "ID
 | hit, `filePath` outside this repo | — | **WRONG PROJECT BOUND** |
 | `[]` | `[]` (module declares deps) | **CONNECTED — MODEL NOT LOADED** (Go module not synced) |
 | `[]` | populated | **PARTIAL** (deps loaded but symbols unindexed — indexing in progress or stale; re-run shortly) |
-| `[]` | n/a (agent lacks the tool) | **NOT USABLE** — symbols don't resolve and there's no deps probe to say why. Treat as unusable (fall back to grep + `go build`); have the orchestrator or system-design-expert re-run with `get_project_dependencies`, or check the IDE directly (§ Without Claude Code). |
+| `[]` | n/a (agent lacks the tool) | **NOT USABLE** — symbols don't resolve and there's no deps probe to say why. Treat as unusable (fall back to grep + `scripts/agent-team/build-tool.sh build`); have the orchestrator or system-design-expert re-run with `get_project_dependencies`, or check the IDE directly (§ Without Claude Code). |
 
 A repo-local `search_symbol` hit is sufficient for **HEALTHY** on its own — the dependencies probe corroborates it but is not required. The deps probe earns its keep only on a `[]` symbol result, where it separates *not-loaded* from *unindexed*.
 
@@ -79,7 +79,7 @@ GoLand MCP Oracle — Status
   Right project: <yes — KnownSymbol resolves at <path> | WRONG project | cannot confirm>
   Verdict:       <HEALTHY | CONNECTED — MODEL NOT LOADED | WRONG PROJECT BOUND | PARTIAL | NOT USABLE | NOT CONNECTED>
   Probes:        search_symbol(<KnownSymbol>)=<M hits>, get_project_dependencies=<N libs | n/a for this agent>
-  Trust oracle?  <YES — use at the chokepoints | NO — fall back to grep + go build>
+  Trust oracle?  <YES — use at the chokepoints | NO — fall back to grep + build-tool.sh>
   Remedy:        <none | the matching remedy below>
 ```
 

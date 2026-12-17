@@ -13,9 +13,9 @@ stack's <brief>.realization.md fragment fills the brief's Language Realization
 section. The runtime itself is materialize.py's. Stdlib only.
 
 A file the project already holds is kept, with three stated changes:
-the managed chapters of the rules file are refreshed, a layout without the
-harness table gains it, and missing sections of the .gitignore block are
-appended.
+a layout without the harness table gains it, missing sections of the
+.gitignore block are appended, and a project new to the harness gains the
+release date and the managed chapters in its rules file.
 """
 
 import sys
@@ -30,7 +30,6 @@ if sys.version_info < (3, 11):  # noqa: UP036  # pragma: no cover
     )
     raise SystemExit(2)
 
-import importlib.util
 import json
 import re
 import shlex
@@ -55,9 +54,12 @@ from registry import (  # noqa: E402
     TOOLS,
     USAGE_EXIT,
     LayoutError,
+    load_module,
     logical_abspath,
+    not_served,
     read_harness_layout,
     read_stamp,
+    served_channels,
     shown,
     shown_line,
     shown_path,
@@ -234,6 +236,12 @@ def parse_request(argv: list[str]) -> Request:
             FAILURE_EXIT,
             f"init: unknown channel {channel!r}, so nothing was written. "
             "Pass copy, manifest or marketplace.",
+        )
+    if channel not in served_channels():
+        raise InitError(
+            FAILURE_EXIT,
+            f"init: this installer does not serve the {channel} channel, so "
+            f"nothing was written. {not_served(channel)}",
         )
     return Request(
         stack,
@@ -418,9 +426,14 @@ def _tool_skeleton_applies(plan: Plan, rel: str) -> bool:
 def scaffold(plan: Plan) -> Tally:
     """Write every project-owned file the target lacks and return the tally."""
     tally = Tally()
+    # A layout file means the harness was here before this run.
+    upgrading = plan.layout.is_file() and (plan.target / RULES_FILE).is_file()
     with write_guard.write_scope(plan.target):
         _overlay_skeletons(plan, tally)
-        _refresh_chapters(plan.target)
+        # On an upgrade the first line of the rules file says which release the
+        # project holds. The installer reads it before it refreshes the file.
+        if not upgrading:
+            _refresh_chapters(plan.target)
         _inject_harness_table(plan, tally)
         _normalize_fresh_layout(plan)
         _scaffold_briefs(plan, tally)
@@ -711,20 +724,29 @@ def _gitcall() -> ModuleType:
 
 
 def _load_by_path(name: str, script: Path, undone: str) -> ModuleType:
-    # A file of this tree at a fixed path, loaded under a name of its own:
-    # its file name holds a hyphen, or it sits outside the import path.
-    spec = importlib.util.spec_from_file_location(name, script)
-    if spec is None or spec.loader is None or not script.is_file():
+    module = load_module(name, script)
+    if module is None:
         raise InitError(
             FAILURE_EXIT,
             f"init: {script} could not be loaded, {undone} Restore the file "
             "by reinstalling the plugin or updating the clone of the "
             "reference, then run init again.",
         )
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
     return module
+
+
+def maven_note(plan: Plan) -> str:
+    """Say that a Maven project got the Gradle bindings; empty for any other build."""
+    target = plan.target
+    if not (target / "pom.xml").is_file() or any(
+        (target / name).is_file() for name in ("build.gradle", "build.gradle.kts")
+    ):
+        return ""
+    return (
+        "\nnote: scripts/stack.sh names Gradle commands and this project "
+        "builds with Maven. Every check fails until the functions in that "
+        "file run the project's own commands."
+    )
 
 
 def main(argv: list[str]) -> int:
@@ -767,6 +789,7 @@ def main(argv: list[str]) -> int:
         f"{tally.created} created, {tally.skipped} pre-existing kept, "
         f"gitignore-block-appended={tally.appended}, "
         f"harness-table-injected={tally.harness_injected}{tracked_note} → {shown_path(plan.target)}"
+        f"{maven_note(plan) if plan.request.stack == 'java-spring-boot' else ''}"
     )
     return 0
 

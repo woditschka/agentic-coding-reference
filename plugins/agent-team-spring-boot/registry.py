@@ -7,13 +7,18 @@ them. Adding a stack or a tool starts here; harness/README.md lists the
 other surfaces each addition touches.
 """
 
+import importlib.util
 import os
+import sys
 import tomllib
 import unicodedata
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from types import ModuleType
 from typing import TypedDict
+
+HERE = Path(__file__).resolve().parent
 
 # The exit codes every producer script shares: a usage error and a failure.
 USAGE_EXIT = 2
@@ -150,6 +155,9 @@ LEGACY_RULES_FILES = ("CLAUDE.md", ".claude/CLAUDE.md")
 # (core/scripts/agent-team/doctor-expectations.toml channel_values); test_verify_harness
 # gates the pair.
 CHANNELS = ("copy", "manifest", "marketplace")
+# A tree that serves fewer channels says which in this file, one per line. The
+# branch `agent-team` carries it; the reference and the plugins do not.
+SERVED_CHANNELS_FILE = "CHANNELS"
 # What a copy-channel project does with the harness test suites an install
 # lays down: keep them out of git, or commit them beside the engines it owns.
 SUITES_IGNORED = "ignored"
@@ -248,6 +256,19 @@ PATH_SHOWN_LIMIT = 1024
 NAMES_SHOWN = 8
 
 
+def load_module(name: str, script: Path) -> ModuleType | None:
+    """Load a file of this tree under a name of its own, or return None where it is missing."""
+    # For a script whose file name holds a hyphen, or that sits outside the
+    # import path. The caller words the refusal: it knows what was left undone.
+    spec = importlib.util.spec_from_file_location(name, script)
+    if spec is None or spec.loader is None or not script.is_file():
+        return None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
 def plain_char(ch: str) -> bool:
     """Tell whether a character prints on one line and changes no terminal state."""
     # str.isprintable() also refuses every space but the ASCII one; a folder
@@ -322,6 +343,24 @@ def unsafe_extension_path(ext_path: str) -> bool:
     )
 
 
+def served_channels(tree: Path = HERE) -> tuple[str, ...]:
+    """Return the channels the installer in this tree serves."""
+    named = tree / SERVED_CHANNELS_FILE
+    if not named.is_file():
+        return CHANNELS
+    return tuple(named.read_text(encoding="utf-8").split())
+
+
+def not_served(channel: str) -> str:
+    """Return what to run instead for a project whose channel this tree does not serve."""
+    if channel == "marketplace":
+        return (
+            "The project gets its agents from the Claude Code plugin: update "
+            "the plugin and run /agent-team:materialize in the project."
+        )
+    return "Install it from a clone of the reference's main branch."
+
+
 def read_harness_layout(target: str | Path) -> HarnessLayout:
     """Parse and validate the [harness] table of the target's layout; a missing file is the greenfield default."""
     # A file the parser or a field check rejects raises rather than defaulting,
@@ -360,6 +399,12 @@ def read_harness_layout(target: str | Path) -> HarnessLayout:
             f"{named} [harness] channel {shown(repr(channel))} is not one of "
             f"{', '.join(CHANNELS)}",
             "Set the key to one of them.",
+        )
+    if channel not in served_channels():
+        raise LayoutError(
+            f"{named} declares the {channel} channel, which this installer "
+            "does not serve",
+            not_served(channel),
         )
 
     tools = _declared_tools(named, harness.get("tools"))

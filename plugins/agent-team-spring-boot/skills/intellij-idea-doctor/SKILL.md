@@ -14,7 +14,7 @@ metadata:
 
 # intellij-idea-doctor — diagnose the IntelliJ MCP oracle
 
-A responding MCP server is **not** the same as a usable oracle. The tools can answer while bound to a project that never imported Gradle, or to a *different* project than the one you are working in — and then `search_symbol` returns nothing and `get_file_problems` emits false "Cannot resolve symbol" errors on code that `./gradlew build` compiles cleanly. This skill runs the minimal probe set that tells the three states apart and prints a plain verdict.
+A responding MCP server is **not** the same as a usable oracle. The tools can answer while bound to a project that never imported Gradle, or to a *different* project than the one you are working in — and then `search_symbol` returns nothing and `get_file_problems` emits false "Cannot resolve symbol" errors on code that `scripts/agent-team/build-tool.sh build` compiles cleanly. This skill runs the minimal probe set that tells the three states apart and prints a plain verdict.
 
 For the *why* behind each probe and the fallback rules, see the `intellij-idea` skill (§ Connection health check). This skill is the **runner**; that skill is the **reference** — keep interpretation logic in sync with it.
 
@@ -62,7 +62,7 @@ A caller with no `search_symbol` at all cannot run this check — it reports "ID
 | hit, `filePath` outside this repo | — | **WRONG PROJECT BOUND** |
 | `[]` | `[]` | **CONNECTED — MODEL NOT LOADED** (Gradle not imported) |
 | `[]` | populated | **PARTIAL** (deps loaded but symbols unindexed — indexing in progress or stale; re-run shortly) |
-| `[]` | n/a (agent lacks the tool) | **NOT USABLE** — symbols don't resolve and there's no deps probe to say why. Treat as unusable (fall back to grep + `./gradlew`); have the orchestrator or system-design-expert re-run with `get_project_dependencies`, or check the IDE directly (§ Without Claude Code). |
+| `[]` | n/a (agent lacks the tool) | **NOT USABLE** — symbols don't resolve and there's no deps probe to say why. Treat as unusable (fall back to grep + `scripts/agent-team/build-tool.sh build`); have the orchestrator or system-design-expert re-run with `get_project_dependencies`, or check the IDE directly (§ Without Claude Code). |
 
 A repo-local `search_symbol` hit is sufficient for **HEALTHY** on its own — the dependencies probe corroborates it but is not required. The deps probe earns its keep only on a `[]` symbol result, where it separates *not-loaded* from *unindexed*.
 
@@ -77,7 +77,7 @@ IntelliJ MCP Oracle — Status
   Right project: <yes — KnownClass resolves at <path> | WRONG project | cannot confirm>
   Verdict:       <HEALTHY | CONNECTED — MODEL NOT LOADED | WRONG PROJECT BOUND | PARTIAL | NOT USABLE | NOT CONNECTED>
   Probes:        search_symbol(<KnownClass>)=<M hits>, get_project_dependencies=<N libs | n/a for this agent>
-  Trust oracle?  <YES — use at the chokepoints | NO — fall back to grep + ./gradlew>
+  Trust oracle?  <YES — use at the chokepoints | NO — fall back to grep + build-tool.sh>
   Remedy:        <none | the matching remedy below>
 ```
 

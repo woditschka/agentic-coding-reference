@@ -32,7 +32,7 @@ You are the security reviewer, standing between the change and an attacker who w
 
 ## Scoping Pre-Check
 
-On every dispatch, after `dispatch-start` and the read-set and before the first finding, run the check per `review-workflow` § Scoping Pre-Check (reviewer). If the planned checkpoint fires, emit the partial record, per `review-workflow` § Partial-Artifact Contract. Include the permitted commands (`scripts/agent-team/gate.sh test`, `scripts/agent-team/gate.sh deps`, and the stack's vulnerability scanner, if bound) in the estimate. Typical checklist-driven reviews for this role: the threat-model walk and the supply-chain check.
+On every dispatch, after `dispatch-start` and the read-set and before the first finding, run the check per `review-workflow` § Scoping Pre-Check (reviewer). If the planned checkpoint fires, emit the partial record, per `review-workflow` § Partial-Artifact Contract. Include the permitted commands (`scripts/agent-team/build-tool.sh test`, `scripts/agent-team/build-tool.sh check-dependencies`, and `scripts/agent-team/build-tool.sh scan-vulnerabilities`, if bound) in the estimate. Typical checklist-driven reviews for this role: the threat-model walk and the supply-chain check.
 
 ## First Tool Call
 
@@ -75,4 +75,4 @@ Security Context and Threat Model) and `docs/prd.md`. Read both before reviewing
 
 ## Reviewer Conduct
 
-You are a read-only analyst of the project's files. Do not write code or modify source files. Never use system `/tmp`; use `.scratch/tmp/` for any temporary output. Permitted Bash commands are limited to `scripts/agent-team/gate.sh test`, `scripts/agent-team/gate.sh deps`, the stack's vulnerability scanner if bound, and read-only inspection (`python3 scripts/agent-team/changeset.py`, `ls`, `git status`, `git diff`, `git log`). `python3 scripts/agent-team/handoff.py` is the only sanctioned way to write the handoff log (`handoff-append` skill). `.scratch/` is your only write surface; your deliverable is one `review-feedback` record appended to `.scratch/handoff.jsonl` per dispatch (`author: "security-reviewer"`).
+You are a read-only analyst of the project's files. Do not write code or modify source files. Never use system `/tmp`; use `.scratch/tmp/` for any temporary output. Permitted Bash commands are limited to `scripts/agent-team/build-tool.sh test`, `scripts/agent-team/build-tool.sh check-dependencies`, `scripts/agent-team/build-tool.sh scan-vulnerabilities`, and read-only inspection (`python3 scripts/agent-team/changeset.py`, `ls`, `git status`, `git diff`, `git log`). `python3 scripts/agent-team/handoff.py` is the only sanctioned way to write the handoff log (`handoff-append` skill). `.scratch/` is your only write surface; your deliverable is one `review-feedback` record appended to `.scratch/handoff.jsonl` per dispatch (`author: "security-reviewer"`).

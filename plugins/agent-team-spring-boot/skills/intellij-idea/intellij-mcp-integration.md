@@ -1,8 +1,8 @@
 # IntelliJ MCP Integration
 
-IntelliJ IDEA Ultimate serves as Claude Code's read-only semantic oracle — not a second editor and not a build tool. The agent stays the sole writer; `./gradlew` stays the only thing that compiles. IntelliJ answers questions plain text cannot: resolved types, references, inspections.
+IntelliJ IDEA Ultimate serves as Claude Code's read-only semantic oracle — not a second editor and not a build tool. The agent stays the sole writer; the project's build stays the only thing that compiles. IntelliJ answers questions plain text cannot: resolved types, references, inspections.
 
-This is harness tooling, not product architecture, and it is optional: when the server is absent, every workflow falls back to the native tools plus `./gradlew build`. It is wired and working for Claude Code; the Copilot CLI agents are wired too but gated by an upstream bug (see [§ Connect from Copilot CLI](#connect-from-copilot-cli)).
+This is harness tooling, not product architecture, and it is optional: when the server is absent, every workflow falls back to the native tools plus `scripts/agent-team/build-tool.sh build`. It is wired and working for Claude Code; the Copilot CLI agents are wired too but gated by an upstream bug (see [§ Connect from Copilot CLI](#connect-from-copilot-cli)).
 
 This document covers how to connect the server and why the exposed tool set is what it is. Runtime usage — when the agent routes to each tool, index-lag coherence, the resolution-claim citation rule — lives in the [`intellij-idea` skill](SKILL.md). The connection health check lives in the [`intellij-idea-doctor` skill](../intellij-idea-doctor/SKILL.md).
 
@@ -60,7 +60,7 @@ This project exposes five MCP tools, configured under **Settings → Tools → M
 1. **It carries information plain text cannot reconstruct.** If a native tool or the Gradle gate already produces the same answer, the IDE earns no slot — a faster route to identical information is not new information.
 2. **It neither writes files nor executes code.** Not just "does not mutate a file": *executes* is the property that matters, and the two are not the same test.
 
-**Principle — read only, in both senses.** No exposed tool writes to disk, and none runs code. Claude Code is the sole writer through its own file edits; `./gradlew` is the only thing that compiles. This removes write-coherence failure modes — persistence uncertainty, multi-file staleness, write races — and keeps the IDE off the execution path entirely. The one drift that remains is index lag, handled by the `intellij-idea` skill.
+**Principle — read only, in both senses.** No exposed tool writes to disk, and none runs code. Claude Code is the sole writer through its own file edits; the project's build is the only thing that compiles. This removes write-coherence failure modes — persistence uncertainty, multi-file staleness, write races — and keeps the IDE off the execution path entirely. The one drift that remains is index lag, handled by the `intellij-idea` skill.
 
 **This is a checkbox, not an invariant.** The exposed set lives in a settings dialog. An IDE upgrade can add a tool and enable it without asking — IDEA 2026.1 shipped `apply_patch` (writes files) enabled and absent from JetBrains' documented tool list. JetBrains Settings Sync propagates the set across IDEs and machines, so a change made in another JetBrains IDE can reach this one. So the policy below is a claim about how the IDE is *configured*, not a property of the system. Verify it rather than trusting it: `ide_preflight.py --discover`, installed with claude-dev at `~/.config/claude-dev/`, enumerates the live set and reports any tool outside policy. `claude-dev` runs the same check on every `--ide` launch.
 
@@ -84,7 +84,7 @@ For what each tool returns in detail, see the [`intellij-idea` skill § Availabl
 | Duplicate of the canonical path | `build_project`, `search_text`, `search_regex`, `find_files_by_glob`, `get_file_text_by_path` | The native tools and the Gradle gate already produce these answers. See the `build_project` note below. |
 | Off-stack and authoring | Rails, notebooks, database tools, the inspection-KTS group (`generate_psi_tree`, `run_inspection_kts`, …) | Unused by this project. The KTS group authors custom IntelliJ inspections, not application code. `generate_psi_tree` dumps a snippet's syntax tree — not navigation or cross-reference data. |
 
-**On `build_project`.** It fails test 1 on its own terms: compiler errors are exactly what `./gradlew build` reconstructs, from the same disk, and Gradle is canonical anyway. The IDE build was a faster route to identical information, never new information. It fails test 2 as well: with Gradle delegation on (the default) it executes `build.gradle`, so one injected line in a build file becomes host code execution. Two independent tests, same verdict.
+**On `build_project`.** It fails test 1 on its own terms: compiler errors are exactly what `scripts/agent-team/build-tool.sh build` reconstructs, from the same disk, and Gradle is canonical anyway. The IDE build was a faster route to identical information, never new information. It fails test 2 as well: with Gradle delegation on (the default) it executes `build.gradle`, so one injected line in a build file becomes host code execution. Two independent tests, same verdict.
 
 It also never did the job its removal appears to cost. The IDE's compile action does not refresh source VFS or PSI — verified in `plugins/mcp-server/` in `JetBrains/intellij-community` — so a green `build_project` never made `search_symbol` current. `get_file_problems` is what refreshes. Losing the IDE build costs a few seconds' earlier notice inside a TDD cycle that compiles anyway when it runs its tests.
 
