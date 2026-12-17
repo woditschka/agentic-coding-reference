@@ -66,7 +66,42 @@ go_sample() {
   copy go || return 1
   local gate
   gate="$(declared_gate "$T/go")" || return 1
-  check go "$T/go" "$T/go/main.go" "$gate" "$gate"
+  check go "$T/go" "$T/go/main.go" "$gate" "$gate" || return 1
+  named_go_tests
+}
+
+# One test by its name: a red one fails, whatever signs its name has, and so
+# does a name no test has.
+named_go_tests() {
+  cat > "$T/go/named_test.go" <<'GO'
+package main
+
+import "testing"
+
+func TestNamed(t *testing.T) {
+	t.Run("green (one)", func(t *testing.T) {})
+	t.Run("a+b", func(t *testing.T) { t.Fatal("red") })
+}
+
+func TestNamedToo(t *testing.T) { t.Fatal("red") }
+GO
+  local name want got
+  while IFS='|' read -r want name; do
+    got=pass
+    (cd "$T/go" && scripts/agent-team/build-tool.sh test "$name") > "$T/go.log" 2>&1 || got=fail
+    if [ "$got" != "$want" ]; then
+      echo "FAIL go: test '$name' gave $got, not $want"
+      tail -5 "$T/go.log"
+      return 1
+    fi
+  done <<'NAMES'
+pass|TestNamed/green (one)
+fail|TestNamed/a+b
+fail|TestNamed/nosuch
+fail|TestNam
+fail|TestNamedToo
+NAMES
+  echo "ok   go: one test by its name passes, fails, or is reported missing"
 }
 
 java_sample() {
@@ -87,8 +122,11 @@ bookstore() {
   local gate source
   gate="$(declared_gate "$T/ws/bookstore")" || return 1
   source="$(find "$T/ws/bookstore-backend/src/main/java" -name '*.java' | sort | head -1)"
-  check bookstore "$T/ws/bookstore" "$source" "$gate --feature REQ-BOOK-001" \
-    "scripts/agent-team/gate.sh build"
+  # An empty local Maven repository: a contract an earlier build published on
+  # this machine must not stand in for the one the gate publishes itself.
+  GRADLE_OPTS="${GRADLE_OPTS:-} -Dmaven.repo.local=$T/m2" \
+    check bookstore "$T/ws/bookstore" "$source" "$gate --feature REQ-BOOK-001" \
+    "scripts/agent-team/build-tool.sh build"
 }
 
 jobs=()

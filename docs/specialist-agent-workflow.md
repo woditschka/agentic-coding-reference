@@ -135,7 +135,7 @@ your-project/
 ├── .scratch/            # [ALL] Pipeline state, gitignored — handoff.jsonl, escalations.md, tmp/
 ├── schemas/scratch/     # [ALL] One <type>.schema.json per handoff record — committed;
 │                        #   the roster lives in the handoff-routing skill § State Files
-├── scripts/             # [ALL] Project-owned: layout.toml, backlog.sh, the project's own scripts
+├── scripts/             # [ALL] Project-owned: layout.toml, stack.sh, backlog.sh, the project's own scripts
 │   └── agent-team/      # [ALL] Harness-owned engines — handoff.py, grading.py, changeset.py,
 │                        #   accounting.py, doctor.py, their packages and mirror tests
 ├── docs/                # [ALL] Project-owned briefs — the seven-file roster

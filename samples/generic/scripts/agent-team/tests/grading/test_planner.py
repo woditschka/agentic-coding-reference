@@ -364,7 +364,7 @@ class SliceTriggers(unittest.TestCase):
         # empties it must not take the directory out of the trust surface.
         for path in (
             "scripts/agent-team/handoff/NOTES.md",
-            "scripts/agent-team/gate.sh",
+            "scripts/agent-team/build-tool.sh",
         ):
             with self.subTest(path=path):
                 self.assertTrue(harness_owned(path, ()))

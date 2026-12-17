@@ -730,6 +730,20 @@ def _load_by_path(name: str, script: Path, undone: str) -> ModuleType:
     return module
 
 
+def maven_note(plan: Plan) -> str:
+    """Say that a Maven project got the Gradle bindings; empty for any other build."""
+    target = plan.target
+    if not (target / "pom.xml").is_file() or any(
+        (target / name).is_file() for name in ("build.gradle", "build.gradle.kts")
+    ):
+        return ""
+    return (
+        "\nnote: scripts/stack.sh names Gradle commands and this project "
+        "builds with Maven. Every check fails until the functions in that "
+        "file run the project's own commands."
+    )
+
+
 def main(argv: list[str]) -> int:
     """Scaffold the target from the command line and return the exit code."""
     try:
@@ -770,6 +784,7 @@ def main(argv: list[str]) -> int:
         f"{tally.created} created, {tally.skipped} pre-existing kept, "
         f"gitignore-block-appended={tally.appended}, "
         f"harness-table-injected={tally.harness_injected}{tracked_note} → {shown_path(plan.target)}"
+        f"{maven_note(plan) if plan.request.stack == 'java-spring-boot' else ''}"
     )
     return 0
 

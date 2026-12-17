@@ -122,10 +122,10 @@ The governing principle is `tested-as-spec`: a test asserts observable outcomes,
 
 ## Dynamic Analysis
 
-Run the test verb through the gate (`scripts/agent-team/gate.sh test`); static analysis rides the gate's lint verb, which the reviewer never re-runs. Where the stack offers stronger dynamic tools, bind them into the relevant verb and require them:
+Run the test verb through the gate (`scripts/agent-team/build-tool.sh test`); static analysis rides the gate's lint verb, which the reviewer never re-runs. Where the stack offers stronger dynamic tools, bind them into the relevant verb and require them:
 
 - [ ] Race / data-race detection, if the stack provides it
-- [ ] Static analysis blocks merge on failure (via `scripts/agent-team/gate.sh lint`)
+- [ ] Static analysis blocks merge on failure (via `scripts/agent-team/build-tool.sh lint`)
 - [ ] Fuzzing for input-parsing code, if the stack provides it — parsers, pattern compilation, and untrusted-input decoders are the priority targets
 - [ ] **Stack-specific rules:** {{FILL: race detector, fuzzer, static analyzer commands}}
 

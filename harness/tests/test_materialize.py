@@ -714,20 +714,27 @@ class VibePathMove(unittest.TestCase):
     def test_the_generic_gate_command_follows_its_dispatcher(self):
         layout = '[gate]\ncommand = "scripts/gate.sh verify"\n'
         target = a_target(self, layout)
+        plant(target, "scripts/agent-team/build-tool.sh")
         plant(target, "scripts/agent-team/gate.sh")
         self.assertIn("scripts/layout.toml", materialize.move_former_paths(target))
         self.assertEqual(
             (target / "scripts/layout.toml").read_text(encoding="utf-8"),
-            '[gate]\ncommand = "scripts/agent-team/gate.sh verify"\n',
+            '[gate]\ncommand = "scripts/agent-team/build-tool.sh verify"\n',
         )
+
+    def test_the_gate_script_of_another_stack_is_the_projects_own(self):
+        target = a_target(self, '[gate]\ncommand = "scripts/gate.sh verify"\n')
+        plant(target, "scripts/agent-team/build-tool.sh")
+        self.assertIn("no change", materialize.move_former_paths(target))
 
     def test_a_gate_command_behind_dot_slash_follows_too(self):
         target = a_target(self, '[gate]\ncommand = "./scripts/gate.sh verify"\n')
+        plant(target, "scripts/agent-team/build-tool.sh")
         plant(target, "scripts/agent-team/gate.sh")
         materialize.move_former_paths(target)
         self.assertEqual(
             (target / "scripts/layout.toml").read_text(encoding="utf-8"),
-            '[gate]\ncommand = "./scripts/agent-team/gate.sh verify"\n',
+            '[gate]\ncommand = "./scripts/agent-team/build-tool.sh verify"\n',
         )
 
 

@@ -1,6 +1,6 @@
 ---
 name: init
-description: Scaffold the project-owned files this harness plugin needs — AGENTS.md, .claude/settings.json, scripts/layout.toml, scripts/backlog.sh, the seven docs/ briefs, and the .gitignore block — from the plugin's bundled skeletons. Marketplace channel by construction; no clone of the reference needed. The plugin's materialize skill runs it on a project that lacks these files; it never overwrites an existing one.
+description: Scaffold the project-owned files this harness plugin needs — AGENTS.md, .claude/settings.json, scripts/layout.toml, scripts/backlog.sh, scripts/stack.sh, the seven docs/ briefs, and the .gitignore block — from the plugin's bundled skeletons. Marketplace channel by construction; no clone of the reference needed. The plugin's materialize skill runs it on a project that lacks these files; it never overwrites an existing one.
 ---
 
 # Plugin init (marketplace)

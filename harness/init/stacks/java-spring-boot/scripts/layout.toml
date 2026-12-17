@@ -118,13 +118,26 @@ auto_grade = true
 # closed to the full four-reviewer battery. The floor never shrinks — a plan
 # only narrows which floor reviewers run on a given pass, never removes one from
 # the roster the doctor enforces.
+# [checks]
+# Limits for the checks build-tool.sh runs, in seconds; 0 means no limit. The values
+# shown are the defaults.
+# max_wait_for_other_check_seconds = 60
+# max_shutdown_seconds = 10
+# Every check waits for the one another agent runs. Name here the verbs that
+# share no file with another check.
+# can_run_beside_others = []
+#
+# [checks.max_duration_seconds]
+# One line per verb that needs a limit of its own, such as test = 1800.
+# default = 900
+
 [gate]
 # The quality gate's command and verb vocabulary — the single declared home
 # for the gate facts. The build-pass/build-failure schemas read `verbs`
 # (enumFrom "gate.verbs"): a recorded gate verb outside this list fails
 # record validation. Extending the gate means extending this list.
-command = "./gradlew build && ./gradlew test && ./gradlew checkJavaFormat"
-verbs = ["handoff-log", "build", "test", "format", "autofix-audit", "contracts-sync", "conventions-map"]
+command = "scripts/agent-team/build-tool.sh verify"
+verbs = ["handoff-log", "check-dependencies", "check-format", "lint", "test", "build", "autofix-audit", "contracts-sync", "conventions-map"]
 
 [review]
 # Full-battery opt-out. "risk" (default) runs the risk ladder. "always-full"

@@ -327,6 +327,7 @@ RUNTIME_PATHS = [
     ".codex/agents",
     ".codex/hooks",
     "schemas/scratch",
+    "scripts/agent-team/build-tool.sh",
     "scripts/agent-team/gate.sh",
     "scripts/agent-team/layout-defaults.toml",
     "scripts/agent-team/handoff.py",
@@ -2179,6 +2180,20 @@ def check_backlog_connector(root: Path) -> list[Result]:
     ]
 
 
+def check_build_bindings(root: Path) -> list[Result]:
+    """Fail when the project-owned file that binds the build verbs is absent."""
+    if (root / "scripts" / "stack.sh").is_file():
+        return [passed("build-bindings", "scripts/stack.sh present")]
+    return [
+        failed(
+            "build-bindings",
+            "scripts/stack.sh does not exist, so every check of "
+            f"scripts/agent-team/build-tool.sh fails. {RUN_INIT}, which "
+            "scaffolds it, and bind each step of the project's own gate there.",
+        )
+    ]
+
+
 def check_layout_gate(project: Project) -> list[Result]:
     """Fail when a present [gate] table has the wrong shape."""
     if not project.layout:
@@ -2986,6 +3001,7 @@ def run(
     results.extend(check_layout_gate_verbs(manifest, project))
     results.extend(check_layout_gate_command(manifest, project))
     results.extend(check_backlog_connector(root))
+    results.extend(check_build_bindings(root))
     results.extend(check_doc_budgets(manifest, project))
     results.extend(check_field_tables(manifest, root))
     results.extend(check_req_acceptance(manifest, root))

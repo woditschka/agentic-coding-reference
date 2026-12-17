@@ -37,7 +37,7 @@ This skill is the authoritative home of the doc-form rules. The `doctor` skill o
 
 - The project's config example (e.g. `cmd/config.example.yaml`) reflects all config fields from the config package (e.g. `internal/config/config.go`) and `docs/prd.md`, where those files exist
 - Package structure in `docs/system-design.md` matches actual `internal/` directory layout
-- Dependency policy in `docs/system-design.md` matches `make deps-check` rules
+- Dependency policy in `docs/system-design.md` matches the `check-dependencies` rules
 
 ### 4. Writing Standards Checks
 

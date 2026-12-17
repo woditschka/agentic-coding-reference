@@ -45,6 +45,7 @@ Init overlays `harness/init/core/` then `harness/init/stacks/<stack>/` (stack wi
 | `harness/init/core/.claude/settings.json` | `.claude/settings.json` | — (agent-teams flag + hook registration; identical across stacks) |
 | `harness/init/stacks/<stack>/AGENTS.md` | `AGENTS.md` | `{{PROJECT_NAME}}`, `{{PROJECT_DESCRIPTION}}` |
 | `harness/init/stacks/<stack>/scripts/layout.toml` | `scripts/layout.toml` | — (carries `[harness] channel = "copy"` by default; module rules are the project's to adjust) |
+| `harness/init/stacks/<stack>/scripts/stack.sh` | `scripts/stack.sh` | — (what each verb of `scripts/agent-team/build-tool.sh` runs; filled for Go and Gradle, unbound on the generic stack) |
 | `harness/init/core/scripts/backlog.sh` | `scripts/backlog.sh` | — (the `/next` tracker connector; ships unbound, a team defines `backlog_items` and `backlog_claim`) |
 | `harness/init/core/.vibe/config.toml` | `.vibe/config.toml` | — (only when the tools include `vibe`, outside the marketplace channel: the bash allow-list Mistral Vibe reads; no `skill_paths` entry) |
 | `harness/init/core/.vibe/hooks.toml` | `.vibe/hooks.toml` | — (same condition: four entries. The stop guard on `post_agent` and the agent roster notice on `session_start` fail open; the message guard and the spawn guard on `pre_tool` are `strict` and deny) |

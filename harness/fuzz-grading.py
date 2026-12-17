@@ -204,7 +204,7 @@ GATE = {
         ],
     ),
     "generic": (
-        "scripts/agent-team/gate.sh verify",
+        "scripts/agent-team/build-tool.sh verify",
         [
             "handoff-log",
             "test",

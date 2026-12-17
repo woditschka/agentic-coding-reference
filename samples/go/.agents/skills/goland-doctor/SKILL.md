@@ -14,7 +14,7 @@ metadata:
 
 # goland-doctor — diagnose the GoLand MCP oracle
 
-A responding MCP server is **not** the same as a usable oracle. The tools can answer while bound to a project that never synced its Go module, or to a *different* project than the one you are working in — and then `search_symbol` returns nothing and `get_file_problems` emits false "Unresolved reference" errors on code that `go build ./...` compiles cleanly. This skill runs the minimal probe set that tells the three states apart and prints a plain verdict.
+A responding MCP server is **not** the same as a usable oracle. The tools can answer while bound to a project that never synced its Go module, or to a *different* project than the one you are working in — and then `search_symbol` returns nothing and `get_file_problems` emits false "Unresolved reference" errors on code that `scripts/agent-team/build-tool.sh build` compiles cleanly. This skill runs the minimal probe set that tells the three states apart and prints a plain verdict.
 
 For the *why* behind each probe and the fallback rules, see the `goland` skill (§ Connection health check). This skill is the **runner**; that skill is the **reference** — keep interpretation logic in sync with it.
 

@@ -43,6 +43,7 @@ Thumbs.db
 .codex/agents/*
 .codex/hooks/*
 schemas/scratch/*
+scripts/agent-team/build-tool.sh
 scripts/agent-team/gate.sh
 scripts/agent-team/layout-defaults.toml
 scripts/agent-team/handoff.py

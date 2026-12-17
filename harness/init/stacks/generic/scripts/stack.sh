@@ -2,23 +2,23 @@
 # Project-owned quality-gate verb bindings — THE file to fill in.
 #
 # Bind each lifecycle verb to the project's technology by implementing its
-# function below. The harness-owned dispatcher (scripts/agent-team/gate.sh) calls these;
+# function below. The harness-owned dispatcher (scripts/agent-team/build-tool.sh) calls these;
 # nothing else in the harness names the project's build tools. Run
-# `scripts/agent-team/gate.sh verify` to execute the build checks, or
-# `scripts/agent-team/gate.sh <verb>` for one verb.
+# `scripts/agent-team/build-tool.sh verify` to execute the build checks, or
+# `scripts/agent-team/build-tool.sh <verb>` for one verb.
 #
 # Contract:
 #   - One function per verb, named verb_<verb> with underscores for dashes.
 #   - Return 0 on success, non-zero on failure. The dispatcher fails the gate on
 #     any non-zero verb.
 #   - Only verb_apply_fixes changes source files. Reviewers run the others.
-#   - `gate.sh test <name>` hands the name to verb_test as $1. Translate it into
+#   - `build-tool.sh test <name>` hands the name to verb_test as $1. Translate it into
 #     the form the build tool takes; without a name, run every test.
 #   - A verb that genuinely does not apply to this stack: make it an explicit
 #     `return 0` no-op with a one-line comment saying why. An unfilled verb is a
 #     real gate failure by design; a deliberate no-op is a recorded decision.
 #   - Define functions only. Do not run commands at the top level of this file;
-#     gate.sh sources it.
+#     build-tool.sh sources it.
 #
 # Until a verb is implemented it prints "not implemented yet" and fails, so a
 # half-bound stack cannot pass the gate.

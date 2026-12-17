@@ -8,13 +8,14 @@ A release upgrades a project from its own minor line or the line before; an olde
 
 ## [Unreleased]
 
+- Agents run the checks of every stack through one script, `scripts/agent-team/build-tool.sh`. A Go or Java project gets a file to own, `scripts/stack.sh`, that says what each check runs. `make` and `./gradlew` stay as they are. On the generic stack the script was `gate.sh`, which still works.
+- `build-tool.sh` runs one check at a time. A second one waits up to 60 seconds and is then not started (exit 75); a check that runs for 15 minutes is stopped (exit 124). A check no longer writes to the terminal itself, so a tool may drop its colours. A `[checks]` table in `scripts/layout.toml` changes the limits.
+- The build checks have the same names on every stack: `check-dependencies`, `check-format`, `lint`, `test` and `build`. Records with the former names stay valid, and so do `deps` and `format` in a generic project. New verbs a project can bind are `apply-fixes`, `scan-vulnerabilities` and `clean`.
+- `build-tool.sh verify --feature <id>` runs the whole gate in one call: the build checks, the handoff log, the autofix audit and the design-doc sync. `build-tool.sh test <name>` runs one test.
 - On the manifest and marketplace channels, recording an extension with `/materialize` no longer starts the file-system monitor program the project's git configuration names.
-- On the generic stack, `gate.sh` runs one check at a time. A second one waits up to 60 seconds and is then not started (exit 75); a check that runs for 15 minutes is stopped (exit 124). A check no longer writes to the terminal itself, so a tool may drop its colours. A `[checks]` table in `scripts/layout.toml` changes the limits.
-- On the generic stack two checks of `gate.sh` have new names: `deps` is `check-dependencies`, and `format` is `check-format`. The former names still work in `scripts/stack.sh`, in `[gate].verbs` and as a call. New verbs a project can bind are `apply-fixes`, `scan-vulnerabilities` and `clean`.
-- On the generic stack `gate.sh verify --feature <id>` runs the whole gate in one call: the build checks, the handoff log, the autofix audit and the design-doc sync. `gate.sh test <name>` hands one test's name to `verb_test` in `scripts/stack.sh`.
 - The branch `agent-team` holds the installer alone, for Claude Code, Codex CLI, GitHub Copilot CLI, Mistral Vibe and OpenCode. Clone it and run `/materialize <project-path>` there (`$materialize` in Codex CLI); the [adoption guide](docs/adoption-guide.md#adopt-in-a-project) has the steps. The tag `cp-v<version>` names one release.
 
-**To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update.
+**To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. It writes `scripts/stack.sh` where it is missing, and shows each step of a changed gate command that the file does not cover.
 
 ## [0.6.5] - 2026-12-14
 

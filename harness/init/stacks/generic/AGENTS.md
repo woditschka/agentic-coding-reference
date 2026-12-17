@@ -44,14 +44,14 @@ Fill in the tools, versions, and install steps this stack depends on. The pipeli
 The quality gate runs through one project API — the lifecycle verbs, never a tool name:
 
 ```bash
-scripts/agent-team/gate.sh verify                 # the build checks: check-dependencies, check-format, lint, test, build
-scripts/agent-team/gate.sh verify --feature <id>  # the full gate: the build checks and the harness's own
-scripts/agent-team/gate.sh test <name>            # one test; without a name, all of them
-scripts/agent-team/gate.sh apply-fixes            # write formatting and safe lint fixes
-scripts/agent-team/gate.sh list                   # print every verb
+scripts/agent-team/build-tool.sh verify                 # the build checks: check-dependencies, check-format, lint, test, build
+scripts/agent-team/build-tool.sh verify --feature <id>  # the full gate: the build checks and the harness's own
+scripts/agent-team/build-tool.sh test <name>            # one test; without a name, all of them
+scripts/agent-team/build-tool.sh apply-fixes            # write formatting and safe lint fixes
+scripts/agent-team/build-tool.sh list                   # print every verb
 ```
 
-Bind each verb to this stack's real commands by editing the `verb_*` functions in [`scripts/stack.sh`](scripts/stack.sh). `scripts/agent-team/gate.sh` is harness-owned and replaced on upgrade; do not edit it.
+Bind each verb to this stack's real commands by editing the `verb_*` functions in [`scripts/stack.sh`](scripts/stack.sh). `scripts/agent-team/build-tool.sh` is harness-owned and replaced on upgrade; do not edit it.
 
 ## Architecture
 
@@ -69,7 +69,7 @@ See [`docs/testing-principles.md`](docs/testing-principles.md) for test structur
 
 ## Quality Gate
 
-Before code review, run `scripts/agent-team/gate.sh verify --feature <req_id>`. It runs the build checks, the handoff-log validation, the autofix audit and the design-doc sync. Run the conventions map beside it (`python3 scripts/agent-team/grading.py conventions-map`). Every check must pass before invoking reviewers — the `code-quality-gate` skill owns the procedure. An unbound verb fails the gate by design — bind it in `scripts/stack.sh`.
+Before code review, run `scripts/agent-team/build-tool.sh verify --feature <req_id>`. It runs the build checks, the handoff-log validation, the autofix audit and the design-doc sync. Run the conventions map beside it (`python3 scripts/agent-team/grading.py conventions-map`). Every check must pass before invoking reviewers — the `code-quality-gate` skill owns the procedure. An unbound verb fails the gate by design — bind it in `scripts/stack.sh`.
 
 ## Documentation Updates
 

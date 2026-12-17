@@ -49,7 +49,7 @@ The Python lives in five trees with one direction of flow. The shipped runtime u
 | `changeset/baseline.py` | gateway | The commit a slice's review compares against: the start its first routing decision records, or the merge base with the default branch and the reason |
 | `changeset/emit.py` | verb | The base-ref rule, the tree override a fix-delta review reads, the unfiltered layout check, and the emit verb |
 | `backlog.py` | application | The outer loop's candidate set through the project-owned connector |
-| `bounded_check.py` | application | One check of the project, run in its turn: the lock on the project directory that is the turn, the relay of the check's output, the limits of the `[checks]` table, and the stop of a check's process group. `gate.sh` starts it, and it calls `gate.sh` again |
+| `bounded_check.py` | application | One check of the project, run in its turn: the lock on the project directory that is the turn, the relay of the check's output, the limits of the `[checks]` table, and the stop of a check's process group. `build-tool.sh` starts it, and it calls `build-tool.sh` again |
 | `doctor.py` | application | The blocking validator of a project's briefs against the expectations manifest |
 | `accounting.py` | vendored module | Transcript usage to tokens and list-price cost; the byte-identical copy of the tools module |
 | `project.py` | leaf | The project an engine works on: the nearest directory holding `scripts/layout.toml`, from the working directory up to the top of its git repository. Outside a repository, the working directory alone |
@@ -60,7 +60,7 @@ The Python lives in five trees with one direction of flow. The shipped runtime u
 | `.vibe/hooks/vibe_spawn_guard.py` | hooks | One Mistral Vibe guard behind two `.vibe/hooks.toml` entries. As a `session_start` hook it prints the spawn rule and the roster of `.vibe/agents/` as context. As a strict `pre_tool` hook on the spawn call it denies a spawn that names no configuration. |
 | `.codex/hooks/codex_agent_guard.py` | hooks | One Codex CLI script behind three `.codex/hooks.json` entries, each naming its mode as the argument. `session` prints the spawn rule and the roster of `.codex/agents/` as context. `patch` denies `apply_patch` inside a reviewer or an agent the manifest lists under `[agents] no_edit`, reads no shell command, and passes a payload it cannot read. `spawn` denies a spawn whose `agent_type` is no definition file under `.codex/agents/`, and fails closed. Its registration refuses the spawn with a message when the repository, the script or `python3` is missing; the other registrations pass then. |
 
-The stack slices under `harness/stacks/<stack>/scripts/agent-team/` ship no Python: each carries a `layout-defaults.toml` and the stack-default tests ([ADR: vendored suites assert harness-owned facts](adr/2026-07-06-the-python-core.md)); the generic stack adds the verb dispatcher `gate.sh`.
+The stack slices under `harness/stacks/<stack>/scripts/agent-team/` ship no Python: each carries a `layout-defaults.toml` and the stack-default tests ([ADR: vendored suites assert harness-owned facts](adr/2026-07-06-the-python-core.md)). The verb dispatcher `build-tool.sh` ships from the core to every stack; the generic stack adds `gate.sh`, its former name.
 
 Execution model, as it exists:
 

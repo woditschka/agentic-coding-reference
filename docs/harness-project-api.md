@@ -137,6 +137,8 @@ Anything enforced by judgment lives in a brief. Anything a deterministic engine 
 
 A second project-owned script feeds one engine: `scripts/backlog.sh`, the outer loop's connector to the team's tracker. `scripts/agent-team/backlog.py` sources it and calls `backlog_items` (open board items, ranked, with owners) and `backlog_claim` (mark a pick taken). It ships unbound, so solo work never edits it, and an upgrade never overwrites it. The contract is owned by [`backlog-connector.md`](backlog-connector.md).
 
+A third project-owned script binds the build: `scripts/stack.sh`, one function per verb of `scripts/agent-team/build-tool.sh`. Agents call the script with a verb on every stack, and the file says what the verb runs. `init` writes it filled for Go and for Gradle, and unbound on the generic stack. An upgrade writes a missing one and never overwrites it. `[doctor]`
+
 The `[harness]` table in `layout.toml` declares the `channel` and the `spec_version` this project targets. The optional `[gate]` table (spec 0.2.0) declares the quality gate's `command` and `verbs`, the single home for the gate facts. The gate is run in full each time and the harness never skips part of it; build-tool caching is the project's way to a faster gate. The doctor's advisory `layout-gate-command` check warns on a `command` word that forces a full rebuild, from the manifest's `[gate] full_rebuild_tokens`. The build-record schemas read `verbs` via `enumFrom`, and its absence skips the vocabulary check rather than blocking. A present table must carry every verb the manifest's `[gate] required_verbs` names: the engine-provided checks every stack's gate skill runs. A required verb the project never declared cannot be recorded, so the doctor fails on its absence. The required list is manifest-carried and grows without a `spec_version` bump. A marketplace install never restamps the project's `spec_version`, so the manifest is the one surface that reaches every channel. `[doctor]` Three channels deliver the runtime: `copy`, `manifest`, `marketplace`. Their semantics, defaults, and switching procedure are owned by the [Adoption Guide § Distribution channels](adoption-guide.md#distribution-channels). Three invariants are spec-level. On the off-copy channels the runtime is gitignored and doctor-enforced untracked. `[doctor]` On the copy channel git ignores no runtime file, save bytecode, hidden files, editor and merge leftovers, and the suites under `suites = "ignored"`. `[doctor]` The marketplace split keeps engine paths project-relative, so every tool resolves them identically. A Claude-specific plugin-root variable resolves only in Claude.
 
 ### Runtime ownership: `tools`, `extensions` and `suites`
@@ -155,7 +157,7 @@ Two more optional keys, `prd_max_words` and `system_design_max_words`, raise the
 
 ### The `[checks]` table
 
-A separate optional `[checks]` table sets the limits `scripts/agent-team/gate.sh` runs a check under. The generic stack runs its checks through that script. Every time is in seconds, and `0` means no limit.
+A separate optional `[checks]` table sets the limits `scripts/agent-team/build-tool.sh` runs a check under. Every time is in seconds, and `0` means no limit.
 
 | Key | Default | Meaning |
 |---|---|---|

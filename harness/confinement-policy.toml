@@ -80,7 +80,7 @@ why    = "the outer loop's candidate set: bash sources the project-owned scripts
 [[sanctioned_spawner]]
 path   = "harness/core/scripts/agent-team/bounded_check.py"
 spawns = ["bash"]
-why    = "runs one check of the project: bash starts the script gate.sh names, with the verb and its arguments as an argument list, in a process group it can stop at the project's limit"
+why    = "runs one check of the project: bash starts the script build-tool.sh names, with the verb and its arguments as an argument list, in a process group it can stop at the project's limit"
 
 [[sanctioned_spawner]]
 path   = "harness/contract-nets.py"

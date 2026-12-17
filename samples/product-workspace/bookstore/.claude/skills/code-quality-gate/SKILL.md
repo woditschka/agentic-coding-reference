@@ -15,21 +15,21 @@ metadata:
 
 ## Quality Gate
 
-Before invoking reviewers, all checks must pass. The same gate runs once per dispatch of two or more cycles, at the planned checkpoint (`tdd-workflow` § Partial-Artifact Contract). Green there appends no `build-pass`. A red check there appends the partial `build-failure`, unless its procedure prescribes its own record. At the final gate a red check appends the ordinary `build-failure`. Run `scripts/agent-team/gate.sh verify --feature <req_id>` to execute the gate. It runs the five build checks through the project's bindings in `scripts/stack.sh`, then the handoff log, the autofix audit and the design-doc sync, and names each result. The conventions map is the one check beside it. The pipeline speaks only in these verbs, never in tool names.
+Before invoking reviewers, all checks must pass. The same gate runs once per dispatch of two or more cycles, at the planned checkpoint (`tdd-workflow` § Partial-Artifact Contract). Green there appends no `build-pass`. A red check there appends the partial `build-failure`, unless its procedure prescribes its own record. At the final gate a red check appends the ordinary `build-failure`. Run `scripts/agent-team/build-tool.sh verify --feature <req_id>` to execute the gate. It runs the five build checks through the project's bindings in `scripts/stack.sh`, then the handoff log, the autofix audit and the design-doc sync, and names each result. The conventions map is the one check beside it. The pipeline speaks only in these verbs, never in tool names.
 
 **The gate runs in full on every build.** The build tool bound in `scripts/stack.sh` skips work whose inputs are unchanged, where it can. Neither the bound verbs nor an invocation of them carries that tool's clean target or its flag for a forced full run. Force one only to diagnose a failure that looks stale, and say so in the final message; no record field carries it.
 
-**Run checks through `gate.sh`; it takes care of checks that run at the same time.** Exit 75 means another check was still running and this one was not started: go on reading and call again. Exit 124 means the check was stopped at its limit. Neither is a result, so neither is a pass or a finding. A check not started after three calls is named as not run, and the work goes on without it.
+**Run checks through `build-tool.sh`; it takes care of checks that run at the same time.** Exit 75 means another check was still running and this one was not started: go on reading and call again. Exit 124 means the check was stopped at its limit. Neither is a result, so neither is a pass or a finding. The gate is called until it has run: without its result there is no `build-pass`. A check can take minutes, so the call gets the longest time limit the tool allows.
 
 ### Required Checks
 
 | Check | Verb | Invocation | What It Verifies |
 |---|---|---|---|
-| Dependencies | `check-dependencies` | `scripts/agent-team/gate.sh check-dependencies` | Dependencies are tidy; no prohibited or unused entries |
-| Format | `check-format` | `scripts/agent-team/gate.sh check-format` | Code is formatted |
-| Lint | `lint` | `scripts/agent-team/gate.sh lint` | Linters and static analysis pass |
-| Test | `test` | `scripts/agent-team/gate.sh test` | All tests pass; `test <name>` runs the one test of that name |
-| Build | `build` | `scripts/agent-team/gate.sh build` | The artifact compiles or assembles |
+| Dependencies | `check-dependencies` | `scripts/agent-team/build-tool.sh check-dependencies` | Dependencies are tidy; no prohibited or unused entries |
+| Format | `check-format` | `scripts/agent-team/build-tool.sh check-format` | Code is formatted |
+| Lint | `lint` | `scripts/agent-team/build-tool.sh lint` | Linters and static analysis pass |
+| Test | `test` | `scripts/agent-team/build-tool.sh test` | All tests pass; `test <name>` runs the one test of that name |
+| Build | `build` | `scripts/agent-team/build-tool.sh build` | The artifact compiles or assembles |
 | Handoff log | `handoff-log` | `python3 scripts/agent-team/handoff.py validate` | Every record in `.scratch/handoff.jsonl` parses and passes its schema — a raw write that corrupted the log fails here, on every tool. A failure appends a `build-failure` with `failed_check: "handoff-log"`. Absent log (no pipeline work yet): the check passes vacuously. |
 | Autofix audit | `autofix-audit` | `python3 scripts/agent-team/handoff.py audit-autofix` (procedure below) | Every `design-doc-autofix` and `prd-autofix` record stays within bounds; every uncommitted change to a design-doc path is covered by a `design-doc-autofix` or `design-block` record since last commit. |
 | Design-doc sync | `contracts-sync` | `python3 scripts/agent-team/grading.py contracts-sync --feature <req_id>` | The slice's requirement id appears in `docs/prd.md` and `docs/system-design.md` — the Contracts table names its implementer. Vacuous without the design brief. |
@@ -73,7 +73,7 @@ A feature is complete when:
 
 - [ ] All TDD cycles finished
 - [ ] Self-review pass complete (see `tdd-workflow` § Self-Review Pass — the clause walk and the walked listing)
-- [ ] The full gate passes (`scripts/agent-team/gate.sh verify --feature <req_id>`) — every check green
+- [ ] The full gate passes (`scripts/agent-team/build-tool.sh verify --feature <req_id>`) — every check green
 - [ ] Handoff log validates (`python3 scripts/agent-team/handoff.py validate`; skip when `.scratch/handoff.jsonl` does not exist)
 - [ ] `build-pass` carries `gate_checks_run` naming the check verbs that ran (schema-required, min one item) — the evidence the reviewer fan-out gates on
 - [ ] `build-pass` carries `coverage`, the trace of `handoff-append` § Build-Pass Coverage Trace. Each acceptance criterion and each numbered edge case names its tests, or the reason in their place. The append is refused while one is open

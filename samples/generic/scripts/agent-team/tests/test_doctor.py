@@ -274,6 +274,7 @@ def materialize(root, harness=A_COPY_PROJECT, *, write_bodies=True):
     scripts = root / "scripts"
     scripts.mkdir(exist_ok=True)
     (scripts / "layout.toml").write_text(harness.render(), encoding="utf-8")
+    (scripts / "stack.sh").write_text("", encoding="utf-8")
     chapters = "\n\n".join(f"{t}\n\nDoctrine." for t in doctor.REQUIRED_CHAPTERS)
     (root / "AGENTS.md").write_text(
         f"<!-- harness: {STAMP_DATE} -->\n# AGENTS.md\n\n{chapters}\n\n## Toolchain\n\nBuild.\n",
@@ -742,6 +743,11 @@ class LayoutTables(DoctorCase):
     def test_a_valid_gate_table_passes(self):
         self.append_layout('\n[gate]\ncommand = "make ci"\nverbs = ["build", "test"]\n')
         self.assertEqual(self.statuses("layout-gate"), [doctor.PASS])
+
+    def test_a_project_without_build_bindings_fails(self):
+        self.assert_check_passes("build-bindings")
+        (self.root / "scripts/stack.sh").unlink()
+        self.assert_failure_mentions("scripts/stack.sh does not exist")
 
     def test_an_absent_gate_table_is_a_visible_skip(self):
         self.assertEqual(self.statuses("layout-gate"), [doctor.SKIP])

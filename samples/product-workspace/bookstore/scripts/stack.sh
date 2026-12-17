@@ -2,23 +2,23 @@
 # Project-owned quality-gate verb bindings — THE file to fill in.
 #
 # Bind each lifecycle verb to the project's technology by implementing its
-# function below. The harness-owned dispatcher (scripts/agent-team/gate.sh) calls these;
+# function below. The harness-owned dispatcher (scripts/agent-team/build-tool.sh) calls these;
 # nothing else in the harness names the project's build tools. Run
-# `scripts/agent-team/gate.sh verify` to execute the build checks, or
-# `scripts/agent-team/gate.sh <verb>` for one verb.
+# `scripts/agent-team/build-tool.sh verify` to execute the build checks, or
+# `scripts/agent-team/build-tool.sh <verb>` for one verb.
 #
 # Contract:
 #   - One function per verb, named verb_<verb> with underscores for dashes.
 #   - Return 0 on success, non-zero on failure. The dispatcher fails the gate on
 #     any non-zero verb.
 #   - Only verb_apply_fixes changes source files. Reviewers run the others.
-#   - `gate.sh test <name>` hands the name to verb_test as $1. Translate it into
+#   - `build-tool.sh test <name>` hands the name to verb_test as $1. Translate it into
 #     the form the build tool takes; without a name, run every test.
 #   - A verb that genuinely does not apply to this stack: make it an explicit
 #     `return 0` no-op with a one-line comment saying why. An unfilled verb is a
 #     real gate failure by design; a deliberate no-op is a recorded decision.
 #   - Define functions only. Do not run commands at the top level of this file;
-#     gate.sh sources it.
+#     build-tool.sh sources it.
 #
 # Until a verb is implemented it prints "not implemented yet" and fails, so a
 # half-bound stack cannot pass the gate.
@@ -84,20 +84,37 @@ run_named_test() {
   return $rc
 }
 
-verb_check_dependencies() { each_member gradle_run dependencies --configuration runtimeClasspath; }
+# Gradle reports a dependency that does not resolve and still succeeds, so the
+# report is read, and shown only then.
+dependencies_resolve() {
+  local report
+  report="$(gradle_run dependencies --configuration runtimeClasspath)" || return 1
+  if grep -q ' FAILED$' <<<"$report"; then
+    printf '%s\n' "$report" >&2
+    return 1
+  fi
+}
+
+# The backend and the web read the contract from the local Maven repository. A
+# verb that resolves it publishes it first, so each verb runs alone and reads
+# the contract as it stands.
+publish_contract() {
+  [ -d "${members[0]}/.git" ] || return 0
+  (cd "${members[0]}" && gradle_run publishToMavenLocal)
+}
+
+verb_check_dependencies() { publish_contract && each_member dependencies_resolve; }
 verb_check_format() { each_member gradle_if_spring spotlessCheck; }
-verb_lint() { each_member gradle_if_spring compileTestJava; }
+verb_lint() { publish_contract && each_member gradle_if_spring compileTestJava; }
 verb_test() {
+  publish_contract || return 1
   if [ "$#" -gt 0 ]; then
     run_named_test "$1"
   else
     each_member gradle_if_spring test
   fi
 }
-verb_build() {
-  (cd "${members[0]}" && gradle_run publishToMavenLocal) || return 1
-  each_member gradle_if_spring build
-}
+verb_build() { publish_contract && each_member gradle_if_spring build; }
 verb_apply_fixes() { each_member format_if_spring; }
 verb_clean() { each_member gradle_run clean; }
 # verb_scan_vulnerabilities is not bound: the members have no scanner.

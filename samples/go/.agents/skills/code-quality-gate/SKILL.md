@@ -15,21 +15,21 @@ metadata:
 
 ## Quality Gate
 
-Before invoking reviewers, all checks must pass. The same gate runs once per dispatch of two or more cycles, at the planned checkpoint (`tdd-workflow` § Partial-Artifact Contract). Green there appends no `build-pass`. A red check there appends the partial `build-failure`, unless its procedure prescribes its own record. At the final gate a red check appends the ordinary `build-failure`. Run `make ci` to execute the full pipeline.
+Before invoking reviewers, all checks must pass. The same gate runs once per dispatch of two or more cycles, at the planned checkpoint (`tdd-workflow` § Partial-Artifact Contract). Green there appends no `build-pass`. A red check there appends the partial `build-failure`, unless its procedure prescribes its own record. At the final gate a red check appends the ordinary `build-failure`. Run `scripts/agent-team/build-tool.sh verify --feature <req_id>` to execute the gate. It runs the five build checks through the project's bindings in `scripts/stack.sh`, then the handoff log, the autofix audit and the design-doc sync, and names each result. The conventions map is the one check beside it.
 
 **The gate runs in full on every build.** Go's build and test caches skip work whose inputs are unchanged. Neither the gate command nor an invocation of its checks carries `-count=1`, `go clean -testcache` or `go clean -cache`. Force one only to diagnose a failure that looks stale, and say so in the final message; no record field carries it.
+
+**Run checks through `build-tool.sh`; it takes care of checks that run at the same time.** Exit 75 means another check was still running and this one was not started: go on reading and call again. Exit 124 means the check was stopped at its limit. Neither is a result, so neither is a pass or a finding. The gate is called until it has run: without its result there is no `build-pass`. A check can take minutes, so the call gets the longest time limit the tool allows.
 
 ### Required Checks
 
 | Check | Verb | Command | What It Verifies |
 |---|---|---|---|
-| Tidy | `tidy` | `make tidy-check` | `go.mod` and `go.sum` carry no drift; fails instead of rewriting |
-| Format | `fmt` | `make fmt-check` | Every file is formatted; fails instead of rewriting |
-| Vet | `vet` | `go vet ./...` | Common mistakes caught |
-| Lint | `lint` | `make lint` | golangci-lint rules pass |
-| Deps | `deps-check` | `make deps-check` | No prohibited dependencies |
-| Test | `test` | `go test ./...` | All tests pass |
-| Build | `build` | `make build` | Binary compiles |
+| Dependencies | `check-dependencies` | `scripts/agent-team/build-tool.sh check-dependencies` | `go.mod` and `go.sum` carry no drift; no prohibited dependency |
+| Format | `check-format` | `scripts/agent-team/build-tool.sh check-format` | Code is formatted |
+| Lint | `lint` | `scripts/agent-team/build-tool.sh lint` | `go vet` and the golangci-lint rules pass |
+| Test | `test` | `scripts/agent-team/build-tool.sh test` | All tests pass; `test <name>` runs the one test of that name |
+| Build | `build` | `scripts/agent-team/build-tool.sh build` | The artifact compiles or assembles |
 | Handoff log | `handoff-log` | `python3 scripts/agent-team/handoff.py validate` | Every record in `.scratch/handoff.jsonl` parses and passes its schema — a raw write that corrupted the log fails here, on every tool. A failure appends a `build-failure` with `failed_check: "handoff-log"`. Absent log (no pipeline work yet): the check passes vacuously. |
 | Autofix audit | `autofix-audit` | `python3 scripts/agent-team/handoff.py audit-autofix` (procedure below) | Every `design-doc-autofix` and `prd-autofix` record stays within bounds; every uncommitted change to a design-doc path is covered by a `design-doc-autofix` or `design-block` record since last commit. |
 | Design-doc sync | `contracts-sync` | `python3 scripts/agent-team/grading.py contracts-sync --feature <req_id>` | The slice's requirement id appears in `docs/prd.md` and `docs/system-design.md` — the Contracts table names its implementer. Vacuous without the design brief. |
@@ -37,9 +37,17 @@ Before invoking reviewers, all checks must pass. The same gate runs once per dis
 
 The Verb column is the name a check carries in `gate_checks_run`: the `[gate].verbs` vocabulary of `scripts/layout.toml`.
 
+### Verbs Outside the Gate
+
+| Verb | What It Does |
+|---|---|
+| `apply-fixes` | Writes formatting and the linter's safe fixes. The only verb that changes source files; a reviewer never runs it |
+| `scan-vulnerabilities` | Looks the dependencies up in the project's advisory source |
+| `clean` | Removes the build output |
+
 ### Autofix Audit Procedure
 
-Run this before declaring the gate passed, before appending `build-pass`:
+`verify --feature` runs this command. It must pass before `build-pass` is appended:
 
 ```bash
 python3 scripts/agent-team/handoff.py audit-autofix
@@ -51,7 +59,7 @@ Exit 0 declares the autofix-audit check green; record the outcome alongside the 
 
 ### Design-Doc Sync Procedure
 
-Run `python3 scripts/agent-team/grading.py contracts-sync --feature <req_id>` with the other checks. Exit 0 declares the design-doc sync green; record `contracts-sync` in `gate_checks_run`. On a non-zero exit do NOT declare gate-pass and do not edit `docs/system-design.md` — the design doc has its own writers. Append a `build-failure` with `failed_check: "contracts-sync"` and `abort_reason: "design-mismatch"`, its `error_output` carrying the command's stderr. Build-Failure Recovery's abort short-circuit routes it to the `system-design-expert`, whose superseding `design-block` places the requirement in the design doc and restarts the gate.
+`verify --feature` runs `python3 scripts/agent-team/grading.py contracts-sync --feature <req_id>`. Exit 0 declares the design-doc sync green; record `contracts-sync` in `gate_checks_run`. On a non-zero exit do NOT declare gate-pass and do not edit `docs/system-design.md` — the design doc has its own writers. Append a `build-failure` with `failed_check: "contracts-sync"` and `abort_reason: "design-mismatch"`, its `error_output` carrying the command's stderr. Build-Failure Recovery's abort short-circuit routes it to the `system-design-expert`, whose superseding `design-block` places the requirement in the design doc and restarts the gate.
 
 ### Optional Checks
 
@@ -62,7 +70,7 @@ Run `python3 scripts/agent-team/grading.py contracts-sync --feature <req_id>` wi
 
 ## IDE Static Analysis (optional)
 
-When an IDE semantic oracle is available, run its static-analysis pre-check on the diff before declaring the gate passed: inspection **errors** fail the gate (treat like a compile error); **warnings** seed self-review findings. Accelerator only — `make ci` stays authoritative, and a client without an oracle relies on the checks above. Procedure, error/warning classification, and the stale-index caveat live in the `goland` skill. Report this pre-check honestly: claim it only if the GoLand MCP tool `get_file_problems` actually ran this run (see `goland` § Report only checks you actually ran). An un-run pre-check is reported as "not run / IDE not consulted", never as clean.
+When an IDE semantic oracle is available, run its static-analysis pre-check on the diff before declaring the gate passed: inspection **errors** fail the gate (treat like a compile error); **warnings** seed self-review findings. Accelerator only — `scripts/agent-team/build-tool.sh verify` stays authoritative, and a client without an oracle relies on the checks above. Procedure, error/warning classification, and the stale-index caveat live in the `goland` skill. Report this pre-check honestly: claim it only if the GoLand MCP tool `get_file_problems` actually ran this run (see `goland` § Report only checks you actually ran). An un-run pre-check is reported as "not run / IDE not consulted", never as clean.
 
 ## Completion Criteria
 
@@ -70,14 +78,8 @@ A feature is complete when:
 
 - [ ] All TDD cycles finished
 - [ ] Self-review pass complete (see `tdd-workflow` § Self-Review Pass — the clause walk and the walked listing)
-- [ ] All tests pass (`go test ./...`)
+- [ ] The full gate passes (`scripts/agent-team/build-tool.sh verify --feature <req_id>`) — every check green
 - [ ] IDE static-analysis pre-check clean on touched files — check this box only if the GoLand MCP tool `get_file_problems` actually ran this run; otherwise mark it "n/a (IDE not consulted)" (see "IDE Static Analysis" above)
-- [ ] Format check passes (`make fmt-check`)
-- [ ] Module files tidy (`make tidy-check`)
-- [ ] Vet passes (`go vet ./...`)
-- [ ] Project builds (`make build`)
-- [ ] Lint passes (`make lint`)
-- [ ] Dependency policy passes (`make deps-check`)
 - [ ] Handoff log validates (`python3 scripts/agent-team/handoff.py validate`; skip when `.scratch/handoff.jsonl` does not exist)
 - [ ] `build-pass` carries `gate_checks_run` naming the check verbs that ran (schema-required, min one item) — the evidence the reviewer fan-out gates on
 - [ ] `build-pass` carries `coverage`, the trace of `handoff-append` § Build-Pass Coverage Trace. Each acceptance criterion and each numbered edge case names its tests, or the reason in their place. The append is refused while one is open

@@ -47,8 +47,11 @@ SUPPORTED = {
 SUPPORTED_FORMATS = {"date-time"}
 DEFINITIONS_PREFIX = "#/definitions/"
 MAX_REF_HOPS = 10
-# The checks that changed their name: the former name, then the present one.
-RENAMED_CHECKS = {"deps": "check-dependencies", "format": "check-format"}
+# The build checks of build-tool.sh, then the names they had before it. A
+# project's own list may predate a name, and a record may outlive one, so a
+# record may carry any of them.
+BUILD_CHECKS = ("check-dependencies", "check-format", "lint", "test", "build")
+FORMER_CHECKS = ("deps", "deps-check", "tidy", "format", "fmt", "vet")
 MAX_SHOWN_LITERAL = 40
 
 DATE_TIME_RE = re.compile(
@@ -347,19 +350,13 @@ def layout_enum(layout: dict[str, Any], key: object) -> list[str] | None:
         and members
         and all(isinstance(m, str) for m in members)
     ):
-        return _with_renamed(members) if key == "gate.verbs" else members
+        if key != "gate.verbs":
+            return members
+        return list(dict.fromkeys((*members, *BUILD_CHECKS, *FORMER_CHECKS)))
     raise SchemaError(
         f"scripts/layout.toml {key} must be a non-empty list of strings "
         f"(got {sanitize(repr(members)[:MAX_SHOWN_LITERAL])})"
     )
-
-
-def _with_renamed(checks: list[str]) -> list[str]:
-    # A project may list the one name and a record carry the other, on either
-    # side of a rename, so both are read.
-    other = RENAMED_CHECKS | {new: old for old, new in RENAMED_CHECKS.items()}
-    added = [other[check] for check in checks if check in other]
-    return checks + [check for check in added if check not in checks]
 
 
 def layout_lookup(data: dict[str, Any], dotted: str) -> object:

@@ -127,7 +127,7 @@ auto_grade = true
 # for the gate facts. The build-pass/build-failure schemas read `verbs`
 # (enumFrom "gate.verbs"): a recorded gate verb outside this list fails
 # record validation. Extending the gate means extending this list.
-command = "scripts/agent-team/gate.sh verify"
+command = "scripts/agent-team/build-tool.sh verify"
 verbs = ["handoff-log", "check-dependencies", "check-format", "lint", "test", "build", "autofix-audit", "contracts-sync", "conventions-map"]
 
 [review]

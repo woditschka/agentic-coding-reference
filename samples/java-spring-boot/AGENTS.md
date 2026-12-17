@@ -170,6 +170,18 @@ Installed for this stack, beyond the harness core catalogued in the Agent Usage 
 
 ## Build Commands
 
+Agents run the build through one script, and [`scripts/stack.sh`](scripts/stack.sh) says what each verb runs:
+
+```bash
+scripts/agent-team/build-tool.sh verify                 # the build checks: check-dependencies, check-format, lint, test, build
+scripts/agent-team/build-tool.sh verify --feature <id>  # the full gate: the build checks and the harness's own
+scripts/agent-team/build-tool.sh test <name>            # one test; without a name, all of them
+scripts/agent-team/build-tool.sh apply-fixes            # write formatting and safe lint fixes
+scripts/agent-team/build-tool.sh list                   # print every verb
+```
+
+People use Gradle as before:
+
 ```bash
 ./gradlew build                       # Build project
 ./gradlew test                        # Run all tests
@@ -201,7 +213,7 @@ See the `handoff-append` skill's `scratch-contract.md` for structure, file lifec
 
 ## Quality Gate
 
-Before code review, run `./gradlew build && ./gradlew test && ./gradlew checkJavaFormat`. All checks wired into `check` must pass: build, test, and format. The design-doc sync (`python3 scripts/agent-team/grading.py contracts-sync --feature <req_id>`), the conventions map (`python3 scripts/agent-team/grading.py conventions-map`), the autofix audit (`python3 scripts/agent-team/handoff.py audit-autofix`) and the handoff-log validation (`python3 scripts/agent-team/handoff.py validate`) must also pass before invoking reviewers — the `code-quality-gate` skill owns the procedure.
+Before code review, run `scripts/agent-team/build-tool.sh verify --feature <req_id>`. It runs the build checks, the handoff-log validation, the autofix audit and the design-doc sync. Run the conventions map beside it (`python3 scripts/agent-team/grading.py conventions-map`). Every check must pass before invoking reviewers — the `code-quality-gate` skill owns the procedure.
 
 ## Documentation Updates
 

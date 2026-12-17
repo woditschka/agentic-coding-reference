@@ -105,6 +105,24 @@ class UpgradeCase(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result
 
+    def scaffold_missing(self, init, stack, project, channel):
+        """Run the procedure's scaffold step, which adds the files a release brought."""
+        self.must(
+            run(
+                sys.executable,
+                "-B",
+                init,
+                stack,
+                project,
+                SOME_NAME,
+                SOME_DESCRIPTION,
+                "",
+                "claude",
+                channel,
+            )
+        )
+        self.assertTrue((project / "scripts" / "stack.sh").is_file())
+
     def assert_stopped_untouched(self, result, project):
         # An install older than the floor stops before the first write.
         self.assertEqual(result.returncode, OUTSIDE_WINDOW_EXIT, result.stderr)
@@ -201,6 +219,7 @@ class CopyAndManifest(UpgradeCase):
             ),
             project,
         )
+        self.scaffold_missing(ROOT / "init.py", stack, project, channel)
         result = self.must(
             run(
                 sys.executable,
@@ -265,6 +284,7 @@ class CopyAndManifest(UpgradeCase):
                             "--no-verify",
                         )
                     )
+                    self.scaffold_missing(ROOT / "init.py", stack, project, channel)
                     self.must(
                         run(
                             sys.executable,
@@ -322,6 +342,12 @@ class Marketplace(UpgradeCase):
                 )
                 setup = REPO / "plugins" / PLUGIN[stack] / "setup.sh"
                 self.assert_stopped_untouched(run("bash", setup, project), project)
+                self.scaffold_missing(
+                    REPO / "plugins" / PLUGIN[stack] / "init.py",
+                    stack,
+                    project,
+                    "marketplace",
+                )
                 result = self.must(run("bash", setup, project, FRESH))
                 self.assertIn("rules file: CLAUDE.md → AGENTS.md", result.stdout)
                 self.assert_migrated(project)

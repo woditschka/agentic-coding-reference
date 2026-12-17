@@ -614,8 +614,14 @@ def restamp_spec_version(target: Path) -> str:
 # under the engine directory, and where each sits now.
 VIBE_PROJECT_FILES = (".vibe/config.toml", ".vibe/hooks.toml")
 LAYOUT_FILE = "scripts/layout.toml"
-# The generic stack's gate command names the dispatcher the harness ships.
-MOVED_GATE = {"scripts/gate.sh": f"{ENGINE_DIR}/gate.sh"}
+# The gate command of the generic stack names the script the harness ships,
+# under each path it had. No other stack had one: a scripts/gate.sh there is
+# the project's own gate.
+FORMER_GATE = f"{ENGINE_DIR}/gate.sh"
+MOVED_GATE = {
+    "scripts/gate.sh": f"{ENGINE_DIR}/build-tool.sh",
+    FORMER_GATE: f"{ENGINE_DIR}/build-tool.sh",
+}
 MOVED_SCRIPTS = {
     "scripts/handoff.py": f"{ENGINE_DIR}/handoff.py",
     "scripts/grading.py": f"{ENGINE_DIR}/grading.py",
@@ -641,7 +647,8 @@ def move_former_paths(target: Path) -> str:
     # changes.
     moved: list[str] = []
     plans = [(rel, MOVED_SCRIPTS) for rel in VIBE_PROJECT_FILES]
-    plans.append((LAYOUT_FILE, MOVED_GATE))
+    if (target / FORMER_GATE).is_file():
+        plans.append((LAYOUT_FILE, MOVED_GATE))
     with write_guard.write_scope(target):
         for rel, moves in plans:
             path = target / rel

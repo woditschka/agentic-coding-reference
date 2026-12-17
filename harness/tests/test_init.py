@@ -122,6 +122,14 @@ class Scaffold(unittest.TestCase):
         mode, items = engine.board_items(skeleton, self.target)
         self.assertEqual((mode, items), ("unbound", []))
 
+    def test_a_maven_project_is_told_that_its_build_is_not_bound(self):
+        (self.target / "pom.xml").touch()
+        result = run_init(self.target, "java-spring-boot")
+        self.assertIn("this project builds with Maven", result.stdout)
+        (self.target / "build.gradle").touch()
+        result = run_init(self.target, "java-spring-boot")
+        self.assertNotIn("Maven", result.stdout)
+
     def test_greenfield_scaffold_fills_placeholders(self):
         result = run_init(self.target, "go")
         self.assertIn("created, 0 pre-existing kept", result.stdout)

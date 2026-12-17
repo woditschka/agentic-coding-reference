@@ -53,7 +53,7 @@ This review enforces four non-negotiable laws: security as an emergent property,
 - [ ] File descriptors properly closed (defer close patterns)
 
 ### Container/Deployment Security
-- [ ] Container image builds successfully where the project uses containers (`make podman-build`, an optional check outside `make ci`); the reviewer reads the Dockerfile and never runs the build
+- [ ] Container image builds successfully where the project uses containers (`make podman-build`, an optional check outside the gate); the reviewer reads the Dockerfile and never runs the build
 - [ ] Runs as non-root user
 - [ ] No unnecessary capabilities
 - [ ] Read-only filesystem
@@ -155,9 +155,9 @@ Grep the production roots declared in `scripts/layout.toml` for the shapes below
 
 ## Supply Chain Verification
 
-### Automated Checks (`make security`)
+### Automated Checks
 
-The `make security` target wraps both checks below; running it satisfies this section.
+`scripts/agent-team/build-tool.sh scan-vulnerabilities` runs both checks below; running it satisfies this section.
 
 ```bash
 go mod verify
