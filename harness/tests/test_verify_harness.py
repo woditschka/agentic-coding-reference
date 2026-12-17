@@ -576,7 +576,6 @@ class PlaceholderAllowlist(unittest.TestCase):
             "harness/core/.claude/skills/doctor/templates/prd.md",
             "samples/go/AGENTS.md",
             "samples/java-spring-boot/docs/prd.md",
-            "plugins/agent-team-go/skills/doctor/templates/prd.md",
             ".claude/skills/init/SKILL.md",
             "samples/go/Makefile",
         ):
@@ -1059,7 +1058,7 @@ class RunTimesFile(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.folder = Path(tmp.name) / ".battery-times"
+        self.folder = Path(tmp.name) / "battery-times"
 
     def _finished(self, *, quick=False, failed=False):
         b = battery.Battery(quick=quick, clock=iter([0.0, 1.25, 4.0]).__next__)
@@ -1130,14 +1129,14 @@ class RunTimesFile(unittest.TestCase):
         self.assertEqual(target.read_text(), "")
 
     def test_an_unwritable_folder_is_reported_and_does_not_raise(self):
-        missing_parent = self.folder.parent / "absent" / ".battery-times"
+        missing_parent = self.folder.parent / "absent" / "absent" / "battery-times"
         sink = io.StringIO()
         with contextlib.redirect_stdout(sink):
             verify_harness_launcher._record_times(
                 self._finished(), self.SOME_START, missing_parent
             )
         self.assertIn(
-            "The step times were not written to .battery-times/", sink.getvalue()
+            "The step times were not written to battery-times/", sink.getvalue()
         )
 
 
@@ -1184,10 +1183,20 @@ class RunTimesFolder(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             elsewhere = Path(tmp) / "elsewhere"
             elsewhere.mkdir()
-            link = Path(tmp) / ".battery-times"
+            link = Path(tmp) / "battery-times"
             link.symlink_to(elsewhere, target_is_directory=True)
             with self.assertRaises(OSError):
                 battery.write_run(link, "a-run.json", {})
+            self.assertEqual(list(elsewhere.iterdir()), [])
+
+    def test_a_link_in_place_of_the_folder_above_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            elsewhere = Path(tmp) / "elsewhere"
+            elsewhere.mkdir()
+            link = Path(tmp) / ".scratch"
+            link.symlink_to(elsewhere, target_is_directory=True)
+            with self.assertRaises(OSError):
+                battery.write_run(link / "battery-times", "a-run.json", {})
             self.assertEqual(list(elsewhere.iterdir()), [])
 
     def test_the_repository_ignores_a_run_file(self):
@@ -1195,7 +1204,7 @@ class RunTimesFolder(unittest.TestCase):
         # gate would find no recorded pass for the tree.
         git = shutil.which("git")
         self.assertIsNotNone(git)
-        run_file = f"{battery.TIMES_DIR.name}/some-run.json"
+        run_file = text.rel(battery.TIMES_DIR / "some-run.json")
         ignored = subprocess.run(
             [str(git), "check-ignore", "-q", run_file],
             cwd=battery.ROOT,
@@ -1204,7 +1213,7 @@ class RunTimesFolder(unittest.TestCase):
         self.assertEqual(ignored.returncode, 0)
 
     def test_the_placeholder_gate_stays_out_of_the_run_files(self):
-        self.assertTrue(sync._outside_placeholder_scan(battery.TIMES_DIR))
+        self.assertTrue(sync._outside_placeholder_scan(battery.TIMES_DIR.parent))
 
 
 class SuiteStepVerdict(unittest.TestCase):

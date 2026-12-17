@@ -38,19 +38,20 @@ A team that installs a plugin may scan it first. This skill runs that scan befor
 ## Precondition
 
 - `skillspector --version` answers. A missing scanner stops the skill: name the tool and ask. Never install it unasked.
-- The plugins match the source: the tree is clean after a green `harness/propagate-harness.sh` or full battery. The quick battery skips the marketplace comparison and proves nothing here. A scan of stale plugins measures the wrong files.
-- No `__pycache__` folder under `plugins/`: `find plugins -name __pycache__` prints nothing. A script run from a plugin folder leaves one, git ignores it, and the scanner reports each bytecode file as a high finding. Remove the folders before the scan.
+- The tree is clean after a green `harness/propagate-harness.sh` or full battery.
+- The plugins are built from that tree: `python3 harness/package-marketplace.py` writes them to `.scratch/marketplace/`. Build once, then scan and record with no build in between, since the record refuses a plugin newer than its reports. The battery builds them too.
+- No `__pycache__` folder under `.scratch/marketplace/plugins/`: `find .scratch/marketplace -name __pycache__` prints nothing. A script run from a plugin folder leaves one, git ignores it, and the scanner reports each bytecode file as a high finding. Remove the folders before the scan.
 - The model stage also needs `claude --version` and a logged-in CLI. Ask before it starts, and name the model.
 
 ## Process
 
 1. **Make a scratch folder** in the session's temporary directory, `<OUT>`. Reports never land in the repository.
 
-2. **Run the static stage**, two scans per plugin directory under `plugins/`:
+2. **Run the static stage**, two scans per plugin directory under `.scratch/marketplace/plugins/`:
 
    ```bash
-   skillspector scan plugins/<plugin> --no-llm --format json --output <OUT>/<plugin>.json
-   skillspector scan plugins/<plugin> --no-llm --use-shipped-baseline --format json --output <OUT>/<plugin>-baseline.json
+   skillspector scan .scratch/marketplace/plugins/<plugin> --no-llm --format json --output <OUT>/<plugin>.json
+   skillspector scan .scratch/marketplace/plugins/<plugin> --no-llm --use-shipped-baseline --format json --output <OUT>/<plugin>-baseline.json
    ```
 
    The scanner exits non-zero on a plugin it rates poorly. The report file is the result; the exit code is not a failure of the run.
@@ -83,15 +84,15 @@ A team that installs a plugin may scan it first. This skill runs that scan befor
    harness/scan-record.py <OUT> --write
    ```
 
-   Four texts state the record's figures. `harness/marketplace/plugin-security.md` carries the scanner version, the finding counts, the result under the baseline, and the table of files inspected in part. `harness/marketplace/plugin-readme.md` carries the count of those files, and the adoption guide's § What a Security Scanner Reports carries the table per plugin. Edit each where a figure differs. The battery suite `harness/tests/test_scan_account.py` holds most of them to the record: the finding counts, the severities, the scanner version, the result under the baseline, the files inspected in part, and the guide's table. The top score in the prose is read by hand. `harness/propagate-harness.sh` closes the step, and regenerates the plugins: scan and record once more after it, since the record refuses a plugin newer than its reports. The scanner decision record keeps its decision-time figures.
+   Four texts state the record's figures. `harness/marketplace/plugin-security.md` carries the scanner version, the finding counts, the result under the baseline, and the table of files inspected in part. `harness/marketplace/plugin-readme.md` carries the count of those files, and the adoption guide's § What a Security Scanner Reports carries the table per plugin. Edit each where a figure differs. The battery suite `harness/tests/test_scan_account.py` holds most of them to the record: the finding counts, the severities, the scanner version, the result under the baseline, the files inspected in part, and the guide's table. The top score in the prose is read by hand. `harness/propagate-harness.sh` closes the step, and builds the plugins again: scan and record once more after it, since the record refuses a plugin newer than its reports. The scanner decision record keeps its decision-time figures.
 
 6. **The model stage**, after a yes that names the model:
 
    ```bash
    SKILLSPECTOR_PROVIDER=claude_cli SKILLSPECTOR_MODEL=<model> \
-     skillspector scan plugins/<plugin> --format json --output <OUT>/model/<plugin>.json
+     skillspector scan .scratch/marketplace/plugins/<plugin> --format json --output <OUT>/model/<plugin>.json
    SKILLSPECTOR_PROVIDER=claude_cli SKILLSPECTOR_MODEL=<model> \
-     skillspector scan plugins/<plugin> --use-shipped-baseline --format json --output <OUT>/model/<plugin>-baseline.json
+     skillspector scan .scratch/marketplace/plugins/<plugin> --use-shipped-baseline --format json --output <OUT>/model/<plugin>-baseline.json
    harness/scan-record.py <OUT>/model
    ```
 

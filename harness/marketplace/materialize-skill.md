@@ -96,7 +96,7 @@ The plugin registers its hooks through its own `hooks/hooks.json`, so no hook en
 
 The installer runs no settings refresh. The comparison of `.claude/settings.json` covers the agent-teams `env` flag, the `permissions.ask` rule and the marketplace's `ref`.
 
-**The `ref` follows the plugin.** An `extraKnownMarketplaces` entry of this harness can name one release, such as `v1.2.3` or `mp-v1.2.3`. A teammate then installs that release. Propose the same form with the version in `${CLAUDE_PLUGIN_ROOT}/VERSION`. A `ref` that names a branch, or none, stays.
+**The `ref` follows the plugin.** An `extraKnownMarketplaces` entry of this harness can name one release, such as `mp-v1.2.3` or the older form `v1.2.3`. A teammate then installs that release. Propose `mp-v` with the version in `${CLAUDE_PLUGIN_ROOT}/VERSION`: a `v` tag of this version holds no plugins. An entry without a `ref`, or with the `ref` `main`, finds no plugins either: propose the `ref` `marketplace`. An entry that names the branch `marketplace` stays.
 
 The `suites` key of the layout template is not proposed: a plugin installs no test suite.
 

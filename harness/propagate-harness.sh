@@ -3,7 +3,7 @@
 #   1. render-agent-mirrors.py  render the per-tool agent mirror bodies
 #   2. render-gitignore-block.py render the consumer .gitignore block from the doctor roster
 #   3. materialize-samples.sh   re-materialize the samples (extras must be 0)
-#   4. package-marketplace.py   re-render the plugins + marketplace.json
+#   4. package-marketplace.py   build the plugins into .scratch/marketplace
 #   5. verify-harness.py        the full deterministic battery
 # The propagate-and-verify step after a /harness edit — tier 0 of the
 # maintainer loop (root AGENTS.md). Writes the tree; never commits.
@@ -27,7 +27,7 @@ python3 "$here/render-gitignore-block.py"
 note "propagate-harness 3/5: re-materialize the samples"
 "$here/materialize-samples.sh"
 
-note "propagate-harness 4/5: re-render the marketplace"
+note "propagate-harness 4/5: build the plugins"
 python3 "$here/package-marketplace.py"
 
 note "propagate-harness 5/5: run the battery"

@@ -63,7 +63,7 @@ harness/verify-harness.py
 ```
 
 After a `/harness` edit, run `harness/propagate-harness.sh` instead — it renders
-the agent mirror bodies, propagates to the samples and the marketplace, then
+the agent mirror bodies, re-materializes the samples, builds the plugins, then
 runs the same battery. The
 battery is the full mechanical gate — every check from shellcheck to the real
 plugin install. The authoritative step list lives in the script's header; docs
@@ -87,7 +87,7 @@ it replaced once bit `feature-implementer` and `system-design-expert` during
 the security-principles change. A body
 still ships through **two channels**: the copy channel (`samples/<stack>/…`,
 via `materialize-samples.sh`) and the marketplace plugin, the Claude Code body alone
-(`plugins/agent-team-<stack>/agents/…`, via `package-marketplace.py`). Re-render
+(`.scratch/marketplace/plugins/agent-team-<stack>/agents/…`, via `package-marketplace.py`). Re-render
 both; the faithfulness steps then confirm both caught up.
 
 ## Layer 2 — the consistency audit

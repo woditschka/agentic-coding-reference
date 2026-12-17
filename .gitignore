@@ -29,17 +29,11 @@ evals/results/TREND-dev.md
 .DS_Store
 Thumbs.db
 
-# The push gate's record of the last tree the battery passed on (scripts/push.sh
-# writes it, .githooks/pre-push reads it); per checkout, never committed.
-/.battery-pass
-
-# The battery's step times, one file per run (harness/verify-harness.py writes
-# them); per checkout, never committed.
-/.battery-times/
-
-# The contract nets' seconds, one file per run (harness/contract-nets.py writes
-# them); per checkout, never committed.
-/.contract-net-times/
+# What the maintainer scripts write for this checkout alone: the built plugins
+# (marketplace/), the push gate's record of the last tree the battery passed on
+# (battery-pass), and the step times of the battery and the contract nets
+# (battery-times/, contract-net-times/). Safe to delete; never committed.
+/.scratch/
 
 # The owner's private ideas list (the ideas skill); never committed.
 /ideas.md

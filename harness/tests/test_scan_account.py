@@ -3,6 +3,9 @@
 
 import json
 import re
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -124,7 +127,15 @@ class HookRoster(unittest.TestCase):
             r"start.*? (\w+) runs when the session stops",
             SECURITY,
         )
-        hooks_files = sorted(ROOT.glob("plugins/*/hooks/hooks.json"))
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        built = Path(holder.name)
+        subprocess.run(
+            [sys.executable, "-B", ROOT / "harness/package-marketplace.py", built],
+            capture_output=True,
+            check=True,
+        )
+        hooks_files = sorted(built.glob("plugins/*/hooks/hooks.json"))
         self.assertTrue(hooks_files, "no plugin registers a hook")
         for hooks_file in hooks_files:
             with self.subTest(plugin=hooks_file.parent.parent.name):

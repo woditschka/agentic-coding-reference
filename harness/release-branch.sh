@@ -9,9 +9,12 @@
 # reference:
 #
 #   marketplace  mp-v<version>  the release's .claude-plugin/ and plugins/, the
-#                               LICENSE and a .gitignore. A release whose tag
-#                               lacks harness/marketplace/branch-gitignore
-#                               carries no .gitignore.
+#                               LICENSE and a .gitignore. A release up to
+#                               v0.6.6 holds the plugins in its tag; a later
+#                               one builds them with its own packager. A
+#                               release whose tag lacks
+#                               harness/marketplace/branch-gitignore carries
+#                               no .gitignore.
 #   agent-team   cp-v<version>  the installer and the sources it reads, as
 #                               harness/agent-team-branch/branch-paths.txt
 #                               lists them.
@@ -19,8 +22,8 @@
 # Both carry a README.md rendered from the branch's template. Each release
 # adds one commit and one tag to each branch.
 #
-# Every tree is read from the release tag v<version> through git plumbing,
-# never from the working tree. The same tag therefore gives the same tree in
+# Every tree comes from the release tag v<version>, never from the working
+# tree: read through git plumbing, or built from the tag's own source. The same tag therefore gives the same tree in
 # build, in check and in verify, which is what lets the two checks hold a
 # branch to a release. A release cut before a branch's README template existed
 # cannot carry that branch.
@@ -68,10 +71,32 @@ is_version() {
   printf '%s\n' "$1" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
 }
 
+# Build the plugins of release tag $1 with the packager of that release, and
+# add them to the index. The source lies in a scratch folder.
+add_built_plugins() {
+  scratch="$(mktemp -d "${TMPDIR:-/tmp}/release-plugins.XXXXXX")" || return 1
+  # The user's own git settings change neither content nor modes, in the
+  # archive or in the index, and no ignore rule drops a file.
+  mkdir "$scratch/source" "$scratch/built" &&
+    git -c core.autocrlf=false -c core.eol=lf -c core.attributesFile=/dev/null \
+      -c tar.umask=0022 archive -o "$scratch/source.tar" "$1" harness LICENSE &&
+    tar -xf "$scratch/source.tar" -C "$scratch/source" &&
+    python3 -B "$scratch/source/harness/package-marketplace.py" "$scratch/built" >/dev/null &&
+    git -c core.autocrlf=false -c core.fileMode=true -c core.attributesFile=/dev/null \
+      --work-tree="$scratch/built" add -f -- .claude-plugin plugins
+  added=$?
+  rm -rf "$scratch"
+  return "$added"
+}
+
 # Add the plugins of release tag $1 to the index.
 add_marketplace_paths() {
-  git read-tree --prefix=.claude-plugin/ "$1:.claude-plugin" || return 1
-  git read-tree --prefix=plugins/ "$1:plugins" || return 1
+  if git cat-file -e "$1:plugins" 2>/dev/null; then
+    git read-tree --prefix=.claude-plugin/ "$1:.claude-plugin" || return 1
+    git read-tree --prefix=plugins/ "$1:plugins" || return 1
+  else
+    add_built_plugins "$1" || return 1
+  fi
   add_path "$1" LICENSE LICENSE || return 1
   # The commits of releases cut before the file keep their trees unchanged.
   if git cat-file -e "$1:$IGNORE_SOURCE" 2>/dev/null; then

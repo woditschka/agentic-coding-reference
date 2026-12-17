@@ -17,7 +17,7 @@ replaces the record. Only a static scan is recorded: a scan with the model
 stage differs between two runs, so its sum is compared and never written
 (exit 2). The scanner is run by the scan-plugins skill, never from here.
 
-The sum also keeps one digest per plugin, over every file of plugins/<plugin>
+The sum also keeps one digest per plugin, over every file of the built plugin
 except the five a release writes. A symlink counts by its name and target and
 is never followed. --write refuses a plugin with a file newer than its
 reports. --scanned reads no report: it compares the digests of the plugins on
@@ -40,7 +40,7 @@ sys.path.insert(0, str(HERE))
 import write_guard  # noqa: E402
 
 RECORD = HERE / "marketplace" / "scan-record.json"
-PLUGINS = HERE.parent / "plugins"
+PLUGINS = HERE.parent / ".scratch" / "marketplace" / "plugins"
 # A release writes these after the scan; every other file is what was scanned.
 RELEASE_WRITTEN = frozenset(
     {"VERSION", "VERSION-DATE", "retired-paths.txt", "UPGRADE-FLOOR"}

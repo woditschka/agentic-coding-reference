@@ -16,7 +16,7 @@ run; the three codes are the nets' own, named in differential.py. An
 interrupt ends the nets too, and what each had printed by then is shown.
 
 The seconds of each net and of the set are written to a file of their own
-under .contract-net-times/ at the repository root, which git ignores. A net's
+under .scratch/contract-net-times/ at the repository root, which git ignores. A net's
 seconds are its seconds beside the two others. TREE is a checkout of the
 reference, typically a git worktree at the last commit. Stdlib only. Tested
 by tests/test_contract_nets.py.
@@ -33,7 +33,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 
 import differential  # noqa: E402
@@ -45,6 +44,7 @@ from task_runner import (  # noqa: E402
     TaskRunner,
 )
 from verify_harness.battery import run_file_name, write_run  # noqa: E402
+from verify_harness.text import SCRATCH  # noqa: E402
 
 # The nets in the order they are reported: the name shown, and the script.
 NETS = (
@@ -53,7 +53,7 @@ NETS = (
     ("fuzz-grading", "fuzz-grading.py"),
 )
 # The per-checkout folder of the nets' seconds, one JSON file per run.
-TIMES_DIR = ROOT / ".contract-net-times"
+TIMES_DIR = SCRATCH / "contract-net-times"
 SECONDS_DIGITS = 3
 SECONDS_PER_MINUTE = 60
 VERDICTS = {

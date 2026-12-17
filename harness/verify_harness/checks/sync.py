@@ -24,11 +24,13 @@ from registry import STACKS, TOOLS
 
 from verify_harness.battery import Battery, RenderCheck, check_render_faithful
 from verify_harness.text import (
+    BUILT_MARKETPLACE,
     FENCE,
     FENCE_PAIR,
     HERE,
     LOCAL_SKILL_LINK,
     ROOT,
+    SCRATCH,
     SIBLING_SKILL_LINK,
     TOP_KEY,
     fence_state,
@@ -54,11 +56,8 @@ PH_TOKENS = tuple("{{" + t + "}}" for t in ("PROJECT_NAME", "PROJECT_DESCRIPTION
 PH_ALLOW = re.compile(
     r"^(\.claude/skills/(init|harvest)/SKILL\.md$"
     r"|harness/init/"
-    r"|plugins/[a-z-]+/init/"
     r"|harness/core/\.claude/skills/doctor/"
     r"|harness/core/scripts/agent-team/tests/test_doctor\.py$"
-    r"|plugins/[a-z-]+/skills/doctor/"
-    r"|plugins/[a-z-]+/_engine/scripts/agent-team/tests/test_doctor\.py$"
     r"|samples/[a-z-]+/(?:[a-z-]+/)?\.(?:claude|agents)/skills/doctor/"
     r"|samples/[a-z-]+/(?:[a-z-]+/)?scripts/agent-team/tests/test_doctor\.py$"
     r"|samples/[a-z-]+/(?:[a-z-]+/)?AGENTS\.md$"
@@ -1079,10 +1078,28 @@ PLUGIN_SKILL_PATH = "`${CLAUDE_PLUGIN_ROOT}/skills/"
 SKILLS_SECTION = re.compile(r"^## Skills\n(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
 
 
+def check_marketplace_builds(b: Battery) -> None:
+    """Build the plugins from /harness, for the steps that read them."""
+    b.note("marketplace build")
+    built = subprocess.run(
+        [sys.executable, "-B", str(HERE / "package-marketplace.py")],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+        check=False,
+    )
+    if built.returncode:
+        b.fail(f"harness/package-marketplace.py failed:\n{built.stdout}{built.stderr}")
+    else:
+        b.record_pass("the plugins build from /harness")
+
+
 def check_skill_reach(b: Battery) -> None:
     """Hold every agent to reaching a skill by preload or by path, and every plugin to its rewritten form."""
     b.note("agent skill reach (preload or path)")
-    problems = skill_reach_problems(LAYERS, HERE / "core", ROOT / "plugins")
+    problems = skill_reach_problems(
+        LAYERS, HERE / "core", BUILT_MARKETPLACE / "plugins"
+    )
     b.report(
         problems,
         "every agent reaches skills by preload or by path; plugin paths rewritten",
@@ -2063,14 +2080,12 @@ def check_roster_sync(b: Battery) -> None:
 
 def _outside_placeholder_scan(folder: Path) -> bool:
     """Name the folders the placeholder gate stays out of."""
-    # evals/.runs holds whole repo copies whose tokens belong to sources the
-    # gate already scans; .battery-times and .contract-net-times hold the run
-    # files of the battery and of the contract nets.
+    # evals/.runs holds whole repo copies and .scratch the built plugins, whose
+    # tokens belong to sources the gate already scans.
     return folder in (
         ROOT / ".git",
+        SCRATCH,
         ROOT / "evals" / ".runs",
-        ROOT / ".battery-times",
-        ROOT / ".contract-net-times",
     ) or (folder.name == "__pycache__")
 
 

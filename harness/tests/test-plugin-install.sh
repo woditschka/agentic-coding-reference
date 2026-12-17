@@ -3,7 +3,7 @@
 #
 # test-marketplace.sh proves the channel by SIMULATION — it copies a rendered
 # plugin and runs its setup.sh. This test instead drives the ACTUAL `claude
-# plugin` CLI against this repo as a LOCAL-PATH marketplace, proving the real
+# plugin` CLI against the built plugins as a LOCAL-PATH marketplace, proving the real
 # `marketplace add` + `install` path lands the plugin with its bundled surfaces,
 # engine payload, and materialize skill — then runs that installed setup.sh end to end.
 #
@@ -44,9 +44,13 @@ mkdir -p "$CLAUDE_CONFIG_DIR"
 
 fail=0
 
-# 1. Add this repo as a local marketplace, then install the plugin — the real CLI.
-if ! claude plugin marketplace add "$root" >/dev/null 2>&1; then
-  echo "FAIL: claude plugin marketplace add <repo> failed" >&2; exit 1
+built="$tmp/built"
+mkdir "$built"
+python3 -B "$harness/package-marketplace.py" "$built" >/dev/null
+
+# 1. Add the built plugins as a local marketplace, then install the plugin — the real CLI.
+if ! claude plugin marketplace add "$built" >/dev/null 2>&1; then
+  echo "FAIL: claude plugin marketplace add <built plugins> failed" >&2; exit 1
 fi
 if ! claude plugin install "${plugin}@agent-team" >/dev/null 2>&1; then
   echo "FAIL: claude plugin install ${plugin}@agent-team failed" >&2; exit 1

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render the harness runtime into a plugin marketplace: one plugin per stack and plugin tool.
 
-    harness/package-marketplace.py [output-dir]   # default: the repo root
+    harness/package-marketplace.py [output-dir]   # default: .scratch/marketplace, which git ignores
 
 The producer-side renderer, unlike materialize's byte-identical copy: it
 reshapes the merged core and stack runtime into the plugin layout, bundles the
@@ -21,6 +21,7 @@ from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
 HERE = Path(__file__).resolve().parent
+BUILT_MARKETPLACE = HERE.parent / ".scratch" / "marketplace"
 sys.path.insert(0, str(HERE))
 import write_guard  # noqa: E402
 from registry import (  # noqa: E402
@@ -588,7 +589,16 @@ def main(argv: list[str]) -> int:
     if len(argv) > MAX_ARGS:
         report(USAGE)
         return USAGE_EXIT
-    out = logical_abspath(argv[1]) if len(argv) == MAX_ARGS else HERE.parent
+    if len(argv) == MAX_ARGS:
+        out = logical_abspath(argv[1])
+    else:
+        out = BUILT_MARKETPLACE
+        if out.is_symlink() or out.parent.is_symlink():
+            # The build replaces what it finds, so it never follows a link.
+            report(f"package-marketplace: {out} or its folder is a link; remove it")
+            return FAILURE_EXIT
+        with write_guard.write_scope(out):
+            write_guard.mkdir(out, parents=True, exist_ok=True)
     if not out.is_dir():
         report(f"package-marketplace: no such output directory {argv[1]}")
         return FAILURE_EXIT

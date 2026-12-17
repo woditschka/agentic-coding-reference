@@ -26,7 +26,7 @@ HOOK = ".githooks/pre-push"
 PUSH = "scripts/push.sh"
 BATTERY = "harness/verify-harness.py"
 BRANCH = "main"
-RECORD = ".battery-pass"
+RECORD = ".scratch/battery-pass"
 
 STAND_IN_BATTERY = """#!/usr/bin/env python3
 import subprocess
@@ -256,6 +256,19 @@ class Hook(PushGateCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("tracked", result.stderr)
 
+    def test_a_record_behind_a_linked_folder_is_no_pass(self):
+        elsewhere = self.control / "elsewhere"
+        elsewhere.mkdir()
+        (self.work / RECORD).parent.symlink_to(elsewhere)
+        self._git(self.work, "add", "-f", ".scratch")
+        self._git(self.work, "commit", "-q", "-m", "a link under the folder's name")
+        (elsewhere / Path(RECORD).name).write_text(
+            self._git(self.work, "rev-parse", "HEAD^{tree}") + "\n"
+        )
+        result = self.hook()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("link", result.stderr)
+
     def test_a_deletion_is_pushed(self):
         self.push("--yes")
         self._git(self.work, "branch", "gone", "HEAD")
@@ -373,12 +386,24 @@ class Push(PushGateCase):
     def test_a_record_committed_as_a_link_is_never_written_through(self):
         victim = self.control / "victim"
         victim.write_text("untouched")
+        (self.work / RECORD).parent.mkdir()
         (self.work / RECORD).symlink_to(victim)
         self._git(self.work, "add", "-f", RECORD)
         self._git(self.work, "commit", "-q", "-m", "a link under the record's name")
         result = self.push("--yes")
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(victim.read_text(), "untouched")
+        self.assertEqual(self.pushed_commit(), "")
+
+    def test_a_folder_committed_as_a_link_is_never_written_through(self):
+        elsewhere = self.control / "elsewhere"
+        elsewhere.mkdir()
+        (self.work / RECORD).parent.symlink_to(elsewhere)
+        self._git(self.work, "add", "-f", ".scratch")
+        self._git(self.work, "commit", "-q", "-m", "a link under the folder's name")
+        result = self.push("--yes")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(list(elsewhere.iterdir()), [])
         self.assertEqual(self.pushed_commit(), "")
 
     def test_the_push_goes_to_the_remote_a_plain_push_would_use(self):

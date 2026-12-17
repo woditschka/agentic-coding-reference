@@ -42,12 +42,16 @@ fail=0
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-# 1–3. Static battery over the committed marketplace (one python pass).
+built="$tmp/built"
+mkdir "$built"
+python3 -B "$harness/package-marketplace.py" "$built" >/dev/null
+
+# 1–3. Static battery over the built marketplace (one python pass).
 note "static checks (manifest, namespace)"
-if ! python3 -P - "$root" <<'PY'; then fail=1; fi
+if ! python3 -P - "$root" "$built" <<'PY'; then fail=1; fi
 import json, os, re, sys
 
-root = sys.argv[1]
+root, built = sys.argv[1:]
 errors = []
 
 sys.path.insert(0, os.path.join(root, "harness"))
@@ -59,7 +63,7 @@ if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", PLUGIN_NAMESPACE):
     errors.append(f"PLUGIN_NAMESPACE '{PLUGIN_NAMESPACE}' is not a legal plugin-name token")
 
 version = open(os.path.join(root, "harness/VERSION")).read().strip()
-mkt_path = os.path.join(root, ".claude-plugin/marketplace.json")
+mkt_path = os.path.join(built, ".claude-plugin/marketplace.json")
 mkt = json.load(open(mkt_path))
 
 # --- 1. manifest integrity ---
@@ -95,7 +99,7 @@ for p in mkt.get("plugins", []):
         errors.append(f"plugin entry missing name/source: {p}")
         continue
     plugin_names.append(name)
-    pdir = os.path.normpath(os.path.join(root, src))
+    pdir = os.path.normpath(os.path.join(built, src))
     if not os.path.isdir(pdir):
         errors.append(f"[{name}] source path does not exist: {src}")
         continue
@@ -238,7 +242,7 @@ prefixes = [
     re.compile(re.escape(n) + r":") for n in plugin_names + [PLUGIN_NAMESPACE]
 ]
 for p in mkt.get("plugins", []):
-    pdir = os.path.normpath(os.path.join(root, p["source"]))
+    pdir = os.path.normpath(os.path.join(built, p["source"]))
     for sub in ("skills", "agents"):
         base = os.path.join(pdir, sub)
         for dirpath, _, files in os.walk(base):
@@ -257,7 +261,7 @@ for p in mkt.get("plugins", []):
                 text = open(fp, encoding="utf-8").read()
                 for rx in prefixes:
                     if rx.search(text):
-                        rel = os.path.relpath(fp, root)
+                        rel = os.path.relpath(fp, built)
                         errors.append(f"[{p['name']}] hardcoded plugin namespace '{rx.pattern}' in {rel}")
                         break
 
@@ -288,7 +292,7 @@ install_sim() {
   mkdir -p "$consumer" "$cache"
   git -C "$consumer" init -q
 
-  cp -R "$root/plugins/$plugin/." "$cache/"
+  cp -R "$built/plugins/$plugin/." "$cache/"
   # Scaffold with the BUNDLED init, not the harness tree's — the plugin must
   # onboard a project without a reference clone (plugin-shipped init).
   if ! python3 "$cache/init.py" "$stack" "$consumer" "mkt-$plugin" "acceptance" "" "claude" marketplace >/dev/null 2>&1; then

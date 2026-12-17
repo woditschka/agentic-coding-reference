@@ -1,12 +1,14 @@
 # The Plugins Ship Alone on a Branch
 
-**Status:** Accepted (a root `.gitignore` joins the branch's content, by [2026-12-10](2026-12-10-the-plugin-keeps-its-engines-in-the-project.md))
+**Status:** Accepted (`main` is no marketplace any more, by [2026-12-17](2026-12-17-the-plugins-leave-main.md); a root `.gitignore` joins the branch's content, by [2026-12-10](2026-12-10-the-plugin-keeps-its-engines-in-the-project.md))
 
 > Amendment 2026-12-10 ([the plugin keeps its engines in the project](2026-12-10-the-plugin-keeps-its-engines-in-the-project.md)): the branch also carries a root `.gitignore`, rendered from `harness/marketplace/branch-gitignore`, for operating-system metadata and bytecode. The one commit per release stands.
 
 > Amendment 2026-12-16 ([the agent team ships as files on a branch](2026-12-16-the-agent-team-ships-as-files-on-a-branch.md)): the script is `harness/release-branch.sh` and builds a second branch, `agent-team`, for the tools the plugins do not serve.
 
 > Amendment 2026-12-17: the branch has carried three releases, so the README and the adoption guide install from it, and the guide's pinned example names an `mp-v` tag.
+
+> Amendment 2026-12-17 ([the plugins leave `main`](2026-12-17-the-plugins-leave-main.md)): the sentence "`main` stays a marketplace" no longer holds. The branch is built from the release's source when its tag holds no plugins.
 
 ## Context
 

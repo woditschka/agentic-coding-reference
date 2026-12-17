@@ -8,9 +8,10 @@ A release upgrades a project from its own minor line or the line before; an olde
 
 ## [Unreleased]
 
+- The plugins are published on the branch `marketplace` alone. A marketplace added without a ref, or at `main`, gets no further update. A tag `v<version>` after v0.6.6 holds no plugins.
 - `/materialize` no longer reports a failed engine test on some Linux systems, such as GitHub's Ubuntu image. The install was complete there; one test assumed how much output a pipe holds.
 
-**To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. Nothing else changes.
+**To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. A marketplace added without a ref, or at `main`, is added again first: `/plugin marketplace remove agent-team`, then `/plugin marketplace add woditschka/agentic-coding-reference#marketplace`, then the plugin's install. An entry in `.claude/settings.json` gets the `ref` `marketplace` instead, and one at `v<version>` gets `mp-v<version>`. The refs `marketplace` and `mp-v<version>` need no change.
 
 ## [0.6.6] - 2026-12-17
 

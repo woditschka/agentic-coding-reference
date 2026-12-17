@@ -32,10 +32,10 @@ root's own docs need
 
 | Name in the core skill, or the root's own | At the root |
 |---|---|
-| the current-state docs a fold may edit | root `docs/*.md`, `AGENTS.md`, and the prose under `/harness`, the shipped skills' text. `samples/` and `plugins/` follow through propagate, which the battery gates |
+| the current-state docs a fold may edit | root `docs/*.md`, `AGENTS.md`, and the prose under `/harness`, the shipped skills' text. `samples/` follows through propagate, which the battery gates |
 | the doc checks that rerun after a fold | `harness/verify-harness.py --quick`; `harness/propagate-harness.sh` instead when a fold touched `/harness` |
 | the ADR index | `python3 harness/render-adr-index.py`; never hand-edited |
-| the commit-message files, `<MSGDIR>` | the session's temporary directory; the root has no `.scratch/` |
+| the commit-message files, `<MSGDIR>` | the session's temporary directory; the root's `.scratch/` is not used, since a script may empty it |
 | the boundaries `<P>` and `<B>` | the merge base of `origin/main` and HEAD, one 40-hex SHA carried as a literal. The main-only root tracks the published branch, so both boundaries coincide |
 | the published ref, `<PUB>` | `origin/HEAD`, which resolves to `origin/main` |
 | the green gate at HEAD | the battery, green at every commit under the maintainer loop's tier 0 and enforced at push. Tier 1 on the substantive commits is the owner's (maintainer loop step 3) |

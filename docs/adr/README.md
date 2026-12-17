@@ -101,7 +101,7 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-12-07 | [A Scanner Finding Is Fixed or Explained](2026-12-07-a-scanner-finding-is-fixed-or-explained.md) | Accepted |
 | 2026-12-07 | [One Materialize Skill on Every Channel](2026-12-07-one-materialize-skill-on-every-channel.md) | Accepted |
 | 2026-12-07 | [The OpenCode Target Moves to OpenCode 2](2026-12-07-the-opencode-target-moves-to-opencode-2.md) | Accepted |
-| 2026-12-07 | [The Plugins Ship Alone on a Branch](2026-12-07-the-plugins-ship-alone-on-a-branch.md) | Accepted (a root `.gitignore` joins the branch's content, by [2026-12-10](2026-12-10-the-plugin-keeps-its-engines-in-the-project.md)) |
+| 2026-12-07 | [The Plugins Ship Alone on a Branch](2026-12-07-the-plugins-ship-alone-on-a-branch.md) | Accepted (`main` is no marketplace any more, by [2026-12-17](2026-12-17-the-plugins-leave-main.md); a root `.gitignore` joins the branch's content, by [2026-12-10](2026-12-10-the-plugin-keeps-its-engines-in-the-project.md)) |
 | 2026-12-10 | [The Plugin Keeps Its Engines in the Project](2026-12-10-the-plugin-keeps-its-engines-in-the-project.md) | Accepted |
 | 2026-12-12 | [Codex CLI Is a Fifth Tool, Shipped Experimental](2026-12-12-codex-cli-as-a-fifth-tool.md) | Accepted (the reviewer edit guard widened to three more agents, and the doctor's hook check to the mode, 2026-12-13; see note) |
 | 2026-12-12 | [codex-dev Confines the Codex CLI](2026-12-12-codex-dev-confines-codex-cli.md) | Accepted |
@@ -114,3 +114,4 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-12-16 | [The Agent Team Ships as Files on a Branch](2026-12-16-the-agent-team-ships-as-files-on-a-branch.md) | Accepted |
 | 2026-12-17 | [Checks Take Turns and Always End](2026-12-17-checks-take-turns-and-always-end.md) | Accepted |
 | 2026-12-17 | [Every Stack Runs Its Checks Through One Command](2026-12-17-every-stack-runs-its-checks-through-one-command.md) | Accepted |
+| 2026-12-17 | [The Plugins Leave Main](2026-12-17-the-plugins-leave-main.md) | Accepted |

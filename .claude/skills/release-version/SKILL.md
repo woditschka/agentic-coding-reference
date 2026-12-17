@@ -121,9 +121,9 @@ and names the remedy.
    the adoption guide's team-pinning `ref` example), runs
    `propagate-harness.sh`, then creates the `chore(release)` commit and the
    annotated tag. Last it runs `harness/release-branch.sh build` twice. The
-   first adds the release's plugins as one commit to the local `marketplace`
+   first builds the release's plugins from the tag and adds them as one commit to the local `marketplace`
    branch and tags it `mp-v<VERSION>`
-   ([ADR](../../../docs/adr/2026-12-07-the-plugins-ship-alone-on-a-branch.md)).
+   ([ADR](../../../docs/adr/2026-12-17-the-plugins-leave-main.md)).
    The second adds its installer to the local `agent-team` branch and tags it
    `cp-v<VERSION>`
    ([ADR](../../../docs/adr/2026-12-16-the-agent-team-ships-as-files-on-a-branch.md)).

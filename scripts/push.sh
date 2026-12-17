@@ -20,7 +20,7 @@
 #
 # Execute: the full battery runs first (harness/verify-harness.py --strict),
 # with no connection open. A green run records the committed tree's hash in
-# .battery-pass at the repo root; a tree already recorded is not run again.
+# .scratch/battery-pass; a tree already recorded is not run again.
 # Branch and tags then land in one atomic push. The pre-push hook
 # (.githooks/pre-push) reads the same record, so it passes this push at once
 # and refuses a bare `git push` of a tree with no record.
@@ -245,10 +245,10 @@ fi
 
 # --- execute ----------------------------------------------------------------
 
-record=".battery-pass"
+record=".scratch/battery-pass"
 # The record is written below. A commit that tracks the name, or a link under
 # it, would turn that write into one on a file of the committer's choosing.
-if [ -L "$record" ] || git ls-files --error-unmatch -- "$record" >/dev/null 2>&1; then
+if [ -L .scratch ] || [ -L "$record" ] || git ls-files --error-unmatch -- "$record" >/dev/null 2>&1; then
   echo "push: $record is tracked or a link; remove it, then run again" >&2
   exit 1
 fi
@@ -263,6 +263,7 @@ else
     echo "push: HEAD moved while the battery ran; nothing was pushed, run again" >&2
     exit 1
   fi
+  mkdir -p .scratch
   printf '%s\n' "$tree" > "$record"
 fi
 

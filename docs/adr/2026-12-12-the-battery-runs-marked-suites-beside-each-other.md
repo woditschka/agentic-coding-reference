@@ -2,6 +2,8 @@
 
 **Status:** Accepted
 
+> Amendment 2026-12-17: the times are written to `.scratch/battery-times/`, in the one ignored folder for what the maintainer scripts write.
+
 ## Context
 
 A full battery run took 18 minutes on the maintainer's eight-core machine, and nothing showed where the time went. The maintainer loop runs it after every `/harness` edit, and the push command runs it again.

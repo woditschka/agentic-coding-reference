@@ -12,7 +12,7 @@ from pathlib import Path
 from verify_harness.battery import Battery, shell_scripts
 from verify_harness.text import HERE, ROOT, read_text, rel
 
-# samples/ and plugins/ are byte-identical materialized copies, formatted by
+# samples/ holds byte-identical materialized copies, formatted by
 # propagation and gated by faithfulness, never scanned here.
 RUFF_TARGETS = ("harness", "tools", "evals", "scripts")
 SHOWN_IMPORT_HITS = 10

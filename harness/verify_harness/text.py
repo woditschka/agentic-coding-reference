@@ -8,6 +8,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
 ROOT = HERE.parent
+# What the maintainer scripts write for this checkout alone; git ignores it.
+SCRATCH = ROOT / ".scratch"
+# Where harness/package-marketplace.py builds the plugins.
+BUILT_MARKETPLACE = SCRATCH / "marketplace"
 
 FENCE = re.compile(r"^---[ \t]*$")
 FENCE_PAIR = 2

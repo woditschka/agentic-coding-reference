@@ -49,6 +49,8 @@ PLUGIN = {
 OWNED_LINE = "A convention this project wrote itself."
 SOME_NAME, SOME_DESCRIPTION = "widget", "a widget service"
 
+# The plugins of the tree under test, beside those of the past releases.
+BUILT = "built"
 _releases: dict[str, Path] = {}
 _holders: list[tempfile.TemporaryDirectory[str]] = []
 
@@ -64,8 +66,10 @@ def setUpModule():
     holder = tempfile.TemporaryDirectory()
     _holders.append(holder)
     for tag in (LAST_CLAUDE_MD_RELEASE, EARLY_RELEASE, FLOOR_RELEASE):
+        # A release up to v0.6.6 holds its plugins; only this one's are read.
+        paths = ["harness", "plugins"] if tag == LAST_CLAUDE_MD_RELEASE else ["harness"]
         archive = subprocess.run(
-            [git, "-C", str(REPO), "archive", tag, "harness", "plugins"],
+            [git, "-C", str(REPO), "archive", tag, *paths],
             capture_output=True,
             check=False,
         )
@@ -78,6 +82,14 @@ def setUpModule():
         with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
             tar.extractall(dest, filter="data")
         _releases[tag] = dest
+    built = Path(holder.name) / "built"
+    built.mkdir()
+    subprocess.run(
+        [sys.executable, "-B", REPO / "harness/package-marketplace.py", built],
+        capture_output=True,
+        check=True,
+    )
+    _releases[BUILT] = built
 
 
 def tearDownModule():
@@ -337,13 +349,16 @@ class Marketplace(UpgradeCase):
                 self.must(run("bash", old / "setup.sh", project))
                 self.add_project_text(project)
                 self.assert_unmigrated_notice(
-                    REPO / "plugins" / PLUGIN[stack] / PLUGIN_RULES_FILE_GUARD,
+                    _releases[BUILT]
+                    / "plugins"
+                    / PLUGIN[stack]
+                    / PLUGIN_RULES_FILE_GUARD,
                     project,
                 )
-                setup = REPO / "plugins" / PLUGIN[stack] / "setup.sh"
+                setup = _releases[BUILT] / "plugins" / PLUGIN[stack] / "setup.sh"
                 self.assert_stopped_untouched(run("bash", setup, project), project)
                 self.scaffold_missing(
-                    REPO / "plugins" / PLUGIN[stack] / "init.py",
+                    _releases[BUILT] / "plugins" / PLUGIN[stack] / "init.py",
                     stack,
                     project,
                     "marketplace",
@@ -351,7 +366,7 @@ class Marketplace(UpgradeCase):
                 result = self.must(run("bash", setup, project, FRESH))
                 self.assertIn("rules file: CLAUDE.md → AGENTS.md", result.stdout)
                 self.assert_migrated(project)
-                plugin = REPO / "plugins" / PLUGIN[stack]
+                plugin = _releases[BUILT] / "plugins" / PLUGIN[stack]
                 self.assert_hook_silent(plugin / PLUGIN_RULES_FILE_GUARD, project)
 
 

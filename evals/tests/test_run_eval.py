@@ -697,6 +697,89 @@ class DevSourceFilter(unittest.TestCase):
         self.assertTrue(dev_source_kept("evals-notes.md"))
 
 
+class MarketplaceSource(unittest.TestCase):
+    """A source without committed plugins gets them from its own harness."""
+
+    EXPECTED = "9.9.9"
+    PACKAGER = """
+import json, pathlib, sys
+out = pathlib.Path(sys.argv[1])
+(out / ".claude-plugin").mkdir(exist_ok=True)
+(out / ".claude-plugin/marketplace.json").write_text(
+    json.dumps({"metadata": {"version": "9.9.9"}, "plugins": [{"name": "built"}]})
+)
+"""
+
+    def setUp(self) -> None:
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        root = Path(holder.name)
+        self.repo = root / "repo"
+        (self.repo / "harness").mkdir(parents=True)
+        (self.repo / "evals").mkdir()
+        (self.repo / "evals/oracle").write_text("an answer", encoding="utf-8")
+        self.packager = self.repo / "harness/package-marketplace.py"
+        self.packager.write_text(self.PACKAGER, encoding="utf-8")
+        for name, value in (("REPO", self.repo), ("SCRATCH", root / "runs")):
+            patch = mock.patch.object(run_eval, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.git("init", "-q")
+
+    def git(self, *args: str) -> None:
+        identity = ("-c", "user.name=t", "-c", "user.email=t@example.org")
+        subprocess.run(["git", *identity, *args], cwd=self.repo, check=True)
+
+    def plugins_of(self, kind: str, label: str) -> list[str]:
+        version = VersionRef(label=label, kind=kind, expected_version=self.EXPECTED)
+        src = run_eval.build_marketplace_source(version)
+        self.assertFalse((src / "evals").exists())
+        manifest = json.loads(
+            (src / ".claude-plugin/marketplace.json").read_text(encoding="utf-8")
+        )
+        return [plugin["name"] for plugin in manifest["plugins"]]
+
+    def test_a_dev_run_builds_the_uncommitted_working_tree(self) -> None:
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "a harness")
+        edited = self.PACKAGER.replace('"built"', '"edited"')
+        self.packager.write_text(edited, encoding="utf-8")
+
+        self.assertEqual(self.plugins_of("dev", "dev-x-dirty"), ["edited"])
+
+    def test_a_tag_without_plugins_builds_them_from_its_source(self) -> None:
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "a harness")
+        self.git("tag", "v9.9.9")
+        self.packager.write_text("raise SystemExit(1)", encoding="utf-8")
+
+        self.assertEqual(self.plugins_of("tag", "v9.9.9"), ["built"])
+
+    def test_a_tag_that_holds_its_plugins_is_read_as_it_is(self) -> None:
+        self.packager.write_text("raise SystemExit(1)", encoding="utf-8")
+        (self.repo / ".claude-plugin").mkdir()
+        (self.repo / ".claude-plugin/marketplace.json").write_text(
+            json.dumps(
+                {
+                    "metadata": {"version": self.EXPECTED},
+                    "plugins": [{"name": "committed"}],
+                }
+            ),
+            encoding="utf-8",
+        )
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "a release")
+        self.git("tag", "v9.9.9")
+
+        self.assertEqual(self.plugins_of("tag", "v9.9.9"), ["committed"])
+
+    def test_plugins_that_do_not_build_stop_the_run(self) -> None:
+        self.packager.write_text("raise SystemExit('broken')", encoding="utf-8")
+
+        with self.assertRaisesRegex(RuntimeError, "broken"):
+            self.plugins_of("dev", "dev-x")
+
+
 class NumstatParse(unittest.TestCase):
     """The `--numstat -z` parse feeding the diff figures and the refusal
     bar's src count."""

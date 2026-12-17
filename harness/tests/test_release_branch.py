@@ -24,6 +24,18 @@ BRANCH = "marketplace"
 A_RELEASE = "1.2.3"
 THE_NEXT_RELEASE = "1.2.4"
 A_PLUGIN_FILE = "plugins/agent-team-x/skills/a/SKILL.md"
+PACKAGER = "harness/package-marketplace.py"
+A_PACKAGER = f"""
+import pathlib, sys
+out = pathlib.Path(sys.argv[1])
+for name, text in (
+    (".claude-plugin/marketplace.json", "{{}}"),
+    ("{A_PLUGIN_FILE}", "as built"),
+):
+    (out / name).parent.mkdir(parents=True)
+    (out / name).write_text(text)
+(out / "{A_PLUGIN_FILE}").chmod(0o755)
+"""
 BRANCH_FILES = [
     ".claude-plugin/marketplace.json",
     ".gitignore",
@@ -105,6 +117,54 @@ class Build(BranchCase):
         self.built(THE_NEXT_RELEASE)
 
         self.assertNotIn(".gitignore", self.branch_files())
+
+    def test_a_release_without_the_plugins_in_its_tag_builds_them(self):
+        self.built()
+        self.git("rm", "-rq", "plugins", ".claude-plugin")
+        self.write(PACKAGER, A_PACKAGER)
+        self.release(THE_NEXT_RELEASE)
+        self.write(PACKAGER, "raise SystemExit('the working tree was read')")
+
+        self.built(THE_NEXT_RELEASE)
+
+        self.assertEqual(self.branch_files(), BRANCH_FILES)
+        self.assertEqual(self.git("show", f"{BRANCH}:{A_PLUGIN_FILE}"), "as built")
+        mode = self.git("ls-tree", BRANCH, A_PLUGIN_FILE).split()[0]
+        self.assertEqual(mode, "100755")
+        self.assertEqual(self.branch_script("check", BRANCH).returncode, 0)
+
+    def test_the_user_s_line_endings_do_not_reach_the_built_plugins(self):
+        self.git("rm", "-rq", "plugins", ".claude-plugin")
+        copies_itself = A_PACKAGER.replace(
+            '"as built"', "pathlib.Path(__file__).read_bytes().decode()"
+        )
+        self.write(PACKAGER, copies_itself)
+        self.release(THE_NEXT_RELEASE)
+        self.git("config", "core.autocrlf", "true")
+
+        self.built(THE_NEXT_RELEASE)
+
+        blob = subprocess.run(
+            ["git", "cat-file", "blob", f"{BRANCH}:{A_PLUGIN_FILE}"],
+            cwd=self.work,
+            env=self.env,
+            capture_output=True,
+            check=True,
+        )
+        self.assertEqual(blob.stdout.decode(), copies_itself)
+
+    def test_a_release_whose_plugins_do_not_build_changes_nothing(self):
+        self.built()
+        before = self.git("rev-parse", BRANCH)
+        self.git("rm", "-rq", "plugins", ".claude-plugin")
+        self.write(PACKAGER, "raise SystemExit('a broken packager')")
+        self.release(THE_NEXT_RELEASE)
+
+        result = self.branch_script("build", BRANCH, THE_NEXT_RELEASE)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("a broken packager", result.stderr)
+        self.assertEqual(self.git("rev-parse", BRANCH), before)
 
     def test_the_readme_names_the_release(self):
         self.built()

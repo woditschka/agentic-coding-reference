@@ -11,12 +11,12 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from verify_harness.text import ROOT
+from verify_harness.text import ROOT, SCRATCH
 
 SHOWN_FAILURE_LINES = 40
 SHEBANG_PROBE_BYTES = 120
 # The per-checkout folder of step times, one JSON file per run; git ignores it.
-TIMES_DIR = ROOT / ".battery-times"
+TIMES_DIR = SCRATCH / "battery-times"
 TIMES_FILE_MODE = 0o644
 SECONDS_DIGITS = 3
 # A step that took at least this long says so when it ends, and is listed in
@@ -189,9 +189,10 @@ def write_run(folder: Path, name: str, record: dict[str, object]) -> Path:
     # exclusively: an existing name, or a link at it, is refused, never
     # overwritten or followed. A link in place of the folder is refused too,
     # so the file never lands outside the checkout.
-    if folder.is_symlink():
-        raise OSError(f"{folder} is a link; the run's times are written to a folder")
-    folder.mkdir(exist_ok=True)
+    for place in (folder.parent, folder):
+        if place.is_symlink():
+            raise OSError(f"{place} is a link; the run's times are written to a folder")
+        place.mkdir(exist_ok=True)
     path = folder / name
     data = json.dumps(record, indent=1) + "\n"
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW

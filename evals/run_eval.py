@@ -409,24 +409,6 @@ def resolve_version(spec: str) -> VersionRef:
         return VersionRef(label=spec, kind="tag", expected_version=spec.lstrip("v"))
     head = sh(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"]).stdout.strip()
     dirty = bool(sh(["git", "-C", str(REPO), "status", "--porcelain"]).stdout.strip())
-    plugins_dirty = bool(
-        sh(
-            [
-                "git",
-                "-C",
-                str(REPO),
-                "status",
-                "--porcelain",
-                "--",
-                "plugins",
-                ".claude-plugin",
-            ]
-        ).stdout.strip()
-    )
-    if plugins_dirty:
-        print(
-            "note: generated plugins/ tree has uncommitted changes; run propagate-harness.sh if it is stale"
-        )
     label = f"dev-{head}" + ("-dirty" if dirty else "")
     expected = (REPO / "harness" / "VERSION").read_text(encoding="utf-8").strip()
     return VersionRef(label=label, kind="dev", expected_version=expected)
@@ -505,6 +487,15 @@ def clone_tag_source(version: VersionRef, src: Path) -> None:
     shutil.rmtree(src / ".git", ignore_errors=True)
 
 
+def _build_plugins(src: Path) -> None:
+    """Build the plugins from the source's own harness, into the source."""
+    built = sh(
+        [sys.executable, "-B", str(src / "harness/package-marketplace.py"), str(src)]
+    )
+    if built.returncode != 0:
+        raise RuntimeError(f"the plugins did not build: {built.stderr.strip()}")
+
+
 def build_marketplace_source(version: VersionRef) -> Path:
     """Build a local, pruned marketplace source for the version under test."""
     # Local, so no network and no unverifiable ref semantics; pruned of
@@ -525,6 +516,10 @@ def build_marketplace_source(version: VersionRef) -> Path:
             "prompts and oracles into the agent's read surface"
         )
     manifest_path = src / ".claude-plugin" / "marketplace.json"
+    # Releases up to v0.6.6 hold their plugins; a later one, and the working
+    # tree, hold the source the plugins are built from.
+    if version.kind == "dev" or not manifest_path.is_file():
+        _build_plugins(src)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     manifest["name"] = EVAL_MARKETPLACE
     write_json(manifest_path, manifest)

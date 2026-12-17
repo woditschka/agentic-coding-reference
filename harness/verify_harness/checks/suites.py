@@ -1,4 +1,4 @@
-"""Run the sample, harness, tools, and eval suites and the marketplace re-render."""
+"""Run the sample, harness, tools, and eval suites, and hold the generated branches to their release."""
 
 import ast
 import re
@@ -15,8 +15,6 @@ from task_runner import worker_count
 
 from verify_harness.battery import (
     Battery,
-    RenderCheck,
-    check_render_faithful,
     git_status,
 )
 from verify_harness.suite_runner import (
@@ -747,12 +745,13 @@ def check_eval_suites(b: Battery) -> None:
         b.record_pass(verdict)
 
 
-def check_release_branches(b: Battery) -> None:
+def check_generated_branches(b: Battery) -> None:
     """Hold the local marketplace and agent-team branches to the latest release tag.
 
-    Part of the marketplace step, and run under --quick too: the branches are
-    built from a tag, so no pending change in the tree can alter them.
+    Run under --quick too: the branches are built from a tag, so no pending
+    change in the tree can alter them.
     """
+    b.note("generated branches")
     for branch in RELEASE_BRANCHES:
         proc = subprocess.run(
             ["sh", str(HERE / "release-branch.sh"), "check", branch],
@@ -765,32 +764,3 @@ def check_release_branches(b: Battery) -> None:
             b.fail(f"{branch} branch: {proc.stderr.strip()}")
         else:
             b.record_pass(proc.stdout.strip())
-
-
-def check_marketplace_faithfulness(b: Battery) -> None:
-    """Re-render the marketplace and flag only what the render changes."""
-    b.note("marketplace faithfulness")
-    check_release_branches(b)
-    if b.quick:
-        b.skip("--quick: harness/ and plugins/ proven untouched by the guard")
-        return
-
-    def on_result(result: subprocess.CompletedProcess[str]) -> None:
-        if result.returncode != 0:
-            b.fail(
-                f"harness/package-marketplace.py failed:\n{result.stdout}{result.stderr}"
-            )
-
-    render = RenderCheck(
-        paths=("plugins/", ".claude-plugin/marketplace.json"),
-        command=(sys.executable, str(HERE / "package-marketplace.py")),
-        changed_message=(
-            "re-render changed the marketplace — a /harness edit was not repackaged:"
-        ),
-        fix_message=(
-            "Fix: run harness/package-marketplace.py and commit the result "
-            "with the /harness edit."
-        ),
-    )
-    if check_render_faithful(b, render, on_result):
-        b.record_pass("marketplace == package-marketplace(/harness)")

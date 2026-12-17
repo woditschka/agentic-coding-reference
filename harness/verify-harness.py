@@ -20,6 +20,7 @@ re-enumerating:
   2  python syntax                       4   sample test suites
   2a annotation evaluation (runtime)     4b  sample build-file script refs
   2b agent body parity (per-tool copies)
+  2ba marketplace build
   2bb agent skill reach (preload or path)
   2c agent-mirror renderer self-test     4c  pinned-version sync (deps-report)
   2d accounting vendored-copy sync       5   sample doctors
@@ -30,7 +31,7 @@ re-enumerating:
   3  materialization faithfulness        6bc eval bench unit suites
   3b sample layout invariants            6c  generic-stack self-test
   3c project-owned roster sync           6d  real sample builds
-                                         7   marketplace faithfulness
+                                         7   generated branches
                                          8   marketplace acceptance
                                          9   real plugin install (claude CLI)
 
@@ -39,7 +40,7 @@ abort is a materialize-samples crash in step 3, since the sample checks that
 follow read the tree it produces. A step of a second or more prints its time
 as it ends. Above the verdict the run prints the steps
 that took a second or more, slowest first, and writes every step's seconds
-to a file of its own under .battery-times/ at the repository root, named by
+to a file of its own under .scratch/battery-times/ at the repository root, named by
 the run's start time. Git ignores the folder. The Python suite steps (4, 6,
 6b, 6bc) run a test file or class marked parallel_safe beside the others, one
 process per core, and every other file in order; VERIFY_HARNESS_WORKERS=1 runs
@@ -52,7 +53,7 @@ refuses a tree with no recorded pass.
     harness/verify-harness.py [--quick] [--strict]
 
 --quick is tier 0 for an edit that touches none of harness/, samples/,
-plugins/, .claude-plugin/, scripts/, or .githooks/. It refuses to run while
+scripts/, or .githooks/. It refuses to run while
 any of those trees is dirty against HEAD; only then does it skip, with a loud
 SKIP line each, the steps that re-render or execute those trees (2c, 3, 4, 5,
 6, 6c, 6d, 7, 8, 9).
@@ -108,7 +109,7 @@ from verify_harness.checks.suites import (  # noqa: E402
     check_build_file_refs,
     check_deps_report,
     check_eval_suites,
-    check_marketplace_faithfulness,
+    check_generated_branches,
     check_pod_toolchain_pins,
     check_sample_doctors,
     check_sample_suites,
@@ -127,6 +128,7 @@ from verify_harness.checks.sync import (  # noqa: E402
     check_gitignore_block,
     check_handbook_delta,
     check_layout_invariants,
+    check_marketplace_builds,
     check_parity_gates,
     check_placeholder_gate,
     check_pre_check_pin,
@@ -147,8 +149,6 @@ FLAGS = ("--quick", "--strict")
 GUARDED_TREES = (
     "harness/",
     "samples/",
-    "plugins/",
-    ".claude-plugin/",
     # The push script and the hook are exercised by a harness unit suite.
     "scripts/",
     ".githooks/",
@@ -188,6 +188,18 @@ def _run_gate_suites(b: Battery) -> None:
     b.run_suite("real sample builds", "harness/tests/test-sample-builds.sh")
 
 
+def _run_marketplace_suites(b: Battery) -> None:
+    """Hold the generated branches to their release, and install from the built plugins."""
+    check_generated_branches(b)
+    b.run_suite("marketplace acceptance", "harness/tests/test-marketplace.sh")
+    b.run_suite(
+        "real plugin install (claude CLI)",
+        "harness/tests/test-plugin-install.sh",
+        skip_re=r"^SKIP",
+        skip_label="skip (no claude CLI)",
+    )
+
+
 def _run_steps(b: Battery) -> None:
     """Dispatch every step in the header's order."""
     check_shellcheck(b)
@@ -202,6 +214,7 @@ def _run_steps(b: Battery) -> None:
     check_python_syntax(b)
     check_annotation_evaluation(b)
     check_agent_body_parity(b)
+    check_marketplace_builds(b)
     check_skill_reach(b)
     b.run_suite(
         "agent-mirror renderer self-test", "harness/tests/test_render_agent_mirrors.py"
@@ -238,14 +251,7 @@ def _run_steps(b: Battery) -> None:
     check_pod_toolchain_pins(b)
     check_eval_suites(b)
     _run_gate_suites(b)
-    check_marketplace_faithfulness(b)
-    b.run_suite("marketplace acceptance", "harness/tests/test-marketplace.sh")
-    b.run_suite(
-        "real plugin install (claude CLI)",
-        "harness/tests/test-plugin-install.sh",
-        skip_re=r"^SKIP",
-        skip_label="skip (no claude CLI)",
-    )
+    _run_marketplace_suites(b)
 
 
 def _step_times(b: Battery) -> None:

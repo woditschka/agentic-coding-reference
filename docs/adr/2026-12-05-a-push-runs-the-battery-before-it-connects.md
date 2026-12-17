@@ -2,6 +2,8 @@
 
 **Status:** Accepted
 
+> Amendment 2026-12-17: the record is `.scratch/battery-pass`, in the one ignored folder for what the maintainer scripts write. A link in place of the folder is refused like a link in place of the record.
+
 ## Context
 
 The pre-push hook ran the full battery under `--strict` ([ADR 2026-07-02](2026-07-02-tiered-maintainer-workflow.md)). Git opens the connection to the remote before it runs a pre-push hook. The remote closed the idle connection while the battery ran, and the push failed with `Connection to github.com closed by remote host`. The owner reported it on most pushes.

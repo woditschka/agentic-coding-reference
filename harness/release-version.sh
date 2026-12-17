@@ -42,9 +42,10 @@ if [ -n "$(git status --porcelain)" ]; then
 fi
 
 # A plugin that changed after its recorded scan stops the cut: the figures and
-# reasons each plugin ships are those of that scan. The check hashes the
-# plugin files on disk, the ones this script writes left out, and needs no
-# scanner.
+# reasons each plugin ships are those of that scan. The check builds
+# the plugins and hashes their files, the ones this script writes left out,
+# and needs no scanner.
+python3 "$here/package-marketplace.py" >&2
 if ! python3 "$here/scan-record.py" --scanned >&2; then
   echo "FAIL: the plugins are not the ones the recorded scan read — run /scan-plugins, commit the record, then cut" >&2
   exit 1
@@ -116,7 +117,7 @@ sed -i '' -E "s/\"ref\": \"mp-v[0-9]+\.[0-9]+\.[0-9]+\"/\"ref\": \"mp-v$new\"/" 
 if ! "$here/propagate-harness.sh"; then
   echo "FAIL: propagate-harness failed — reverting the version stamp and its propagation (tree restored to clean)" >&2
   git checkout -- .
-  git clean -qfd -- samples/ plugins/ .claude-plugin/
+  git clean -qfd -- samples/
   exit 1
 fi
 

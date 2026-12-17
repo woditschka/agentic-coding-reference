@@ -28,7 +28,7 @@ A sweep runs for hours, and its operator does something else meanwhile; one thre
 1. **Size it from the record.** Count the cells: tasks times reps. One rep-set costs the latest tagged row's Agent spend plus Grading spend in `evals/results/TREND.md`. Its duration is the sum of that row's per-task wall medians. Multiply by the reps, and add the row's Judge spend for a sweep that runs the judge. Never estimate a set's cost from memory.
 2. **Say what the sweep is for.** A dev arm reads a candidate beside a recorded row; an acceptance arm answers an ADR; a tagged sweep adds a trend row. Name the readings that decide it. An acceptance sweep is sized and read under [`evals/README.md` § Accepting a sweep](../../../evals/README.md#accepting-a-sweep): three reps per task, accepted on the total. A version comparison that decides a release runs both arms in one call, as the README's § Usage requires. A tagged sweep runs with `--judge`. The pass bar cannot see a quality regression that keeps the pass rate, and the judge's facets are the one quality reading the pipeline under test does not author.
 3. **Ask once.** State cells, cost, duration and purpose, and wait for the user's go. A sweep the user ordered with its rep count needs no second ask.
-4. **Check the tree.** `git status --short` and the commit under test. A dev label carries `-dirty` for any uncommitted or untracked file; say which it is. A dev arm reads the generated plugins, so `harness/propagate-harness.sh` runs first.
+4. **Check the tree.** `git status --short` and the commit under test. A dev label carries `-dirty` for any uncommitted or untracked file; say which it is. The runner builds the plugins from the working tree's `harness/` itself.
 
 ## The run
 

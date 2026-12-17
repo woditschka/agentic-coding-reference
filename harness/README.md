@@ -56,13 +56,14 @@ harness/
 ├── contract-nets.py  Runs the three contract nets at the same time against one
 │                    baseline and reports them as one: each net's output, its count,
 │                    verdict and seconds, then the set's verdict. Run before a refactor
-│                    commit. Writes the seconds to .contract-net-times/, one file per
+│                    commit. Writes the seconds to .scratch/contract-net-times/, one file per
 │                    run.
 ├── task_runner.py   Runs tasks, each in order or beside the others, times every one
 │                    and reports each as it finishes. The battery's suite runner and
 │                    the ledger replay hand it their work; VERIFY_HARNESS_WORKERS
 │                    sets how many run at once.
-├── package-marketplace.py  Render /harness into one plugin per stack.
+├── package-marketplace.py  Build one plugin per stack from /harness, into
+│                    .scratch/marketplace/, which git ignores.
 ├── propagate-harness.sh  Propagate + verify: render agent mirrors and the gitignore
 │                    block, materialize the samples, package-marketplace, then the battery.
 ├── release-version.sh  Cut a version: guard, record retirements, stamp VERSION and

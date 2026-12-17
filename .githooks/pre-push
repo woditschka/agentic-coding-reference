@@ -14,7 +14,7 @@
 # The hook runs no battery. Git opens the connection before it runs a
 # pre-push hook, and the remote closes a connection left idle for the length
 # of a battery run. scripts/push.sh runs the battery first, with no connection
-# open, and records the pass in .battery-pass at the repo root. The hook reads
+# open, and records the pass in .scratch/battery-pass. The hook reads
 # that record: it passes a recorded tree at once and refuses any other.
 #
 # The record is the hash of the committed tree, which covers every file the
@@ -26,7 +26,7 @@
 set -eu
 
 cd "$(git rev-parse --show-toplevel)"
-record=".battery-pass"
+record=".scratch/battery-pass"
 
 refuse() {
   echo "pre-push: $1" >&2
@@ -38,7 +38,7 @@ if [ -n "$(git status --porcelain)" ]; then
   refuse "the tree has pending changes, so no battery pass covers it"
 fi
 # A tracked or linked record is content a commit chose, not a pass.
-if [ -L "$record" ] || git ls-files --error-unmatch -- "$record" >/dev/null 2>&1; then
+if [ -L .scratch ] || [ -L "$record" ] || git ls-files --error-unmatch -- "$record" >/dev/null 2>&1; then
   refuse "$record is tracked or a link, so it records no pass"
 fi
 head="$(git rev-parse HEAD)"

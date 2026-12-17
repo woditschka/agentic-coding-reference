@@ -238,3 +238,4 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-12-17** — Run one build check at a time per project, with a limit on every wait and every run ([ADR](adr/2026-12-17-checks-take-turns-and-always-end.md)).
 - **2026-12-17** — Run the checks of every stack through one script, with the project's own commands bound in one file ([ADR](adr/2026-12-17-every-stack-runs-its-checks-through-one-command.md)).
 - **2026-12-17** — Build the Go, Java and bookstore samples for real in the battery and on GitHub ([ADR](adr/2026-07-02-tiered-maintainer-workflow.md)).
+- **2026-12-17** — Take the generated plugins off `main`: they are built on demand and published on the `marketplace` branch alone ([ADR](adr/2026-12-17-the-plugins-leave-main.md)).
