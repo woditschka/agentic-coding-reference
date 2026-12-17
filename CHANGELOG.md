@@ -8,6 +8,10 @@ A release upgrades a project from its own minor line or the line before; an olde
 
 ## [Unreleased]
 
+- `/materialize` no longer reports a failed engine test on some Linux systems, such as GitHub's Ubuntu image. The install was complete there; one test assumed how much output a pipe holds.
+
+**To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. Nothing else changes.
+
 ## [0.6.6] - 2026-12-17
 
 - Agents run the checks of every stack through one script, `scripts/agent-team/build-tool.sh`. A Go or Java project gets a file to own, `scripts/stack.sh`, that says what each check runs. It is filled for Go and for Gradle; a Maven project binds its own commands there. `make` and `./gradlew` stay as they are. On the generic stack the script was `gate.sh`, which still works.
