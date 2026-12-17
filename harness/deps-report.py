@@ -34,6 +34,8 @@ ROOT = Path(__file__).resolve().parent.parent
 WORKSPACE = "samples/product-workspace"
 WORKSPACE_MEMBERS = ("bookstore-api", "bookstore-backend", "bookstore-web")
 SPRING_MEMBERS = ("bookstore-backend", "bookstore-web")
+# The workflow that builds the samples on GitHub, with the tools they name.
+CHECKS_WORKFLOW = ".github/workflows/checks.yml"
 JAVA_TOOLCHAIN_RE = r"JavaLanguageVersion\.of\((\d+)\)"
 GRADLE_DIST_RE = r"gradle-([0-9][0-9.]*)-bin\.zip"
 SPRING_BOOT_PLUGIN_RE = r"id 'org\.springframework\.boot' version '([^']+)'"
@@ -58,6 +60,7 @@ ITEMS: dict[str, list[tuple[str, str]]] = {
         ("samples/go/AGENTS.md", r"^\| golangci-lint \| ([^|]+?) \|"),
         ("harness/init/stacks/go/AGENTS.md", r"^\| golangci-lint \| ([^|]+?) \|"),
         ("tools/agent-dev/Dockerfile", r"^ARG GOLANGCI_LINT_VERSION=(\S+)"),
+        (CHECKS_WORKFLOW, r"^\s+GOLANGCI_LINT_VERSION: (\S+)"),
     ],
     "java": [
         ("samples/java-spring-boot/build.gradle", r"JavaLanguageVersion\.of\((\d+)\)"),
@@ -69,6 +72,7 @@ ITEMS: dict[str, list[tuple[str, str]]] = {
             for m in WORKSPACE_MEMBERS
         ),
         (f"{WORKSPACE}/README.md", r"\(Java (\d+), Gradle"),
+        (CHECKS_WORKFLOW, r'^\s+java-version: "(\d+)"'),
     ],
     "gradle": [
         (

@@ -34,7 +34,7 @@ metadata:
 | Item | Pinned In | Upstream source |
 |------|-----------|-----------------|
 | Go release line | `samples/go/go.mod` (`go` directive), `samples/go/README.md`, `samples/go/AGENTS.md`, `harness/init/stacks/go/AGENTS.md` | https://go.dev/doc/devel/release |
-| golangci-lint | `samples/go/Makefile` (`GOLANGCI_LINT_VERSION`), `samples/go/README.md`, `samples/go/AGENTS.md`, `harness/init/stacks/go/AGENTS.md`, `tools/agent-dev/Dockerfile` (`ARG GOLANGCI_LINT_VERSION`; the dev images need a rebuild after the bump) | https://github.com/golangci/golangci-lint/releases |
+| golangci-lint | `samples/go/Makefile` (`GOLANGCI_LINT_VERSION`), `samples/go/README.md`, `samples/go/AGENTS.md`, `harness/init/stacks/go/AGENTS.md`, `tools/agent-dev/Dockerfile` (`ARG GOLANGCI_LINT_VERSION`; the dev images need a rebuild after the bump), `.github/workflows/checks.yml` (`GOLANGCI_LINT_VERSION`, with `GOLANGCI_LINT_SHA256` of the asset `golangci-lint-<version>-linux-amd64.tar.gz`) | https://github.com/golangci/golangci-lint/releases |
 | Direct Go modules | `samples/go/go.mod` (require block) | `go list -m -u all` |
 | Container base images | `samples/go/deploy/Dockerfile` (`FROM ...`) | Image registry (Docker Hub / gcr.io) |
 
@@ -46,7 +46,7 @@ The bookstore members (`samples/product-workspace/bookstore-api`, `-backend`, `-
 
 | Item | Pinned In | Upstream source |
 |------|-----------|-----------------|
-| Java toolchain | `build.gradle` (`languageVersion`), `README.md`, `AGENTS.md`, `harness/init/stacks/java-spring-boot/AGENTS.md` | *(none — held at current LTS; see Java rule in Step 2)* |
+| Java toolchain | `build.gradle` (`languageVersion`), `README.md`, `AGENTS.md`, `harness/init/stacks/java-spring-boot/AGENTS.md`, `.github/workflows/checks.yml` (`java-version`) | *(none — held at current LTS; see Java rule in Step 2)* |
 | Gradle wrapper | `gradle/wrapper/gradle-wrapper.properties` (`distributionUrl`), `README.md`, `AGENTS.md`, `docs/system-design.md`, `harness/init/stacks/java-spring-boot/AGENTS.md` | https://gradle.org/releases/ |
 | Spring Boot plugin | `build.gradle` (`org.springframework.boot`), `README.md`, `AGENTS.md`, `harness/init/stacks/java-spring-boot/AGENTS.md` | https://github.com/spring-projects/spring-boot/releases |
 | Spring Dependency Management plugin | `build.gradle` (`io.spring.dependency-management`) | https://github.com/spring-gradle-plugins/dependency-management-plugin/releases |
@@ -66,6 +66,8 @@ The CI workflow pins each GitHub Action to a full commit SHA with a `# vX.Y.Z` c
 |------|-----------|-----------------|
 | actions/checkout | `.github/workflows/checks.yml` (`uses: actions/checkout@<sha> # vX.Y.Z`) | https://github.com/actions/checkout/releases |
 | actions/setup-python | `.github/workflows/checks.yml` (`uses: actions/setup-python@<sha> # vX.Y.Z`, twice in the `python-floor` job) | https://github.com/actions/setup-python/releases |
+| actions/setup-java | `.github/workflows/checks.yml` (`uses: actions/setup-java@<sha> # vX.Y.Z`) | https://github.com/actions/setup-java/releases |
+| actions/setup-go | `.github/workflows/checks.yml` (`uses: actions/setup-go@<sha> # vX.Y.Z`) | https://github.com/actions/setup-go/releases |
 | hadolint | `.github/workflows/checks.yml` (`HADOLINT_VERSION`, `HADOLINT_SHA256`) | https://github.com/hadolint/hadolint/releases (asset `hadolint-linux-x86_64`) |
 | actionlint | `.github/workflows/checks.yml` (`ACTIONLINT_VERSION`, `ACTIONLINT_SHA256`) | https://github.com/rhysd/actionlint/releases (asset `actionlint_<version>_linux_amd64.tar.gz`) |
 

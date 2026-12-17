@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Runs the real gate of each sample that has a build: Go, Java and the
+# bookstore workspace. The generic sample binds no build by design, and
+# test-generic-stack.sh covers its dispatcher.
+#
+#   1. The gate passes on the committed sample and leaves every file as it was.
+#   2. With one badly formatted source file it fails, and does not repair the
+#      file: a check reports, it never rewrites.
+#
+# Each sample runs in a copy, so no build output lands in this repository. The
+# samples build beside one another. Needs go, golangci-lint, make and a JDK at
+# the versions the samples name, and the network for what is not cached yet.
+#
+#   harness/tests/test-sample-builds.sh      # exits non-zero on any failure
+set -uo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+samples="$(cd "$here/../../samples" && pwd)"
+T="$(mktemp -d)"
+trap 'rm -rf "$T"' EXIT
+
+copy() {
+  # copy <sample>: its files, without build output, as a repository of their own
+  mkdir -p "$T/$1"
+  git -C "$samples/$1" ls-files -z --cached --others --exclude-standard \
+    | (cd "$samples/$1" && tar --null -T - -cf -) | tar -C "$T/$1" -xf -
+  git -C "$T/$1" init -q
+  git -C "$T/$1" add -A 2>/dev/null
+  git -C "$T/$1" -c user.name=sample -c user.email=sample@example.invalid commit -qm base
+}
+
+declared_gate() {
+  python3 -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["gate"]["command"])' \
+    "$1/scripts/layout.toml"
+}
+
+check() {
+  # check <name> <project> <source file> <gate command> <command that must see the bad format>
+  local name="$1" project="$2" source="$3" gate="$4" strict="$5" repo before
+  repo="$(cd "$(dirname "$source")" && git rev-parse --show-toplevel)" || return 1
+  if ! (cd "$project" && bash -c "$gate") > "$T/$name.log" 2>&1; then
+    echo "FAIL $name: the gate does not pass: $gate"
+    tail -40 "$T/$name.log"
+    return 1
+  fi
+  if [ -n "$(git -C "$repo" status --porcelain)" ]; then
+    echo "FAIL $name: the gate changed files:"
+    git -C "$repo" status --porcelain
+    return 1
+  fi
+  echo "ok   $name: the gate passes and changes no file"
+  printf '\n\n\n\n' >> "$source"
+  before="$(cksum < "$source")"
+  if (cd "$project" && bash -c "$strict") > "$T/$name.log" 2>&1; then
+    echo "FAIL $name: a badly formatted file passes: $strict"
+    return 1
+  fi
+  if [ "$(cksum < "$source")" != "$before" ]; then
+    echo "FAIL $name: a check rewrote a source file: $strict"
+    return 1
+  fi
+  echo "ok   $name: a badly formatted file fails and is left alone"
+}
+
+go_sample() {
+  copy go || return 1
+  local gate
+  gate="$(declared_gate "$T/go")" || return 1
+  check go "$T/go" "$T/go/main.go" "$gate" "$gate"
+}
+
+java_sample() {
+  copy java-spring-boot || return 1
+  local gate source
+  gate="$(declared_gate "$T/java-spring-boot")" || return 1
+  source="$(find "$T/java-spring-boot/src/main/java" -name '*.java' | sort | head -1)"
+  # Gradle's file watching can miss an edit in a temporary folder.
+  GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.vfs.watch=false" \
+    check java-spring-boot "$T/java-spring-boot" "$source" "$gate" "$gate"
+}
+
+bookstore() {
+  "$samples/product-workspace/materialize-workspace.sh" "$T/ws" >/dev/null 2>&1 || {
+    echo "FAIL bookstore: materialize-workspace.sh did not place the workspace"
+    return 1
+  }
+  local gate source
+  gate="$(declared_gate "$T/ws/bookstore")" || return 1
+  source="$(find "$T/ws/bookstore-backend/src/main/java" -name '*.java' | sort | head -1)"
+  check bookstore "$T/ws/bookstore" "$source" "$gate --feature REQ-BOOK-001" \
+    "scripts/agent-team/gate.sh build"
+}
+
+jobs=()
+names=(go_sample java_sample bookstore)
+for name in "${names[@]}"; do
+  "$name" > "$T/$name.result" 2>&1 &
+  jobs+=("$!")
+done
+fail=0
+for i in "${!names[@]}"; do
+  wait "${jobs[$i]}" || fail=1
+  cat "$T/${names[$i]}.result"
+done
+
+if [ "$fail" -eq 0 ]; then
+  echo "PASS test-sample-builds"
+else
+  echo "FAIL test-sample-builds"
+  exit 1
+fi

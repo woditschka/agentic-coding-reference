@@ -136,9 +136,11 @@ harness/
 │   ├── rules-file/test_refresh_chapters.py  The chapter writer's suite.
 │   ├── rules-file/test_migrate_rules_file.py  The rules-file migration, and the
 │   │                import test's parity across the migration, the doctor, and the guard hook.
-│   └── test-marketplace.sh, test-plugin-install.sh, test-generic-stack.sh
+│   └── test-marketplace.sh, test-plugin-install.sh, test-generic-stack.sh,
+│                    test-sample-builds.sh
 │                    Battery sub-suites: marketplace acceptance, real install,
-│                    generic stack.
+│                    generic stack, the real gate of the Go, Java and
+│                    bookstore samples.
 ├── verify_harness/      The battery's domain package (ADR 2026-07-18, now in 2026-07-06-the-python-core):
 │                    text.py (pure helpers), battery.py (aggregator + run harness),
 │                    suite_runner.py (runs the Python suites as tasks of

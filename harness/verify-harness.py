@@ -29,7 +29,8 @@ re-enumerating:
   2h published-figures sync              6bb claude-dev toolchain and confinement pins
   3  materialization faithfulness        6bc eval bench unit suites
   3b sample layout invariants            6c  generic-stack self-test
-  3c project-owned roster sync           7   marketplace faithfulness
+  3c project-owned roster sync           6d  real sample builds
+                                         7   marketplace faithfulness
                                          8   marketplace acceptance
                                          9   real plugin install (claude CLI)
 
@@ -54,7 +55,7 @@ refuses a tree with no recorded pass.
 plugins/, .claude-plugin/, scripts/, or .githooks/. It refuses to run while
 any of those trees is dirty against HEAD; only then does it skip, with a loud
 SKIP line each, the steps that re-render or execute those trees (2c, 3, 4, 5,
-6, 6c, 7, 8, 9).
+6, 6c, 6d, 7, 8, 9).
 Every static check still runs. The tools/ and evals/ suites (6b, 6bc) run
 whenever either tree carries a pending change and skip jointly when both are
 clean; a gitignored dev-run artifact still has its derived views validated
@@ -64,7 +65,9 @@ outside the guard.
 --strict makes a missing shellcheck, bandit, ruff, or mypy a FAIL, not a
 SKIP. Needs git and python3, bash for the shell sub-suites, and the four
 static tools when present; the ruff and mypy config lives in the root
-pyproject.toml. The faithfulness step re-materializes the samples in place
+pyproject.toml. Step 6d needs go, golangci-lint, make and a JDK at the
+versions the samples name, and fails without them; what the builds have not
+cached yet comes from the network. The faithfulness step re-materializes the samples in place
 and flags only the changes the render introduces, never pending work.
 """
 
@@ -179,6 +182,12 @@ def _quick_refusal() -> str | None:
     )
 
 
+def _run_gate_suites(b: Battery) -> None:
+    """Run the generic stack's dispatcher suite and the real gate of each sample with a build."""
+    b.run_suite("generic-stack self-test", "harness/tests/test-generic-stack.sh")
+    b.run_suite("real sample builds", "harness/tests/test-sample-builds.sh")
+
+
 def _run_steps(b: Battery) -> None:
     """Dispatch every step in the header's order."""
     check_shellcheck(b)
@@ -228,7 +237,7 @@ def _run_steps(b: Battery) -> None:
     check_tools_suites(b)
     check_pod_toolchain_pins(b)
     check_eval_suites(b)
-    b.run_suite("generic-stack self-test", "harness/tests/test-generic-stack.sh")
+    _run_gate_suites(b)
     check_marketplace_faithfulness(b)
     b.run_suite("marketplace acceptance", "harness/tests/test-marketplace.sh")
     b.run_suite(

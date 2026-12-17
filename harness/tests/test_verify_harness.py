@@ -2050,20 +2050,23 @@ def _header_steps(source):
 
 def _dispatched_titles(source):
     """Return the note title of every step `_run_steps` dispatches, in order."""
-    tree = ast.parse(source)
-    run_steps = next(
-        n
-        for n in tree.body
-        if isinstance(n, ast.FunctionDef) and n.name == "_run_steps"
-    )
+    launcher = {
+        n.name: n for n in ast.parse(source).body if isinstance(n, ast.FunctionDef)
+    }
+    return _titles_in(launcher["_run_steps"], launcher)
+
+
+def _titles_in(function, launcher):
     titles = []
     for call in (
         s.value
-        for s in run_steps.body
+        for s in function.body
         if isinstance(s, ast.Expr) and isinstance(s.value, ast.Call)
     ):
         if isinstance(call.func, ast.Attribute):
             titles.append(call.args[0].value)
+        elif call.func.id in launcher:
+            titles.extend(_titles_in(launcher[call.func.id], launcher))
         else:
             titles.append(_note_title(call.func.id))
     return titles

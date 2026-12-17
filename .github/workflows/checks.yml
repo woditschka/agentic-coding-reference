@@ -91,11 +91,47 @@ jobs:
           pipx install "ruff==0.15.22"
           pipx install "mypy==2.3.0"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # The battery runs the real gate of the Go, Java and bookstore samples
+      # (step 6d). The Go version is the sample's own; the JDK and
+      # golangci-lint pins are held to the samples' by deps-report.py. The
+      # Gradle wrapper brings Gradle. The cache keeps a slow or absent
+      # download site from failing a run that needs nothing new.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+          cache-dependency-path: |
+            samples/**/*.gradle
+            samples/**/gradle-wrapper.properties
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: samples/go/go.mod
+          # The sample has no dependency, so there is nothing to keep.
+          cache: false
+      - name: Install the pinned golangci-lint
+        env:
+          GOLANGCI_LINT_VERSION: v2.15.0
+          GOLANGCI_LINT_SHA256: 9b7fe6a6bf6334b98decf8d86b11415ea7889afdabdd1959fdce23af2a9ebcea
+        run: |
+          set -euo pipefail
+          name="golangci-lint-${GOLANGCI_LINT_VERSION#v}-linux-amd64"
+          archive="$RUNNER_TEMP/$name.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" \
+            "https://github.com/golangci/golangci-lint/releases/download/${GOLANGCI_LINT_VERSION}/$name.tar.gz"
+          printf '%s  %s\n' "$GOLANGCI_LINT_SHA256" "$archive" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin"
+          tar -C "$HOME/.local/bin" --strip-components=1 -xzf "$archive" "$name/golangci-lint"
+      - name: Confirm the sample toolchains
+        run: |
+          set -euo pipefail
+          java -version
+          go version
+          make --version | head -n 1
+          golangci-lint version
       # The full battery under --strict: shellcheck, bandit, ruff, and mypy are
       # now present, so their steps run (a missing one would FAIL, not skip).
-      # The sample doctors
-      # and unit suites need only python3/bash; step 9 (real plugin install)
-      # self-skips without the claude CLI. No Go/Java toolchain needed.
+      # Step 9 (real plugin install) self-skips without the claude CLI.
       - name: Run the deterministic battery
         run: harness/verify-harness.py --strict
       # Outside the battery, so a maintainer host needs neither tool. Each
