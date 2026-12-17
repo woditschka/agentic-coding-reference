@@ -8,6 +8,8 @@ A release upgrades a project from its own minor line or the line before; an olde
 
 ## [Unreleased]
 
+## [0.6.6] - 2026-12-17
+
 - Agents run the checks of every stack through one script, `scripts/agent-team/build-tool.sh`. A Go or Java project gets a file to own, `scripts/stack.sh`, that says what each check runs. It is filled for Go and for Gradle; a Maven project binds its own commands there. `make` and `./gradlew` stay as they are. On the generic stack the script was `gate.sh`, which still works.
 - `build-tool.sh` runs one check at a time. A second one waits up to 60 seconds and is then not started (exit 75). A check is stopped after 15 minutes (exit 124), and a whole `verify` counts as one check: a project with a longer gate raises the limit. A check no longer writes to the terminal itself, so a tool may drop its colours. A `[checks]` table in `scripts/layout.toml` changes the limits.
 - The build checks have the same names on every stack: `check-dependencies`, `check-format`, `lint`, `test` and `build`. Records with the former names stay valid, and so do `deps` and `format` in a generic project. New verbs a project can bind are `apply-fixes`, `scan-vulnerabilities` and `clean`.
