@@ -88,7 +88,7 @@ $ claude
 > /harvest ../my-existing-service
 ```
 
-An upgrade works from the current or the previous minor line; an older install is offered a fresh one ([§ The upgrade window](#the-upgrade-window)).
+An upgrade works from v0.2.0 or later; an older install is offered a fresh one ([§ The upgrade window](#the-upgrade-window)).
 
 A slice in progress during an upgrade carries no recorded starting commit. Its next review takes the full reviewer roster over everything not yet on the default branch.
 
@@ -217,6 +217,10 @@ The version-stamped install caveats live in [cross-tool-strategy.md § The Gotch
 
 Plugin skills carry the **shared `agent-team` namespace**: a consumer types `/agent-team:…`, not `/…`. The marketplace *entry* name (`agent-team-go`) keys installs, the plugin cache, and `enabledPlugins`; the plugin name (`agent-team`) is the skill prefix ([namespace ADR](adr/2026-06-14-distribution-channels.md)). Enable one harness plugin per project. Two enabled in one session shadow each other's skills. Only user-typed entry points carry the prefix; the pipeline's own agent-to-agent skill use is by intent, so the namespace stays internal. The plugin's `materialize` skill installs the engine sliver project-side and gitignores it. Project-owned files come from the plugin's own `/agent-team:init`: bundled skeletons, marketplace channel declared by construction. A reference clone's `/init <path> marketplace` stays equivalent.
 
+**Upgrade note — the Junie retirement.** A layout that declares `junie` in `tools`, as v0.2.0 to v0.3.10 scaffolded it by default, is rejected with the valid list; drop the name and run the upgrade again. The former `.junie/` files are retired paths: `/materialize` removes them, and the plugin's setup names them for removal by hand ([ADR](adr/2026-06-14-distribution-channels.md)).
+
+**Upgrade note — the backlog connector.** A project onboarded before v0.4.1 has no `scripts/backlog.sh`. `/materialize` scaffolds the missing file through `init`, and the doctor warns until it exists.
+
 **Upgrade note — the engine directory.** The harness's engines sit in `scripts/agent-team/` ([ADR](adr/2026-12-04-harness-engines-sit-in-one-directory.md)). The hook scripts Claude Code runs stay in `.claude/hooks/`, which Claude Code protects from a write by a sandboxed command. `/materialize` rewrites the former engine paths in `.vibe/config.toml`, `.vibe/hooks.toml` and a generic stack's gate command. It lists the former engine files as retired on the install that creates the directory, for the skill to remove. It adds `Edit(/scripts/agent-team/**)` to `permissions.ask`, so Claude Code asks before an edit of that directory. The rule covers the edit tools: a command a session runs writes the directory without a prompt, where `.claude/` is protected from a sandboxed command. A former path in the project's own `AGENTS.md` or briefs is edited by hand.
 
 **Upgrade note — the `ship-it` rename.** Claude Code reserves `/ship`, so the commit-and-push skill is `/ship-it` ([ADR](adr/2026-12-05-the-commit-and-push-skill-is-ship-it.md)). A project installed before the rename holds a `ship` skill that Claude Code does not load; `/materialize` lists it for removal.
@@ -231,23 +235,24 @@ v0.6.1 is the last release with the `agent-team-<stack>-copilot` plugins. A proj
 
 ### The upgrade window
 
-A release upgrades a project from any release of its own minor line or of the line before ([ADR](adr/2026-12-06-an-upgrade-moves-one-minor-line-at-a-time.md)). A project that upgrades at least once per minor line always stays inside the window.
+A release upgrades a project from v0.2.0 or later, at least until 2027-06-30 ([ADR](adr/2026-12-17-the-upgrade-floor-moves-by-decision.md)). The version number of the release plays no part.
 
-| Installed | Upgrading to v0.6.x | Upgrading to v0.7.x |
-|---|---|---|
-| v0.6.x | upgraded | upgraded |
-| v0.5.x | upgraded | fresh install offered |
-| v0.4.x or older | fresh install offered | fresh install offered |
+| Installed | Upgrading to the current release |
+|---|---|
+| v0.2.0 (2026-08-01) or later | upgraded |
+| older | fresh install offered |
+
+After that date the oldest supported release moves only by decision, and every release is upgraded for at least six months after it came out. The changelog announces a move in an earlier release.
 
 **Which release a project holds.** The first line of `AGENTS.md` carries the release date of the installed harness: `<!-- harness: 2026-12-05 -->`. An install older than v0.5.0 carries it in `CLAUDE.md`. The [changelog](../CHANGELOG.md) names the release of each date and what each release asks of a project.
 
 **What an older install sees.** The install compares that date with the oldest release it upgrades, before it writes anything. An older project gets this, from `/materialize` and from `/agent-team:materialize` alike, with exit code 3:
 
 ```
-AGENTS.md records a harness of 2026-09-14.
-This release upgrades an install of v0.5.0 (2026-11-26) or later.
+CLAUDE.md records a harness of 2026-07-14.
+This release upgrades an install of v0.2.0 (2026-08-01) or later.
 Nothing was written.
-A fresh install replaces the harness runtime, keeps every project-owned file, and runs no cleanup for the releases in between: run again with --fresh.
+A fresh install replaces the harness runtime, keeps every project-owned file, renames a CLAUDE.md to AGENTS.md, and runs no other cleanup: run again with --fresh.
 ```
 
 A rules file with no date beside an installed runtime gets the same stop. A project with no rules file, or with no runtime, is a first install and is asked nothing.
@@ -264,7 +269,7 @@ A rules file with no date beside an installed runtime gets the same stop. A proj
 
 After a fresh install the doctor reports what the project-owned files lack against the current contract, and `/audit-docs` proposes the brief changes.
 
-**What leaves with the window.** An upgrade aid serves two minor lines. The fold of a legacy `CLAUDE.md` arrived in v0.5.0 and leaves at v0.7.0. The upgrade notes under [Distribution channels](#distribution-channels) cover the current window and leave with it.
+**What leaves with the window.** An upgrade aid stays as long as a release it serves is supported. The fold of a legacy `CLAUDE.md` serves installs older than v0.5.0. The upgrade notes under [Distribution channels](#distribution-channels) cover the window and leave with it.
 
 ### Upgrading across the rules-file rename
 

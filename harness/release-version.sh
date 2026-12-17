@@ -13,8 +13,9 @@
 # Guards: dotted-numeric format, strictly greater than harness/VERSION
 # (forward-only), clean working tree (the release commit must hold only this
 # run's bump and propagation), plugins unchanged since the recorded scan,
-# notes waiting under the changelog's Unreleased heading. The first release of a minor line also moves
-# harness/UPGRADE-FLOOR and trims the retired-paths manifest to it.
+# notes waiting under the changelog's Unreleased heading. It never moves
+# harness/UPGRADE-FLOOR: the oldest release an upgrade starts from is the owner's
+# decision, made in a commit of its own.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -61,20 +62,6 @@ python3 "$here/changelog.py" pending || {
 
 note "release-version: $cur -> $new"
 
-# The first release of a minor line moves the upgrade floor: a release
-# upgrades an install of its own line or the line before, so the floor becomes
-# the first release of the line this cut leaves. Resolved here, before any
-# write, so a missing tag exits with the tree still clean.
-floor_tag=""
-if [ "${new%.*}" != "${cur%.*}" ]; then
-  floor_tag="$(git tag --list "v${cur%.*}.*" | sort -V | head -n 1)"
-  floor_date="$(git show "$floor_tag:harness/VERSION-DATE" 2>/dev/null | tr -d '[:space:]' || true)"
-  if [ -z "$floor_tag" ] || [ -z "$floor_date" ]; then
-    echo "FAIL: no dated v${cur%.*}.* tag found — the upgrade floor for $new cannot be set" >&2
-    exit 1
-  fi
-fi
-
 # Record this cycle's runtime retirements in the manifest before propagation
 # packages it into the plugins — mechanical set arithmetic (the runtime the
 # last tag produced minus what the tree produces now), no human memory.
@@ -83,14 +70,6 @@ fi
 # tree still clean; the battery's retired-paths step re-verifies the
 # coverage during propagate below.
 python3 "$here/retired_paths.py" update "v$cur" "$new"
-
-# With the floor moved, the manifest sections retired after a release older
-# than it serve no supported install and leave.
-if [ -n "$floor_tag" ]; then
-  printf '%s %s\n' "$floor_date" "$floor_tag" > "$here/UPGRADE-FLOOR"
-  python3 "$here/retired_paths.py" trim "$floor_tag"
-  note "upgrade floor: $floor_tag ($floor_date)"
-fi
 
 # VERSION-DATE is the deterministic release date materialize stamps into every
 # consumer's AGENTS.md; a wall-clock-at-materialize value would break the

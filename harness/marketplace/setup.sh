@@ -71,11 +71,11 @@ python3 -I -B -c 'import sys; raise SystemExit(sys.version_info < (3, 11))' || {
   exit 1
 }
 
-# The upgrade window: this release upgrades an install of its own minor line
-# or the line before, named by the bundled UPGRADE-FLOOR. The project's rules
-# file carries the release date of its installed harness. An older install
-# stops here, before the first write, with exit 3; --fresh installs over it
-# and migrates nothing. The plugin's materialize skill makes that offer.
+# The upgrade window: the bundled UPGRADE-FLOOR names the oldest release an
+# upgrade starts from. The project's rules file carries the release date of its
+# installed harness. An older install stops here, before the first write, with
+# exit 3; --fresh installs over it. The plugin's materialize skill makes that
+# offer.
 # shellcheck disable=SC2086  # the flag is one word or nothing
 python3 -I -B "$here/upgrade_floor.py" check "$target" "$here/UPGRADE-FLOOR" $fresh || {
   rc=$?

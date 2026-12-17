@@ -1,5 +1,6 @@
 """Hold the rendered trees to their sources and the cross-file content invariants."""
 
+import datetime
 import html
 import json
 import math
@@ -2913,17 +2914,31 @@ def _live_manifest_entries(entries: list[str], produced: set[str]) -> list[str]:
     )
 
 
-def expected_floor(version: str, tags: list[str]) -> str | None:
-    """Return the first release of the minor line before the version's own, or None when no tag names one."""
-    own = retired_paths.release_key(f"v{version}")[:2]
-    earlier = [tag for tag in tags if retired_paths.release_key(tag)[:2] < own]
-    if not earlier:
+# The promise of ADR 2026-12-17-the-upgrade-floor-moves-by-decision: an install
+# of the promised floor is upgraded until this date, and any install for six
+# months after its release.
+PROMISED_FLOOR = "v0.2.0"
+PROMISED_UNTIL = datetime.date(2027, 6, 30)
+SUPPORT_DAYS = 183
+
+
+def floor_problem(floor: upgrade_floor.Floor, today: datetime.date) -> str | None:
+    """Say why the floor may not stand on this day, or return None when it may."""
+    if retired_paths.release_key(floor.release) <= retired_paths.release_key(
+        PROMISED_FLOOR
+    ):
         return None
-    line = max(retired_paths.release_key(tag)[:2] for tag in earlier)
-    return min(
-        (tag for tag in earlier if retired_paths.release_key(tag)[:2] == line),
-        key=retired_paths.release_key,
-    )
+    if today <= PROMISED_UNTIL:
+        return (
+            f"an install of {PROMISED_FLOOR} is upgraded until "
+            f"{PROMISED_UNTIL.isoformat()}, so the floor may not be {floor.release}"
+        )
+    if (today - floor.date).days < SUPPORT_DAYS:
+        return (
+            f"{floor.release} is less than six months old, so a release before "
+            "it may still be in support"
+        )
+    return None
 
 
 def _git_lines(*argv: str) -> list[str] | None:
@@ -2934,45 +2949,43 @@ def _git_lines(*argv: str) -> list[str] | None:
 
 
 def check_upgrade_floor(b: Battery) -> None:
-    """Hold harness/UPGRADE-FLOOR to the first release of the previous minor line, and the manifest to the floor."""
+    """Hold harness/UPGRADE-FLOOR to the promise and to its tag, and the manifest to the floor."""
     try:
         floor = upgrade_floor.read_floor(HERE / "UPGRADE-FLOOR")
     except upgrade_floor.FloorError as exc:
         b.fail(f"harness/UPGRADE-FLOOR: {exc}")
         return
-    outside = retired_paths.window_problems(
-        retired_paths.MANIFEST.read_text(encoding="utf-8"), floor.release
-    )
-    for problem in outside:
-        b.fail(f"retired-paths.txt: {problem}")
-    if outside:
-        return
     version = (HERE / "VERSION").read_text(encoding="utf-8").strip()
-    tags = [
-        tag
-        for tag in _git_lines("tag", "--list", "v*") or []
-        if re.fullmatch(r"v\d+\.\d+\.\d+", tag)
+    problems = [
+        f"retired-paths.txt: {problem}"
+        for problem in retired_paths.window_problems(
+            retired_paths.MANIFEST.read_text(encoding="utf-8"), floor.release
+        )
     ]
-    expected = expected_floor(version, tags)
-    if expected is None:
+    unkept = floor_problem(floor, datetime.datetime.now(tz=datetime.UTC).date())
+    if unkept:
+        problems.append(f"harness/UPGRADE-FLOOR: {unkept}")
+    for problem in problems:
+        b.fail(problem)
+    if problems:
+        return
+    dated = _git_lines("show", f"{floor.release}:harness/VERSION-DATE")
+    if dated is None:
         if b.strict:
             b.fail(
-                "no v* tag of an earlier minor line reachable — the upgrade "
-                "floor cannot be checked (CI: checkout fetch-depth: 0)"
+                f"tag {floor.release} not reachable — the upgrade floor's date "
+                "cannot be checked (CI: checkout fetch-depth: 0)"
             )
         else:
-            b.skip("no v* tag of an earlier minor line — upgrade floor not checked")
+            b.skip(f"tag {floor.release} not in this clone — floor date not checked")
         return
-    dated = _git_lines("show", f"{expected}:harness/VERSION-DATE") or []
-    shipped = f"{floor.date.isoformat()} {floor.release}"
-    wanted = f"{''.join(dated)} {expected}"
-    if shipped != wanted:
+    if dated != [floor.date.isoformat()]:
         b.fail(
-            f"harness/UPGRADE-FLOOR holds '{shipped}', but the first release of "
-            f"the line before v{version} is '{wanted}'"
+            f"harness/UPGRADE-FLOOR dates {floor.release} {floor.date.isoformat()}, "
+            f"but the tag says '{''.join(dated)}'"
         )
         return
-    b.record_pass(f"v{version} upgrades an install of {wanted} or later")
+    b.record_pass(f"v{version} upgrades an install of {floor.release} or later")
 
 
 def check_release_list(b: Battery) -> None:

@@ -1,6 +1,6 @@
 # An Upgrade Moves One Minor Line at a Time
 
-**Status:** Accepted
+**Status:** Accepted (the count of minor lines replaced by a promised time, by [2026-12-17](2026-12-17-the-upgrade-floor-moves-by-decision.md))
 
 ## Context
 

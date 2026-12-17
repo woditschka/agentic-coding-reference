@@ -15,7 +15,7 @@ the install, renamed after it. Claude Code's copy of the skills,
 hold no Claude Code; a project file found there alone stops the install. It
 never deletes otherwise: extras are reported for the /materialize skill to
 classify. A project whose installed harness is older than the upgrade floor
-stops before the first write; --fresh installs over it and migrates nothing.
+stops before the first write; --fresh installs over it.
 Stdlib only.
 """
 

@@ -68,8 +68,7 @@ harness/
 │                    block, materialize the samples, package-marketplace, then the battery.
 ├── release-version.sh  Cut a version: guard, record retirements, stamp VERSION and
 │                    the changelog,
-│                    propagate-harness, create commit + tag. The first release of
-│                    a minor line also moves UPGRADE-FLOOR and trims the manifest.
+│                    propagate-harness, create commit + tag.
 │                    Then builds the two generated branches for the release.
 ├── release-branch.sh  The two generated branches: marketplace holds a release's
 │                    plugins, agent-team its installer. Build one commit and the tag
@@ -97,9 +96,9 @@ harness/
 │                    project's rules file with UPGRADE-FLOOR. materialize.py
 │                    imports it and setup.sh runs it before the first write;
 │                    an older install exits 3, and --fresh installs over it.
-├── UPGRADE-FLOOR    The date and name of the first release of the previous minor
-│                    line: the oldest install this release upgrades. Written by
-│                    release-version.sh, held to the tags by battery step 3k.
+├── UPGRADE-FLOOR    The date and name of the oldest release an upgrade starts
+│                    from. Moved by the owner's decision alone; battery step
+│                    3k holds it to the promise and to its tag.
 ├── deps-report.py   Collect every pinned tool/plugin version the upgrade-deps skill
 │                    tracks (init skeletons included); fail on intra-item drift.
 │                    Flags and battery wiring in the script header.

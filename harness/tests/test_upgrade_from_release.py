@@ -13,6 +13,7 @@ flag.
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -31,13 +32,15 @@ suite_mark = parallel_safe
 RULES_FILE_GUARD = ".claude/hooks/rules-file-guard.py"
 PLUGIN_RULES_FILE_GUARD = "hooks/rules-file-guard.py"
 REPO = ROOT.parent
-# The last release whose rules file is CLAUDE.md, and an early one whose
-# scaffold predates the gate table; both upgrade to a clean doctor.
+# The last release whose rules file is CLAUDE.md, and the first with AGENTS.md.
 LAST_CLAUDE_MD_RELEASE = "v0.4.13"
-EARLY_RELEASE = "v0.2.0"
+FIRST_AGENTS_MD_RELEASE = "v0.5.0"
 # The oldest release the current tree upgrades, as the tree itself ships it.
+# Its rules file is CLAUDE.md and its scaffold predates the gate table.
 FLOOR_RELEASE = (ROOT / "UPGRADE-FLOOR").read_text(encoding="utf-8").split()[1]
 OUTSIDE_WINDOW_EXIT = 3
+# A release date before every supported one.
+BEFORE_THE_WINDOW = "2026-07-14"
 FRESH = "--fresh"
 STACKS = ("go", "java-spring-boot", "generic")
 BUILD_MARKER = {"go": "go.mod", "java-spring-boot": "build.gradle"}
@@ -65,7 +68,7 @@ def setUpModule():
         )
     holder = tempfile.TemporaryDirectory()
     _holders.append(holder)
-    for tag in (LAST_CLAUDE_MD_RELEASE, EARLY_RELEASE, FLOOR_RELEASE):
+    for tag in (LAST_CLAUDE_MD_RELEASE, FIRST_AGENTS_MD_RELEASE, FLOOR_RELEASE):
         # A release up to v0.6.6 holds its plugins; only this one's are read.
         paths = ["harness", "plugins"] if tag == LAST_CLAUDE_MD_RELEASE else ["harness"]
         archive = subprocess.run(
@@ -164,6 +167,17 @@ class UpgradeCase(unittest.TestCase):
             encoding="utf-8",
         )
 
+    def backdate(self, project):
+        """Give the project the stamp of a release older than the floor."""
+        rules = project / "CLAUDE.md"
+        dated, found = re.subn(
+            r"<!-- harness: \d{4}-\d{2}-\d{2} -->",
+            f"<!-- harness: {BEFORE_THE_WINDOW} -->",
+            rules.read_text(encoding="utf-8"),
+        )
+        self.assertEqual(found, 1)
+        rules.write_text(dated, encoding="utf-8")
+
     def assert_migrated(self, project):
         self.assertFalse((project / "CLAUDE.md").exists())
         rules = (project / "AGENTS.md").read_text(encoding="utf-8")
@@ -192,7 +206,7 @@ class UpgradeCase(unittest.TestCase):
 
 
 class CopyAndManifest(UpgradeCase):
-    def upgrade(self, tag, stack, channel):
+    def upgrade(self, tag, stack, channel, *, outside=False):
         old = _releases[tag] / "harness"
         project = self.a_project(stack)
         self.must(
@@ -220,17 +234,19 @@ class CopyAndManifest(UpgradeCase):
             )
         )
         self.add_project_text(project)
-        self.assert_stopped_untouched(
-            run(
-                sys.executable,
-                "-B",
-                ROOT / "materialize.py",
-                stack,
+        if outside:
+            self.backdate(project)
+            self.assert_stopped_untouched(
+                run(
+                    sys.executable,
+                    "-B",
+                    ROOT / "materialize.py",
+                    stack,
+                    project,
+                    "--no-verify",
+                ),
                 project,
-                "--no-verify",
-            ),
-            project,
-        )
+            )
         self.scaffold_missing(ROOT / "init.py", stack, project, channel)
         result = self.must(
             run(
@@ -240,7 +256,7 @@ class CopyAndManifest(UpgradeCase):
                 stack,
                 project,
                 "--no-verify",
-                FRESH,
+                *([FRESH] if outside else []),
             )
         )
         self.assertIn("rules file: CLAUDE.md → AGENTS.md", result.stdout)
@@ -266,8 +282,8 @@ class CopyAndManifest(UpgradeCase):
         )
         self.assertNotIn("rules file:", again.stdout)
 
-    def test_every_stack_and_channel_upgrades_from_the_floor_release(self):
-        old = _releases[FLOOR_RELEASE] / "harness"
+    def test_every_stack_and_channel_upgrades_from_the_first_agents_md_release(self):
+        old = _releases[FIRST_AGENTS_MD_RELEASE] / "harness"
         for stack in STACKS:
             for channel in ("copy", "manifest"):
                 with self.subTest(stack=stack, channel=channel):
@@ -311,63 +327,71 @@ class CopyAndManifest(UpgradeCase):
                         (project / "scripts" / "agent-team" / "doctor.py").is_file()
                     )
 
-    def test_every_stack_and_channel_installs_fresh_over_the_last_claude_md_release(
-        self,
-    ):
+    def test_every_stack_and_channel_upgrades_from_the_last_claude_md_release(self):
         for stack in STACKS:
             for channel in ("copy", "manifest"):
                 with self.subTest(stack=stack, channel=channel):
                     self.upgrade(LAST_CLAUDE_MD_RELEASE, stack, channel)
 
-    def test_every_stack_and_channel_installs_fresh_over_an_early_release(self):
+    def test_every_stack_and_channel_upgrades_from_the_floor_release(self):
         for stack in STACKS:
             for channel in ("copy", "manifest"):
                 with self.subTest(stack=stack, channel=channel):
-                    self.upgrade(EARLY_RELEASE, stack, channel)
+                    self.upgrade(FLOOR_RELEASE, stack, channel)
+
+    def test_an_install_older_than_the_floor_stops_and_installs_fresh(self):
+        for channel in ("copy", "manifest"):
+            with self.subTest(channel=channel):
+                self.upgrade(LAST_CLAUDE_MD_RELEASE, "go", channel, outside=True)
 
 
 class Marketplace(UpgradeCase):
-    def test_every_stack_installs_fresh_through_the_plugin_setup(self):
+    def test_every_stack_upgrades_through_the_plugin_setup(self):
         for stack in STACKS:
             with self.subTest(stack=stack):
-                old = _releases[LAST_CLAUDE_MD_RELEASE] / "plugins" / PLUGIN[stack]
-                project = self.a_project(stack)
-                self.must(
-                    run(
-                        sys.executable,
-                        "-B",
-                        old / "init.py",
-                        stack,
-                        project,
-                        SOME_NAME,
-                        SOME_DESCRIPTION,
-                        "",
-                        "claude",
-                        "marketplace",
-                    )
-                )
-                self.must(run("bash", old / "setup.sh", project))
-                self.add_project_text(project)
-                self.assert_unmigrated_notice(
-                    _releases[BUILT]
-                    / "plugins"
-                    / PLUGIN[stack]
-                    / PLUGIN_RULES_FILE_GUARD,
-                    project,
-                )
-                setup = _releases[BUILT] / "plugins" / PLUGIN[stack] / "setup.sh"
-                self.assert_stopped_untouched(run("bash", setup, project), project)
-                self.scaffold_missing(
-                    _releases[BUILT] / "plugins" / PLUGIN[stack] / "init.py",
-                    stack,
-                    project,
-                    "marketplace",
-                )
-                result = self.must(run("bash", setup, project, FRESH))
-                self.assertIn("rules file: CLAUDE.md → AGENTS.md", result.stdout)
-                self.assert_migrated(project)
-                plugin = _releases[BUILT] / "plugins" / PLUGIN[stack]
-                self.assert_hook_silent(plugin / PLUGIN_RULES_FILE_GUARD, project)
+                self.upgrade(stack, outside=False)
+
+    def test_an_install_older_than_the_floor_stops_and_installs_fresh(self):
+        self.upgrade("go", outside=True)
+
+    def upgrade(self, stack, *, outside):
+        old = _releases[LAST_CLAUDE_MD_RELEASE] / "plugins" / PLUGIN[stack]
+        project = self.a_project(stack)
+        self.must(
+            run(
+                sys.executable,
+                "-B",
+                old / "init.py",
+                stack,
+                project,
+                SOME_NAME,
+                SOME_DESCRIPTION,
+                "",
+                "claude",
+                "marketplace",
+            )
+        )
+        self.must(run("bash", old / "setup.sh", project))
+        self.add_project_text(project)
+        self.assert_unmigrated_notice(
+            _releases[BUILT] / "plugins" / PLUGIN[stack] / PLUGIN_RULES_FILE_GUARD,
+            project,
+        )
+        setup = _releases[BUILT] / "plugins" / PLUGIN[stack] / "setup.sh"
+        if outside:
+            self.backdate(project)
+            self.assert_stopped_untouched(run("bash", setup, project), project)
+        self.scaffold_missing(
+            _releases[BUILT] / "plugins" / PLUGIN[stack] / "init.py",
+            stack,
+            project,
+            "marketplace",
+        )
+        result = self.must(run("bash", setup, project, *([FRESH] if outside else [])))
+        self.assertIn("rules file: CLAUDE.md → AGENTS.md", result.stdout)
+        self.assert_migrated(project)
+        plugin = _releases[BUILT] / "plugins" / PLUGIN[stack]
+        self.assert_hook_silent(plugin / PLUGIN_RULES_FILE_GUARD, project)
 
 
 if __name__ == "__main__":

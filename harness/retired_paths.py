@@ -8,8 +8,8 @@ The manifest holds the upgrade window, so orphan classification becomes set
 arithmetic: present minus produced minus extensions minus retired. The update
 verb appends exactly the paths a tag produced that the working tree no longer
 does; the release script runs it on every cut. The trim verb removes each
-section retired after a release older than the floor; the release script runs
-it at the first release of a minor line. Stdlib only.
+section retired after a release older than the floor; it runs in the commit
+that moves the floor. Stdlib only.
 """
 
 import re

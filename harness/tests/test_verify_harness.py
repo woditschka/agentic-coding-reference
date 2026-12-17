@@ -13,7 +13,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from unittest import mock
 
@@ -1392,6 +1392,8 @@ class RetiredPathsCheck(unittest.TestCase):
             ),
             mock.patch.object(retired_paths, "retired_since", return_value=retired),
             mock.patch.object(sync.subprocess, "run", return_value=describe),
+            # The floor's own check has its own class below.
+            mock.patch.object(sync, "check_upgrade_floor"),
             contextlib.redirect_stdout(sink),
             contextlib.redirect_stderr(sink),
         ):
@@ -1438,60 +1440,53 @@ class RetiredPathsCheck(unittest.TestCase):
 
 
 class UpgradeFloorCheck(unittest.TestCase):
-    """The upgrade-floor check holds the shipped floor to the first release of the previous minor line."""
+    """The floor stays where the promise put it, and carries its tag's date."""
 
-    TAGS = ("v0.4.13", "v0.5.1", "v0.5.0", "v0.6.0", "v0.6.1", "v0.10.0")
+    LAST_PROMISED_DAY = date(2027, 6, 30)
+    DAY_AFTER = date(2027, 7, 1)
+    PROMISED = sync.upgrade_floor.Floor(date(2026, 8, 1), "v0.2.0")
+    LATER = sync.upgrade_floor.Floor(date(2026, 11, 26), "v0.5.0")
 
-    def test_the_floor_is_the_first_release_of_the_line_before(self):
-        self.assertEqual(sync.expected_floor("0.6.1", list(self.TAGS)), "v0.5.0")
+    def test_the_promised_floor_passes_on_any_date(self):
+        self.assertIsNone(sync.floor_problem(self.PROMISED, self.LAST_PROMISED_DAY))
+        self.assertIsNone(sync.floor_problem(self.PROMISED, self.DAY_AFTER))
 
-    def test_a_patch_release_keeps_the_floor_and_a_new_line_moves_it(self):
-        self.assertEqual(sync.expected_floor("0.6.2", list(self.TAGS)), "v0.5.0")
-        self.assertEqual(sync.expected_floor("0.7.0", list(self.TAGS)), "v0.6.0")
+    def test_a_later_floor_waits_for_the_promised_date(self):
+        problem = sync.floor_problem(self.LATER, self.LAST_PROMISED_DAY)
+        self.assertIn("until 2027-06-30", problem or "")
+        self.assertIsNone(sync.floor_problem(self.LATER, self.DAY_AFTER))
 
-    def test_a_skipped_line_number_takes_the_nearest_line_below(self):
-        self.assertEqual(sync.expected_floor("0.9.0", list(self.TAGS)), "v0.6.0")
-        self.assertEqual(sync.expected_floor("1.0.0", list(self.TAGS)), "v0.10.0")
+    def test_a_floor_younger_than_six_months_fails(self):
+        young = sync.upgrade_floor.Floor(date(2027, 3, 1), "v0.9.0")
+        problem = sync.floor_problem(young, self.DAY_AFTER)
+        self.assertIn("six months", problem or "")
 
-    def test_no_earlier_line_gives_no_floor(self):
-        self.assertIsNone(sync.expected_floor("0.4.14", ["v0.4.13"]))
-
-    def _run(self, strict, tag_lines, date_lines):
+    def _run(self, strict, date_lines):
         b = battery.Battery(quick=False, strict=strict)
         sink = io.StringIO()
-
-        def git_lines(*argv):
-            return tag_lines if argv[0] == "tag" else date_lines
-
         with (
-            mock.patch.object(sync, "_git_lines", side_effect=git_lines),
+            mock.patch.object(sync, "_git_lines", return_value=date_lines),
             contextlib.redirect_stdout(sink),
             contextlib.redirect_stderr(sink),
         ):
             sync.check_upgrade_floor(b)
         return b.failed, sink.getvalue()
 
-    def _shipped(self):
-        date, release = (ROOT / "UPGRADE-FLOOR").read_text(encoding="utf-8").split()
-        version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-        return date, release, f"v{version}"
-
     def test_the_shipped_floor_passes_against_its_own_tag(self):
-        date, release, current = self._shipped()
-        failed, _ = self._run(False, [release, current], [date])
+        tagged = (ROOT / "UPGRADE-FLOOR").read_text(encoding="utf-8").split()[0]
+        failed, _ = self._run(False, [tagged])
         self.assertFalse(failed)
 
     def test_a_floor_that_names_another_date_fails(self):
-        _, release, current = self._shipped()
-        failed, out = self._run(False, [release, current], ["1999-01-01"])
+        failed, out = self._run(False, ["1999-01-01"])
         self.assertTrue(failed)
-        self.assertIn("UPGRADE-FLOOR holds", out)
+        self.assertIn("UPGRADE-FLOOR dates", out)
 
     def test_a_tagless_checkout_fails_only_under_strict(self):
-        failed, out = self._run(True, None, None)
+        failed, out = self._run(True, None)
         self.assertTrue(failed)
         self.assertIn("fetch-depth", out)
-        failed, out = self._run(False, None, None)
+        failed, out = self._run(False, None)
         self.assertFalse(failed)
         self.assertIn("not checked", out)
 

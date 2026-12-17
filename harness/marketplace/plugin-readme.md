@@ -61,7 +61,7 @@ Three facts hold for the plugin's scripts:
 
 ## Upgrading
 
-A release upgrades a project from its own minor line or the line before: v0.6.x upgrades an install of v0.5.0 or later. The install reads the release date in the first line of `AGENTS.md`. An older install stops before anything is written, and the `materialize` skill offers a fresh install. A fresh install replaces the engines and keeps every project-owned file. The [adoption guide](https://github.com/woditschka/agentic-coding-reference/blob/main/docs/adoption-guide.md#the-upgrade-window) lists both ways forward, and the [changelog](https://github.com/woditschka/agentic-coding-reference/blob/main/CHANGELOG.md) says what each release asks of a project.
+A release upgrades an install of v0.2.0 or later, at least until 2027-06-30. The install reads the release date in the first line of `AGENTS.md`. An older install stops before anything is written, and the `materialize` skill offers a fresh install. A fresh install replaces the engines and keeps every project-owned file. The [adoption guide](https://github.com/woditschka/agentic-coding-reference/blob/main/docs/adoption-guide.md#the-upgrade-window) lists both ways forward, and the [changelog](https://github.com/woditschka/agentic-coding-reference/blob/main/CHANGELOG.md) says what each release asks of a project.
 
 ## Documentation
 
