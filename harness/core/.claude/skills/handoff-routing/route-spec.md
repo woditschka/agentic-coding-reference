@@ -411,7 +411,7 @@ Router: handoff.py route validates and decides; coordinator classifies untriaged
     |   any specialist --consultation-request target human--> blocked (human-consultation)
     |                   intake owner_present false: dispatch the requester (owner-absent), once
     |
-    +--- Bug fix (known) --> feature-implementer (shortcut)
+    +--- Bug fix (known) --> feature-implementer (shortcut, under a recorded requirement's id)
     +--- Architecture Q ---> root elicitation, then system-design-expert records the outcome
     +--- Code review ------> All reviewers (parallel)
 ```
