@@ -14,6 +14,7 @@ A release upgrades a project from its own minor line or the line before; an olde
 - `build-tool.sh verify --feature <id>` runs the whole gate in one call: the build checks, the handoff log, the autofix audit and the design-doc sync. `build-tool.sh test <name>` runs one test.
 - On the manifest and marketplace channels, recording an extension with `/materialize` no longer starts the file-system monitor program the project's git configuration names.
 - The branch `agent-team` holds the installer alone, for Claude Code, Codex CLI, GitHub Copilot CLI, Mistral Vibe and OpenCode. Clone it and run `/materialize <project-path>` there (`$materialize` in Codex CLI); the [adoption guide](docs/adoption-guide.md#adopt-in-a-project) has the steps. The tag `cp-v<version>` names one release.
+- The `claude-dev`, `opencode-dev`, `vibe-dev` and `codex-dev` images carry golangci-lint v2.16.0 after a reinstall and a rebuild. A new Java project's `AGENTS.md` names Spring Boot 4.2.0 and Gradle 9.9.4.
 
 **To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. It writes `scripts/stack.sh` where it is missing, and shows each step of a changed gate command that the file does not cover.
 

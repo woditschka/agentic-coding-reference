@@ -38,11 +38,11 @@ metadata:
 | Direct Go modules | `samples/go/go.mod` (require block) | `go list -m -u all` |
 | Container base images | `samples/go/deploy/Dockerfile` (`FROM ...`) | Image registry (Docker Hub / gcr.io) |
 
-Note: Dockerfile tags like `golang:1.27` and `distroless/static-debian12:nonroot` are deliberate floats — they track the latest patch within a pinned minor/distro line. Bump the minor/distro suffix only when the Go directive in `go.mod` moves or when distroless upstream changes its default distro.
+Note: Dockerfile tags like `golang:1.27` and `distroless/static-debian13:nonroot` are deliberate floats — they track the latest patch within a pinned minor/distro line. Bump the minor/distro suffix only when the Go directive in `go.mod` moves or when distroless upstream changes its default distro.
 
 ### Java Spring Boot sample and the bookstore members
 
-The bookstore members (`samples/product-workspace/bookstore-api`, `-backend`, `-web`) restate every Java pin below in their own `build.gradle` and wrapper properties, and the workspace `README.md` restates the toolchain line; `deps-report.py` holds them to the Java sample's value. A Java bump edits all of them together.
+The bookstore members (`samples/product-workspace/bookstore-api`, `-backend`, `-web`) restate every Java pin below in their own `build.gradle` and wrapper properties, and the workspace `README.md` and `bookstore/AGENTS.md` restate toolchain lines; `deps-report.py` holds them to the Java sample's value. A Java bump edits all of them together.
 
 | Item | Pinned In | Upstream source |
 |------|-----------|-----------------|

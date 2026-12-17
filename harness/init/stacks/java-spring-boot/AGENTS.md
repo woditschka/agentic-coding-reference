@@ -34,8 +34,8 @@ Installed for this stack, beyond the harness core catalogued in the Agent Usage 
 | Tool | Version | Notes |
 |------|---------|-------|
 | Java | 25 | Toolchain managed via Gradle |
-| Gradle | 9.8.2 | Groovy DSL; Spring Boot plugin |
-| Spring Boot | 4.1.2 | |
+| Gradle | 9.9.4 | Groovy DSL; Spring Boot plugin |
+| Spring Boot | 4.2.0 | |
 
 ## Build Commands
 

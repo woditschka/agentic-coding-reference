@@ -165,7 +165,7 @@ Installed for this stack, beyond the harness core catalogued in the Agent Usage 
 | Tool | Version | Install |
 |------|---------|---------|
 | Go | 1.27 | System package (supports `range int`, `t.Context()`, `strings.SplitSeq`) |
-| golangci-lint | v2.15.0 | Prerequisite. Binary install at this version, per [upstream](https://golangci-lint.run/docs/welcome/install/local/) |
+| golangci-lint | v2.16.0 | Prerequisite. Binary install at this version, per [upstream](https://golangci-lint.run/docs/welcome/install/local/) |
 
 golangci-lint binary lives at `$(go env GOPATH)/bin/golangci-lint`, or on the `PATH`. Do not use `go run` — upstream discourages it (Go version mismatch, untested builds).
 

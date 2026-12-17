@@ -15,7 +15,7 @@ make ci          # Full pipeline: tidy, fmt, vet, lint, test, build
 | Tool | Version |
 |------|---------|
 | Go | 1.27 |
-| golangci-lint | v2.15.0 |
+| golangci-lint | v2.16.0 |
 
 Both are prerequisites. `make lint` stops with the version it needs and upstream's install page when the linter is missing or is another version.
 

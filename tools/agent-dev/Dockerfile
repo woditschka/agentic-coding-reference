@@ -104,7 +104,7 @@ ENV PATH="/usr/local/go/bin:${PATH}"
 # ── golangci-lint (pinned: a Go project's `make lint` asks for one exact version) ──
 # The release archive is compared with the release's checksum file before it is
 # unpacked. The step stops when the line or the archive layout differs.
-ARG GOLANGCI_LINT_VERSION=v2.15.0
+ARG GOLANGCI_LINT_VERSION=v2.16.0
 RUN set -eux; \
     arch="$(dpkg --print-architecture)"; \
     ver="${GOLANGCI_LINT_VERSION#v}"; \

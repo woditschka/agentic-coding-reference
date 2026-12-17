@@ -42,6 +42,7 @@ SPRING_BOOT_PLUGIN_RE = r"id 'org\.springframework\.boot' version '([^']+)'"
 DEPENDENCY_MANAGEMENT_RE = r"id 'io\.spring\.dependency-management' version '([^']+)'"
 SPOTLESS_RE = r"id 'com\.diffplug\.spotless' version '([^']+)'"
 GOOGLE_JAVA_FORMAT_RE = r"googleJavaFormat\('([^']+)'\)"
+BOOKSTORE_RULES = f"{WORKSPACE}/bookstore/AGENTS.md"
 MODULITH_BOM_RE = r"spring-modulith-bom:([^']+)'"
 
 # item → the locations that restate its pin (the upgrade-deps skill's
@@ -75,6 +76,7 @@ ITEMS: dict[str, list[tuple[str, str]]] = {
         (CHECKS_WORKFLOW, r'^\s+java-version: "(\d+)"'),
     ],
     "gradle": [
+        (BOOKSTORE_RULES, r"^\| Gradle \(every member\) \| ([^|]+?) \|"),
         (
             "samples/java-spring-boot/gradle/wrapper/gradle-wrapper.properties",
             r"gradle-([0-9][0-9.]*)-bin\.zip",
@@ -131,6 +133,7 @@ ITEMS: dict[str, list[tuple[str, str]]] = {
             r"id 'com\.diffplug\.spotless' version '([^']+)'",
         ),
         *((f"{WORKSPACE}/{m}/build.gradle", SPOTLESS_RE) for m in SPRING_MEMBERS),
+        (BOOKSTORE_RULES, r"^\| google-java-format via Spotless .*/ ([^| ]+) \|"),
     ],
     "google-java-format": [
         ("samples/java-spring-boot/build.gradle", GOOGLE_JAVA_FORMAT_RE),
@@ -138,6 +141,7 @@ ITEMS: dict[str, list[tuple[str, str]]] = {
             (f"{WORKSPACE}/{m}/build.gradle", GOOGLE_JAVA_FORMAT_RE)
             for m in SPRING_MEMBERS
         ),
+        (BOOKSTORE_RULES, r"^\| google-java-format via Spotless [^|]*\| ([^ ]+) /"),
     ],
     "spring-modulith-bom": [
         ("samples/java-spring-boot/build.gradle", MODULITH_BOM_RE),

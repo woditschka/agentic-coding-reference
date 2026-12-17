@@ -8,7 +8,7 @@ COMMIT  := $(shell git rev-parse --short HEAD 2>/dev/null || echo "unknown")
 LDFLAGS := -ldflags "-X main.version=$(VERSION) -X main.commit=$(COMMIT)"
 
 # golangci-lint is a prerequisite at this version (AGENTS.md, Toolchain)
-GOLANGCI_LINT_VERSION ?= v2.15.0
+GOLANGCI_LINT_VERSION ?= v2.16.0
 # The binary under the Go path when one exists, the one on the PATH otherwise.
 GOLANGCI_LINT_HOME := $(shell go env GOPATH)/bin/golangci-lint
 GOLANGCI_LINT := $(or $(wildcard $(GOLANGCI_LINT_HOME)),$(shell command -v golangci-lint 2>/dev/null),$(GOLANGCI_LINT_HOME))
