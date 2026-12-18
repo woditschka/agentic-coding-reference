@@ -9,12 +9,12 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 ## [Unreleased]
 
 - The plugins are published on the branch `marketplace` alone. A marketplace added without a ref, or at `main`, gets no further update. A tag `v<version>` after v0.6.6 holds no plugins.
-- `/materialize` no longer reports a failed engine test on some Linux systems, such as GitHub's Ubuntu image. The install was complete there; one test assumed how much output a pipe holds.
 - On the manifest and marketplace channels, `.gitignore` names `scripts/agent-team/` in one line, and the upgrade replaces the lines that named each file. A project's own file in that folder is now ignored too: move it out, or declare it in `[harness] extensions`. For a file in a subfolder, `record-extension` names the two lines to add.
-- `/agent-team:init` completes a `.claude/settings.json` that a project-scope plugin install wrote, with the agent-teams flag and the rule that asks before an engine edit.
 - A project from v0.2.0 or later upgrades again, and its `CLAUDE.md` becomes `AGENTS.md`. The last releases offered an install older than v0.5.0 a fresh one. The promise holds at least until 2027-06-30. A `tools` list that still names `junie` drops it first.
 - A known-cause bug fix goes straight to the implementer only under the id of a requirement that the PRD and the design doc record. The build gate already failed any other id.
+- `/agent-team:init` completes a `.claude/settings.json` that a project-scope plugin install wrote, with the agent-teams flag and the rule that asks before an engine edit.
 - The messages of the doctor, the installer and the plugin name the upgrade as `/materialize` or `/agent-team:materialize`.
+- `/materialize` no longer reports a failed engine test on some Linux systems, such as GitHub's Ubuntu image. The install was complete there; one test assumed how much output a pipe holds.
 
 **To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. A marketplace added without a ref, or at `main`, is added again first: `/plugin marketplace remove agent-team`, then `/plugin marketplace add woditschka/agentic-coding-reference#marketplace`, then the plugin's install. An entry in `.claude/settings.json` gets the `ref` `marketplace` instead, and one at `v<version>` gets `mp-v<version>`. The refs `marketplace` and `mp-v<version>` need no change.
 
