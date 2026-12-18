@@ -8,6 +8,8 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-18
+
 - The plugins are published on the branch `marketplace` alone. A marketplace added without a ref, or at `main`, gets no further update. A tag `v<version>` after v0.6.6 holds no plugins.
 - On the manifest and marketplace channels, `.gitignore` names `scripts/agent-team/` in one line, and the upgrade replaces the lines that named each file. A project's own file in that folder is now ignored too: move it out, or declare it in `[harness] extensions`. For a file in a subfolder, `record-extension` names the two lines to add.
 - A project from v0.2.0 or later upgrades again, and its `CLAUDE.md` becomes `AGENTS.md`. The last releases offered an install older than v0.5.0 a fresh one. The promise holds at least until 2027-06-30. A `tools` list that still names `junie` drops it first.
