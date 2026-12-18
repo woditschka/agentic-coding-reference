@@ -136,3 +136,5 @@ Format: `<type>(<scope>): <subject>`
 Scopes: `go`, `java`, `docs`, `root`. Omit for cross-cutting changes.
 
 Subject line: imperative mood, lowercase, no period, max 50 characters. The subject names the capability or outcome a reader would search the log for, never the mechanism: `feat: add product workspaces to the harness engine`, not `feat: fan the change set out over members`. The body opens with one sentence on what changed and for whom, then one bullet per touched area, then how it was verified.
+
+A commit message and a pull request body carry no `Claude-Session:` line. The repository is public, and the line links a private session. A `Co-Authored-By` line stays.
