@@ -16,6 +16,24 @@ default_approval_policy = "smart-approve"
 # read-only defaults. The list below carries them, so the file stays as written.
 applied_migrations = ["bash_read_only_defaults_v1"]
 
+# The model every harness agent file pins as active_model. Vibe 3.2.5 does not
+# build this alias in, and it refuses an agent file whose alias the session
+# does not define, so the entry below defines it. `name` is the release
+# Mistral's API serves, a public preview. The prices are US dollars per
+# million tokens, from Mistral's announcement of 2026-12-17; Vibe counts a
+# session's cost and its --max-price cap from them. `thinking` is the level
+# Vibe's built-in Mistral Large 4 alias runs at; without the key Vibe runs a
+# model it does not build in with thinking off.
+[[models]]
+name = "mistral-5-0-flash"
+provider = "mistral"
+alias = "mistral-5-flash"
+thinking = "high"
+input_price = 0.21
+output_price = 0.6
+cached_input_price = 0.025
+max_context_length = 1048576
+
 # Shell commands that run without an approval prompt, matched by prefix. A list
 # here replaces Vibe's built-in list, so the defaults of Vibe 3.1.5 are restated
 # first. The last three entries are the harness's engines. The doctor requires
