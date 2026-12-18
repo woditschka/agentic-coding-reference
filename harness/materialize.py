@@ -15,7 +15,7 @@ the install, renamed after it. Claude Code's copy of the skills,
 hold no Claude Code; a project file found there alone stops the install. It
 never deletes otherwise: extras are reported for the /materialize skill to
 classify. A project whose installed harness is older than the upgrade floor
-stops before the first write; --fresh installs over it and migrates nothing.
+stops before the first write; --fresh installs over it.
 Stdlib only.
 """
 
@@ -438,7 +438,7 @@ def on_former_layout(target: Path) -> bool:
 
 
 def scan_present(target: Path, dirs: list[str], *, former_layout: bool) -> set[str]:
-    """Return every file under the runtime dirs, the retired dirs and the engine directory, and each retired file."""
+    """Return every file under the runtime dirs and the retired dirs, and each retired file."""
     # __pycache__ artifacts are excluded by the runtime walk, matching the
     # doctor. A retired directory is no longer a runtime dir, so it is
     # scanned on its own, or a retired tool surface would persist unreported.
@@ -451,10 +451,6 @@ def scan_present(target: Path, dirs: list[str], *, former_layout: bool) -> set[s
     for entry in read_manifest():
         if entry.endswith("/") and (target / entry).is_dir():
             present.update(f"{entry}{rel}" for rel in runtime_files(target / entry))
-    # Under scripts/ the harness owns the engine directory alone.
-    engines = target / ENGINE_DIR
-    if engines.is_dir():
-        present.update(f"{ENGINE_DIR}/{rel}" for rel in runtime_files(engines))
     # A file the manifest retires by name is an older install's leftover,
     # wherever it sits. Beside the engine directory that holds only on the
     # install that creates the directory: later, a file there is the
@@ -707,10 +703,11 @@ def record_extension(target: Path, ext_path: str) -> int:
         if _still_ignored(target, ext_path):
             report(
                 f"materialize: git still ignores {ext_path} although "
-                ".gitignore re-includes it, because a parent directory is "
-                "ignored by a bare dir/ pattern; the layout file records the "
-                "extension. Change that pattern to the dir/* form, as the "
-                "runtime block of .gitignore shows, then run the command again."
+                ".gitignore re-includes it, because a pattern there ignores "
+                "a folder above it; the layout file records the extension. "
+                "Write a bare dir/ pattern as dir/*. Where the runtime block "
+                "ignores the folder above through its own dir/*, add two "
+                "lines above the re-include: !dir/sub/ and dir/sub/*."
             )
             return FAILURE_EXIT
     state = ", ".join(changed) if changed else "already recorded"
@@ -882,8 +879,8 @@ def _reinclude(target: Path, ext_path: str) -> bool:
 
 
 def _still_ignored(target: Path, ext_path: str) -> bool:
-    # git never descends into a directory ignored by a bare "dir/" pattern,
-    # so a re-include under one is silently dead. Where git
+    # git never descends into an ignored directory, so a re-include below one
+    # is silently dead. Where git
     # gives no answer, in a target outside git above all, the path counts as
     # not ignored.
     return _gitcall().is_ignored(ext_path, target) is True
@@ -1106,7 +1103,7 @@ def _refresh_managed_chapters(target: Path) -> None:
 
 def _refresh_project_files(plan: Install) -> None:
     # The harness owns some lines of three project-owned files and refreshes
-    # them in place, additively; the files the project fills with judgment
+    # them in place; the files the project fills with judgment
     # are the /materialize skill's to reconcile.
     print(
         run_refresh(

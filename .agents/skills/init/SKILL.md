@@ -38,7 +38,7 @@ The build skeleton is the developer's own choice of toolchain; init scaffolds th
 
 ## What init lays down (all project-owned, all committed)
 
-Init overlays `harness/init/core/` then `harness/init/stacks/<stack>/` (stack wins on overlap), materializes the `docs/` roster from the doctor templates, and appends the `.gitignore` runtime block. Every write is gap-filling: a file that already exists in the target is left untouched.
+Init overlays `harness/init/core/` then `harness/init/stacks/<stack>/` (stack wins on overlap), materializes the `docs/` roster from the doctor templates, and appends the `.gitignore` runtime block. Every write is gap-filling: a file that already exists in the target is left untouched, with one exception. A `.claude/settings.json` that holds a project-scope plugin install's entries alone gains the skeleton's keys beside them.
 
 | Source | Target | Filled with |
 |---|---|---|

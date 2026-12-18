@@ -311,8 +311,9 @@ class BoundedCheckTest(unittest.TestCase):
         self.limits("default = 1")
         unread, held_open = os.pipe()
         self.addCleanup(os.close, unread)
+        # Output without an end: how much an unread pipe takes differs by system.
         holder = subprocess.Popen(
-            self.command("touch running; head -c 400000 /dev/zero", "build"),
+            self.command("touch running; yes", "build"),
             cwd=self.root,
             stdout=held_open,
             stderr=held_open,
