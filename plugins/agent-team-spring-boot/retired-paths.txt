@@ -16,8 +16,8 @@
 # Every section opens with `# retired after v<release> (<label>)`. A release
 # upgrades an install of the floor in harness/UPGRADE-FLOOR or later, so a
 # section retired after a release older than the floor serves no supported
-# install: `harness/retired_paths.py trim` removes it at the first release of
-# a minor line, and the battery fails on one that stays.
+# install: `harness/retired_paths.py trim` removes it in the commit
+# that moves the floor, and the battery fails on one that stays.
 #
 # Channel scope: the marketplace pruner deletes only inside the engine-sliver
 # namespaces (scripts/, schemas/scratch/, .claude/templates/) and never under
@@ -25,6 +25,26 @@
 # /materialize skill removes them on the copy and manifest channels. A path
 # one stack retires while another still ships it never enters this list —
 # that stack's consumers keep the judgment path for it.
+
+# retired after v0.3.10 (the Junie CLI target is retired)
+.junie/agents/change-grader.md
+.junie/agents/code-quality-reviewer.md
+.junie/agents/doc-reviewer.md
+.junie/agents/feature-implementer-routine.md
+.junie/agents/feature-implementer.md
+.junie/agents/pipeline-coordinator.md
+.junie/agents/product-requirements-expert.md
+.junie/agents/review-planner.md
+.junie/agents/security-reviewer.md
+.junie/agents/system-design-expert.md
+.junie/agents/test-reviewer.md
+.junie/config.json
+
+# retired after v0.4.1 (retire-the-changeset-wrapper)
+scripts/changeset.sh
+
+# retired after v0.4.9 (the-implementer-keeps-no-plan-file)
+.claude/templates/implementation-plan.md
 
 # retired after v0.6.0 (agent-team layout: engines move under scripts/agent-team/)
 scripts/accounting.py

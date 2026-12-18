@@ -12,10 +12,11 @@ project carries that tool. A
 stack's <brief>.realization.md fragment fills the brief's Language Realization
 section. The runtime itself is materialize.py's. Stdlib only.
 
-A file the project already holds is kept, with three stated changes:
+A file the project already holds is kept, with four stated changes:
 a layout without the harness table gains it, missing sections of the
-.gitignore block are appended, and a project new to the harness gains the
-release date and the managed chapters in its rules file.
+.gitignore block are appended, a project new to the harness gains the
+release date and the managed chapters in its rules file, and a settings file
+that holds a plugin install's entries alone gains the skeleton's keys.
 """
 
 import sys
@@ -101,6 +102,11 @@ INIT_SRC = HERE / "init"
 TEMPLATES_REL = Path(".claude") / "skills" / "doctor" / "templates"
 REALIZATION_SUFFIX = ".realization.md"
 REALIZATION_HEADING = "## Language Realization"
+
+SETTINGS = ".claude/settings.json"
+# What `claude plugin install --scope project` writes. A file that holds
+# nothing else carries no decision of the project about the other keys.
+PLUGIN_INSTALL_KEYS = {"enabledPlugins", "extraKnownMarketplaces"}
 
 BRIEFS = (
     ("prd.md", "docs/prd.md"),
@@ -451,12 +457,15 @@ def _overlay_skeletons(plan: Plan, tally: Tally) -> None:
             if rel in GITIGNORE_BLOCKS or not _tool_skeleton_applies(plan, rel):
                 continue
             dest = plan.target / rel
+            if rel == SETTINGS and _complete_plugin_settings(plan, path, dest):
+                tally.created += 1
+                continue
             if dest.exists() or _legacy_rules_file_stands_in(plan.target, rel):
                 tally.skipped += 1
                 continue
             write_guard.mkdir(dest.parent, parents=True, exist_ok=True)
             write_guard.copy(path, dest)
-            if plan.channel == "marketplace" and rel == ".claude/settings.json":
+            if plan.channel == "marketplace" and rel == SETTINGS:
                 _drop_hook_matchers(dest)
             tally.leaks += [(rel, t) for t in fill(dest, plan.replacements)]
             tally.created += 1
@@ -490,6 +499,24 @@ def _legacy_rules_file_stands_in(target: Path, rel: str) -> bool:
         ):
             return True
     return False
+
+
+def _complete_plugin_settings(plan: Plan, skeleton: Path, dest: Path) -> bool:
+    # A plugin installed at project scope writes the file before init runs.
+    # Returns whether the skeleton's keys joined it; any other file is kept.
+    if not dest.is_file() or dest.resolve() != plan.target.resolve() / SETTINGS:
+        return False
+    try:
+        held = json.loads(dest.read_text(encoding="utf-8"))
+    except (ValueError, RecursionError):
+        return False
+    if not isinstance(held, dict) or not held or not held.keys() <= PLUGIN_INSTALL_KEYS:
+        return False
+    settings = json.loads(skeleton.read_text(encoding="utf-8"))
+    write_guard.write_text(dest, json.dumps(settings | held, indent=2) + "\n")
+    if plan.channel == "marketplace":
+        _drop_hook_matchers(dest)
+    return True
 
 
 def _drop_hook_matchers(settings_path: Path) -> None:

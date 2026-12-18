@@ -155,7 +155,7 @@ def main(argv: list[str]) -> int:
             _printable(
                 f"verify: an engine file{where} could not be read "
                 f"({exc.strerror or exc}), so the install was not checked. "
-                "Run the plugin's materialize skill again."
+                "Run /agent-team:materialize again."
             ),
             file=sys.stderr,
         )
@@ -163,8 +163,8 @@ def main(argv: list[str]) -> int:
     if problems:
         _report(
             "these engine files in the project are missing or differ from the "
-            "plugin's, so the install is incomplete. Run the plugin's "
-            "materialize skill again; if they still differ, reinstall the plugin.",
+            "plugin's, so the install is incomplete. Run /agent-team:materialize "
+            "again; if they still differ, reinstall the plugin.",
             problems,
         )
     if extra:
@@ -178,7 +178,7 @@ def main(argv: list[str]) -> int:
         _report(
             "these engines do not start on this machine's python3, so the "
             "install is incomplete. Resolve the error each line names, then "
-            "run the plugin's materialize skill again.",
+            "run /agent-team:materialize again.",
             problems,
         )
         return FAILURE_EXIT

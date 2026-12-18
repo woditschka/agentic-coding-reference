@@ -3,8 +3,7 @@
 
     upgrade_floor.py check <target-dir> <floor-file> [--fresh]
 
-A release upgrades a project from its own minor line or the line before. The
-floor file names the first release of that earlier line and its date. The
+The floor file names the oldest release this one upgrades from, and its date. The
 project's rules file carries the release date of its installed harness. A
 date before the floor, or a rules file with no readable date beside an
 installed runtime, exits 3 with nothing written; --fresh skips the comparison.
@@ -44,7 +43,7 @@ class FloorError(Exception):
 
 @dataclass(frozen=True, slots=True)
 class Floor:
-    """The first release of the previous minor line: the oldest install this release upgrades."""
+    """The oldest release whose install this one upgrades, with its date."""
 
     date: datetime.date
     release: str
@@ -136,8 +135,8 @@ def check(target: Path, floor: Floor, *, fresh: bool) -> Verdict:
             window,
             "Nothing was written.",
             "A fresh install replaces the harness runtime, keeps every "
-            "project-owned file, and runs no cleanup for the releases in "
-            f"between: run again with {FRESH_FLAG}.",
+            "project-owned file, renames a CLAUDE.md to AGENTS.md, and runs no "
+            f"other cleanup: run again with {FRESH_FLAG}.",
             f"Both ways forward: {GUIDE}",
         ),
     )

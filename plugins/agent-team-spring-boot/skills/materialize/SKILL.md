@@ -75,14 +75,14 @@ It also prunes the paths the retired-paths manifest names, and reports each remo
 The installer prints no list of leftovers, so build it from three sources:
 
 - **The engine directories.** The files under `scripts/agent-team/`, `schemas/scratch/` and `.claude/templates/`, without `__pycache__`, whose path is not in the second column of `${CLAUDE_PLUGIN_ROOT}/engine.sha256`.
-- **`scripts/` itself, after a fresh install.** A release older than the upgrade window kept its engines directly in `scripts/`, and the manifest does not reach that far back. List the files in `scripts/`, outside `scripts/agent-team/`, that carry the name of an engine the plugin ships or that the project's git history does not hold. On any other run a file in `scripts/` is the project's and is not listed.
+- **`scripts/` itself, after a fresh install.** A release older than the upgrade window kept its engines directly in `scripts/`, and the manifest does not name those retired before v0.2.0. List the files in `scripts/`, outside `scripts/agent-team/`, that carry the name of an engine the plugin ships or that the project's git history does not hold. On any other run a file in `scripts/` is the project's and is not listed.
 - **The runtime of another channel.** A project that moved from the copy or the manifest channel can still hold `.agents/skills/`, `.claude/skills/`, `.claude/agents/` and `.claude/hooks/` units the harness installed there. The plugin delivers those from its cache, and the doctor's channel check fails on them. List each unit whose name the plugin also ships under `${CLAUDE_PLUGIN_ROOT}/skills/`, `agents/` or `hooks/`.
 
 A unit of the third source that the plugin ships is a leftover: propose its removal. One the plugin does not ship is the project's own extension. The plugin has no history to consult: for any other file the checksum list does not name, say what it looks like and ask.
 
 ## Step 6 in the plugin
 
-A confirmed leftover that git does not track is removed with `rm`, and that removal is permanent. The engine files are gitignored by name, so most leftovers there are untracked. A leftover that git tracks is removed with `git rm -r --ignore-unmatch <paths>`, the listed paths only, which stages the deletion for the project's next commit.
+A confirmed leftover that git does not track is removed with `rm`, and that removal is permanent. The engine folder is gitignored, so a leftover there is untracked. A leftover that git tracks is removed with `git rm -r --ignore-unmatch <paths>`, the listed paths only, which stages the deletion for the project's next commit.
 
 A file the user keeps from the engine directories is moved out of them, beside `scripts/agent-team/` for a script. A skill or agent of the project's own is kept where it is and declared, after a yes. Add its path to `[harness] extensions` in `scripts/layout.toml`, and one line to `.gitignore` below the runtime block, so git tracks it: `!<path>/` for a folder, `!<path>` for a file. The pruner and the doctor both honour the entry.
 
@@ -96,7 +96,7 @@ The plugin registers its hooks through its own `hooks/hooks.json`, so no hook en
 
 The installer runs no settings refresh. The comparison of `.claude/settings.json` covers the agent-teams `env` flag, the `permissions.ask` rule and the marketplace's `ref`.
 
-**The `ref` follows the plugin.** An `extraKnownMarketplaces` entry of this harness can name one release, such as `v1.2.3` or `mp-v1.2.3`. A teammate then installs that release. Propose the same form with the version in `${CLAUDE_PLUGIN_ROOT}/VERSION`. A `ref` that names a branch, or none, stays.
+**The `ref` follows the plugin.** An `extraKnownMarketplaces` entry of this harness can name one release, such as `mp-v1.2.3` or the older form `v1.2.3`. A teammate then installs that release. Propose `mp-v` with the version in `${CLAUDE_PLUGIN_ROOT}/VERSION`: a `v` tag of this version holds no plugins. An entry without a `ref`, or with the `ref` `main`, finds no plugins either: propose the `ref` `marketplace`. An entry that names the branch `marketplace` stays.
 
 The `suites` key of the layout template is not proposed: a plugin installs no test suite.
 
@@ -112,7 +112,7 @@ The `audit-docs` skill runs the doctor without the plugin's release date, so its
 
 Claude Code's sandbox refuses a command that writes `.claude/settings.json`, `.claude/skills/` or `.claude/hooks/`. Three steps write there:
 
-- **Step 2**, on a project without the harness: the scaffolder creates `.claude/settings.json`.
+- **Step 2**, on a project without the harness: the scaffolder creates `.claude/settings.json`, or completes one that holds the plugin install's entries alone.
 - **Step 6**: the removal of another channel's skills and hooks.
 - **Step 8**: an accepted change to `.claude/settings.json`. Make it with the file-edit tool, which asks the user and runs outside the sandbox.
 

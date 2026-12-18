@@ -19,7 +19,7 @@ metadata:
 | Discuss or explore feature idea | root — the `intake` skill's discussion per `agentic-harness.md` § Conversations Stay in Root; the exit records an `intake-decision` | Yes — the recorded exit dispatches once |
 | Requirement clarification | root — same intake discussion; product-requirements-expert records the PRD change | Yes — one recording dispatch after the conversation |
 | Architecture question | root — the elicitation per § Conversations Stay in Root; system-design-expert records durable-memory changes | Yes — one recording dispatch after the conversation |
-| Bug fix (known cause) | feature-implementer | Yes — skip PRD/design |
+| Bug fix (known cause) | feature-implementer, under the id of the requirement the bug breaks | Yes — skip PRD/design when the PRD and the design doc both record that id. Any other bug takes the first row: the build gate fails an id either document lacks |
 | Code review request | All reviewers in the roster | Yes — parallel invocation |
 
 **Skip agents for:** git operations, answering questions, running one-off commands, summarizing an already-completed change. Formal review of a completed change routes to the reviewers in the roster per the table above.

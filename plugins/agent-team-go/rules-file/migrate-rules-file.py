@@ -26,6 +26,8 @@ USAGE_EXIT = 2
 FAILURE_EXIT = 1
 
 RULES_FILE = "AGENTS.md"
+# How a message names the command that ran this script, for either install.
+AGAIN = "/materialize again (/agent-team:materialize on a plugin install)"
 LEGACY_RULES_FILES = ("CLAUDE.md", ".claude/CLAUDE.md")
 LOCAL_RULES_FILE = "CLAUDE.local.md"
 ROOT_LEGACY = LEGACY_RULES_FILES[0]
@@ -115,8 +117,7 @@ def _require_inside(target: Path, directory: Path, name: str) -> None:
     if not inside:
         raise MigrationError(
             f"{name} is behind a symlink that leads out of the project",
-            "Replace the symlinked directory with a real one, then run the "
-            "upgrade again.",
+            f"Replace the symlinked directory with a real one, then run {AGAIN}.",
         )
 
 
@@ -125,7 +126,7 @@ def _require_writable(directories: set[Path]) -> None:
         if not os.access(directory, os.W_OK | os.X_OK):
             raise MigrationError(
                 f"{directory} is not writable",
-                "Make the directory writable, then run the upgrade again.",
+                f"Make the directory writable, then run {AGAIN}.",
             )
 
 
@@ -140,7 +141,7 @@ def _classify(target: Path, name: str, authored: list[Path]) -> str:
         if not legacy.exists():
             raise MigrationError(
                 f"{name} is a symlink that leads to no file",
-                "Delete it, then run the upgrade again.",
+                f"Delete it, then run {AGAIN}.",
             )
         onto_rules = rules.is_file() and not rules.is_symlink()
         if (onto_rules and _same_file(legacy, rules)) or any(
@@ -150,12 +151,12 @@ def _classify(target: Path, name: str, authored: list[Path]) -> str:
         raise MigrationError(
             f"{name} is a symlink that leads neither to {RULES_FILE} nor to "
             "the legacy rules file",
-            "Replace it with a regular file, or delete it, then run the upgrade again.",
+            f"Replace it with a regular file, or delete it, then run {AGAIN}.",
         )
     if not legacy.is_file():
         raise MigrationError(
             f"{name} is not a regular file",
-            "Replace it with a regular file, or delete it, then run the upgrade again.",
+            f"Replace it with a regular file, or delete it, then run {AGAIN}.",
         )
     if name == ROOT_LEGACY and imports_rules_file(legacy):
         return "keep"
@@ -163,14 +164,14 @@ def _classify(target: Path, name: str, authored: list[Path]) -> str:
         raise MigrationError(
             f"{name} holds only an import of {RULES_FILE}, which resolves "
             "beside it and loads nothing",
-            "Delete it, then run the upgrade again.",
+            f"Delete it, then run {AGAIN}.",
         )
     if imports_rules_file(legacy):
         # Renamed as it stands, it would be a rules file that imports itself.
         raise MigrationError(
             f"{name} holds an import of {RULES_FILE} and would import itself "
             "after the rename",
-            "Remove the import line, then run the upgrade again.",
+            f"Remove the import line, then run {AGAIN}.",
         )
     return "rename"
 
@@ -191,7 +192,7 @@ def _import_note(target: Path, *, rules_file_exists: bool) -> list[str]:
         ]
     return [
         f"{ROOT_LEGACY} imports {RULES_FILE}, which does not exist. Restore "
-        f"{RULES_FILE}, or remove the import line and run the upgrade again, "
+        f"{RULES_FILE}, or remove the import line and run {AGAIN}, "
         "which then renames the file."
     ]
 
@@ -220,12 +221,11 @@ def _refuse_occupied(target: Path, rename: Path) -> None:
         raise MigrationError(
             f"{rename.relative_to(target)} and {RULES_FILE} both carry content, "
             f"and Claude Code reads the first and skips {RULES_FILE} while both exist",
-            f"Merge the first into {RULES_FILE} and delete it, then run the "
-            "upgrade again.",
+            f"Merge the first into {RULES_FILE} and delete it, then run {AGAIN}.",
         )
     raise MigrationError(
         f"{RULES_FILE} is not a regular file",
-        "Replace it with a regular file, or delete it, then run the upgrade again.",
+        f"Replace it with a regular file, or delete it, then run {AGAIN}.",
     )
 
 
@@ -391,7 +391,7 @@ def plan(target: Path) -> Migration:
     if len(authored) > 1:
         raise MigrationError(
             " and ".join(LEGACY_RULES_FILES) + " both carry content",
-            "Merge them into one, then run the upgrade again.",
+            f"Merge them into one, then run {AGAIN}.",
         )
     rename = authored[0] if authored else None
     if rename is not None:
@@ -446,12 +446,12 @@ def migrate(target: Path, migration: Migration) -> None:
     occupied = rules.is_symlink() or rules.exists()
     if migration.rename is not None and occupied and rules not in migration.drops:
         raise MigrationError(
-            f"{RULES_FILE} appeared during the migration", "Run the upgrade again."
+            f"{RULES_FILE} appeared during the migration", f"Run {AGAIN}."
         )
     if not all(link.is_symlink() for link in migration.drops):
         raise MigrationError(
             "a symlink to be removed changed during the upgrade",
-            "Run the upgrade again.",
+            f"Run {AGAIN}.",
         )
     for link in migration.drops:
         link.unlink()
@@ -484,8 +484,8 @@ def apply(target_arg: str, *, plan_only: bool) -> int:
     except OSError as exc:
         print(
             f"migrate-rules-file: the migration stopped on an error ({exc}), "
-            "and a symlink it planned to remove may be gone. Run the upgrade "
-            "again.",
+            "and a symlink it planned to remove may be gone. "
+            f"Run {AGAIN}.",
             file=sys.stderr,
         )
         return FAILURE_EXIT
