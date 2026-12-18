@@ -1,6 +1,6 @@
-# agent-team 0.7.0
+# agent-team 0.7.1
 
-This branch installs the agent team of the [Agentic Coding Reference](https://github.com/woditschka/agentic-coding-reference) into a project, as files, for Claude Code, Codex CLI, GitHub Copilot CLI, Mistral Vibe or OpenCode. It holds release 0.7.0 of the installer and the files it copies. It is generated at each release and never edited by hand.
+This branch installs the agent team of the [Agentic Coding Reference](https://github.com/woditschka/agentic-coding-reference) into a project, as files, for Claude Code, Codex CLI, GitHub Copilot CLI, Mistral Vibe or OpenCode. It holds release 0.7.1 of the installer and the files it copies. It is generated at each release and never edited by hand.
 
 ## Install
 
@@ -35,7 +35,7 @@ git pull
 
 Then run the same command again. What each release asks of a project is in the [changelog](https://github.com/woditschka/agentic-coding-reference/blob/main/CHANGELOG.md).
 
-A checkout of the tag `cp-v0.7.0` stays at this release, and `git pull` does not move it. To move it to another release:
+A checkout of the tag `cp-v0.7.1` stays at this release, and `git pull` does not move it. To move it to another release:
 
 ```bash
 git fetch origin tag cp-v<version> && git checkout cp-v<version>

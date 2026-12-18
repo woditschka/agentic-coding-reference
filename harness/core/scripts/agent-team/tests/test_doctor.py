@@ -149,6 +149,7 @@ VIBE_ALLOWLIST = (
     '[tools.bash]\nallowlist = ["cat", "python3 scripts/agent-team/handoff.py"]\n'
 )
 A_CONFORMING_VIBE_CONFIG = VIBE_ALLOWLIST
+AN_ALIAS_VIBE_DOES_NOT_BUILD_IN = "some-preview-model"
 A_BROADER_ALLOWLIST = '[tools.bash]\nallowlist = ["python3"]\n'
 A_NARROWER_ALLOWLIST = (
     '[tools.bash]\nallowlist = ["python3 scripts/agent-team/handoff.py append"]\n'
@@ -2519,6 +2520,91 @@ class VibeConfig(DoctorCase):
         )
         self.assertIn("Delete the entry '.claude/skills'", advisory.detail)
         self.assertEqual(self.failures(), [])
+
+    def pin(self, alias, name="pinned-agent"):
+        agents = self.root / ".vibe" / "agents"
+        agents.mkdir(parents=True, exist_ok=True)
+        (agents / f"{name}.toml").write_text(
+            f'active_model = "{alias}"\n', encoding="utf-8"
+        )
+
+    def test_a_pinned_alias_the_config_does_not_define_is_flagged_and_never_fails(
+        self,
+    ):
+        # Vibe refuses the agent file, so no agent starts in that project.
+        self.pin(AN_ALIAS_VIBE_DOES_NOT_BUILD_IN)
+        advisory, allowlist = self.rows("vibe-config")
+        self.assertEqual(
+            (advisory.status, allowlist.status), (doctor.WARN, doctor.PASS)
+        )
+        self.assertIn(
+            f"pin the model alias '{AN_ALIAS_VIBE_DOES_NOT_BUILD_IN}'", advisory.detail
+        )
+        self.assertIn("Copy the [[models]] entry", advisory.detail)
+        self.assertIn("with its thinking key", advisory.detail)
+        self.assertEqual(self.failures(), [])
+
+    def test_a_pinned_alias_the_config_defines_passes(self):
+        # Vibe reads a list or a table keyed by alias, and an entry without
+        # an alias goes by its name.
+        self.pin(AN_ALIAS_VIBE_DOES_NOT_BUILD_IN)
+        for models in (
+            f'[[models]]\nalias = "{AN_ALIAS_VIBE_DOES_NOT_BUILD_IN}"\n',
+            f'[[models]]\nname = "{AN_ALIAS_VIBE_DOES_NOT_BUILD_IN}"\n',
+            f'[models.{AN_ALIAS_VIBE_DOES_NOT_BUILD_IN}]\nprovider = "mistral"\n',
+        ):
+            with self.subTest(models=models):
+                self.write_config(models + VIBE_ALLOWLIST)
+                self.assertEqual(self.statuses("vibe-config"), [doctor.PASS])
+
+    def test_the_alias_vibe_builds_in_needs_no_entry(self):
+        self.pin("mistral-large-4-0")
+        self.assertEqual(self.statuses("vibe-config"), [doctor.PASS])
+
+    def test_a_long_alias_is_quoted_to_a_limit(self):
+        self.pin("a" * 5000)
+        advisory, _ = self.rows("vibe-config")
+        self.assertLess(len(advisory.detail), 1000)
+
+    def test_two_files_pinning_one_alias_are_flagged_once(self):
+        self.pin(AN_ALIAS_VIBE_DOES_NOT_BUILD_IN, "first-agent")
+        self.pin(AN_ALIAS_VIBE_DOES_NOT_BUILD_IN, "second-agent")
+        self.assertEqual(self.statuses("vibe-config"), [doctor.WARN, doctor.PASS])
+
+    def test_an_agent_file_that_names_no_alias_pins_nothing(self):
+        agents = self.root / ".vibe" / "agents"
+        agents.mkdir(parents=True, exist_ok=True)
+        pin = f'active_model = "{AN_ALIAS_VIBE_DOES_NOT_BUILD_IN}"\n'
+        for text in (
+            "active_model = [\n",
+            "active_model = 7\n",
+            'active_model = ""\n',
+            "x = " + "[" * 100_000 + "\n",
+            pin + "#" * (1 << 20),
+        ):
+            with self.subTest(text=text[:40]):
+                (agents / "broken-agent.toml").write_text(text, encoding="utf-8")
+                self.assertEqual(self.statuses("vibe-config"), [doctor.PASS])
+
+    def test_an_agent_entry_that_is_no_regular_file_pins_nothing(self):
+        agents = self.root / ".vibe" / "agents"
+        (agents / "a-folder.toml").mkdir(parents=True)
+        os.mkfifo(agents / "a-pipe.toml")
+        self.assertEqual(self.statuses("vibe-config"), [doctor.PASS])
+
+    def test_a_models_value_that_defines_no_alias_defines_nothing(self):
+        self.pin(AN_ALIAS_VIBE_DOES_NOT_BUILD_IN)
+        for models in (
+            'models = "x"\n',
+            "models = [1]\n",
+            '[[models]]\nalias = ["x"]\n',
+            "[[models]]\nalias = {a = 1}\n",
+        ):
+            with self.subTest(models=models):
+                self.write_config(models + VIBE_ALLOWLIST)
+                self.assertEqual(
+                    self.statuses("vibe-config"), [doctor.WARN, doctor.PASS]
+                )
 
     def test_a_missing_config_fails_naming_init(self):
         (self.root / VIBE_CONFIG).unlink()

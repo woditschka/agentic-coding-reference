@@ -1,6 +1,6 @@
 description = "Review code for security vulnerabilities. Checks for path traversal, injection attacks, unsafe file operations, dependency risks, and data integrity concerns."
 agent_type = "subagent"
-active_model = "mistral-large-4-0"
+active_model = "mistral-5-flash"
 enabled_tools = ["read_file", "write_file", "bash"]
 instructions = '''
 
