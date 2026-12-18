@@ -184,6 +184,13 @@ VIBE_ENGINE_COMMAND = "python3 scripts/agent-team/handoff.py"
 # The project-owned hook file is never overwritten, so a project that chose
 # Vibe before a later hook shipped lacks its entry.
 VIBE_HOOKS = ".vibe/hooks.toml"
+# Vibe refuses an agent file whose `active_model` the session does not define.
+# Vibe 3.2.5 builds in this one alias (DEFAULT_MODELS) and merges a project's
+# entries with it; any other alias needs a [[models]] entry, which the
+# project-owned config carries from /init and an older project lacks.
+VIBE_BUILT_IN_ALIASES = ("mistral-large-4-0",)
+# The longest alias a row quotes; a longer one is cut.
+VIBE_ALIAS_SHOWN = 80
 # The guards a Vibe project registers beyond the stop guard, each a `pre_tool`
 # entry. Vibe's hooks fail open, so an entry denies only when it is `strict`.
 VIBE_GUARD_EVENT = "pre_tool"
@@ -2483,8 +2490,10 @@ def check_vibe_config(manifest: Manifest, project: Project) -> list[Result]:
                 "valid TOML.",
             )
         ]
+    agents = project.root / spec.surfaces[VIBE_TOOL].directory
     return [
         *_vibe_skill_paths_results(config),
+        *_vibe_model_results(agents, config),
         _vibe_allowlist_result(config),
         *_vibe_hook_results(project.root),
     ]
@@ -2508,6 +2517,63 @@ def _vibe_skill_paths_results(config: Table) -> list[Result]:
         )
         for folder in named
     ]
+
+
+def _vibe_model_results(agents: Path, config: Table) -> list[Result]:
+    """Advise when an agent file pins a model alias the project config does not define."""
+    missing = sorted(
+        _vibe_pinned_aliases(agents)
+        - _vibe_defined_aliases(lookup(config, "models"))
+        - set(VIBE_BUILT_IN_ALIASES)
+    )
+    return [
+        warned(
+            "vibe-config",
+            f"the Vibe agent files pin the model alias "
+            f"{alias[:VIBE_ALIAS_SHOWN]!r}, and {VIBE_CONFIG} has no "
+            "[[models]] entry with that alias. Mistral Vibe refuses an agent "
+            "file whose alias the session does not define, so no agent "
+            f"starts. Copy the [[models]] entry of the harness's own "
+            f"{VIBE_CONFIG} skeleton into that file, with its thinking key: "
+            "an entry without one runs the model with thinking off. The "
+            "materialize skill proposes the entry.",
+        )
+        for alias in missing
+    ]
+
+
+def _vibe_defined_aliases(models: object) -> set[str]:
+    # Vibe reads a [[models]] list or a table keyed by alias, and an entry
+    # without an alias goes by its name.
+    if isinstance(models, dict):
+        return set(models)
+    names = (
+        entry.get("alias", entry.get("name"))
+        for entry in (models if isinstance(models, list) else [])
+        if isinstance(entry, dict)
+    )
+    return {name for name in names if isinstance(name, str)}
+
+
+def _vibe_pinned_aliases(agents: Path) -> set[str]:
+    # A project file is untrusted input: only a regular file is read, and
+    # only to the bound. A file that cannot be read pins nothing here; the
+    # reviewer roster check reports a broken file.
+    pins: set[str] = set()
+    for path in sorted(agents.glob("*.toml")) if agents.is_dir() else []:
+        try:
+            raw = b""
+            if path.is_file():
+                with path.open("rb") as handle:
+                    raw = handle.read(SETTINGS_READ_LIMIT + 1)
+            text = raw.decode("utf-8") if len(raw) <= SETTINGS_READ_LIMIT else ""
+            head = tomllib.loads(text)
+        except (OSError, ValueError, RecursionError):
+            continue
+        alias = head.get("active_model")
+        if isinstance(alias, str) and alias:
+            pins.add(alias)
+    return pins
 
 
 def _vibe_hook_results(root: Path) -> list[Result]:

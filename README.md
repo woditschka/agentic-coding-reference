@@ -123,7 +123,7 @@ claude
 
 - **Choose or configure an agent tool.** [`cross-tool-strategy.md`](docs/cross-tool-strategy.md) holds the rules-file, skill, and agent matrices, the IDE paths, and the tool-choice framework.
 - **Run it on Codex CLI.** [`codex-cli.md`](docs/codex-cli.md): an experimental target on OpenAI models, on which all [15 recorded eval runs on v0.6.5](evals/results/TOOLS.md) cleared the bench's bar; what is shared, and the handling that exists there alone.
-- **Run it on Mistral Vibe.** [`mistral-vibe.md`](docs/mistral-vibe.md): an additional target on a Mistral model, [measured on the five eval tasks](evals/results/TOOLS.md); what is shared, and the handling that exists there alone.
+- **Run it on Mistral Vibe.** [`mistral-vibe.md`](docs/mistral-vibe.md): an additional target on a Mistral model, [measured on the five eval tasks](evals/results/TOOLS.md) with Mistral Large 4; what is shared, and the handling that exists there alone.
 - **Run it on open-weight models.** [`open-weight-models.md`](docs/open-weight-models.md) maps the two pinned tiers to a provider, per tool.
 - **Run it with more than one person.** [`human-teams.md`](docs/human-teams.md): one checkout and one slice per person; claims live in the team's tracker.
 - **Run one product across more than one repository.** [`product-workspace.md`](docs/product-workspace.md), partly built: the umbrella and its members, the tiers of truth, the cross-repository change set.

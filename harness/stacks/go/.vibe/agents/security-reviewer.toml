@@ -1,6 +1,6 @@
 description = "Review code for security vulnerabilities. Checks for OWASP top 10 issues, injection attacks, sensitive data exposure, authentication flaws, and Go-specific security concerns."
 agent_type = "subagent"
-active_model = "mistral-large-4-0"
+active_model = "mistral-5-flash"
 enabled_tools = ["read_file", "write_file", "bash"]
 instructions = '''
 

@@ -109,7 +109,7 @@
 # Env: CODEX_DEV_HOME           data dir (default ~/.config/codex-dev)
 #      CODEX_DEV_CODEX_VERSION  @openai/codex version to build/update: a
 #                               release, a minor line or `latest` (default
-#                               0.177, the newest 0.177.x release)
+#                               latest, the newest release)
 # The engine also reads the data-dir variable of every other agent-dev tool,
 # only to keep that directory out of this session. CODEX_DEV_HOME relocates
 # the config, the Dockerfile and the engine and python modules this script runs

@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -28,7 +29,7 @@ from verify_harness.checks import lint, suites, sync
 verify_harness_launcher = load("verify_harness_launcher", "verify-harness.py")
 STACKS = registry.STACKS
 SOME_TAG = "v9.9.9\n"
-THE_ONE_MODEL = "mistral-large-4-0"
+THE_ONE_MODEL = "mistral-5-flash"
 ANOTHER_VIBE_ALIAS = "another-alias"
 GIT_DESCRIBE_NO_TAG = 128
 PENDING_TOOLS_CHANGE = "?? tools/x.py\n"
@@ -2608,6 +2609,16 @@ class VariantRule(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             layer = self._one_model_layer(td, THE_ONE_MODEL)
             self.assertEqual(sync._variant_problems(*layer), [])
+
+    def test_the_scaffolded_vibe_config_defines_the_one_model(self):
+        # Vibe builds the alias in nowhere, so a head pinning another alias
+        # than the scaffolded entry defines starts no agent.
+        config = tomllib.loads(
+            (ROOT / "init/core/.vibe/config.toml").read_text(encoding="utf-8")
+        )
+        self.assertEqual(
+            [model["alias"] for model in config["models"]], [sync.VIBE_MODEL_PIN]
+        )
 
     def test_a_variant_off_the_one_model_fails_on_that_surface_alone(self):
         with tempfile.TemporaryDirectory() as td:

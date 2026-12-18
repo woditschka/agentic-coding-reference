@@ -1,6 +1,6 @@
 description = "Grade a passing change for how much human attention it deserves before merge. Terminal, advisory node dispatched after the reviewer roster approves. Reads the diff and the deterministic feature row, emits five facets (skim/scrutinize/unknown) with notes, a rationale, and a skim/scrutinize verdict naming how closely a human reads the change before merging it. Never a merge or correctness gate."
 agent_type = "subagent"
-active_model = "mistral-large-4-0"
+active_model = "mistral-5-flash"
 enabled_tools = ["read_file", "write_file", "bash"]
 instructions = '''
 

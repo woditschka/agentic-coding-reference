@@ -1,6 +1,6 @@
 description = "Principal-engineer view of the codebase. Triages every slice against durable memory and is consulted by the implementer on demand. Maintains docs/system-design.md and docs/adr/, crystallizing only the load-bearing parts of the cross-feature mental model."
 agent_type = "subagent"
-active_model = "mistral-large-4-0"
+active_model = "mistral-5-flash"
 enabled_tools = ["read_file", "write_file", "edit", "bash"]
 instructions = '''
 

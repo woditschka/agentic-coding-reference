@@ -149,13 +149,14 @@ port = 11434
 #
 # The root session's model: a key of [open-weight.models], the first one when
 # absent. It becomes the session's active model.
-model = "mistral-large-4-0"
+model = "mistral-5-flash"
 #
 # Vibe model alias -> the tag the peer serves. The key is the one alias the
-# harness's Vibe agents pin as active_model, a built-in model of Vibe 3.1.5,
-# on the tag claude-dev maps its top tier to. Each mapped alias keeps its built-in settings and gets the
-# peer as provider and the tag as served name. A pin with no key still names
+# harness's Vibe agents pin as active_model, on the tag claude-dev maps its
+# top tier to. Vibe 3.2.5 does not build that alias in, so here it is a model
+# of its own, with the peer as provider and the tag as served name. A mapped
+# built-in alias keeps its built-in settings. A pin with no key still names
 # Mistral's API, where the --ow session holds no key, so its dispatch fails.
 # A key Vibe does not know becomes a model of its own.
 [open-weight.models]
-"mistral-large-4-0" = "glm-5.3:cloud"
+"mistral-5-flash" = "glm-5.3:cloud"

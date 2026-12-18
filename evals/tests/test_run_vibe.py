@@ -136,6 +136,23 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(named[named.index("--model") + 1], "another-model")
         self.assertIn(run_vibe.ROOT_MODEL, run_vibe.PRICES)
 
+    def test_the_pinned_model_is_priced_as_the_scaffolded_config_prices_it(self):
+        # Vibe's --max-price cap reads the config and the estimate this table.
+        config = tomllib.loads(
+            (run_vibe.REPO / "harness/init/core/.vibe/config.toml").read_text(
+                encoding="utf-8"
+            )
+        )
+        (entry,) = (
+            model for model in config["models"] if model["alias"] == run_vibe.ROOT_MODEL
+        )
+        self.assertEqual(
+            run_vibe.Price(
+                entry["input_price"], entry["cached_input_price"], entry["output_price"]
+            ),
+            run_vibe.PRICES[run_vibe.ROOT_MODEL],
+        )
+
 
 class Readings(unittest.TestCase):
     def setUp(self):

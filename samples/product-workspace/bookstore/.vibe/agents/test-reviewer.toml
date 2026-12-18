@@ -1,6 +1,6 @@
 description = "Review test quality, coverage, and adherence to the testing pyramid. Validates that tests are thorough, mocking is minimized, and edge cases are covered."
 agent_type = "subagent"
-active_model = "mistral-large-4-0"
+active_model = "mistral-5-flash"
 enabled_tools = ["read_file", "write_file", "bash"]
 instructions = '''
 

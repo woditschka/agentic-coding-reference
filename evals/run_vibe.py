@@ -28,7 +28,7 @@ the tools page.
 Usage:
   run_vibe.py --task owners-page-param [--version v0.6.5] [--max-turns 250]
               [--max-price 20] [--time-limit-minutes 120]
-              [--model mistral-large-4-0]
+              [--model mistral-5-flash]
 
 Stdlib-only. Host tools required: git, vibe-dev, a JVM for the fixture's
 gradle build.
@@ -85,7 +85,7 @@ STACK = "java-spring-boot"
 TOOLS = ("claude", "vibe")
 # The root's model pin, the alias every Vibe agent file pins, as the bench
 # pins its root. An unpinned root would follow the store's active model.
-ROOT_MODEL = "mistral-large-4-0"
+ROOT_MODEL = "mistral-5-flash"
 RULES_FILE = "AGENTS.md"
 MESSAGE_GUARD_HOOK = "sendmessage-continue-only"
 SPAWN_TOOL = "agents.spawn"
@@ -137,8 +137,13 @@ class Price(NamedTuple):
     output: float
 
 
-# Read from the model catalog bundled with Vibe 3.2.0 on 2026-12-04.
-PRICES: dict[str, Price] = {"mistral-large-4-0": Price(0.70, 0.07, 2.10)}
+# Read on 2026-12-18. Mistral Large 4 is from the model catalog bundled with
+# Vibe 3.2.5, which lacks the pinned alias. Mistral 5 Flash is from Mistral's
+# announcement of 2026-12-17, a preview price.
+PRICES: dict[str, Price] = {
+    "mistral-5-flash": Price(0.21, 0.025, 0.60),
+    "mistral-large-4-0": Price(0.70, 0.07, 2.10),
+}
 SETUP_TIMEOUT_S = 600
 # The shipped ignore block, within a harness source; its runtime section
 # opens with this comment.

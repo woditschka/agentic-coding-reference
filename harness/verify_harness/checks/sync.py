@@ -316,9 +316,10 @@ OPENCODE_RULE = re.compile(
 # runs through `bash`; a retired name such as `grep` matches no tool.
 VIBE_TOOL_NAMES = frozenset({"read_file", "write_file", "edit", "bash", "skill"})
 VIBE_AGENT_TYPE = "subagent"
-# Vibe runs one model: every head pins this built-in alias, the tier variants
-# included, so a model change is one replace over the agent files.
-VIBE_MODEL_PIN = "mistral-large-4-0"
+# Vibe runs one model: every head pins this alias, the tier variants included,
+# and the scaffolded .vibe/config.toml defines it. A model change is one
+# replace over the agent files and that entry.
+VIBE_MODEL_PIN = "mistral-5-flash"
 # Vibe rejects a subagent whose instructions run longer
 # (mistralai_vibe_local_harness/vibe/_subagents/_models.py
 # MAX_DECLARED_INSTRUCTION_CHARS).

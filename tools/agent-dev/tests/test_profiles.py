@@ -758,20 +758,42 @@ class CodexImageStage(unittest.TestCase):
         paths = [line for line in self.commands() if line.startswith("ENV PATH=")]
         self.assertEqual(paths, ['ENV PATH="${PATH}:/opt/codex/bin"'])
 
+    def version_runs(self) -> list[str]:
+        return re.findall(
+            r'HOME="\$smoke" codex ([^;]*)--version', "\n".join(self.commands())
+        )
+
     def test_the_stage_hands_the_version_to_npm_as_a_range(self):
-        # npm reads a bare minor as a range and installs its newest patch.
+        # npm reads a tag as that release and a bare minor as a range.
         self.assertIn('"@openai/codex@${CODEX_VERSION}"', self.stage())
 
-    def test_the_shipped_default_is_the_minor_line_the_profile_was_read_on(self):
-        # Codex is a 0.x tool: a new minor could drop the system config layer
-        # or a settings key unnoticed, so a build never floats across one.
-        self.assertEqual(p.CODEX.default_version, p.CODEX_MINOR)
-        self.assertRegex(p.CODEX_MINOR, r"^0\.[0-9]+$")
+    def test_the_shipped_default_floats_on_the_newest_release(self):
+        # Codex has no major line to hold; the version run is the backstop.
+        self.assertEqual(p.CODEX.default_version, p.CODEX_DEFAULT_VERSION)
+        self.assertEqual(p.CODEX_DEFAULT_VERSION, "latest")
 
-    def test_the_build_runs_the_installed_command_once(self):
+    def test_the_build_runs_the_installed_command_and_one_control(self):
         # With package scripts off, the version run is what proves the
         # platform binary arrived.
-        self.assertEqual(sum(" codex --version" in line for line in self.commands()), 1)
+        self.assertEqual(len(self.version_runs()), 2)
+
+    def test_the_build_fails_when_an_unknown_option_is_accepted(self):
+        # The flag check holds only while Codex refuses what it does not
+        # know, so each build proves that on the release it installed.
+        self.assertIn(
+            'if HOME="$smoke" codex --agent-dev-no-such-option --version; then',
+            self.stage(),
+        )
+
+    def test_the_version_run_passes_every_flag_the_launcher_adds(self):
+        # Codex refuses an option or a value it does not know, so a release
+        # that drops one of these fails the build.
+        flags, _ = self.version_runs()
+        injected = [
+            flag for default in p.CODEX_PERMISSION_DEFAULT for flag in default.flags
+        ]
+        self.assertEqual(flags.split(), ["--no-daemon", *injected])
+        self.assertIn(' --no-daemon "$@"', p.CODEX_PREPARE)
 
     def test_no_download_is_handed_to_an_interpreter(self):
         for line in self.commands():

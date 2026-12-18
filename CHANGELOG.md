@@ -8,6 +8,11 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 
 ## [Unreleased]
 
+- The Mistral Vibe agents run on `mistral-5-flash`, Mistral 5 Flash in public preview, in place of `mistral-large-4-0`. Vibe 3.2.5 does not build the alias in, so `.vibe/config.toml` defines it in a `[[models]]` entry. A new project gets the entry from `/init`. An existing project lacks it, and until it is added Vibe starts no agent: `/materialize` proposes the entry and the doctor names the alias. An operator whose `vibe-dev.toml` maps the pinned alias renames that key.
+- `codex-dev` installs the newest Codex CLI release at each `codex-dev update`, in place of the 0.177 line. The image build passes the launcher's flags to the installed release and fails when one is refused. `CODEX_DEV_CODEX_VERSION` holds one release or one minor line.
+
+**To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. A project on Mistral Vibe accepts the `[[models]]` entry `/materialize` proposes for `.vibe/config.toml`. `/install-vibe-dev` and `/install-codex-dev` update the two commands.
+
 ## [0.7.0] - 2026-12-18
 
 - The plugins are published on the branch `marketplace` alone. A marketplace added without a ref, or at `main`, gets no further update. A tag `v<version>` after v0.6.6 holds no plugins.

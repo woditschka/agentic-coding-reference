@@ -1,6 +1,6 @@
 description = "Review code for readability and maintainability following Google Go style guide. Checks naming conventions, function design, package structure, error handling patterns, and code organization."
 agent_type = "subagent"
-active_model = "mistral-large-4-0"
+active_model = "mistral-5-flash"
 enabled_tools = ["read_file", "write_file", "bash"]
 instructions = '''
 

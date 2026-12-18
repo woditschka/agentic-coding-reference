@@ -1,6 +1,6 @@
 description = "Resolve a gray review-plan into a concrete reviewer roster. Dispatched only when the deterministic engine defers a small, clean production change it cannot classify. Reads the diff and appends the resolving review-plan record."
 agent_type = "subagent"
-active_model = "mistral-large-4-0"
+active_model = "mistral-5-flash"
 enabled_tools = ["read_file", "bash"]
 instructions = '''
 

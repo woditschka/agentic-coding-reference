@@ -1,6 +1,6 @@
 # Mistral Vibe
 
-Mistral Vibe is an additional target of the harness, beside Copilot CLI, OpenCode and Codex CLI. Claude Code is the main tool: the reference is maintained with it, the eval trend runs on it alone, and nothing in its target changes for Vibe. A project selects Vibe as one more entry in `[harness] tools`, and receives `.vibe/agents/` and `.vibe/hooks/` beside the surfaces it already has. Vibe's agents run on a Mistral model, `mistral-large-4-0`, where Claude Code, Copilot CLI and OpenCode pin Anthropic models.
+Mistral Vibe is an additional target of the harness, beside Copilot CLI, OpenCode and Codex CLI. Claude Code is the main tool: the reference is maintained with it, the eval trend runs on it alone, and nothing in its target changes for Vibe. A project selects Vibe as one more entry in `[harness] tools`, and receives `.vibe/agents/` and `.vibe/hooks/` beside the surfaces it already has. Vibe's agents run on a Mistral model, `mistral-5-flash`, where Claude Code, Copilot CLI and OpenCode pin Anthropic models.
 
 The pipeline is the same on Vibe: one rules file, one skills tree, the same agent bodies, engines and ledger. Two things differ. The tool has its own formats for agents, hooks and permissions. And a Vibe root session on Mistral Large 4 showed three behaviours that Claude Code did not, each answered by one measure registered for Vibe alone. The sections below state both, then the model pin, the measurements, and the procedure for a different model.
 
@@ -73,14 +73,14 @@ The doctor warns, and never fails, when a strict guard is missing from `.vibe/ho
 
 ## Models
 
-Every Vibe agent head pins one alias, `mistral-large-4-0`: all 23 heads in the harness source, 11 in an installed project. The battery fails any other alias. There is no tier split on Vibe: the routine implementer runs the same model as the full one.
+Every Vibe agent head pins one alias, `mistral-5-flash`: all 23 heads in the harness source, 11 in an installed project. The battery fails any other alias. Mistral 5 Flash is a public preview. Vibe 3.2.5 does not build the alias in. The project's `.vibe/config.toml` defines it in a `[[models]]` entry that names the release `mistral-5-0-flash`, and the doctor warns when an agent file pins an alias with no entry. Two local runs of `owners-page-param` on it finished the pipeline and passed the held-out test, on Vibe 3.2.5 on 2026-12-18: one with thinking off, one at `high`. They are outside the trend and carry no judged score, and the other four tasks are not run on it. Every other observation and recorded run in this document is on Mistral Large 4. The three measures below are not rechecked on Mistral 5 Flash: [§ Trying Another Model](#trying-another-model) asks for three runs at one setting. There is no tier split on Vibe: the routine implementer runs the same model as the full one.
 
 A different model is reached without editing a head. The alias is a name the session resolves, by one of three paths:
 
 | Path | Where | State |
 |---|---|---|
-| Mistral's API | the default; `vibe-dev key` stores the one key | every recorded run |
-| Another provider under the same alias | a `[[providers]]` and a `[[models]]` entry in the operator's Vibe config | read from Vibe's source at 3.1.5, not run |
+| Mistral's API | the default; `vibe-dev key` stores the one key | every run |
+| Another provider under the same alias | a `[[providers]]` entry, and the `provider` and `name` of the project's `[[models]]` entry, which outranks the operator's | read from Vibe's source at 3.2.5, not run |
 | A local or self-hosted peer | `vibe-dev --ow`; `[open-weight.models]` in `vibe-dev.toml` maps the alias to the tag the peer serves | built; a session on a local peer has not been run |
 
 ## What Has Been Measured
@@ -97,7 +97,7 @@ One eval task, `owners-page-param`, ran three times on each tool.
 
 The Vibe runs reached the same pass rate through the same gates, at about two thirds of the cost and six to eight times the wall time. The comparison is one task, and the Vibe runs carry no judged quality score. They are local and stay out of the trend ([`evals/README.md`](../evals/README.md)).
 
-The recorded runs cover all five tasks, three times each on v0.6.5, and stand beside the Claude Code and Codex CLI runs in [`TOOLS.md`](../evals/results/TOOLS.md). 13 of the 15 cleared the bench's bar.
+The recorded runs cover all five tasks, three times each on v0.6.5, and stand beside the Claude Code and Codex CLI runs in [`TOOLS.md`](../evals/results/TOOLS.md). 13 of the 15 cleared the bench's bar, all on Mistral Large 4.
 
 What has not been run or observed is in the list of known gaps: [`cross-tool-strategy.md` § Mistral Vibe Known Gaps](cross-tool-strategy.md#mistral-vibe-known-gaps).
 

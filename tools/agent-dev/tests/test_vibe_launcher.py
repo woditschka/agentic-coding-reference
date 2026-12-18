@@ -33,7 +33,7 @@ LAUNCH_TIMEOUT_S = 60
 HIDDEN_ENTRY_POLL_S = 0.01
 
 SOME_HOST_ID = "testhost"
-SOME_ALIAS = "mistral-large-4-0"
+SOME_ALIAS = "mistral-5-flash"
 SOME_TAG = "glm-5.3:cloud"
 SOME_HOST_KEY = "host-key-that-must-stay-on-the-host"
 SOME_HELD_KEY = "held-key-for-every-project"

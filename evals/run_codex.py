@@ -146,7 +146,7 @@ class Rates(NamedTuple):
 
 # A request with more input tokens than this is priced at the long rate.
 SHORT_CONTEXT_TOKENS = 272_000
-# OpenAI's API pricing page, standard tier, read 2026-12-13. The page carries
+# OpenAI's API pricing page, standard tier, read 2026-12-18. The page carries
 # no date of its own. The cache-write column is the 30-minute one.
 PRICES: dict[str, Rates] = {
     "gpt-6.3-astra": Rates(

@@ -1,6 +1,8 @@
 # codex-dev Confines the Codex CLI
 
-**Status:** Accepted
+**Status:** Accepted (the install floats on the newest release by the 2026-12-18 amendment)
+
+> Amendment 2026-12-18: the image installs the newest `@openai/codex` release by default, in place of the minor line `0.177`, by the owner's decision. Six days after the read, upstream stood at 0.179.0, two minor lines on. The build's version run now passes the three flags the launcher adds to every session, and Codex refuses an option or a value it does not know, so a release that drops one never becomes an image. A settings key and a flag that changes its meaning are not caught; `--strict-config` names a refused key at a launch. `CODEX_DEV_CODEX_VERSION` still holds one release or one minor line. The launcher's facts were re-read on the 0.179.0 source: the flag definitions and the system config loader are unchanged from 0.177.3. This overrides § Install and version and the consequence that names a bump per Codex minor.
 
 ## Context
 

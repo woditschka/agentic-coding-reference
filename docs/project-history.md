@@ -240,3 +240,5 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-12-17** — Build the Go, Java and bookstore samples for real in the battery and on GitHub ([ADR](adr/2026-07-02-tiered-maintainer-workflow.md)).
 - **2026-12-17** — Take the generated plugins off `main`: they are built on demand and published on the `marketplace` branch alone ([ADR](adr/2026-12-17-the-plugins-leave-main.md)).
 - **2026-12-17** — Upgrade projects from v0.2.0 on until mid-2027, and move that limit by decision alone ([ADR](adr/2026-12-17-the-upgrade-floor-moves-by-decision.md)).
+- **2026-12-18** — Move the Mistral Vibe agents to Mistral 5 Flash, a preview model the project's Vibe config defines ([ADR](adr/2026-11-28-mistral-vibe-as-a-fourth-tool.md)).
+- **2026-12-18** — Let `codex-dev` follow the newest Codex CLI release, with a flag check in the image build ([ADR](adr/2026-12-12-codex-dev-confines-codex-cli.md)).

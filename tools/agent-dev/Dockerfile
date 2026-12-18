@@ -280,12 +280,16 @@ LABEL agent-dev.image=1 vibe-dev.image=1
 FROM base AS codex
 
 # @openai/codex from the npm registry, TLS alone like Node and Go. The install
-# is held to one minor line and is not a pin: npm reads the bare minor as a
-# version range, so a later 0.177.x installs at the next build or
-# `codex-dev update`. Codex is a 0.x tool with several releases a day, so the
-# line is a minor one: the one the launcher's Codex settings were read on.
-# Another release: CODEX_DEV_CODEX_VERSION=<x.y.z> codex-dev update (or
-# `latest`).
+# floats: the newest release installs at each build or `codex-dev update`.
+# Codex is a 0.x tool with several releases a day and no major line to hold.
+# The version run below passes the flags the launcher adds to every session,
+# and Codex refuses an option or a value it does not know: a release that
+# drops one never becomes an image. The flags are the launcher's own, held
+# equal to the profile by its suite. A flag that keeps its name and changes
+# its meaning is not caught, and neither is a settings key: `codex-dev
+# --strict-config` names a key the installed release refuses.
+# One release or one minor line: CODEX_DEV_CODEX_VERSION=<x.y.z> codex-dev
+# update; npm reads a bare minor as a range.
 #
 # Read from the 0.177.3 source, not from a build: the package is a Node
 # launcher, and the static musl binary it starts arrives as an optional
@@ -309,9 +313,9 @@ RUN install -d -o dev -g dev /opt/codex \
  && install -d -m 0755 /etc/codex
 ENV PATH="${PATH}:/opt/codex/bin"
 USER dev
-ARG CODEX_VERSION=0.177
+ARG CODEX_VERSION=latest
 ARG CODEX_CACHE_BUST=0
-# CODEX_VERSION holds the install to its line; the linter reads no variable.
+# CODEX_VERSION names the release to install; the linter reads no variable.
 # hadolint ignore=DL3016
 RUN set -eux; \
     echo "codex cache-bust: ${CODEX_CACHE_BUST}"; \
@@ -320,7 +324,11 @@ RUN set -eux; \
     npm install -g --ignore-scripts --prefix /opt/codex --cache "$cache" --no-fund --no-audit "@openai/codex@${CODEX_VERSION}"; \
     rm -rf "$cache"; \
     chmod -R a+rX /opt/codex; \
-    HOME="$smoke" codex --version; rm -rf "$smoke"
+    HOME="$smoke" codex --no-daemon --sandbox danger-full-access --ask-for-approval on-request --version; \
+    if HOME="$smoke" codex --agent-dev-no-such-option --version; then \
+        echo "codex accepts an option it does not know, so the version run checks no flag" >&2; exit 1; \
+    fi; \
+    rm -rf "$smoke"
 
 # The stage already runs as dev: a direct `docker run` of this image never
 # lands on root, as in the claude stage.

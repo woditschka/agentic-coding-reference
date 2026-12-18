@@ -294,7 +294,7 @@ VIBE_OW_PROVIDER = "open-weight"
 # Vibe counts its request timeout in seconds.
 VIBE_OW_TIMEOUT_S = OW_TIMEOUT_MS // 1000
 # The mistral-vibe major line the facts in this module were read on, last from
-# the 3.2.0 source: the variable names, the telemetry switch, the config layer
+# the 3.2.5 source: the variable names, the telemetry switch, the config layer
 # order and the key's precedence. The image stage reads a bare major as a pip
 # range and installs its newest release, so a build follows the line and never
 # crosses to the next major. Vibe ignores a variable it does not know, so a
@@ -371,14 +371,15 @@ def vibe_session_settings(config: Config, *, open_weight: bool) -> str:
     return "\n".join(f"{name}={value}" for name, value in env.items())
 
 
-# The @openai/codex minor line every Codex fact in this module was read on, at
-# 0.177.3: the system config layer and its keys, the daemon switch, the
-# approval and sandbox flags, the home layout and the proxy variables. Codex
-# is a 0.x tool with several releases a day, so no major line separates a
-# breaking change. npm reads the bare minor as a range and installs its newest
-# patch release, so a build follows the line and never crosses to the next
-# minor.
-CODEX_MINOR = "0.177"
+# The @openai/codex release the image installs by default: the newest. Codex
+# is a 0.x tool with several releases a day and no major line to hold. The
+# image build runs the installed command with the flags this module adds to a
+# session, and Codex refuses an option or a value it does not know, so a
+# release that drops one never becomes an image. The system config layer and
+# its keys, the daemon switch, the home layout and the proxy variables were
+# last read on the 0.179.0 source. A release that changes one of those, or
+# the meaning of a flag that keeps its name, is not caught by the build.
+CODEX_DEFAULT_VERSION = "latest"
 # The system layer of Codex's config, below the user's file in the shadow and
 # the project's own. Codex 0.177.3 has no inline settings variable, and its
 # `-c` override flag is deprecated, so the document is a file at this path.
@@ -726,7 +727,7 @@ VIBE = Profile(
     inference_short="POST /v1/chat/completions",
     credential_vendor="Mistral",
     # Vibe reads MISTRAL_API_KEY, and a value in the process environment wins
-    # over ~/.vibe/.env (read from the 3.2.0 source). The launcher therefore
+    # over ~/.vibe/.env (read from the 3.2.5 source). The launcher therefore
     # passes its held key only when the project's own .env names none.
     key_env="MISTRAL_API_KEY",
     key_account="mistral-api-key",
@@ -744,7 +745,7 @@ CODEX = Profile(
     build_arg="CODEX_VERSION",
     cache_bust_arg="CODEX_CACHE_BUST",
     version_env="CODEX_DEV_CODEX_VERSION",
-    default_version=CODEX_MINOR,
+    default_version=CODEX_DEFAULT_VERSION,
     roots=(
         # Codex keeps everything per user under ~/.codex: the login, the user
         # config with each project's trust answer, hooks, rules, skills,

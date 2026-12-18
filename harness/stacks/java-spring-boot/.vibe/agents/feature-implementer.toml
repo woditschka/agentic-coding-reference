@@ -1,6 +1,6 @@
 description = "Implement features following Test-Driven Development (TDD) and Domain-Driven Design (DDD) practices. Reads current feature scope, derives its tests from the acceptance criteria, writes tests first, then implements code to pass those tests."
 agent_type = "subagent"
-active_model = "mistral-large-4-0"
+active_model = "mistral-5-flash"
 enabled_tools = ["read_file", "write_file", "edit", "bash"]
 instructions = '''
 
