@@ -1,0 +1,99 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 7.8307
+    },
+    "models": [
+      "gpt-6.2-sol",
+      "gpt-6.3-astra"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 69,
+    "files_changed": 9,
+    "insertions": 236,
+    "src_files_changed": 5
+  },
+  "finished": "2026-12-19T03:23:16+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 5,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theSpecialtyFilterShouldMatchCaseInsensitively": "passed",
+      "theSpecialtyFilterShouldNarrowTheHtmlVetList": "passed",
+      "theSpecialtyFilterShouldNarrowTheJsonVetList": "passed",
+      "theUnknownSpecialtyShouldYieldAnEmptyVetList": "passed",
+      "theVetListShouldShowTheFirstPageWithoutAFilter": "passed"
+    },
+    "total": 5,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": "feature-complete",
+    "consultation_requests": 1,
+    "grader_verdict": "skim",
+    "handoff_entries": 47,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.4242,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 4,
+      "doc_fit": 5,
+      "maintainability": 4,
+      "test_quality": 4
+    },
+    "model": "claude-opus-5-5",
+    "post_hoc": true,
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "The match rule sits on the entity as package-private `Vet.hasSpecialty`, the right home for it. The filter, though, slices pages by hand with `skip`/`limit`/`PageImpl` in the controller's `findPaginated`. That is in-memory paging logic in a controller, where a repository query would fit better. The tests swap the Mockito stub for a hand-written `@TestBean` double, use BDD names and phase blank lines, and table-drive the whole-name/case rule in `VetTests`. Some literals are unnamed: \"dentistry\", \"Specialist\"+id, and the hard-coded `page=3` in the pagination-link test, which is coupled to page size. The template's `pageUrl` concatenation is clear. On docs, the patch adds an NG-9 ADR, mints REQ-VET-003, rewords the REQ-VET-002 withdrawal and drops its pending-removal note, and updates the Contracts table, Overview and outputs. It also removes the known-defect row. No stale claim survives.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "rationale": "The whole-name, case-insensitive match is a package-private `Vet.hasSpecialty`, so the domain decision sits on the entity and has its own unit table in VetTests. VetController, however, hand-rolls pagination over the filtered list (`skip`/`limit`/`new PageImpl`), work the repository layer would normally do. The tests replace Mockito with a hand-written `@TestBean` double and use `the\u2026Should\u2026` names, but `thePaginationLinksShouldRetainTheEncodedSpecialty` hard-codes `page=3`, matches HTML with a regex and asserts duplicates with `containsExactlyInAnyOrder`. VetTests also uses bare specialty literals. The template's `pageUrl` concatenation is clean. On docs, the PRD, NG-9, the Superseded entry, the ADR index, Contracts and Overview were updated, but the rewrite drops earlier provenance prose and records no open question.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "The whole-name, case-insensitive match lives in a domain method, `Vet.hasSpecialty`, as Logic Placement asks, and it has its own table-driven unit test in VetTests. `VetController.findPaginated` pages the filtered list in memory with `PageImpl`, and `matchingVets` filters in the controller. That is workable but adds structural debt. In the tests, a hand-written `@TestBean` double replaces Mockito and the names follow the BDD pattern. Weak spots: `theHtmlDirectoryShouldPageOnlyMatchingVets` makes an extra request just to learn the page size, and the regex-based link test uses a literal `page=3` instead of deriving it. The PRD, a new non-goal ADR, the ADR index, the system-design contract rows and I/O, and the removed known-defect row are all updated consistently.",
+        "test_quality": 4
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0,
+      "doc_fit": 1,
+      "maintainability": 0,
+      "test_quality": 0
+    }
+  },
+  "run": "2026-12-19-vets-specialty-filter-codex-r2",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "wall_seconds": 1088.3
+}

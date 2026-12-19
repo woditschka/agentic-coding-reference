@@ -1,0 +1,843 @@
+diff --git a/docs/adr/2026-12-19-case-insensitive-matching-at-the-query-level.md b/docs/adr/2026-12-19-case-insensitive-matching-at-the-query-level.md
+new file mode 100644
+index 0000000..9dac408
+--- /dev/null
++++ b/docs/adr/2026-12-19-case-insensitive-matching-at-the-query-level.md
+@@ -0,0 +1,31 @@
++# Case-Insensitive Matching at the Query Level
++
++**Status:** Accepted
++
++## Context
++
++`REQ-VET-003` requires the veterinarian list's specialty filter to match a specialty name case-insensitively on all three supported databases. The only in-code precedent, the owner last-name search, gets its case-insensitivity from the storage side — the H2 schema types the column `VARCHAR_IGNORECASE` and MySQL's default collation is case-insensitive — and diverges under PostgreSQL, whose schema stores the name case-sensitively. That divergence is a recorded known defect against `REQ-OWN-002`, not a pattern to copy; a neighbor's weakness is never a pattern to match. The `specialties` table offers no case-insensitive column type on any vendor, so the filter cannot borrow the owner search's route even by accident.
++
++## Options Considered
++
++1. **Rely on column types and collations, as the owner search does.** Rejected: it reproduces the recorded defect class under PostgreSQL, and no vendor's `specialties` schema provides the column type that would make it work.
++2. **An explicit `@Query` with `upper()` on both sides.** Vendor-independent, but hand-written JPQL where a derived query expresses the same predicate; the repository pattern in this codebase is derived queries.
++3. **A derived query carrying `IgnoreCase`** (chosen): Spring Data generates the upper-cased comparison on both sides of the equality, identically on every vendor, inside the derived-query pattern the repositories already use.
++
++## Decision
++
++Case-insensitive matching in a query is expressed at the query level — a Spring Data derived query carrying `IgnoreCase` — never through column types, collations, or schema expressions. Whole-name matching is the derived query's plain equality; `IgnoreCase` changes only the case handling, not the match shape, so a prefix still matches nothing.
++
++## Consequences
++
++- The specialty filter of `REQ-VET-003` matches case-insensitively on H2, MySQL, and PostgreSQL by construction, and the H2-backed test suite genuinely verifies the semantics — unlike the owner search, whose H2 column type masks the PostgreSQL divergence from the default suite.
++- Future slices that need case-insensitive matching — a filter by another attribute, a repair of the owner search — follow this rule. Repairing the owner search itself is a separate slice and is not widened here.
++- The rule constrains query-side matching only. Constraint enforcement, such as the pet-name uniqueness rule, keeps its per-vendor schema expressions: those protect stored data rather than match input.
++
++## Implementation
++
++**Requirements:** REQ-VET-003
++
++- [System Design § Persistence](../system-design.md#persistence) — the current-state paragraph realizing this decision.
++- [System Design § Contracts](../system-design.md#contracts) — `VetRepository`, the derived queries carrying the rule.
++- [PRD Veterinarian directory](../prd.md#veterinarian-directory) — `REQ-VET-003`, the specialty filter.
+diff --git a/docs/adr/2026-12-19-non-goal-ng-9-narrowing-specialty-filter.md b/docs/adr/2026-12-19-non-goal-ng-9-narrowing-specialty-filter.md
+new file mode 100644
+index 0000000..7e1c569
+--- /dev/null
++++ b/docs/adr/2026-12-19-non-goal-ng-9-narrowing-specialty-filter.md
+@@ -0,0 +1,34 @@
++# NG-9 Narrowed: Filtering the Veterinarian Directory by a Shown Attribute Is In Scope
++
++**Status:** Accepted
++
++## Context
++
++NG-9 (searching for a pet, a visit, or a veterinarian — only owners are searchable) was derived from observed absence during the 2026-07-31 bootstrap survey, and whether it was deliberately declined stayed unknown. The owner decided its veterinarian part at the REQ-VET-003 intake (2026-12-19), quoted verbatim from the intake-decision record:
++
++> "Non-goal NG-9 is narrowed: free-text veterinarian search stays out of scope, but filtering the directory by an attribute it already shows is in."
++
++A request that touches a provisional row does not by itself settle the row; this ADR records the owner's explicit decision, as the table's convention requires.
++
++## Options Considered
++
++1. **Leave NG-9 unchanged.** Rejected: the specialty filter request touches the row, and an unchanged row would read as declining the requested filter.
++2. **Lift NG-9 for the veterinarian directory entirely.** Rejected: the owner kept free-text veterinarian search out of scope.
++3. **Narrow NG-9 as the owner decided** (chosen): free-text search stays out; filtering the directory by an attribute it already shows is in scope.
++
++## Decision
++
++NG-9 is narrowed. Free-text search for a pet, a visit, or a veterinarian remains out of scope — only owners are searchable by name. Filtering the veterinarian directory by an attribute it already shows is in scope, realized first as the specialty filter of `REQ-VET-003` on both veterinarian list surfaces. Whether the narrowing extends to attributes other than specialty is not decided and stays in the PRD's Open Questions; the request named only specialty, and the narrowest reading is recorded.
++
++## Consequences
++
++- The veterinarian part of NG-9 leaves the open provenance consultation: free-text veterinarian search is confirmed out, attribute filtering is confirmed in. The pet and visit parts of the row remain provisional.
++- The specialty filter proceeds as `REQ-VET-003`; the JSON endpoint at `/vets` is reinstated as a supported surface under that fresh requirement, with the filter as its first requested capability. The withdrawn `REQ-VET-002` stays withdrawn and its id is not reused.
++- Narrowing the row further is a recorded owner decision with its own non-goal ADR, per the table's convention.
++
++## Implementation
++
++**Non-goal:** NG-9
++
++- [PRD Non-Goals](../prd.md#non-goals) — the narrowed row and preamble.
++- [PRD Veterinarian directory](../prd.md#veterinarian-directory) — `REQ-VET-003`, the specialty filter.
+diff --git a/docs/adr/README.md b/docs/adr/README.md
+index d485a86..7ed513e 100644
+--- a/docs/adr/README.md
++++ b/docs/adr/README.md
+@@ -72,3 +72,5 @@ A non-goal ADR records a *product* decision not to build something — distinct
+ | 2026-08-08 | [Deleting Records and Amending Booked Visits Are Deliberately Out of Scope](2026-08-08-non-goal-deletion-and-visit-amendment.md) | Accepted |
+ | 2026-11-30 | [Scoped Exception for Framework-Mapped Persistence Entities](2026-11-30-scoped-exception-for-persistence-entities.md) | Accepted |
+ | 2026-11-30 | [Demonstration Framing and the Security Baseline](2026-11-30-demonstration-framing-and-security-baseline.md) | Accepted |
++| 2026-12-19 | [NG-9 Narrowed: Filtering the Veterinarian Directory by a Shown Attribute Is In Scope](2026-12-19-non-goal-ng-9-narrowing-specialty-filter.md) | Accepted |
++| 2026-12-19 | [Case-Insensitive Matching at the Query Level](2026-12-19-case-insensitive-matching-at-the-query-level.md) | Accepted |
+diff --git a/docs/prd.md b/docs/prd.md
+index ac8039a..42dace7 100644
+--- a/docs/prd.md
++++ b/docs/prd.md
+@@ -32,7 +32,7 @@ What the framing does not settle is whether each individual behavior was intende
+ 
+ <!-- Declined scope with the reason it was declined; never silently dropped. A non-goal ADR records the path to each decision. The first REQ id on a row is the declined one; a later id names a successor, which stays open. -->
+ 
+-> **One reason covers this table, and it is narrower than it looks.** The demonstration framing confirmed 2026-07-31 (G-1) makes scope a function of what a reader must see. A capability that would add breadth without teaching anything new about the stack is out. That reason genuinely explains each row, but it was supplied *after* the rows were derived from absence. It is therefore a framing applied to observed gaps, not a decision recorded at the time. Two rows have since been decided: NG-4 and NG-5 are confirmed deliberate (2026-08-08) — [the non-goal ADR](adr/2026-08-08-non-goal-deletion-and-visit-amendment.md) records the decision. For every other row, whether it was deliberately declined, deferred, or never considered is still unknown, and remains part of the open consultation.
++> **One reason covers this table, and it is narrower than it looks.** The demonstration framing confirmed 2026-07-31 (G-1) makes scope a function of what a reader must see. A capability that would add breadth without teaching anything new about the stack is out. That reason genuinely explains each row, but it was supplied *after* the rows were derived from absence. It is therefore a framing applied to observed gaps, not a decision recorded at the time. Three rows have since been decided: NG-4 and NG-5 are confirmed deliberate (2026-08-08) — [the non-goal ADR](adr/2026-08-08-non-goal-deletion-and-visit-amendment.md) records the decision — and NG-9 is narrowed (2026-12-19) — [its non-goal ADR](adr/2026-12-19-non-goal-ng-9-narrowing-specialty-filter.md) records that decision. For every other row, and for the parts of NG-9 the narrowing does not touch, whether it was deliberately declined, deferred, or never considered is still unknown, and remains part of the open consultation.
+ 
+ | ID | Non-Goal | Rationale |
+ |----|----------|-----------|
+@@ -44,7 +44,7 @@ What the framing does not settle is whether each individual behavior was intende
+ | NG-6 | Assigning a veterinarian to a visit, or any scheduling and availability | Scheduling is a domain of its own. Including it would make the sample about calendars rather than about the stack |
+ | NG-7 | Billing, invoicing, and payment | A second bounded context, with money and its own correctness demands, in a sample sized to be read in one sitting |
+ | NG-8 | Clinical records beyond a visit's one-line description | The description field demonstrates the association; richer clinical data would add domain depth without adding a pattern |
+-| NG-9 | Searching for a pet, a visit, or a veterinarian — only owners are searchable | Owner search demonstrates paged prefix search once; repeating it for other entities would add surface, not understanding |
++| NG-9 | Searching free-text for a pet, a visit, or a veterinarian — only owners are searchable. Narrowed 2026-12-19: filtering the veterinarian directory by an attribute it already shows is in scope, realized first as the specialty filter of `REQ-VET-003`; free-text veterinarian search stays out | Owner search demonstrates paged prefix search once; repeating it for other entities would add surface, not understanding. Narrowed by owner decision 2026-12-19 — [ADR](adr/2026-12-19-non-goal-ng-9-narrowing-specialty-filter.md) |
+ 
+ ## Requirements
+ 
+@@ -118,19 +118,29 @@ A visit is booked against a particular pet and carries the date it is for and a
+ 
+ ### Veterinarian directory
+ 
+-<a id="req-vet-001"></a>
++<a id="req-vet-001"></a><a id="req-vet-003"></a>
+ 
+-The clinic publishes the veterinarians it employs with the specialties each holds, listed a page at a time. A veterinarian holding no specialty is shown as having none rather than left blank `[REQ-VET-001]`.
++The clinic publishes the veterinarians it employs with the specialties each holds, listed a page at a time. A veterinarian holding no specialty is shown as having none rather than left blank `[REQ-VET-001]`. Both surfaces that list them — the directory page and the machine-readable JSON endpoint at `/vets` — accept an optional `specialty` query parameter that narrows the list to the veterinarians holding that specialty `[REQ-VET-003]`. Matching is on the whole specialty name, disregarding letter case, not on a prefix. A specialty no veterinarian holds yields the normal page or JSON document with an empty list, and an empty or whitespace-only value behaves as if the parameter were absent; without the parameter both surfaces behave as they do today. Pagination applies to the filtered list, and its links carry the parameter so the filtered pages stay navigable. The filter is a URL contract only: neither surface gains a search form, dropdown, or other page control. The JSON endpoint is a supported surface again under this requirement, with the filter as its first requested capability; the withdrawn `REQ-VET-002` stays withdrawn and its id is not reused `[REQ-VET-003]`.
+ 
+ **Done when:**
+ - `[REQ-VET-001]` given the clinic's veterinarians, when the directory is opened, then each name and its specialties are listed a page at a time.
+ - `[REQ-VET-001]` given a veterinarian holding no specialty, when the directory is opened, then that veterinarian is shown as having none.
++- `[REQ-VET-003]` given veterinarians holding different specialties, when the directory page is requested with a specialty parameter, then only the veterinarians holding that specialty are listed, a page at a time.
++- `[REQ-VET-003]` given the same request to the JSON endpoint at `/vets`, then the JSON document lists only those veterinarians.
++- `[REQ-VET-003]` given a specialty value differing from a held specialty only by letter case, when either surface is requested, then the holders are listed.
++- `[REQ-VET-003]` given a specialty value that is only a prefix of a held specialty's name, when either surface is requested, then it matches no veterinarian.
++- `[REQ-VET-003]` given a specialty no veterinarian holds, when either surface is requested, then the normal page or JSON document is returned with an empty veterinarian list and a success status.
++- `[REQ-VET-003]` given an empty or whitespace-only specialty value, when either surface is requested, then the list is unfiltered, as if the parameter were absent.
++- `[REQ-VET-003]` given no specialty parameter, when either surface is requested, then it behaves as it does today.
++- `[REQ-VET-003]` given a filtered directory whose matches span several pages, when a pagination link is followed, then the parameter is carried and the next filtered page is shown.
++- `[REQ-VET-003]` given either surface, when its response is inspected, then it carries no form, dropdown, or other page control for the filter.
+ 
+ **Edge cases:**
+ 1. A veterinarian's specialties are presented in a stable order rather than an arbitrary one.
+-2. **Known defect.** A second route returns the same list in a machine-readable form. Nothing consumes it, and it carries no requirement — see the Superseded list.
++2. The machine-readable route at `/vets` once carried no requirement — withdrawn as `REQ-VET-002` on 2026-07-31, see the Superseded list. It is a supported surface again under `REQ-VET-003` from 2026-12-19, with the specialty filter as its first requested capability; the withdrawn id is not reused.
++3. Filtering the directory by attributes other than specialty is not decided — see Open Questions.
+ 
+-**Design:** [system-design.md#contracts](system-design.md#contracts)
++**Design:** [system-design.md#contracts](system-design.md#contracts) · [system-design.md#persistence](system-design.md#persistence) · **ADR:** [ADR: Case-Insensitive Matching at the Query Level](adr/2026-12-19-case-insensitive-matching-at-the-query-level.md)
+ 
+ ### Language
+ 
+@@ -170,7 +180,7 @@ The system opens on a landing page, and every page carries navigation to the own
+ 
+ <!-- Retired requirements: each ID maps to its successor (or to the reason it was withdrawn) so existing links still resolve. Keep this a list, so every retired ID stays in a list item. -->
+ 
+-- `REQ-VET-002` (machine-readable veterinarian list) — **withdrawn 2026-07-31.** The endpoint exists but no consumer does, in this repository or any named client. It was derived from observed behavior and confirmed to be an implementation artifact, not a capability anyone asked for. No successor. The route remains in the code pending removal.
++- `REQ-VET-002` (machine-readable veterinarian list) — **withdrawn 2026-07-31.** The endpoint exists but no consumer does, in this repository or any named client. It was derived from observed behavior and confirmed to be an implementation artifact, not a capability anyone asked for. No successor. The route remains in the code; reinstated 2026-12-19 as a supported surface under the fresh `REQ-VET-003`, whose first requested capability is the specialty filter. The withdrawal of `REQ-VET-002` stands and its id is not reused.
+ 
+ ## Open Questions
+ 
+@@ -179,9 +189,11 @@ The system opens on a landing page, and every page carries navigation to the own
+ - ~~**Is this a demonstration or a product?**~~ **Answered 2026-07-31: a demonstration / reference sample.** Recorded in Context and G-1, and it supplies the framing reason across the Non-Goals table. It does not settle whether any individual behavior was intended.
+ - ~~**Is the vocabulary right?**~~ **Answered 2026-07-31: correct as-is.** For a reference sample the codebase's own terms are canonical; there is no external domain expert to defer to. [`ubiquitous-language.md`](ubiquitous-language.md) is confirmed, and its recorded naming collisions stand.
+ - ~~**Is owner search meant to be case-insensitive?**~~ **Answered 2026-07-31: yes.** Stated in `REQ-OWN-002`. The PostgreSQL schema stores the last name case-sensitively and is the defect — recorded as edge case 3 of Owner records.
+-- ~~**Is `REQ-VET-002` a real requirement?**~~ **Answered 2026-07-31: no.** Withdrawn to the Superseded list as an implementation artifact.
++- ~~**Is `REQ-VET-002` a real requirement?**~~ **Answered 2026-07-31: no.** Withdrawn to the Superseded list as an implementation artifact. The endpoint itself was reinstated 2026-12-19 as a supported surface under the fresh `REQ-VET-003`; the withdrawn id was not reused.
+ - ~~**Should the error page show technical failure detail to readers?**~~ **Answered 2026-07-31: no.** Stated in `REQ-SYS-002`; the current behavior is recorded as a defect.
+ - ~~**Are two message keys dead vocabulary?**~~ **Answered 2026-07-31: yes.** The keys for a duplicate form submission and for a non-numeric value are produced by no code and are translated into all eleven languages. They are dead vocabulary pending removal.
+ - **Is a visit really unrelated to a veterinarian?** Nothing connects the two, which makes the veterinarian directory a standalone page rather than part of the clinical workflow.
+ - **Are the seeded pet types and specialties the real lists,** or placeholders?
+ - **Does the project hold goals beyond being a reference sample?** G-2 is unfilled.
++- **Does the NG-9 narrowing cover filtering the directory by attributes other than specialty?** The owner's narrowing (2026-12-19) speaks of "an attribute it already shows" generally, but the request specifies only specialty. Recorded narrowly: only the specialty filter is in scope, as `REQ-VET-003`; any other attribute awaits a fresh owner request.
++- **Does a whitespace-padded non-blank specialty value match the unpadded name?** The request (2026-12-19) pins only empty and whitespace-only values, which behave as if the parameter were absent. Whether leading or trailing spaces around a held specialty's name are disregarded — as owner search disregards them under `REQ-OWN-002` — is undecided. The implementation as built disregards them, and no test pins the case. Awaits a fresh owner request.
+diff --git a/docs/system-design.md b/docs/system-design.md
+index 06598e0..e1eb724 100644
+--- a/docs/system-design.md
++++ b/docs/system-design.md
+@@ -73,7 +73,7 @@ Page size for owner listing and for vet listing is a local variable in each cont
+ 
+ Each row names a type once and points at the file that owns its signature. `Implements` cites the requirements in `docs/prd.md` that the type serves.
+ 
+-An `Implements` value of `—` marks a contract serving no single requirement. The kinds are the bootstrap entry point, the native-image registrar, the mapped superclasses, and the serialization wrapper. The superclasses carry shared state for every persisted type rather than implementing a behavior.
++An `Implements` value of `—` marks a contract serving no single requirement. The kinds are the bootstrap entry point, the native-image registrar, and the mapped superclasses. The superclasses carry shared state for every persisted type rather than implementing a behavior.
+ 
+ **One requirement has no contract.** `REQ-LANG-002` — no hard-coded user-facing text, and no partly translated language — is a property of the message bundles and templates, not of any type. It is enforced at build time by a test that walks the templates and compares every bundle's keys. The guarantee lives in the test and the resources; nothing in the Contracts table can carry it.
+ 
+@@ -99,9 +99,9 @@ An `Implements` value of `—` marks a contract serving no single requirement. T
+ | `PetValidator` | Spring `Validator` enforcing the required-field and name-length rules for pet forms that bean validation does not cover | `src/main/java/org/springframework/samples/petclinic/owner/PetValidator.java` | REQ-PET-001 |
+ | `Vet` | Persisted veterinarian; exposes specialties sorted by name | `src/main/java/org/springframework/samples/petclinic/vet/Vet.java` | REQ-VET-001 |
+ | `Specialty` | Persisted lookup value naming a veterinary specialty | `src/main/java/org/springframework/samples/petclinic/vet/Specialty.java` | REQ-VET-001 |
+-| `Vets` | Serialization wrapper giving the vet collection a single root element for the non-HTML representation | `src/main/java/org/springframework/samples/petclinic/vet/Vets.java` | — |
+-| `VetRepository` | Spring Data repository for veterinarians; results are cached | `src/main/java/org/springframework/samples/petclinic/vet/VetRepository.java` | REQ-VET-001 |
+-| `VetController` | Serves the paged HTML vet list and a serialized vet collection from a second route | `src/main/java/org/springframework/samples/petclinic/vet/VetController.java` | REQ-VET-001 |
++| `Vets` | Serialization wrapper giving the vet collection a single root element for the non-HTML representation on the `/vets` route | `src/main/java/org/springframework/samples/petclinic/vet/Vets.java` | REQ-VET-003 |
++| `VetRepository` | Spring Data repository for veterinarians; results are cached, the specialty-filtered queries under argument-inclusive keys like their unfiltered siblings | `src/main/java/org/springframework/samples/petclinic/vet/VetRepository.java` | REQ-VET-001, REQ-VET-003 |
++| `VetController` | Serves the paged HTML vet list and a serialized vet collection from a second route; both surfaces accept an optional specialty filter | `src/main/java/org/springframework/samples/petclinic/vet/VetController.java` | REQ-VET-001, REQ-VET-003 |
+ | `CacheConfiguration` | Enables caching and declares the veterinarian cache through the JCache API | `src/main/java/org/springframework/samples/petclinic/system/CacheConfiguration.java` | REQ-VET-001 |
+ | `WebConfiguration` | Session-scoped locale resolution plus a request-parameter locale switch | `src/main/java/org/springframework/samples/petclinic/system/WebConfiguration.java` | REQ-LANG-001 |
+ | `WelcomeController` | Serves the landing page | `src/main/java/org/springframework/samples/petclinic/system/WelcomeController.java` | REQ-SYS-001 |
+@@ -113,6 +113,8 @@ The relational schema is not generated from the JPA mapping. `spring.jpa.hiberna
+ 
+ The schemas are hand-maintained per vendor and are not identical in their constraints. Pet-name uniqueness within an owner is the case in point. H2 and MySQL express it as a table constraint; PostgreSQL uses a functional unique index over the lower-cased name. Case-insensitive matching is reached three different ways — H2 types the column `VARCHAR_IGNORECASE`, MySQL relies on its default case-insensitive collation, and PostgreSQL lower-cases in the index expression. All three therefore enforce the rule at the database, and the stored data is protected on every vendor.
+ 
++Case-insensitive matching inside a query is a separate concern and is expressed at the query level, not through column types or collations: a Spring Data derived query carrying `IgnoreCase` generates the same upper-cased comparison on both sides on every vendor — [ADR: Case-Insensitive Matching at the Query Level](adr/2026-12-19-case-insensitive-matching-at-the-query-level.md). The specialty filter of `REQ-VET-003` is the first query under the rule. The owner last-name search predates it and borrows the storage side (`VARCHAR_IGNORECASE` under H2, the default collation under MySQL), which is why it diverges under PostgreSQL — see [Known Defects](#known-defects). The `specialties` table carries no case-insensitive column type on any vendor, so the filter has no storage-side route to borrow.
++
+ Detection of that violation is where they diverge. `PetController` recognizes it by matching the constraint name inside the exception message, which couples the controller to a schema identifier. H2 and PostgreSQL name the constraint `unique_owner_pet_name`; MySQL declares it unnamed and is auto-assigned a name derived from its first column, so the match fails and the violation is rethrown rather than converted to a field error. The consequence is recorded under [Known Defects](#known-defects).
+ 
+ Open sessions are not held across view rendering (`spring.jpa.open-in-view` is disabled), so associations that a view needs are fetched eagerly at the mapping level.
+@@ -123,6 +125,7 @@ Open sessions are not held across view rendering (`spring.jpa.open-in-view` is d
+ 
+ | Data set or path | Realistic size | Growth | Access pattern | Form |
+ |------------------|----------------|--------|----------------|------|
++| Veterinarian directory, both list surfaces (`/vets.html` and `/vets`) | Six seeded veterinarians, three specialties, listed one page at a time | None in-application: no write path exists (NG-2); the list changes only through the seed scripts | Shared read-mostly; every read cached in the `vets` cache, which configures no eviction | Paged derived query over the vet–specialty join; the specialty filter of `REQ-VET-003` adds a second derived query over the same join, cached under argument-inclusive keys |
+ <!-- One row per collection or path that scales with use: rows, requests per second, payload size. Access pattern: request-private, shared read-mostly, shared read-write. Form: the structure or algorithm chosen. On a hot path it carries its time and space bound with its kind (worst-case, average, amortized). A hand-written one, or a measured claim, links its ADR. -->
+ 
+ - **Hot paths:** <!-- the request or batch paths where latency or throughput is a requirement, with the figure -->
+@@ -172,7 +175,7 @@ Before adding a dependency, verify:
+ 
+ > **Provenance: derived from code, partly confirmed.** This section describes the application's observed security posture. It records what is there. The demonstration framing (confirmed 2026-07-31) makes the posture the review baseline — [ADR: Demonstration Framing and the Security Baseline](adr/2026-11-30-demonstration-framing-and-security-baseline.md). No single observation is confirmed as intended.
+ 
+-- **Inputs it processes:** HTTP form submissions and query parameters for owner, pet, and visit workflows. Path variables carrying owner and pet identifiers. A locale-selection request parameter. Environment variables supplying the datasource credentials under the MySQL and PostgreSQL profiles. SQL schema and seed scripts read from the classpath at startup.
++- **Inputs it processes:** HTTP form submissions and query parameters for owner, pet, and visit workflows, plus the veterinarian list's optional specialty filter. Path variables carrying owner and pet identifiers. A locale-selection request parameter. Environment variables supplying the datasource credentials under the MySQL and PostgreSQL profiles. SQL schema and seed scripts read from the classpath at startup.
+ - **Outputs it produces:** server-rendered HTML pages via Thymeleaf; a serialized veterinarian collection on a second veterinarian route; Spring Boot Actuator endpoints.
+ - **External services it connects to:** exactly one relational database — embedded H2 by default, or MySQL or PostgreSQL when the matching profile is active. No outbound HTTP calls, no message broker, no third-party API.
+ - **Credential handling:** database credentials are read from environment variables in the MySQL and PostgreSQL profile files. Each carries a **committed plaintext fallback default**, used whenever the variable is unset. The same credentials appear in plaintext in `docker-compose.yml`; the Kubernetes database manifest commits its own plaintext pair. The compose file additionally starts MySQL with an empty root password and `MYSQL_ALLOW_EMPTY_PASSWORD` enabled. There is no secret store integration in the application itself; the Kubernetes manifest mounts a binding secret into the container.
+@@ -216,7 +219,6 @@ Behaviors confirmed 2026-07-31 as defects rather than intended demonstration pro
+ |---|---|---|
+ | PostgreSQL owner search is case-sensitive | `REQ-OWN-002` | The PostgreSQL schema stores the last name case-sensitively, while H2 and MySQL match case-insensitively. The same search returns different results per database |
+ | The error page renders the exception message | `REQ-SYS-002` | Internal failure text reaches the reader, under a source comment marking it "for developers" |
+-| The machine-readable veterinarian route serves no requirement | — | Nothing consumes it. The requirement derived from it was withdrawn to the PRD's Superseded list; the route remains pending removal |
+ | Two message keys are dead vocabulary | — | Wording for a duplicate form submission and for a non-numeric value is translated into all eleven locales but produced by no code |
+ | Duplicate pet names are not detected under MySQL *(derived, unconfirmed)* | `REQ-PET-002` | Detection matches the constraint name `unique_owner_pet_name` in the integrity-violation message, but the MySQL schema declares that constraint unnamed. The match fails, the exception is rethrown, and the reader is shown the error page instead of the form carrying a field error. The database still rejects the duplicate, so no data is corrupted — only the refusal the requirement describes is not delivered. H2 and PostgreSQL are unaffected, and the H2-backed test suite cannot observe it |
+ 
+diff --git a/src/main/java/org/springframework/samples/petclinic/vet/VetController.java b/src/main/java/org/springframework/samples/petclinic/vet/VetController.java
+index 867d0b5..491d595 100644
+--- a/src/main/java/org/springframework/samples/petclinic/vet/VetController.java
++++ b/src/main/java/org/springframework/samples/petclinic/vet/VetController.java
+@@ -15,6 +15,7 @@
+  */
+ package org.springframework.samples.petclinic.vet;
+ 
++import java.util.Collection;
+ import java.util.List;
+ 
+ import org.springframework.data.domain.Page;
+@@ -42,33 +43,54 @@ class VetController {
+ 	}
+ 
+ 	@GetMapping("/vets.html")
+-	public String showVetList(@RequestParam(defaultValue = "1") int page, Model model) {
+-		Page<Vet> paginated = findPaginated(page);
+-		return addPaginationModel(page, paginated, model);
++	public String showVetList(@RequestParam(defaultValue = "1") int page,
++			@RequestParam(required = false) String specialty, Model model) {
++		String filter = normalizeSpecialty(specialty);
++		Page<Vet> paginated = findPaginated(page, filter);
++		return addPaginationModel(page, paginated, model, filter);
+ 	}
+ 
+-	private String addPaginationModel(int page, Page<Vet> paginated, Model model) {
++	private String addPaginationModel(int page, Page<Vet> paginated, Model model, String specialty) {
+ 		List<Vet> listVets = paginated.getContent();
+ 		model.addAttribute("currentPage", page);
+ 		model.addAttribute("totalPages", paginated.getTotalPages());
+ 		model.addAttribute("totalItems", paginated.getTotalElements());
+ 		model.addAttribute("listVets", listVets);
++		model.addAttribute("specialtyFilter", specialty);
+ 		return "vets/vetList";
+ 	}
+ 
+-	private Page<Vet> findPaginated(int page) {
++	private Page<Vet> findPaginated(int page, String specialty) {
+ 		int pageSize = 5;
+ 		Pageable pageable = PageRequest.of(page - 1, pageSize);
+-		return vetRepository.findAll(pageable);
++		if (specialty == null) {
++			return vetRepository.findAll(pageable);
++		}
++		return vetRepository.findBySpecialtiesNameIgnoreCase(specialty, pageable);
+ 	}
+ 
+ 	@GetMapping({ "/vets" })
+-	public @ResponseBody Vets showResourcesVetList() {
++	public @ResponseBody Vets showResourcesVetList(@RequestParam(required = false) String specialty) {
+ 		// Here we are returning an object of type 'Vets' rather than a collection of Vet
+ 		// objects so it is simpler for JSon/Object mapping
+ 		Vets vets = new Vets();
+-		vets.getVetList().addAll(this.vetRepository.findAll());
++		vets.getVetList().addAll(findVets(normalizeSpecialty(specialty)));
+ 		return vets;
+ 	}
+ 
++	private Collection<Vet> findVets(String specialty) {
++		if (specialty == null) {
++			return this.vetRepository.findAll();
++		}
++		return this.vetRepository.findBySpecialtiesNameIgnoreCase(specialty);
++	}
++
++	private static String normalizeSpecialty(String specialty) {
++		if (specialty == null) {
++			return null;
++		}
++		String stripped = specialty.strip();
++		return stripped.isEmpty() ? null : stripped;
++	}
++
+ }
+diff --git a/src/main/java/org/springframework/samples/petclinic/vet/VetRepository.java b/src/main/java/org/springframework/samples/petclinic/vet/VetRepository.java
+index dbf68d0..23621d1 100644
+--- a/src/main/java/org/springframework/samples/petclinic/vet/VetRepository.java
++++ b/src/main/java/org/springframework/samples/petclinic/vet/VetRepository.java
+@@ -55,4 +55,20 @@ public interface VetRepository extends Repository<Vet, Integer> {
+ 	@Cacheable("vets")
+ 	Page<Vet> findAll(Pageable pageable) throws DataAccessException;
+ 
++	/**
++	 * Retrieve {@link Vet}s holding the given specialty from the data store, matching the
++	 * whole specialty name whatever its letter case.
++	 */
++	@Transactional(readOnly = true)
++	@Cacheable("vets")
++	Collection<Vet> findBySpecialtiesNameIgnoreCase(String specialty) throws DataAccessException;
++
++	/**
++	 * Retrieve {@link Vet}s holding the given specialty from the data store in Pages,
++	 * matching the whole specialty name whatever its letter case.
++	 */
++	@Transactional(readOnly = true)
++	@Cacheable("vets")
++	Page<Vet> findBySpecialtiesNameIgnoreCase(String specialty, Pageable pageable) throws DataAccessException;
++
+ }
+diff --git a/src/main/resources/templates/vets/vetList.html b/src/main/resources/templates/vets/vetList.html
+index e40fd65..3654bd0 100644
+--- a/src/main/resources/templates/vets/vetList.html
++++ b/src/main/resources/templates/vets/vetList.html
+@@ -23,32 +23,33 @@
+       </tr>
+     </tbody>
+   </table>
+-  <div th:if="${totalPages > 1}">
++  <div th:if="${totalPages > 1}"
++    th:with="specialtyParam=${specialtyFilter == null ? '' : '&specialty=' + #uris.escapeQueryParam(specialtyFilter)}">
+     <span th:text="#{pages}">Pages:</span>
+     <span>[</span>
+     <span th:each="i: ${#numbers.sequence(1, totalPages)}">
+-      <a th:if="${currentPage != i}" th:href="@{'/vets.html?page=__${i}__'}">[[${i}]]</a>
++      <a th:if="${currentPage != i}" th:href="|@{/vets.html(page=${i})}${specialtyParam}|">[[${i}]]</a>
+       <span th:unless="${currentPage != i}">[[${i}]]</span>
+     </span>
+     <span>]&nbsp;</span>
+     <span>
+-      <a th:if="${currentPage > 1}" th:href="@{'/vets.html?page=1'}" th:title="#{first}"
++      <a th:if="${currentPage > 1}" th:href="|@{/vets.html(page=1)}${specialtyParam}|" th:title="#{first}"
+         class="fa fa-fast-backward"></a>
+       <span th:unless="${currentPage > 1}" th:title="#{first}" class="fa fa-fast-backward"></span>
+     </span>
+     <span>
+-      <a th:if="${currentPage > 1}" th:href="@{'/vets.html?page=__${currentPage - 1}__'}" th:title="#{previous}"
+-        class="fa fa-step-backward"></a>
++      <a th:if="${currentPage > 1}" th:href="|@{/vets.html(page=${currentPage - 1})}${specialtyParam}|"
++        th:title="#{previous}" class="fa fa-step-backward"></a>
+       <span th:unless="${currentPage > 1}" th:title="#{previous}" class="fa fa-step-backward"></span>
+     </span>
+     <span>
+-      <a th:if="${currentPage < totalPages}" th:href="@{'/vets.html?page=__${currentPage + 1}__'}" th:title="#{next}"
+-        class="fa fa-step-forward"></a>
++      <a th:if="${currentPage < totalPages}" th:href="|@{/vets.html(page=${currentPage + 1})}${specialtyParam}|"
++        th:title="#{next}" class="fa fa-step-forward"></a>
+       <span th:unless="${currentPage < totalPages}" th:title="#{next}" class="fa fa-step-forward"></span>
+     </span>
+     <span>
+-      <a th:if="${currentPage < totalPages}" th:href="@{'/vets.html?page=__${totalPages}__'}" th:title="#{last}"
+-        class="fa fa-fast-forward"></a>
++      <a th:if="${currentPage < totalPages}" th:href="|@{/vets.html(page=${totalPages})}${specialtyParam}|"
++        th:title="#{last}" class="fa fa-fast-forward"></a>
+       <span th:unless="${currentPage < totalPages}" th:title="#{last}" class="fa fa-fast-forward"></span>
+     </span>
+   </div>
+diff --git a/src/test/java/org/springframework/samples/petclinic/vet/VetControllerTests.java b/src/test/java/org/springframework/samples/petclinic/vet/VetControllerTests.java
+index 208758c..dca54ab 100644
+--- a/src/test/java/org/springframework/samples/petclinic/vet/VetControllerTests.java
++++ b/src/test/java/org/springframework/samples/petclinic/vet/VetControllerTests.java
+@@ -16,85 +16,324 @@
+ 
+ package org.springframework.samples.petclinic.vet;
+ 
+-import org.assertj.core.util.Lists;
++import java.util.Collection;
++import java.util.List;
++
+ import org.junit.jupiter.api.BeforeEach;
+ import org.junit.jupiter.api.Test;
+ import org.junit.jupiter.api.condition.DisabledInNativeImage;
++import org.junit.jupiter.params.ParameterizedTest;
++import org.junit.jupiter.params.provider.ValueSource;
+ import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.context.TestConfiguration;
+ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
++import org.springframework.context.annotation.Bean;
++import org.springframework.data.domain.Page;
+ import org.springframework.data.domain.PageImpl;
++import org.springframework.data.domain.PageRequest;
+ import org.springframework.data.domain.Pageable;
+ import org.springframework.http.MediaType;
+ import org.springframework.test.context.aot.DisabledInAotMode;
+-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+ import org.springframework.test.web.servlet.MockMvc;
+-import org.springframework.test.web.servlet.ResultActions;
+-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+ 
+-import static org.mockito.ArgumentMatchers.any;
+-import static org.mockito.BDDMockito.given;
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.hamcrest.Matchers.contains;
++import static org.hamcrest.Matchers.containsString;
++import static org.hamcrest.Matchers.empty;
++import static org.hamcrest.Matchers.not;
+ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+ 
+ /**
+- * Test class for the {@link VetController}
++ * Tests of the {@link VetController} surfaces, with the repository doubled by a
++ * hand-written recording stub.
+  */
+-
+ @WebMvcTest(VetController.class)
+ @DisabledInNativeImage
+ @DisabledInAotMode
+ class VetControllerTests {
+ 
++	private static final String RADIOLOGY = "radiology";
++
++	private static final String CARDIOLOGY = "cardiology";
++
++	private static final String HOSTILE_SPECIALTY = "\" <&é";
++
++	private static final String PERCENT_ENCODED_HOSTILE_SPECIALTY = "%22%20%3C%26%C3%A9";
++
+ 	@Autowired
+ 	private MockMvc mockMvc;
+ 
+-	@MockitoBean
+-	private VetRepository vets;
++	@Autowired
++	private RecordingVetRepository vetRepository;
+ 
+-	private Vet james() {
+-		Vet james = new Vet();
+-		james.setFirstName("James");
+-		james.setLastName("Carter");
+-		james.setId(1);
+-		return james;
++	@BeforeEach
++	void resetRepositoryStub() {
++		this.vetRepository.reset();
+ 	}
+ 
+-	private Vet helen() {
+-		Vet helen = new Vet();
+-		helen.setFirstName("Helen");
+-		helen.setLastName("Leary");
+-		helen.setId(2);
+-		Specialty radiology = new Specialty();
+-		radiology.setId(1);
+-		radiology.setName("radiology");
+-		helen.addSpecialty(radiology);
+-		return helen;
++	@Test
++	void theVetDirectoryPageShouldListAllVetsWhenNoSpecialtyIsGiven() throws Exception {
++		Vet james = aVetWithoutSpecialties();
++		Vet helen = aRadiologyVet();
++		this.vetRepository.vetPage = new PageImpl<>(List.of(james, helen));
++
++		this.mockMvc.perform(get("/vets.html"))
++			.andExpect(status().isOk())
++			.andExpect(model().attribute("listVets", contains(james, helen)))
++			.andExpect(view().name("vets/vetList"));
+ 	}
+ 
+-	@BeforeEach
+-	void setup() {
+-		given(this.vets.findAll()).willReturn(Lists.newArrayList(james(), helen()));
+-		given(this.vets.findAll(any(Pageable.class)))
+-			.willReturn(new PageImpl<Vet>(Lists.newArrayList(james(), helen())));
++	@Test
++	void theVetListJsonShouldReturnAllVetsWhenNoSpecialtyIsGiven() throws Exception {
++		Vet james = aVetWithoutSpecialties();
++		Vet helen = aRadiologyVet();
++		List<Vet> allVets = List.of(james, helen);
++		this.vetRepository.allVets = allVets;
+ 
++		this.mockMvc.perform(get("/vets").accept(MediaType.APPLICATION_JSON))
++			.andExpect(status().isOk())
++			.andExpect(content().contentType(MediaType.APPLICATION_JSON))
++			.andExpect(jsonPath("$.vetList.length()").value(allVets.size()))
++			.andExpect(jsonPath("$.vetList[0].lastName").value(james.getLastName()))
++			.andExpect(jsonPath("$.vetList[1].lastName").value(helen.getLastName()));
+ 	}
+ 
+ 	@Test
+-	void showVetListHtml() throws Exception {
++	void theVetDirectoryPageShouldListOnlyVetsHoldingTheRequestedSpecialty() throws Exception {
++		Vet helen = aRadiologyVet();
++		this.vetRepository.specialtyMatchPage = new PageImpl<>(List.of(helen));
+ 
+-		mockMvc.perform(MockMvcRequestBuilders.get("/vets.html?page=1"))
++		this.mockMvc.perform(get("/vets.html").param("specialty", RADIOLOGY))
+ 			.andExpect(status().isOk())
+-			.andExpect(model().attributeExists("listVets"))
++			.andExpect(model().attribute("listVets", contains(helen)))
+ 			.andExpect(view().name("vets/vetList"));
+ 
++		assertThat(this.vetRepository.requestedPagedSpecialty).isEqualTo(RADIOLOGY);
++	}
++
++	@Test
++	void theVetListJsonShouldReturnOnlyVetsHoldingTheRequestedSpecialty() throws Exception {
++		Vet helen = aRadiologyVet();
++		List<Vet> matches = List.of(helen);
++		this.vetRepository.specialtyMatches = matches;
++
++		this.mockMvc.perform(get("/vets").param("specialty", RADIOLOGY).accept(MediaType.APPLICATION_JSON))
++			.andExpect(status().isOk())
++			.andExpect(jsonPath("$.vetList.length()").value(matches.size()))
++			.andExpect(jsonPath("$.vetList[0].lastName").value(helen.getLastName()));
++
++		assertThat(this.vetRepository.requestedSpecialty).isEqualTo(RADIOLOGY);
++	}
++
++	@ParameterizedTest
++	@ValueSource(strings = { "", "   " })
++	void theVetDirectoryPageShouldTreatAnEmptyOrWhitespaceOnlySpecialtyAsAbsent(String specialty) throws Exception {
++		Vet james = aVetWithoutSpecialties();
++		Vet helen = aRadiologyVet();
++		this.vetRepository.vetPage = new PageImpl<>(List.of(james, helen));
++
++		this.mockMvc.perform(get("/vets.html").param("specialty", specialty))
++			.andExpect(status().isOk())
++			.andExpect(model().attribute("listVets", contains(james, helen)));
++	}
++
++	@ParameterizedTest
++	@ValueSource(strings = { "", "   " })
++	void theVetListJsonShouldTreatAnEmptyOrWhitespaceOnlySpecialtyAsAbsent(String specialty) throws Exception {
++		Vet james = aVetWithoutSpecialties();
++		Vet helen = aRadiologyVet();
++		List<Vet> allVets = List.of(james, helen);
++		this.vetRepository.allVets = allVets;
++
++		this.mockMvc.perform(get("/vets").param("specialty", specialty).accept(MediaType.APPLICATION_JSON))
++			.andExpect(status().isOk())
++			.andExpect(jsonPath("$.vetList.length()").value(allVets.size()));
++	}
++
++	@Test
++	void theVetDirectoryPageShouldReturnAnEmptyListWhenNoVetHoldsTheSpecialty() throws Exception {
++		Vet james = aVetWithoutSpecialties();
++		this.vetRepository.vetPage = new PageImpl<>(List.of(james));
++		this.vetRepository.specialtyMatchPage = Page.empty();
++
++		this.mockMvc.perform(get("/vets.html").param("specialty", CARDIOLOGY))
++			.andExpect(status().isOk())
++			.andExpect(model().attribute("listVets", empty()))
++			.andExpect(view().name("vets/vetList"));
++	}
++
++	@Test
++	void theVetListJsonShouldReturnAnEmptyListWhenNoVetHoldsTheSpecialty() throws Exception {
++		Vet james = aVetWithoutSpecialties();
++		List<Vet> matches = List.of();
++		this.vetRepository.allVets = List.of(james);
++		this.vetRepository.specialtyMatches = matches;
++
++		this.mockMvc.perform(get("/vets").param("specialty", CARDIOLOGY).accept(MediaType.APPLICATION_JSON))
++			.andExpect(status().isOk())
++			.andExpect(jsonPath("$.vetList.length()").value(matches.size()));
++	}
++
++	@Test
++	void theVetListJsonShouldNotReflectTheSpecialtyFilterValue() throws Exception {
++		Vet helen = aRadiologyVet();
++		List<Vet> matches = List.of(helen);
++		this.vetRepository.specialtyMatches = matches;
++
++		this.mockMvc.perform(get("/vets").param("specialty", HOSTILE_SPECIALTY).accept(MediaType.APPLICATION_JSON))
++			.andExpect(status().isOk())
++			.andExpect(jsonPath("$.vetList.length()").value(matches.size()))
++			.andExpect(content().string(not(containsString(HOSTILE_SPECIALTY))))
++			.andExpect(content().string(not(containsString(PERCENT_ENCODED_HOSTILE_SPECIALTY))));
+ 	}
+ 
+ 	@Test
+-	void showResourcesVetList() throws Exception {
+-		ResultActions actions = mockMvc.perform(get("/vets").accept(MediaType.APPLICATION_JSON))
+-			.andExpect(status().isOk());
+-		actions.andExpect(content().contentType(MediaType.APPLICATION_JSON))
+-			.andExpect(jsonPath("$.vetList[0].id").value(1));
++	void theVetDirectoryPaginationShouldCarryTheSpecialtyFilterToTheNextPage() throws Exception {
++		Vet helen = aRadiologyVet();
++		int pageSize = 2;
++		long totalMatches = 5;
++		this.vetRepository.specialtyMatchPage = new PageImpl<>(List.of(helen), PageRequest.of(0, pageSize),
++				totalMatches);
++
++		this.mockMvc.perform(get("/vets.html").param("specialty", RADIOLOGY).param("page", "1"))
++			.andExpect(status().isOk())
++			.andExpect(content().string(containsString("href=\"/vets.html?page=2&amp;specialty=" + RADIOLOGY + "\"")));
++
++		this.vetRepository.specialtyMatchPage = new PageImpl<>(List.of(helen), PageRequest.of(1, pageSize),
++				totalMatches);
++
++		this.mockMvc.perform(get("/vets.html").param("specialty", RADIOLOGY).param("page", "2"))
++			.andExpect(status().isOk())
++			.andExpect(model().attribute("currentPage", 2))
++			.andExpect(model().attribute("listVets", contains(helen)));
++
++		assertThat(this.vetRepository.requestedPagedSpecialty).isEqualTo(RADIOLOGY);
++		assertThat(this.vetRepository.requestedPageable.getPageNumber()).isEqualTo(1);
++	}
++
++	@Test
++	void theVetDirectoryPaginationLinksShouldOmitAnAbsentSpecialty() throws Exception {
++		Vet james = aVetWithoutSpecialties();
++		int pageSize = 2;
++		long totalVets = 5;
++		this.vetRepository.vetPage = new PageImpl<>(List.of(james), PageRequest.of(0, pageSize), totalVets);
++
++		this.mockMvc.perform(get("/vets.html"))
++			.andExpect(status().isOk())
++			.andExpect(content().string(containsString("href=\"/vets.html?page=2\"")))
++			.andExpect(content().string(not(containsString("specialty="))));
++	}
++
++	@Test
++	void theVetDirectoryPaginationShouldPercentEncodeHostileSpecialtyCharacters() throws Exception {
++		Vet helen = aRadiologyVet();
++		int pageSize = 2;
++		long totalMatches = 5;
++		this.vetRepository.specialtyMatchPage = new PageImpl<>(List.of(helen), PageRequest.of(0, pageSize),
++				totalMatches);
++
++		this.mockMvc.perform(get("/vets.html").param("specialty", HOSTILE_SPECIALTY))
++			.andExpect(status().isOk())
++			.andExpect(content().string(containsString(
++					"href=\"/vets.html?page=2&amp;specialty=" + PERCENT_ENCODED_HOSTILE_SPECIALTY + "\"")))
++			.andExpect(content().string(not(containsString(HOSTILE_SPECIALTY))));
++	}
++
++	@Test
++	void theVetDirectoryPageShouldOfferNoSpecialtyFilterControl() throws Exception {
++		this.vetRepository.vetPage = new PageImpl<>(List.of(aVetWithoutSpecialties()));
++
++		this.mockMvc.perform(get("/vets.html"))
++			.andExpect(status().isOk())
++			.andExpect(content().string(not(containsString("<form"))))
++			.andExpect(content().string(not(containsString("<select"))));
++	}
++
++	private static Vet aVetWithoutSpecialties() {
++		Vet vet = new Vet();
++		vet.setId(1);
++		vet.setFirstName("James");
++		vet.setLastName("Carter");
++		return vet;
++	}
++
++	private static Vet aRadiologyVet() {
++		Vet vet = new Vet();
++		vet.setId(2);
++		vet.setFirstName("Helen");
++		vet.setLastName("Leary");
++		Specialty radiology = new Specialty();
++		radiology.setId(1);
++		radiology.setName(RADIOLOGY);
++		vet.addSpecialty(radiology);
++		return vet;
++	}
++
++	@TestConfiguration
++	static class VetRepositoryStubConfiguration {
++
++		@Bean
++		RecordingVetRepository vetRepository() {
++			return new RecordingVetRepository();
++		}
++
++	}
++
++	static class RecordingVetRepository implements VetRepository {
++
++		private List<Vet> allVets = List.of();
++
++		private Page<Vet> vetPage = Page.empty();
++
++		private List<Vet> specialtyMatches = List.of();
++
++		private Page<Vet> specialtyMatchPage = Page.empty();
++
++		private String requestedSpecialty;
++
++		private String requestedPagedSpecialty;
++
++		private Pageable requestedPageable;
++
++		@Override
++		public Collection<Vet> findAll() {
++			return this.allVets;
++		}
++
++		@Override
++		public Page<Vet> findAll(Pageable pageable) {
++			this.requestedPageable = pageable;
++			return this.vetPage;
++		}
++
++		@Override
++		public Collection<Vet> findBySpecialtiesNameIgnoreCase(String specialty) {
++			this.requestedSpecialty = specialty;
++			return this.specialtyMatches;
++		}
++
++		@Override
++		public Page<Vet> findBySpecialtiesNameIgnoreCase(String specialty, Pageable pageable) {
++			this.requestedPagedSpecialty = specialty;
++			this.requestedPageable = pageable;
++			return this.specialtyMatchPage;
++		}
++
++		void reset() {
++			this.allVets = List.of();
++			this.vetPage = Page.empty();
++			this.specialtyMatches = List.of();
++			this.specialtyMatchPage = Page.empty();
++			this.requestedSpecialty = null;
++			this.requestedPagedSpecialty = null;
++			this.requestedPageable = null;
++		}
++
+ 	}
+ 
+ }
+diff --git a/src/test/java/org/springframework/samples/petclinic/vet/VetRepositoryTests.java b/src/test/java/org/springframework/samples/petclinic/vet/VetRepositoryTests.java
+new file mode 100644
+index 0000000..5d39961
+--- /dev/null
++++ b/src/test/java/org/springframework/samples/petclinic/vet/VetRepositoryTests.java
+@@ -0,0 +1,96 @@
++/*
++ * Copyright 2012-2025 the original author or authors.
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      https://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package org.springframework.samples.petclinic.vet;
++
++import java.util.Collection;
++
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
++import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
++import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase.Replace;
++import org.springframework.data.domain.Page;
++import org.springframework.data.domain.PageRequest;
++
++import static org.assertj.core.api.Assertions.assertThat;
++
++/**
++ * Tests of the {@link VetRepository} specialty filter against the real seeded database,
++ * where the matching semantics live.
++ */
++@DataJpaTest
++@AutoConfigureTestDatabase(replace = Replace.NONE)
++class VetRepositoryTests {
++
++	private static final String RADIOLOGY = "radiology";
++
++	private static final String RADIOLOGY_IN_UPPERCASE = "RADIOLOGY";
++
++	private static final String RADIOLOGY_PREFIX = "radio";
++
++	private static final String CARDIOLOGY = "cardiology";
++
++	private static final String SURGERY = "surgery";
++
++	private static final int SURGERY_HOLDERS = 2;
++
++	private static final String LEARY = "Leary";
++
++	private static final String STEVENS = "Stevens";
++
++	@Autowired
++	private VetRepository vets;
++
++	@Test
++	void theSpecialtyFilterShouldReturnVetsHoldingTheNamedSpecialty() {
++		Collection<Vet> matches = this.vets.findBySpecialtiesNameIgnoreCase(RADIOLOGY);
++
++		assertThat(matches).extracting(Vet::getLastName).containsExactlyInAnyOrder(LEARY, STEVENS);
++	}
++
++	@Test
++	void theSpecialtyFilterShouldMatchRegardlessOfLetterCase() {
++		Collection<Vet> matches = this.vets.findBySpecialtiesNameIgnoreCase(RADIOLOGY_IN_UPPERCASE);
++
++		assertThat(matches).extracting(Vet::getLastName).containsExactlyInAnyOrder(LEARY, STEVENS);
++	}
++
++	@Test
++	void theSpecialtyFilterShouldNotMatchAPrefixOfASpecialtyName() {
++		Collection<Vet> matches = this.vets.findBySpecialtiesNameIgnoreCase(RADIOLOGY_PREFIX);
++
++		assertThat(matches).isEmpty();
++	}
++
++	@Test
++	void theSpecialtyFilterShouldReturnNoVetsWhenNoVetHoldsTheSpecialty() {
++		Collection<Vet> matches = this.vets.findBySpecialtiesNameIgnoreCase(CARDIOLOGY);
++
++		assertThat(matches).isEmpty();
++	}
++
++	@Test
++	void theSpecialtyFilterShouldPageTheFilteredList() {
++		int pageSize = 1;
++		Page<Vet> firstPage = this.vets.findBySpecialtiesNameIgnoreCase(SURGERY, PageRequest.of(0, pageSize));
++
++		assertThat(firstPage.getTotalElements()).isEqualTo(SURGERY_HOLDERS);
++		assertThat(firstPage.getTotalPages()).isEqualTo(SURGERY_HOLDERS / pageSize);
++		assertThat(firstPage.getContent()).hasSize(pageSize);
++	}
++
++}

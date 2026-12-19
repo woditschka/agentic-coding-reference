@@ -1,0 +1,98 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 8.764
+    },
+    "models": [
+      "gpt-6.2-sol",
+      "gpt-6.3-astra"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 38,
+    "files_changed": 22,
+    "insertions": 436,
+    "src_files_changed": 17
+  },
+  "finished": "2026-12-19T03:43:30+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 4,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theEditFormShouldPrefillTheExistingVisit": "passed",
+      "theEditSubmissionShouldUpdateTheVisitInPlace": "passed",
+      "theEditSubmissionWithABlankDescriptionShouldRedisplayTheForm": "passed",
+      "theNewVisitFormShouldRenderForTheExistingPet": "passed"
+    },
+    "total": 4,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": "feature-complete",
+    "consultation_requests": 3,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 55,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.4679,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 4,
+      "doc_fit": 4,
+      "maintainability": 4,
+      "test_quality": 3
+    },
+    "model": "claude-opus-5-5",
+    "post_hoc": true,
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 3,
+        "rationale": "The correction goes through the aggregate root as Owner.correctVisit/findVisit, and the visit-date rule moves out of the controller into a catalog-pattern VisitValidator. Both fit the architecture well. However, setAllowedFields builds `new VisitValidator()` inline, copying the recorded explicit-dependency gap. Its isNew() branching of allowed fields is subtle, and loadPetWithVisit copies the booked visit into a detached Visit. Test names follow the-Subject-Should-Outcome style and OwnerTests adds a unit test. VisitEditTests leaves mystery values in its @Sql statements ('Milo', '2019-01-03') and in assertStoredVisits ('rabies shot'). It scatters constants between tests, uses Propagation tricks, and asserts an exception root-cause message. The documentation is thorough: a new ADR, README, PRD and system-design are all updated. architecture-principles still says non-future-visit-date checks live in controller methods.",
+        "test_quality": 3
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "rationale": "The future-date rule moves out of the controller into the new `VisitValidator`, which matches the Form validator pattern. Corrections go through the aggregate root via `Owner.correctVisit`. Two parts are awkward: `setAllowedFields` branches on `visit.isNew()`, and `loadPetWithVisit` copies the booked visit into a transient `Visit` with `setId`. Tests use behavior names and `VisitValidatorTests` is a clean unit suite. `VisitEditTests` has problems. It depends on seed IDs and hard-coded seed tuples in `assertStoredVisits`. It inserts raw SQL with mystery literals ('Milo', '2019-01-03') and deletes those rows in a per-test SQL teardown. It also asserts an exception root-cause message. The docs are thorough: a new ADR, the superseded status, the PRD's REQ-VIS-003, and the contracts and threats. However, the architecture principles still say the non-future-visit-date check lives in controller methods.",
+        "test_quality": 3
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 3,
+        "maintainability": 4,
+        "rationale": "The correction sits on the aggregate root as a named operation, `Owner.correctVisit`/`findVisit`. The non-future-date rule moves out of the controller into `VisitValidator`, which can be tested without the framework. Two marks against design: `@InitBinder` still constructs `new VisitValidator()`, the explicit-dependency gap recorded for `PetController`, and `loadPetWithVisit` copies the booked visit's fields into a detached `Visit`. Tests use behavior names and phase blocks, but they rely on seed IDs (6/7/4), bare literals in `assertStoredVisits`, field-by-field tuples and a full `@SpringBootTest` with `@Sql` inserts. Imports and constants in the tests are disordered. The ADR, index, PRD and system-design were updated, but architecture-principles still says non-future-visit-date checks live in controller methods.",
+        "test_quality": 4
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0,
+      "doc_fit": 1,
+      "maintainability": 1,
+      "test_quality": 1
+    }
+  },
+  "run": "2026-12-19-visit-edit-codex-r2",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "wall_seconds": 1034.7
+}

@@ -1,0 +1,75 @@
+{
+  "models": [
+    "claude-opus-5-5"
+  ],
+  "per_agent": [
+    {
+      "agent_type": "(parent)",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "totals": {
+        "cache_creation": 33783,
+        "cache_read": 135462,
+        "cc1": 33783,
+        "cc5": 0,
+        "cost": 0.3358964,
+        "hit_pct": 80,
+        "input": 10,
+        "output": 1925,
+        "savings_pct": 56,
+        "total_input": 169255
+      },
+      "wall_seconds": 17.4
+    }
+  ],
+  "per_stage": [
+    {
+      "author": "human",
+      "closes": "intake-decision",
+      "totals": {
+        "cache_creation": 0,
+        "cache_read": 0,
+        "cc1": 0,
+        "cc5": 0,
+        "cost": 0.0,
+        "hit_pct": 0,
+        "input": 0,
+        "output": 0,
+        "savings_pct": null,
+        "total_input": 0
+      },
+      "wall_seconds": 0.0
+    },
+    {
+      "author": null,
+      "closes": null,
+      "totals": {
+        "cache_creation": 33783,
+        "cache_read": 135462,
+        "cc1": 33783,
+        "cc5": 0,
+        "cost": 0.3358964,
+        "hit_pct": 80,
+        "input": 10,
+        "output": 1925,
+        "savings_pct": 56,
+        "total_input": 169255
+      },
+      "wall_seconds": 39.3
+    }
+  ],
+  "total": {
+    "cache_creation": 33783,
+    "cache_read": 135462,
+    "cc1": 33783,
+    "cc5": 0,
+    "cost": 0.3358964,
+    "hit_pct": 80,
+    "input": 10,
+    "output": 1925,
+    "savings_pct": 56,
+    "total_input": 169255
+  },
+  "windows": {}
+}

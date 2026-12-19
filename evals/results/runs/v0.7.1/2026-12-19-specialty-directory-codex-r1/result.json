@@ -1,0 +1,98 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 4.9135
+    },
+    "models": [
+      "gpt-6.2-sol",
+      "gpt-6.3-astra"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 5,
+    "files_changed": 9,
+    "insertions": 350,
+    "src_files_changed": 6
+  },
+  "finished": "2026-12-19T02:06:39+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 4,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theSpecialtyDirectoryShouldListEverySeededSpecialty": "passed",
+      "theSpecialtyDirectoryShouldNameTheVetsHoldingEachSpecialty": "passed",
+      "theSpecialtyDirectoryShouldRender": "passed",
+      "theVetDirectoryShouldRenderTheSeededVets": "passed"
+    },
+    "total": 4,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": "feature-complete",
+    "consultation_requests": 1,
+    "grader_verdict": "skim",
+    "handoff_entries": 30,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.3662,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 4,
+      "doc_fit": 5,
+      "maintainability": 4,
+      "test_quality": 3
+    },
+    "model": "claude-opus-5-5",
+    "post_hoc": true,
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "The controller stays thin: `showSpecialties` binds and delegates. The grouping lives in a static `SpecialtyDirectoryMapper.toDirectory`, which returns an immutable `Entry` record with `List.copyOf`. Everything is package-private inside `vet`. One idiom slip: `holdersBySpecialtyId` uses nested for-loops where the principles prefer Stream pipelines. The mapper unit tests are behavior-named and phase-separated, but they carry unnamed literal values (`\"Helen\"`, `\"Leary\"`, ids `1` and `2`, `\"surgery\"`), and the `aVet()` helper sits between tests. `theRadiologyRowShouldShowOnlyItsHoldersByFullName` cuts HTML apart with `substring` and a regex split, and depends on unnamed seed names, which makes it fragile. The PRD, the contracts table, the package tree, the scaling table and the ubiquitous language were all updated together.",
+        "test_quality": 3
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "The design fits the project's catalog. SpecialtyController is package-private and thin; it delegates to a static, pure SpecialtyDirectoryMapper.toDirectory, which is the sanctioned mapper home for a view model, and the immutable Entry record copies its list with List.copyOf. One small drift: holdersBySpecialtyId uses nested for-loops where the Java idioms prefer streams. The mapper tests are framework-free, behavior-named, and compare whole objects. They use the named defaults aSpecialty() and aVet(), but still carry bare literals (setId(2), \"dentistry\"), and aVet sits between the tests. SpecialtyControllerTests checks the radiology row by slicing with substring and a regex split, which is fragile and leaves \"Helen Leary\" as a mystery value. The docs are current: the PRD gains REQ-VET-003, and system-design, the package tree and the ubiquitous-language glossary are all updated.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "The design fits the project. SpecialtyController is package-private and only binds and delegates. The grouping and full-name composition are in a static pure SpecialtyDirectoryMapper.toDirectory, which follows the anti-corruption mapper pattern for view-model mapping. One gap: holdersBySpecialtyId uses nested for-loops, but the Java idioms prefer Stream pipelines. The mapper tests are unit-level and named the{Subject}Should{Outcome}, but they use bare literals: setId(1), \"Helen\", \"Leary\", \"surgery\", otherId = 2. Also, the aVet() helper sits between test methods. SpecialtyControllerTests splits the HTML with substring and a regex and branches on blank lines with a filter. It also hardcodes seeded names like \"Helen Leary\", which makes it brittle. The PRD, system-design contracts, package tree and glossary were all updated consistently.",
+        "test_quality": 3
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0,
+      "doc_fit": 0,
+      "maintainability": 0,
+      "test_quality": 1
+    }
+  },
+  "run": "2026-12-19-specialty-directory-codex-r1",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "wall_seconds": 741.8
+}

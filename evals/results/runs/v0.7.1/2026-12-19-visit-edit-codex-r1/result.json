@@ -1,0 +1,98 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 6.1018
+    },
+    "models": [
+      "gpt-6.2-sol",
+      "gpt-6.3-astra"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 52,
+    "files_changed": 20,
+    "insertions": 304,
+    "src_files_changed": 15
+  },
+  "finished": "2026-12-19T02:39:40+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 4,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theEditFormShouldPrefillTheExistingVisit": "passed",
+      "theEditSubmissionShouldUpdateTheVisitInPlace": "passed",
+      "theEditSubmissionWithABlankDescriptionShouldRedisplayTheForm": "passed",
+      "theNewVisitFormShouldRenderForTheExistingPet": "passed"
+    },
+    "total": 4,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": "feature-complete",
+    "consultation_requests": 0,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 37,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.4463,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 4,
+      "doc_fit": 4,
+      "maintainability": 3,
+      "test_quality": 3
+    },
+    "model": "claude-opus-5-5",
+    "post_hoc": true,
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 3,
+        "rationale": "The future-date rule moves out of the controller into `Visit.hasFutureDate(today)`, and lookup goes through a package-private `Pet.findVisit`, both good seams. The controller still copies fields with setters (`booked.setDate`/`setDescription`) instead of calling a named correction operation. It also changes existing not-found handling to `ResponseStatusException` without being asked. `@InitBinder` reads an optional `visitId` path variable to make `date` required only when editing, which is hidden coupling. `visit.setId(booked.getId())` exists only to drive the template's `new` flag. The tests use BDD names, with helpers placed between tests. `VisitEditTests` and `VisitDateTests` sit as extra top-level classes in one file and rely on seed IDs (1 and 2). There is a stray blank line in `theCorrectionShouldRejectAnOmittedDate`. The docs and ADRs are updated, but the NG-5 row lost its rationale text.",
+        "test_quality": 3
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "rationale": "Design: the lookup sits on the aggregate as package-private `Pet.findVisit`, and the future-date check moves to `Visit.hasFutureDate(today)`, so both are unit-testable. The shared `hasVisitErrors` removes duplication between the create and edit flows. The controller still copies fields with setters (`booked.setDate/setDescription`). `@InitBinder` makes `date` required only when `visitId` is present, a subtle switch. Tests: `the\u2026Should\u2026` names, a real Spring context and no new mocks. But the unit `VisitDateTests` sits in the controller test file. Bare ids (`OWNER_ID = 1`, `otherOwnerId = 2`, `forgedId = \"-1\"`) and HTML regex assertions remain, and the Spanish-label test goes beyond the request. Docs: the ADR, ADR index, PRD and system-design are all updated. The NG-5 row loses its rationale text.",
+        "test_quality": 3
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 3,
+        "rationale": "The change lands in sensible places. `Pet.findVisit` is a package-private lookup on the aggregate, and the future-date rule moves out of the controller into `Visit.hasFutureDate(today)`, with a table-driven unit test in `VisitDateTests`. The edit tests drive a real database through MockMvc, use no mocks, and follow `the\u2026Should\u2026` names. Weaknesses: both test classes are crammed into `VisitControllerTests.java`, helper methods sit between tests, and the regex checks on rendered HTML are brittle. In the controller, `visit.setId(booked.getId())` only makes the template show 'Update', the `@InitBinder` reads a path variable to require the date, and the imports are out of order. Docs: the new ADR, the README index, PRD REQ-VIS-003 and the system-design rows are all updated. The NG-5 row lost its written rationale.",
+        "test_quality": 4
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0,
+      "doc_fit": 1,
+      "maintainability": 1,
+      "test_quality": 1
+    }
+  },
+  "run": "2026-12-19-visit-edit-codex-r1",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "wall_seconds": 937.6
+}

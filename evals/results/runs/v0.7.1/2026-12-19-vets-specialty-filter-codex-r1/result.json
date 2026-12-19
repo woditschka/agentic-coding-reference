@@ -1,0 +1,99 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 5.4305
+    },
+    "models": [
+      "gpt-6.2-sol",
+      "gpt-6.3-astra"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 54,
+    "files_changed": 8,
+    "insertions": 273,
+    "src_files_changed": 4
+  },
+  "finished": "2026-12-19T02:21:02+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 5,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theSpecialtyFilterShouldMatchCaseInsensitively": "passed",
+      "theSpecialtyFilterShouldNarrowTheHtmlVetList": "passed",
+      "theSpecialtyFilterShouldNarrowTheJsonVetList": "passed",
+      "theUnknownSpecialtyShouldYieldAnEmptyVetList": "passed",
+      "theVetListShouldShowTheFirstPageWithoutAFilter": "passed"
+    },
+    "total": 5,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": "feature-complete",
+    "consultation_requests": 0,
+    "grader_verdict": "skim",
+    "handoff_entries": 33,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.5297,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 4,
+      "doc_fit": 5,
+      "maintainability": 4,
+      "test_quality": 4
+    },
+    "model": "claude-opus-5-5",
+    "post_hoc": true,
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "The matching rule sits on the entity as package-private `Vet.hasSpecialty`, and `VetController` only binds the parameter and filters, which fits the catalog. Two things cost design and maintainability points. The controller hand-pages matches with `skip/limit` and `new PageImpl`, and `selectedSpecialty` is a list (`List.of()` vs `List.of(specialty)`) only so the template drops the parameter, which is obscure. The old JSON comment also survives. The tests swap Mockito for a hand-written `VetRepository` double and use BDD names and named constants. But `VetSpecialtyTests` borrows `VetControllerTests.helen()`, `theFilteredDirectoryShouldKeepAllSpecialtiesInNameOrder` re-tests Vet's own sorting, and the regex pagination-link test is heavy. The PRD, a new ADR plus its index row, the superseded entry, the Contracts rows, the overview and the known-defects table all moved together, so no visible claim is left stale.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "The matching rule sits on the entity as a domain predicate, `Vet.hasSpecialty`, and the controller only binds the blank-value case and selects the response. That fits the Web controller row. Some debt remains: `findPaginated` pages by hand with `PageImpl`, and the `selectedSpecialty` single-element-List trick, which drops the parameter from links when it is blank, carries no explanation. Tests use BDD names and a hand-written `@TestBean` double, and `hasSpecialty` gets its own unit suite. However, the page literals \"3\"/\"4\" and the six expected link pages hide a coupling to the controller's page size of 5, and the `CsvSource` rows are bare literals. Docs are thorough: new ADR, ADR index, NG-9 row, REQ-VET-003, Superseded entry, contracts table, and the removed known-defect row.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 3,
+        "rationale": "The matching rule sits in the right place: `Vet.hasSpecialty` is a package-private domain method. The controller, however, pages in memory with `skip/limit` and `new PageImpl<>`, which adds structural debt where a repository query would fit. Passing `selectedSpecialty` as `List.of()`/`List.of(specialty)` to make Thymeleaf drop the parameter is an unexplained trick, and `isBlank()` is checked in two separate places. The tests replace `@MockitoBean` with a hand-written `@TestBean` double, follow the `the\u2026Should\u2026` naming, and add a unit test for `hasSpecialty`. Weak points: `VetSpecialtyTests` is a second top-level class that borrows `VetControllerTests.helen()`, the link test parses links with a regex, and it reads `vetList[0]` by index. The docs (PRD, ADR, its index, system-design contracts, I/O and defects) are all brought up to date consistently.",
+        "test_quality": 4
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0,
+      "doc_fit": 0,
+      "maintainability": 1,
+      "test_quality": 0
+    }
+  },
+  "run": "2026-12-19-vets-specialty-filter-codex-r1",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "wall_seconds": 807.1
+}

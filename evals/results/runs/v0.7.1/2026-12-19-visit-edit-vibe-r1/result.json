@@ -1,0 +1,97 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 2.1156
+    },
+    "models": [
+      "mistral-5-flash"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 26,
+    "files_changed": 12,
+    "insertions": 436,
+    "src_files_changed": 5
+  },
+  "finished": "2026-12-19T08:15:50+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 4,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theEditFormShouldPrefillTheExistingVisit": "passed",
+      "theEditSubmissionShouldUpdateTheVisitInPlace": "passed",
+      "theEditSubmissionWithABlankDescriptionShouldRedisplayTheForm": "passed",
+      "theNewVisitFormShouldRenderForTheExistingPet": "passed"
+    },
+    "total": 4,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": "grade",
+    "consultation_requests": 1,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 54,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.5455,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 4,
+      "doc_fit": 3,
+      "maintainability": 4,
+      "test_quality": 4
+    },
+    "model": "claude-opus-5-5",
+    "post_hoc": true,
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 4,
+        "doc_fit": 3,
+        "maintainability": 4,
+        "rationale": "The change moves the non-future-date rule out of `processNewVisitForm` into a new package-private, injected `VisitValidator`. Both create and edit use it, which avoids duplicating the rule and fits the Form validator pattern. One weakness is `Pet.getVisit`: it is an imperative loop that returns null instead of a Stream/Optional, against the Java idioms. Validator unit tests and the controller tests use the behavior naming school and keep the phases separate. However, they use bare `\"neutered\"`/`plusDays(3)` values instead of `SOME_` names, repeat the POST setup, verify through Mockito, and overlap (redirect and flash tests). The PRD, ADRs, system-design and glossary are updated. architecture-principles still says non-future-visit-date checks live in controller methods, which is now stale.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "rationale": "The patch moves the non-future-date check out of the controller into an injected `VisitValidator` (`@InitBinder(\"visit\")`), which follows the Form validator pattern. The edit endpoints reuse the existing model attribute and template. `Pet.getVisit` returns null from an imperative loop rather than an Optional or a stream, against the Java idioms. Tests use behavior names such as theVisitCorrectionShouldUpdateTheBookedVisitInPlaceWithoutAddingAnother and blank-line phases, and VisitValidatorTests runs without the framework. Weaknesses: bare literals (\"rabies shot\", plusDays(3)), field-by-field asserts instead of whole objects, `aBookedVisit(int)` is a named default that takes a parameter, verify(owners).save interaction asserts, and the past-dated test repeats the today-refusal case. Docs are thorough (ADR, PRD, system-design, glossary), but architecture-principles still says non-future-visit-date checks live in controller methods.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 3,
+        "maintainability": 4,
+        "rationale": "The non-future-date rule moves from processNewVisitForm into a package-private VisitValidator, which shrinks the controller's rule deviation instead of growing it. loadPetWithVisit reuses the existing model-attribute seam through an optional visitId. Pet.getVisit is a nested imperative loop that returns null, where the Java idioms call for a Stream or Optional. VisitValidator is an injected @Component while PetValidator is built per binder; the patch documents that split. Tests use behavior names (theVisitCorrectionShouldUpdateTheBookedVisitInPlaceWithoutAddingAnother) and four phases, and VisitValidatorTests runs without the framework. However, they compare field by field rather than whole objects, and still use Mockito verify. The patch updates the PRD, ADRs and system-design. But architecture-principles still says non-future-visit-date checks live in controller methods, and that claim is now stale.",
+        "test_quality": 4
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0,
+      "doc_fit": 1,
+      "maintainability": 0,
+      "test_quality": 0
+    }
+  },
+  "run": "2026-12-19-visit-edit-vibe-r1",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "wall_seconds": 5575.9
+}

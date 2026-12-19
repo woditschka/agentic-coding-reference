@@ -1,0 +1,102 @@
+{
+  "agent": {
+    "accounted": {
+      "cache_creation": 742512,
+      "cache_read": 6828367,
+      "cc1": 52219,
+      "cc5": 690293,
+      "cost": 6.011669300000001,
+      "hit_pct": 90,
+      "input": 290,
+      "output": 95012,
+      "savings_pct": 83,
+      "total_input": 7571169
+    },
+    "duration_ms": 193737,
+    "models": [
+      "claude-opus-5-5",
+      "claude-sonnet-5-5"
+    ],
+    "num_turns": 9,
+    "subtype": "success",
+    "total_cost_usd": 6.011669300000003
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 19,
+    "files_changed": 10,
+    "insertions": 474,
+    "src_files_changed": 7
+  },
+  "finished": "2026-12-18T22:23:55+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 4,
+    "suite_green": true,
+    "suite_green_base": true,
+    "tests": {
+      "theSpecialtyDirectoryShouldListEverySeededSpecialty": "passed",
+      "theSpecialtyDirectoryShouldNameTheVetsHoldingEachSpecialty": "passed",
+      "theSpecialtyDirectoryShouldRender": "passed",
+      "theVetDirectoryShouldRenderTheSeededVets": "passed"
+    },
+    "total": 4,
+    "unexpected_cases": 0
+  },
+  "pipeline": {
+    "consultation_requests": 0,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 33,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.5197,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 5,
+      "doc_fit": 5,
+      "maintainability": 4,
+      "test_quality": 4
+    },
+    "model": "claude-opus-5-5",
+    "post_hoc": true,
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "The inversion and both orderings sit in a pure, immutable `SpecialtyDirectory` record. Its static creator `fromSpecialtiesAndVets` keeps `VetController.showSpecialtyDirectory` thin: one delegation and a view name. `SpecialtyRepository` is package-private, read-only and minimal. `SpecialtyDirectoryTests` follow the principles: BDD names, `aSpecialty()`/`aVet()` named defaults, whole-object `isEqualTo` comparisons, and expectations derived as `HELEN + \" \" + LEARY`. `SpecialtyRepositoryDouble` is a hand-written double. Weaknesses: `theSpecialtyDirectoryShouldCarryTheNavigationToOwnerSearchAndTheVetDirectory` tests the shared layout, not this feature. The controller test repeats collaborator content checks, and the VetControllerTests constant block (`FORM_TAG`, `NO_HOLDERS_ENTRY`) is noisy. The PRD (REQ-VET-003 with edge cases), the system-design contracts and package tree, and the ubiquitous-language entry are all updated consistently.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "Design fits the vet package well. `SpecialtyDirectory` is a package-private immutable record whose static creator `fromSpecialtiesAndVets` does the inversion and both orderings. The controller handler only binds, delegates and selects the view. `SpecialtyRepository` is one read-only, package-private repository per root. `SpecialtyDirectoryTests` runs without the framework, uses behavior names and whole-object `isEqualTo` comparisons, and builds entities through `aSpecialty()`/`aVet()` defaults with named values. `SpecialtyRepositoryDouble` is a hand-written double. Weaknesses: `theSpecialtyDirectoryShouldCarryTheNavigationToOwnerSearchAndTheVetDirectory` asserts layout links that no change here could break. The web test repeats collaborator names already covered in the unit suite. The integration test overlaps the controller test. The PRD, system-design contracts and performance row, and the ubiquitous language are all updated consistently.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "The design follows the catalog. `SpecialtyDirectory` is a package-private immutable record with one pure static creator, `fromSpecialtiesAndVets`, which owns the inversion and both orderings. The controller only binds and delegates (`showSpecialtyDirectory`). The read-only `SpecialtyRepository` follows the `PetType` shape. `SpecialtyDirectoryTests` is strong: names follow the-Subject-Should-Outcome, data is named, whole-object `isEqualTo` comparisons are used, construction goes through the `aSpecialty()`/`aVet()` defaults, and no framework is booted. `VetControllerTests` adds a good hand-written `SpecialtyRepositoryDouble`, but it repeats collaborator content checks (DENTISTRY/RADIOLOGY/SURGERY contains), the NO_HOLDERS_ENTRY markup check, and a layout-navigation test the slice does not own. It also copies production literals as constants (SPECIALTY_DIRECTORY_VIEW). Docs stay consistent across prd.md (REQ-VET-003), the system-design contracts and package tree, and ubiquitous-language.",
+        "test_quality": 4
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0,
+      "doc_fit": 0,
+      "maintainability": 0,
+      "test_quality": 0
+    }
+  },
+  "run": "2026-12-18-specialty-directory-r1",
+  "schema": 1,
+  "status": "complete",
+  "wall_seconds": 1044.6
+}

@@ -1,0 +1,18 @@
+{
+  "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+  "models": [
+    "mistral-5-flash"
+  ],
+  "tool": "vibe",
+  "total": {
+    "cost": 0.0642
+  },
+  "usage": {
+    "cached_input_tokens": 900096,
+    "cost_usd": 0.0642,
+    "input_tokens": 1001543,
+    "model": "mistral-5-flash",
+    "output_tokens": 34028,
+    "sessions": 4
+  }
+}

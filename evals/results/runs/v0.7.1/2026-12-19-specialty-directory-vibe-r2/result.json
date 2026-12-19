@@ -1,0 +1,97 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 1.533
+    },
+    "models": [
+      "mistral-5-flash"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 8,
+    "files_changed": 11,
+    "insertions": 421,
+    "src_files_changed": 6
+  },
+  "finished": "2026-12-19T10:29:38+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 4,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theSpecialtyDirectoryShouldListEverySeededSpecialty": "passed",
+      "theSpecialtyDirectoryShouldNameTheVetsHoldingEachSpecialty": "passed",
+      "theSpecialtyDirectoryShouldRender": "passed",
+      "theVetDirectoryShouldRenderTheSeededVets": "passed"
+    },
+    "total": 4,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": "grade",
+    "consultation_requests": 1,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 52,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.4024,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 3,
+      "doc_fit": 4,
+      "maintainability": 3,
+      "test_quality": 3
+    },
+    "model": "claude-opus-5-5",
+    "post_hoc": true,
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 3,
+        "doc_fit": 4,
+        "maintainability": 3,
+        "rationale": "SpecialtyRepository and the package-private SpecialtyController sit in the vet feature package, as the module layout requires. However, `groupVetsBySpecialtyId()` puts the decision of which vets hold each specialty inside the controller rather than on a domain type or domain service. Logic Placement says such a predicate leaves the bean. Every controller test boots @SpringBootTest and depends on seed data: bare `\"Leary\"`, `\"Douglas\"` and `\"Ortega\"`, plus RADIOLOGY_ID=1 tied to insert order. The `containsString(\"none\")` check is weak. SpecialtyRepositoryTests re-runs the query it checks and ignores the ORDER BY. The test name `...SheHolds` assigns a pronoun. The template's `+ ' '` concatenation is rough. The docs are thorough (PRD, NG-10, ADR, contracts, glossary), but stray empty `` `` `` marks remain in the PRD and the glossary.",
+        "test_quality": 3
+      },
+      {
+        "design_fit": 3,
+        "doc_fit": 5,
+        "maintainability": 3,
+        "rationale": "The controller is package-private, uses constructor injection and the vet package, which fits. However, groupVetsBySpecialtyId() puts a view-model composition inside the bean; Logic Placement assigns that to a mapper. SpecialtyRepository is public with no caller outside its package. Every test boots @SpringBootTest. The tests assert implementation-shaped model keys (vetsBySpecialtyId). They rely on seed ids explained by a narrating comment and use bare literals such as \"Leary\", \"Douglas\" and \"oncology\". The repository test is near-tautological and skips the ORDER BY. One name is gendered (\"SheHolds\"). The template appends a trailing space to each name, and stray empty backticks appear in the PRD and glossary. The docs are thorough: the PRD requirement, NG-10, the contracts table, scale, glossary and ADR all move together, and no stale claim remains.",
+        "test_quality": 2
+      },
+      {
+        "design_fit": 3,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "rationale": "SpecialtyController sits in the right package, is package-private and gets its repositories through the constructor. However, groupVetsBySpecialtyId puts a view-model change in the controller, which the logic-placement table assigns to a mapper. The tests have BDD names and use real H2, but several rely on the model's internal vetsBySpecialtyId map, an implementation detail. They also use bare literals (\"Leary\", \"Douglas\", \"oncology\") and seed-ID constants explained by a narrating comment. containsString(\"none\") is weak. SpecialtyRepositoryTests builds its expected list by re-querying the same table, which comes close to a tautology, and never checks the name ordering. The docs are updated widely (system-design, PRD, ubiquitous language, ADR). Minor problems: stray empty backticks in the NG-10 row and REQ-VET-003 prose, and an ADR marked Accepted that also says the owner has not confirmed it.",
+        "test_quality": 3
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0,
+      "doc_fit": 1,
+      "maintainability": 1,
+      "test_quality": 1
+    }
+  },
+  "run": "2026-12-19-specialty-directory-vibe-r2",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "wall_seconds": 4272.2
+}

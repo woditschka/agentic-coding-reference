@@ -97,7 +97,7 @@ One eval task, `owners-page-param`, ran three times on each tool.
 
 The Vibe runs reached the same pass rate through the same gates, at about two thirds of the cost and six to eight times the wall time. The comparison is one task, and the Vibe runs carry no judged quality score. They are local and stay out of the trend ([`evals/README.md`](../evals/README.md)).
 
-The recorded runs cover all five tasks, three times each on v0.6.5, and stand beside the Claude Code and Codex CLI runs in [`TOOLS.md`](../evals/results/TOOLS.md). 13 of the 15 cleared the bench's bar, all on Mistral Large 4.
+The recorded runs cover all five tasks, three times each on every recorded version. They stand beside the Claude Code and Codex CLI runs in [`TOOLS.md`](../evals/results/TOOLS.md). The counts per version are in [`cross-tool-strategy.md` § Mistral Vibe Known Gaps](cross-tool-strategy.md#mistral-vibe-known-gaps).
 
 What has not been run or observed is in the list of known gaps: [`cross-tool-strategy.md` § Mistral Vibe Known Gaps](cross-tool-strategy.md#mistral-vibe-known-gaps).
 
