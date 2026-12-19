@@ -161,14 +161,13 @@ each tool? Do tool permissions in the frontmatter match the body's needs? Can
 all five tools actually follow the instructions, or only Claude Code? The
 Mistral Vibe target's known gaps are listed in
 [`docs/cross-tool-strategy.md` § Mistral Vibe Known Gaps](../../../docs/cross-tool-strategy.md#mistral-vibe-known-gaps).
-One slice has run end to end on Vibe, in a headless session, and one eval task
-passed its held-out test in three of three local runs outside the trend. A claim about its behaviour
-cites those runs or Vibe's source. The Codex CLI target's known gaps are listed in
+That section counts the runs that are proven on Vibe: one slice end to end and
+the recorded eval runs, all headless. A claim about its behaviour cites those
+runs or Vibe's source. The Codex CLI target's known gaps are listed in
 [§ Codex CLI Known Gaps](../../../docs/cross-tool-strategy.md#codex-cli-known-gaps).
-The five eval tasks have each run four times on Codex 0.177.4, in headless
-sessions on 2026-12-13 and 2026-12-14. Those runs, and seven headless sessions on
-0.177.3, are what is proven there; a claim about its behaviour cites them or Codex's
-source.
+That section counts the headless sessions and eval runs that are proven on
+Codex CLI; a claim about its behaviour cites them or Codex's source. No
+interactive session has run on either tool's eval tasks.
 
 **3. Consultation routing semantics.** Verify the roundtrip is described
 consistently across the samples:

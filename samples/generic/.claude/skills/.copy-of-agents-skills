@@ -1,6 +1,6 @@
 # Generated copy of .agents/skills/. Edit a skill there: an install rewrites this folder.
 d2d364070aa3a0dbe59be6671c64548bd14239fb05a6e97bb17f770931df0111  adr-template/SKILL.md
-1386156cb7a45349b3529203f6f0707f05b079634705b72a54ac0986d9f8c447  audit-agents/SKILL.md
+7bffc2bd6843a7a19724ed841d4378977d794ba8a21e841054c40aa5fcb27552  audit-agents/SKILL.md
 dc101317798a9e71990a3258430979958a05e3225ab79b74e26530ba54530186  audit-docs/SKILL.md
 86fa01a6126a2a80e1f51aede054bda24a88c305b578caaba8ade9371741fc36  change-grading/SKILL.md
 abd68bafc6a0352e6f32dc8696dd8874aa839153a44de1fe49ff6c1082a88b54  code-quality-gate/SKILL.md
@@ -10,7 +10,7 @@ a056f29563d665e36c06dd5006d66fef13d1259d2b5fe32284980d74e90fddcb  design-validat
 f1bf716ff4454069c22894bc23c306281124509867e8e1059022e376242b3b1b  design-validation/pipeline-contract.md
 a50593299629e3d136e9af45d5762013b02c86769b9d9bb91ca199ab1021116b  doc-sync/SKILL.md
 3f3cdc030c26ee0c479923d2c8495f26e0aee28bfb34164fc4e454686aee9ef7  doc-sync/maintenance.md
-222b2255b19f534dd4c007842e87b907a427dc76330cd1acafbf8ccc509e6032  doctor/SKILL.md
+5d6e21624929a308d73363e611787b5ac78e2bb3eafbfc8c7e972eea32e5835f  doctor/SKILL.md
 5776c1e24a26b9a39f16c0e13c33f2350a573bc4421545ffbb4c9992f9724b43  doctor/templates/adr-README.md
 8b8111e74b4cd490ad877bf87136de9dc5447a020f3f18e1349d40b6ed670d23  doctor/templates/architecture-principles.md
 22ed98384e96eb2d3b500c7b679c9fa3530d8072ea70ed9a2ff477a30b29b4e4  doctor/templates/prd.md

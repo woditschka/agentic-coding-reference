@@ -108,7 +108,7 @@ Claiming the harness has reached the highest bar would contradict the project's 
 
 ## 3. Project Structure
 
-One layout serves all five tools. The Mistral Vibe target is built from Vibe 3.1.5's source and documentation and passes the battery ([recorded runs and known gaps](cross-tool-strategy.md#mistral-vibe-known-gaps)). The Codex CLI target is experimental ([recorded runs and known gaps](cross-tool-strategy.md#codex-cli-known-gaps)). The tree is the canonical shape of an adopted project. It holds the project's rules file and briefs, the portable skills, the per-tool agent definitions, and the committed schemas and scripts the engines read. The gitignored `.scratch/` working state sits beside them. The per-tool tags mark which tool reads each surface.
+One layout serves all five tools. The Mistral Vibe target is built from Vibe 3.1.5's source and documentation and passes the battery ([recorded runs and known gaps](cross-tool-strategy.md#mistral-vibe-known-gaps)). The Codex CLI target is built from the source and help text of Codex CLI 0.177.3 and passes the battery ([recorded runs and known gaps](cross-tool-strategy.md#codex-cli-known-gaps)). The tree is the canonical shape of an adopted project. It holds the project's rules file and briefs, the portable skills, the per-tool agent definitions, and the committed schemas and scripts the engines read. The gitignored `.scratch/` working state sits beside them. The per-tool tags mark which tool reads each surface.
 
 ```text
 your-project/
@@ -256,7 +256,7 @@ The steps are the same for every additional tool: install and authenticate, veri
 | OpenCode | `.opencode/agents/` | Per-agent model selection in the agent file |
 | Copilot CLI | `.github/agents/` (`.agent.md`) | Optional: org-level agents in `.github-private` (Enterprise); path-specific `.instructions.md` under `.github/instructions/` |
 | Mistral Vibe | `.vibe/agents/` (`.toml`) | Trust the folder once; `.vibe/config.toml` pre-approves the handoff engine ([recorded runs and known gaps](cross-tool-strategy.md#mistral-vibe-known-gaps)) |
-| Codex CLI | `.codex/agents/` (`.toml`) | Trust the project and review its hooks once. Experimental ([recorded runs and known gaps](cross-tool-strategy.md#codex-cli-known-gaps)) |
+| Codex CLI | `.codex/agents/` (`.toml`) | Trust the project and review its hooks once ([recorded runs and known gaps](cross-tool-strategy.md#codex-cli-known-gaps)) |
 
 ### What to Avoid at Every Phase
 
