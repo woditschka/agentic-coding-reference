@@ -41,10 +41,10 @@ root's own docs need
 | the published ref, `<PUB>` | `origin/HEAD`, which resolves to `origin/main` |
 | the green gate at HEAD | the battery, green at every commit under the maintainer loop's tier 0 and enforced at push. Tier 1 on the substantive commits is the owner's (maintainer loop step 3) |
 | the rewind command, in steps 3 and 6 | `python3 harness/core/scripts/agent-team/rewind_unpublished_commits.py --to <commit>` on every call: the root holds no `scripts/agent-team/` |
-| the range, rehearsal, gate checkout and check commands | `python3 harness/core/scripts/agent-team/unpublished_range.py`, and `rehearse_regroup.py`, `gate_checkout.py`, `check_regroup.py` and `abandon_rewrite.py` in the same folder, with the core skill's options. `--docs` names `docs`, `AGENTS.md` and `harness/core/.claude/skills` |
+| the range, rehearsal, gate checkout and check commands | `python3 harness/core/scripts/agent-team/unpublished_range.py`, and `rehearse_regroup.py`, `gate_checkout.py` and `check_regroup.py` in the same folder, with the core skill's options. `--docs` names `docs`, `AGENTS.md` and `harness/core/.claude/skills` |
 | the gate for a new tree | `harness/propagate-harness.sh` inside the checkout, about 10 minutes a tree. It passes when the battery is green and `git status --porcelain` prints nothing afterwards: a tree whose derived files differ from its source is red |
 | the rehearsal checkout, `<TRYDIR>` | a folder in the session's temporary directory. The gate checkout command and the gate run outside the command sandbox, which keeps git's worktree records read-only |
-| where step 6 runs | Outside the command sandbox, all of it, when the range touches a folder the sandbox denies, such as `.claude/skills/`. The rewind refuses such a range inside the sandbox and names the folder. The picks, the commits and the recovery write the same paths |
+| where step 6 runs | Outside the command sandbox, all of it, when the range touches a folder the sandbox denies, such as `.claude/skills/`. The rewind refuses such a range inside the sandbox and names the folder. The picks and the commits write the same paths |
 | the `next` skill's REQ ids | none; the root has no PRD |
 | the attribution trailer | the `Co-Authored-By` line the root commit convention requires |
 | the push, the user's own | `scripts/push.sh`, never a bare `git push`: it lists the range and the release tags, asks once, runs the battery, then pushes |

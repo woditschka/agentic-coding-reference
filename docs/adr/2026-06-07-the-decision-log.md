@@ -2,7 +2,7 @@
 
 **Status:** Accepted (the regroup's groups amended by [2026-12-20](2026-12-20-a-regroup-is-rehearsed-before-the-branch-moves.md))
 
-> Amendment 2026-12-20 ([a regroup is rehearsed before the branch moves](2026-12-20-a-regroup-is-rehearsed-before-the-branch-moves.md)): a group is no longer a contiguous run. A commit joins its concern across other commits, the regroup is rehearsed first, and each tree it newly makes passes the gate. The skill names eight bindings, not six. The scopes, the refusals, the confirmation and the tree equality at the end hold as written.
+> Amendment 2026-12-20 ([a regroup is rehearsed before the branch moves](2026-12-20-a-regroup-is-rehearsed-before-the-branch-moves.md)): a group is no longer a contiguous run. A commit joins its concern across other commits, the regroup is rehearsed first, and each tree it newly makes passes the gate. The skill names eight bindings, not six. A red gate returns to the grouping, which is confirmed again. On git older than 2.45, or with a merge driver configured, the fold ships and no regroup runs. The scopes and the tree equality at the end hold as written.
 
 ## Context
 

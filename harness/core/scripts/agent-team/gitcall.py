@@ -39,7 +39,7 @@ Reading, a range of commits:
     tags_in_range, holds_path, reached_by_a_ref, current_branch,
     has_uncommitted_changes, configured_email.
 
-Writing, five operations, and no other operation writes anything:
+Writing, four operations, and no other operation writes anything:
     tree_of_working_copy stages the working tree into a scratch index and
     writes the blob and tree objects into the repository's object store. The
     repository's index and working tree stay unchanged.
@@ -57,12 +57,6 @@ Writing, five operations, and no other operation writes anything:
     branch. It refuses before anything moves unless every check of its
     docstring holds, moves with a checkout that overwrites no file outside
     a commit, and records the commit it left under REWIND_BACKUP_REF.
-    abandon_rewrite gives up a regroup that stopped after the rewind: it
-    ends a cherry-pick in progress, discards what the picks staged, and
-    returns the branch to the commit the rewind left. It refuses unless the
-    last rewind started a regroup of the branch checked out and that
-    regroup is unfinished. Before it discards, it writes the working tree
-    as a commit and names it with DISCARDED_REF.
 """
 
 import sys
@@ -162,16 +156,6 @@ _REFUSED_REVISION = "a revision is empty or begins with a dash, so git was not r
 
 # Where the rewind records the commit it leaves. One ref, replaced by each run.
 REWIND_BACKUP_REF = "refs/prepare-ship/backup"
-# Under this prefix, a ref named after a branch holds the commit that branch
-# left when a rewind started its regroup.
-REGROUP_REF_PREFIX = "refs/prepare-ship/regroup/"
-# The commit that holds what the last abandon_rewrite discarded.
-DISCARDED_REF = "refs/prepare-ship/discarded"
-_DISCARDED_COMMIT = "discarded by abandon_rewrite"
-# The scratch index git stages the kept commit in, inside the git folder.
-_KEPT_INDEX = "prepare-ship-index"
-# The state a cherry-pick keeps, which abandon_rewrite ends itself.
-_PICK_STATE = ("CHERRY_PICK_HEAD", "sequencer")
 # The rewind takes a full SHA-1 commit id and no other spelling of a commit.
 _FULL_COMMIT_ID = re.compile(r"[0-9a-f]{40}")
 # A branch's full ref name starts with this; the short form git prints can
@@ -222,21 +206,12 @@ class RegroupRefusedError(RuntimeError):
     """A regroup the rehearsal did not build; the message is the reason."""
 
 
-class Abandoned(NamedTuple):
-    """A regroup given up: the branch that moved back, the commit it left, and the commit that keeps what was discarded."""
-
-    branch: str
-    old: str
-    kept: str
-
-
 class Rewind(NamedTuple):
-    """A finished rewind: the branch that moved, the commit it left, whether REWIND_BACKUP_REF names that commit, and whether the branch's regroup ref is as the call asked."""
+    """A finished rewind: the branch that moved, the commit it left, and whether REWIND_BACKUP_REF names that commit."""
 
     branch: str
     old: str
     backed_up: bool
-    marked: bool = True
 
 
 class CheckoutRefusedError(RuntimeError):
@@ -1041,11 +1016,11 @@ def _require_rewindable_target(target: str, old: str, root: Root) -> None:
     )
 
 
-def _require_no_unfinished_operation(root: Root, besides: tuple[str, ...] = ()) -> None:
-    """Refuse while git holds the state of a cherry-pick, revert, merge, rebase or bisect, the named state files aside."""
+def _require_no_unfinished_operation(root: Root) -> None:
+    """Refuse while git holds the state of a cherry-pick, revert, merge, rebase or bisect."""
     base = Path() if root is None else Path(root)
     for name, operation in _UNFINISHED_OPERATION_STATE:
-        kept = None if name in besides else git_path(name, root)
+        kept = git_path(name, root)
         if kept is not None and (base / kept).exists():
             raise RewindRefusedError(
                 f"{operation} is in progress in this repository, and nothing "
@@ -1119,9 +1094,7 @@ def _require_writable_paths(target: str, root: Root) -> None:
             )
 
 
-def rewind_unpublished_commits(
-    target: str, root: Root = None, *, starts_regroup: bool = False
-) -> Rewind:
+def rewind_unpublished_commits(target: str, root: Root = None) -> Rewind:
     """Move the current branch, the index and the working tree back to the target commit; return the branch and the commit it left.
 
     Every check runs before git is asked to move, and a failed one raises
@@ -1147,9 +1120,6 @@ def rewind_unpublished_commits(
     The move has landed when HEAD is the same branch at the target. Only
     then is the commit it left recorded under REWIND_BACKUP_REF; where that
     write fails the branch has moved all the same, and the result says so.
-    A rewind that starts a regroup records the same commit under the
-    branch's name below REGROUP_REF_PREFIX, which abandon_rewrite asks for;
-    any other rewind of the branch removes that ref.
     A checkout that did not land raises RewindFailedError with git's words
     and the commit checked out; this module does not judge what git changed
     before it stopped, and moves nothing back. Raise GitError when a read
@@ -1188,196 +1158,4 @@ def rewind_unpublished_commits(
     if not landed:
         raise RewindFailedError(moved.stderr, old, head)
     backup = _run("update-ref", REWIND_BACKUP_REF, old, root=root, errors="replace")
-    mark = REGROUP_REF_PREFIX + branch
-    wanted = old if starts_regroup and backup.returncode == 0 else None
-    _run(
-        *("update-ref", mark, wanted) if wanted else ("update-ref", "-d", mark),
-        root=root,
-        errors="replace",
-    )
-    return Rewind(
-        branch=branch,
-        old=old,
-        backed_up=backup.returncode == 0,
-        marked=commit_of(mark, root) == wanted,
-    )
-
-
-def _stop_a_pick(root: Root) -> None:
-    """End a cherry-pick git holds the state of: abort it, and where git cannot, forget its state."""
-    base = Path() if root is None else Path(root)
-
-    def held() -> bool:
-        kept = (git_path(name, root) for name in _PICK_STATE)
-        return any(path is not None and (base / path).exists() for path in kept)
-
-    if held():
-        _run("cherry-pick", "--abort", root=root, errors="replace")
-    if held():
-        _run("cherry-pick", "--quit", root=root, errors="replace")
-
-
-def _rewrite_under_way(root: Root) -> str:
-    """Return the commit the regroup of the branch checked out started from; refuse unless that regroup is unfinished."""
-    backup = commit_of(REWIND_BACKUP_REF, root)
-    ref = _answer("symbolic-ref", "--quiet", "HEAD", root=root)
-    branch = (ref or "").removeprefix(_BRANCH_PREFIX)
-    if backup is None or not branch or branch == ref:
-        raise RewindRefusedError(
-            "no branch is checked out, or no rewind left a commit: no rewrite "
-            "is under way, and nothing changed"
-        )
-    if commit_of(REGROUP_REF_PREFIX + branch, root) != backup:
-        raise RewindRefusedError(
-            "the last rewind started no regroup of the branch checked out "
-            "here: no rewrite is under way, and nothing changed"
-        )
-    base = merge_base("HEAD", backup, root)
-    if base is None or is_ancestor_of_head(backup, root) is not False:
-        raise RewindRefusedError(
-            "the branch holds the commit the last rewind left: no rewrite is "
-            "under way, and nothing changed"
-        )
-    folded = tree_of(backup, root)
-    if any(commit.tree == folded for commit in range_commits(base, "HEAD", root)):
-        raise RewindRefusedError(
-            "a commit of the branch holds the tree the rewind left, so the "
-            "regroup is complete, and nothing changed. The undo line the rewind "
-            "printed returns the branch."
-        )
-    return backup
-
-
-def _require_nothing_in_the_way(root: Root) -> None:
-    """Refuse where a file lies at a path the current commit holds and the index lacks, since the discard would overwrite it."""
-    base = Path() if root is None else Path(root)
-    top = base / (_answer("rev-parse", "--show-cdup", root=root) or "")
-    gone = _checked(
-        *("diff", "--cached", "--name-only", "-z", "--no-renames"),
-        *("--diff-filter=D", "HEAD", "--"),
-        root=root,
-    )
-    for path in filter(None, gone.split("\0")):
-        if os.path.lexists(top / path):
-            raise RewindRefusedError(
-                "a file no commit holds lies where the current commit holds "
-                f"one, at {path!r}, and nothing changed. Move it, then run the "
-                "command again."
-            )
-
-
-def _tree_of_tracked_files(root: Root) -> str:
-    """Stage the working version of every file the index or the current commit names into a scratch index and return its tree."""
-    base = Path() if root is None else Path(root)
-    top = base / (_answer("rev-parse", "--show-cdup", root=root) or "")
-    held = (base / (git_path(_KEPT_INDEX, root) or _KEPT_INDEX)).resolve()
-    scratch = {"GIT_INDEX_FILE": str(held), "GIT_LITERAL_PATHSPECS": "1"}
-    _checked("read-tree", "HEAD", root=root, extra_env=scratch)
-    _checked("add", "-u", "--", str(top), root=root, extra_env=scratch)
-    committed = set(
-        _checked("ls-tree", "-r", "--name-only", "-z", "HEAD", root=root).split("\0")
-    )
-    staged = [
-        name
-        for name in _checked("ls-files", "-z", root=root).split("\0")
-        if name and name not in committed and (top / name).is_file()
-    ]
-    if staged:
-        added = _run(
-            *("add", "-f", "--pathspec-from-file=-", "--pathspec-file-nul"),
-            root=top,
-            extra_env=scratch,
-            stdin="\0".join(staged) + "\0",
-            errors="replace",
-        )
-        if added.returncode != 0:
-            raise GitError("add", added.stderr)
-    return _checked("write-tree", root=root, extra_env=scratch).strip()
-
-
-def _kept_before_the_discard(root: Root) -> str:
-    """Record the working version of every tracked file as a commit under DISCARDED_REF and return its id; refuse where that fails."""
-    earlier = commit_of(DISCARDED_REF, root)
-    try:
-        tree = _tree_of_tracked_files(root)
-        parents = [
-            name for commit in ("HEAD", earlier) if commit for name in ("-p", commit)
-        ]
-        kept = _checked(
-            *("commit-tree", tree, *parents, "-m", _DISCARDED_COMMIT),
-            root=root,
-            extra_env=_REHEARSAL_IDENTITY,
-        ).strip()
-        _checked("update-ref", DISCARDED_REF, kept, root=root)
-    except (GitError, OSError) as failure:
-        raise RewindRefusedError(
-            "the tracked files could not be kept as a commit, so nothing was "
-            "discarded and nothing moved"
-        ) from failure
-    return kept
-
-
-def _moved_back(backup: str, kept: str, root: Root) -> Rewind:
-    """Move the branch to the backup; a refusal or failure names the kept commit, since the discard has happened."""
-    try:
-        return rewind_unpublished_commits(backup, root)
-    except RewindError as failure:
-        raise RewindRefusedError(
-            f"the discard has happened, and the commit {kept} keeps what it "
-            f"took; the branch has not moved back: {failure}"
-        ) from failure
-
-
-def abandon_rewrite(root: Root = None) -> Abandoned:
-    """Give up a regroup that stopped after the rewind, and return the branch to the commit the rewind left.
-
-    Refused, with nothing changed, unless all of these hold:
-
-    - REWIND_BACKUP_REF names a commit, and the ref of the branch checked
-      out below REGROUP_REF_PREFIX names the same one: the last rewind
-      started a regroup of this branch.
-    - The branch does not hold that commit, and no commit it gained since
-      holds its tree: the regroup is unfinished.
-    - Git holds no merge, revert, rebase or bisect in progress.
-    - No remote-tracking branch reaches a commit the move would drop, and
-      every path the move writes takes a write.
-    - No file lies at a path the current commit holds and the index lacks:
-      the discard would overwrite it.
-    - The working version of every file the index or the current commit
-      names is written as a commit, and DISCARDED_REF names it. Git stages
-      it in a scratch index of its own inside the git folder; the real
-      index is not written. Its parents are the current
-      commit and the commit DISCARDED_REF named before, so the commits the
-      stopped rewrite made and every earlier kept commit stay reachable.
-
-    Then a cherry-pick in progress is ended, and the index and the tracked
-    files are set to the current commit. That discards what the stopped
-    picks staged or left in conflict, and any other change to a tracked
-    file or the index. The kept commit holds the working version of those
-    files. It does not hold a staged version that differs from the working
-    file, the content of a submodule, or a path marked skip-worktree. No
-    untracked file is written, removed or kept. The branch then moves to
-    the backup through rewind_unpublished_commits, and the backup ref and
-    the branch's regroup ref are removed, so a second call is refused.
-    Where that move is refused or fails, as on an untracked file in its
-    way or a changed submodule, the discard has happened; the error names
-    the kept commit, and the call can be repeated once the cause is gone.
-    A regroup finished by hand with another last tree reads as unfinished:
-    the command runs there, and the kept commit holds the branch's commits
-    and its tracked-file changes. Git runs the clean filter for each file
-    it keeps and the smudge or process filter for each path it writes. Raise RewindRefusedError on
-    a refusal, RewindFailedError when git did not make the move, GitError
-    when git fails.
-    """
-    backup = _rewrite_under_way(root)
-    _require_no_unfinished_operation(root, besides=_PICK_STATE)
-    _require_no_published_commit_dropped(backup, root)
-    _require_writable_paths(backup, root)
-    _require_nothing_in_the_way(root)
-    kept = _kept_before_the_discard(root)
-    _stop_a_pick(root)
-    _checked("read-tree", "--reset", "-u", "HEAD", root=root)
-    done = _moved_back(backup, kept, root)
-    for ref in (REWIND_BACKUP_REF, REGROUP_REF_PREFIX + done.branch):
-        _run("update-ref", "-d", ref, root=root, errors="replace")
-    return Abandoned(branch=done.branch, old=done.old, kept=kept)
+    return Rewind(branch=branch, old=old, backed_up=backup.returncode == 0)

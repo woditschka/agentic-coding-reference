@@ -204,7 +204,6 @@ ENTRY_MODULES = (
     "harness/core/scripts/agent-team/rehearse_regroup.py",
     "harness/core/scripts/agent-team/unpublished_range.py",
     "harness/core/scripts/agent-team/gate_checkout.py",
-    "harness/core/scripts/agent-team/abandon_rewrite.py",
 )
 
 
@@ -414,7 +413,6 @@ IMPORT_ALLOWED: dict[str, set[str]] = {
     "rehearse_regroup.py": {"check_regroup", "gitcall"},
     "unpublished_range.py": {"gitcall"},
     "gate_checkout.py": {"gitcall"},
-    "abandon_rewrite.py": {"gitcall"},
 }
 IMPORT_ENTRIES = ("handoff.py", "grading.py", "changeset.py")
 

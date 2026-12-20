@@ -282,6 +282,10 @@ class Operations(unittest.TestCase):
             "changed_paths": gitcall.changed_paths,
             "commit_authors": gitcall.commit_authors,
             "range_commits": gitcall.range_commits,
+            "range_log": gitcall.range_log,
+            "range_messages": gitcall.range_messages,
+            "commits_no_remote_holds": gitcall.commits_no_remote_holds,
+            "tags_in_range": gitcall.tags_in_range,
             "changed_path_listing": lambda a, b: gitcall.changed_path_listing(
                 Comparison(a, b), pair_renames=True
             ),
@@ -296,6 +300,35 @@ class Operations(unittest.TestCase):
                     with self.assertRaises(gitcall.GitError):
                         read(*pair)
                     self.assertFalse(written.exists())
+
+    def test_the_single_commit_reads_refuse_a_dash_led_or_empty_value_before_git(
+        self,
+    ):
+        with unittest.mock.patch.object(gitcall.subprocess, "run") as run:
+            for value in (AN_OPTION_VALUE, ""):
+                with self.subTest(value=value):
+                    self.assertFalse(gitcall.holds_path(value, "a-path"))
+                    with self.assertRaises(gitcall.GitError):
+                        gitcall.reached_by_a_ref(value)
+            run.assert_not_called()
+
+    def test_the_range_reads_of_a_feature(self):
+        self.git("tag", "marked", self.head)
+        self.git("update-ref", "refs/remotes/origin/main", self.base)
+
+        (logged,) = gitcall.range_log(self.base, self.head)
+        self.assertEqual(logged.commit, self.head)
+        self.assertEqual(logged.email, self.git("log", "-1", "--format=%ae"))
+        self.assertEqual(logged.subject, self.git("log", "-1", "--format=%s"))
+        self.assertIn(logged.subject, gitcall.range_messages(self.base, self.head))
+        self.assertEqual(
+            gitcall.commits_no_remote_holds(self.base, self.head), [self.head]
+        )
+        self.assertEqual(gitcall.tags_in_range(self.base, self.head), ["marked"])
+        self.assertTrue(gitcall.reached_by_a_ref(self.base))
+        self.assertEqual(gitcall.current_branch(), self.git("branch", "--show-current"))
+        self.assertFalse(gitcall.has_uncommitted_changes())
+        self.assertEqual(gitcall.configured_email(), self.git("config", "user.email"))
 
     def test_tree_of(self):
         self.assertEqual(

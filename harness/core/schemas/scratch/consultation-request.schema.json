@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "agentic-harness://schemas/scratch/consultation-request.schema.json",
   "title": "Requester→specialist handoff record (consultation-request)",
-  "description": "Single JSONL record appended to .scratch/handoff.jsonl when a specialist (typically feature-implementer in the inner TDD loop) needs a focused answer from another specialist (typically system-design-expert) or from the human (target \"human\", where the router halts for the root conversation) without advancing the pipeline. The router (handoff.py route) dispatches the target agent in consultation mode and returns control to the requester after the matching consultation-response is appended. Consultations preserve the requester's active state; they do not advance the pipeline stage.",
+  "description": "Single JSONL record appended to .scratch/handoff.jsonl when a specialist (typically feature-implementer in the inner TDD loop) needs a focused answer from another specialist (typically system-design-expert) or from the human (target \"human\", where the router halts for the root conversation) without advancing the pipeline. The router (handoff.py route) dispatches the target agent in consultation mode and returns control to the requester after the matching consultation-response is appended. The requester stops when it appends the request and is dispatched again with the response; a consultation does not advance the pipeline stage.",
   "type": "object",
   "required": [
     "type",

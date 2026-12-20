@@ -107,7 +107,7 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-12-12 | [codex-dev Confines the Codex CLI](2026-12-12-codex-dev-confines-codex-cli.md) | Accepted (the install floats on the newest release by the 2026-12-18 amendment) |
 | 2026-12-12 | [Prepare-Ship Rewinds Through a Guarded Command](2026-12-12-prepare-ship-rewinds-through-a-guarded-command.md) | Accepted (the move, the clean check, the detached HEAD, the backup and the failed move amended by [2026-12-12](2026-12-12-the-rewind-moves-by-a-checkout-that-overwrites-nothing.md)) |
 | 2026-12-12 | [The Battery Runs Marked Suites Beside Each Other](2026-12-12-the-battery-runs-marked-suites-beside-each-other.md) | Accepted |
-| 2026-12-12 | [The Rewind Moves by a Checkout That Overwrites Nothing](2026-12-12-the-rewind-moves-by-a-checkout-that-overwrites-nothing.md) | Accepted |
+| 2026-12-12 | [The Rewind Moves by a Checkout That Overwrites Nothing](2026-12-12-the-rewind-moves-by-a-checkout-that-overwrites-nothing.md) | Accepted (the recovery from a failed pick amended by [2026-12-20](2026-12-20-a-regroup-is-rehearsed-before-the-branch-moves.md)) |
 | 2026-12-12 | [The Skills Sit in `.agents/skills`, With a Copy for Claude Code](2026-12-12-the-skills-tree-follows-the-tools.md) | Accepted (decided by the owner on 2026-12-12) |
 | 2026-12-13 | [An Override Names an Agent of the Project](2026-12-13-an-override-names-an-agent-of-the-project.md) | Accepted |
 | 2026-12-14 | [The Bench Records Tagged Runs on Codex CLI and Mistral Vibe](2026-12-14-the-bench-records-tagged-runs-on-codex-cli-and-mistral-vibe.md) | Accepted |

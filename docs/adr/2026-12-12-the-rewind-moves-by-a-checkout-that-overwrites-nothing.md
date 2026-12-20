@@ -1,6 +1,8 @@
 # The Rewind Moves by a Checkout That Overwrites Nothing
 
-**Status:** Accepted
+**Status:** Accepted (the recovery from a failed pick amended by [2026-12-20](2026-12-20-a-regroup-is-rehearsed-before-the-branch-moves.md))
+
+> Amendment 2026-12-20 ([a regroup is rehearsed before the branch moves](2026-12-20-a-regroup-is-rehearsed-before-the-branch-moves.md)): the skill no longer types the discard after a failed pick. It stops and reports, and the user clears the stopped pick. The rewind and its one backup ref hold as written.
 
 ## Context
 

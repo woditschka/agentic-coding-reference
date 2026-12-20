@@ -10,7 +10,7 @@ The rule leaves commits of one concern apart. A fix that lands two commits after
 
 Lifting the rule raises two questions. A commit moved across others makes trees the range never had, so no gate has run on them. And a pick that does not apply stops the rewrite after the branch has moved, which the undo then has to repair.
 
-The rewrite's writes also have a reader outside the project. A plugin ships the engines, and a scanner and a reviewer judge what they can do. `gitcall.py` documents two writing operations. The skill types 15 git commands that read the range, and the picks and commits of the rewrite, with the project's commit hooks on.
+The rewrite's writes also have a reader outside the project. A plugin ships the engines, and a scanner and a reviewer judge what they can do. `gitcall.py` documents two writing operations. The skill types the git commands that read the range, and the picks and commits of the rewrite, with the project's commit hooks on.
 
 ## Options Considered
 
@@ -18,7 +18,8 @@ The rewrite's writes also have a reader outside the project. A plugin ships the 
 2. **Allow a move where the commits touch no common path.** Rejected: one changelog file is common to every commit that carries a changelog line. Disjoint paths also do not show that the new tree builds.
 3. **Allow any move, and gate the final tree alone.** Rejected: every commit ships, and bisect lands on the ones no gate ran on.
 4. **Run the whole rewrite through `gitcall.py`, the picks and commits included.** Rejected: the module turns git hooks off, so the commits that ship would skip the project's commit hooks.
-5. **Rehearse from git objects, gate each new tree, then rewrite as before.** Chosen.
+5. **Add a command that gives a stopped rewrite up.** It would end the pick, discard what it staged and return the branch. Rejected: five review rounds each found a state in which it lost a file no commit held. A discard is safe only where someone knows what else lies in the tree, and [the guarded rewind](2026-12-12-prepare-ship-rewinds-through-a-guarded-command.md) rejected a wider command for that reason.
+6. **Rehearse from git objects, gate each new tree, then rewrite as before.** Chosen.
 
 ## Decision
 
@@ -31,7 +32,7 @@ The rewrite's writes also have a reader outside the project. A plugin ships the 
 - **The rehearsal names each group's tree as kept or new.** A kept tree is one the range had. A new one takes one run of the project's gate, in a checkout of the rehearsed commit, before the branch moves. A red gate ends that move.
 - **The gate runs in a checkout the module makes and removes.** `gitcall.add_gate_checkout` checks a rehearsed commit out into a new folder with no hook run. It accepts only a commit that carries the rehearsal's identity and that no ref reaches. `remove_gate_checkout` removes only a folder git lists as a detached worktree at such a commit.
 - **The precondition and the inventory are one read-only command.** `unpublished_range.py` prints the two boundaries, each commit and each ADR touched, or the one reason the range cannot be regrouped. The typed git that changes history is the commits alone, where the project's hooks run.
-- **A stopped rewrite is given up by one command.** `gitcall.abandon_rewrite` ends a pick in progress, discards what the picks staged, and returns the branch to the commit the rewind left. A rewind that starts a regroup records the commit it left under the branch's name. The recovery refuses unless that branch is checked out and no commit it gained holds the tree the rewind left. It refuses where a file lies at a path the discard would write. Before it discards, it writes the working version of every tracked file as a commit under `refs/prepare-ship/discarded`, which bounds what a mistaken call can lose. It removes the backup when done.
+- **A stopped rewrite stops the skill.** The skill discards nothing. It reports the stopped command, `git status`, and the undo line of the rewind, and the user clears the stopped pick.
 - **The confirmation states the cost.** It shows the number of new trees, each one gate run.
 - **The rewrite stays typed git.** The rewind command moves the branch back, and the picks and commits follow the plan with the project's hooks on, as before.
 - **A check holds the rewrite to the rehearsal.** `check_regroup.py` passes when each rewritten commit holds the tree of the rehearsed commit at its place, every range commit is picked once, and the last tree equals the folded tip's. Every requirement id the range's messages named is in the rewritten ones. A commit hook that changes a file fails it, and so do picks that differ from the plan.
@@ -42,17 +43,19 @@ The rewrite's writes also have a reader outside the project. A plugin ships the 
 **Positive**
 
 - A fix ships inside the commit it fixes, whatever lies between them.
-- Every commit that ships holds a tree the range had, or one the gate passed before the branch moved.
+- Every commit that ships holds a tree the range had, or one the rehearsal built, which the check proves. Each new tree takes a gate run before the branch moves.
 - A plan that cannot be picked or committed is found before the branch moves.
-- The module gains three writing operations. The rehearsal writes objects no ref names and starts no program. The gate checkout makes one folder and removes only a worktree at a rehearsed commit. The recovery discards only where the regroup's refs say a regroup of the branch is unfinished, and keeps the tracked files it resets as a commit. It cannot tell a regroup finished by hand with another last tree from a stopped one.
-- The skill no longer types the 15 git commands of its precondition and inventory, the two worktree commands, or the three of its recovery. Each refusal is a tested rule.
+- The module gains two writing operations. The rehearsal writes objects no ref names and starts no program. The gate checkout makes one folder and removes only a worktree at a rehearsed commit.
+- The skill no longer types the git commands of its precondition and inventory, and it types no discard. Each refusal of the three commands that replace them is a tested rule.
 
 **Negative**
 
-- The module holds five writing operations where it held two, and a reviewer of the plugin reads each. A project with unusual git habits meets a refusal in code where a typed command could be adapted.
+- The module holds four writing operations where it held two, and a reviewer of the plugin reads each. A project with unusual git habits meets a refusal in code where a typed command could be adapted.
 - Each new tree costs one gate run. At the root that is about 10 minutes a tree.
 - The rehearsal needs git 2.45 or later: `merge-tree` takes a merge base from 2.40, and lazy fetch is off from 2.45. It also refuses a repository with a merge driver configured. In both cases the fold ships and no regroup runs, the contiguous one included.
-- The typed rewrite can still stop after the branch has moved: an untracked file lies where a pick writes, or a commit hook refuses. The undo returns to the folded commit.
+- The typed rewrite can still stop after the branch has moved: an untracked file lies where a pick writes, or a commit hook refuses. The skill stops there, and the user clears the stopped pick before the undo returns to the folded commit.
+- The rehearsal merges content as stored. A project that sets `merge.renormalize`, or keeps attributes outside the tree, can see a typed pick differ from it. The check finds that after the branch has moved.
+- A gate that commits inside its checkout leaves a folder the removal refuses. The user removes it.
 - The gate runs in a fresh checkout. A gate that needs a file git ignores cannot judge a new tree, and that move is not made.
 - The gate runs the code of a tree no commit of the range held. The range has one author, the user, which the skill's precondition checks.
 - The checkout for the gate runs no hook, so a project whose gate relies on a `post-checkout` hook sees a tree without its effect. The project's filters run.
@@ -62,14 +65,14 @@ The rewrite's writes also have a reader outside the project. A plugin ships the 
 
 ## Implementation
 
-- `harness/core/scripts/agent-team/gitcall.py`: `rehearsed_commits`, `add_gate_checkout`, `remove_gate_checkout`, `abandon_rewrite`, and the range readers.
-- `harness/core/scripts/agent-team/unpublished_range.py`, `rehearse_regroup.py`, `gate_checkout.py`, `check_regroup.py`, `abandon_rewrite.py`: the five commands, each with its suite under `tests/`.
+- `harness/core/scripts/agent-team/gitcall.py`: `rehearsed_commits`, `add_gate_checkout`, `remove_gate_checkout`, and the range readers.
+- `harness/core/scripts/agent-team/unpublished_range.py`, `rehearse_regroup.py`, `gate_checkout.py`, `check_regroup.py`: the four commands, each with its suite under `tests/`.
 - `harness/core/.claude/skills/prepare-ship/SKILL.md`: the precondition, steps 1, 2 and 4 to 7, two bindings, the rule on the trees that ship.
 - `.claude/skills/prepare-ship/SKILL.md`: the root's gate for a new tree and its rehearsal checkout.
-- `harness/marketplace/plugin-security.md`, `docs/harness-system-design.md`: the three new writing operations.
+- `harness/marketplace/plugin-security.md`, `docs/harness-system-design.md`: the two new writing operations.
 
 ## References
 
 - [2026-06-07-the-decision-log](2026-06-07-the-decision-log.md) — the draft fold, whose contiguous groups this decision replaces
 - [2026-12-12-prepare-ship-rewinds-through-a-guarded-command](2026-12-12-prepare-ship-rewinds-through-a-guarded-command.md) — the rewind the rewrite still starts with, and why the picks stay typed
-- [2026-12-12-the-rewind-moves-by-a-checkout-that-overwrites-nothing](2026-12-12-the-rewind-moves-by-a-checkout-that-overwrites-nothing.md) — the module's contract for an operation that writes
+- [2026-12-12-the-rewind-moves-by-a-checkout-that-overwrites-nothing](2026-12-12-the-rewind-moves-by-a-checkout-that-overwrites-nothing.md) — the module's contract for an operation that writes, and the recovery this decision amends

@@ -71,6 +71,7 @@ python3 scripts/agent-team/unpublished_range.py --published <PUB> \
 reads git and the docs and changes nothing. It exits 1 with one reason, and the skill
 ends with that report, unless all of these hold:
 
+- **The top folder.** The command runs from the repository's top folder.
 - **A clean tree.** No file, tracked or not, and no index entry differs from
   HEAD.
 - **A branch.** A detached HEAD stops.
@@ -212,10 +213,10 @@ not survive between tool calls, and an unset one is an empty argument.
      terminal goes through `cat -v`, so a control byte shows instead of acting.
 
    Then rehearse the grouping. Write the plan with the file tool to
-   `<MSGDIR>/plan`: one line a group, the full ids of its commits in pick
-   order, separated by spaces, as the inventory printed them, with
-   `<FOLDED>` added where step 3 made a fold commit. The messages are `<MSGDIR>/group-<n>.msg`, counted
-   from 1.
+   `<MSGDIR>/plan`, one line a group. A line holds the full ids of the
+   group's commits in pick order, separated by spaces, as the inventory
+   printed them. `<FOLDED>` is added where step 3 made a fold commit. The
+   messages are `<MSGDIR>/group-<n>.msg`, counted from 1.
 
    ```bash
    python3 scripts/agent-team/rehearse_regroup.py --base <B> --folded <FOLDED> \
@@ -228,8 +229,7 @@ not survive between tool calls, and an unset one is an empty argument.
    `group <n> <commit> tree <tree> kept` or `new`. `kept` is a tree the
    range had; `new` is one it never had. The closing line names the last
    rehearsed commit after `up to`: that id is `<TRIED>`. It exits 0 only
-   then. Any other outcome exits 1 with nothing moved, and its message says
-   which:
+   then. A refusal exits 1 with nothing moved, and its message says which:
 
    - **"does not apply cleanly in the order the plan gives it".** The named
      commit depends on one the plan puts after it. Keep the two in range
@@ -268,7 +268,8 @@ not survive between tool calls, and an unset one is an empty argument.
    `add` checks out a commit no ref reaches, into a folder that does not
    exist yet, and runs no hook. `remove` takes the folder away with what the
    gate left in it, and refuses any folder that is no such checkout. Run it
-   after a red gate as well.
+   after a red gate as well. A gate that commits inside the checkout leaves a
+   folder `remove` refuses: report the folder, and the user removes it.
 
    The gate runs the code of a tree no commit of the range held. It is still
    the user's own unpushed work, which the precondition's single author
@@ -283,7 +284,7 @@ not survive between tool calls, and an unset one is an empty argument.
    Then the rewrite, with literal SHAs and the picks of the plan:
 
    ```bash
-   python3 scripts/agent-team/rewind_unpublished_commits.py --to <B> --starts-regroup
+   python3 scripts/agent-team/rewind_unpublished_commits.py --to <B>
    git cherry-pick --no-commit <c1> <c2>      # group 1, in plan order
    git commit -F <MSGDIR>/group-1.msg --date='<author date of c2>'
    # repeat per group, each line of the plan in order
@@ -317,38 +318,20 @@ not survive between tool calls, and an unset one is an empty argument.
    The rehearsal made the same picks from the stored content. A pick or a
    commit that stops here has one of three causes: the typed picks differ
    from the plan, an untracked file lies where a pick writes, or a commit
-   hook refused. One command gives the rewrite up, then the skill returns to
-   step 4:
+   hook refused. The skill stops there and discards nothing: the branch
+   holds the groups committed so far, and the index holds the stopped pick.
+   Report to the user:
 
-   ```bash
-   python3 scripts/agent-team/abandon_rewrite.py
-   ```
+   - the command that stopped and git's words, through `cat -v`;
+   - `git status`;
+   - the undo line the rewind printed, which returns the branch to
+     `<FOLDED>` once the tracked files are clean;
+   - that `git cherry-pick --abort`, or `git restore --staged --worktree`
+     on the paths `git status` names, clears the stopped pick. The user
+     runs it: only the user knows whether a file there holds other work.
 
-   It ends a pick in progress, discards what the stopped picks staged or
-   left in conflict, and returns the branch to `<FOLDED>`. It writes and
-   removes no untracked file. It refuses unless the last rewind started a
-   regroup of this branch and no commit since holds the tree of
-   `<FOLDED>`. Before it discards, it records the working version of
-   every tracked file as a commit under `refs/prepare-ship/discarded` and
-   prints its id. Its outcomes:
-
-   - **Back at the commit the rewind left.** Report the id of the kept
-     commit, then return to step 4.
-   - **"the regroup is complete".** Every group is committed. The undo line
-     the rewind printed returns the branch.
-   - **"lies where the current commit holds one".** Nothing changed. Move
-     the file it names and run the command again.
-   - **"the discard has happened".** The message names the kept commit and
-     git's reason, such as an untracked file in the way. Report both, clear
-     the cause, and run the command again; the kept commits chain.
-   - **"a merge is in progress", or another operation.** The user finishes
-     or aborts it; nothing was discarded.
-   - **Any other refusal.** Stop the skill and report the message and
-     `git status` to the user.
-
-   A failed commit hook stops the skill the same way; never `--no-verify`.
-   The backup ref holds one commit, and each rewind replaces it: undo a
-   rewrite before starting another.
+   Never `--no-verify`. The backup ref holds one commit, and each rewind
+   replaces it: undo a rewrite before starting another.
 
 7. **Verify and report.** The first command prints the range as it stands
    now; its `head` line is `<NEW>`.
@@ -359,14 +342,15 @@ not survive between tool calls, and an unset one is an empty argument.
      --rehearsed <NEW> --plan <MSGDIR>/plan --gated-by <TRIED>
    ```
 
-   The check holds the rewrite to the rehearsal. It passes when each commit
-   holds the tree the rehearsed commit at its place holds, the last tree is
-   the tree of `<FOLDED>`, every REQ id the range named is in the rewritten
-   messages, and no file differs from HEAD. It fails where the picks differ
+   The check holds the rewrite to the rehearsal. It passes when all of
+   these hold: each commit has the tree of the rehearsed commit at its
+   place, the last tree is the tree of `<FOLDED>`, every REQ id the range
+   named is in the rewritten messages, and no file differs from HEAD. It fails where the picks differ
    from the plan or a commit hook changed a file, since that tree met no
-   gate. Where it fails, `abandon_rewrite.py` returns the branch to
-   `<FOLDED>`, as in step 6. The check
-   reads trees; that the gate passed on each `new` one is step 6's.
+   gate. Where it fails, the undo line the rewind printed returns the branch
+   to `<FOLDED>`; a file a hook changed is reported first, as in step 6.
+   The check reads trees. That the gate passed on each `new` tree is the
+   skill's own account of step 6, and the report states each gate result.
 
    Without a regroup the check does not run. Report the commits before and after, the ADR
    files folded, each `new` tree with its gate result, and `<FOLDED>` and
@@ -392,8 +376,8 @@ not survive between tool calls, and an unset one is an empty argument.
 
 ## Rules
 
-- The range is read, rehearsed, checked out, rewound and given up through
-  the skill's commands. The typed git that changes history is the commits
+- The range is read, rehearsed, checked out and rewound through the
+  skill's commands. The typed git that changes history is the commits
   themselves, where the project's hooks run: the fold commit, the picks and
   the group commits. The fold types `git fetch`, a file search, the staging
   of its edits, and the discard of one edit.
@@ -401,12 +385,13 @@ not survive between tool calls, and an unset one is an empty argument.
   `--force-with-lease`, `--no-verify`, `reset`, `rebase`, `filter-branch`,
   `filter-repo`, `--amend`, `clean`, `stash`, `add -A`, `add .`, or
   `commit -a`. The branch moves backwards through
-  `rewind_unpublished_commits.py` and `abandon_rewrite.py` alone.
+  `rewind_unpublished_commits.py` alone.
 - The push is the user's: `git push` by hand. `/ship-it` stops on a clean tree.
 - The regroup is cherry-picks of whole commits. A rebuild that stages by
   path loses rename sources and force-added ignored files.
 - Every commit that ships holds a tree the range had, or one the rehearsal
-  built and step 6 gated.
+  built. The check proves that; the gate run on each new tree is step 6's,
+  and the report states its result.
 - Literal SHAs in every command. No shell variable crosses a tool call.
 - One confirmation of the grouping that ships, before the rewrite. The skill
   proposes the grouping; the user sets the count.

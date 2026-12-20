@@ -256,6 +256,15 @@ class RecordValidation(unittest.TestCase):
             [f"$.retry: {below} below minimum {RETRY_MIN}"],
         )
 
+    def test_a_number_json_cannot_write_is_no_number(self):
+        schema = {"type": "number", "minimum": 0, "maximum": 1}
+
+        for value in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(value=value):
+                self.assertTrue(validate_record(value, schema))
+        self.assertEqual(validate_record(0.5, schema), [])
+        self.assertEqual(validate_record(10**400, {"type": "number"}), [])
+
     def test_an_integer_above_the_maximum_is_a_violation(self):
         above = RETRY_MAX + 1
 

@@ -1,5 +1,6 @@
 """The rehearsal run as a project runs it: the commits it builds, what it names new, and what it leaves alone."""
 
+import os
 import shutil
 import subprocess
 import sys
@@ -22,8 +23,8 @@ def _git_version() -> tuple[int, int]:
 
 
 @unittest.skipIf(
-    shutil.which("git") is None or _git_version() < (2, 40),
-    "git 2.40 or later required: older git has no merge-tree --merge-base",
+    shutil.which("git") is None or _git_version() < (2, 45),
+    "git 2.45 or later required: the rehearsal refuses an older git",
 )
 class ARehearsal(unittest.TestCase):
     """A range of three commits over two files: a change, another file, a fix of the change."""
@@ -309,6 +310,69 @@ class ARehearsal(unittest.TestCase):
         )
         self.assertEqual(check.returncode, 1)
         self.assertIn("is not the commit checked out", check.stderr)
+
+
+@unittest.skipIf(shutil.which("git") is None, "git required")
+class AnOlderGit(unittest.TestCase):
+    """A git that names version 2.44, first on the PATH."""
+
+    def test_the_rehearsal_is_refused_and_writes_nothing(self):
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        repo = Path(holder.name).resolve() / "repo"
+        older = Path(holder.name).resolve() / "bin"
+        repo.mkdir()
+        older.mkdir()
+        real = shutil.which("git")
+        (older / "git").write_text(
+            "#!/bin/sh\n"
+            "for word; do last=$word; done\n"
+            '[ "$last" = version ] && { echo "git version 2.44.0"; exit 0; }\n'
+            f'exec "{real}" "$@"\n',
+            encoding="utf-8",
+        )
+        (older / "git").chmod(0o755)
+        ids = []
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        for text in ("a\n", "a\nb\n"):
+            (repo / "one.txt").write_text(text, encoding="utf-8")
+            for args in (
+                ["add", "-A"],
+                [
+                    *("-c", "user.name=t", "-c", "user.email=t@example.invalid"),
+                    *("-c", "commit.gpgsign=false", "commit", "-qm", "change"),
+                ],
+            ):
+                subprocess.run(["git", *args], cwd=repo, check=True)
+            ids.append(
+                subprocess.run(
+                    ["git", "rev-parse", "HEAD"],
+                    cwd=repo,
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                ).stdout.strip()
+            )
+        notes = Path(holder.name).resolve() / "notes"
+        notes.mkdir()
+        (notes / "plan").write_text(ids[1] + "\n", encoding="utf-8")
+        (notes / "group-1.msg").write_text("change\n", encoding="utf-8")
+        done = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(ENTRY),
+                *("--base", ids[0], "--folded", ids[1]),
+                *("--plan", str(notes / "plan"), "--messages", str(notes)),
+            ],
+            cwd=repo,
+            capture_output=True,
+            text=True,
+            check=False,
+            env={**os.environ, "PATH": f"{older}{os.pathsep}{os.environ['PATH']}"},
+        )
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("needs git 2.45 or later", done.stderr)
 
 
 if __name__ == "__main__":

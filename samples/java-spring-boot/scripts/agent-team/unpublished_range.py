@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Print the range a feature has not published, or the reason it cannot be regrouped.
 
-  python3 scripts/agent-team/unpublished_range.py [--published <ref>] [--adr-dir <folder>]
+  python3 scripts/agent-team/unpublished_range.py [--published <ref>]
+      [--adr-dir <folder>] [--docs <path>]...
 
 The published ref is the remote's default branch, `origin/HEAD` unless named.
 The command prints, one fact a line:
