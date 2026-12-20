@@ -3,7 +3,7 @@
   "plugins": {
     "agent-team-generic": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "cf565c53bd6908004efa44cc49b369b1d8a9459b71e98f3c95649557a9b1a488",
+      "digest": "7d38b35981e2d82d3fb82fec34be54acd66f98c0c7cd554bd3d753f5a62995bf",
       "findings": {
         "AS1 init/core/.codex/config.toml": 1,
         "AS1 registry.py": 1,
@@ -59,7 +59,7 @@
     },
     "agent-team-go": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "5b984b476fbbe0b29804901edb502ed4fe9dd247db4d2117c12c53840f48ed30",
+      "digest": "20e60826c9dd9bddf3ed7efb766b7bac247e508ef3419dde2d1c006262ccadc6",
       "findings": {
         "AS1 init/core/.codex/config.toml": 1,
         "AS1 registry.py": 1,
@@ -117,7 +117,7 @@
     },
     "agent-team-spring-boot": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "b212ab36c4b353afe2be23a4729790e027a45a81a3c77a4a938ce8c9ef1e17e9",
+      "digest": "c856324b451d4211271aa5458b2f5512a3c8dd00d548864a481721bc562545e0",
       "findings": {
         "AS1 init/core/.codex/config.toml": 1,
         "AS1 registry.py": 1,

@@ -8,6 +8,7 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 
 ## [Unreleased]
 
+- `/prepare-ship` groups commits of one concern that other commits lie between. It rehearses the regroup before the branch moves, and runs the gate on each tree the regroup newly makes. The regroup needs git 2.45 or later and a repository with no merge driver configured; elsewhere the folds are kept and no regroup runs.
 - The implementer is told that a consultation request ends its dispatch. On Mistral Vibe one waited 15 minutes for an answer that cannot arrive while it runs.
 - Codex CLI is no longer marked experimental. All 30 recorded eval runs on v0.6.5 and v0.7.1 passed, in headless sessions; no interactive session has run. Known gaps: [cross-tool strategy](docs/cross-tool-strategy.md#codex-cli-known-gaps).
 

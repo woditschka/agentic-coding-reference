@@ -6,8 +6,9 @@ description: >-
   prepare-ship skill (harness/core/.claude/skills/prepare-ship/SKILL.md),
   stating the root's bindings: the ADR index renderer, the quick battery or
   propagate-harness, the project history, and the battery as the green gate.
-  ADR drafts fold to one ADR per decision; the commits regroup, whole commits
-  in contiguous runs, into one per concern after one confirmation. Closes
+  ADR drafts fold to one ADR per decision; the commits regroup, as whole
+  commits, into one per concern after one confirmation, and each tree the
+  regroup newly makes passes the battery before the branch moves. Closes
   with the feature verdict: /audit-harness over the range. Never
   rewrites a pushed commit, never pushes. Run on a clean tree once the
   feature's last commit has landed, before /release-version. Root-only
@@ -23,8 +24,8 @@ metadata:
 The procedure is the core skill's
 ([`harness/core/.claude/skills/prepare-ship/SKILL.md`](../../../harness/core/.claude/skills/prepare-ship/SKILL.md)):
 precondition, inventory, fold, group, confirm once, rewrite, verify, verdict. This
-front-end states the root's values for the six bindings the core skill names,
-seven further names the procedure uses at the root, and the additions the
+front-end states the root's values for the eight bindings the core skill names,
+eight further names the procedure uses at the root, and the additions the
 root's own docs need
 ([the publication-boundary ADR](../../../docs/adr/2026-06-07-the-decision-log.md)).
 
@@ -40,6 +41,9 @@ root's own docs need
 | the published ref, `<PUB>` | `origin/HEAD`, which resolves to `origin/main` |
 | the green gate at HEAD | the battery, green at every commit under the maintainer loop's tier 0 and enforced at push. Tier 1 on the substantive commits is the owner's (maintainer loop step 3) |
 | the rewind command, in steps 3 and 6 | `python3 harness/core/scripts/agent-team/rewind_unpublished_commits.py --to <commit>` on every call: the root holds no `scripts/agent-team/` |
+| the range, rehearsal, gate checkout and check commands | `python3 harness/core/scripts/agent-team/unpublished_range.py`, and `rehearse_regroup.py`, `gate_checkout.py`, `check_regroup.py` and `abandon_rewrite.py` in the same folder, with the core skill's options. `--docs` names `docs`, `AGENTS.md` and `harness/core/.claude/skills` |
+| the gate for a new tree | `harness/propagate-harness.sh` inside the checkout, about 10 minutes a tree. It passes when the battery is green and `git status --porcelain` prints nothing afterwards: a tree whose derived files differ from its source is red |
+| the rehearsal checkout, `<TRYDIR>` | a folder in the session's temporary directory. The gate checkout command and the gate run outside the command sandbox, which keeps git's worktree records read-only |
 | where step 6 runs | Outside the command sandbox, all of it, when the range touches a folder the sandbox denies, such as `.claude/skills/`. The rewind refuses such a range inside the sandbox and names the folder. The picks, the commits and the recovery write the same paths |
 | the `next` skill's REQ ids | none; the root has no PRD |
 | the attribution trailer | the `Co-Authored-By` line the root commit convention requires |

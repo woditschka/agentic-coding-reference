@@ -34,15 +34,35 @@ Reading, the files:
 Reading, the change between two objects:
     changed_paths, changed_path_listing, line_counts, patch.
 
-Writing, two operations, and no other operation writes anything:
+Reading, a range of commits:
+    range_commits, range_log, range_messages, commits_no_remote_holds,
+    tags_in_range, holds_path, reached_by_a_ref, current_branch,
+    has_uncommitted_changes, configured_email.
+
+Writing, five operations, and no other operation writes anything:
     tree_of_working_copy stages the working tree into a scratch index and
     writes the blob and tree objects into the repository's object store. The
     repository's index and working tree stay unchanged.
+    rehearsed_commits builds the commits a regroup would make and writes
+    their blob, tree and commit objects into the object store. No ref, index
+    or working file changes, no ref names what it writes, and it starts no
+    merge driver and no filter.
+    add_gate_checkout and remove_gate_checkout, one operation in two halves,
+    check a rehearsed commit out into a new folder and remove that folder.
+    The folder is a worktree of the repository at a commit no ref reaches;
+    no branch and no ref of the repository changes, and no hook runs. Git
+    keeps the folder's own HEAD beside its other worktree records.
     rewind_unpublished_commits moves the current branch, the index and the
     working tree back to an earlier commit, the only operation that moves a
     branch. It refuses before anything moves unless every check of its
     docstring holds, moves with a checkout that overwrites no file outside
     a commit, and records the commit it left under REWIND_BACKUP_REF.
+    abandon_rewrite gives up a regroup that stopped after the rewind: it
+    ends a cherry-pick in progress, discards what the picks staged, and
+    returns the branch to the commit the rewind left. It refuses unless the
+    last rewind started a regroup of the branch checked out and that
+    regroup is unfinished. Before it discards, it writes the working tree
+    as a commit and names it with DISCARDED_REF.
 """
 
 import sys
@@ -112,12 +132,46 @@ _NOT_AN_ANCESTOR = 1
 _NONE_IGNORED = 1
 # check-ignore --verbose -z prints four fields a path: source, line, pattern, path.
 _RULE_FIELDS = 4
+# A range line holds a commit and its tree, then the parents.
+_COMMIT_AND_TREE = 2
+# A logged commit holds an id, an address, a date and a subject.
+_LOGGED_FIELDS = 4
+# merge-tree answers 1 when the two sides do not merge cleanly.
+_NOT_A_CLEAN_MERGE = 1
+# A rehearsed commit is read for its tree alone, so its message and its
+# identity are fixed: no file and no user setting reaches it.
+_REHEARSED_COMMIT = "rehearsed"
+_REHEARSAL_IDENTITY = {
+    "GIT_AUTHOR_NAME": "rehearsal",
+    "GIT_AUTHOR_EMAIL": "rehearsal@invalid",
+    "GIT_COMMITTER_NAME": "rehearsal",
+    "GIT_COMMITTER_EMAIL": "rehearsal@invalid",
+}
+# The first git on which every guard of the rehearsal holds: lazy fetch is
+# off from 2.45, and merge-tree takes a merge base and an attribute source
+# from 2.40 and 2.41.
+REHEARSAL_NEEDS_GIT = (2, 45)
+# `git version` prints "git version <number>"; the number is the third word.
+_VERSION_WORD = 2
+_MERGE_DRIVER_KEYS = r"^merge\..*\.driver$"
+# git config answers 1 when no key matches.
+_NO_SUCH_KEY = 1
 # git would read a dash-led revision as an option, and an empty one as HEAD or
 # as nothing, depending on the command.
 _REFUSED_REVISION = "a revision is empty or begins with a dash, so git was not run"
 
 # Where the rewind records the commit it leaves. One ref, replaced by each run.
 REWIND_BACKUP_REF = "refs/prepare-ship/backup"
+# Under this prefix, a ref named after a branch holds the commit that branch
+# left when a rewind started its regroup.
+REGROUP_REF_PREFIX = "refs/prepare-ship/regroup/"
+# The commit that holds what the last abandon_rewrite discarded.
+DISCARDED_REF = "refs/prepare-ship/discarded"
+_DISCARDED_COMMIT = "discarded by abandon_rewrite"
+# The scratch index git stages the kept commit in, inside the git folder.
+_KEPT_INDEX = "prepare-ship-index"
+# The state a cherry-pick keeps, which abandon_rewrite ends itself.
+_PICK_STATE = ("CHERRY_PICK_HEAD", "sequencer")
 # The rewind takes a full SHA-1 commit id and no other spelling of a commit.
 _FULL_COMMIT_ID = re.compile(r"[0-9a-f]{40}")
 # A branch's full ref name starts with this; the short form git prints can
@@ -164,12 +218,46 @@ class RewindFailedError(RewindError):
         self.head = head
 
 
+class RegroupRefusedError(RuntimeError):
+    """A regroup the rehearsal did not build; the message is the reason."""
+
+
+class Abandoned(NamedTuple):
+    """A regroup given up: the branch that moved back, the commit it left, and the commit that keeps what was discarded."""
+
+    branch: str
+    old: str
+    kept: str
+
+
 class Rewind(NamedTuple):
-    """A finished rewind: the branch that moved, the commit it left, and whether REWIND_BACKUP_REF names that commit."""
+    """A finished rewind: the branch that moved, the commit it left, whether REWIND_BACKUP_REF names that commit, and whether the branch's regroup ref is as the call asked."""
 
     branch: str
     old: str
     backed_up: bool
+    marked: bool = True
+
+
+class CheckoutRefusedError(RuntimeError):
+    """A gate checkout that was not made or not removed; the message is the reason."""
+
+
+class LoggedCommit(NamedTuple):
+    """One commit as a log shows it: its id, its author's address, its author date and its subject."""
+
+    commit: str
+    email: str
+    date: str
+    subject: str
+
+
+class RangeCommit(NamedTuple):
+    """One commit of a range: its id, its tree and its parents."""
+
+    commit: str
+    tree: str
+    parents: tuple[str, ...]
 
 
 class IgnoreRule(NamedTuple):
@@ -467,6 +555,338 @@ def commit_authors(base: str, tip: str, root: Root = None) -> list[str]:
     return [author for author in log.splitlines() if author]
 
 
+def range_commits(base: str, tip: str, root: Root = None) -> list[RangeCommit]:
+    """Return the commits reachable from the tip and not from the base, oldest first; raise GitError when git fails or either is empty or dash-led."""
+    if _refused(base, tip):
+        raise GitError("log", _REFUSED_REVISION)
+    log = _checked("log", "--reverse", "--format=%H %T %P", f"{base}..{tip}", root=root)
+    return [
+        RangeCommit(fields[0], fields[1], tuple(fields[2:]))
+        for fields in (line.split() for line in log.splitlines())
+        if len(fields) >= _COMMIT_AND_TREE
+    ]
+
+
+def current_branch(root: Root = None) -> str | None:
+    """Return the name of the branch checked out; None on a detached HEAD or when git fails."""
+    ref = _answer("symbolic-ref", "--quiet", "HEAD", root=root)
+    if ref is None or not ref.startswith(_BRANCH_PREFIX):
+        return None
+    return ref.removeprefix(_BRANCH_PREFIX)
+
+
+def has_uncommitted_changes(root: Root = None) -> bool:
+    """Return whether any file, tracked or not, or the index differs from HEAD; raise GitError when git fails."""
+    status = _checked("status", "--porcelain", "--ignore-submodules=none", root=root)
+    return bool(status.strip())
+
+
+def configured_email(root: Root = None) -> str | None:
+    """Return the address git's configuration gives the user; None when it gives none."""
+    return _answer("config", "user.email", root=root)
+
+
+def commits_no_remote_holds(base: str, tip: str, root: Root = None) -> list[str]:
+    """Return the commits of a range that no remote-tracking branch reaches; raise GitError when git fails or either end is empty or dash-led."""
+    if _refused(base, tip):
+        raise GitError("rev-list", _REFUSED_REVISION)
+    listing = _checked(
+        "rev-list", tip, f"^{base}", "--not", "--remotes", "--", root=root
+    )
+    return listing.split()
+
+
+def tags_in_range(base: str, tip: str, root: Root = None) -> list[str]:
+    """Return the tags that name a commit reachable from the tip and not from the base; raise GitError when git fails or either end is empty or dash-led."""
+    if _refused(base, tip):
+        raise GitError("tag", _REFUSED_REVISION)
+    listing = _checked("tag", "--merged", tip, "--no-merged", base, root=root)
+    return listing.split()
+
+
+def range_log(base: str, tip: str, root: Root = None) -> list[LoggedCommit]:
+    """Return each commit of a range with its author's address, author date and subject, oldest first; raise GitError when git fails or either end is empty or dash-led."""
+    if _refused(base, tip):
+        raise GitError("log", _REFUSED_REVISION)
+    log = _checked(
+        "log",
+        "--reverse",
+        "-z",
+        "--format=%H%x1f%ae%x1f%aI%x1f%s",
+        f"{base}..{tip}",
+        root=root,
+    )
+    rows = (entry.split("\x1f") for entry in log.split("\0") if entry)
+    return [LoggedCommit(*row) for row in rows if len(row) == _LOGGED_FIELDS]
+
+
+def range_messages(base: str, tip: str, root: Root = None) -> str:
+    """Return the message of every commit of a range; raise GitError when git fails or either end is empty or dash-led."""
+    if _refused(base, tip):
+        raise GitError("log", _REFUSED_REVISION)
+    return _checked("log", "--format=%B", f"{base}..{tip}", root=root)
+
+
+def holds_path(revision: str, path: str, root: Root = None) -> bool:
+    """Return whether the revision's tree holds the repository-relative path; False when it holds none, git fails, or the revision is empty or dash-led."""
+    if _refused(revision) or not path or ":" in revision:
+        return False
+    return _run("cat-file", "-e", f"{revision}:{path}", root=root).returncode == 0
+
+
+def reached_by_a_ref(commit: str, root: Root = None) -> bool:
+    """Return whether a branch, a tag, any other ref or HEAD reaches the commit; raise GitError when git fails or the commit is empty or dash-led."""
+    if _refused(commit):
+        raise GitError("for-each-ref", _REFUSED_REVISION)
+    named = _checked("for-each-ref", "--count=1", "--contains", commit, root=root)
+    return bool(named.strip()) or is_ancestor_of_head(commit, root) is not False
+
+
+# --- The rehearsal of a regroup: writes objects, moves nothing ---
+
+
+def _picked_onto(tip: str, commit: str, root: Root) -> str:
+    """Return a commit holding the tip's tree with one commit's change applied; raise RegroupRefusedError where it does not apply cleanly."""
+    merged = _run(
+        f"--attr-source={tip}",
+        "-c",
+        "merge.renormalize=false",
+        "merge-tree",
+        "--write-tree",
+        "--merge-base",
+        f"{commit}^",
+        tip,
+        commit,
+        root=root,
+        errors="replace",
+    )
+    if merged.returncode == _NOT_A_CLEAN_MERGE:
+        raise RegroupRefusedError(
+            f"{commit} does not apply cleanly in the order the plan gives it"
+        )
+    tree = merged.stdout.split()[0] if merged.stdout.split() else ""
+    if merged.returncode != 0 or not _FULL_COMMIT_ID.fullmatch(tree):
+        raise GitError("merge-tree", merged.stderr)
+    return _rehearsed_commit(tree, tip, root)
+
+
+def _rehearsed_commit(tree: str, parent: str, root: Root) -> str:
+    """Write a commit of the tree on the parent, under a fixed message and a fixed identity, and return its id."""
+    return _checked(
+        "commit-tree",
+        tree,
+        "-p",
+        parent,
+        "-m",
+        _REHEARSED_COMMIT,
+        root=root,
+        extra_env=_REHEARSAL_IDENTITY,
+    ).strip()
+
+
+def _require_a_git_that_rehearses(root: Root) -> None:
+    """Refuse a git older than the rehearsal needs, and a repository whose configuration names a merge driver."""
+    words = _checked("version", root=root).split()
+    numbers = words[2].split(".")[:2] if len(words) > _VERSION_WORD else []
+    if len(numbers) != len(REHEARSAL_NEEDS_GIT) or not all(
+        number.isdigit() for number in numbers
+    ):
+        raise GitError("version", "git names no version")
+    if (int(numbers[0]), int(numbers[1])) < REHEARSAL_NEEDS_GIT:
+        raise RegroupRefusedError(
+            "the rehearsal needs git "
+            f"{REHEARSAL_NEEDS_GIT[0]}.{REHEARSAL_NEEDS_GIT[1]} or later"
+        )
+    drivers = _run("config", "--get-regexp", _MERGE_DRIVER_KEYS, root=root)
+    if drivers.returncode == 0 and drivers.stdout.strip():
+        raise RegroupRefusedError(
+            "git's configuration names a merge driver, a program the rehearsal "
+            "does not start"
+        )
+    if drivers.returncode not in (0, _NO_SUCH_KEY):
+        raise GitError("config", drivers.stderr)
+
+
+def _require_a_plan(base: str, groups: Sequence[Sequence[str]], root: Root) -> None:
+    """Refuse a plan with no group, an empty group, or a commit that is no full id of this repository."""
+    if not groups or not all(groups):
+        raise RegroupRefusedError("the plan names no group, or an empty one")
+    for commit in (base, *(commit for group in groups for commit in group)):
+        if not _FULL_COMMIT_ID.fullmatch(commit) or commit_of(commit, root) != commit:
+            raise RegroupRefusedError(
+                "the plan names a commit that is no full commit id of this repository"
+            )
+
+
+def rehearsed_commits(
+    base: str, groups: Sequence[Sequence[str]], root: Root = None
+) -> list[str]:
+    """Build one commit a group on top of the base, and return their ids in order.
+
+    Each group's commit holds the tree its picks leave, in the order given.
+    A pick is a three-way merge of the commit against its own parent, as
+    cherry-pick makes it, computed without an index or a working tree. It
+    reads the attributes of the tree it picks onto, never a working file.
+
+    Blob, tree and commit objects are written, and nothing else: no ref,
+    index or working file changes, and no ref names the objects, so git
+    removes them in time. The commits carry a fixed message and a fixed
+    identity; only their trees are of use.
+
+    No program starts. A repository whose configuration names a merge
+    driver is refused before any object is written, and content is merged
+    as stored, with no clean or smudge filter.
+
+    Raise RegroupRefusedError, with nothing written, on a git older than
+    REHEARSAL_NEEDS_GIT, a configured merge driver or a malformed plan.
+    Raise it as well when a pick does not apply cleanly, or when a group's
+    picks leave the tree of its parent, which `git commit` refuses as
+    empty. Raise GitError when git fails.
+    """
+    _require_a_git_that_rehearses(root)
+    _require_a_plan(base, groups, root)
+    built: list[str] = []
+    parent = base
+    for group in groups:
+        tip = parent
+        for commit in group:
+            tip = _picked_onto(tip, commit, root)
+        tree = tree_of(tip, root)
+        if tree is None:
+            raise GitError("rev-parse", "a rehearsed pick has no tree")
+        if tree == tree_of(parent, root):
+            raise RegroupRefusedError(
+                f"the group that ends with {group[-1]} leaves no change, and "
+                "git commits no empty group"
+            )
+        parent = _rehearsed_commit(tree, parent, root)
+        built.append(parent)
+    return built
+
+
+# --- The checkout a gate runs in: one folder made, and the same folder removed ---
+
+
+def _gate_commit(commit: str, root: Root) -> None:
+    """Refuse a commit that is no full id of this repository, or that a ref or HEAD reaches."""
+    if not _FULL_COMMIT_ID.fullmatch(commit) or commit_of(commit, root) != commit:
+        raise CheckoutRefusedError(
+            "the commit is no full commit id of this repository, and nothing was written"
+        )
+    if reached_by_a_ref(commit, root) or not is_rehearsed(commit, root):
+        raise CheckoutRefusedError(
+            "the commit is not one the rehearsal built that no ref reaches, "
+            "and nothing was written"
+        )
+
+
+def is_rehearsed(commit: str, root: Root = None) -> bool:
+    """Return whether the commit carries the identity and the message the rehearsal gives its commits."""
+    stamp = _answer(
+        "log",
+        "-1",
+        "--encoding=UTF-8",
+        "--format=%ae%x1f%ce%x1f%B",
+        commit,
+        "--",
+        root=root,
+    )
+    address = _REHEARSAL_IDENTITY["GIT_AUTHOR_EMAIL"]
+    return stamp == f"{address}\x1f{address}\x1f{_REHEARSED_COMMIT}"
+
+
+def add_gate_checkout(commit: str, folder: Path, root: Root = None) -> Path:
+    """Check a rehearsed commit out into a new folder, detached, and return the folder.
+
+    Refused, with nothing written, unless the commit is a full id that
+    carries the rehearsal's identity and message and that no ref and no
+    HEAD of this worktree reaches, the folder does not exist, and the
+    folder above it does. Git writes the commit's files there and registers the folder
+    as a worktree of the repository; no branch and no ref of the repository
+    changes. No hook runs. Git runs the smudge filter, or the process
+    filter, the repository's configuration names for a path it writes.
+    Raise CheckoutRefusedError on a refusal, GitError when git fails.
+    """
+    _gate_commit(commit, root)
+    target = Path(folder).absolute()
+    if target.exists() or target.is_symlink() or not target.parent.is_dir():
+        raise CheckoutRefusedError(
+            "the folder exists already, or the folder above it does not, "
+            "and nothing was written"
+        )
+    store = _checked(
+        "rev-parse", "--path-format=absolute", "--git-common-dir", root=root
+    ).strip()
+    if target.resolve().is_relative_to(Path(store).resolve()):
+        raise CheckoutRefusedError(
+            "the folder lies in the repository's own git folder, and nothing "
+            "was written"
+        )
+    _checked("worktree", "add", "--quiet", "--detach", str(target), commit, root=root)
+    return target
+
+
+def _linked_worktrees(root: Root) -> dict[Path, str | None]:
+    """Return each worktree git lists after the first, by its folder: the commit of a detached one, None for one on a branch."""
+    listing = _checked("worktree", "list", "--porcelain", "-z", root=root)
+    found: dict[Path, str | None] = {}
+    for entry in listing.split("\0\0")[1:]:
+        fields = dict(line.partition(" ")[::2] for line in entry.split("\0") if line)
+        if "worktree" in fields:
+            detached = "detached" in fields
+            found[Path(fields["worktree"]).resolve()] = (
+                fields.get("HEAD", "") if detached else None
+            )
+    return found
+
+
+def _require_nothing_else_in(target: Path, others: Sequence[Path], root: Root) -> None:
+    """Refuse a folder that holds the working directory or another worktree."""
+    here = (Path() if root is None else Path(root)).resolve()
+    if here.is_relative_to(target):
+        raise CheckoutRefusedError(
+            "the command runs inside the folder, and nothing was removed. Run "
+            "it from the project's own checkout."
+        )
+    if any(other != target and other.is_relative_to(target) for other in others):
+        raise CheckoutRefusedError(
+            "the folder holds another worktree, and nothing was removed"
+        )
+
+
+def remove_gate_checkout(folder: Path, root: Root = None) -> None:
+    """Remove a folder add_gate_checkout made, with every file the gate left in it.
+
+    Refused, with nothing removed, unless git lists the folder as a detached
+    worktree of the repository, other than its first, at a commit that
+    carries the rehearsal's identity and message and that no ref reaches. A
+    folder git does not list, a worktree on a branch, a worktree at a commit
+    of the history, and a worktree at a commit made by hand or by the gate
+    are never removed; nor is a folder that holds the working directory or
+    another worktree. The identity is a mark any commit can carry, so the
+    command recognises a gate checkout and proves none. Raise
+    CheckoutRefusedError on a refusal, GitError when git fails.
+    """
+    target = Path(folder).resolve()
+    listed = _linked_worktrees(root)
+    commit = listed.get(target)
+    if commit is None:
+        raise CheckoutRefusedError(
+            "git lists no detached worktree at the folder, and nothing was removed"
+        )
+    _require_nothing_else_in(target, list(listed), root)
+    if (
+        not _FULL_COMMIT_ID.fullmatch(commit)
+        or reached_by_a_ref(commit, root)
+        or not is_rehearsed(commit, root)
+    ):
+        raise CheckoutRefusedError(
+            "the folder holds no commit the rehearsal built that no ref "
+            "reaches, so it is no gate checkout, and nothing was removed"
+        )
+    _checked("worktree", "remove", "--force", str(target), root=root)
+
+
 def unignored_files(root: Root = None) -> list[str]:
     """Return the tracked files and the untracked, unignored ones; raise GitError when git fails."""
     listing = _checked(
@@ -571,7 +991,7 @@ def patch(span: Comparison, *, prefix: str, zero_context: bool) -> str:
     )
 
 
-# --- The two writing operations ---
+# --- The scratch tree and the rewind; the rehearsal and the gate checkout stand above ---
 
 
 def tree_of_working_copy(index: Path, root: Root = None) -> str:
@@ -621,11 +1041,11 @@ def _require_rewindable_target(target: str, old: str, root: Root) -> None:
     )
 
 
-def _require_no_unfinished_operation(root: Root) -> None:
-    """Refuse while git holds the state of a cherry-pick, revert, merge, rebase or bisect."""
+def _require_no_unfinished_operation(root: Root, besides: tuple[str, ...] = ()) -> None:
+    """Refuse while git holds the state of a cherry-pick, revert, merge, rebase or bisect, the named state files aside."""
     base = Path() if root is None else Path(root)
     for name, operation in _UNFINISHED_OPERATION_STATE:
-        kept = git_path(name, root)
+        kept = None if name in besides else git_path(name, root)
         if kept is not None and (base / kept).exists():
             raise RewindRefusedError(
                 f"{operation} is in progress in this repository, and nothing "
@@ -699,7 +1119,9 @@ def _require_writable_paths(target: str, root: Root) -> None:
             )
 
 
-def rewind_unpublished_commits(target: str, root: Root = None) -> Rewind:
+def rewind_unpublished_commits(
+    target: str, root: Root = None, *, starts_regroup: bool = False
+) -> Rewind:
     """Move the current branch, the index and the working tree back to the target commit; return the branch and the commit it left.
 
     Every check runs before git is asked to move, and a failed one raises
@@ -725,6 +1147,9 @@ def rewind_unpublished_commits(target: str, root: Root = None) -> Rewind:
     The move has landed when HEAD is the same branch at the target. Only
     then is the commit it left recorded under REWIND_BACKUP_REF; where that
     write fails the branch has moved all the same, and the result says so.
+    A rewind that starts a regroup records the same commit under the
+    branch's name below REGROUP_REF_PREFIX, which abandon_rewrite asks for;
+    any other rewind of the branch removes that ref.
     A checkout that did not land raises RewindFailedError with git's words
     and the commit checked out; this module does not judge what git changed
     before it stopped, and moves nothing back. Raise GitError when a read
@@ -763,4 +1188,196 @@ def rewind_unpublished_commits(target: str, root: Root = None) -> Rewind:
     if not landed:
         raise RewindFailedError(moved.stderr, old, head)
     backup = _run("update-ref", REWIND_BACKUP_REF, old, root=root, errors="replace")
-    return Rewind(branch=branch, old=old, backed_up=backup.returncode == 0)
+    mark = REGROUP_REF_PREFIX + branch
+    wanted = old if starts_regroup and backup.returncode == 0 else None
+    _run(
+        *("update-ref", mark, wanted) if wanted else ("update-ref", "-d", mark),
+        root=root,
+        errors="replace",
+    )
+    return Rewind(
+        branch=branch,
+        old=old,
+        backed_up=backup.returncode == 0,
+        marked=commit_of(mark, root) == wanted,
+    )
+
+
+def _stop_a_pick(root: Root) -> None:
+    """End a cherry-pick git holds the state of: abort it, and where git cannot, forget its state."""
+    base = Path() if root is None else Path(root)
+
+    def held() -> bool:
+        kept = (git_path(name, root) for name in _PICK_STATE)
+        return any(path is not None and (base / path).exists() for path in kept)
+
+    if held():
+        _run("cherry-pick", "--abort", root=root, errors="replace")
+    if held():
+        _run("cherry-pick", "--quit", root=root, errors="replace")
+
+
+def _rewrite_under_way(root: Root) -> str:
+    """Return the commit the regroup of the branch checked out started from; refuse unless that regroup is unfinished."""
+    backup = commit_of(REWIND_BACKUP_REF, root)
+    ref = _answer("symbolic-ref", "--quiet", "HEAD", root=root)
+    branch = (ref or "").removeprefix(_BRANCH_PREFIX)
+    if backup is None or not branch or branch == ref:
+        raise RewindRefusedError(
+            "no branch is checked out, or no rewind left a commit: no rewrite "
+            "is under way, and nothing changed"
+        )
+    if commit_of(REGROUP_REF_PREFIX + branch, root) != backup:
+        raise RewindRefusedError(
+            "the last rewind started no regroup of the branch checked out "
+            "here: no rewrite is under way, and nothing changed"
+        )
+    base = merge_base("HEAD", backup, root)
+    if base is None or is_ancestor_of_head(backup, root) is not False:
+        raise RewindRefusedError(
+            "the branch holds the commit the last rewind left: no rewrite is "
+            "under way, and nothing changed"
+        )
+    folded = tree_of(backup, root)
+    if any(commit.tree == folded for commit in range_commits(base, "HEAD", root)):
+        raise RewindRefusedError(
+            "a commit of the branch holds the tree the rewind left, so the "
+            "regroup is complete, and nothing changed. The undo line the rewind "
+            "printed returns the branch."
+        )
+    return backup
+
+
+def _require_nothing_in_the_way(root: Root) -> None:
+    """Refuse where a file lies at a path the current commit holds and the index lacks, since the discard would overwrite it."""
+    base = Path() if root is None else Path(root)
+    top = base / (_answer("rev-parse", "--show-cdup", root=root) or "")
+    gone = _checked(
+        *("diff", "--cached", "--name-only", "-z", "--no-renames"),
+        *("--diff-filter=D", "HEAD", "--"),
+        root=root,
+    )
+    for path in filter(None, gone.split("\0")):
+        if os.path.lexists(top / path):
+            raise RewindRefusedError(
+                "a file no commit holds lies where the current commit holds "
+                f"one, at {path!r}, and nothing changed. Move it, then run the "
+                "command again."
+            )
+
+
+def _tree_of_tracked_files(root: Root) -> str:
+    """Stage the working version of every file the index or the current commit names into a scratch index and return its tree."""
+    base = Path() if root is None else Path(root)
+    top = base / (_answer("rev-parse", "--show-cdup", root=root) or "")
+    held = (base / (git_path(_KEPT_INDEX, root) or _KEPT_INDEX)).resolve()
+    scratch = {"GIT_INDEX_FILE": str(held), "GIT_LITERAL_PATHSPECS": "1"}
+    _checked("read-tree", "HEAD", root=root, extra_env=scratch)
+    _checked("add", "-u", "--", str(top), root=root, extra_env=scratch)
+    committed = set(
+        _checked("ls-tree", "-r", "--name-only", "-z", "HEAD", root=root).split("\0")
+    )
+    staged = [
+        name
+        for name in _checked("ls-files", "-z", root=root).split("\0")
+        if name and name not in committed and (top / name).is_file()
+    ]
+    if staged:
+        added = _run(
+            *("add", "-f", "--pathspec-from-file=-", "--pathspec-file-nul"),
+            root=top,
+            extra_env=scratch,
+            stdin="\0".join(staged) + "\0",
+            errors="replace",
+        )
+        if added.returncode != 0:
+            raise GitError("add", added.stderr)
+    return _checked("write-tree", root=root, extra_env=scratch).strip()
+
+
+def _kept_before_the_discard(root: Root) -> str:
+    """Record the working version of every tracked file as a commit under DISCARDED_REF and return its id; refuse where that fails."""
+    earlier = commit_of(DISCARDED_REF, root)
+    try:
+        tree = _tree_of_tracked_files(root)
+        parents = [
+            name for commit in ("HEAD", earlier) if commit for name in ("-p", commit)
+        ]
+        kept = _checked(
+            *("commit-tree", tree, *parents, "-m", _DISCARDED_COMMIT),
+            root=root,
+            extra_env=_REHEARSAL_IDENTITY,
+        ).strip()
+        _checked("update-ref", DISCARDED_REF, kept, root=root)
+    except (GitError, OSError) as failure:
+        raise RewindRefusedError(
+            "the tracked files could not be kept as a commit, so nothing was "
+            "discarded and nothing moved"
+        ) from failure
+    return kept
+
+
+def _moved_back(backup: str, kept: str, root: Root) -> Rewind:
+    """Move the branch to the backup; a refusal or failure names the kept commit, since the discard has happened."""
+    try:
+        return rewind_unpublished_commits(backup, root)
+    except RewindError as failure:
+        raise RewindRefusedError(
+            f"the discard has happened, and the commit {kept} keeps what it "
+            f"took; the branch has not moved back: {failure}"
+        ) from failure
+
+
+def abandon_rewrite(root: Root = None) -> Abandoned:
+    """Give up a regroup that stopped after the rewind, and return the branch to the commit the rewind left.
+
+    Refused, with nothing changed, unless all of these hold:
+
+    - REWIND_BACKUP_REF names a commit, and the ref of the branch checked
+      out below REGROUP_REF_PREFIX names the same one: the last rewind
+      started a regroup of this branch.
+    - The branch does not hold that commit, and no commit it gained since
+      holds its tree: the regroup is unfinished.
+    - Git holds no merge, revert, rebase or bisect in progress.
+    - No remote-tracking branch reaches a commit the move would drop, and
+      every path the move writes takes a write.
+    - No file lies at a path the current commit holds and the index lacks:
+      the discard would overwrite it.
+    - The working version of every file the index or the current commit
+      names is written as a commit, and DISCARDED_REF names it. Git stages
+      it in a scratch index of its own inside the git folder; the real
+      index is not written. Its parents are the current
+      commit and the commit DISCARDED_REF named before, so the commits the
+      stopped rewrite made and every earlier kept commit stay reachable.
+
+    Then a cherry-pick in progress is ended, and the index and the tracked
+    files are set to the current commit. That discards what the stopped
+    picks staged or left in conflict, and any other change to a tracked
+    file or the index. The kept commit holds the working version of those
+    files. It does not hold a staged version that differs from the working
+    file, the content of a submodule, or a path marked skip-worktree. No
+    untracked file is written, removed or kept. The branch then moves to
+    the backup through rewind_unpublished_commits, and the backup ref and
+    the branch's regroup ref are removed, so a second call is refused.
+    Where that move is refused or fails, as on an untracked file in its
+    way or a changed submodule, the discard has happened; the error names
+    the kept commit, and the call can be repeated once the cause is gone.
+    A regroup finished by hand with another last tree reads as unfinished:
+    the command runs there, and the kept commit holds the branch's commits
+    and its tracked-file changes. Git runs the clean filter for each file
+    it keeps and the smudge or process filter for each path it writes. Raise RewindRefusedError on
+    a refusal, RewindFailedError when git did not make the move, GitError
+    when git fails.
+    """
+    backup = _rewrite_under_way(root)
+    _require_no_unfinished_operation(root, besides=_PICK_STATE)
+    _require_no_published_commit_dropped(backup, root)
+    _require_writable_paths(backup, root)
+    _require_nothing_in_the_way(root)
+    kept = _kept_before_the_discard(root)
+    _stop_a_pick(root)
+    _checked("read-tree", "--reset", "-u", "HEAD", root=root)
+    done = _moved_back(backup, kept, root)
+    for ref in (REWIND_BACKUP_REF, REGROUP_REF_PREFIX + done.branch):
+        _run("update-ref", "-d", ref, root=root, errors="replace")
+    return Abandoned(branch=done.branch, old=done.old, kept=kept)

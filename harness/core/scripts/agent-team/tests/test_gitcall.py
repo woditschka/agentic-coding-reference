@@ -281,6 +281,7 @@ class Operations(unittest.TestCase):
         reads = {
             "changed_paths": gitcall.changed_paths,
             "commit_authors": gitcall.commit_authors,
+            "range_commits": gitcall.range_commits,
             "changed_path_listing": lambda a, b: gitcall.changed_path_listing(
                 Comparison(a, b), pair_renames=True
             ),
@@ -310,6 +311,16 @@ class Operations(unittest.TestCase):
         self.assertTrue(gitcall.is_ancestor_of_head(self.base))
         self.assertFalse(gitcall.is_ancestor_of_head(unrelated))
         self.assertIsNone(gitcall.is_ancestor_of_head(AN_UNKNOWN_COMMIT))
+
+    def test_range_commits_names_each_commit_with_its_tree_and_parents_oldest_first(
+        self,
+    ):
+        (only,) = gitcall.range_commits(self.base, self.head)
+
+        self.assertEqual(only.commit, self.head)
+        self.assertEqual(only.tree, self.git("rev-parse", "HEAD^{tree}"))
+        self.assertEqual(only.parents, (self.base,))
+        self.assertEqual(gitcall.range_commits(self.head, self.head), [])
 
     def test_commit_authors(self):
         self.assertEqual(gitcall.commit_authors(self.base, self.head), ["t"])

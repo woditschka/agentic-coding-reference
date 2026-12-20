@@ -2,11 +2,13 @@
 """Move the current branch back to an earlier commit, after checking that nothing is lost.
 
   python3 scripts/agent-team/rewind_unpublished_commits.py --to <full commit id>
+      [--starts-regroup]
 
 The command works on the repository of the working directory. It refuses,
 with nothing moved, unless every check of gitcall.rewind_unpublished_commits
 holds. On success it prints the commit the branch left, the commit it names
-now, and the command that undoes the move. Exit 0 when the branch moved, 1
+now, and the command that undoes the move. With --starts-regroup it also
+records the branch, so abandon_rewrite.py can give that regroup up. Exit 0 when the branch moved, 1
 when a check refused or git did not make the move, 2 on a usage error. No settings file and
 no hook approves this command: every run takes the tool's permission check.
 The composition root over the git module; stdlib only.
@@ -96,9 +98,17 @@ def main(argv: list[str] | None = None) -> int:
         metavar="<commit>",
         help="the full 40-character id of the commit to rewind to",
     )
-    target = parser.parse_args(argv).target
+    parser.add_argument(
+        "--starts-regroup",
+        action="store_true",
+        help="mark the branch as under a regroup, which abandon_rewrite.py asks for",
+    )
+    arguments = parser.parse_args(argv)
+    target = arguments.target
     try:
-        done = rewind_unpublished_commits(target)
+        done = rewind_unpublished_commits(
+            target, starts_regroup=arguments.starts_regroup
+        )
     except RewindRefusedError as refusal:
         report(str(refusal))
         return 1
@@ -120,6 +130,11 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     moved = f"the branch {done.branch} moved from {done.old} to {target}."
     print(f"{NAME}: {printable(moved)}")
+    if not done.marked:
+        print(
+            f"{NAME}: the regroup ref of the branch could not be set as asked: "
+            "abandon_rewrite.py is not to be run after this rewind."
+        )
     undo = undo_command(done, sys.argv[0])
     print(
         (
