@@ -411,7 +411,9 @@ IMPORT_ALLOWED: dict[str, set[str]] = {
     "rewind_unpublished_commits.py": {"gitcall"},
     "check_regroup.py": {"gitcall"},
     "rehearse_regroup.py": {"check_regroup", "gitcall"},
-    "unpublished_range.py": {"gitcall"},
+    # The range command reads a diff's added lines with the one reader of
+    # unified diffs the engines hold, grading.conventions.
+    "unpublished_range.py": {"gitcall", "grading.conventions"},
     "gate_checkout.py": {"gitcall"},
 }
 IMPORT_ENTRIES = ("handoff.py", "grading.py", "changeset.py")

@@ -137,20 +137,20 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▲ **build ✓ clean** · build · test · format · check · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
 - ✎ **review code-quality** · **changes_requested** · (1 finding) · ***◷ 1m***
-  - [autofix] `vetList.html:24-44` Each of the five pagination `\<a th:href>` sites repeats the same `${filtered} ? @{/vets.html(page=…,specialty=${specialty})} : @{/vets.html(page=…)}` ternary, differing only in the page value. `th:with="filtered=…"` factors the boolean but not the href construction itself — the checklist's 'conditional repeated across sibling sites' duplication rule (code-quality-review skill, Control Flow) still applies to the five link expressions.
+  - [autofix] `vetList.html:24-44` Each of the five pagination `<a th:href>` sites repeats the same `${filtered} ? @{/vets.html(page=…,specialty=${specialty})} : @{/vets.html(page=…)}` ternary, differing only in the page value. `th:with="filtered=…"` factors the boolean but not the href construction itself — the checklist's 'conditional repeated across sibling sites' duplication rule (code-quality-review skill, Control Flow) still applies to the five link expressions.
     - fix: Extract a Thymeleaf fragment (e.g. `th:fragment="pageLink(page)"`) that builds the href once from `page` and the enclosing `specialty` model attribute, and reference it (`th:replace`/`th:insert`) from all five call sites, so the specialty-vs-unfiltered branching is written once.
 - ✔ **review security** · **approved** · ***◷ 1m***
-  - ▹ rec: The URL-encoding of the echoed specialty is correct by construction, but no test pins it: the VetControllerTests additions exercise only SPECIALTY = "radiology". A pagination-link case with a hostile value (for example `a&page=9">\<script>`) asserting the encoded `specialty=` parameter would guard the designed threat-model mitigation against a regression to string-built link text.
+  - ▹ rec: The URL-encoding of the echoed specialty is correct by construction, but no test pins it: the VetControllerTests additions exercise only SPECIALTY = "radiology". A pagination-link case with a hostile value (for example `a&page=9"><script>`) asserting the encoded `specialty=` parameter would guard the designed threat-model mitigation against a regression to string-built link text.
 - ✔ **review test** · **approved** · ***◷ 2m***
 - ✎ **review doc** · **changes_requested** · (4 findings) · ***◷ 2m***
   - [autofix] `2026-09-13-case-insensitive-matching-i` ADR References entry uses a colon instead of the project's em-dash separator (checklist: "ADR References use em-dashes"; review-checks.md: "Hyphens in ADR reference lists" — Medium). Every pre-existing ADR uses ` — ` (em-dash) between the link and its description, e.g. docs/adr/2026-07-31-database-enforced-pet-name-uniqueness.md:40.
-    - fix: \- [Script-Managed Schema Across Three Database Vendors](2026-07-31-script-managed-multi-vendor-schema.md) — why the vendor schemas differ
+    - fix: \- \[Script-Managed Schema Across Three Database Vendors\](2026-07-31-script-managed-multi-vendor-schema.md) — why the vendor schemas differ
   - [autofix] `2026-09-13-uncached-reads-keyed-by-cal` Same class: colon used instead of em-dash in the ADR References section.
-    - fix: \- [system-design.md § Contracts](../system-design.md#contracts) — the `VetRepository` row
+    - fix: \- \[system-design.md § Contracts\](../system-design.md#contracts) — the `VetRepository` row
   - [autofix] `2026-09-13-non-goal-narrow-veterinaria` Same class: colon used instead of em-dash in the ADR Implementation section's doc-link bullets.
-    - fix: \- [PRD Non-Goals](../prd.md#non-goals) — the narrowed row and the updated preamble.
+    - fix: \- \[PRD Non-Goals\](../prd.md#non-goals) — the narrowed row and the updated preamble.
   - [autofix] `2026-09-13-non-goal-narrow-veterinaria` Same class, second instance in the same file.
-    - fix: \- [PRD Veterinarian directory](../prd.md#req-vet-003) — the capability the narrowing admits.
+    - fix: \- \[PRD Veterinarian directory\](../prd.md#req-vet-003) — the capability the narrowing admits.
 - ✚ **doc-autofix** `docs/adr/2026-09-13-case-insensitive-matching-in-the-query.md` · writing-standards · (root)
 - ✚ **doc-autofix** `docs/adr/2026-09-13-uncached-reads-keyed-by-caller-text.md` · writing-standards · (root)
 - ✚ **doc-autofix** `docs/adr/2026-09-13-non-goal-narrow-veterinarian-search.md` · writing-standards · (root)

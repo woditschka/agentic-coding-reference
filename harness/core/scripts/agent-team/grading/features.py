@@ -17,7 +17,6 @@ from changeset.git_facts import (
     exclude_pathspecs,
     globs_for,
     numstat as git_numstat,
-    prefix_listing,
     prefix_numstat,
     resolve_tree,
 )
@@ -169,7 +168,7 @@ def diff_features(
     modules = {row["module"] for row in files if row["module"]}
     test_lines = _lines_of(counted, "test")
     prod_lines = _lines_of(counted, "prod")
-    hunks = sum(1 for line in unified.splitlines() if line.startswith("@@"))
+    hunks = sum(1 for line in gitcall.output_lines(unified) if line.startswith("@@"))
     surface = security_surface_paths(
         unified, review.security_surface, lambda path: classify_kind(path, layout)
     )
@@ -234,7 +233,7 @@ def _file_rows(numstat: str, layout: Layout) -> Iterator[Raw]:
 
 def _numstat_columns(numstat: str) -> Iterator[tuple[str, str, str]]:
     """Yield the three columns of every well-formed numstat line."""
-    for line in numstat.splitlines():
+    for line in gitcall.output_lines(numstat):
         parts = line.split("\t")
         if len(parts) == _NUMSTAT_COLUMNS:
             yield parts[0], parts[1], parts[2]
@@ -321,11 +320,10 @@ def tree_files(
 ) -> list[str] | None:
     """Return every path changed between the slice base and a prior pass's tree of one repository; None on failure."""
     tree_range = _tree_diff(base, tree, exclude_globs, member_path)
-    listing = None if tree_range is None else tree_range.names()
-    if listing is None:
+    names = None if tree_range is None else tree_range.names()
+    if names is None:
         return None
-    spelled = prefix_listing(listing, _prefix(member_path))
-    return [p for p in spelled.splitlines() if p]
+    return [f"{_prefix(member_path)}{name}" for name in names]
 
 
 def _prefix(member_path: str | None) -> str:
@@ -348,14 +346,14 @@ class _TreeRange(NamedTuple):
             return None
         return _intact(out)
 
-    def names(self) -> str | None:
+    def names(self) -> list[str] | None:
         """Return the changed paths, a renamed file under both its names; None when git fails or a path did not decode."""
         try:
             span = gitcall.Comparison(self.left, self.right, self.pathspecs, self.root)
             out = gitcall.changed_path_listing(span, pair_renames=False)
         except RuntimeError:
             return None
-        return _intact(out)
+        return None if _intact("\0".join(out)) is None else out
 
 
 def _intact(listing: str) -> str | None:

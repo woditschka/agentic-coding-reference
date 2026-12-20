@@ -63,6 +63,7 @@ if (_HERE := str(Path(__file__).resolve().parent)) not in sys.path:
 
 import gitcall
 from gitcall import GitError
+from grading.conventions import added_lines
 
 NAME = "unpublished_range.py"
 PUBLISHED_REF = "origin/HEAD"
@@ -185,16 +186,15 @@ def transitional_lines(found: Boundaries, docs: list[str], folder: str) -> list[
     span = gitcall.Comparison(
         found.published, found.head, [*docs, f":(exclude){folder.strip('/')}"]
     )
-    path, lines, after_old_name = "", [], False
-    for line in gitcall.patch(span, prefix="", zero_context=True).splitlines():
-        # A file's new name follows its old one; an added line that happens
-        # to begin with "++ " follows a hunk or another added line.
-        if after_old_name and line.startswith("+++ b/"):
-            path = line[len("+++ b/") :]
-        elif line.startswith("+") and _TRANSITION.search(line):
-            lines.append(f"transitional {_shown(path)}: {_shown(line[1:])}")
-        after_old_name = line.startswith("--- ")
-    return lines
+    # The grading engine's diff reader names each added line's file, as the
+    # file spells it, and breaks the diff into lines at the newline alone.
+    added = added_lines(gitcall.patch(span, prefix="", zero_context=True))
+    return [
+        f"transitional {_shown(path)}: {_shown(text)}"
+        for path, rows in added.items()
+        for _number, text in rows
+        if _TRANSITION.search(text)
+    ]
 
 
 def lines_naming_a_commit(found: Boundaries, docs: list[str]) -> list[str]:

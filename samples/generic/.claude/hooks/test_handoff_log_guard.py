@@ -5,6 +5,7 @@ import importlib.util
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -143,6 +144,19 @@ class FileToolTargets(unittest.TestCase):
                     hook.decide(write_payload(tool, LOG)), hook.DENY_DECISION
                 )
 
+    def test_denies_a_bare_file_name_when_the_session_sits_in_the_scratch_folder(self):
+        payload = {"tool_name": "Write", "tool_input": {"file_path": "handoff.jsonl"}}
+        for cwd in ("/repo/.scratch", "/repo/.scratch/"):
+            with self.subTest(cwd=cwd):
+                held = json.dumps({**payload, "cwd": cwd})
+                self.assertEqual(hook.decide(held), hook.DENY_DECISION)
+
+    def test_defers_a_bare_file_name_from_any_other_working_folder(self):
+        payload = {"tool_name": "Write", "tool_input": {"file_path": "handoff.jsonl"}}
+        for cwd in (None, 7, "/repo"):
+            with self.subTest(cwd=cwd):
+                self.assertIsNone(hook.decide(json.dumps({**payload, "cwd": cwd})))
+
     def test_denies_the_log_as_a_notebook_path(self):
         self.assertEqual(
             hook.decide(write_payload("NotebookEdit", LOG, key="notebook_path")),
@@ -212,6 +226,78 @@ class FileToolTargets(unittest.TestCase):
         self.assertIsNone(
             hook.decide(json.dumps({"tool_name": "Write", "tool_input": {}}))
         )
+
+
+class LinkedSpellings(unittest.TestCase):
+    """A project folder holding the log, a link to its scratch folder, a link to the log, and an ordinary file."""
+
+    def setUp(self):
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        self.project = Path(holder.name).resolve()
+        (self.project / ".scratch").mkdir()
+        (self.project / ".scratch" / "handoff.jsonl").write_text("")
+        (self.project / "notes.txt").write_text("")
+        (self.project / "folder-link").symlink_to(".scratch")
+        (self.project / "file-link.jsonl").symlink_to(".scratch/handoff.jsonl")
+        (self.project / "notes-link.txt").symlink_to("notes.txt")
+
+    def decide(self, payload):
+        return hook.decide(json.dumps({**payload, "cwd": str(self.project)}))
+
+    def written(self, path):
+        return self.decide({"tool_name": "Write", "tool_input": {"file_path": path}})
+
+    def test_denies_a_write_through_a_link_to_the_scratch_folder(self):
+        for path in (
+            "folder-link/handoff.jsonl",
+            str(self.project / "folder-link" / "handoff.jsonl"),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(self.written(path), hook.DENY_DECISION)
+
+    def test_denies_a_write_through_a_link_to_the_log(self):
+        for path in ("file-link.jsonl", str(self.project / "file-link.jsonl")):
+            with self.subTest(path=path):
+                self.assertEqual(self.written(path), hook.DENY_DECISION)
+
+    def test_denies_a_link_to_the_folder_before_the_log_exists(self):
+        (self.project / ".scratch" / "handoff.jsonl").unlink()
+
+        self.assertEqual(self.written("folder-link/handoff.jsonl"), hook.DENY_DECISION)
+        self.assertEqual(self.written("file-link.jsonl"), hook.DENY_DECISION)
+
+    def test_denies_a_patch_through_a_link(self):
+        patch = (
+            "*** Begin Patch\n*** Update File: folder-link/handoff.jsonl\n*** End Patch"
+        )
+        payload = {"tool_name": "apply_patch", "tool_input": {"command": patch}}
+
+        self.assertEqual(self.decide(payload), hook.DENY_DECISION)
+
+    def test_denies_the_log_of_a_scratch_folder_that_is_itself_a_link(self):
+        elsewhere = self.project / "elsewhere"
+        elsewhere.mkdir()
+        (self.project / "other").mkdir()
+        (self.project / "other" / ".scratch").symlink_to(elsewhere)
+        (self.project / "other" / "alias").symlink_to(elsewhere)
+        inside = {"cwd": str(self.project / "other")}
+        payload = {
+            "tool_name": "Write",
+            "tool_input": {"file_path": "alias/handoff.jsonl"},
+        }
+
+        self.assertEqual(
+            hook.decide(json.dumps({**payload, **inside})), hook.DENY_DECISION
+        )
+
+    def test_defers_a_link_to_another_file_and_a_file_beside_the_links(self):
+        for path in ("notes-link.txt", "notes.txt", "folder-link/other.jsonl"):
+            with self.subTest(path=path):
+                self.assertIsNone(self.written(path))
+
+    def test_defers_a_path_that_cannot_be_resolved(self):
+        self.assertIsNone(self.written("folder-link/\x00handoff.jsonl"))
 
 
 class BashRedirectSignatures(unittest.TestCase):

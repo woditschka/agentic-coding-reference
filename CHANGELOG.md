@@ -8,7 +8,19 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 
 ## [Unreleased]
 
+- A project in a folder below its repository's top is reviewed like one at the top. Paths are spelled from the project folder, and exclude globs apply there.
+- Such a project gets a full review when the change also touches files outside its folder. `changeset`, `extract` and `review-plan` say how many paths were left out.
+- A later slice of a split requirement gets a first-pass review plan with the full reviewer roster. Before, it was planned as a fix pass over the earlier slice's review.
 - `/prepare-ship` groups commits of one concern that other commits lie between. It rehearses the regroup before the branch moves, and runs the gate on each tree the regroup newly makes. The regroup needs git 2.45 or later and a repository with no merge driver configured; elsewhere the folds are kept and no regroup runs. A pick that stops after the branch moved now stops the skill, which reports the way back and discards nothing.
+- A changed line that holds a form feed, a carriage return or a Unicode line separator no longer hides the lines after it from the security-surface probe.
+- A file with CRLF line endings keeps its carriage returns in the `changeset` diff.
+- A changed file whose name holds a double quote or a backslash is read whole, and `changeset --name-only` prints the name as stored. Before, the grader treated the change as unreadable.
+- The handoff-log guard refuses a write of `handoff.jsonl` by its bare name from inside `.scratch/`, and one that reaches the log through a symbolic link.
+- A design doc with a non-ASCII file name can be covered by a design-block record.
+- `handoff.py route` blocks at the first gate on a committed PRD that is not UTF-8. Before, it printed a traceback.
+- `grading.py extract` ends without an error when the change cannot be read whole.
+- The board's Markdown view shows link and image syntax in record text as plain text, and code inside backticks exactly as recorded.
+- The route-rule lookup lists `dirty-log` and `layout-unreadable`.
 - The implementer is told that a consultation request ends its dispatch. On Mistral Vibe one waited 15 minutes for an answer that cannot arrive while it runs.
 - Codex CLI is no longer marked experimental. All 30 recorded eval runs on v0.6.5 and v0.7.1 passed, in headless sessions; no interactive session has run. Known gaps: [cross-tool strategy](docs/cross-tool-strategy.md#codex-cli-known-gaps).
 

@@ -29,6 +29,7 @@ A_MEMBER_GLOB = f"{A_MEMBER_PREFIX}gen/**"
 LATIN1_BYTES = b"caf\xe9\n"
 SHA_LENGTH = 40
 A_NON_STRING = 1234
+A_LINE_SEPARATOR = "\u2028"
 # The rules one agent tool writes into every clone's exclude file for its own runtime state.
 AGENT_TOOL_EXCLUDES = """\
 # claude-code-runtime
@@ -49,13 +50,13 @@ class ExcludePathspecs(unittest.TestCase):
     def test_no_globs_yield_no_pathspec(self):
         self.assertEqual(exclude_pathspecs(()), [])
 
-    def test_globs_become_top_level_exclude_pathspecs(self):
+    def test_globs_become_exclude_pathspecs_of_the_folder_git_runs_in(self):
         self.assertEqual(
             exclude_pathspecs(SOME_GLOBS),
             [
-                ":(top)",
-                ":(top,glob,exclude)vendor/**",
-                ":(top,glob,exclude)gen/*.generated",
+                ".",
+                ":(glob,exclude)vendor/**",
+                ":(glob,exclude)gen/*.generated",
             ],
         )
 
@@ -88,7 +89,7 @@ class Repository(unittest.TestCase):
 
     def changed_names(self, globs):
         span = gitcall.Comparison("HEAD~1", "HEAD", exclude_pathspecs(globs))
-        return gitcall.changed_path_listing(span, pair_renames=True).split()
+        return gitcall.changed_path_listing(span, pair_renames=True)
 
     def test_a_rename_lists_both_sides_and_keeps_the_counts_on_the_new_one(self):
         self.git("mv", "keep.txt", "moved.txt")
@@ -217,7 +218,7 @@ class PathSpelling(unittest.TestCase):
 
     def test_a_listing_gains_the_prefix_on_every_path(self):
         self.assertEqual(
-            prefix_listing("a.txt\nsrc/b.txt\n", A_MEMBER_PREFIX),
+            prefix_listing(["a.txt", "src/b.txt"], A_MEMBER_PREFIX),
             f"{A_MEMBER_PREFIX}a.txt\n{A_MEMBER_PREFIX}src/b.txt\n",
         )
 
@@ -227,8 +228,26 @@ class PathSpelling(unittest.TestCase):
             f"3\t1\t{A_MEMBER_PREFIX}src/b.txt\n-\t-\t{A_MEMBER_PREFIX}blob.bin\n",
         )
 
+    def test_a_path_holding_a_line_separator_gains_one_prefix(self):
+        path = f"src/a{A_LINE_SEPARATOR}b.txt"
+
+        self.assertEqual(
+            prefix_listing([path], A_MEMBER_PREFIX), f"{A_MEMBER_PREFIX}{path}\n"
+        )
+        self.assertEqual(
+            prefix_numstat(f"3\t1\t{path}\n", A_MEMBER_PREFIX),
+            f"3\t1\t{A_MEMBER_PREFIX}{path}\n",
+        )
+
+    def test_a_listed_name_is_spelled_as_the_numstat_spells_it(self):
+        names = ['we"ird.txt', "back\\slash.txt", "a\tb.txt"]
+
+        self.assertEqual(
+            prefix_listing(names, ""), 'we"ird.txt\nback\\slash.txt\n"a\\tb.txt"\n'
+        )
+
     def test_an_empty_prefix_returns_every_listing_unchanged(self):
-        self.assertEqual(prefix_listing("a.txt\n", ""), "a.txt\n")
+        self.assertEqual(prefix_listing(["a.txt"], ""), "a.txt\n")
         self.assertEqual(prefix_numstat("3\t1\ta.txt\n", ""), "3\t1\ta.txt\n")
 
 

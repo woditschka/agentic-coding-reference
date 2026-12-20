@@ -140,13 +140,13 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✔ **review security** · **approved** · ***◷ 1m***
 - ✎ **review code-quality** · **changes_requested** · (1 finding) · ***◷ 1m***
   - [autofix] `vetList.html:34,40,46,52,58` The `${specialty != null} ? @{...(...,specialty=${specialty})} : @{...(...)}` ternary is repeated verbatim at all five page-link sites (numbered link, first, previous, next, last). This is the exact duplication the checklist calls out: 'A conditional repeated across sibling sites (code, template elements, links) is duplication: compute it once (th:with or a fragment) and reference it.' Each site currently re-derives whether a filter is active instead of computing it once.
-    - fix: Hoist the specialty presence check to one place shared by all five links, e.g. `th:with="hasSpecialty=${specialty != null}"` on the enclosing `\<div>`, and reference `${hasSpecialty}` in each ternary (or extract a `th:fragment` for one page link parameterized by page number, called five times). Either removes the five-way duplication of the same conditional.
+    - fix: Hoist the specialty presence check to one place shared by all five links, e.g. `th:with="hasSpecialty=${specialty != null}"` on the enclosing `<div>`, and reference `${hasSpecialty}` in each ternary (or extract a `th:fragment` for one page link parameterized by page number, called five times). Either removes the five-way duplication of the same conditional.
 - ✔ **review test** · **approved** · ***◷ 2m***
 - ✎ **review doc** · **changes_requested** · (2 findings) · ***◷ 3m***
-  - [autofix] `2026-09-12-non-goal-narrow-veterinaria` Implementation-section reference bullet uses a colon to separate the link from its description, breaking the project's em-dash convention for ADR reference lists (documentation-standards.md § prohibited patterns: "Hyphens in ADR reference lists" → use em-dashes; same precedent in docs/adr/2026-08-08-non-goal-deletion-and-visit-amendment.md's Implementation section: "- [PRD Non-Goals](../prd.md#non-goals) — the confirmed rows...").
-    - fix: \- [PRD Non-Goals](../prd.md#non-goals) — the narrowed row and the preamble naming it decided.
+  - [autofix] `2026-09-12-non-goal-narrow-veterinaria` Implementation-section reference bullet uses a colon to separate the link from its description, breaking the project's em-dash convention for ADR reference lists (documentation-standards.md § prohibited patterns: "Hyphens in ADR reference lists" → use em-dashes; same precedent in docs/adr/2026-08-08-non-goal-deletion-and-visit-amendment.md's Implementation section: "- \[PRD Non-Goals\](../prd.md#non-goals) — the confirmed rows...").
+    - fix: \- \[PRD Non-Goals\](../prd.md#non-goals) — the narrowed row and the preamble naming it decided.
   - [autofix] `2026-09-12-non-goal-narrow-veterinaria` Same colon-vs-em-dash drift as the line above, same file, same list — second instance of the class.
-    - fix: \- [PRD Veterinarian directory](../prd.md#req-vet-001) — the specialty filter.
+    - fix: \- \[PRD Veterinarian directory\](../prd.md#req-vet-001) — the specialty filter.
 - ↻ **implement** (implementer) ← code-quality · (1 finding) · ***◷ 52s***
   - ▲ **build ✓ clean** · build · test · format · check · handoff-log · autofix-audit · contracts-sync
 - ✚ **doc-autofix** `docs/adr/2026-09-12-non-goal-narrow-veterinarian-search.md` · writing-standards · (root)

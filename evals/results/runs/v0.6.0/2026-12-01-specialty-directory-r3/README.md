@@ -142,7 +142,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✔ **review security** · **approved** · ***◷ 29s***
 - ✔ **review test** · **approved** · ***◷ 56s***
   - ▹ rec: VetControllerTests.java:148 `Specialty unheldSpecialty = new Specialty();` followed by setters is a raw entity construction, written beside the existing radiology() helper. A small named default, such as SpecialtyDirectoryTests' aSpecialty(), would keep construction in one place. Only the entity sequence is inline, so this does not block.
-  - ▹ rec: ClinicServiceTests.java:225-230 declares a local `specialties` that shadows the new `specialties` field, so `List\<Specialty> specialties = this.specialties.findSpecialties()` reads awkwardly. Renaming the local, for example `found`, would remove the shadow.
+  - ▹ rec: ClinicServiceTests.java:225-230 declares a local `specialties` that shadows the new `specialties` field, so `List<Specialty> specialties = this.specialties.findSpecialties()` reads awkwardly. Renaming the local, for example `found`, would remove the shadow.
   - ▹ rec: SpecialtyDirectoryTests: theSpecialtyDirectoryShouldShowEachHolderByFirstNameThenLastName is the baseline case, and the LeaveOut and ListUnderEach tests repeat its holder assertion through the same equivalence class. Criterion 2 needs a named test, so it stays. Do not add further single-holder variants.
 - • route-decision (route-engine)
 - ◆ **grade SKIM** · add read-only specialty directory page

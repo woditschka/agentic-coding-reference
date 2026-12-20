@@ -219,8 +219,8 @@ index dd379a5..bc5a908 100644
   - ▹ rec: OwnerControllerTests.java import `org.mockito.ArgumentMatchers.argThat` sits before `anyString`; alphabetical order puts it after. checkFormat does not flag it, so it is cosmetic only.
 - ✔ **review doc** · **approved** · ***◷ 7s***
 - ✎ **review test** · **changes_requested** · (1 finding) · ***◷ 21s***
-  - [autofix] `OwnerControllerTests.java:157` The new test builds its stubbed page as `new PageImpl\<>(List.of(george(), new Owner()))`. The bare `new Owner()` is a raw construction of a domain type, copied from processFindFormSuccess at line 149 (`new PageImpl\<>(List.of(george(), new Owner()))`). Nothing in the new test's assertions depends on a second owner. The testing brief's Test Data Construction section binds tests written after 2026-07-31 to build through a suite factory and to collapse irrelevant dependencies. The suite's own helper george() already supplies the owner.
-    - fix: Stub `new PageImpl\<>(List.of(george()))` and drop the unused `new Owner()`.
+  - [autofix] `OwnerControllerTests.java:157` The new test builds its stubbed page as `new PageImpl<>(List.of(george(), new Owner()))`. The bare `new Owner()` is a raw construction of a domain type, copied from processFindFormSuccess at line 149 (`new PageImpl<>(List.of(george(), new Owner()))`). Nothing in the new test's assertions depends on a second owner. The testing brief's Test Data Construction section binds tests written after 2026-07-31 to build through a suite factory and to collapse irrelevant dependencies. The suite's own helper george() already supplies the owner.
+    - fix: Stub `new PageImpl<>(List.of(george()))` and drop the unused `new Owner()`.
 - ✔ **review security** · **approved** · ***◷ 24s***
 - ↻ **implement** (implementer · routine) ← test · (1 finding) · ***◷ 38s***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync

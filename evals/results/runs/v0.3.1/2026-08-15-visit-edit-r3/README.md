@@ -157,7 +157,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - [autofix] `2026-08-15-non-goal-visit-cancellation` Relative reference "above" in "Rejected by the owner's decision above." violates the structural check against relative references ("above", "below", "previous").
     - fix: Rejected by the owner's decision quoted in Context.
   - [autofix] `2026-08-15-non-goal-visit-cancellation` The References-section bullet links to the 2026-08-08 ADR with no em-dash description, unlike every other ADR's References entries in this project (each pairs the link with an em-dash plus a one-line description).
-    - fix: \- [Deleting Records and Amending Booked Visits Are Deliberately Out of Scope](2026-08-08-non-goal-deletion-and-visit-amendment.md) — the ADR whose NG-5 half this narrowing amends.
+    - fix: \- \[Deleting Records and Amending Booked Visits Are Deliberately Out of Scope\](2026-08-08-non-goal-deletion-and-visit-amendment.md) — the ADR whose NG-5 half this narrowing amends.
 - ✚ **doc-autofix** `docs/adr/2026-08-15-non-goal-visit-cancellation.md` · writing-standards · (root)
 - ✚ **doc-autofix** `docs/adr/2026-08-15-non-goal-visit-cancellation.md` · structural · (root)
 - ↻ **implement** (implementer) ← test · (2 findings) · ***◷ 3m***

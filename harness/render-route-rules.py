@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Render the route-rule inventory from the routing source.
+"""Render the route-rule inventory from the routing sources.
 
 Usage: harness/render-route-rules.py [--check]
 
-Walks the decision constructors in
-harness/core/scripts/agent-team/handoff/routing.py (_dispatch, _bounce, _blocked,
-_escalate) by AST and writes the complete rule inventory to
+Walks the calls of the decision constructors (_dispatch, _bounce, _blocked,
+_escalate) by AST in every module that builds a decision,
+harness/core/scripts/agent-team/handoff/routing.py and the route command
+harness/core/scripts/agent-team/handoff.py, and writes the complete rule
+inventory to
 harness/core/.claude/skills/handoff-routing/route-rules.md: every rule
 `route` can print, with its decision kind and dispatch target. --check
 compares instead of writing and exits 1 on drift (battery step 3j). A
@@ -24,8 +26,13 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import write_guard  # noqa: E402
 
-ROUTING = HERE / "core" / "scripts" / "agent-team" / "handoff" / "routing.py"
-RECORDS = HERE / "core" / "scripts" / "agent-team" / "handoff" / "records.py"
+ENGINES = HERE / "core" / "scripts" / "agent-team"
+ROUTING = ENGINES / "handoff" / "routing.py"
+# The route command blocks on a log or a layout it cannot read before the
+# routing module runs.
+COMMAND = ENGINES / "handoff.py"
+SOURCES = (ROUTING, COMMAND)
+RECORDS = ENGINES / "handoff" / "records.py"
 OUTPUT = HERE / "core" / ".claude" / "skills" / "handoff-routing" / "route-rules.md"
 
 USAGE = "usage: harness/render-route-rules.py [--check]"
@@ -57,8 +64,9 @@ def constructor_name(func: ast.expr) -> str | None:
 HEADER = """\
 # Route Rules — the generated decision inventory
 
-<!-- GENERATED from scripts/agent-team/handoff/routing.py — do not edit by hand;
-     regenerated and drift-gated upstream in the reference. -->
+<!-- GENERATED from scripts/agent-team/handoff/routing.py and
+     scripts/agent-team/handoff.py — do not edit by hand; regenerated and
+     drift-gated upstream in the reference. -->
 
 Every rule `scripts/agent-team/handoff.py route` can print, with its decision kind and
 dispatch target. The decision JSON names the matched rule; this inventory is
@@ -159,6 +167,23 @@ def extract(source: str, constants: dict[str, str]) -> dict[str, set[tuple[str, 
     return rules
 
 
+def collect(
+    sources: tuple[Path, ...] = SOURCES, records: Path = RECORDS
+) -> dict[str, set[tuple[str, str]]]:
+    """Map each rule of every source to its variants; a rule two sources raise keeps both."""
+    shared = module_constants(records.read_text(encoding="utf-8"))
+    rules: dict[str, set[tuple[str, str]]] = {}
+    for path in sources:
+        source = path.read_text(encoding="utf-8")
+        try:
+            found = extract(source, shared | module_constants(source))
+        except ValueError as exc:
+            raise ValueError(f"{path.name}: {exc}") from None
+        for rule, variants in found.items():
+            rules.setdefault(rule, set()).update(variants)
+    return rules
+
+
 def render(rules: dict[str, set[tuple[str, str]]]) -> str:
     """Render the complete inventory as one markdown document."""
     lines = [HEADER]
@@ -180,14 +205,10 @@ def main(argv: list[str]) -> int:
         print(USAGE, file=sys.stderr)
         return 2
     try:
-        source = ROUTING.read_text(encoding="utf-8")
-        records_source = RECORDS.read_text(encoding="utf-8")
+        content = render(collect())
     except OSError as exc:
         print(f"cannot read the routing sources: {exc}", file=sys.stderr)
         return 1
-    try:
-        constants = module_constants(records_source) | module_constants(source)
-        content = render(extract(source, constants))
     except (SyntaxError, ValueError) as exc:
         print(f"cannot extract rules: {exc}", file=sys.stderr)
         return 1
@@ -200,7 +221,7 @@ def main(argv: list[str]) -> int:
     if check:
         if committed != content:
             print(
-                f"{shown} drifted from the routing source — regenerate with "
+                f"{shown} drifted from the routing sources — regenerate with "
                 "harness/render-route-rules.py",
                 file=sys.stderr,
             )

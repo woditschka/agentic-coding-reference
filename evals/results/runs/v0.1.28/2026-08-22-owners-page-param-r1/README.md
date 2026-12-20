@@ -188,7 +188,7 @@ index dd379a5..5082e4a 100644
 - • review-plan (review-plan-engine)
 - ✔ **review security** · **approved** · ***◷ 6s***
 - ✎ **review code-quality** · **changes_requested** · (2 findings) · ***◷ 1m***
-  - [autofix] `OwnerControllerTests.java:153` Variable named `tasks` for a `Page\<Owner>` carries the wrong semantic. A future reader has no way to know what 'tasks' means in an owner-search context. The name `tasks` appears at lines 146, 153, 160, 169, 183, and 195 as a pre-existing anti-pattern; the new test at line 153 adds one more instance and is within the diff scope. Rename to `ownersPage` or `matchingOwners` in the new test (and ideally across the class in a follow-on clean-up).
+  - [autofix] `OwnerControllerTests.java:153` Variable named `tasks` for a `Page<Owner>` carries the wrong semantic. A future reader has no way to know what 'tasks' means in an owner-search context. The name `tasks` appears at lines 146, 153, 160, 169, 183, and 195 as a pre-existing anti-pattern; the new test at line 153 adds one more instance and is within the diff scope. Rename to `ownersPage` or `matchingOwners` in the new test (and ideally across the class in a follow-on clean-up).
     - fix: Rename `tasks` to `ownersPage` on line 153.
   - [autofix] `OwnerControllerTests.java:152-156` The new test puts Arrange, Act, and Assert on consecutive lines with no blank-line separation between phases. The testing-principles checklist requires four-phase structure separated by blank lines and no phase comments. The neighboring `processFindFormSuccess` has the same layout (pre-existing); the new test copies it, adding another instance into the change set.
     - fix: Add a blank line between the stub setup (Arrange) and the mockMvc.perform call (Act/Assert).

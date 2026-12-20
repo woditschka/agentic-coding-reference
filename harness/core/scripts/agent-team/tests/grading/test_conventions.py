@@ -27,6 +27,8 @@ NEW_FILE_HUNK_START = 1
 SECOND_HUNK_START = 14
 TEST_HUNK_START = 6
 A_BASE = "abc1234"
+A_FORM_FEED = "\x0c"
+A_LINE_SEPARATOR = "\u2028"
 
 DIFF = f"""\
 diff --git a/{PROD_FILE} b/{PROD_FILE}
@@ -103,6 +105,91 @@ class AddedLines(unittest.TestCase):
         self.assertEqual(list(got), ["src/main/a.txt"])
         self.assertEqual(
             [t for _, t in got["src/main/a.txt"]], ["/*", "++ b/docs/x.md", "exec(cmd)"]
+        )
+
+    def test_a_form_feed_inside_an_added_line_keeps_the_line_and_the_numbering(self):
+        diff = (
+            "diff --git a/src/a.txt b/src/a.txt\n--- a/src/a.txt\n+++ b/src/a.txt\n"
+            f"@@ -0,0 +1,2 @@\n+first{A_FORM_FEED}diff \n+second\n"
+        )
+
+        self.assertEqual(
+            added_lines(diff),
+            {"src/a.txt": [(1, f"first{A_FORM_FEED}diff "), (2, "second")]},
+        )
+
+    def test_a_line_separator_inside_an_added_line_keeps_the_line(self):
+        diff = (
+            "diff --git a/src/a.txt b/src/a.txt\n--- a/src/a.txt\n+++ b/src/a.txt\n"
+            f"@@ -0,0 +1,2 @@\n+first{A_LINE_SEPARATOR}rest\n+second\n"
+        )
+
+        self.assertEqual(
+            added_lines(diff),
+            {"src/a.txt": [(1, f"first{A_LINE_SEPARATOR}rest"), (2, "second")]},
+        )
+
+    def test_a_file_name_git_quotes_is_read_as_the_file_spells_it(self):
+        diff = (
+            'diff --git "a/src/we\\"ird.txt" "b/src/we\\"ird.txt"\n'
+            '--- "a/src/we\\"ird.txt"\n+++ "b/src/we\\"ird.txt"\n'
+            "@@ -1,1 +1,1 @@\n-old\n+new\n"
+        )
+
+        self.assertEqual(
+            conventions.changed_lines(diff), {'src/we"ird.txt': ["old", "new"]}
+        )
+
+    def test_each_escape_git_writes_in_a_quoted_file_name_is_decoded(self):
+        # The reader decodes the header alone. Git quotes a name for a control
+        # character, and the engine's listing keeps such a name quoted, so the
+        # extract over this file still yields the null row.
+        diff = (
+            'diff --git "a/src/\\303\\274\\tb.txt" "b/src/\\303\\274\\tb.txt"\n'
+            '--- /dev/null\n+++ "b/src/\\303\\274\\tb.txt"\n'
+            "@@ -0,0 +1,1 @@\n+new\n"
+        )
+
+        self.assertEqual(added_lines(diff), {"src/\u00fc\tb.txt": [(1, "new")]})
+
+    def test_a_deleted_file_with_a_quoted_name_counts_under_its_old_name(self):
+        diff = (
+            'diff --git "a/src/we\\"ird.txt" "b/src/we\\"ird.txt"\n'
+            '--- "a/src/we\\"ird.txt"\n+++ /dev/null\n'
+            "@@ -1,1 +0,0 @@\n-old\n"
+        )
+
+        self.assertEqual(conventions.changed_lines(diff), {'src/we"ird.txt': ["old"]})
+
+    def test_a_quoted_file_name_with_an_escape_git_never_writes_is_kept_as_written(
+        self,
+    ):
+        diff = (
+            'diff --git "a/src/\\q.txt" "b/src/\\q.txt"\n'
+            '--- /dev/null\n+++ "b/src/\\q.txt"\n'
+            "@@ -0,0 +1,1 @@\n+new\n"
+        )
+
+        self.assertEqual(list(added_lines(diff)), ['"b/src/\\q.txt"'])
+
+    def test_a_line_of_a_crlf_file_reads_without_its_carriage_return(self):
+        diff = (
+            "diff --git a/src/a.txt b/src/a.txt\n--- a/src/a.txt\n"
+            "+++ b/src/a.txt\n@@ -0,0 +1,2 @@\n+first\r\n+second\r\n"
+        )
+
+        self.assertEqual(
+            added_lines(diff), {"src/a.txt": [(1, "first"), (2, "second")]}
+        )
+
+    def test_a_carriage_return_inside_an_added_line_keeps_the_line(self):
+        diff = (
+            "diff --git a/src/a.txt b/src/a.txt\n--- a/src/a.txt\n+++ b/src/a.txt\n"
+            "@@ -0,0 +1,2 @@\n+first\rdiff \n+second\n"
+        )
+
+        self.assertEqual(
+            added_lines(diff), {"src/a.txt": [(1, "first\rdiff "), (2, "second")]}
         )
 
     def test_deleted_file_contributes_nothing(self):

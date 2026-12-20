@@ -156,6 +156,41 @@ class AFeatureBranch(unittest.TestCase):
             ["transitional docs/design.md: It no longer writes."],
         )
 
+    def test_a_transitional_line_behind_a_form_feed_is_listed(self):
+        self.commit("docs/design.md", "A page break.\x0cIt no longer writes.\n")
+        lines = self.run_it("--docs", "docs").stdout.splitlines()
+        self.assertEqual(
+            [line for line in lines if line.startswith("transitional ")],
+            ["transitional docs/design.md: A page break. It no longer writes."],
+        )
+
+    def test_a_transitional_line_behind_a_carriage_return_is_listed(self):
+        self.git("config", "core.autocrlf", "false")
+        self.commit("docs/design.md", "Fine.\rIt no longer reads.\n")
+        lines = self.run_it("--docs", "docs").stdout.splitlines()
+        self.assertEqual(
+            [line for line in lines if line.startswith("transitional ")],
+            ["transitional docs/design.md: Fine. It no longer reads."],
+        )
+
+    def test_a_transitional_line_of_a_crlf_doc_is_listed_once(self):
+        self.git("config", "core.autocrlf", "false")
+        self.commit("docs/design.md", "The engine reads.\r\nIt no longer writes.\r\n")
+        lines = self.run_it("--docs", "docs").stdout.splitlines()
+        self.assertEqual(
+            [line for line in lines if line.startswith("transitional ")],
+            ["transitional docs/design.md: It no longer writes."],
+        )
+
+    def test_a_transitional_line_in_a_doc_with_a_quoted_name_names_that_doc(self):
+        self.commit("docs/design.md", "The engine reads.\n")
+        self.commit('docs/we"ird.md', "It no longer writes.\n")
+        lines = self.run_it("--docs", "docs").stdout.splitlines()
+        self.assertEqual(
+            [line for line in lines if line.startswith("transitional ")],
+            ['transitional docs/we"ird.md: It no longer writes.'],
+        )
+
     def test_a_doc_line_that_names_a_range_commit_is_listed(self):
         self.commit("docs/design.md", f"Fixed in {self.first[:7]}.\n")
         lines = self.run_it("--docs", "docs").stdout.splitlines()

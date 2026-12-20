@@ -73,6 +73,45 @@ class ConventionsMap:
     notes: tuple[str, ...] = field(default_factory=tuple)
 
 
+# Git writes a header path in double quotes, C-style, when it holds a quote,
+# a backslash or a control character: one escape is a letter, a quote, a
+# backslash, or a byte as three octal digits.
+_QUOTED_ESCAPE = re.compile(rb'\\([abfnrtv"\\]|[0-3][0-7]{2})')
+_ESCAPED_LETTERS = {
+    b"a": b"\a",
+    b"b": b"\b",
+    b"f": b"\f",
+    b"n": b"\n",
+    b"r": b"\r",
+    b"t": b"\t",
+    b"v": b"\v",
+    b'"': b'"',
+    b"\\": b"\\",
+}
+
+
+def _header_path(raw: str) -> str:
+    """Return the path a "--- " or "+++ " header line names, as the file spells it.
+
+    A quoted path is unquoted. One holding an escape git never writes stays
+    as written: it then equals no path of the change, and the change reads
+    as not shown whole.
+    """
+    target = raw[4:].strip()
+    if len(target) < len('""') or not (target[0] == target[-1] == '"'):
+        return target
+    body = target[1:-1].encode("utf-8", errors="surrogateescape")
+    rest = _QUOTED_ESCAPE.sub(b"", body)
+    if b"\\" in rest or b'"' in rest:
+        return target
+
+    def unescaped(match: re.Match[bytes]) -> bytes:
+        token = match.group(1)
+        return _ESCAPED_LETTERS.get(token) or bytes([int(token, 8)])
+
+    return _QUOTED_ESCAPE.sub(unescaped, body).decode("utf-8", errors="replace")
+
+
 class _Cursor:
     """The parser's place in a unified diff: the open path and the next new-file line number."""
 
@@ -96,13 +135,13 @@ class _Cursor:
         """
         if raw.startswith("--- "):
             self._after_minus = True
-            minus = raw[4:].strip()
+            minus = _header_path(raw)
             self._minus_path = (
                 None if minus == "/dev/null" else minus.removeprefix("a/")
             )
             return None
         self._after_minus = False
-        target = raw[4:].strip()
+        target = _header_path(raw)
         if target == "/dev/null":
             self.path = self._minus_path
             return None
@@ -130,7 +169,12 @@ class _Cursor:
 def _diff_lines(diff: str) -> Iterator[DiffLine]:
     """Yield (path, marker, new-file line number, text) for every added and removed line, plus one open event per file."""
     cursor = _Cursor()
-    for raw in diff.splitlines():
+    # Git ends a diff line at the newline alone. splitlines() also breaks at a
+    # carriage return, a form feed and the Unicode separators, which a changed
+    # line can hold. A line of a CRLF file ends in a carriage return, which is
+    # dropped: the line reads like the same line of an LF file.
+    for line in diff.split("\n"):
+        raw = line.removesuffix("\r")
         if raw.startswith("diff "):
             cursor = _Cursor()
             continue

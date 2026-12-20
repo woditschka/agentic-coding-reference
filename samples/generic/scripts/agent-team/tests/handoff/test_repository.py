@@ -22,6 +22,9 @@ COMMIT_SECONDS = datetime.fromisoformat(COMMIT_DATE).timestamp()
 A_LATER_DATE = "2026-02-01T00:00:00Z"
 AN_ADR = "docs/adr/0001-x.md"
 PRD_TEXT = "prd\n"
+LATIN1_BYTES = b"caf\xe9\n"
+AN_ADR_WITH_A_NON_ASCII_NAME = "docs/adr/0002-überblick.md"
+A_DOC_WITH_A_NON_ASCII_NAME = "docs/adr/0003-größe.md"
 GIT_ENV = {
     **os.environ,
     "GIT_COMMITTER_DATE": COMMIT_DATE,
@@ -110,6 +113,14 @@ class CommittedPrd(RepositoryCase):
 
         self.assertEqual(self.repository.committed_prd_lines(), ["nested prd"])
 
+    def test_a_committed_prd_that_is_not_utf8_reads_as_none(self):
+        self.seed_commit()
+        Path(PRD_PATH).write_bytes(LATIN1_BYTES)
+        git("add", ".")
+        git("commit", "-q", "-m", "latin-1 prd")
+
+        self.assertIsNone(self.repository.committed_prd_lines())
+
     def test_no_repository_reads_as_none(self):
         self.assertIsNone(self.repository.committed_prd_lines())
 
@@ -152,6 +163,19 @@ class DirtyDesignDocs(RepositoryCase):
         self.assertEqual(
             self.repository.dirty_design_doc_paths(),
             ["docs/adr/0002-new.md", "docs/adr/0003-ignored.md", A_DESIGN_DOC],
+        )
+
+    def test_a_non_ascii_file_name_is_spelled_as_the_project_spells_it(self):
+        self.seed_commit()
+        write(A_DOC_WITH_A_NON_ASCII_NAME, "tracked\n")
+        git("add", ".")
+        git("commit", "-q", "-m", "tracked")
+        write(A_DOC_WITH_A_NON_ASCII_NAME, "edited\n")
+        write(AN_ADR_WITH_A_NON_ASCII_NAME, "new\n")
+
+        self.assertEqual(
+            self.repository.dirty_design_doc_paths(),
+            [AN_ADR_WITH_A_NON_ASCII_NAME, A_DOC_WITH_A_NON_ASCII_NAME],
         )
 
     def test_the_prd_is_outside_the_audited_docs(self):

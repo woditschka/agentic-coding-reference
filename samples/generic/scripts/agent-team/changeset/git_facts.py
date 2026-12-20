@@ -57,6 +57,9 @@ class ChangeSet:
     member_path: str | None = None
     # Why the set fails closed to the full roster; empty when nothing forces it.
     forced: tuple[str, ...] = ()
+    # How many changed paths lie outside the project folder, which the set
+    # leaves out; nonzero only for a project below its repository's top.
+    outside_paths: int = 0
 
     @property
     def resolved(self) -> bool:
@@ -107,11 +110,9 @@ def globs_for(globs: Sequence[str], prefix: str) -> tuple[str, ...]:
     return tuple(applicable)
 
 
-def prefix_listing(listing: str, prefix: str) -> str:
-    """Return a name-only listing with the prefix in front of every path."""
-    if not prefix:
-        return listing
-    return "".join(f"{prefix}{line}\n" for line in listing.splitlines() if line)
+def prefix_listing(names: Sequence[str], prefix: str) -> str:
+    """Return the names one a line, the prefix in front of each, spelled as the numstat spells its path column."""
+    return "".join(f"{prefix}{_column_safe(name)}\n" for name in names)
 
 
 def prefix_numstat(numstat: str, prefix: str) -> str:
@@ -119,7 +120,7 @@ def prefix_numstat(numstat: str, prefix: str) -> str:
     if not prefix:
         return numstat
     rows = []
-    for line in numstat.splitlines():
+    for line in gitcall.output_lines(numstat):
         columns = line.split("\t", _NUMSTAT_COLUMNS - 1)
         if len(columns) == _NUMSTAT_COLUMNS:
             columns[-1] = f"{prefix}{columns[-1]}"
@@ -319,10 +320,10 @@ def resolve_changeset(
 def exclude_pathspecs(globs: Sequence[str]) -> list[str]:
     """Return the pathspecs dropping the globs from a diff; none for no globs.
 
-    Top-level and glob magic make the filter the same from any working
-    directory, with `/` significant and `**` crossing directories as the
-    layout documents for every other list.
+    A glob is read from the folder git runs in, the project's or a member's,
+    as every diff spells its paths. Glob magic keeps `/` significant and lets
+    `**` cross directories, as the layout documents for every other list.
     """
     if not globs:
         return []
-    return [":(top)", *(f":(top,glob,exclude){g}" for g in globs)]
+    return [".", *(f":(glob,exclude){g}" for g in globs)]

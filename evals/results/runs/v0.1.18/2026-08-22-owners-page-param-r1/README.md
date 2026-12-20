@@ -170,7 +170,7 @@ index dd379a5..053b3a6 100644
   - ▲ **build ✓ clean** · build · test · format · check
 - ✔ **review security** · **approved** · ***◷ 2m***
 - ✔ **review code-quality** · **approved** · (1 finding) · ***◷ 1m***
-  - [autofix] `OwnerControllerTests.java:153` Local variable `tasks` holds a `Page\<Owner>` but the name implies a task list. This naming is pre-existing throughout the file (lines 146, 165, 174, 188, 200) and the new test follows that pattern — flagged here because the new test is the one under review, not to single it out unfairly. A reader encountering `tasks` for the first time has no clue it is owner data.
+  - [autofix] `OwnerControllerTests.java:153` Local variable `tasks` holds a `Page<Owner>` but the name implies a task list. This naming is pre-existing throughout the file (lines 146, 165, 174, 188, 200) and the new test follows that pattern — flagged here because the new test is the one under review, not to single it out unfairly. A reader encountering `tasks` for the first time has no clue it is owner data.
     - fix: Rename `tasks` to `ownersPage` in the new test method (and in a follow-up pass, throughout the file) to match the domain.
 - ✎ **review test** · **changes_requested** · (5 findings) · ***◷ 1m***
   - [autofix] `OwnerControllerTests.java:processFindF` Test body contains a for-loop over List.of("0", "-1"). testing-principles.md § Four-Phase Test Structure prohibits if/else, switch, or loops in test bodies. Replace with @ParameterizedTest and @CsvSource("0, -1"). Note: the pre-existing processFindFormIgnoresSurroundingWhitespace also uses this pattern — that test is pre-existing debt, but the new test must not replicate it.

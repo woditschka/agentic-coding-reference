@@ -19,6 +19,8 @@ from grading.planner import (
     slice_triggers,
     surface_roster,
 )
+from handoff.ledger import cycle_start as ledger_cycle_start, typed_log
+from handoff.schema import LogEntry
 
 FLOOR = tuple(REVIEWERS)
 CODE_REVIEWER, TEST_REVIEWER, SECURITY_REVIEWER, DOC_REVIEWER = FLOOR
@@ -1198,6 +1200,19 @@ def a_design_block(no, **fields):
     return (no, {"type": "design-block", "author": "system-design-expert", **fields})
 
 
+def a_prd_entry(no, index):
+    slice_of = {"index": index, "of": A_PLANNED_SLICE_COUNT}
+    return (
+        no,
+        {
+            "type": "prd-entry",
+            "author": "product-requirements-expert",
+            "slice_of": slice_of,
+        },
+    )
+
+
+A_PLANNED_SLICE_COUNT = 3
 A_RAW_FINDING = {
     "tag": "autofix",
     "location": located(A_CONFIG_FILE),
@@ -1290,6 +1305,35 @@ class PlanContextFold(unittest.TestCase):
 
         self.assertEqual(plan_context(records), PlanContext("first"))
 
+    def test_the_entry_of_a_later_slice_starts_a_new_cycle(self):
+        records = [
+            a_prd_entry(1, index=1),
+            a_build_pass(2),
+            a_review_plan(3),
+            a_feedback(4, findings=[A_RAW_FINDING]),
+            a_prd_entry(5, index=2),
+            a_build_pass(6),
+        ]
+
+        self.assertEqual(plan_context(records), PlanContext("first"))
+
+    def test_a_fix_round_entry_of_the_same_slice_keeps_the_cycle(self):
+        records = [
+            a_prd_entry(1, index=2),
+            a_build_pass(2),
+            a_review_plan(3),
+            a_feedback(4, findings=[A_RAW_FINDING]),
+            a_prd_entry(5, index=2),
+            a_build_pass(6),
+        ]
+
+        context = plan_context(records)
+
+        self.assertEqual(
+            (context.pass_, context.dissenters, context.prev_tree_sha),
+            ("fix", (CODE_REVIEWER,), SOME_PREV_TREE),
+        )
+
     def test_an_interrupted_round_keeps_the_dissent_and_its_basis(self):
         records = [
             a_build_pass(1),
@@ -1363,6 +1407,43 @@ class CycleStart(unittest.TestCase):
         records = [a_build_pass(1), a_design_block(3, supersedes_record_at=1)]
 
         self.assertEqual(cycle_start(records), 0)
+
+    def test_the_first_slice_of_a_split_starts_at_zero(self):
+        self.assertEqual(cycle_start([a_prd_entry(1, index=1), a_build_pass(2)]), 0)
+
+    def test_the_entry_that_opens_a_later_slice_starts_the_cycle_at_its_line(self):
+        records = [a_prd_entry(1, index=1), a_prd_entry(4, index=2), a_build_pass(5)]
+
+        self.assertEqual(cycle_start(records), 4)
+
+    def test_a_repeated_slice_index_keeps_the_cycle_of_its_first_entry(self):
+        records = [a_prd_entry(1, index=1), a_prd_entry(4, index=2), a_prd_entry(7, 2)]
+
+        self.assertEqual(cycle_start(records), 4)
+
+    def test_a_slice_index_that_is_no_integer_is_ignored(self):
+        for index in (True, "2", 2.0, None):
+            with self.subTest(index=index):
+                records = [a_prd_entry(1, index=1), a_prd_entry(4, index=index)]
+
+                self.assertEqual(cycle_start(records), 0)
+
+    def test_a_slice_index_on_another_record_type_is_ignored(self):
+        records = [
+            a_prd_entry(1, index=1),
+            (4, {"type": "build-pass", "slice_of": {"index": 2, "of": 2}}),
+        ]
+
+        self.assertEqual(cycle_start(records), 0)
+
+    def test_a_superseding_design_block_after_a_later_slice_opens_wins(self):
+        records = [
+            a_design_block(1),
+            a_prd_entry(2, index=2),
+            a_design_block(5, supersedes_record_at=1),
+        ]
+
+        self.assertEqual(cycle_start(records), 5)
 
 
 class OpenFindings(unittest.TestCase):
@@ -1446,3 +1527,84 @@ class PlaceablePath(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+CYCLE_SEQUENCES = {
+    "no cycle opens": [a_design_block(1), a_build_pass(2)],
+    "a design-block supersedes an earlier one": [
+        a_design_block(1),
+        a_build_pass(2),
+        a_design_block(3, supersedes_record_at=1),
+    ],
+    "two design-blocks supersede in turn": [
+        a_design_block(1),
+        a_design_block(2, supersedes_record_at=1),
+        a_design_block(4, supersedes_record_at=2),
+    ],
+    "a pointer forward": [
+        a_design_block(1, supersedes_record_at=3),
+        a_design_block(3),
+    ],
+    "a boolean pointer": [
+        a_design_block(1),
+        a_design_block(3, supersedes_record_at=True),
+    ],
+    "a pointer at another record type": [
+        a_build_pass(1),
+        a_design_block(3, supersedes_record_at=1),
+    ],
+    "a later slice opens": [
+        a_prd_entry(1, index=1),
+        a_build_pass(2),
+        a_prd_entry(4, index=2),
+    ],
+    "a fix-round entry repeats the slice index": [
+        a_prd_entry(1, index=1),
+        a_prd_entry(4, index=2),
+        a_build_pass(5),
+        a_prd_entry(7, index=2),
+    ],
+    "a third slice after a repeated second": [
+        a_prd_entry(1, index=1),
+        a_prd_entry(4, index=2),
+        a_prd_entry(6, index=2),
+        a_prd_entry(9, index=3),
+    ],
+    "a superseding design-block after a later slice opens": [
+        a_design_block(1),
+        a_prd_entry(2, index=2),
+        a_design_block(5, supersedes_record_at=1),
+    ],
+    "a later slice after a superseding design-block": [
+        a_design_block(1),
+        a_design_block(2, supersedes_record_at=1),
+        a_prd_entry(5, index=2),
+    ],
+    "a slice index that is text": [
+        a_prd_entry(1, index=1),
+        a_prd_entry(4, index="2"),
+    ],
+    "a slice index that is a boolean": [
+        a_prd_entry(1, index=1),
+        a_prd_entry(4, index=True),
+    ],
+    "a slice_of that is no object": [
+        a_prd_entry(1, index=1),
+        (4, {"type": "prd-entry", "slice_of": [2, 3]}),
+    ],
+    "a slice index on another record type": [
+        a_prd_entry(1, index=1),
+        (4, {"type": "build-pass", "slice_of": {"index": 2, "of": 2}}),
+    ],
+}
+
+
+class CycleStartMatchesTheLedger(unittest.TestCase):
+    """The planner's rule over raw records beside the ledger's rule over typed entries."""
+
+    def test_both_rules_name_the_same_line_for_every_sequence(self):
+        for name, records in CYCLE_SEQUENCES.items():
+            with self.subTest(sequence=name):
+                typed = typed_log(LogEntry(no, raw) for no, raw in records)
+
+                self.assertEqual(cycle_start(records), ledger_cycle_start(typed))

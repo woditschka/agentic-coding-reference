@@ -149,10 +149,10 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - • review-plan (review-plan-engine)
 - • route-decision (route-engine)
 - ✔ **review test** · **approved** · ***◷ 24s***
-  - ▹ rec: The submit-button label branch in createOrUpdateVisitForm.html (addVisit vs correctVisit via visit['new']) and the correctVisit message keys have no test; no criterion owns them, so this is polish. A MockMvc content assertion on the button text would catch a swapped label.
+  - ▹ rec: The submit-button label branch in createOrUpdateVisitForm.html (addVisit vs correctVisit via visit\['new'\]) and the correctVisit message keys have no test; no criterion owns them, so this is polish. A MockMvc content assertion on the button text would catch a swapped label.
   - ▹ rec: Criterion 4 and 5 say the visit keeps its stored values; the tests prove it through never-save only. Sound for a mocked repository, but a round-trip integration test would prove the stored values directly.
 - ✔ **review code-quality** · **approved** · ***◷ 24s***
-  - ▹ rec: createOrUpdateVisitForm.html evaluates visit['new'] separately in the heading and in the button th:with; computing it once with a shared th:with would remove the repeated conditional. Minor, ships fine.
+  - ▹ rec: createOrUpdateVisitForm.html evaluates visit\['new'\] separately in the heading and in the button th:with; computing it once with a shared th:with would remove the repeated conditional. Minor, ships fine.
 - ✔ **review doc** · **approved** · ***◷ 26s***
   - ▹ rec: docs/system-design.md Owner row: the Purpose still reads 'entry point for adding a visit' while Implements now lists REQ-VIS-003. Consider wording it to cover reaching a pet's visit for correction too. Not blocking, since the Implements column is accurate and the purpose is not wrong
 - ✔ **review security** · **approved** · ***◷ 51s***

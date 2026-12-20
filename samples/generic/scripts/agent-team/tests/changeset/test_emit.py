@@ -19,11 +19,12 @@ from changeset.emit import (
     cmd_changeset,
     default_base,
 )
-from changeset.git_facts import WORKTREE
+from changeset.git_facts import WORKTREE, numstat
 from changeset.workspace import Member
 
 SOME_COMMIT = "abc1234"
 NO_GLOBS = ()
+SOME_GLOBS = ("vendor/**",)
 A_MEMBER_PATH = "../product-api"
 A_TREE = "a" * 40
 ANOTHER_TREE = "b" * 40
@@ -259,6 +260,121 @@ class ChangeSetForArguments(unittest.TestCase):
 
         self.assertEqual(code, 1)
         self.assertIn("unresolved", stderr.getvalue())
+
+
+class ProjectBelowTheRepositoryTop(unittest.TestCase):
+    """A repository whose project sits in a folder below its top, with a layout file at each level."""
+
+    def setUp(self):
+        self.repo = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, self.repo)
+        self.project = self.repo / "proj"
+        for folder in (self.repo, self.project):
+            (folder / "scripts").mkdir(parents=True)
+            (folder / "scripts" / "layout.toml").write_text("sensitive = []\n")
+        (self.project / ".gitignore").write_text(".scratch/\n")
+        self.git("init", "-q")
+        self.git("config", "user.email", "t@example.com")
+        self.git("config", "user.name", "t")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "base")
+        cwd = Path.cwd()
+        os.chdir(self.project)
+        self.addCleanup(os.chdir, cwd)
+
+    def git(self, *args):
+        subprocess.run(
+            ["git", "-C", str(self.repo), *args],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+
+    def test_an_edit_to_the_projects_layout_file_forces_and_drops_the_filter(self):
+        (self.project / "scripts" / "layout.toml").write_text("sensitive = ['x']\n")
+
+        (project,) = changesets_for(arguments(), SOME_GLOBS)
+
+        self.assertIn("layout-changed", project.forced)
+        self.assertEqual(project.exclude_globs, ())
+
+    def test_an_edit_to_the_top_folders_layout_file_is_not_the_projects(self):
+        (self.repo / "scripts" / "layout.toml").write_text("sensitive = ['x']\n")
+
+        (project,) = changesets_for(arguments(), SOME_GLOBS)
+
+        self.assertNotIn("layout-changed", project.forced)
+        self.assertIn("outside-project", project.forced)
+        self.assertEqual(project.exclude_globs, SOME_GLOBS)
+
+    def write(self, folder, name):
+        path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x\n")
+
+    def emitted(self, globs=NO_GLOBS, **kwargs):
+        """Return what the command prints for the working tree; its messages land in self.stderr."""
+        stdout, self.stderr = io.StringIO(), io.StringIO()
+        with (
+            contextlib.redirect_stdout(stdout),
+            contextlib.redirect_stderr(self.stderr),
+        ):
+            code = cmd_changeset(arguments(**kwargs), globs)
+        self.assertEqual(code, 0, self.stderr.getvalue())
+        return stdout.getvalue()
+
+    def test_a_changed_file_is_spelled_from_the_project_folder(self):
+        self.write(self.project, "src/app.py")
+
+        (project,) = changesets_for(arguments(), NO_GLOBS)
+
+        self.assertEqual(self.emitted(name_only=True), "src/app.py\n")
+        self.assertIn("+++ b/src/app.py\n", self.emitted())
+        self.assertNotIn("outside", self.stderr.getvalue())
+        self.assertNotIn("outside-project", project.forced)
+        self.assertEqual(
+            numstat(str(project.base), str(project.head), project.pathspecs),
+            "1\t0\tsrc/app.py\n",
+        )
+
+    def test_a_change_outside_the_project_folder_is_not_in_the_set(self):
+        self.write(self.repo, "other/app.py")
+
+        self.assertEqual(self.emitted(name_only=True), "")
+        self.assertEqual(self.emitted(), "")
+
+    def test_a_change_in_a_sibling_folder_of_a_nested_project_is_reported(self):
+        self.write(self.project, "src/app.py")
+        self.write(self.repo, "other/app.py")
+        self.write(self.repo, "other/more.py")
+
+        (project,) = changesets_for(arguments(), SOME_GLOBS)
+        listing = self.emitted(name_only=True)
+
+        self.assertIn("outside-project", project.forced)
+        self.assertEqual(project.outside_paths, 2)
+        self.assertEqual(project.exclude_globs, SOME_GLOBS)
+        self.assertEqual(listing, "src/app.py\n")
+        self.assertEqual(
+            self.stderr.getvalue().splitlines()[-1],
+            "changeset: 2 changed paths outside the project folder proj/ are "
+            "not in this change set (outside-project)",
+        )
+
+    def test_a_folder_whose_name_begins_like_the_projects_is_outside_it(self):
+        self.write(self.repo, "proj-two/app.py")
+
+        (project,) = changesets_for(arguments(), NO_GLOBS)
+
+        self.assertEqual(project.outside_paths, 1)
+
+    def test_an_exclude_glob_is_read_from_the_project_folder(self):
+        self.write(self.project, "vendor/lib.py")
+        self.write(self.project, "src/vendor/app.py")
+
+        self.assertEqual(
+            self.emitted(SOME_GLOBS, name_only=True), "src/vendor/app.py\n"
+        )
 
 
 class WorkspaceChangeSets(unittest.TestCase):

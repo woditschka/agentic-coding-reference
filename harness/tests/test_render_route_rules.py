@@ -17,6 +17,8 @@ USAGE_EXIT = 2
 RULE_COUNT_FLOOR = 40
 SENTINEL_RULES = ("feature-complete", "intake-ready", "review-non-convergence")
 SOME_AGENT = "fixture-agent"
+# The route command blocks on these two before the routing module runs.
+COMMAND_RULES = ("dirty-log", "layout-unreadable")
 
 FIXTURE = f'''
 TARGET = "{SOME_AGENT}"
@@ -138,15 +140,29 @@ class MethodFormExtraction(unittest.TestCase):
 
 
 class RealSource(unittest.TestCase):
-    def test_the_routing_source_yields_the_sentinel_rules_above_the_floor(self):
-        source = rrr.ROUTING.read_text(encoding="utf-8")
-        constants = rrr.module_constants(
-            rrr.RECORDS.read_text(encoding="utf-8")
-        ) | rrr.module_constants(source)
-        rules = rrr.extract(source, constants)
+    def test_the_sources_yield_the_sentinel_rules_above_the_floor(self):
+        rules = rrr.collect()
         for sentinel in SENTINEL_RULES:
             self.assertIn(sentinel, rules)
         self.assertGreaterEqual(len(rules), RULE_COUNT_FLOOR)
+
+    def test_the_rules_the_command_raises_before_routing_are_listed(self):
+        rules = rrr.collect()
+        for rule in COMMAND_RULES:
+            self.assertEqual(rules.get(rule), {("blocked", "—")}, rule)
+
+
+class SourceMerge(unittest.TestCase):
+    def test_a_rule_two_sources_raise_keeps_both_variants(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            first, second = Path(tmp) / "first.py", Path(tmp) / "second.py"
+            first.write_text(FIXTURE, encoding="utf-8")
+            second.write_text(
+                'def late():\n    return escalate("halted", "r")\n', encoding="utf-8"
+            )
+            rules = rrr.collect((first, second), records=first)
+        self.assertEqual(rules["halted"], {("blocked", "—"), ("escalate", "—")})
+        self.assertIn("go-on", rules)
 
 
 class WriteAndCheck(unittest.TestCase):

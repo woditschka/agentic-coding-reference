@@ -5,7 +5,9 @@ A PreToolUse backstop over the write tools and Bash: the only sanctioned write
 is `python3 scripts/agent-team/handoff.py append`, and a malformed payload defers. Other
 writers (`cp`, `mv`, `rm`, `sed -i`) and a quoted, escaped, or expanded
 spelling of the path are not read. The path is matched without regard to case,
-repeated slashes, or `.` segments. Codex CLI's write tool is `apply_patch`,
+repeated slashes, or `.` segments. A write tool's target is also resolved
+through the symbolic links that exist when the hook runs; a Bash redirect
+through a link is not. Codex CLI's write tool is `apply_patch`,
 whose one argument is the patch text: there the files the patch's header lines
 name are read. The deterministic control on every tool is `handoff.py
 validate` in the quality gate.
@@ -61,6 +63,7 @@ PATCH_TARGET = re.compile(
 # case-folding: absolute and nested forms count, foo.scratch/... does not. A
 # path argument carrying the log name after a newline still denies.
 FILE_PATH_TARGET = re.compile(r"(^|/)\.scratch/handoff\.jsonl$")
+LOG_FILE = ".scratch/handoff.jsonl"
 
 # A physical line is read once, as its whitespace-delimited tokens, so the scan
 # stays linear in the command's length: the hook has a time limit, and a hook
@@ -207,7 +210,7 @@ def decide(payload_text: str) -> str | None:
     if not isinstance(tool, str) or not isinstance(tool_input, dict):
         return None
     if tool in WRITE_TOOLS:
-        denies = _write_targets_log(tool_input)
+        denies = _write_targets_log(tool_input, cwd)
     elif tool == PATCH_TOOL:
         denies = _patch_targets_log(tool_input.get("command"), cwd)
     elif tool == "Bash":
@@ -217,9 +220,9 @@ def decide(payload_text: str) -> str | None:
     return DENY_DECISION if denies else None
 
 
-def _write_targets_log(tool_input: dict[str, object]) -> bool:
+def _write_targets_log(tool_input: dict[str, object], cwd: str) -> bool:
     return any(
-        isinstance(path, str) and _names_log(path)
+        isinstance(path, str) and _names_log(path, cwd)
         for path in (tool_input.get("file_path"), tool_input.get("notebook_path"))
     )
 
@@ -237,7 +240,27 @@ def _names_log(path: str, cwd: str = "") -> bool:
     return any(
         FILE_PATH_TARGET.search(os.path.normpath(_from(cwd, line)).casefold())
         is not None
+        or _resolves_to_log(_from(cwd, line), cwd)
         for line in path.split("\n")
+    )
+
+
+def _resolves_to_log(path: str, cwd: str) -> bool:
+    """Report whether the path reaches the log through a symbolic link.
+
+    The path is resolved as the file system holds it now: a link to the
+    scratch folder, or to the log, names the log although its spelling does
+    not. The file a path resolves to is the log when it ends in the log's
+    path, or when it is the file the working folder's own log resolves to.
+    A path that cannot be resolved is left to its spelling.
+    """
+    try:
+        resolved = os.path.realpath(path)
+        own_log = os.path.realpath(_from(cwd, LOG_FILE))
+    except (OSError, ValueError):
+        return False
+    return FILE_PATH_TARGET.search(resolved.casefold()) is not None or (
+        resolved == own_log
     )
 
 

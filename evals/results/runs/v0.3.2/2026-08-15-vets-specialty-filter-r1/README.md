@@ -161,10 +161,10 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: Minor coverage asymmetry, not blocking: theVetDirectoryShouldListNoVeterinarianForAnUnheldSpecialty exercises the unheld-specialty case only on the HTML surface; no matching JSON-surface test exists for an unheld specialty (only for the blank/no-specialty and named-match JSON cases). Given the controller delegates identically to the same repository method on both surfaces and the repository-level empty-result behavior is already proven in ClinicServiceTests, this is low-risk, but a future round could add it for full AC4 ("either surface") symmetry.
 - ✔ **review doc** · **approved** · (1 finding) · ***◷ 3m***
   - [autofix] `prd.md:143` The new REQ-VET-003 ADR/Design link line uses two spaces on each side of the middot separator (`  ·  `), while the only other instance of this pattern in the file (line 99) uses a single space on each side (` · `). A cosmetic formatting drift, not a content defect.
-    - fix: \**ADR:** [ADR: Narrowing the Veterinarian Directory by Specialty](adr/2026-08-15-non-goal-veterinarian-search.md) · **Design:** [system-design.md#contracts](system-design.md#contracts)
+    - fix: \**ADR:** \[ADR: Narrowing the Veterinarian Directory by Specialty\](adr/2026-08-15-non-goal-veterinarian-search.md) · **Design:** \[system-design.md#contracts\](system-design.md#contracts)
 - ✎ **review doc** · **changes_requested** · (1 finding)
   - [autofix] `prd.md:143` The new REQ-VET-003 ADR/Design link line uses two spaces on each side of the middot separator (`  ·  `), while the only other instance of this pattern in the file (line 99) uses a single space on each side (` · `). A cosmetic formatting drift, not a content defect. Corrects a prior review-feedback record at line 21 that mis-paired this autofix finding with an `approved` verdict.
-    - fix: \**ADR:** [ADR: Narrowing the Veterinarian Directory by Specialty](adr/2026-08-15-non-goal-veterinarian-search.md) · **Design:** [system-design.md#contracts](system-design.md#contracts)
+    - fix: \**ADR:** \[ADR: Narrowing the Veterinarian Directory by Specialty\](adr/2026-08-15-non-goal-veterinarian-search.md) · **Design:** \[system-design.md#contracts\](system-design.md#contracts)
 - ✚ **prd-autofix** `docs/prd.md` · writing-standards · (root)
 - ↻ **implement** (implementer) ← test · (1 finding) · ***◷ 1m***
   - ▲ **build ✓ clean** · build · test · check · checkFormat · handoff-log-validate · autofix-audit

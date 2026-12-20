@@ -148,7 +148,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: ubiquitous-language.md does not define 'narrowed' or 'filter' as used in the PRD. Both words are plain-English here, so this is polish only.
 - ✔ **review security** · **approved** · ***◷ 35s***
 - ✔ **review test** · **approved** · ***◷ 49s***
-  - ▹ rec: Line 190 hardcodes the regex "/vets\\.html\\?page=\\d+" instead of building it from DIRECTORY_PAGE, so it stays silent if the path constant changes. Low impact.
+  - ▹ rec: Line 190 hardcodes the regex "/vets\\\\.html\\\\?page=\\\\d+" instead of building it from DIRECTORY_PAGE, so it stays silent if the path constant changes. Low impact.
   - ▹ rec: theVetDirectoryPageShouldPageOverTheNarrowedList depends on four hired radiologists plus two seeded ones exceeding the production page size (PageRequest.of(page - 1, pageSize), VetController.java:70). The comment at line 89 says so, but the page size is not read, so a larger default page size would turn the second page empty and fail with a confusing message. Not raised as a defect.
   - ▹ rec: No test shows a specialty value containing URL-special characters (for example 'a&b') being encoded in the pagination hrefs. A change that dropped Thymeleaf link-expression encoding would pass this suite. Consider one case; the security-reviewer owns the severity.
 - ◆ **implement** (implementer · routine) · ***◷ 1m***
@@ -162,7 +162,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✔ **review security** · **approved** · ***◷ 26s***
 - ✔ **review test** · **approved** · ***◷ 39s***
   - ▹ rec: No test asserts the title or icon class the new pageLink fragment renders for the first, previous, next and last links (th:title and th:class are passed as fragment arguments). A change that dropped them would pass this suite; the fragment's only pinned outputs are the href. Low impact, as no test covered them before the refactor either.
-  - ▹ rec: Carried from round 1, still open: VetControllerIntegrationTests.java:190 hardcodes the path regex "/vets\\.html\\?page=\\d+" instead of building it from DIRECTORY_PAGE, and no test shows a specialty with URL-special characters being encoded in the pagination hrefs.
+  - ▹ rec: Carried from round 1, still open: VetControllerIntegrationTests.java:190 hardcodes the path regex "/vets\\\\.html\\\\?page=\\\\d+" instead of building it from DIRECTORY_PAGE, and no test shows a specialty with URL-special characters being encoded in the pagination hrefs.
 - ↻ **implement** (implementer) ← code-quality · (1 finding) · ***◷ 2m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)

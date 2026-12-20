@@ -150,7 +150,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 17s***
 - ✔ **review code-quality** · **approved** · ***◷ 24s***
-  - ▹ rec: pets/createOrUpdateVisitForm.html still reads 'Add Visit' on the submit button and 'New Visit' only when visit['new'], so the correction page shows 'Visit' with an 'Add Visit' button. Not verified against the PRD wording for criterion 1. If the owner wants correction-specific labels, raise it as a follow-up.
+  - ▹ rec: pets/createOrUpdateVisitForm.html still reads 'Add Visit' on the submit button and 'New Visit' only when visit\['new'\], so the correction page shows 'Visit' with an 'Add Visit' button. Not verified against the PRD wording for criterion 1. If the owner wants correction-specific labels, raise it as a follow-up.
 - ✎ **review test** · **changes_requested** · (3 findings) · ***◷ 47s***
   - [autofix] `VisitControllerTests.java:201 theCorre` Edge case 3 (coverage-map: 'Correcting a visit that does not belong to the named pet is refused') is traced to a test that posts UNKNOWN_VISIT_ID (99), an id no pet holds. It does not prove pet scoping: a lookup widened to every visit of the owner's pets (or of any pet) would still pass, because no visit of a different pet exists in the fixture. Only OTHER_PET_ID is declared and never given a visit.
     - fix: In the test, add a second pet to the owner's record (owner.addPet with id OTHER_PET_ID) holding a visit with its own id, then post a correction for that visit id under TEST_PET_ID; keep the assertions that bookedVisit and the other visit are unchanged and save is never called.

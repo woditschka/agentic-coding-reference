@@ -175,6 +175,48 @@ class Operations(unittest.TestCase):
 
         self.assertEqual(gitcall.path_prefix(), "vendor/")
 
+    def test_a_folder_name_with_a_form_feed_is_the_whole_prefix(self):
+        folder = self.repo / "a\x0cb"
+        folder.mkdir()
+        os.chdir(folder)
+
+        self.assertEqual(gitcall.path_prefix(), "a\x0cb/")
+
+    def test_a_bare_carriage_return_in_a_changed_line_stays_inside_the_line(self):
+        self.git("config", "core.autocrlf", "false")
+        (self.repo / "cr.txt").write_bytes(b"one\rtwo\n")
+        self.commit("a line with a carriage return")
+        span = gitcall.Comparison("HEAD~1", "HEAD", ["cr.txt"])
+
+        patch = gitcall.patch(span, prefix="", zero_context=True)
+
+        self.assertIn("+one\rtwo\n", patch)
+
+    def test_a_line_of_a_crlf_file_keeps_its_carriage_return(self):
+        # The line ends are stored as written, whatever the user's own setting.
+        self.git("config", "core.autocrlf", "false")
+        (self.repo / "crlf.txt").write_bytes(b"one\r\ntwo\r\n")
+        self.commit("a file with CRLF line ends")
+        span = gitcall.Comparison("HEAD~1", "HEAD", ["crlf.txt"])
+
+        patch = gitcall.patch(span, prefix="", zero_context=True)
+
+        self.assertIn("+one\r\n+two\r\n", patch)
+
+    def test_a_file_name_with_a_carriage_return_is_listed_as_stored(self):
+        (self.repo / "cr\r.txt").write_text("x\n", encoding="utf-8")
+
+        self.assertEqual(gitcall.untracked_paths(["."]), ["cr\r.txt"])
+
+    def test_an_author_name_with_a_line_separator_is_one_author(self):
+        self.git("config", "user.name", "a\u2028b")
+        self.write("keep.txt", "c\n")
+        self.commit("by another author")
+
+        authors = gitcall.commit_authors(self.head, "HEAD")
+
+        self.assertEqual(authors, ["a\u2028b"])
+
     def test_committed_at_head_and_lines_at_head(self):
         self.assertTrue(gitcall.committed_at_head("keep.txt"))
         self.assertFalse(gitcall.committed_at_head("absent.txt"))
@@ -367,11 +409,22 @@ class Operations(unittest.TestCase):
             gitcall.changed_paths("HEAD~1", "HEAD"), ["keep.txt", "moved.txt"]
         )
         self.assertEqual(
-            gitcall.changed_path_listing(span, pair_renames=True), "moved.txt\n"
+            gitcall.changed_path_listing(span, pair_renames=True), ["moved.txt"]
         )
         self.assertEqual(
             gitcall.changed_path_listing(span, pair_renames=False),
-            "keep.txt\nmoved.txt\n",
+            ["keep.txt", "moved.txt"],
+        )
+
+    def test_the_listing_names_a_file_with_a_quote_or_a_backslash_as_stored(self):
+        for name in ('we"ird.txt', "back\\slash.txt"):
+            self.write(name, "x\n")
+        self.commit("names git quotes in a line-separated listing")
+        span = Comparison("HEAD~1", "HEAD")
+
+        self.assertEqual(
+            gitcall.changed_path_listing(span, pair_renames=True),
+            ["back\\slash.txt", 'we"ird.txt'],
         )
 
     def test_line_counts(self):
@@ -765,6 +818,16 @@ class RewindUnpublishedCommits(unittest.TestCase):
         (self.repo / "keep.txt").chmod(0o444)
         self.assertIn("keep.txt takes no write", self.refusal(self.base))
         self.assertIsNone(gitcall.commit_of(gitcall.REWIND_BACKUP_REF, self.repo))
+
+    @unittest.skipIf(os.geteuid() == 0, "root writes everywhere")
+    def test_a_file_outside_the_folder_the_rewind_runs_in_is_asked_too(self):
+        (self.repo / "keep.txt").chmod(0o444)
+        self.addCleanup((self.repo / "keep.txt").chmod, 0o644)
+
+        with self.assertRaises(gitcall.RewindRefusedError) as raised:
+            gitcall.rewind_unpublished_commits(self.base, self.repo / "sub")
+
+        self.assertIn("keep.txt takes no write", str(raised.exception))
 
     @unittest.skipIf(os.geteuid() == 0, "root enters every folder")
     def test_a_folder_that_cannot_be_entered_above_a_path_is_refused(self):

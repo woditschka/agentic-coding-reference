@@ -140,7 +140,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 19s***
-  - ▹ rec: src/main/resources/templates/pets/createOrUpdateVisitForm.html: on the new edit route the submit button still reads `Add Visit` (th:text="#{addVisit}"). The page heading drops 'New' correctly via visit['new'], but a correction page offering 'Add Visit' is misleading text. A conditional label, computed once with th:with, would fix it. The PRD does not require it, so it is polish for a follow-up request, not a defect against the slice's bullets.
+  - ▹ rec: src/main/resources/templates/pets/createOrUpdateVisitForm.html: on the new edit route the submit button still reads `Add Visit` (th:text="#{addVisit}"). The page heading drops 'New' correctly via visit\['new'\], but a correction page offering 'Add Visit' is misleading text. A conditional label, computed once with th:with, would fix it. The PRD does not require it, so it is polish for a follow-up request, not a defect against the slice's bullets.
 - ✔ **review doc** · **approved** · ***◷ 25s***
 - ✔ **review test** · **approved** · ***◷ 30s***
   - ▹ rec: OwnerTests.thePetShouldFindItsVisitByIdentifier builds Pet and Visit inline in the test body (lines 58-59). The brief's Test Data Construction section asks for entity construction behind a named default (the persistence-entity exception). Polish only: a small aPetWithVisit-style default in OwnerTests would match the brief. It does not block the merge, since no named default exists in this host file and the file predates the brief.

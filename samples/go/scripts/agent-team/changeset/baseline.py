@@ -119,7 +119,7 @@ def read_ledger(ledger: Path = LEDGER) -> Ledger:
     except OSError:
         return Ledger()
     records: list[dict[str, Any]] = []
-    for line in text.split("\n"):
+    for line in gitcall.output_lines(text):
         try:
             raw = json.loads(line, object_pairs_hook=_unique_keys)
         except (ValueError, RecursionError):

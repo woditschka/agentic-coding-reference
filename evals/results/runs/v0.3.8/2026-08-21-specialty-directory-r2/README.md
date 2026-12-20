@@ -157,7 +157,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - [autofix] `prd.md:12` New provenance-note sentence added by this slice uses a relative reference ("the derivation above") instead of naming what it points to, violating the "no relative references" structural rule.
     - fix: `REQ-SPEC-001` is the one exception to that observed-behavior derivation. The product owner stated it on 2026-08-21; it was not reconstructed from observed behavior.
   - [autofix] `prd.md:150` The new Specialty directory section is the only requirement section with a dedicated ADR that omits the sibling sections' trailing cross-reference line (Owner records, Pet records, and Veterinarian directory each close with a **Design:** and/or **ADR:** link). A reader following the section pattern has no pointer from this requirement to the mechanism and the decision that realize it.
-    - fix: \**Design:** [system-design.md#contracts](system-design.md#contracts) · **ADR:** [Read-Side View Model for the Specialty Directory](adr/2026-08-21-read-side-view-model-for-the-specialty-directory.md)
+    - fix: \**Design:** \[system-design.md#contracts\](system-design.md#contracts) · **ADR:** \[Read-Side View Model for the Specialty Directory\](adr/2026-08-21-read-side-view-model-for-the-specialty-directory.md)
 - ✚ **prd-autofix** `docs/prd.md` · structural · (root)
 - ↻ **fix prd-expert** ← doc · (2 findings)
 - ↻ **implement** (implementer) ← test · (1 finding)

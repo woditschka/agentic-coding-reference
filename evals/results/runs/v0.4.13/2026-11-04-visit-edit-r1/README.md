@@ -153,7 +153,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 25s***
-  - ▹ rec: The correction form reuses src/main/resources/templates/pets/createOrUpdateVisitForm.html unchanged: its submit button reads th:text="#{addVisit}" ("Add Visit") and its heading shows only "Visit" when visit['new'] is false. A reader correcting a visit is told to add one. Outside the PRD bullets, so a follow-up request, not a finding.
+  - ▹ rec: The correction form reuses src/main/resources/templates/pets/createOrUpdateVisitForm.html unchanged: its submit button reads th:text="#{addVisit}" ("Add Visit") and its heading shows only "Visit" when visit\['new'\] is false. A reader correcting a visit is told to add one. Outside the PRD bullets, so a follow-up request, not a finding.
   - ▹ rec: docs/ubiquitous-language.md has no entry for the correction of a Visit; PRD and code now use "correct"/"correction" (messages.properties visitCorrected). Add the term when doc-sync next runs.
 - ✎ **review doc** · **changes_requested** · (1 finding) · ***◷ 25s***
   - [autofix] `system-design.md:212` The sentence now says "two rows" but keeps the singular "it is listed", so subject and pronoun disagree. It also restates a count and a position ("final two rows") that the table beside it already carries, and two rows are marked *(derived, unconfirmed)* there. This breaches the current-state-prose and relative-reference checks. Next time a row is added the sentence goes stale again.

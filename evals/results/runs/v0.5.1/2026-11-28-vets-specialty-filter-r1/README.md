@@ -159,7 +159,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 13s***
   - ▹ rec: Not verified: ./gradlew checkJavaFormat fails with 'task not found' (the project's task is checkFormat, and the reviewer command allowlist names only checkJavaFormat), so format was not run in this review; rely on the build-pass gate's format check.
-  - ▹ rec: Minor: VetControllerTests mixes `new PageImpl\<Vet>(...)` and `new PageImpl\<>(...)`; the diamond form is enough.
+  - ▹ rec: Minor: VetControllerTests mixes `new PageImpl<Vet>(...)` and `new PageImpl<>(...)`; the diamond form is enough.
 - ✔ **review doc** · **approved** · ***◷ 11s***
 - ✔ **review security** · **approved** · ***◷ 10s***
 - ✔ **review test** · **approved** · ***◷ 39s***

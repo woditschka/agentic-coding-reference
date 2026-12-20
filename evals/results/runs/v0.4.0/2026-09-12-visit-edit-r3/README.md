@@ -147,7 +147,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✔ **review code-quality** · **approved** · ***◷ 1m***
 - ✔ **review test** · **approved** · ***◷ 1m***
 - ✎ **review doc** · **changes_requested** · (1 finding) · ***◷ 1m***
-  - [autofix] `2026-09-12-non-goal-visit-cancellation` The Implementation section's two reference lines use a colon (`[PRD Non-Goals](../prd.md#non-goals): the narrowed NG-5 row.`) where every other ADR in this repository uses an em-dash separator (confirmed by grep -F -e "- [" across docs/adr/*.md, e.g. 2026-08-08-non-goal-deletion-and-visit-amendment.md:33 `- [PRD Non-Goals](../prd.md#non-goals) — the confirmed rows and the narrowed preamble.` and the seven 2026-07-31 ADRs' References sections). Both lines in the new file break the convention.
+  - [autofix] `2026-09-12-non-goal-visit-cancellation` The Implementation section's two reference lines use a colon (`[PRD Non-Goals](../prd.md#non-goals): the narrowed NG-5 row.`) where every other ADR in this repository uses an em-dash separator (confirmed by grep -F -e "- \[" across docs/adr/*.md, e.g. 2026-08-08-non-goal-deletion-and-visit-amendment.md:33 `- [PRD Non-Goals](../prd.md#non-goals) — the confirmed rows and the narrowed preamble.` and the seven 2026-07-31 ADRs' References sections). Both lines in the new file break the convention.
     - fix: Replace the colon with an em-dash (" — ") on both lines: `- [PRD Non-Goals](../prd.md#non-goals) — the narrowed NG-5 row.` and `- [PRD REQ-VIS-003](../prd.md#req-vis-003) — the correction capability the narrowing admits.`
 - ↻ **fix design** ← doc · (1 finding)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***

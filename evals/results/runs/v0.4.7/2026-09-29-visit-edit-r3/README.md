@@ -144,7 +144,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▲ **build ✓ clean** · build · test · format · check · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 19s***
-  - ▹ rec: Pet.java getVisit: returns null for absence and its Javadoc `@param id to test` / `@return` restate the signature. Both copy Owner.getPet, so it is consistent with the codebase; an `Optional\<Visit>` and a one-sentence Javadoc would follow the checklist if the pair is ever modernized together. Not a defect for this slice.
+  - ▹ rec: Pet.java getVisit: returns null for absence and its Javadoc `@param id to test` / `@return` restate the signature. Both copy Owner.getPet, so it is consistent with the codebase; an `Optional<Visit>` and a one-sentence Javadoc would follow the checklist if the pair is ever modernized together. Not a defect for this slice.
 - ✔ **review doc** · **approved** · ***◷ 24s***
   - ▹ rec: docs/prd.md Visits paragraph ends 'no page links to it yet': 'yet' is a temporal marker that ages; the open question already carries the follow-up, so 'no page links to it' would say the same without dating itself.
   - ▹ rec: docs/adr/2026-08-08-non-goal-deletion-and-visit-amendment.md body lines 19 and 26 still read 'a booked visit is immutable' and 'No delete or amend flow is planned'; the Status line now flags the narrowing, which is the accepted ADR convention, so no edit is required, but a reader skipping the Status could act on the stale sentence.

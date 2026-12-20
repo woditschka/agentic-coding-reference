@@ -285,6 +285,137 @@ class BrokenLayoutFailsLoud(unittest.TestCase):
         self.assertFalse((self.tree / ".scratch" / "handoff.jsonl").exists())
 
 
+A_FILE_NAME_GIT_QUOTES = 'we"ird.txt'
+A_FILE_NAME_WITH_A_TAB = "a\tb.txt"
+
+
+def install_in_a_repository(test, repo, tree):
+    """Install the engines and a layout in the tree and commit the repository that holds it."""
+    test.addCleanup(shutil.rmtree, repo)
+    scripts = tree / "scripts"
+    shutil.copytree(
+        _HERE,
+        scripts / "agent-team",
+        ignore=shutil.ignore_patterns("tests", "__pycache__", "layout*.toml"),
+    )
+    shutil.copytree(_SCHEMAS, tree / "schemas" / "scratch")
+    (scripts / "layout.toml").write_text(
+        'test = ["*_test.txt"]\nprod_roots = ["src/"]\nsensitive = []\n',
+        encoding="utf-8",
+    )
+    (tree / ".gitignore").write_text(".scratch/\n", encoding="utf-8")
+    for argv in (
+        ("init", "-q"),
+        ("add", "-A"),
+        ("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "base"),
+    ):
+        subprocess.run(
+            ["git", "-C", str(repo), *argv], check=True, capture_output=True, text=True
+        )
+    (tree / "src").mkdir()
+
+
+def extract_since_head(tree):
+    """Run the installed extract over the working tree and return the finished process."""
+    return run_installed(tree, "extract")
+
+
+def run_installed(tree, command):
+    """Run one installed grading command over the working tree and return the finished process."""
+    return subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            str(tree / "scripts" / "agent-team" / "grading.py"),
+            command,
+            "--feature",
+            SOME_REQ_ID,
+            "--base",
+            "HEAD",
+        ],
+        cwd=tree,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def the_one_record(tree):
+    ledger = tree / ".scratch" / "handoff.jsonl"
+    (record,) = [json.loads(line) for line in ledger.read_text().splitlines()]
+    return record
+
+
+class ExtractOverAFileNameGitQuotes(unittest.TestCase):
+    """An installed project at the top of its repository."""
+
+    def setUp(self):
+        self.tree = Path(tempfile.mkdtemp())
+        install_in_a_repository(self, self.tree, self.tree)
+
+    def test_a_file_name_git_quotes_in_the_diff_header_is_read_whole(self):
+        (self.tree / "src" / A_FILE_NAME_GIT_QUOTES).write_text("x\n", encoding="utf-8")
+
+        done = extract_since_head(self.tree)
+
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(
+            [row["path"] for row in the_one_record(self.tree)["features"]["files"]],
+            [f"src/{A_FILE_NAME_GIT_QUOTES}"],
+        )
+
+    def test_a_file_name_with_a_tab_yields_the_null_row_named_in_one_line(self):
+        # The listing spells such a name quoted to keep its columns, so it
+        # equals no path the diff shows: the change reads as not shown whole.
+        (self.tree / "src" / A_FILE_NAME_WITH_A_TAB).write_text("x\n", encoding="utf-8")
+
+        done = extract_since_head(self.tree)
+
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stderr, "")
+        self.assertIn("diff features are null (-> scrutinize)", done.stdout)
+        self.assertIsNone(the_one_record(self.tree)["features"]["files"])
+
+
+class ExtractInAProjectBelowTheRepositoryTop(unittest.TestCase):
+    """An installed project in the folder proj of a repository, with a new file in it and one beside it."""
+
+    def setUp(self):
+        self.repo = Path(tempfile.mkdtemp())
+        self.tree = self.repo / "proj"
+        install_in_a_repository(self, self.repo, self.tree)
+        (self.tree / "src" / "app.txt").write_text("x\n", encoding="utf-8")
+        (self.repo / "src").mkdir()
+        (self.repo / "src" / "beside.txt").write_text("x\n", encoding="utf-8")
+
+    def test_the_features_name_the_projects_file_from_the_project_folder(self):
+        done = extract_since_head(self.tree)
+
+        self.assertEqual(done.returncode, 0, done.stderr)
+        rows = the_one_record(self.tree)["features"]["files"]
+        self.assertEqual(
+            [(row["path"], row["kind"]) for row in rows], [("src/app.txt", "prod")]
+        )
+
+    def test_extract_says_how_many_paths_outside_the_project_folder_it_left_out(self):
+        done = extract_since_head(self.tree)
+
+        self.assertEqual(
+            done.stderr,
+            "extract: 1 changed path outside the project folder proj/ is "
+            "not in this change set (outside-project)\n",
+        )
+
+    def test_the_review_plan_is_the_full_battery_and_names_the_change_left_out(self):
+        done = run_installed(self.tree, "review-plan")
+
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("1 changed path outside the project folder", done.stderr)
+        record = the_one_record(self.tree)
+        self.assertEqual((record["risk"], record["scope"]), ("high", "full-diff"))
+        self.assertEqual(record["basis"]["triggers"], ["outside-project"])
+
+
 A_DEFINED_TEST = "shouldSumTheLinePrices"
 AN_UNDEFINED_TEST = "shouldRefuseAnOversizedCart"
 A_CRITERION = "The total is the sum of the line prices."

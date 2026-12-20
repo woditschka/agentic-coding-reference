@@ -560,7 +560,7 @@ index b608caa..17644fd 100644
   - ▹ rec: The date constant LocalDate.now().plusDays(3) used in shouldUpdateExistingVisitInPlaceWhenCorrectionIsValid as both the POST param and the assertion expected value is correct (derived, not a magic number) but could be extracted to a local CORRECTED_VISIT_DATE variable for symmetry with ORIGINAL_VISIT_DATE.
 - ✎ **review doc** · **changes_requested** · (5 findings) · ***◷ 5m***
   - [autofix] `prd.md:105` The sentence introducing REQ-VISITEDIT-001 is approximately 33 words, exceeding the 30-word sentence limit in the writing standards.
-    - fix: Split at the colon: 'A booked visit's date and description can be corrected later. Reopening the visit shows its current date and description, and a valid change updates that same visit in place rather than booking another [REQ-VISITEDIT-001].'
+    - fix: Split at the colon: 'A booked visit's date and description can be corrected later. Reopening the visit shows its current date and description, and a valid change updates that same visit in place rather than booking another \[REQ-VISITEDIT-001\].'
   - [autofix] `prd.md:119` Edge case 3 uses 'in this slice', which is ephemeral slice-level jargon in a durable PRD requirement. The PRD must not be segmented by slices; current system state is expressed without slice references.
     - fix: Change 'no link to it is placed on the owner's record in this slice' to 'no link to it is placed on the owner's record'. The Open Questions item already records the deferred follow-up.
   - [autofix] `prd.md:185` The Open Questions entry for the owner-record link uses 'not a decision made in this slice', introducing slice terminology into the durable PRD.

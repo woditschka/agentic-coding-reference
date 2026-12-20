@@ -491,7 +491,7 @@ index b608caa..2be7c73 100644
 - ✔ **review code-quality** · **approved** · ***◷ 5m***
 - ✎ **review doc** · **changes_requested** · (1 finding) · ***◷ 1m***
   - [autofix] `prd.md:125` The prd-authoring skill requires a **Design Rationale:** link whenever an ADR records the decision behind a requirement. REQ-VIS-003 is admitted by the narrowing ADR 2026-08-27-non-goal-visit-correction.md, but the Visits section of docs/prd.md carries no **Design Rationale:** link for it. The ADR is referenced in the Non-Goals table and preamble, but not from within the Visits requirement group itself.
-    - fix: After the edge-cases block in the Visits section (after the line "2. The date offered by default is the earliest date that would be accepted."), add a blank line followed by: **Design Rationale:** See [ADR: Correcting a Booked Visit's Date and Description Is In Scope; Cancelling Stays Out](adr/2026-08-27-non-goal-visit-correction.md).
+    - fix: After the edge-cases block in the Visits section (after the line "2. The date offered by default is the earliest date that would be accepted."), add a blank line followed by: **Design Rationale:** See \[ADR: Correcting a Booked Visit's Date and Description Is In Scope; Cancelling Stays Out\](adr/2026-08-27-non-goal-visit-correction.md).
 - ↻ **implement** (implementer) ← test · (3 findings) · ***◷ 3m***
   - ▲ **build ✓ clean** · build · test · format · check
 - ↻ **fix prd-expert** ← doc · (1 finding)

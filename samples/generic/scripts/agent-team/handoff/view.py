@@ -4,6 +4,7 @@ A middle layer over handoff.board and the leaves it reads; never imports handoff
 """
 
 import functools
+import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import TypeAlias
@@ -727,6 +728,9 @@ def _rule_line(core: Sequence[Span], *, color: bool) -> str:
 # step kinds are bolded as anchors so the flow reads off the emphasized words.
 
 _MD_LEAD = "#*->"
+# The characters that open a tag, a link or an image inside a line.
+_MD_OPENERS = "<[]"
+_BACKTICK_RUN = re.compile("`+")
 
 
 def _md_board(board: Board, options: BoardOptions) -> list[str]:
@@ -1175,10 +1179,56 @@ def _md_author(entry: Entry) -> str:
 
 
 def _md_escape(text: object) -> str:
-    """Neutralize record text for a Markdown line."""
-    escaped = sanitize(str(text)).replace("<", "\\<")
+    """Neutralize record text for a Markdown line: no tag, no bracketed link and no image opens in it.
+
+    A link and an image both need a bracket, so the brackets are escaped. The
+    backslash is escaped first, or one in the text would undo an escape. A
+    code span is left exactly as the record wrote it: Markdown reads its text
+    literally, so an escape there would show as a backslash. A span is a run
+    of backticks closed by the next run of the same length; a run nothing
+    closes is ordinary text and its backticks are escaped. A caller joins
+    several escaped texts into one line, and an unescaped backtick in one
+    would close on the span of the next. Text that reads as a bare address, a URL or an
+    e-mail address, is left as written: a renderer with GitHub's extension
+    links it, and no escape closes that without changing ordinary text.
+    """
+    clean = sanitize(str(text))
+    parts, at = [], 0
+    for start, end in _code_spans(clean):
+        parts += [_md_escape_plain(clean[at:start]), clean[start:end]]
+        at = end
+    escaped = "".join((*parts, _md_escape_plain(clean[at:])))
     if escaped and escaped[0] in _MD_LEAD:
         escaped = "\\" + escaped
+    return escaped
+
+
+def _code_spans(text: str) -> list[tuple[int, int]]:
+    """Return where each closed code span starts and ends, in one pass over the backtick runs."""
+    runs = [(found.start(), found.end()) for found in _BACKTICK_RUN.finditer(text)]
+    # The runs of one length, latest first: the closer of a run is the next
+    # run of its length, and a run behind the scan is dropped as it is met.
+    later: dict[int, list[int]] = {}
+    for index in range(len(runs) - 1, -1, -1):
+        later.setdefault(runs[index][1] - runs[index][0], []).append(index)
+    spans, index = [], 0
+    while index < len(runs):
+        same_length = later[runs[index][1] - runs[index][0]]
+        while same_length and same_length[-1] <= index:
+            same_length.pop()
+        if same_length:
+            closer = same_length[-1]
+            spans.append((runs[index][0], runs[closer][1]))
+            index = closer + 1
+        else:
+            index += 1
+    return spans
+
+
+def _md_escape_plain(text: str) -> str:
+    escaped = text.replace("\\", "\\\\")
+    for opener in _MD_OPENERS + "`":
+        escaped = escaped.replace(opener, "\\" + opener)
     return escaped
 
 

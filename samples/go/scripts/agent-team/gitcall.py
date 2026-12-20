@@ -118,8 +118,10 @@ _NO_PROGRAMS = (
 # The change set's reads spell every path as stored and pair renames.
 _CHANGE_SET_CONFIG = ("-c", "core.quotepath=false", "-c", "core.renames=true")
 # Every change-set diff reads the stored content, whatever driver or
-# converter the user's configuration names.
-_DIFF = ("diff", "--no-ext-diff", "--no-textconv")
+# converter the user's configuration names. It spells each path from the
+# folder it runs in and leaves out a change outside that folder: a project
+# below its repository's top folder reads like one at the top.
+_DIFF = ("diff", "--no-ext-diff", "--no-textconv", "--relative")
 # merge-base --is-ancestor answers 1 for "not an ancestor"; any other
 # non-zero exit is git's own failure.
 _NOT_AN_ANCESTOR = 1
@@ -284,18 +286,36 @@ def _run(
     """Run git with the arguments in the root's repository, or the working directory's, and return the finished process.
 
     The environment is read at each call, so a variable set after import
-    reaches git. Output decodes as text under the given error handler.
+    reaches git. Output decodes as UTF-8 under the given error handler, byte
+    for byte: a carriage return stays one, so git's output breaks into lines
+    at the newline alone.
     """
     location = [] if root is None else ["-C", str(root)]
-    return subprocess.run(
+    done = subprocess.run(
         ["git", *location, *_NO_PROGRAMS, *args],
-        input=stdin,
+        input=None if stdin is None else stdin.encode("utf-8", errors),
         capture_output=True,
-        text=True,
-        errors=errors,
         env={**git_environment(os.environ), **(extra_env or {})},
         check=False,
     )
+    return subprocess.CompletedProcess(
+        done.args,
+        done.returncode,
+        done.stdout.decode("utf-8", errors),
+        done.stderr.decode("utf-8", errors),
+    )
+
+
+def output_lines(output: str) -> list[str]:
+    """Return the lines of git's output, split at the newline alone.
+
+    splitlines() also breaks at a carriage return, a form feed and the
+    Unicode separators, which a path, a name or a changed line can hold.
+    """
+    lines = output.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    return lines
 
 
 def _refused(*revisions: str) -> bool:
@@ -338,13 +358,13 @@ def commit_messages(root: Root = None) -> str:
     return done.stdout
 
 
-# --- The working directory's files against HEAD, as git spells them, decoded strictly ---
+# --- The working directory's files against HEAD: content decoded strictly, paths as stored ---
 
 
 def _lines(*args: str) -> list[str] | None:
     """Return the stdout lines of git in the working directory; None when git fails."""
     done = _run(*args)
-    return done.stdout.splitlines() if done.returncode == 0 else None
+    return output_lines(done.stdout) if done.returncode == 0 else None
 
 
 def path_prefix() -> str | None:
@@ -352,7 +372,7 @@ def path_prefix() -> str | None:
     lines = _lines("rev-parse", "--show-prefix")
     if lines is None:
         return None
-    return lines[0].strip() if lines else ""
+    return lines[0] if lines else ""
 
 
 def committed_at_head(path: str) -> bool | None:
@@ -362,24 +382,46 @@ def committed_at_head(path: str) -> bool | None:
 
 
 def lines_at_head(path: str) -> list[str] | None:
-    """Return the lines of the repository-relative path at HEAD; None when git fails."""
-    return _lines("show", f"HEAD:{path}")
+    """Return the lines of the repository-relative path at HEAD, split as text; None when git fails."""
+    # The content is a document, not git's own output. It breaks into lines
+    # as the working copy of the same file does when read as text.
+    done = _run("show", f"HEAD:{path}")
+    return done.stdout.splitlines() if done.returncode == 0 else None
+
+
+def _names(*args: str) -> list[str] | None:
+    """Return the NUL-separated paths git prints in the working directory, each as stored; None when git fails.
+
+    A line-separated listing quotes a name that holds a byte outside ASCII,
+    which then equals no path a record spells. A name that is not UTF-8
+    decodes with replacement, so it equals no such path either.
+    """
+    done = _run(*args, errors="replace")
+    if done.returncode != 0:
+        return None
+    return [name for name in done.stdout.split("\0") if name]
 
 
 def paths_changed_since_head(pathspecs: Sequence[str]) -> list[str] | None:
     """Return the tracked paths under the pathspecs that differ from HEAD, relative to the working directory; None when git fails."""
-    return _lines("diff", "--relative", "--name-only", "HEAD", "--", *pathspecs)
+    return _names("diff", "--relative", "--name-only", "-z", "HEAD", "--", *pathspecs)
 
 
 def untracked_paths(pathspecs: Sequence[str]) -> list[str] | None:
     """Return the untracked, unignored paths under the pathspecs; None when git fails."""
-    return _lines("ls-files", "--others", "--exclude-standard", "--", *pathspecs)
+    return _names("ls-files", "-z", "--others", "--exclude-standard", "--", *pathspecs)
 
 
 def ignored_paths(pathspecs: Sequence[str]) -> list[str] | None:
     """Return the untracked, ignored paths under the pathspecs; None when git fails."""
-    return _lines(
-        "ls-files", "--others", "--ignored", "--exclude-standard", "--", *pathspecs
+    return _names(
+        "ls-files",
+        "-z",
+        "--others",
+        "--ignored",
+        "--exclude-standard",
+        "--",
+        *pathspecs,
     )
 
 
@@ -528,7 +570,7 @@ def commit_authors(base: str, tip: str, root: Root = None) -> list[str]:
     if _refused(base, tip):
         raise GitError("log", _REFUSED_REVISION)
     log = _checked("log", "--format=%an", f"{base}..{tip}", root=root)
-    return [author for author in log.splitlines() if author]
+    return [author for author in output_lines(log) if author]
 
 
 def range_commits(base: str, tip: str, root: Root = None) -> list[RangeCommit]:
@@ -538,7 +580,7 @@ def range_commits(base: str, tip: str, root: Root = None) -> list[RangeCommit]:
     log = _checked("log", "--reverse", "--format=%H %T %P", f"{base}..{tip}", root=root)
     return [
         RangeCommit(fields[0], fields[1], tuple(fields[2:]))
-        for fields in (line.split() for line in log.splitlines())
+        for fields in (line.split() for line in output_lines(log))
         if len(fields) >= _COMMIT_AND_TREE
     ]
 
@@ -922,19 +964,21 @@ def _require_revisions(span: Comparison) -> None:
         raise GitError("diff", _REFUSED_REVISION)
 
 
-def changed_path_listing(span: Comparison, *, pair_renames: bool) -> str:
-    """Return the changed paths, one a line; a paired rename lists only its new name. Raise GitError when git fails or an end is empty or dash-led."""
+def changed_path_listing(span: Comparison, *, pair_renames: bool) -> list[str]:
+    """Return the changed paths under the pathspecs, each as stored; a paired rename lists only its new name. Raise GitError when git fails or an end is empty or dash-led."""
     _require_revisions(span)
     renames = "--find-renames" if pair_renames else "--no-renames"
-    return _checked(
+    out = _checked(
         *_DIFF,
         "--name-only",
+        "-z",
         renames,
         span.left,
         span.right,
         *_paths(span.pathspecs),
         root=span.root,
     )
+    return [name for name in out.split("\0") if name]
 
 
 def line_counts(span: Comparison) -> str:
@@ -1085,7 +1129,8 @@ def _require_writable_paths(target: str, root: Root) -> None:
     asked too, because a sandbox can deny one file by name.
     """
     top = top_level(root)
-    for name in changed_paths("HEAD", target, root):
+    # Read from the top: a diff leaves out a change outside the folder it runs in.
+    for name in changed_paths("HEAD", target, top):
         denied = _takes_no_write(top / name)
         if denied is not None:
             raise RewindRefusedError(

@@ -1,7 +1,8 @@
 # Route Rules — the generated decision inventory
 
-<!-- GENERATED from scripts/agent-team/handoff/routing.py — do not edit by hand;
-     regenerated and drift-gated upstream in the reference. -->
+<!-- GENERATED from scripts/agent-team/handoff/routing.py and
+     scripts/agent-team/handoff.py — do not edit by hand; regenerated and
+     drift-gated upstream in the reference. -->
 
 Every rule `scripts/agent-team/handoff.py route` can print, with its decision kind and
 dispatch target. The decision JSON names the matched rule; this inventory is
@@ -29,6 +30,7 @@ at decision time (the roster, the requester, the recorded upstream).
 | `design-approved` | dispatch | (computed) |
 | `design-conflict` | blocked | — |
 | `design-gate-failed` | dispatch (bounce) | `system-design-expert` |
+| `dirty-log` | blocked | — |
 | `dispatch-budget` | blocked | — |
 | `dispatch-silent` | blocked | — |
 | `escalate-finding-halt` | blocked | — |
@@ -46,6 +48,7 @@ at decision time (the roster, the requester, the recorded upstream).
 | `intake-ready` | dispatch | `product-requirements-expert` |
 | `intake-record-invalid` | blocked | — |
 | `layout-invalid` | blocked | — |
+| `layout-unreadable` | blocked | — |
 | `missing-req-id` | blocked | — |
 | `next-slice` | dispatch | `product-requirements-expert` |
 | `no-active-slice` | escalate | — |
@@ -78,4 +81,4 @@ at decision time (the roster, the requester, the recorded upstream).
 | `unknown-req-id` | blocked | — |
 | `unroutable-state` | escalate | — |
 
-66 rules.
+68 rules.

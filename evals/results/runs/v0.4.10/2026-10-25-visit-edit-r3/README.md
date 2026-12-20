@@ -137,7 +137,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✔ **review code-quality** · **approved** · ***◷ 10s***
   - ▹ rec: Pet.getVisit returns null for a miss, unlike Owner.getPet, which is the same shape; consider Optional only if a later slice adds callers.
 - ✔ **review doc** · **approved** · ***◷ 28s***
-  - ▹ rec: ADR status vocabulary: docs/adr/README.md:15 enumerates `Proposed | Accepted | Deprecated | Superseded by [ADR-YYYY-MM-DD]`; both ADRs now carry `Accepted. \<amendment prose>`. Consider a recorded convention for partial amendment, or keep the status a bare value and move the amendment note to Consequences.
+  - ▹ rec: ADR status vocabulary: docs/adr/README.md:15 enumerates `Proposed | Accepted | Deprecated | Superseded by [ADR-YYYY-MM-DD]`; both ADRs now carry `Accepted. <amendment prose>`. Consider a recorded convention for partial amendment, or keep the status a bare value and move the amendment note to Consequences.
   - ▹ rec: The README index row (docs/adr/README.md:72) and the 2026-08-08 ADR title still read 'Amending Booked Visits Are Deliberately Out of Scope'; a reader scanning the index sees the superseded scope. Only the status line of the old ADR flags the amendment.
   - ▹ rec: The `Scale and Load` section in docs/system-design.md:120 is new and its Form cell ('Linear scan ... simplest readable form') describes mechanism; not verified in this review against a documented section template.
 - ✎ **review test** · **changes_requested** · (2 findings) · ***◷ 35s***

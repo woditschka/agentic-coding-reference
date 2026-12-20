@@ -73,7 +73,7 @@ class GitRepository:
         return "ok"
 
     def committed_prd_lines(self) -> list[str] | None:
-        """Return the PRD's lines at HEAD, empty when HEAD holds no PRD, None when git fails."""
+        """Return the PRD's lines at HEAD, empty when HEAD holds no PRD, None when git fails or the PRD is not UTF-8."""
         # The prefix maps the cwd-relative path to its repo-relative one, so a
         # nested checkout reads the file the pipeline edits.
         try:
@@ -87,7 +87,8 @@ class GitRepository:
             if not tracked:
                 return []
             return gitcall.lines_at_head(repo_path)
-        except OSError:
+        except (OSError, ValueError):
+            # git decodes strictly, so a committed byte outside UTF-8 raises.
             return None
 
     def worktree_prd_text(self) -> str | None:

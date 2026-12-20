@@ -52,6 +52,7 @@ _CONTROL = {code: None for code in range(32) if code != _TAB} | {_DELETE: None}
 
 LAYOUT_CHANGED = "layout-changed"
 LOCAL_OVERRIDE = "local-git-override"
+OUTSIDE_PROJECT = "outside-project"
 # The reasons a working-tree set compares against the fallback base.
 FALLBACK_REASONS = frozenset(
     {NO_START, START_UNREACHABLE, START_NOT_ANCESTOR, GIT_FAILED}
@@ -182,6 +183,10 @@ def changesets_for(
     The slice's start is read from the given ledger, or from the ledger of
     the working directory when none is given.
 
+    A project below its repository's top holds its own folder alone. A change
+    outside the folder is counted and forces the full roster, with the
+    exclude filter kept.
+
     An exclude glob under a parent step that reaches no declared member, and a
     tree override naming no declared member, are refused: each would silently
     widen what a review reads. A change set whose layout files changed, or
@@ -206,7 +211,49 @@ def changesets_for(
     overridden = any(local_overrides(s.root) for s in sets)
     if overridden:
         forced = (*forced, LOCAL_OVERRIDE)
-    return (replace(sets[0], forced=(*sets[0].forced, *forced)), *sets[1:])
+    outside = _paths_outside_project(own)
+    if outside is None:
+        forced = (*forced, GIT_FAILED)
+    elif outside:
+        forced = (*forced, OUTSIDE_PROJECT)
+    reasons = tuple(dict.fromkeys((*sets[0].forced, *forced)))
+    return (replace(sets[0], forced=reasons, outside_paths=outside or 0), *sets[1:])
+
+
+def _paths_outside_project(project: ChangeSet) -> int | None:
+    """Count the changed paths outside the project folder, which the project's set leaves out; None when git fails.
+
+    A project at its repository's top has none and costs one read. One below
+    the top is compared once more from the top: its set holds the project
+    folder alone, and a change beside it would otherwise reach no review.
+    """
+    if not project.resolved:
+        return 0
+    folder = gitcall.path_prefix()
+    if folder is None:
+        return None
+    if not folder:
+        return 0
+    try:
+        names = gitcall.changed_paths(
+            str(project.base), str(project.head), gitcall.top_level()
+        )
+    except RuntimeError:
+        return None
+    return sum(1 for name in names if not name.startswith(folder))
+
+
+def outside_project_note(changeset: ChangeSet) -> str | None:
+    """Return the line that says how many changed paths the set leaves out; None when it leaves out none."""
+    count = changeset.outside_paths
+    if not count:
+        return None
+    folder = (gitcall.path_prefix() or "").translate(_CONTROL)
+    paths, verb = ("path", "is") if count == 1 else ("paths", "are")
+    return (
+        f"{count} changed {paths} outside the project folder {folder} {verb} "
+        f"not in this change set ({OUTSIDE_PROJECT})"
+    )
 
 
 def _project_guards(
@@ -290,6 +337,9 @@ def cmd_changeset(
         return 1
     for changeset in changesets:
         _report_fallback(changeset)
+    left_out = outside_project_note(changesets[0])
+    if left_out is not None:
+        report(left_out)
     sys.stdout.write(out)
     return 0
 

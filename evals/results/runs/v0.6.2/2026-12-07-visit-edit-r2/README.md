@@ -157,7 +157,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Keep one mechanism: either drop the allow-list and rely on the existing disallow list (which the identity test already covers), or keep the allow-list and remove the disallow line.
   - [autofix] `VisitController.java:loadPetWithVisit` The @ModelAttribute method's Javadoc ('2 goals ... Pet object always has an id') and its name no longer describe it: it now also resolves an existing visit by path variable and throws when the pet lacks it, and the new/edit branches return from the middle of the method.
     - fix: Update the Javadoc to state that it supplies a new Visit when no visitId is present and otherwise the pet's booked Visit, failing for an unknown id; add the @param entries for the changed signature.
-  - ▹ rec: The unchanged template pets/createOrUpdateVisitForm.html still labels the submit button 'Add Visit' (th:text="#{addVisit}") on the correction form; a reader of the edit page sees booking wording. Outside the change set; consider a label keyed on visit['new'] in a later slice.
+  - ▹ rec: The unchanged template pets/createOrUpdateVisitForm.html still labels the submit button 'Add Visit' (th:text="#{addVisit}") on the correction form; a reader of the edit page sees booking wording. Outside the change set; consider a label keyed on visit\['new'\] in a later slice.
   - ▹ rec: Pet.getVisit returns null for absence like Owner.getPet; Optional would match the checklist but the neighbor convention was followed, so it is not raised.
 - ✔ **review security** · **approved** · ***◷ 36s***
 - ✎ **review test** · **changes_requested** · (2 findings) · ***◷ 57s***

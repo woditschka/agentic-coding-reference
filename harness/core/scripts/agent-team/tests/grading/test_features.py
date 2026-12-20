@@ -39,6 +39,8 @@ ANOTHER_PROD_ROW = (2, 0, "src/n.txt")
 A_BINARY_ROW = ("-", "-", "src/blob.bin")
 AN_UNDOCUMENTED_ROW = ("weird", "?", "src/m.txt")
 A_SENSITIVE_ROW = (1, 0, "src/auth/k.txt")
+A_ROW_WITH_A_LINE_SEPARATOR = (4, 0, "src/a\u2028b.txt")
+A_FORM_FEED = "\x0c"
 A_MEMBER_PATH = "../product-api"
 
 
@@ -227,6 +229,17 @@ class ParseNumstat(unittest.TestCase):
         self.assertEqual(out["lines"], changed_lines(ANOTHER_PROD_ROW))
         self.assertEqual(out["paths"], [AN_UNDOCUMENTED_ROW[2], ANOTHER_PROD_ROW[2]])
 
+    def test_a_path_holding_a_line_separator_stays_one_row(self):
+        out = self.fold(numstat(A_ROW_WITH_A_LINE_SEPARATOR, ANOTHER_PROD_ROW))
+
+        self.assertEqual(
+            out["paths"], [A_ROW_WITH_A_LINE_SEPARATOR[2], ANOTHER_PROD_ROW[2]]
+        )
+        self.assertEqual(
+            out["lines"],
+            changed_lines(A_ROW_WITH_A_LINE_SEPARATOR, ANOTHER_PROD_ROW),
+        )
+
     def test_a_sensitive_path_flags_the_delta(self):
         self.assertTrue(self.fold(numstat(A_SENSITIVE_ROW))["sensitive"])
 
@@ -306,6 +319,36 @@ class DiffFeatures(unittest.TestCase):
         row = self.features_of_the_worktree(review)
 
         self.assertEqual(row["hunks"], 1)
+        self.assertEqual(row["security_surface_paths"], ["src/a.txt"])
+
+    def test_a_form_feed_before_hunk_mimicking_content_adds_no_hunk(self):
+        (self.repo / "src" / "a.txt").write_text(
+            f"one\ntwo\nx{A_FORM_FEED}@@ -1 +1 @@\n"
+        )
+
+        row = self.features_of_the_worktree(a_review_config())
+
+        self.assertEqual(row["hunks"], 1)
+
+    def test_a_carriage_return_before_hunk_mimicking_content_adds_no_hunk(self):
+        self.git("config", "core.autocrlf", "false")
+        (self.repo / "src" / "a.txt").write_bytes(b"one\ntwo\nx\r@@ -1 +1 @@\n")
+
+        row = self.features_of_the_worktree(a_review_config())
+
+        self.assertEqual(row["hunks"], 1)
+
+    def test_a_carriage_return_before_header_mimicking_content_hides_no_later_line(
+        self,
+    ):
+        review = validate_review({"security_surface": ["exec\\("]}, ())
+        self.git("config", "core.autocrlf", "false")
+        (self.repo / "src" / "a.txt").write_bytes(
+            b"one\ntwo\nx = 1\rdiff \nexec(cmd)\n"
+        )
+
+        row = self.features_of_the_worktree(review)
+
         self.assertEqual(row["security_surface_paths"], ["src/a.txt"])
 
     def test_a_listing_the_diff_does_not_back_yields_the_null_row(self):
@@ -438,6 +481,17 @@ class SecuritySurfaceProbe(unittest.TestCase):
             "diff --git a/src/app/h.txt b/src/app/h.txt\n"
             "--- a/src/app/h.txt\n+++ b/src/app/h.txt\n@@ -1,0 +1,2 @@\n"
             '+++ b/README.md\n+@GetMapping("/x")\n'
+        )
+
+        hits = security_surface_paths(diff, [A_PROBE], self.kind_of)
+
+        self.assertEqual(hits, ["src/app/h.txt"])
+
+    def test_a_form_feed_before_header_mimicking_content_hides_no_later_line(self):
+        diff = (
+            "diff --git a/src/app/h.txt b/src/app/h.txt\n"
+            "--- a/src/app/h.txt\n+++ b/src/app/h.txt\n@@ -1,0 +1,2 @@\n"
+            f'+int x = 1;{A_FORM_FEED}diff \n+@GetMapping("/x")\n'
         )
 
         hits = security_surface_paths(diff, [A_PROBE], self.kind_of)
