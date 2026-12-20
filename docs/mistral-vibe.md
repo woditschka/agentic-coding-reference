@@ -39,6 +39,8 @@ These are properties of Vibe, independent of the model. The Claude Code column i
 
 Vibe needs no `skill_paths` entry, and the skeleton carries none ([ADR](adr/2026-12-12-the-skills-tree-follows-the-tools.md)). An older project's entry naming `.claude/skills` is harmless while that copy exists: Vibe keys a skill by `name`, and the first found wins (source, 3.1.5 to 3.2.3). The doctor warns with the step to delete the entry. Four headless sessions on 3.2.1 listed the same 30 names in four layouts, none twice; one layout held `.agents/skills/` alone, without the entry. The count is the model's own listing.
 
+The Vibe heads withhold the `skill` tool, as every harness agent does, and a subagent reads a skill by its project path. Vibe 3.2.7 lists the tool to a subagent all the same and refuses each call. An agent told to load a skill often calls it first: about 14 refused requests a run on the 15 recorded v0.7.1 runs, 1.5% of their elapsed time. A grant removes the refusals: one local `visit-cancel` session on 2026-12-20 showed 5 calls completed and none refused. The heads keep withholding it, because the tool resolves a name in Vibe's own order: `skill_paths` entries, then the project's trees, then the user's (source, 3.2.1). A same-named skill earlier in that order would replace the harness one, and a read by path cannot be replaced.
+
 Two guards Claude Code runs have no Vibe counterpart: the ledger write guard and the rules-file notice. `handoff.py validate` in the quality gate is the control behind both.
 
 ## Handling That Exists on Vibe Alone
