@@ -15,7 +15,8 @@ variable and fetches it through the promisor remote's transport. Git still
 runs what the repository's own configuration names for the commands used: the
 clean filter, or the process filter, of a path's filter attribute, when add
 stages the path or diff compares it with the working tree, and the smudge
-filter, or the process filter, when the rewind writes a path. The
+filter, or the process filter, when the rewind or the gate checkout writes
+a path. The
 environment sets GIT_NO_REPLACE_OBJECTS=1, so a replace ref never stands in
 for the object a caller names; a history a project grafts with replace refs
 is read as its commits record it. The runner beneath them is private to
@@ -36,8 +37,8 @@ Reading, the change between two objects:
 
 Reading, a range of commits:
     range_commits, range_log, range_messages, commits_no_remote_holds,
-    tags_in_range, holds_path, reached_by_a_ref, current_branch,
-    has_uncommitted_changes, configured_email.
+    tags_in_range, holds_path, reached_by_a_ref, is_rehearsed,
+    current_branch, has_uncommitted_changes, configured_email.
 
 Writing, four operations, and no other operation writes anything:
     tree_of_working_copy stages the working tree into a scratch index and

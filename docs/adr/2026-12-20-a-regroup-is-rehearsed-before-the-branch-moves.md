@@ -46,7 +46,7 @@ The rewrite's writes also have a reader outside the project. A plugin ships the 
 - Every commit that ships holds a tree the range had, or one the rehearsal built, which the check proves. Each new tree takes a gate run before the branch moves.
 - A plan that cannot be picked or committed is found before the branch moves.
 - The module gains two writing operations. The rehearsal writes objects no ref names and starts no program. The gate checkout makes one folder and removes only a worktree at a rehearsed commit.
-- The skill no longer types the git commands of its precondition and inventory, and it types no discard. Each refusal of the three commands that replace them is a tested rule.
+- The skill no longer types the git commands of its precondition and inventory, which one command replaces, and it types no discard after a stopped pick. Each refusal of the new commands is a tested rule.
 
 **Negative**
 

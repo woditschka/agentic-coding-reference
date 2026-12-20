@@ -189,8 +189,8 @@ not survive between tool calls, and an unset one is an empty argument.
      group, so the picks end in the tree of `<FOLDED>`.
    - A commit moved across others makes trees the range never had. The
      rehearsal below names them, and step 6 runs the gate on each before the
-     branch moves. Each commit that ships is then a tree the range had or one
-     the gate passed. Move a commit where the grouping gains from it: each
+     branch moves. Each commit that ships then holds a tree the range had or
+     one the rehearsal built and the gate ran on. Move a commit where the grouping gains from it: each
      new tree costs one gate run.
    - Each group's message carries a subject per AGENTS.md § Commit Convention.
      Its body opens with one sentence on what changed and for whom, then one
@@ -320,15 +320,20 @@ not survive between tool calls, and an unset one is an empty argument.
    from the plan, an untracked file lies where a pick writes, or a commit
    hook refused. The skill stops there and discards nothing: the branch
    holds the groups committed so far, and the index holds the stopped pick.
-   Report to the user:
+   Report the command that stopped and git's words, through `cat -v`, and
+   `git status`. Then report the way back to `<FOLDED>`, which the user
+   takes in this order:
 
-   - the command that stopped and git's words, through `cat -v`;
-   - `git status`;
-   - the undo line the rewind printed, which returns the branch to
-     `<FOLDED>` once the tracked files are clean;
-   - that `git cherry-pick --abort`, or `git restore --staged --worktree`
-     on the paths `git status` names, clears the stopped pick. The user
-     runs it: only the user knows whether a file there holds other work.
+   1. Move an untracked file that git named as in the way.
+   2. Clear the stopped pick. Where `git status` shows a cherry-pick in
+      progress, `git cherry-pick --abort` ends it. Otherwise
+      `git restore --staged --worktree` on the paths `git status` names
+      discards what the pick staged.
+   3. Run the undo line the rewind printed. It refuses while a tracked file
+      is changed or a cherry-pick is in progress.
+
+   The user runs them: only the user knows whether a file there holds
+   other work. Then the skill starts again at the precondition.
 
    Never `--no-verify`. The backup ref holds one commit, and each rewind
    replaces it: undo a rewrite before starting another.
@@ -342,13 +347,18 @@ not survive between tool calls, and an unset one is an empty argument.
      --rehearsed <NEW> --plan <MSGDIR>/plan --gated-by <TRIED>
    ```
 
-   The check holds the rewrite to the rehearsal. It passes when all of
-   these hold: each commit has the tree of the rehearsed commit at its
-   place, the last tree is the tree of `<FOLDED>`, every REQ id the range
-   named is in the rewritten messages, and no file differs from HEAD. It fails where the picks differ
-   from the plan or a commit hook changed a file, since that tree met no
-   gate. Where it fails, the undo line the rewind printed returns the branch
-   to `<FOLDED>`; a file a hook changed is reported first, as in step 6.
+   The first command refuses a tree with a changed file, which a commit
+   hook can leave. The skill stops there and reports as in step 6.
+
+   The check holds the rewrite to the rehearsal. It passes when four things
+   hold. Each commit has the tree of the rehearsed commit at its place. The
+   last tree is the tree of `<FOLDED>`. Every REQ id the range named is in
+   the rewritten messages. No file differs from HEAD. It fails where the
+   picks differ from the plan, since such a tree met no gate. The skill
+   stops there and reports the check's message and the undo line the rewind
+   printed. The user runs that line, and the skill starts again at the
+   precondition.
+
    The check reads trees. That the gate passed on each `new` tree is the
    skill's own account of step 6, and the report states each gate result.
 

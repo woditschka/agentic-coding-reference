@@ -316,7 +316,7 @@ class ARehearsal(unittest.TestCase):
 class AnOlderGit(unittest.TestCase):
     """A git that names version 2.44, first on the PATH."""
 
-    def test_the_rehearsal_is_refused_and_writes_nothing(self):
+    def test_the_rehearsal_is_refused(self):
         holder = tempfile.TemporaryDirectory()
         self.addCleanup(holder.cleanup)
         repo = Path(holder.name).resolve() / "repo"
