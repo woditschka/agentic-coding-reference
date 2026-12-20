@@ -1,5 +1,5 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "agentic-harness://schemas/scratch/human-decision.schema.json",
   "title": "Human decision on a halt (human-decision)",
   "description": "The human's answer to a recorded halt, transcribed verbatim by root. A blocked route-decision of a standing rule holds until this record names its line with outcome 'continue'; no agent record and no override lifts it. The append refuses a record that names no unanswered halt of its slice. The record lifts the halt and decides nothing else: what runs next is what route then decides, or what root records with route-override on the human's order. Root never composes the text. See the handoff-routing skill's route-spec.md § Recorded decisions.",

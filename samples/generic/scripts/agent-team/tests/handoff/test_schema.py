@@ -363,22 +363,35 @@ class ReferenceResolution(unittest.TestCase):
 
         self.assertIn("unsupported $ref", str(caught.exception))
 
+    def test_a_reference_in_the_draft_07_form_is_a_schema_error(self):
+        root = {"definitions": {"x": {"type": "string"}}}
+
+        with self.assertRaises(SchemaError) as caught:
+            resolve_ref({"$ref": "#/definitions/x"}, root)
+
+        self.assertIn("unsupported $ref", str(caught.exception))
+
+    def test_the_draft_07_definitions_keyword_is_outside_the_vocabulary(self):
+        found = unsupported_keywords({"definitions": {"x": {"type": "string"}}})
+
+        self.assertEqual(found, ["#/definitions"])
+
     def test_a_reference_without_a_definition_is_a_schema_error(self):
         with self.assertRaises(SchemaError) as caught:
-            resolve_ref({"$ref": "#/definitions/x"}, {"definitions": {}})
+            resolve_ref({"$ref": "#/$defs/x"}, {"$defs": {}})
 
         self.assertIn("has no matching definition", str(caught.exception))
 
     def test_a_reference_cycle_past_the_hop_cap_is_a_schema_error(self):
         root = {
-            "definitions": {
-                "a": {"$ref": "#/definitions/b"},
-                "b": {"$ref": "#/definitions/a"},
+            "$defs": {
+                "a": {"$ref": "#/$defs/b"},
+                "b": {"$ref": "#/$defs/a"},
             }
         }
 
         with self.assertRaises(SchemaError) as caught:
-            resolve_ref({"$ref": "#/definitions/a"}, root)
+            resolve_ref({"$ref": "#/$defs/a"}, root)
 
         self.assertIn("$ref chain too deep", str(caught.exception))
 

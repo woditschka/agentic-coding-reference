@@ -1,5 +1,5 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "agentic-harness://schemas/scratch/prd-autofix.schema.json",
   "title": "Root→audit-trail handoff record (prd-autofix)",
   "description": "Single JSONL record appended to .scratch/handoff.jsonl by root after applying an autofix-tagged finding to docs/prd.md. The record exists so (a) product-requirements-expert can audit the trail on its next dispatch, (b) handoff.py audit-autofix (the code-quality-gate skill's autofix audit) can statically re-validate the change against the autofix allowlist. It keeps a doc-only PRD fix in the current review round: without it, the only resolution path is a fresh prd-entry, which re-enters the pipeline at design triage.",

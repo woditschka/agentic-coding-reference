@@ -1,5 +1,5 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "agentic-harness://schemas/scratch/design-block.schema.json",
   "title": "system-design-expert→implementer handoff record (design-block)",
   "description": "Single JSONL record appended to .scratch/handoff.jsonl by system-design-expert after design validation, or after a build-failure escalation. Carries the architectural guidance that feature-implementer needs to write tests and code without re-deriving package placement, integration points, or design risks. Conservative required-field set; grow on observed retry deltas.",

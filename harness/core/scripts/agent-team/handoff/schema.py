@@ -21,7 +21,7 @@ ANNOTATIONS = {
     "description",
     "default",
     "examples",
-    "definitions",
+    "$defs",
 }
 # The closed validation vocabulary; anything else fails loudly.
 SUPPORTED = {
@@ -45,7 +45,7 @@ SUPPORTED = {
     "maximum",
 }
 SUPPORTED_FORMATS = {"date-time"}
-DEFINITIONS_PREFIX = "#/definitions/"
+DEFINITIONS_PREFIX = "#/$defs/"
 MAX_REF_HOPS = 10
 # The build checks of build-tool.sh, then the names they had before it. A
 # project's own list may predate a name, and a record may outlive one, so a
@@ -310,7 +310,7 @@ def with_layout_sources(
     members = layout_enum(layout, schema.get("enumFrom"))
     if members is not None:
         resolved.setdefault("enum", members)
-    for container in ("properties", "definitions"):
+    for container in ("properties", "$defs"):
         named = schema.get(container)
         if isinstance(named, dict):
             resolved[container] = {
@@ -601,9 +601,9 @@ def _unsupported_in_subschemas(schema: dict[str, Any], path: str) -> list[str]:
 
 
 def _unsupported_in_containers(schema: dict[str, Any], path: str) -> list[str]:
-    """Walk the named-subschema containers, properties and definitions."""
+    """Walk the named-subschema containers, `properties` and `$defs`."""
     found: list[str] = []
-    for container in ("properties", "definitions"):
+    for container in ("properties", "$defs"):
         named = schema.get(container)
         if not isinstance(named, dict):
             continue
@@ -628,7 +628,7 @@ def resolve_ref(schema: object, root: dict[str, Any]) -> object:
                 f"unsupported $ref '{ref}' (only {DEFINITIONS_PREFIX}<name> is supported)"
             )
         name = ref[len(DEFINITIONS_PREFIX) :]
-        definitions = root.get("definitions", {})
+        definitions = root.get("$defs", {})
         if name not in definitions:
             raise SchemaError(f"$ref '{ref}' has no matching definition")
         schema = definitions[name]
@@ -639,7 +639,7 @@ def resolve_ref(schema: object, root: dict[str, Any]) -> object:
 
 
 def schema_equal(a: object, b: object) -> bool:
-    """Compare two JSON values the way draft-07 does: a boolean never equals a number."""
+    """Compare two JSON values the way JSON Schema does: a boolean never equals a number."""
     if isinstance(a, bool) != isinstance(b, bool):
         return False
     return bool(a == b)

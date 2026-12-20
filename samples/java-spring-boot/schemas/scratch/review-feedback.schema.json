@@ -1,5 +1,5 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "agentic-harness://schemas/scratch/review-feedback.schema.json",
   "title": "Reviewer→implementer handoff record (review-feedback)",
   "description": "Single JSONL record appended to .scratch/handoff.jsonl by a reviewer agent after a review pass. The reviewer is one of the four-reviewer floor (code-quality, test, security, doc) or a project-declared extra reviewer (scripts/layout.toml [harness] extra_reviewers). Carries structured findings that the implementer can act on directly — the schema converts reviewer narratives into discrete, prescriptive items so the implementer-side rework loop processes diffs, not paragraphs.",

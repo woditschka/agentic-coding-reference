@@ -1,5 +1,5 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "agentic-harness://schemas/scratch/dispatch-start.schema.json",
   "title": "Dispatch start marker (dispatch-start)",
   "description": "Appended by every dispatched project-defined agent (except pipeline-coordinator and the terminal change-grader) as its first tool call. The start half of the dispatch-event contract: a dispatch-start for (req_id, agent) with no subsequent substantive record from the same agent is the deterministic truncation signal. The substantive-record enum and the exemptions live in the handoff-routing skill § Dispatch Truncation Detection; their rationale in that skill's route-spec.md. The contract is prompt-side discipline; there is no runtime enforcement.",

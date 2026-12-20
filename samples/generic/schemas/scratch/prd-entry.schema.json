@@ -1,5 +1,5 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "agentic-harness://schemas/scratch/prd-entry.schema.json",
   "title": "product-requirements-expert→system-design-expert handoff record (prd-entry)",
   "description": "Single JSONL record appended to .scratch/handoff.jsonl by product-requirements-expert. Carries the structured feature scope that system-design-expert needs to begin design work without re-deriving acceptance criteria or file targets. Conservative required-field set; grow on observed retry deltas, not upfront speculation.",

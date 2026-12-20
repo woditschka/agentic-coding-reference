@@ -1,5 +1,5 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "agentic-harness://schemas/scratch/build-failure.schema.json",
   "title": "Quality-gate failure record (build-failure)",
   "description": "Appended by feature-implementer when the quality gate — the command and verb vocabulary are declared in scripts/layout.toml [gate] — fails. The coordinator reads the latest build-failure record per req_id to decide between retry (retry < 3) and system-design-expert escalation (retry == 3). Append-only; failures are not deleted on success — instead, a build-pass record is appended so the retry trail survives in the file.",
