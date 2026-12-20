@@ -910,11 +910,65 @@ class WindowQueries(TranscriptCase):
             self.assertEqual(cc.default_projects_root(), "/some/where/projects")
 
 
+# One table of names, written the same in tools/agent-dev/tests/test_profiles.py:
+# the two trees install apart, and the table holds their rule to one answer.
+# The first name is the one Claude Code 2.1.353 wrote, observed 2026-12-20.
+PROJECT_NAMES = (
+    (
+        "/private/tmp/claude-501/s/443286495173/scratchpad/b6/"
+        + "long-path-segment-" * 8
+        + "/m\u00fcller-\U0001f600-end",
+        "-private-tmp-claude-501-s-443286495173-scratchpad-b6-"
+        + "long-path-segment-" * 8
+        + "-m--jp0g4",
+    ),
+    ("/" + "a" * 199, "-" + "a" * 199),
+    ("/" + "a" * 200, "-" + "a" * 199 + "-b6ymvl"),
+    ("/k/M\u00fcller", "-k-M-ller"),
+    ("/k/\U0001f600x", "-k---x"),
+    ("/k/\udcff", "-k--"),
+    ("/" + "a" * 220 + "\udcff", "-" + "a" * 199 + "-ucoj9u"),
+    ("/" + "a" * 220 + "\ufffd", "-" + "a" * 199 + "-ucoj9u"),
+)
+
+
 class SlugAndFormatting(unittest.TestCase):
     def test_every_non_alphanumeric_character_maps_to_a_dash(self):
         self.assertEqual(
             cc.slug_for("/home/user/work/my-project"), "-home-user-work-my-project"
         )
+
+    def test_each_path_of_the_shared_table_gets_its_name(self):
+        for path, name in PROJECT_NAMES:
+            with self.subTest(path=path.encode("ascii", "backslashreplace")):
+                self.assertEqual(cc.slug_for(path), name)
+
+    def test_a_two_byte_letter_maps_to_one_dash(self):
+        self.assertEqual(cc.slug_for("/k/M\u00fcller"), "-k-M-ller")
+
+    def test_a_character_outside_the_basic_plane_maps_to_two_dashes(self):
+        # Claude Code replaces per UTF-16 unit, and such a character takes two.
+        self.assertEqual(cc.slug_for("/k/\U0001f600x"), "-k---x")
+
+    def test_a_non_ascii_digit_maps_to_a_dash(self):
+        self.assertEqual(cc.slug_for("/k/\u0663"), "-k--")
+
+    def test_a_slug_of_200_characters_is_kept_whole(self):
+        self.assertEqual(cc.slug_for("/" + "a" * 199), "-" + "a" * 199)
+
+    def test_a_slug_over_200_characters_is_cut_and_ends_in_a_hash_of_the_path(self):
+        # The name Claude Code 2.1.353 wrote for this path, observed 2026-12-20.
+        path = (
+            "/private/tmp/claude-501/s/443286495173/scratchpad/b6/"
+            + "long-path-segment-" * 8
+            + "/m\u00fcller-\U0001f600-end"
+        )
+        expected = (
+            "-private-tmp-claude-501-s-443286495173-scratchpad-b6-"
+            + "long-path-segment-" * 8
+            + "-m--jp0g4"
+        )
+        self.assertEqual(cc.slug_for(path), expected)
 
     def test_tokens_format_compactly(self):
         self.assertEqual(cc.format_tokens(567), "567")

@@ -143,7 +143,8 @@ class OpenWeightPolicy:
 class ProxyPolicy:
     """The inputs of one launch's proxy configuration."""
 
-    subnet: str
+    # The session network's subnets: one per address family the engine enables.
+    subnets: tuple[str, ...]
     mode: str
     allow: tuple[str, ...]
     # The tool's command name: it names the proxy's files and its host name.
@@ -537,7 +538,13 @@ def _validate_policy(policy: ProxyPolicy) -> None:
     """Refuse a policy squid would misread."""
     if policy.mode not in MODES:
         raise ConfigError(f"unknown egress mode: {policy.mode!r}")
-    _validate_subnet(policy.subnet)
+    if not policy.subnets:
+        raise ConfigError(
+            "the session's network names no subnet, so the proxy would have "
+            "no client to admit"
+        )
+    for subnet in policy.subnets:
+        _validate_subnet(subnet)
     if policy.mode == "allow-list" and not policy.allow:
         needed = policy.mandatory_host or "the hosts the session needs"
         raise ConfigError(
@@ -593,7 +600,7 @@ def emit_squid_conf(policy: ProxyPolicy) -> str:
         "forwarded_for delete",
         "shutdown_lifetime 1 second",
         "",
-        f"acl session src {policy.subnet}",
+        f"acl session src {' '.join(policy.subnets)}",
         "acl CONNECT method CONNECT",
         f"acl SSL_ports port {SSL_PORT}",
         "http_access deny !session",

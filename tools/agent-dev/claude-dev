@@ -33,7 +33,9 @@
 #
 # Any other flag goes to `claude` inside: --resume, --continue, --model,
 # --dangerously-skip-permissions, --permission-mode <mode>. Use
-# `-- <flag>` when a name collides with one above (e.g. `-- --help`). Resume
+# `-- <flag>` when a name collides with one above (e.g. `-- --help`). That
+# `--` stands ahead of every claude argument and is not passed. A `--` after
+# one reaches claude with what follows it, as a prompt and no flag. Resume
 # keys off the project's absolute path, and the project mounts at that path, so
 # a session started on the host resumes here — run it from that project.
 #

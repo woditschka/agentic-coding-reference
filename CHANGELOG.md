@@ -12,6 +12,8 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 - A project in a folder below its repository's top is reviewed like one at the top. Paths are spelled from the project folder, and exclude globs apply there.
 - Such a project gets a full review when the change also touches files outside its folder. `changeset`, `extract` and `review-plan` say how many paths were left out.
 - A later slice of a split requirement gets a first-pass review plan with the full reviewer roster. Before, it was planned as a fix pass over the earlier slice's review.
+- The dev launchers refuse a mount at the tool's own state folder or at the project folder, and a path given twice. The refusal names the path, as for `claude-dev --ro ~/.claude`.
+- The dev launchers pass a `--` that follows a tool argument on to the tool. A tool flag that shares a launcher flag's name is passed by putting `--` first.
 - `/prepare-ship` groups commits of one concern that other commits lie between. It rehearses the regroup before the branch moves, and runs the gate on each tree the regroup newly makes. The regroup needs git 2.45 or later and a repository with no merge driver configured; elsewhere the folds are kept and no regroup runs. A pick that stops after the branch moved now stops the skill, which reports the way back and discards nothing.
 - A code block left open, or fenced with `~~~`, inside a harness-managed chapter of `AGENTS.md` no longer makes an upgrade drop the chapters below it. An open block or an open HTML comment stops the refresh and names the chapter.
 - A `## ` line inside an HTML comment of `AGENTS.md` no longer bounds a chapter.
@@ -28,10 +30,15 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 - The board's Markdown view shows link and image syntax in record text as plain text, and code inside backticks exactly as recorded.
 - The route-rule lookup lists `dirty-log` and `layout-unreadable`.
 - `/init` reports a folder linked out of the project in one line.
+- The dev launchers start on a network with both an IPv4 and an IPv6 subnet.
+- A dev launcher run whose output is redirected at a terminal keeps plain line endings, holds no error text and does not wait on input.
+- `AGENT_DEV_EGRESS_FILE` names a file that receives one dev launcher session's access records at exit.
+- A dev launcher message prints a control character in a path as `?`, and `claude-dev` names a project's state folder the same under every locale.
+- The cost report and the statusline tooling find a project's transcripts when its path is longer than 200 characters or holds a character outside the basic plane.
 - The implementer is told that a consultation request ends its dispatch. On Mistral Vibe one waited 15 minutes for an answer that cannot arrive while it runs.
 - Codex CLI is no longer marked experimental. All 30 recorded eval runs on v0.6.5 and v0.7.1 passed, in headless sessions; no interactive session has run. Known gaps: [cross-tool strategy](docs/cross-tool-strategy.md#codex-cli-known-gaps).
 
-**To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update.
+**To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. `/install-claude-dev`, `/install-opencode-dev`, `/install-vibe-dev` and `/install-codex-dev` update the dev commands, and `/install-harness-statusline` the cost report.
 
 ## [0.7.1] - 2026-12-18
 

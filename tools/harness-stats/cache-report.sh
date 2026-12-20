@@ -55,7 +55,8 @@ export LC_NUMERIC=C
 CREATE_MULT_5M="1.25"
 CREATE_MULT_1H="2.00"
 READ_MULT="0.10"
-_acct_module="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)/accounting.py"
+ACCT_MODULE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)/accounting.py"
+_acct_module="$ACCT_MODULE"
 if [[ -f "$_acct_module" ]] && command -v python3 >/dev/null 2>&1; then
     _mults=$(python3 -S -c '
 import importlib.util, sys
@@ -154,10 +155,23 @@ EOF
 resolve_project() {
     local dir="${1:-$(pwd)}"
     dir=$(resolve_path "$dir")
-    # Claude Code encodes project dirs by mapping every non-alphanumeric
-    # character to '-' (very long paths additionally truncate + hash — not
-    # handled here). Must match install.sh's smoke-test encoding.
-    local encoded=${dir//[^a-zA-Z0-9]/-}
+    # accounting.py holds the rule Claude Code names a project directory by,
+    # and answers where python3 can. Without it every character that is no
+    # ASCII letter or digit maps to '-': the same name for a path of ASCII
+    # characters that stays within 200, and another one for a longer path or
+    # a character outside the basic plane. install.sh's smoke test uses that
+    # fallback.
+    local encoded=""
+    if [[ -f "$ACCT_MODULE" ]] && command -v python3 >/dev/null 2>&1; then
+        encoded=$(python3 -S -X utf8 -c '
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("accounting", sys.argv[1])
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+print(mod.slug_for(sys.argv[2]))
+' "$ACCT_MODULE" "$dir" 2>/dev/null || true)
+    fi
+    [[ -n "$encoded" ]] || encoded=${dir//[^a-zA-Z0-9]/-}
     echo "$HOME/.claude/projects/$encoded"
 }
 

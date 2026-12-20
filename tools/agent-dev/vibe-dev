@@ -35,7 +35,9 @@
 #
 # Any other flag goes to `vibe` inside: --setup, --continue, --resume, --agent,
 # --approval-policy, --auto-approve, --trust, -p. Use `-- <flag>` when a name collides
-# with one above (e.g. `-- --help`). The project mounts at its own path.
+# with one above (e.g. `-- --help`). That `--` stands ahead of every vibe
+# argument and is not passed. A `--` after one reaches vibe with what follows
+# it. The project mounts at its own path.
 #
 # Permissions are Vibe's own: the launcher injects no approval policy, so
 # Vibe's default (accept-edits) applies, unless the project's own

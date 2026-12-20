@@ -35,8 +35,12 @@ TAG="$CMD:latest"
 HOST_GATEWAY="host.docker.internal"
 IDE_GATEWAY="$HOST_GATEWAY"
 
-die(){ printf '%s: %s\n' "$CMD" "$1" >&2; exit 1; }
-warn(){ printf '%s: %s\n' "$CMD" "$1" >&2; }
+# A message can carry a path, and a path's name is whatever a project chose.
+# Every control byte but the line end is printed as '?', so no name reaches
+# the terminal as an escape sequence. Bytes of a UTF-8 letter pass.
+say(){ printf '%s: %s\n' "$CMD" "$1" | LC_ALL=C tr '\000-\011\013-\037\177' '?' >&2; }
+die(){ say "$1"; exit 1; }
+warn(){ say "$1"; }
 
 # Every check on a path compares physical paths. resolve_path follows every
 # symlink, including one as the last component, resolves `..`, and spells each
@@ -116,7 +120,9 @@ command -v python3 >/dev/null 2>&1 || die "python3 was not found, so nothing was
 # the data directory, which no session mounts: a cache file beside a module is
 # never loaded. Every path a helper takes is absolute. Isolated mode (-I) is
 # not usable: it drops the script's directory, where the modules sit.
-host_python(){ (cd / && exec python3 -E -s -X pycache_prefix="$AGENT_HOME/pycache" "$@"); }
+# UTF-8 mode: a path argument is read as UTF-8 whatever the locale, as the
+# tool inside reads it. A locale-decoded name would key another directory.
+host_python(){ (cd / && exec python3 -E -s -X utf8 -X pycache_prefix="$AGENT_HOME/pycache" "$@"); }
 config_py(){ host_python "$CONFIG_PY" --tool "$TOOL" "$@"; }
 
 # ---- the tool's profile: data from the profile module, read, never evaluated ----
@@ -451,7 +457,10 @@ while [ $# -gt 0 ]; do
     --allowlist-egress) EGRESS="allow-list"; shift;;
     --ide)           IDE=1; shift;;
     --ow|--open-weight) OW=1; shift;;
-    --)              shift; while [ $# -gt 0 ]; do TOOL_ARGS+=("$1"); shift; done;;
+    # The launcher's separator only ahead of every tool argument. A later one
+    # is the tool's own end of options, so it is passed with what follows it.
+    --)              if [ ${#TOOL_ARGS[@]} -gt 0 ]; then TOOL_ARGS+=("--"); fi
+                     shift; while [ $# -gt 0 ]; do TOOL_ARGS+=("$1"); shift; done;;
     *)               TOOL_ARGS+=("$1"); shift;;
   esac
 done
@@ -653,7 +662,7 @@ workdir_fence "$HOME_P/.local/bin" " (it holds the commands that run on the host
 # link or another spelling is a different place than the one typed, so a
 # launch names the place it mounts.
 if [ "$DO_ACCESS" = 0 ] && [ -n "${PWD:-}" ] && [ "$PWD" != "$WORKDIR" ]; then
-  echo "$CMD: the project directory is $WORKDIR (reached as $PWD)" >&2
+  warn "the project directory is $WORKDIR (reached as $PWD)"
 fi
 
 # ---- auth: log in ONCE inside; credentials stay private, NOT in the shared tree ----
@@ -712,9 +721,16 @@ trap 'chmod -R u+w "$RUNDIR" 2>/dev/null || true; rm -rf "$RUNDIR"' EXIT
 # credential.
 MODE_SUFFIX=""; [ "$OW" = 1 ] && MODE_SUFFIX=".ow"
 # The tool's own per-project key, for a root that shares one project directory
-# with the host: the cwd with every non-alphanumeric byte replaced by '-'. The
-# same key on both sides makes resume seamless.
-PROJECT_KEY="$(printf '%s' "$WORKDIR" | sed 's/[^a-zA-Z0-9]/-/g')"
+# with the host: the name the tool itself gives the cwd. The same key on both
+# sides makes resume seamless. The tool's profile holds the rule and computes
+# it; a tool whose roots hold no project directory has no such key.
+PROJECT_KEY=""
+for i in ${ROOT_PROJECTS[@]+"${!ROOT_PROJECTS[@]}"}; do
+  [ -n "${ROOT_PROJECTS[$i]}" ] || continue
+  PROJECT_KEY="$(config_py tool-project-key "$WORKDIR")" || die "could not derive the tool's project key"
+  [ -n "$PROJECT_KEY" ] || die "could not derive the tool's project key"
+  break
+done
 # A project-lifetime shadow is the engine's own, so its key is a hash of the
 # whole physical path: replacing characters would let `/a/b-c` and `/a/b/c`
 # share a shadow.
@@ -998,10 +1014,31 @@ if [ -n "$SETTINGS_MOUNT" ]; then
   RUN+=(-v "$SETTINGS_FILE:$SETTINGS_MOUNT:ro")
 fi
 [ -f "$HOME_P/.gitconfig" ]   && RUN+=(-v "$HOME_P/.gitconfig:$HOME_P/.gitconfig:ro")
+# A mount the engine places below the home has the same need as a nested state
+# root: the engine would create its parent directories owned by root inside
+# the home tmpfs, and nothing could write beside it. ~/.config is the case
+# that matters, since many tools keep their settings there. Each parent is
+# recorded here and becomes a tmpfs once every mount is planned.
+HOME_PARENTS=()
+home_parents(){ # <destination>
+  local parent q known
+  case "$1" in "$HOME_P"/*) parent="${1#"$HOME_P"/}";; *) return 0;; esac
+  while case "$parent" in */*) true;; *) false;; esac; do
+    parent="${parent%/*}"; known=0
+    for q in ${ROOT_PARENTS[@]+"${ROOT_PARENTS[@]}"} ${HOME_PARENTS[@]+"${HOME_PARENTS[@]}"}; do
+      [ "$q" = "$parent" ] && known=1
+    done
+    [ "$known" = 1 ] || HOME_PARENTS+=("$parent")
+  done
+  return 0
+}
 # The XDG git directory crosses by name, never whole: git's credential store
 # keeps plaintext tokens in a file beside these three.
 for g in config ignore attributes; do
-  [ -f "$HOME_P/.config/git/$g" ] && RUN+=(-v "$HOME_P/.config/git/$g:$HOME_P/.config/git/$g:ro")
+  if [ -f "$HOME_P/.config/git/$g" ]; then
+    RUN+=(-v "$HOME_P/.config/git/$g:$HOME_P/.config/git/$g:ro")
+    home_parents "$HOME_P/.config/git/$g"
+  fi
 done
 # Resolve one mount source, or die naming it. Refusals: a leading dash
 # (dirname would read it as an option and silently resolve to the project
@@ -1026,6 +1063,23 @@ parent_fence(){ # <flag> <destination>
   local q
   for q in ${ROOT_PARENTS[@]+"${ROOT_PARENTS[@]}"}; do
     [ "$2" = "$HOME_P/$q" ] && die "$1 may not mount $2: the session keeps $BINARY's own directories under it; mount a directory inside it instead"
+  done
+  return 0
+}
+# A path the session already mounts takes no second mount: the engine refuses
+# two mounts at one destination, and only after the networks and the proxy
+# exist. A state root holds the private shadow; every other mount planned so
+# far, an earlier operator mount included, is read from the run arguments.
+taken_fence(){ # <flag> <destination>
+  local q a dst want=0
+  for q in ${ROOT_DSTS[@]+"${ROOT_DSTS[@]}"}; do
+    [ "$2" = "$q" ] && die "$1 may not mount $2: the session keeps $BINARY's state there as a private shadow; mount a path inside it instead"
+  done
+  for a in "${RUN[@]}"; do
+    if [ "$want" = 1 ]; then
+      want=0; dst="${a#*:}"; dst="${dst%:ro}"
+      [ "$dst" = "$2" ] && die "$1 may not mount $2: the session already mounts that path, and one path takes one mount"
+    elif [ "$a" = -v ]; then want=1; fi
   done
   return 0
 }
@@ -1074,14 +1128,15 @@ resolve_mount(){ # <entry> <flag-name>  -> prints the real path
   printf '%s' "$rp"
 }
 for d in ${RW[@]+"${RW[@]}"}; do
-  rp="$(resolve_mount "$d" --rw)"; dst="$(mount_target "$d" "$rp")"; parent_fence --rw "$dst"; RUN+=(-v "$rp:$dst")
+  rp="$(resolve_mount "$d" --rw)"; dst="$(mount_target "$d" "$rp")"; parent_fence --rw "$dst"; taken_fence --rw "$dst"; RUN+=(-v "$rp:$dst")
 done
 for d in ${RO[@]+"${RO[@]}"}; do
-  rp="$(resolve_mount "$d" --ro)"; dst="$(mount_target "$d" "$rp")"; parent_fence --ro "$dst"; RUN+=(-v "$rp:$dst:ro")
+  rp="$(resolve_mount "$d" --ro)"; dst="$(mount_target "$d" "$rp")"; parent_fence --ro "$dst"; taken_fence --ro "$dst"; RUN+=(-v "$rp:$dst:ro")
 done
 if [ -n "$CREDENTIAL_ENV" ]; then
   if [ "$OW" = 0 ]; then
     RUN+=(-v "$AUTH_DIR:$AUTH_DIR" -e "$CREDENTIAL_ENV=$AUTH_DIR")
+    home_parents "$AUTH_DIR"
   else
     RUN+=(-e "$CREDENTIAL_ENV=$OW_AUTH_DIR")
   fi
@@ -1089,7 +1144,21 @@ elif [ -n "$LOGIN_LINK_FILE" ]; then
   # The login link's target: the same path inside as on the host, so the link
   # in the shadow names one file from both sides.
   RUN+=(-v "$AUTH_DIR:$AUTH_DIR")
+  home_parents "$AUTH_DIR"
 fi
+# Each recorded parent becomes a tmpfs with the home's options. One that sits
+# at or inside a bind mount is left out: that directory comes from the host,
+# with the host's owner, and a tmpfs there would hide it.
+for parent in ${HOME_PARENTS[@]+"${HOME_PARENTS[@]}"}; do
+  covered=0; want=0
+  for a in "${RUN[@]}"; do
+    if [ "$want" = 1 ]; then
+      want=0; dst="${a#*:}"; dst="${dst%:ro}"
+      case "$HOME_P/$parent" in "$dst"|"$dst"/*) covered=1;; esac
+    elif [ "$a" = -v ]; then want=1; fi
+  done
+  [ "$covered" = 1 ] || RUN+=(--tmpfs "$HOME_P/$parent:$HOME_TMPFS")
+done
 # terminal: TERM/COLORTERM for the TUI; a UTF-8 locale (built into Debian 13's
 # glibc) so pasted non-ASCII text survives the C/POSIX default.
 RUN+=(-e LANG=C.UTF-8 -e LC_ALL=C.UTF-8)
@@ -1390,6 +1459,15 @@ cleanup(){
     "${DOCKER[@]}" logs -t "$PROXY_NAME" 2>/dev/null \
       | LC_ALL=C tr -d '\000-\010\013-\037\177-\377' \
       > "$AGENT_HOME/last-egress.log" || true
+    # A program that started the command names a file of its own for the
+    # same records, read once more from the proxy: the shared file may by now
+    # hold another session's. The file is the caller's, at a path the session
+    # cannot reach, and is written as the exit file below is.
+    if [ -n "${AGENT_DEV_EGRESS_FILE:-}" ]; then
+      "${DOCKER[@]}" logs -t "$PROXY_NAME" 2>/dev/null \
+        | LC_ALL=C tr -d '\000-\010\013-\037\177-\377' \
+        > "$AGENT_DEV_EGRESS_FILE" 2>/dev/null || true
+    fi
     "${DOCKER[@]}" rm -f "$PROXY_NAME" >/dev/null 2>&1 || true
   fi
   if [ "$CREATED_POD" = 1 ]; then
@@ -1442,8 +1520,13 @@ CREATED_EXT=1
 
 # The proxy's client ACL is the internal subnet, read back after creation so
 # the policy names exactly the addresses that can exist there.
-INT_SUBNET="$("${DOCKER[@]}" network inspect -f '{{range .IPAM.Config}}{{.Subnet}}{{end}}' "$NET_INT" 2>/dev/null || true)"
-[ -n "$INT_SUBNET" ] || die "could not read the internal network's subnet"
+# One subnet per line: an engine with IPv6 enabled gives the network two.
+INT_SUBNETS="$("${DOCKER[@]}" network inspect -f '{{range .IPAM.Config}}{{println .Subnet}}{{end}}' "$NET_INT" 2>/dev/null || true)"
+SUBNET_ARGS=()
+while IFS= read -r subnet; do
+  if [ -n "$subnet" ]; then SUBNET_ARGS+=(--subnet "$subnet"); fi
+done <<< "$INT_SUBNETS"
+[ ${#SUBNET_ARGS[@]} -gt 0 ] || die "could not read the internal network's subnet"
 
 # ---- the proxy's policy, generated for exactly this launch ----
 # The rule order IS the policy; it lives in the config module, where the suite
@@ -1455,7 +1538,7 @@ if [ ${#IDE_PORTS[@]} -gt 0 ]; then
 fi
 OW_CONF_ARGS=()
 [ "$OW" = 1 ] && OW_CONF_ARGS=(--ow --host-gateway "$HOST_GATEWAY")
-config_py squid-conf "$CONFIG" --subnet "$INT_SUBNET" --mode "$EGRESS" \
+config_py squid-conf "$CONFIG" "${SUBNET_ARGS[@]}" --mode "$EGRESS" \
     --label "$SESSION_NAME" \
     ${ALLOW_ARGS[@]+"${ALLOW_ARGS[@]}"} \
     ${IDE_CONF_ARGS[@]+"${IDE_CONF_ARGS[@]}"} \
@@ -1558,7 +1641,12 @@ for i in ${IDE_PORTS[@]+"${!IDE_PORTS[@]}"}; do
 done
 
 EXEC_FLAGS=(exec)
-if [ -t 0 ]; then EXEC_FLAGS+=(-it); else EXEC_FLAGS+=(-i); fi
+# A terminal is allocated only when both ends are one. Under a pseudo-terminal
+# a captured stdout ends each line in CR LF and carries the tool's stderr.
+# A pipe or a file on stdin is passed on. A terminal on stdin beside a
+# captured stdout is not: the tool would wait on a stdin nobody closes.
+if [ -t 0 ] && [ -t 1 ]; then EXEC_FLAGS+=(-it)
+elif [ ! -t 0 ]; then EXEC_FLAGS+=(-i); fi
 # The held key crosses by name: `-e NAME` takes its value from this one
 # command's environment, so it sits in no argument and in no container config.
 # A host variable of the same name is never forwarded: the flag is set only

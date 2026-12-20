@@ -37,6 +37,14 @@ HOST_HELPERS = ("agent_dev.py", "claude_dev_scrub.py", "open_weight_preflight.py
 NEUTRAL_DIRECTORY = "/"
 IMAGE_LABEL = "label=claude-dev.image"
 LAUNCHER_LABEL = "label=claude-dev.launcher"
+V4_SUBNET = "172.30.0.0/16"
+V6_SUBNET = "fd00:1::/64"
+
+
+def operator_tmpfs(path: pathlib.Path) -> str:
+    """Return a pattern for a tmpfs at the path with the operator as its owner."""
+    owner = f"uid={os.getuid()},gid={os.getgid()}"
+    return rf"--tmpfs {re.escape(str(path))}:\S*mode=700,{owner}( |$)"
 
 
 def write_executable(path: pathlib.Path, script: str) -> None:
@@ -444,6 +452,51 @@ def silent_engine_stub() -> str:
     return engine_stub().replace("exit 0\n", failing + "exit 0\n")
 
 
+def logging_engine_stub() -> str:
+    """Print two access records for the proxy's log, one with an escape character."""
+    records = (
+        'if [ "$1" = logs ]; then\n'
+        "  printf '%s\\n' \"T1 TCP_TUNNEL/200 CONNECT api.anthropic.com:443\"\n"
+        "  printf 'T2 TCP_DENIED/403 CONNECT bad\\033[2J.example:443\\n'\n"
+        "fi\n"
+    )
+    return engine_stub().replace("exit 0\n", records + "exit 0\n")
+
+
+class SessionAccessRecords(OwLaunch):
+    """The exit path saves the proxy's access records, and also to a file the caller names."""
+
+    RECORDS = (
+        "T1 TCP_TUNNEL/200 CONNECT api.anthropic.com:443\n"
+        "T2 TCP_DENIED/403 CONNECT bad[2J.example:443\n"
+    )
+
+    def setUp(self):
+        super().setUp()
+        write_executable(self.bin_dir / "docker", logging_engine_stub())
+
+    def test_the_records_land_in_the_file_the_caller_names_and_in_the_fixed_one(self):
+        own = self.home / "session-egress.log"
+        result, _ = self.launch(AGENT_DEV_EGRESS_FILE=str(own))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(own.read_text(encoding="ascii"), self.RECORDS)
+        fixed = self.data / "last-egress.log"
+        self.assertEqual(fixed.read_text(encoding="ascii"), self.RECORDS)
+
+    def test_no_named_file_leaves_the_fixed_one_alone_to_hold_the_records(self):
+        result, _ = self.launch()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        fixed = self.data / "last-egress.log"
+        self.assertEqual(fixed.read_text(encoding="ascii"), self.RECORDS)
+
+    def test_a_named_file_that_cannot_be_written_keeps_the_fixed_one_and_the_exit(self):
+        own = self.home / "no-such-folder" / "session-egress.log"
+        result, _ = self.launch(AGENT_DEV_EGRESS_FILE=str(own))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        fixed = self.data / "last-egress.log"
+        self.assertEqual(fixed.read_text(encoding="ascii"), self.RECORDS)
+
+
 class SessionContainerLeft(OwLaunch):
     """The exit path states the fate of the session container: to a person on stderr, to a caller in the file it names."""
 
@@ -522,6 +575,21 @@ class PermissionPosture(OwLaunch):
         call = self.session_exec("--", "-p", "--", "--dangerously-skip-permissions")
         self.assertIn(" claude --permission-mode auto --settings ", call)
 
+    def test_a_separator_after_a_tool_argument_reaches_the_tool(self):
+        # `-p -- <prompt>`: the `--` is Claude Code's, so the prompt stays a prompt.
+        call = self.session_exec("-p", "--", "--dangerously-skip-permissions")
+        self.assertIn(" claude --permission-mode auto --settings ", call)
+        self.assertTrue(call.endswith(" -p -- --dangerously-skip-permissions"), call)
+
+    def test_a_launcher_flag_after_a_passed_separator_is_the_tools(self):
+        call = self.session_exec("-p", "--", "--open-egress")
+        self.assertTrue(call.endswith(" -p -- --open-egress"), call)
+
+    def test_a_leading_separator_is_the_launchers_and_is_not_passed(self):
+        call = self.session_exec("--", "--ide", "x")
+        self.assertTrue(call.endswith(" --ide x"), call)
+        self.assertNotIn(" -- ", call)
+
     def test_the_settings_travel_on_the_command_line_and_no_file_is_mounted(self):
         # Only a profile that names a mount path gets the settings file.
         result, calls = self.launch()
@@ -553,6 +621,75 @@ class SessionEnvironment(OwLaunch):
     def test_a_launch_on_a_cloud_tag_says_prompts_leave_through_the_peer(self):
         result, _ = self.launch("--ow")
         self.assertIn("--ow note: a cloud tag", result.stderr)
+
+
+DUAL_STACK_ENGINE = r'''#!/usr/bin/env python3
+"""Stand in for an engine whose internal network has one subnet per address family."""
+import os
+import re
+import shutil
+import sys
+
+SUBNETS = %(subnets)r
+ACTION = re.compile(r"\{\{(.*?)\}\}")
+# What each action a subnet template may hold prints for one subnet.
+PRINTS = {
+    ".Subnet": lambda subnet: subnet,
+    "println .Subnet": lambda subnet: subnet + "\n",
+    r'"\n"': lambda subnet: "\n",
+}
+
+
+def rendered(template):
+    """Evaluate the template as the engine does: the range body once per subnet."""
+    body = re.fullmatch(r"\{\{range \.IPAM\.Config\}\}(.*)\{\{end\}\}", template, re.S)
+    if body is None:
+        sys.exit(f"stub engine: no range over the subnets in {template!r}")
+    out = []
+    for subnet in SUBNETS:
+        def one(action):
+            name = action.group(1).strip()
+            if name not in PRINTS:
+                sys.exit(f"stub engine: unknown template action {name!r}")
+            return PRINTS[name](subnet)
+        out.append(ACTION.sub(one, body.group(1)))
+    return "".join(out)
+
+
+args = sys.argv[1:]
+with open(os.environ["DOCKER_LOG"], "a", encoding="utf-8") as log:
+    log.write(" ".join(args) + "\n")
+if args[:1] == ["context"]:
+    sys.exit(1)
+for arg in args:
+    if "/squid.conf:" in arg:
+        shutil.copy(arg.split(":", 1)[0], os.environ["DOCKER_LOG"] + ".squid")
+if args[:3] == ["network", "inspect", "-f"] and "Subnet" in args[3]:
+    # The engine ends its output with one newline.
+    sys.stdout.write(rendered(args[3]).rstrip("\n") + "\n")
+'''
+
+
+def dual_stack_engine_stub() -> str:
+    """Answer the subnet read as an engine does for a network with both address families."""
+    # The stub evaluates the template it is given, so it prints what an
+    # engine would for any spelling: two subnets as one word when the
+    # template puts nothing between them.
+    return DUAL_STACK_ENGINE % {"subnets": (V4_SUBNET, V6_SUBNET)}
+
+
+class DualStackNetwork(OwLaunch):
+    """An engine with IPv6 enabled gives the internal network two subnets."""
+
+    def setUp(self):
+        super().setUp()
+        write_executable(self.bin_dir / "docker", dual_stack_engine_stub())
+
+    def test_both_subnets_reach_the_proxys_client_acl(self):
+        result, _ = self.launch()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        conf = pathlib.Path(f"{self.log}.squid").read_text()
+        self.assertIn(f"acl session src {V4_SUBNET} {V6_SUBNET}\n", conf)
 
 
 class ProjectShadow(OwLaunch):
@@ -587,6 +724,90 @@ class ProjectShadow(OwLaunch):
         (self.data / "auth" / ".credentials.json").write_text("{}")
         result, _ = self.launch()
         self.assertNotIn("first run", result.stderr)
+
+
+class SessionTerminal(OwLaunch):
+    """The session exec gets a terminal only when the launcher has one at both ends."""
+
+    def exec_flags(
+        self, *, stdout_is_a_terminal: bool, stdin_is_a_terminal: bool = True
+    ) -> str:
+        """Launch on the given ends and return the session exec's flags."""
+        (self.data / "claude-dev.toml").write_text(
+            '[egress]\nallow = ["api.anthropic.com"]\n'
+        )
+        try:
+            controller, terminal = os.openpty()
+        except OSError as exc:
+            self.skipTest(f"no pseudo-terminal can be opened here: {exc}")
+        self.addCleanup(os.close, controller)
+        self.addCleanup(os.close, terminal)
+        env = {
+            "PATH": f"{self.bin_dir}:{os.environ.get('PATH', '/usr/bin:/bin')}",
+            "HOME": str(self.home),
+            "CLAUDE_DEV_HOME": str(self.data),
+            "DOCKER_LOG": str(self.log),
+        }
+        result = subprocess.run(
+            [str(LAUNCHER), "-p", "say ok"],
+            cwd=str(self.project),
+            env=env,
+            stdin=terminal if stdin_is_a_terminal else subprocess.DEVNULL,
+            stdout=terminal if stdout_is_a_terminal else subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=LAUNCH_TIMEOUT_S,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.log.read_text().splitlines()
+        call = next(c for c in calls if c.startswith("exec ") and " claude " in c)
+        return call.split(" claude-dev-", 1)[0]
+
+    def test_a_terminal_on_stdin_and_a_pipe_on_stdout_passes_no_stdin(self):
+        # A pseudo-terminal would end each captured line in CR LF and merge
+        # the tool's stderr into the captured stdout. An open stdin with no
+        # terminal would keep a tool that reads it to the end waiting.
+        self.assertEqual(self.exec_flags(stdout_is_a_terminal=False), "exec")
+
+    def test_a_stdin_that_is_no_terminal_is_passed_on(self):
+        for stdout_is_a_terminal in (False, True):
+            with self.subTest(stdout_is_a_terminal=stdout_is_a_terminal):
+                flags = self.exec_flags(
+                    stdout_is_a_terminal=stdout_is_a_terminal,
+                    stdin_is_a_terminal=False,
+                )
+                self.assertEqual(flags, "exec -i")
+
+    def test_a_terminal_on_stdin_and_stdout_allocates_one(self):
+        self.assertEqual(self.exec_flags(stdout_is_a_terminal=True), "exec -it")
+
+
+class SharedProjectDirectory(OwLaunch):
+    """The host directory Claude Code keeps for this project is the one the session writes."""
+
+    def test_a_two_byte_letter_keys_as_one_dash_in_a_single_byte_locale(self):
+        # A locale-decoded path would read the letter's two bytes as two
+        # characters. macOS decodes a path as UTF-8 under every locale, so
+        # this holds there with or without the interpreter's UTF-8 mode.
+        project = self.tmp / "M\u00fcller"
+        project.mkdir()
+        single_byte = "en_US.ISO8859-1"
+        result, calls = self.launch(cwd=project, LANG=single_byte, LC_ALL=single_byte)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        key = re.sub(r"[^a-zA-Z0-9]", "-", str(project), flags=re.ASCII)
+        session_run = next(c for c in calls if c.startswith("run --rm"))
+        self.assertIn(f"{self.home}/.claude/projects/{key}:", session_run)
+
+    def test_a_two_byte_letter_in_the_path_keys_as_one_dash_in_the_c_locale(self):
+        project = self.tmp / "M\u00fcller"
+        project.mkdir()
+        result, calls = self.launch(cwd=project, LANG="C", LC_ALL="C")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        key = re.sub(r"[^a-zA-Z0-9]", "-", str(project), flags=re.ASCII)
+        shared = f"{self.home}/.claude/projects/{key}"
+        session_run = next(c for c in calls if c.startswith("run --rm"))
+        self.assertIn(f" -v {shared}:{shared} ", session_run)
 
 
 class Replica(OwLaunch):
@@ -658,6 +879,54 @@ class GitConfiguration(OwLaunch):
         self.assertEqual(result.returncode, 0, result.stderr)
         run = next(c for c in calls if c.startswith("run --rm"))
         self.assertNotIn(".config/git", run)
+
+    def test_the_parents_of_a_crossing_file_are_operator_owned_tmpfs(self):
+        # The engine would create ~/.config owned by root inside the home
+        # tmpfs, and no tool in the session could then write beside git's files.
+        git_dir = self.home / ".config" / "git"
+        git_dir.mkdir(parents=True)
+        (git_dir / "ignore").write_text("")
+        result, calls = self.launch()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        run = next(c for c in calls if c.startswith("run --rm"))
+        for parent in (".config", ".config/git"):
+            with self.subTest(parent=parent):
+                self.assertRegex(run, operator_tmpfs(self.home / parent))
+
+    def test_a_parent_inside_an_operator_mount_gets_no_tmpfs(self):
+        # The directory then comes from the host, with the host's owner.
+        git_dir = self.home / ".config" / "git"
+        git_dir.mkdir(parents=True)
+        (git_dir / "ignore").write_text("")
+        result, calls = self.launch("--ro", str(self.home / ".config"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        run = next(c for c in calls if c.startswith("run --rm"))
+        self.assertEqual(run.count("--tmpfs "), 1)
+
+
+class DefaultDataDirectory(OwLaunch):
+    """An unrelocated data dir sits under ~/.config, and the login is mounted from inside it."""
+
+    def setUp(self):
+        super().setUp()
+        self.data = self.home / ".config" / "claude-dev"
+        self.data.mkdir(parents=True)
+        (self.data / "host-id").write_text(f"{SOME_HOST_ID}\n")
+
+    def test_the_parents_of_the_login_directory_are_operator_owned_tmpfs(self):
+        result, calls = self.launch()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        run = next(c for c in calls if c.startswith("run --rm"))
+        self.assertIn(f"-v {self.data}/auth:{self.data}/auth ", run)
+        for parent in (".config", ".config/claude-dev"):
+            with self.subTest(parent=parent):
+                self.assertRegex(run, operator_tmpfs(self.home / parent))
+
+    def test_a_session_on_a_peer_mounts_no_login_and_gets_no_such_tmpfs(self):
+        result, calls = self.launch("--ow")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        run = next(c for c in calls if c.startswith("run --rm"))
+        self.assertEqual(run.count("--tmpfs "), 1)
 
 
 class OperatorHome(OwLaunch):

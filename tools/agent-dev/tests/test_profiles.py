@@ -1297,5 +1297,83 @@ class CommandContract(unittest.TestCase):
         self.assertEqual(arms - {"--ide"}, set(ENGINE_FLAGS))
 
 
+# One table of names, written the same in harness/core/scripts/agent-team/tests/test_accounting.py:
+# the two trees install apart, and the table holds their rule to one answer.
+# The first name is the one Claude Code 2.1.353 wrote, observed 2026-12-20.
+PROJECT_NAMES = (
+    (
+        "/private/tmp/claude-501/s/443286495173/scratchpad/b6/"
+        + "long-path-segment-" * 8
+        + "/m\u00fcller-\U0001f600-end",
+        "-private-tmp-claude-501-s-443286495173-scratchpad-b6-"
+        + "long-path-segment-" * 8
+        + "-m--jp0g4",
+    ),
+    ("/" + "a" * 199, "-" + "a" * 199),
+    ("/" + "a" * 200, "-" + "a" * 199 + "-b6ymvl"),
+    ("/k/M\u00fcller", "-k-M-ller"),
+    ("/k/\U0001f600x", "-k---x"),
+    ("/k/\udcff", "-k--"),
+    ("/" + "a" * 220 + "\udcff", "-" + "a" * 199 + "-ucoj9u"),
+    ("/" + "a" * 220 + "\ufffd", "-" + "a" * 199 + "-ucoj9u"),
+)
+
+
+class ClaudeProjectKey(unittest.TestCase):
+    """The key Claude Code names a project's directory by, under ~/.claude/projects."""
+
+    def test_each_path_of_the_shared_table_gets_its_name(self):
+        for path, name in PROJECT_NAMES:
+            with self.subTest(path=path.encode("ascii", "backslashreplace")):
+                self.assertEqual(p.claude_project_key(path), name)
+
+    def test_every_ascii_character_but_a_letter_or_digit_becomes_a_dash(self):
+        self.assertEqual(p.claude_project_key("/work/my.app_1"), "-work-my-app-1")
+
+    def test_a_two_byte_letter_becomes_one_dash(self):
+        self.assertEqual(p.claude_project_key("/k/M\u00fcller"), "-k-M-ller")
+
+    def test_a_character_outside_the_basic_plane_becomes_two_dashes(self):
+        # Claude Code replaces per UTF-16 unit, and such a character takes two.
+        self.assertEqual(p.claude_project_key("/k/\U0001f600x"), "-k---x")
+
+    def test_a_non_ascii_digit_is_no_digit(self):
+        self.assertEqual(p.claude_project_key("/k/\u0663"), "-k--")
+
+    def test_a_key_of_200_characters_is_kept_whole(self):
+        path = "/" + "a" * 199
+        self.assertEqual(p.claude_project_key(path), "-" + "a" * 199)
+
+    def test_a_key_over_200_characters_is_cut_and_ends_in_a_hash_of_the_path(self):
+        # The key Claude Code 2.1.353 wrote for this path, observed 2026-12-20.
+        path = (
+            "/private/tmp/claude-501/s/443286495173/scratchpad/b6/"
+            + "long-path-segment-" * 8
+            + "/m\u00fcller-\U0001f600-end"
+        )
+        expected = (
+            "-private-tmp-claude-501-s-443286495173-scratchpad-b6-"
+            + "long-path-segment-" * 8
+            + "-m--jp0g4"
+        )
+        self.assertEqual(p.claude_project_key(path), expected)
+
+    def test_a_byte_that_is_no_utf8_hashes_as_the_replacement_character(self):
+        # Claude Code reads such a byte as U+FFFD; the launcher's interpreter
+        # hands it over as a lone surrogate.
+        stem = "/" + "a" * 220
+        self.assertEqual(
+            p.claude_project_key(stem + "\udcff"),
+            p.claude_project_key(stem + "\ufffd"),
+        )
+
+    def test_only_the_claude_profile_names_a_key_rule(self):
+        for name in ("opencode", "vibe", "codex"):
+            with self.subTest(tool=name):
+                self.assertIsNone(p.project_key_rule(p.profile_for(name)))
+        rule = p.project_key_rule(p.profile_for("claude"))
+        self.assertIs(rule, p.claude_project_key)
+
+
 if __name__ == "__main__":
     unittest.main()

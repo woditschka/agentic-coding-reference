@@ -30,7 +30,9 @@
 #   -h, --help
 #
 # Any other flag goes to `opencode` inside: --continue, --model, --agent. Use
-# `-- <flag>` when a name collides with one above (e.g. `-- --help`). The
+# `-- <flag>` when a name collides with one above (e.g. `-- --help`). That
+# `--` stands ahead of every opencode argument and is not passed. A `--` after
+# one reaches opencode with what follows it. The
 # project mounts at its own path, so a session started on the host finds the
 # same project here — run it from that project.
 #

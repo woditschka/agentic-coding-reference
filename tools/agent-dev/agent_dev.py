@@ -25,7 +25,13 @@ from agent_dev_config import (
     shell_settings,
     validate_domain,
 )
-from agent_dev_profiles import Profile, name_rank, profile_for, shell_profile
+from agent_dev_profiles import (
+    Profile,
+    name_rank,
+    profile_for,
+    project_key_rule,
+    shell_profile,
+)
 
 # A login file is a few kilobytes of JSON. The bound keeps a file a session
 # wrote from being read whole into the launcher.
@@ -166,6 +172,10 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     verbs.add_parser("profile", help="the tool's profile as KEY=VALUE lines")
     key = verbs.add_parser("project-key", help="the shadow key of one project path")
     key.add_argument("path")
+    tool_key = verbs.add_parser(
+        "tool-project-key", help="the tool's own directory name for one project"
+    )
+    tool_key.add_argument("path")
     rename = verbs.add_parser("rename-onto", help="move one file onto another path")
     rename.add_argument("source")
     rename.add_argument("target")
@@ -173,7 +183,8 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     settings.add_argument("config")
     conf = verbs.add_parser("squid-conf", help="the proxy policy for one launch")
     conf.add_argument("config")
-    conf.add_argument("--subnet", required=True)
+    # Once per subnet of the session's network: one per address family.
+    conf.add_argument("--subnet", action="append", required=True)
     conf.add_argument("--mode", choices=MODES)
     conf.add_argument("--allow", action="append", default=[])
     conf.add_argument("--ide-gateway")
@@ -215,7 +226,7 @@ def _render(args: argparse.Namespace, profile: Profile, config: Config) -> str:
         return "".join(f"{domain}\n" for domain in config.allow + extra)
     return emit_squid_conf(
         ProxyPolicy(
-            subnet=args.subnet,
+            subnets=tuple(args.subnet),
             mode=args.mode or config.mode,
             allow=config.allow + extra,
             tool=profile.command,
@@ -250,6 +261,13 @@ def _load_policy(path: str, profile: Profile) -> Config:
     return config
 
 
+def _tool_project_key(profile: Profile, path: str) -> str:
+    rule = project_key_rule(profile)
+    if rule is None:
+        raise ConfigError(f"{profile.command} keeps no directory per project")
+    return rule(path)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run one verb and write its document to stdout."""
     args = _parse_args(sys.argv[1:] if argv is None else argv)
@@ -261,6 +279,8 @@ def main(argv: list[str] | None = None) -> int:
             sys.stdout.write(shell_profile(profile))
         elif args.verb == "project-key":
             sys.stdout.write(project_shadow_key(args.path) + "\n")
+        elif args.verb == "tool-project-key":
+            sys.stdout.write(_tool_project_key(profile, args.path) + "\n")
         elif args.verb == "rename-onto":
             # rename(2): replaces a link at the target itself and fails on a
             # directory, where `mv` would follow a link to one and move the

@@ -47,8 +47,10 @@
 # --approve-for-me, --not-so-yolo, --dangerously-bypass-approvals-and-sandbox
 # or --yolo replaces both. Only options ahead of the first `--` among the
 # Codex arguments count, so a command or a prompt after it replaces nothing.
-# The launcher takes the first `--` on the line for itself: a second one
-# reaches Codex (`codex-dev -- sandbox -- ls -a`). The scripted form is
+# A `--` ahead of every Codex argument is the launcher's and is not passed.
+# A `--` after one reaches Codex with what follows it (`codex-dev sandbox -- ls -a`),
+# so a Codex flag that shares a launcher flag's name goes behind a leading `--`.
+# The scripted form is
 # `codex-dev -a never exec '<prompt>' < /dev/null`.
 # The container and the proxy are the boundary, sized to hold a session that
 # skips every prompt.

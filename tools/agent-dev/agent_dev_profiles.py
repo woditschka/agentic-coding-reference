@@ -5,6 +5,9 @@ A profile is shipped code, never operator policy: the engine knows none of it, a
 """
 
 import json
+import re
+import string
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
@@ -52,6 +55,8 @@ class StateRoot:
     # A directory under the root holding one subdirectory per project, keyed by
     # the workdir. Shared read-write for this project's key only.
     project_dir: str = ""
+    # How the tool names that subdirectory for a project path; set with project_dir.
+    project_key: Callable[[str], str] | None = None
     overlays: tuple[Overlay, ...] = ()
 
 
@@ -161,6 +166,55 @@ PIN_FAMILY_RANK = ("fable", "opus", "sonnet", "haiku")
 # /v1/messages?beta=true. A slash, a dot or a percent sign would let the query
 # spell a second path past the anchors, whether or not squid decodes first.
 PLAIN_QUERY = r"(\?[A-Za-z0-9_=&-]*)?"
+
+
+_PROJECT_KEY_CHARS = frozenset(string.ascii_letters + string.digits)
+# The last code point one UTF-16 unit holds.
+BASIC_PLANE_MAX = 0xFFFF
+# Claude Code cuts a longer key to this length and appends a dash and a hash
+# of the whole path, in base 36. Observed on Claude Code 2.1.353.
+PROJECT_KEY_MAX = 200
+# A byte of the path that is no UTF-8 reaches the interpreter as a lone
+# surrogate, one per byte.
+_UNDECODED_BYTE = re.compile("[\udc80-\udcff]")
+
+
+def claude_project_key(path: str) -> str:
+    """Name a project as Claude Code does: a dash for each UTF-16 unit that is no ASCII letter or digit, and a long key cut."""
+    # The session and the host share one directory under this key. A character
+    # outside the basic plane takes two UTF-16 units, hence two dashes.
+    # tools/harness-stats/accounting.py states the same rule: the two trees
+    # install apart and import nothing from each other.
+    key = "".join(
+        ch
+        if ch in _PROJECT_KEY_CHARS
+        else "-" * (2 if ord(ch) > BASIC_PLANE_MAX else 1)
+        for ch in path
+    )
+    if len(key) <= PROJECT_KEY_MAX:
+        return key
+    return f"{key[:PROJECT_KEY_MAX]}-{_base36(abs(_utf16_hash(path)))}"
+
+
+def _utf16_hash(text: str) -> int:
+    # The 32-bit signed hash h = 31 * h + unit over the UTF-16 units. Claude
+    # Code reads a byte that is no UTF-8 as U+FFFD. A sequence cut short is
+    # one U+FFFD there and one per byte here, so such a path hashes apart.
+    units = _UNDECODED_BYTE.sub("\ufffd", text).encode("utf-16-le", "surrogatepass")
+    value = 0
+    for offset in range(0, len(units), 2):
+        unit = int.from_bytes(units[offset : offset + 2], "little")
+        value = (value * 31 + unit) & 0xFFFFFFFF
+    return value - (1 << 32) if value & 0x80000000 else value
+
+
+def _base36(number: int) -> str:
+    digits = string.digits + string.ascii_lowercase
+    out = ""
+    while number:
+        number, digit = divmod(number, len(digits))
+        out = digits[digit] + out
+    return out or "0"
 
 
 def name_rank(name: str) -> tuple[int, str]:
@@ -503,6 +557,7 @@ CLAUDE = Profile(
                 "workflows",
             ),
             project_dir="projects",
+            project_key=claude_project_key,
             # Claude Code creates plugins/data/<plugin> before executing a
             # plugin hook; under the read-only plugins share that mkdir fails.
             overlays=(
@@ -831,6 +886,14 @@ PROFILES: dict[str, Profile] = {
     VIBE.name: VIBE,
     CODEX.name: CODEX,
 }
+
+
+def project_key_rule(profile: Profile) -> Callable[[str], str] | None:
+    """Return how the tool names a project's directory, or None when it keeps none per project."""
+    for root in profile.roots:
+        if root.project_dir and root.project_key is not None:
+            return root.project_key
+    return None
 
 
 def profile_for(name: str) -> Profile:

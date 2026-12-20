@@ -6,6 +6,8 @@ import pathlib
 import subprocess
 import unittest
 
+from agent_dev_profiles import PROFILES
+
 from tests.marks import parallel_safe
 from tests.support import COMMANDS, TOOLS_DIR, CommandFixture
 
@@ -16,6 +18,11 @@ suite_mark = parallel_safe
 HOLDS_COMMANDS = "holds the commands that run on the host"
 # ".claude.json" with a long s (U+017F), which some filesystems open as "s".
 FOLDED_CONFIG_NAME = ".claude.j\u017fon"
+# Each command's own state roots, home-relative: the session mounts a shadow there.
+OWN_ROOTS = {
+    profile.command: {root.path for root in profile.roots}
+    for profile in PROFILES.values()
+}
 
 
 class ProjectFences(CommandFixture):
@@ -345,6 +352,45 @@ class StateRootParents(CommandFixture):
         self.assertEqual(result.returncode, 0, result.stderr)
 
 
+class TakenDestinations(CommandFixture):
+    """A path the session already mounts takes no second mount."""
+
+    def test_the_project_directory_is_refused_read_only(self):
+        for command in COMMANDS:
+            with self.subTest(command=command):
+                result = self.access(command, "--ro", ".")
+                self.assert_refused(
+                    result, "may not mount", str(self.project), "already mounts"
+                )
+
+    def test_one_path_given_read_only_and_writable_is_refused(self):
+        shared = self.tmp / "shared"
+        shared.mkdir()
+        result = self.access("claude-dev", "--ro", str(shared), "--rw", str(shared))
+        self.assert_refused(result, "may not mount", str(shared), "already mounts")
+
+    def test_an_escape_character_in_a_refused_path_is_printed_as_a_question_mark(
+        self,
+    ):
+        shared = self.tmp / "sha\x1b[2Jred"
+        shared.mkdir()
+        result = self.access("claude-dev", "--ro", str(shared), "--rw", str(shared))
+        self.assert_refused(result, "may not mount", "sha?[2Jred", "already mounts")
+        self.assertNotIn("\x1b", result.stderr)
+
+    def test_a_two_byte_letter_in_a_refused_path_is_printed_as_written(self):
+        shared = self.tmp / "M\u00fcller"
+        shared.mkdir()
+        result = self.access("claude-dev", "--ro", str(shared), "--rw", str(shared))
+        self.assert_refused(result, "may not mount", str(shared))
+
+    def test_a_path_inside_the_project_is_still_a_mount(self):
+        inside = self.project / "vendor"
+        inside.mkdir()
+        result = self.access("claude-dev", "--ro", str(inside))
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
 class SymlinkedConfigDirectory(CommandFixture):
     """Dotfile managers link ~/.config elsewhere; the fences read through the link."""
 
@@ -418,12 +464,30 @@ class ProtectedPaths(CommandFixture):
                 result = self.access(command, "--rw", str(self.home / ".config"))
                 self.assert_refused(result, "it contains", "decides how opencode runs")
 
-    def test_each_is_shareable_read_only(self):
+    def own(self, command: str, path: pathlib.Path) -> bool:
+        return str(path.relative_to(self.home)) in OWN_ROOTS[command]
+
+    def test_each_is_shareable_read_only_by_a_tool_that_keeps_no_state_there(self):
         for command in COMMANDS:
             for path in self.paths:
+                if self.own(command, path):
+                    continue
                 with self.subTest(command=command, path=path.name):
                     self.assertEqual(
                         self.access(command, "--ro", str(path)).returncode, 0
+                    )
+
+    def test_a_tools_own_state_root_is_refused_read_only_by_name(self):
+        # The shadow already sits at that path, so the engine would be handed
+        # two mounts at one destination.
+        for command in COMMANDS:
+            for path in self.paths:
+                if not self.own(command, path):
+                    continue
+                with self.subTest(command=command, path=path.name):
+                    result = self.access(command, "--ro", str(path))
+                    self.assert_refused(
+                        result, "may not mount", str(path), "private shadow"
                     )
 
     def test_the_refusal_names_the_tool_whose_config_it_is(self):

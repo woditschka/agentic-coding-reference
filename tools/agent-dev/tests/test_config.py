@@ -14,6 +14,7 @@ import agent_dev_config as c
 LAUNCHER = pathlib.Path(__file__).resolve().parent.parent / "agent-dev"
 
 SOME_SUBNET = "172.30.0.0/16"
+SOME_V6_SUBNET = "fd00:1::/64"
 SOME_DOMAIN = "api.anthropic.com"
 SOME_HOME = "/home/u"
 SOME_RW = "/a"
@@ -149,7 +150,7 @@ OW_MODELS_TOML = (
 
 def a_policy() -> c.ProxyPolicy:
     return c.ProxyPolicy(
-        subnet=SOME_SUBNET,
+        subnets=(SOME_SUBNET,),
         mode="allow-list",
         allow=(SOME_DOMAIN,),
         tool=SOME_TOOL,
@@ -397,7 +398,23 @@ class OpenWeightPolicyResolution(unittest.TestCase):
 
 class PolicyContent(unittest.TestCase):
     def test_the_client_acl_is_the_given_subnet(self):
-        self.assertIn(f"acl session src {SOME_SUBNET}", squid_conf())
+        self.assertIn(f"acl session src {SOME_SUBNET}\n", squid_conf())
+
+    def test_a_second_subnet_joins_the_client_acl(self):
+        conf = squid_conf(subnets=(SOME_SUBNET, SOME_V6_SUBNET))
+        self.assertIn(f"acl session src {SOME_SUBNET} {SOME_V6_SUBNET}\n", conf)
+
+    def test_a_policy_without_a_subnet_is_refused(self):
+        with self.assertRaises(c.ConfigError):
+            squid_conf(subnets=())
+
+    def test_a_bad_second_subnet_is_refused(self):
+        for subnet in (SUBNET_WITH_A_PREFIX_TOO_LONG, SUBNET_WITH_A_ZONE):
+            with (
+                self.subTest(subnet=subnet),
+                self.assertRaises((c.ConfigError, ValueError)),
+            ):
+                squid_conf(subnets=(SOME_SUBNET, subnet))
 
     def test_the_private_ranges_cover_host_lan_and_metadata(self):
         text = squid_conf()
@@ -488,7 +505,7 @@ class PolicyRefusals(unittest.TestCase):
 
     def test_a_bad_subnet_mode_or_port_is_refused(self):
         with self.assertRaises(ValueError):
-            squid_conf(subnet=SUBNET_WITH_A_PREFIX_TOO_LONG)
+            squid_conf(subnets=(SUBNET_WITH_A_PREFIX_TOO_LONG,))
         with self.assertRaises(c.ConfigError):
             squid_conf(mode="whatever")
         for port in (0, PORT_ABOVE_MAX):
@@ -514,7 +531,7 @@ class InterpolatedValueValidation(unittest.TestCase):
     def test_a_line_break_in_a_subnets_zone_cannot_forge_a_directive(self):
         for subnet in (SUBNET_WITH_A_LINE_BREAK_IN_ITS_ZONE, SUBNET_WITH_A_ZONE):
             with self.subTest(subnet=subnet), self.assertRaises(c.ConfigError):
-                squid_conf(subnet=subnet)
+                squid_conf(subnets=(subnet,))
 
     def test_a_newline_in_the_ide_gateway_cannot_forge_a_directive(self):
         with self.assertRaises(c.ConfigError):

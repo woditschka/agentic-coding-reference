@@ -23,6 +23,7 @@ from tests.support import TOOLS_DIR
 VERB_TIMEOUT_S = 20
 
 SOME_SUBNET = "172.30.0.0/16"
+SOME_V6_SUBNET = "fd00:1::/64"
 SOME_DOMAIN = "api.anthropic.com"
 SOME_EXTRA_DOMAIN = "extra.example.com"
 SOME_GATEWAY = "host.docker.internal"
@@ -121,6 +122,10 @@ class SquidConf(VerbCase):
         return self.claude(
             "squid-conf", self.config(policy), "--subnet", SOME_SUBNET, *extra
         )
+
+    def test_each_given_subnet_lands_in_the_client_acl(self):
+        _, out, _ = self.conf(BASIC_POLICY, "--subnet", SOME_V6_SUBNET)
+        self.assertIn(f"acl session src {SOME_SUBNET} {SOME_V6_SUBNET}\n", out)
 
     def test_the_proxy_is_named_for_the_command_by_default(self):
         _, out, _ = self.conf(BASIC_POLICY)
@@ -304,6 +309,22 @@ class LoginLink(VerbCase):
         self.assertEqual(status, 1)
         self.assertIn(str(self.shared), err)
         self.assertIn("rm -rf", err)
+
+
+class ToolProjectKeyVerb(unittest.TestCase):
+    """The tool's own project key is printed for a tool that keeps a project directory."""
+
+    def test_the_claude_tool_prints_its_key(self):
+        status, out, _ = run_cli("--tool", "claude", "tool-project-key", "/work/my.app")
+        self.assertEqual((status, out), (0, "-work-my-app\n"))
+
+    def test_a_tool_without_a_project_directory_is_refused(self):
+        for tool in ("opencode", "vibe", "codex"):
+            with self.subTest(tool=tool):
+                status, out, err = run_cli("--tool", tool, "tool-project-key", "/w")
+                self.assertNotEqual(status, 0)
+                self.assertEqual(out, "")
+                self.assertIn("keeps no directory per project", err)
 
 
 if __name__ == "__main__":

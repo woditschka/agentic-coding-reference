@@ -349,7 +349,7 @@ class Launch(StubLaunchCase):
                 self.assertEqual(self.codex_argv(flag), flag)
 
     def test_an_option_after_the_end_of_options_replaces_nothing(self):
-        # The launcher takes the first `--`; the second one reaches Codex, and
+        # A leading `--` is the launcher's; a later one reaches Codex, and
         # what follows it is a command or a prompt, never an option.
         for arguments in (
             ("--", "sandbox", "--", "ls", "-a", "-s"),
@@ -359,6 +359,13 @@ class Launch(StubLaunchCase):
                 self.assertTrue(
                     self.codex_argv(*arguments).startswith(f"{DEFAULT_POSTURE} "),
                 )
+
+    def test_a_separator_after_a_tool_argument_reaches_codex(self):
+        # `exec -- <prompt>`: a prompt that starts like an option stays a prompt.
+        self.assertEqual(
+            self.codex_argv("exec", "--", "-s is my prompt"),
+            f"{DEFAULT_POSTURE} exec -- -s is my prompt",
+        )
 
     def test_the_settings_reach_the_session_as_one_read_only_file(self):
         result, calls = self.start()
