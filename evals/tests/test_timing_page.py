@@ -99,7 +99,7 @@ class TimingSection(unittest.TestCase):
     def test_the_drawn_column_is_headed_by_its_unit_and_range(self) -> None:
         section = timing_section(a_record(a_request(3.0, OUTPUT_TOKENS)))
         self.assertTrue(
-            any("| histogram<br>0.5 to 256 s |" in line for line in section)
+            any("| histogram<br>0.35 to 256 s |" in line for line in section)
         )
 
     def test_a_request_beyond_the_drawn_ranges_is_drawn_in_the_last(self) -> None:

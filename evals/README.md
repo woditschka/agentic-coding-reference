@@ -226,8 +226,8 @@ results/runs/<version>/<date>-<task>[-<tool>]-r<N>/
 │                     # ledger (absent when no transcript was found)
 ├── timing.json       # per agent role: seconds waiting for the model, in
 │                     # tool calls and waiting for agents, tokens, and the
-│                     # request durations as a histogram (absent for the
-│                     # runs § Timing record names)
+│                     # request durations as a histogram (absent in the
+│                     # cases timing.md names)
 ├── change.patch      # the agent's diff against the baseline commit
 ├── egress.log        # the proxy's per-request access records (claude-dev mode)
 └── result.json       # bar version, status, oracle outcomes, cost, wall-clock,
@@ -246,28 +246,9 @@ One exemption keeps the timestamp check honest. A commit's author offset is stor
 
 ### Timing record
 
-`timing.json` states where a run's time went, per agent role. It is read from the tool's own session records: Claude Code's transcripts, Codex CLI's thread files, Mistral Vibe's session store. The raw records stay local; the folder holds the reduced figures, about 12 KB a run. Its shape is fixed by [`run-timing.schema.json`](run-timing.schema.json).
+`timing.json` states where a run's time went, per agent role: seconds waiting for the model, in the build, in the handoff engine, in other tools and waiting for agents. It also holds a histogram of the role's request durations and its failed requests and tool calls. The record is read from the tool's own session records and is written only when its tokens equal the run's cost record. The run page renders it as **Where the time went**.
 
-The record is written only when the tokens of the session records equal the run's cost record, and never when it breaks its schema. A run has none when its session did not stop, when no cost record was read, or when the two disagree. A run whose session records have left the machine cannot be given one later.
-
-Each role's entry holds five kinds of seconds. `model` is time waiting for a model response. `build_test` is time in the build tool, `handoff` in the handoff engine, `other_tools` in every other tool call. `child_wait` is time waiting for an agent the role started, or for a message. Overlapping calls of one session count once per kind. Roles run beside one another and a parent waits for its agents, so the kinds of one run add up to more than its elapsed time.
-
-`request_seconds` is a histogram of the role's request durations. Bucket `n` holds the requests longer than `2^(n/2)` and up to `2^((n+1)/2)` seconds, with their count, seconds, output tokens and reasoning tokens. Buckets with no request are left out. A percentile read from the buckets lies within 41% of the measured duration. That bound covers the bucket width alone, not the limits below.
-
-What the figures can and cannot carry:
-
-- **Client side.** Every duration is measured on the machine that ran the tool, so `model` holds network time. It shows how a provider behaved for this bench on that day, not the provider's serving time.
-- **A request differs per tool.** Claude Code records each request and its response. Codex CLI records one usage line per response, and the request starts at the latest input before it. Vibe's `model` is a session's span less its tool calls, and its request count is the larger of its turns and its journal requests.
-- **Waiting differs per tool.** On Claude Code `child_wait` is the whole call that runs an agent. On Codex CLI and Vibe it is the wait call.
-- **Reasoning tokens.** The count is what each tool's records state. Codex CLI states it per response, and its models reasoned in 476 of 2,292 responses of the v0.7.1 runs, so its reasoning share is low.
-- **Tokens are each provider's units.** A token count, and tokens per second, compare within one tool alone.
-- **Coverage.** Vibe removes older journal files while a session runs. `run_vibe.py` follows the journals during the session and keeps each finished request; `quality.sources.requests` is then `journal-watch`. A record with `journal` holds the requests the journal still had after the session, and states no failed requests. `quality.request_coverage` is the share of a role's output tokens its timed requests carry.
-- **Few requests.** A role makes 3 to 201 requests a run, 16 at the median. The run page states no percentile below 80% coverage or below 10 timed requests.
-- **Failures.** `failed_requests` and `failed_tool_calls` are null where the tool's records do not state them, as on Codex CLI, never zero.
-- **Build time in the background.** On Vibe a wait for a background build, or a read of it, counts as `build_test`. The build is taken as ended when a read reports its end or a wait returns early. On Codex CLI every poll of a running command counts as `build_test` once the thread has started a build.
-- **Vibe agent names.** A start call that never settled names no session. Its session takes the agent of a named session with the same agent definition, else the one agent whose task opens the same way.
-
-`quality.sources` names what each figure was read from, and `parser` the reader's version. The run page renders the record as **Where the time went**. `summarize.py --check`, which the battery runs, fails on a record that does not parse, breaks its schema, or states other tokens than `agent-costs.json`. [`record_timing.py`](record_timing.py) writes the record of a recorded run whose session records are still on the machine; with `--check` it runs the same check alone.
+The fields, the histogram's buckets, how to read the run page's table, and the limits of the figures: [`timing.md`](timing.md).
 
 ## Oracle contract
 

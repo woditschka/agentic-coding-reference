@@ -230,8 +230,8 @@
                   "null"
                 ],
                 "minimum": 0,
-                "description": "Share of the output tokens that request_seconds covers; null when the role produced none.",
-                "maximum": 100
+                "description": "Share of the output tokens that request_seconds covers, from 0 to 1; null when the role produced none.",
+                "maximum": 1
               },
               "sources": {
                 "type": "object",

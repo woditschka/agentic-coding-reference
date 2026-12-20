@@ -7,7 +7,7 @@ from typing import Any
 
 from session_records import count, mapping, open_regular
 from timing_events import TOOL_CLASSES, TokenTotals
-from timing_histogram import Histogram, bucket_index, stored_histogram
+from timing_histogram import Histogram, bucket_index, stored_histogram, upper_bound
 from timing_record import record_errors
 
 SECONDS_PER_MINUTE = 60
@@ -29,11 +29,14 @@ SHAPE_BUCKETS = range(
 )
 SHAPE_MARKS = "▁▂▃▄▅▆▇█"
 SHAPE_EMPTY = "·"
+# The header states the span the marks cover: the lower bound of the first
+# range and the upper bound of the last.
 SHAPE_COLUMN = (
-    f"histogram<br>{SHAPE_FIRST_UP_TO_SECONDS:g} to {SHAPE_LAST_UP_TO_SECONDS:g} s"
+    f"histogram<br>{upper_bound(SHAPE_BUCKETS[0] - 1):.2g} to "
+    f"{upper_bound(SHAPE_BUCKETS[-1]):g} s"
 )
 HEADING = "## Where the time went"
-METHOD_LINK = "[README § Timing record](../../../../README.md#timing-record)"
+METHOD_LINK = "[the timing record](../../../../timing.md)"
 # What the model column measures differs with what each tool records.
 MODEL_COLUMN = {
     "claude": "**Model** is the time from each request to its response.",
@@ -44,29 +47,18 @@ MODEL_COLUMN = {
     "vibe": "**Model** is a session's span less its tool calls.",
 }
 INTRO = (
-    "Seconds per agent role, in the order the roles first started, read from"
-    " the tool's own session records on the machine that ran it. {model} It"
-    " holds network time. The tool columns count overlapping calls of one"
-    " session once. **Waiting** is time spent waiting for an agent the role"
-    " started or for a message. Roles run beside one another and a parent"
-    " waits for its agents, so the columns add up to more than the run's"
-    " elapsed time. A role is named as its session records name it, so a"
-    " variant has its own row. Method and limits: {method}."
+    "Seconds per agent role, in the order the roles first started. {model}"
+    " Roles run beside one another and a parent waits for its agents, so the"
+    " columns add up to more than the run's elapsed time."
 )
 SPREAD_NOTE = (
     "**Timed** is the share of the role's output tokens its timed requests"
-    " carry. **Reasoning** is the share of those tokens the model spent"
-    " reasoning. **Median** and **90%** are read from duration ranges that"
-    " each span a factor of 1.4, so each lies within 41% of the measured"
-    " value. **Histogram** counts the timed requests by duration, one mark per range."
-    f" The first mark holds requests up to {SHAPE_FIRST_UP_TO_SECONDS:g}"
-    " seconds, each two marks double the duration, and the last holds those"
-    f" above {SHAPE_LAST_UP_TO_SECONDS / 2**0.5:.0f} seconds. A mark's height"
-    " is relative to the role's fullest mark, so two rows compare in form"
-    f" alone. Below {SPREAD_COVERAGE:.0%} timed, the four are not stated;"
-    f" below {SPREAD_REQUESTS} timed requests, the median and the 90% are not."
-    f" `{ABSENT}` also marks a figure the tool's records do not state. Token"
-    " counts are each provider's own units and compare within one tool alone."
+    " carry, and **reasoning** the share of those the model spent reasoning."
+    " **Median** and **90%** are estimates, within 41% of the measured value."
+    " **Histogram** counts the timed requests by duration, one mark per"
+    f" range; two marks double the duration. `{ABSENT}` marks a figure that"
+    " is not stated. How each figure is calculated, and what it cannot"
+    f" carry: {METHOD_LINK}."
 )
 LEFT_COLUMNS = frozenset({"agent", SHAPE_COLUMN})
 COLUMNS = (
@@ -235,7 +227,7 @@ def timing_section(record: object) -> list[str]:
         "",
         HEADING,
         "",
-        INTRO.format(model=MODEL_COLUMN[record["tool"]], method=METHOD_LINK),
+        INTRO.format(model=MODEL_COLUMN[record["tool"]]),
         "",
         "| " + " | ".join(COLUMNS) + " |",
         "|" + "|".join(alignment) + "|",

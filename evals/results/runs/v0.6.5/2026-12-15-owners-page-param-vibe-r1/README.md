@@ -407,9 +407,9 @@ index cc34bb8..bb4bfb7 100644
 
 ## Where the time went
 
-Seconds per agent role, in the order the roles first started, read from the tool's own session records on the machine that ran it. **Model** is a session's span less its tool calls. It holds network time. The tool columns count overlapping calls of one session once. **Waiting** is time spent waiting for an agent the role started or for a message. Roles run beside one another and a parent waits for its agents, so the columns add up to more than the run's elapsed time. A role is named as its session records name it, so a variant has its own row. Method and limits: [README § Timing record](../../../../README.md#timing-record).
+Seconds per agent role, in the order the roles first started. **Model** is a session's span less its tool calls. Roles run beside one another and a parent waits for its agents, so the columns add up to more than the run's elapsed time.
 
-| agent | sessions | requests | model | build and test | handoff | other tools | waiting | output tokens | timed | reasoning | median | 90% | histogram<br>0.5 to 256 s | failed requests | failed tool calls |
+| agent | sessions | requests | model | build and test | handoff | other tools | waiting | output tokens | timed | reasoning | median | 90% | histogram<br>0.35 to 256 s | failed requests | failed tool calls |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|
 | `(parent)` | 1 | 28 | 3m 43s | 7.6s | 2.5s | 2.3s | 29m 58s | 10,353 | 20% | — | — | — | — | — | 0 |
 | `pipeline-coordinator` | 1 | 8 | 39s | 0.0s | 0.1s | 0.2s | 0.0s | 2,934 | 98% | 60% | — | — | `···▅▅▅██···▅·······` | — | 2 |
@@ -422,7 +422,7 @@ Seconds per agent role, in the order the roles first started, read from the tool
 | `doc-reviewer` | 2 | 48 | 6m 50s | 0.0s | 1.3s | 4.9s | 0.0s | 35,162 | 98% | 80% | 3.8s | 23s | `··▂▄▄█▆▄▂▅▄▄▃▃·····` | — | 10 |
 | `change-grader` | 1 | 12 | 1m 17s | 0.0s | 0.9s | 1.2s | 0.0s | 7,920 | 99% | 58% | 4.0s | 18s | `···▅██▅█▅▅·█·······` | — | 3 |
 
-**Timed** is the share of the role's output tokens its timed requests carry. **Reasoning** is the share of those tokens the model spent reasoning. **Median** and **90%** are read from duration ranges that each span a factor of 1.4, so each lies within 41% of the measured value. **Histogram** counts the timed requests by duration, one mark per range. The first mark holds requests up to 0.5 seconds, each two marks double the duration, and the last holds those above 181 seconds. A mark's height is relative to the role's fullest mark, so two rows compare in form alone. Below 80% timed, the four are not stated; below 10 timed requests, the median and the 90% are not. `—` also marks a figure the tool's records do not state. Token counts are each provider's own units and compare within one tool alone.
+**Timed** is the share of the role's output tokens its timed requests carry, and **reasoning** the share of those the model spent reasoning. **Median** and **90%** are estimates, within 41% of the measured value. **Histogram** counts the timed requests by duration, one mark per range; two marks double the duration. `—` marks a figure that is not stated. How each figure is calculated, and what it cannot carry: [the timing record](../../../../timing.md).
 
 ## Artifacts
 
