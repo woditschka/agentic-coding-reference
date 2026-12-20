@@ -54,6 +54,7 @@ class SetupCase(unittest.TestCase):
         self.project = holder / "project"
         self.project.mkdir()
         (self.project / "go.mod").write_text("module example\n", encoding="utf-8")
+        self.plant()
         self.env = {
             k: v
             for k, v in os.environ.items()
@@ -71,6 +72,9 @@ class SetupCase(unittest.TestCase):
             "claude",
             "marketplace",
         )
+
+    def plant(self):
+        """Write what the project holds before the plugin's init meets it."""
 
     def run_setup(self, *argv, env=None):
         return subprocess.run(
@@ -181,6 +185,49 @@ class UnlistedFiles(SetupCase):
         self.assertIn("the handoff command asks before it runs", done.stderr)
         self.assertTrue(self.extra.exists())
         self.assertFalse((self.project / "scripts/agent-team/__pycache__").exists())
+
+
+class FirstContact(SetupCase):
+    """A Go project with a rules file of its own, which the plugin has not scaffolded."""
+
+    def setUp(self):
+        holder = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, holder)
+        self.project = holder / "project"
+        self.project.mkdir()
+        (self.project / "go.mod").write_text("module example\n", encoding="utf-8")
+        (self.project / "AGENTS.md").write_text(
+            "# Widget\n\n## Memory\n\nOur own memory rules.\n", encoding="utf-8"
+        )
+        self.env = {
+            k: v
+            for k, v in os.environ.items()
+            if not k.startswith(("CLAUDE_", "PYTHON"))
+        }
+
+    def test_a_chapter_the_project_wrote_under_a_managed_heading_is_kept(self):
+        done = self.run_setup()
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        rules = (self.project / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("## Memory (project)\n\nOur own memory rules.", rules)
+        self.assertIn("kept: ## Memory (project)", done.stdout)
+
+
+class LegacyRulesFile(SetupCase):
+    """A Go project whose rules are in a CLAUDE.md of its own, scaffolded by the plugin's init."""
+
+    def plant(self):
+        (self.project / "CLAUDE.md").write_text(
+            "# Widget\n\n## Writing Standards\n\nHouse rule: tabs only.\n",
+            encoding="utf-8",
+        )
+
+    def test_a_chapter_the_folded_file_holds_under_a_managed_heading_is_kept(self):
+        done = self.run_setup()
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        rules = (self.project / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("## Writing Standards (project)\n\nHouse rule: tabs only.", rules)
+        self.assertIn("kept: ## Writing Standards (project)", done.stdout)
 
 
 if __name__ == "__main__":

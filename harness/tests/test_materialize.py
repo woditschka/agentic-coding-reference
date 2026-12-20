@@ -1032,6 +1032,89 @@ class RecordExtension(unittest.TestCase):
         self.assertEqual(self._layout(target).count(AN_EXTENSION_SKILL), 1)
         self.assertFalse((target / ".gitignore").exists())
 
+    def _declared(self, target, table):
+        return tomllib.loads(self._layout(target))[table]["extensions"]
+
+    def test_a_single_quoted_entry_keeps_its_path(self):
+        target = self._target("copy")
+        (target / "scripts/layout.toml").write_text(
+            "[harness]\nchannel = \"copy\"\nextensions = ['docs/kept.md']\n"
+        )
+        r = self._record(target, AN_EXTENSION_SKILL)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(
+            self._declared(target, "harness"), ["docs/kept.md", AN_EXTENSION_SKILL]
+        )
+
+    def test_a_same_named_key_of_another_table_stays_as_written(self):
+        target = self._target("copy")
+        (target / "scripts/layout.toml").write_text(
+            '[other]\nextensions = ["theirs"]\n\n'
+            '[harness]\nchannel = "copy"\nextensions = []\n'
+        )
+        r = self._record(target, AN_EXTENSION_SKILL)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self._declared(target, "other"), ["theirs"])
+        self.assertEqual(self._declared(target, "harness"), [AN_EXTENSION_SKILL])
+
+    def test_a_path_declared_in_an_array_over_several_lines_is_already_recorded(
+        self,
+    ):
+        target = self._target("copy")
+        layout = (
+            '[harness]\nchannel = "copy"\nextensions = [\n'
+            f'  "{AN_EXTENSION_SKILL}",\n]\n'
+        )
+        (target / "scripts/layout.toml").write_text(layout)
+        r = self._record(target, AN_EXTENSION_SKILL)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("already recorded", r.stdout)
+        self.assertEqual(self._layout(target), layout)
+
+    def test_a_layout_with_windows_line_endings_keeps_them(self):
+        target = self._target("copy")
+        (target / "scripts/layout.toml").write_bytes(
+            b'[harness]\r\nchannel = "copy"\r\nextensions = []\r\n'
+        )
+        r = self._record(target, AN_EXTENSION_SKILL)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(
+            (target / "scripts/layout.toml").read_bytes(),
+            b'[harness]\r\nchannel = "copy"\r\n'
+            + f'extensions = ["{AN_EXTENSION_SKILL}"]\r\n'.encode(),
+        )
+
+    def test_an_array_of_arrays_over_several_lines_ends_no_table(self):
+        target = self._target("copy")
+        (target / "scripts/layout.toml").write_text(
+            '[harness]\nchannel = "copy"\npairs = [\n  ["a", "b"],\n  ["c"]\n]\n'
+            "extensions = []\n"
+        )
+        r = self._record(target, AN_EXTENSION_SKILL)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self._declared(target, "harness"), [AN_EXTENSION_SKILL])
+        self.assertEqual(
+            tomllib.loads(self._layout(target))["harness"]["pairs"],
+            [["a", "b"], ["c"]],
+        )
+
+    def test_a_same_named_key_of_a_table_below_stays_as_written(self):
+        target = self._target("copy")
+        layout = '[harness]\nchannel = "copy"\n\n[other]\nextensions = ["theirs"]\n'
+        (target / "scripts/layout.toml").write_text(layout)
+        r = self._record(target, AN_EXTENSION_SKILL)
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(self._layout(target), layout)
+
+    def test_a_harness_table_without_the_key_is_refused_unwritten(self):
+        target = self._target("copy")
+        layout = '[other]\nextensions = ["theirs"]\n\n[harness]\nchannel = "copy"\n'
+        (target / "scripts/layout.toml").write_text(layout)
+        r = self._record(target, AN_EXTENSION_SKILL)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("extensions = [...]", r.stderr)
+        self.assertEqual(self._layout(target), layout)
+
     def test_missing_path_fails_loud(self):
         target = self._target("manifest")
         r = self._record(target, ".claude/skills/no-such-skill")
@@ -1179,6 +1262,34 @@ class RulesFileMigration(unittest.TestCase):
         rules = (target / "AGENTS.md").read_text("utf-8")
         self.assertIn("Project rules.", rules)
         self.assertIn("<!-- harness:", rules)
+
+    def test_a_chapter_a_legacy_rules_file_holds_under_a_managed_heading_is_kept(
+        self,
+    ):
+        target = a_target(self, COPY_LAYOUT)
+        plant(
+            target,
+            "CLAUDE.md",
+            "# Widget\n\n## Writing Standards\n\nHouse rule: tabs only.\n",
+        )
+        stdout = run_materialize("go", target)
+        rules = (target / "AGENTS.md").read_text("utf-8")
+        self.assertIn("## Writing Standards (project)\n\nHouse rule: tabs only.", rules)
+        self.assertIn("kept: ## Writing Standards (project)", stdout)
+
+    def test_a_stamped_legacy_rules_file_keeps_no_chapter(self):
+        target = a_target(self, COPY_LAYOUT)
+        plant(
+            target,
+            "CLAUDE.md",
+            "<!-- harness: 2026-08-01 -->\n# Widget\n\n"
+            "## Writing Standards\n\nDoctrine of an earlier release.\n",
+        )
+        stdout = run_materialize("go", target)
+        rules = (target / "AGENTS.md").read_text("utf-8")
+        self.assertNotIn("(project)", rules)
+        self.assertNotIn("Doctrine of an earlier release.", rules)
+        self.assertNotIn("kept:", stdout)
 
     def test_two_authored_rules_files_are_refused_before_any_install(self):
         target = a_target(self, COPY_LAYOUT)

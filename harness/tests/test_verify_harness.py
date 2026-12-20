@@ -1346,6 +1346,166 @@ class SuiteTimesReport(unittest.TestCase):
         self.assertEqual(sink.getvalue(), "")
 
 
+class ShippedScriptScan(unittest.TestCase):
+    """The stdlib-only scan reads its loose scripts from the packager and the branch list."""
+
+    A_PACKAGER = (
+        'BUNDLED_PRODUCER_MODULES = ("init.py", "registry.py")\n'
+        'copy(HERE / "marketplace/prune-retired.py", plugin_dir / "prune-retired.py")\n'
+        'copy(HERE / "rules-file/refresh.py", rules_file / "refresh.py")\n'
+        'copy(HERE / "retired-paths.txt", plugin_dir / "retired-paths.txt")\n'
+        'copy(elsewhere / "not-bundled.py", plugin_dir)\n'
+        'HOOKS = (PluginHook(HERE / "marketplace/notice.py", "SessionStart"),)\n'
+    )
+    A_BRANCH_LIST = (
+        "# The installer.\n"
+        "LICENSE LICENSE\n"
+        "harness/init.py harness/init.py\n"
+        "harness/agent-team-branch/channels.txt harness/CHANNELS\n"
+        "harness/core harness/core\n"
+    )
+
+    def test_the_packager_names_every_script_a_plugin_bundles(self):
+        self.assertEqual(
+            lint.bundled_script_names(self.A_PACKAGER),
+            [
+                "init.py",
+                "marketplace/notice.py",
+                "marketplace/prune-retired.py",
+                "registry.py",
+                "rules-file/refresh.py",
+            ],
+        )
+
+    def test_each_bundled_script_is_held_under_the_folder_it_ships_to(self):
+        self.assertEqual(
+            lint.bundled_folders(self.A_PACKAGER),
+            {
+                "plugin_dir": [
+                    "init.py",
+                    "marketplace/prune-retired.py",
+                    "registry.py",
+                ],
+                "rules_file": ["rules-file/refresh.py"],
+                lint.PLUGIN_HOOKS_FOLDER: ["marketplace/notice.py"],
+            },
+        )
+
+    def test_a_bundle_list_that_is_absent_or_in_another_form_is_refused(self):
+        for source in (
+            'copy(HERE / "tool.py", plugin_dir / "tool.py")\n',
+            "BUNDLED_PRODUCER_MODULES = ()\n",
+            'BUNDLED_PRODUCER_MODULES = ["init.py"]\n',
+            'BUNDLED_PRODUCER_MODULES = ("init.py", A_NAME)\n',
+            'BUNDLED_PRODUCER_MODULES = tuple(sorted(["init.py"]))\n',
+        ):
+            with self.subTest(source=source), self.assertRaises(lint.ScanSetError):
+                lint.bundled_folders(source)
+
+    def test_a_script_the_packager_names_outside_a_copy_is_refused(self):
+        source = self.A_PACKAGER + 'LOOSE = HERE / "marketplace/loose.py"\n'
+        with self.assertRaisesRegex(lint.ScanSetError, "marketplace/loose.py"):
+            lint.bundled_folders(source)
+
+    def test_a_branch_line_without_two_paths_is_refused(self):
+        for line in ("harness/init.py", "harness/init.py harness/init.py extra"):
+            with (
+                self.subTest(line=line),
+                self.assertRaisesRegex(lint.ScanSetError, "harness/init.py"),
+            ):
+                lint.branch_entries(f"LICENSE LICENSE\n{line}\n")
+
+    def a_branch_tree(self, files):
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        root = Path(holder.name)
+        for name, content in files.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text(content, encoding="utf-8")
+        return root
+
+    def test_a_path_the_branch_list_names_that_is_absent_is_refused(self):
+        root = self.a_branch_tree({"harness/tool.py": ""})
+        listed = "harness/tool.py harness/tool.py\nharness/gone harness/gone\n"
+        with self.assertRaisesRegex(lint.ScanSetError, "harness/gone"):
+            lint.branch_scripts(root, listed)
+
+    def test_the_check_fails_on_a_branch_list_that_names_an_absent_path(self):
+        root = self.a_branch_tree({"paths.txt": "harness/gone harness/gone\n"})
+        b = battery.Battery(quick=True)
+        with (
+            mock.patch.object(lint, "BRANCH_PATHS", root / "paths.txt"),
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()) as sink,
+        ):
+            lint.check_stdlib_only(b)
+        self.assertTrue(b.failed)
+        self.assertIn("harness/gone", sink.getvalue())
+
+    def test_the_branch_list_names_the_scripts_and_the_folders_it_carries(self):
+        self.assertEqual(
+            lint.branch_sources(self.A_BRANCH_LIST),
+            [
+                "LICENSE",
+                "harness/init.py",
+                "harness/agent-team-branch/channels.txt",
+                "harness/core",
+            ],
+        )
+
+    def test_the_real_scan_covers_the_installer_and_the_plugin_scripts(self):
+        scanned = {path for path, _ in lint.shipped_scripts()}
+        for name in (
+            "init.py",
+            "materialize.py",
+            "own_changes.py",
+            "refresh-gitignore.py",
+            "marketplace/prune-retired.py",
+            "marketplace/engines-notice.py",
+        ):
+            self.assertIn(ROOT / name, scanned, name)
+
+    def test_an_import_of_a_module_that_does_not_ship_beside_the_script_is_a_hit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / "tool.py"
+            script.write_text("import json\nimport yaml\nimport registry\n")
+            hits = lint.script_import_hits([(script, {"registry"})])
+            beside = lint.script_import_hits([(script, {"registry", "yaml"})])
+        self.assertEqual(len(hits), 1)
+        self.assertIn("imports 'yaml'", hits[0])
+        self.assertEqual(beside, [])
+
+    def test_a_module_of_the_same_folder_that_the_branch_leaves_out_is_a_hit(self):
+        # The folder holds the module on main; the branch does not carry it.
+        root = self.a_branch_tree(
+            {
+                "harness/tool.py": "import carried\nimport left_out\n",
+                "harness/carried.py": "",
+                "harness/left_out.py": "",
+            }
+        )
+        listed = (
+            "harness/tool.py harness/tool.py\nharness/carried.py harness/carried.py\n"
+        )
+        hits = lint.script_import_hits(lint.branch_scripts(root, listed))
+        self.assertEqual(len(hits), 1, hits)
+        self.assertIn("tool.py:2: imports 'left_out'", hits[0])
+
+    def test_a_module_the_branch_carries_in_another_folder_is_a_hit(self):
+        root = self.a_branch_tree(
+            {"harness/tool.py": "import other\n", "harness/sub/other.py": ""}
+        )
+        listed = "harness/tool.py harness/tool.py\nharness/sub/other.py lib/other.py\n"
+        hits = lint.script_import_hits(lint.branch_scripts(root, listed))
+        self.assertEqual(len(hits), 1, hits)
+        self.assertIn("imports 'other'", hits[0])
+
+    def test_a_plugin_script_does_not_see_a_module_of_another_plugin_folder(self):
+        places = dict(lint.shipped_scripts())
+        self.assertNotIn("registry", places[ROOT / "rules-file/refresh-chapters.py"])
+        self.assertIn("registry", places[ROOT / "init.py"])
+
+
 class RootGitignore(unittest.TestCase):
     """The root .gitignore names the local files the tools and the system leave behind."""
 

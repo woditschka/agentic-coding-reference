@@ -7,18 +7,23 @@ A copy-channel project may change the engines and keep them as its own. An
 upgrade replaces them, so the project's changes are read first: the rules
 file names the installed release by its date, the tag of that date holds the
 files as they were installed, and every engine or hook file that differs is
-listed. With --into, the installed form of each listed file is written under
-the named directory, which must be new or empty, for a diff beside the
-project's file. Reads the reference's own git history and the target; writes
+listed. Where several releases carry the date, the one the project differs
+least from is the baseline: by the files that differ, then by the lines that
+differ in them, then the newest. The report names the releases and says when
+the project differs alike from more than one. With --into, the installed
+form of each listed file is written under the named directory, which must be
+new or empty, for a diff beside the project's file. Reads the reference's own git history and the target; writes
 nothing but that directory. Stdlib only.
 """
 
+import difflib
 import functools
 import io
 import os
 import subprocess
 import sys
 import tarfile
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -102,28 +107,93 @@ def _tags(pattern: str) -> list[str]:
     return _git("tag", "--list", pattern, "--sort=-version:refname").decode().split()
 
 
-def release_of(date: str) -> str:
-    """Return the newest release tag stamped with the date, and raise when no tag carries it."""
-    # The branch `agent-team` carries its releases under tags of its own.
-    for tag in [*_tags("v*"), *_tags("cp-v*")]:
+def _version_key(tag: str) -> tuple[int, ...]:
+    digits = tag.removeprefix("cp-").removeprefix("v").split(".")
+    return tuple(int(part) if part.isdigit() else 0 for part in digits)
+
+
+def _dated(pattern: str) -> Iterator[tuple[str, str]]:
+    # Each tag of the pattern with the date it stamps, newest first, read as
+    # the caller asks for the next one.
+    for tag in _tags(pattern):
         try:
-            stamped = _git("show", f"{tag}:./VERSION-DATE").decode().strip()
+            yield tag, _git("show", f"{tag}:./VERSION-DATE").decode().strip()
         except OwnChangesError:
             continue
-        if stamped == date:
-            return tag
-    raise OwnChangesError(
-        f"no release tag in this reference carries the date {date}, so the "
-        "installed release is unknown. Fetch the tags with git fetch --tags, "
-        "which in a clone of the branch agent-team also downloads the "
-        "reference's history. Or compare the project's scripts/agent-team/ "
-        "with a release by hand."
-    )
 
 
-def baseline_of(stack: str, date: str) -> Baseline:
-    """Read the engine and hook files of the release with the given date, the stack layer over core."""
-    release = release_of(date)
+def tags_carrying(
+    date: str, listings: Iterable[Iterable[tuple[str, str]]]
+) -> list[str]:
+    """Return the tags stamped with the date, newest first, from listings of (tag, date) that run newest first.
+
+    Two tags that name one release count once, under the tag of the earlier
+    listing. A listing is read no further than the first tag older than the
+    date.
+    """
+    found: dict[tuple[int, ...], str] = {}
+    for listing in listings:
+        matched = False
+        for tag, stamped in listing:
+            if stamped == date:
+                matched = True
+                found.setdefault(_version_key(tag), tag)
+            elif matched:
+                # A release date never precedes the date of an earlier release.
+                break
+    return [found[key] for key in sorted(found, reverse=True)]
+
+
+def releases_of(date: str) -> list[str]:
+    """Return every release tag stamped with the date, newest first, and raise when no tag carries it."""
+    # The branch `agent-team` carries its releases under tags of its own; a
+    # clone that holds both names of one release counts it once.
+    found = tags_carrying(date, (_dated(pattern) for pattern in ("v*", "cp-v*")))
+    if not found:
+        raise OwnChangesError(
+            f"no release tag in this reference carries the date {date}, so the "
+            "installed release is unknown. Fetch the tags with git fetch --tags, "
+            "which in a clone of the branch agent-team also downloads the "
+            "reference's history. Or compare the project's scripts/agent-team/ "
+            "with a release by hand."
+        )
+    return found
+
+
+def baselines_of(stack: str, date: str) -> list[Baseline]:
+    """Read the baseline of each release with the given date, newest first."""
+    return [_baseline_at(stack, release, date) for release in releases_of(date)]
+
+
+def _distance(target: Path, baseline: Baseline) -> tuple[int, int]:
+    # How far a project is from a release: the files that differ, then the
+    # lines that differ in them. A file the project lacks counts every line.
+    found = differences(target, baseline)
+    lines = 0
+    for kind, rel in found:
+        theirs = baseline.files[rel].splitlines()
+        mine = (target / rel).read_bytes().splitlines() if kind == CHANGED else []
+        # autojunk off: a long file must not have its common lines dropped.
+        matcher = difflib.SequenceMatcher(None, theirs, mine, autojunk=False)
+        lines += sum(
+            (their_end - their_start) + (my_end - my_start)
+            for tag, their_start, their_end, my_start, my_end in matcher.get_opcodes()
+            if tag != "equal"
+        )
+    return len(found), lines
+
+
+def nearest(target: Path, baselines: list[Baseline]) -> tuple[Baseline, bool]:
+    """Return the baseline the project differs least from, the newest of equals, and whether a second is as near."""
+    # The rules file names a date, and two releases cut on one day share it.
+    # A file the project edited differs from both; its lines tell them apart.
+    distances = [_distance(target, baseline) for baseline in baselines]
+    least = min(distances)
+    return baselines[distances.index(least)], distances.count(least) > 1
+
+
+def _baseline_at(stack: str, release: str, date: str) -> Baseline:
+    # The engine and hook files of one release, the stack layer over core.
     layers = tuple(layer.format(stack=stack) for layer in LAYERS)
     present = [
         layer
@@ -208,9 +278,22 @@ def report(target: Path, stack: str, into: Path | None) -> int:
             "installed release is unknown. Compare the project's "
             "scripts/agent-team/ with a release by hand."
         )
-    baseline = baseline_of(stack, date.isoformat())
+    baselines = baselines_of(stack, date.isoformat())
+    baseline, alike = nearest(target, baselines)
     found = differences(target, baseline)
     print(f"baseline: {baseline.release} ({baseline.date})")
+    if len(baselines) > 1:
+        chosen = (
+            f"the project differs alike from more than one, and the newest "
+            f"of those, {baseline.release}, is the baseline"
+            if alike
+            else f"{baseline.release} differs least from the project and is "
+            "the baseline"
+        )
+        print(
+            f"note: {' and '.join(held.release for held in baselines)} carry "
+            f"the date {baseline.date}; {chosen}"
+        )
     # The rules file names a date, not a commit.
     print(
         f"note: an install from a commit after {baseline.release} also lists "

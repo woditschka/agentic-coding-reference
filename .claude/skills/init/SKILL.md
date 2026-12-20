@@ -7,8 +7,9 @@ description: >-
   check runs), scripts/backlog.sh (the /next
   tracker connector, unbound until a team binds it), the docs/ brief roster, and the
   .gitignore block. Detects the target's stack (Go, Java Spring Boot, or the
-  generic fallback) from its build marker. Does NOT install the runtime; that is materialize. Never
-  overwrites a project file that already exists. Load when the user invokes
+  generic fallback) from its build marker. Does NOT install the runtime; that is materialize.
+  Replaces no project file; an AGENTS.md the project wrote first gains the
+  harness chapters. Load when the user invokes
   `/init <project-path>`.
 metadata:
   version: "1.0"
@@ -98,7 +99,7 @@ Init passes the resolved channel to `init.py`, which injects the `[harness]` tab
    ```bash
    harness/init.py <stack> <target-path> "<project-name>" "<project-description>" "" "<tools-csv>" "<channel>"
    ```
-   It reports how many files it created and how many pre-existing ones it kept. Init never overwrites a project file, and scaffolds no `AGENTS.md` beside an authored legacy `CLAUDE.md`, so re-running it on a partially-set-up target only fills gaps.
+   It reports how many files it created and how many pre-existing ones it kept. Init replaces no project file, and scaffolds no `AGENTS.md` beside an authored legacy `CLAUDE.md`, so re-running it on a partially-set-up target only fills gaps. An `AGENTS.md` the project wrote first gains the harness text under each managed heading. A chapter the project wrote under such a heading is kept directly after the harness chapter, as `## <title> (project)`, and the run names it at once. Where that heading is taken, the chapter is kept as `## <title> (project 2)`, or under the next free number. A legacy `CLAUDE.md` is left for `materialize`, which folds it and keeps such a chapter the same way.
 6. **Verify** the scaffold: `init.py` self-checks its own fills and exits non-zero on an unfilled token — report any failure verbatim. Intentional `{{FILL}}` rows (the consumer's to complete) are not failures.
 7. Print the next steps below.
 

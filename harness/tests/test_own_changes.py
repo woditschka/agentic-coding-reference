@@ -26,6 +26,9 @@ AN_EARLIER_RELEASE = "v0.6.0"
 AN_EARLIER_DATE = "2026-11-30"
 AN_EARLIER_ENGINE = "scripts/handoff.py"
 AN_EARLIER_SUITE = "scripts/tests/test_handoff.py"
+# Two releases cut on one day carry one date.
+A_SAME_DAY_PAIR = ("v0.7.1", "v0.7.0")
+A_SHARED_DATE = "2026-12-18"
 INSTALLED = b"installed\n"
 BASELINE = own_changes.Baseline(
     A_RELEASE,
@@ -113,6 +116,80 @@ class Differences(unittest.TestCase):
         )
 
 
+class ClosestBaseline(unittest.TestCase):
+    def a_baseline(self, release, engine):
+        return own_changes.Baseline(release, A_SHARED_DATE, {AN_ENGINE: engine})
+
+    def test_the_release_the_project_matches_wins_over_a_newer_one(self):
+        newer = self.a_baseline(A_SAME_DAY_PAIR[0], b"newer\n")
+        older = self.a_baseline(A_SAME_DAY_PAIR[1], INSTALLED)
+        target = a_project(self, {AN_ENGINE: INSTALLED})
+        self.assertEqual(own_changes.nearest(target, [newer, older]), (older, False))
+
+    def test_the_newest_release_wins_when_both_differ_alike(self):
+        newer = self.a_baseline(A_SAME_DAY_PAIR[0], b"newer\n")
+        older = self.a_baseline(A_SAME_DAY_PAIR[1], INSTALLED)
+        target = a_project(self, {AN_ENGINE: b"mine\n"})
+        self.assertEqual(own_changes.nearest(target, [newer, older]), (newer, True))
+
+    def test_the_release_with_the_smaller_difference_wins_when_one_file_differs_from_both(
+        self,
+    ):
+        # The project edited one line of a file the later release also changed.
+        installed = b"one\ntwo\nthree\nfour\n"
+        newer = self.a_baseline(A_SAME_DAY_PAIR[0], b"one\nTWO\nTHREE\nfour\n")
+        older = self.a_baseline(A_SAME_DAY_PAIR[1], installed)
+        target = a_project(self, {AN_ENGINE: b"one\ntwo\nthree\nFOUR\n"})
+        self.assertEqual(own_changes.nearest(target, [newer, older]), (older, False))
+
+    def test_one_release_alone_is_the_nearest_and_no_other_is_as_near(self):
+        only = self.a_baseline(A_RELEASE, INSTALLED)
+        target = a_project(self, {AN_ENGINE: b"mine\n"})
+        self.assertEqual(own_changes.nearest(target, [only]), (only, False))
+
+
+class TagsCarryingADate(unittest.TestCase):
+    """Which release tags carry a date, from listings as git gives them: newest first."""
+
+    def test_the_tags_of_the_date_come_newest_first(self):
+        listing = [("v1.10.0", "2026-02-02"), ("v1.9.0", "2026-02-02")]
+        self.assertEqual(
+            own_changes.tags_carrying("2026-02-02", [listing]),
+            ["v1.10.0", "v1.9.0"],
+        )
+
+    def test_a_release_named_by_both_tag_families_counts_once(self):
+        reference = [("v1.2.1", "2026-02-02"), ("v1.2.0", "2026-02-02")]
+        branch = [("cp-v1.2.1", "2026-02-02")]
+        self.assertEqual(
+            own_changes.tags_carrying("2026-02-02", [reference, branch]),
+            ["v1.2.1", "v1.2.0"],
+        )
+
+    def test_a_release_only_the_branch_names_is_listed_by_that_tag(self):
+        reference = [("v1.2.0", "2026-02-02")]
+        branch = [("cp-v1.2.1", "2026-02-02"), ("cp-v1.2.0", "2026-02-02")]
+        self.assertEqual(
+            own_changes.tags_carrying("2026-02-02", [reference, branch]),
+            ["cp-v1.2.1", "v1.2.0"],
+        )
+
+    def test_no_tag_older_than_the_date_is_read(self):
+        def listing():
+            yield ("v1.3.0", "2026-03-03")
+            yield ("v1.2.0", "2026-02-02")
+            yield ("v1.1.0", "2026-01-01")
+            raise AssertionError("a tag older than the date was read")
+
+        self.assertEqual(
+            own_changes.tags_carrying("2026-02-02", [listing()]), ["v1.2.0"]
+        )
+
+    def test_a_date_no_tag_carries_gives_no_tag(self):
+        listing = [("v1.2.0", "2026-02-02")]
+        self.assertEqual(own_changes.tags_carrying("2026-09-09", [listing]), [])
+
+
 class WriteBaseline(unittest.TestCase):
     def test_the_installed_form_lands_under_the_directory(self):
         with tempfile.TemporaryDirectory() as td:
@@ -172,7 +249,7 @@ class CommandLine(unittest.TestCase):
 
     @unittest.skipUnless(has_release_tag(), f"this clone holds no {A_RELEASE} tag")
     def test_a_real_release_is_the_baseline_and_one_edit_is_the_one_change(self):
-        baseline = own_changes.baseline_of("go", A_DATE)
+        baseline = own_changes.baselines_of("go", A_DATE)[0]
         self.assertEqual(baseline.release, A_RELEASE)
         self.assertIn(A_HOOK, baseline.files)
         files = dict(baseline.files) | {
@@ -194,7 +271,7 @@ class CommandLine(unittest.TestCase):
         f"this clone holds no {AN_EARLIER_RELEASE} tag",
     )
     def test_an_edit_to_an_engine_of_the_earlier_layout_is_the_one_change(self):
-        baseline = own_changes.baseline_of("go", AN_EARLIER_DATE)
+        baseline = own_changes.baselines_of("go", AN_EARLIER_DATE)[0]
         self.assertEqual(baseline.release, AN_EARLIER_RELEASE)
         self.assertIn(AN_EARLIER_ENGINE, baseline.files)
         files = dict(baseline.files) | {
@@ -207,9 +284,26 @@ class CommandLine(unittest.TestCase):
         self.assertIn("1 file(s) differ", out)
         self.assertIn(f"changed {AN_EARLIER_ENGINE}", out)
 
+    @unittest.skipUnless(
+        all(has_release_tag(release) for release in A_SAME_DAY_PAIR),
+        f"this clone holds no {' and '.join(A_SAME_DAY_PAIR)} tags",
+    )
+    def test_an_install_from_the_earlier_of_two_same_day_releases_has_no_change(self):
+        newer, older = own_changes.baselines_of("go", A_SHARED_DATE)
+        self.assertEqual((newer.release, older.release), A_SAME_DAY_PAIR)
+        files = dict(older.files) | {
+            "AGENTS.md": f"<!-- harness: {A_SHARED_DATE} -->\n".encode()
+        }
+        code, out, err = self.run_main("go", str(a_project(self, files)))
+        self.assertEqual(code, 0, err)
+        self.assertIn(f"baseline: {older.release} ({A_SHARED_DATE})", out)
+        self.assertIn("0 file(s) differ", out)
+        self.assertIn(f"{newer.release} and {older.release} carry the date", out)
+        self.assertIn(f"{older.release} differs least from the project", out)
+
     @unittest.skipUnless(has_release_tag(), f"this clone holds no {A_RELEASE} tag")
     def test_the_report_says_what_an_install_from_a_later_commit_shows(self):
-        baseline = own_changes.baseline_of("go", A_DATE)
+        baseline = own_changes.baselines_of("go", A_DATE)[0]
         files = dict(baseline.files) | {
             "AGENTS.md": f"<!-- harness: {A_DATE} -->\n".encode()
         }

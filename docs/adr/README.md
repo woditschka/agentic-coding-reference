@@ -43,7 +43,7 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-06-07 | [The Decision Log Lives at the Root, Is Rewritable Until Published, and Is Compacted at a Boundary](2026-06-07-the-decision-log.md) | Accepted (the regroup's groups amended by [2026-12-20](2026-12-20-a-regroup-is-rehearsed-before-the-branch-moves.md)) |
 | 2026-06-11 | [Materialize Is a Complete Replacement Run From the Root](2026-06-11-materialize.md) | Accepted (the retired-paths manifest bounded to the upgrade window by [2026-12-06](2026-12-06-an-upgrade-moves-one-minor-line-at-a-time.md); the plugin install check moved to checksums by [2026-12-06](2026-12-06-plugins-ship-no-test-suites.md)) |
 | 2026-06-11 | [Judgment Roles Run the Premium Tier; the Ledger Routes Routine Work to the Checklist Tier](2026-06-11-model-tiering.md) | Accepted |
-| 2026-06-12 | [The Project's Docs Are the Harness–Project API](2026-06-12-docs-as-harness-project-api.md) | Accepted |
+| 2026-06-12 | [The Project's Docs Are the Harness–Project API](2026-06-12-docs-as-harness-project-api.md) | Accepted (a chapter the project wrote before its first install is kept, by [2026-12-20](2026-12-20-a-projects-own-chapter-survives-first-contact.md)) |
 | 2026-06-13 | [Documentation Standards Ship as Runtime, With a Budget, Provenance, and Stack Fragments](2026-06-13-documentation-standards.md) | Accepted |
 | 2026-06-14 | [Three Distribution Channels Deliver One Agent-Team](2026-06-14-distribution-channels.md) | Accepted (Mistral Vibe added as a fourth tool, not a plugin target, by [2026-11-28](2026-11-28-mistral-vibe-as-a-fourth-tool.md); the Copilot plugins retired by [2026-12-06](2026-12-06-the-marketplace-serves-claude-code-alone.md)) |
 | 2026-06-14 | [layout.toml Declares the Project; Engines and Schemas Read It](2026-06-14-layout-declares-the-project.md) | Accepted |
@@ -97,7 +97,7 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-12-06 | [Plugins Ship No Test Suites](2026-12-06-plugins-ship-no-test-suites.md) | Accepted |
 | 2026-12-06 | [The Marketplace Serves Claude Code Alone](2026-12-06-the-marketplace-serves-claude-code-alone.md) | Accepted |
 | 2026-12-07 | [A Hook Registration Counts at the Project Root](2026-12-07-a-hook-registration-counts-at-the-project-root.md) | Accepted |
-| 2026-12-07 | [A Release Scans Its Plugins First](2026-12-07-a-release-scans-its-plugins-first.md) | Accepted |
+| 2026-12-07 | [A Release Scans Its Plugins First](2026-12-07-a-release-scans-its-plugins-first.md) | Accepted (the record is held to digests kept before the scan, not to file times, by [2026-12-20](2026-12-20-a-scan-is-held-to-digests-kept-before-it.md)) |
 | 2026-12-07 | [A Scanner Finding Is Fixed or Explained](2026-12-07-a-scanner-finding-is-fixed-or-explained.md) | Accepted |
 | 2026-12-07 | [One Materialize Skill on Every Channel](2026-12-07-one-materialize-skill-on-every-channel.md) | Accepted |
 | 2026-12-07 | [The OpenCode Target Moves to OpenCode 2](2026-12-07-the-opencode-target-moves-to-opencode-2.md) | Accepted |
@@ -116,4 +116,6 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-12-17 | [Every Stack Runs Its Checks Through One Command](2026-12-17-every-stack-runs-its-checks-through-one-command.md) | Accepted |
 | 2026-12-17 | [The Plugins Leave Main](2026-12-17-the-plugins-leave-main.md) | Accepted |
 | 2026-12-17 | [The Upgrade Floor Moves by Decision](2026-12-17-the-upgrade-floor-moves-by-decision.md) | Accepted |
+| 2026-12-20 | [A Project's Own Chapter Survives First Contact](2026-12-20-a-projects-own-chapter-survives-first-contact.md) | Accepted |
 | 2026-12-20 | [A Regroup Is Rehearsed Before the Branch Moves](2026-12-20-a-regroup-is-rehearsed-before-the-branch-moves.md) | Accepted |
+| 2026-12-20 | [A Scan Is Held to Digests Kept Before It](2026-12-20-a-scan-is-held-to-digests-kept-before-it.md) | Accepted |

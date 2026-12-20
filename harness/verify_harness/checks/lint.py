@@ -648,12 +648,211 @@ def _stdlib_only_hits(files: list[Path], roots: list[Path]) -> list[str]:
     return hits
 
 
+# The two lists of what ships outside the shipped roots: the scripts the
+# packager copies into a plugin, and what the branch agent-team carries.
+PACKAGER = HERE / "package-marketplace.py"
+BUNDLED_MODULES = "BUNDLED_PRODUCER_MODULES"
+BRANCH_PATHS = HERE / "agent-team-branch" / "branch-paths.txt"
+SHIPPED_ROOTS = (HERE / "core", HERE / "stacks", HERE / "rules-file")
+# A plugin's hooks folder, which a script of the plugin's root puts on the
+# import path.
+PLUGIN_HOOKS = HERE / "core" / ".claude" / "hooks"
+# The names the packager holds a plugin's root under, and the call that
+# names a hook only a plugin carries.
+PLUGIN_ROOT_FOLDER = "plugin_dir"
+PLUGIN_HOOK_CALL = "PluginHook"
+PLUGIN_HOOKS_FOLDER = "hooks"
+BRANCH_LINE_FIELDS = 2
+
+
+class ScanSetError(Exception):
+    """One of the two lists is not in the form the scan reads, or names a path that is absent."""
+
+
+def _here_path(node: ast.AST) -> str | None:
+    # The text of `HERE / "<path>"`, the form the packager names a source in.
+    if not (isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div)):
+        return None
+    left, right = node.left, node.right
+    if not (isinstance(left, ast.Name) and left.id == "HERE"):
+        return None
+    if isinstance(right, ast.Constant) and isinstance(right.value, str):
+        return right.value
+    return None
+
+
+def _bundled_modules(tree: ast.Module) -> list[str]:
+    # The tuple of module names the packager copies into a plugin's root.
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Assign) or not any(
+            isinstance(target, ast.Name) and target.id == BUNDLED_MODULES
+            for target in node.targets
+        ):
+            continue
+        elements = node.value.elts if isinstance(node.value, ast.Tuple) else []
+        names = [
+            element.value
+            for element in elements
+            if isinstance(element, ast.Constant) and isinstance(element.value, str)
+        ]
+        if not names or len(names) != len(elements):
+            break
+        return names
+    raise ScanSetError(
+        f"{rel(PACKAGER)} holds no {BUNDLED_MODULES} as a tuple of file names, "
+        "so the scripts a plugin bundles are unknown"
+    )
+
+
+def _shipping_folder(call: ast.Call) -> str | None:
+    # The folder a call ships its first argument to: `<folder> / "<name>"` as
+    # the second argument of a copy, or a plugin's hooks folder.
+    if isinstance(call.func, ast.Name) and call.func.id == PLUGIN_HOOK_CALL:
+        return PLUGIN_HOOKS_FOLDER
+    if len(call.args) < BRANCH_LINE_FIELDS:
+        return None
+    to = call.args[1]
+    if isinstance(to, ast.BinOp) and isinstance(to.left, ast.Name):
+        return to.left.id
+    return None
+
+
+def bundled_folders(packager_source: str) -> dict[str, list[str]]:
+    """Return the Python files the packager copies into a plugin, as paths below this directory, by the folder each ships to."""
+    tree = ast.parse(packager_source)
+    folders: dict[str, set[str]] = {PLUGIN_ROOT_FOLDER: set(_bundled_modules(tree))}
+    placed: set[int] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call) or not node.args:
+            continue
+        named = _here_path(node.args[0])
+        folder = _shipping_folder(node)
+        if named is None or folder is None:
+            continue
+        placed.add(id(node.args[0]))
+        if named.endswith(".py"):
+            folders.setdefault(folder, set()).add(named)
+    loose = sorted(
+        named
+        for node in ast.walk(tree)
+        if id(node) not in placed
+        and (named := _here_path(node)) is not None
+        and named.endswith(".py")
+    )
+    if loose:
+        raise ScanSetError(
+            f"{rel(PACKAGER)} names {', '.join(loose)} outside a copy into a "
+            "plugin folder, so where it ships to is unknown"
+        )
+    return {folder: sorted(names) for folder, names in folders.items() if names}
+
+
+def bundled_script_names(packager_source: str) -> list[str]:
+    """Return the Python files the packager copies into a plugin, as paths below this directory."""
+    folders = bundled_folders(packager_source)
+    return sorted({name for names in folders.values() for name in names})
+
+
+def branch_entries(paths_text: str) -> list[tuple[str, str]]:
+    """Return the source path and the branch path of each entry of the branch list, in order."""
+    entries: list[tuple[str, str]] = []
+    for line in paths_text.splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        fields = line.split()
+        if len(fields) != BRANCH_LINE_FIELDS:
+            raise ScanSetError(
+                f"{rel(BRANCH_PATHS)} holds the line '{line.strip()}', which is "
+                "not a path in the release and a path on the branch"
+            )
+        entries.append((fields[0], fields[1]))
+    return entries
+
+
+def branch_sources(paths_text: str) -> list[str]:
+    """Return the source path of each entry of the branch list, in order."""
+    return [source for source, _ in branch_entries(paths_text)]
+
+
+def plugin_scripts(packager_source: str) -> list[tuple[Path, set[str]]]:
+    """Return each script a plugin bundles with the module names its folder of the plugin holds."""
+    folders = bundled_folders(packager_source)
+    beside = {
+        folder: {Path(name).stem for name in names} for folder, names in folders.items()
+    }
+    hooks = beside.setdefault(PLUGIN_HOOKS_FOLDER, set())
+    hooks |= {path.stem for path in PLUGIN_HOOKS.glob("*.py")}
+    if PLUGIN_ROOT_FOLDER in beside:
+        beside[PLUGIN_ROOT_FOLDER] |= hooks
+    return [
+        (HERE / name, beside[folder])
+        for folder, names in folders.items()
+        for name in names
+    ]
+
+
+def branch_scripts(root: Path, paths_text: str) -> list[tuple[Path, set[str]]]:
+    """Return each script the branch carries outside the shipped roots with the module names its folder of the branch holds."""
+    entries = branch_entries(paths_text)
+    absent = [source for source, _ in entries if not (root / source).exists()]
+    if absent:
+        raise ScanSetError(
+            f"{rel(BRANCH_PATHS)} names {', '.join(absent)}, which the tree "
+            "does not hold"
+        )
+    # The branch keeps each script in a folder, beside the others it carries
+    # there: a module of the same source folder that the list leaves out is
+    # not beside it.
+    installer = [(root / source, Path(to).parent) for source, to in entries]
+    installer = [(path, folder) for path, folder in installer if path.suffix == ".py"]
+    scripts = [
+        (path, {other.stem for other, held in installer if held == folder})
+        for path, folder in installer
+    ]
+    folders = [
+        root / source
+        for source, _ in entries
+        if (root / source).is_dir()
+        and not any(
+            root / source == shipped or shipped in (root / source).parents
+            for shipped in SHIPPED_ROOTS
+        )
+    ]
+    scripts += [
+        (file, _local_names(file))
+        for files in _shipped_python(folders).values()
+        for file in files
+    ]
+    return scripts
+
+
+def shipped_scripts() -> list[tuple[Path, set[str]]]:
+    """Return each shipped script outside the shipped roots with the module names beside it, once per place it ships to."""
+    return [
+        *plugin_scripts(read_text(PACKAGER)),
+        *branch_scripts(ROOT, read_text(BRANCH_PATHS)),
+    ]
+
+
+def script_import_hits(scripts: list[tuple[Path, set[str]]]) -> list[str]:
+    """List the imports of each script that are neither the stdlib nor a module beside it."""
+    hits: list[str] = []
+    for file, local in scripts:
+        try:
+            tree = ast.parse(read_text(file), str(file))
+        except (SyntaxError, ValueError):
+            # The syntax step owns and aggregates unparseable files.
+            continue
+        hits.extend(_third_party_imports(file, tree, local))
+    # A script that ships to two places reports a hit once.
+    return list(dict.fromkeys(hits))
+
+
 def check_stdlib_only(b: Battery) -> None:
     """Refuse any third-party import or dependency manifest in the shipped runtime."""
     b.note("stdlib-only shipped runtime (no third-party imports)")
-    roots = [HERE / "core", HERE / "stacks", HERE / "rules-file"]
-    loose = [HERE / "refresh-gitignore.py"]
-    missing = [path for path in roots + loose if not path.exists()]
+    roots = list(SHIPPED_ROOTS)
+    missing = [path for path in [*roots, PACKAGER, BRANCH_PATHS] if not path.exists()]
     if missing:
         # An absent tree must not report "no third-party import" unscanned.
         b.fail(f"{', '.join(rel(m) for m in missing)} missing — cannot scan imports")
@@ -667,9 +866,22 @@ def check_stdlib_only(b: Battery) -> None:
                 "refusing to report 'stdlib only' having scanned nothing"
             )
             return
-        files = [file for files in by_root.values() for file in files] + loose
-        hits = _stdlib_only_hits(files, roots)
-    except OSError as exc:
+        scripts = shipped_scripts()
+        absent = sorted({rel(path) for path, _ in scripts if not path.is_file()})
+        if absent or not scripts:
+            b.fail(
+                f"{rel(PACKAGER)} or {rel(BRANCH_PATHS)} names no script, or one "
+                f"that is absent ({', '.join(absent) or 'none named'}) — "
+                "cannot scan imports"
+            )
+            return
+        files = [file for files in by_root.values() for file in files]
+        hits = _stdlib_only_hits(files, roots) + script_import_hits(scripts)
+    except ScanSetError as exc:
+        # A list read short would report "stdlib only" over fewer scripts.
+        b.fail(f"{exc} — cannot scan imports")
+        return
+    except (OSError, SyntaxError) as exc:
         b.fail(f"could not scan the shipped runtime for imports: {exc}")
         return
     if hits:

@@ -2861,13 +2861,13 @@ def check_runtime_number_free_prose(b: Battery) -> None:
 
 
 def check_route_rules(b: Battery) -> None:
-    """Hold the committed route-rule inventory equal to the routing source."""
-    b.note("route-rule inventory sync (generated from the routing source)")
+    """Hold the committed route-rule inventory equal to the routing sources."""
+    b.note("route-rule inventory sync (generated from the routing sources)")
     _check_rendered(
         b,
         "render-route-rules.py",
-        "route-rules.md drifted from the routing source",
-        "route-rules.md matches the routing source",
+        "route-rules.md drifted from the routing sources",
+        "route-rules.md matches the routing sources",
     )
 
 

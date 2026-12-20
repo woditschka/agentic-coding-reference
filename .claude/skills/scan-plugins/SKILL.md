@@ -39,7 +39,7 @@ A team that installs a plugin may scan it first. This skill runs that scan befor
 
 - `skillspector --version` answers. A missing scanner stops the skill: name the tool and ask. Never install it unasked.
 - The tree is clean after a green `harness/propagate-harness.sh` or full battery.
-- The plugins are built from that tree: `python3 harness/package-marketplace.py` writes them to `.scratch/marketplace/`. Build once, then scan and record with no build in between, since the record refuses a plugin newer than its reports. The battery builds them too.
+- The plugins are built from that tree: `python3 harness/package-marketplace.py` writes them to `.scratch/marketplace/`. Build once, then scan and record with no build in between, since the record refuses a plugin whose files changed after the scan began. The battery builds them too.
 - No `__pycache__` folder under `.scratch/marketplace/plugins/`: `find .scratch/marketplace -name __pycache__` prints nothing. A script run from a plugin folder leaves one, git ignores it, and the scanner reports each bytecode file as a high finding. Remove the folders before the scan.
 - The model stage also needs `claude --version` and a logged-in CLI. Ask before it starts, and name the model.
 
@@ -47,12 +47,15 @@ A team that installs a plugin may scan it first. This skill runs that scan befor
 
 1. **Make a scratch folder** in the session's temporary directory, `<OUT>`. Reports never land in the repository.
 
-2. **Run the static stage**, two scans per plugin directory under `.scratch/marketplace/plugins/`:
+2. **Keep the plugins' digests, then run the static stage**, two scans per plugin directory under `.scratch/marketplace/plugins/`:
 
    ```bash
+   harness/scan-record.py <OUT> --begin
    skillspector scan .scratch/marketplace/plugins/<plugin> --no-llm --format json --output <OUT>/<plugin>.json
    skillspector scan .scratch/marketplace/plugins/<plugin> --no-llm --use-shipped-baseline --format json --output <OUT>/<plugin>-baseline.json
    ```
+
+   `--begin` writes `<OUT>/plugins.sha256`, one digest per built plugin, before the first report exists. It runs again before every repeat of this step. The record is written only from reports that follow it.
 
    The scanner exits non-zero on a plugin it rates poorly. The report file is the result; the exit code is not a failure of the run.
 
@@ -62,7 +65,7 @@ A team that installs a plugin may scan it first. This skill runs that scan befor
    harness/scan-record.py <OUT>
    ```
 
-   It prints one summary line per plugin, then one line per difference. A difference is a new or gone finding, a changed count, severity, score or advice, or a new open finding under the baseline. A file newly or no longer inspected in part and a changed scanner version are differences too. Exit 0 means no difference. Exit 1 means differences, or no readable record. Exit 2 means the reports cannot be summed or recorded. A report is missing, unreadable, or of another scanner version or stage. A plugin folder is missing. Or `--write` met a model-stage scan or a plugin file newer than its reports.
+   It prints one summary line per plugin, then one line per difference. A difference is a new or gone finding, a changed count, severity, score or advice, or a new open finding under the baseline. A file newly or no longer inspected in part and a changed scanner version are differences too. Exit 0 means no difference. Exit 1 means differences, or no readable record. Exit 2 means the reports cannot be summed or recorded. A report is missing, unreadable, or of another scanner version or stage. A plugin folder is missing. Or `--write` met a model-stage scan, reports with no digests kept before them, or a plugin whose files changed after the scan began. A comparison prints `files changed after the scan began` for such a plugin and exits 1.
 
 4. **Read every difference.** For each new finding, open the report entry and the file it names, and classify it:
 
@@ -84,7 +87,7 @@ A team that installs a plugin may scan it first. This skill runs that scan befor
    harness/scan-record.py <OUT> --write
    ```
 
-   Four texts state the record's figures. `harness/marketplace/plugin-security.md` carries the scanner version, the finding counts, the result under the baseline, and the table of files inspected in part. `harness/marketplace/plugin-readme.md` carries the count of those files, and the adoption guide's § What a Security Scanner Reports carries the table per plugin. Edit each where a figure differs. The battery suite `harness/tests/test_scan_account.py` holds most of them to the record: the finding counts, the severities, the scanner version, the result under the baseline, the files inspected in part, and the guide's table. The top score in the prose is read by hand. `harness/propagate-harness.sh` closes the step, and builds the plugins again: scan and record once more after it, since the record refuses a plugin newer than its reports. The scanner decision record keeps its decision-time figures.
+   Four texts state the record's figures. `harness/marketplace/plugin-security.md` carries the scanner version, the finding counts, the result under the baseline, and the table of files inspected in part. `harness/marketplace/plugin-readme.md` carries the count of those files, and the adoption guide's § What a Security Scanner Reports carries the table per plugin. Edit each where a figure differs. The battery suite `harness/tests/test_scan_account.py` holds most of them to the record: the finding counts, the severities, the scanner version, the result under the baseline, the files inspected in part, and the guide's table. The top score in the prose is read by hand. `harness/propagate-harness.sh` closes the step, and builds the plugins again: scan and record once more after it, since the record refuses a plugin whose files changed after the scan began. The scanner decision record keeps its decision-time figures.
 
 6. **The model stage**, after a yes that names the model:
 

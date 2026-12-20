@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """The scan record: what a set of scanner reports sums to, and how it differs from the recorded one."""
 
+import contextlib
+import io
 import json
 import os
 import tempfile
@@ -55,9 +57,16 @@ class ScanRecordCase(unittest.TestCase):
 
     def a_scan(self, plain, baselined, plugin=A_PLUGIN):
         (self.plugins / plugin).mkdir(parents=True, exist_ok=True)
+        # The digests are kept before the scanner writes a report. The line
+        # the step prints is the fixture's, not a test's.
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(self.run_main("--begin"), 0)
         for suffix, report in (("", plain), ("-baseline", baselined)):
             path = self.reports / f"{plugin}{suffix}.json"
             path.write_text(json.dumps(report), encoding="utf-8")
+        # Every report of the folder is of the one scan that just began.
+        for path in self.reports.glob("*.json"):
+            os.utime(path)
 
     def run_main(self, *flags):
         return scan_record.main(
@@ -391,6 +400,68 @@ class ScannedFiles(ScanRecordCase):
 
         self.assertEqual(self.run_main("--write"), 2)
         self.assertEqual(self.record.read_text(encoding="utf-8"), before)
+
+    def test_a_plugin_rebuilt_with_an_older_file_time_is_not_recorded(self):
+        # A build copies a file with the time of its source, which can be
+        # older than the reports of the build before it.
+        self.recorded()
+        before = self.record.read_text(encoding="utf-8")
+        self.assertEqual(self.run_main(), 0)
+        self.a_plugin_file("skills/a/SKILL.md", "built again after the scan")
+        earlier = (self.reports / f"{A_PLUGIN}.json").stat().st_mtime - 60
+        os.utime(self.plugins / A_PLUGIN / "skills/a/SKILL.md", (earlier, earlier))
+
+        self.assertEqual(self.run_main("--write"), 2)
+        self.assertEqual(self.record.read_text(encoding="utf-8"), before)
+
+    def test_a_plugin_rebuilt_between_its_scan_and_the_first_sum_is_not_recorded(self):
+        self.a_plugin_file("skills/a/SKILL.md", "as scanned")
+        self.a_scan(a_report([]), a_report([]))
+        self.a_plugin_file("skills/a/SKILL.md", "built again before any sum")
+
+        self.assertEqual(self.run_main("--write"), 2)
+        self.assertFalse(self.record.exists())
+
+    def test_reports_without_digests_kept_before_them_are_not_recorded(self):
+        self.a_plugin_file("skills/a/SKILL.md", "as scanned")
+        self.a_scan(a_report([]), a_report([]))
+        (self.reports / scan_record.KEPT_DIGESTS).unlink()
+
+        self.assertEqual(self.run_main("--write"), 2)
+        self.assertFalse(self.record.exists())
+
+    def test_digests_kept_after_the_reports_are_not_recorded(self):
+        self.a_plugin_file("skills/a/SKILL.md", "as scanned")
+        self.a_scan(a_report([]), a_report([]))
+        (self.reports / scan_record.KEPT_DIGESTS).unlink()
+        self.assertEqual(self.run_main("--begin"), 0)
+        kept = self.reports / scan_record.KEPT_DIGESTS
+        later = (self.reports / f"{A_PLUGIN}.json").stat().st_mtime + 60
+        os.utime(kept, (later, later))
+
+        self.assertEqual(self.run_main("--write"), 2)
+        self.assertFalse(self.record.exists())
+
+    def test_a_comparison_names_a_plugin_changed_since_the_scan_began(self):
+        self.recorded()
+        self.assertEqual(self.run_main(), 0)
+        self.a_plugin_file("skills/a/SKILL.md", "built again after the scan")
+
+        self.assertEqual(self.run_main(), 1)
+
+    def test_begin_without_a_plugin_folder_is_refused(self):
+        self.assertEqual(self.run_main("--begin"), 2)
+
+    def test_a_scan_of_the_rebuilt_plugin_is_recorded(self):
+        self.recorded()
+        self.a_plugin_file("skills/a/SKILL.md", "built again")
+        self.a_scan(a_report([]), a_report([]))
+        for report in self.reports.glob("*.json"):
+            later = report.stat().st_mtime + 60
+            os.utime(report, (later, later))
+
+        self.assertEqual(self.run_main("--write"), 0)
+        self.assertEqual(self.run_scanned(), 0)
 
     def test_a_plugin_that_was_never_scanned_fails(self):
         self.recorded()

@@ -8,19 +8,26 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 
 ## [Unreleased]
 
+- `/init`, `/materialize` and the plugin's setup keep a chapter a project wrote under a harness-managed heading before its first install, in an `AGENTS.md` or a legacy `CLAUDE.md`. It stands directly after the harness chapter as `## <title> (project)`, or `(project 2)` where that heading is taken, and the run names it.
 - A project in a folder below its repository's top is reviewed like one at the top. Paths are spelled from the project folder, and exclude globs apply there.
 - Such a project gets a full review when the change also touches files outside its folder. `changeset`, `extract` and `review-plan` say how many paths were left out.
 - A later slice of a split requirement gets a first-pass review plan with the full reviewer roster. Before, it was planned as a fix pass over the earlier slice's review.
 - `/prepare-ship` groups commits of one concern that other commits lie between. It rehearses the regroup before the branch moves, and runs the gate on each tree the regroup newly makes. The regroup needs git 2.45 or later and a repository with no merge driver configured; elsewhere the folds are kept and no regroup runs. A pick that stops after the branch moved now stops the skill, which reports the way back and discards nothing.
+- A code block left open, or fenced with `~~~`, inside a harness-managed chapter of `AGENTS.md` no longer makes an upgrade drop the chapters below it. An open block or an open HTML comment stops the refresh and names the chapter.
+- A `## ` line inside an HTML comment of `AGENTS.md` no longer bounds a chapter.
+- An upgrade picks the installed release by the engines when two releases share a date, as v0.7.0 and v0.7.1 do, and names both. Before, untouched engines of the earlier one were listed as the project's own changes. A project that differs alike from both is told so.
 - A changed line that holds a form feed, a carriage return or a Unicode line separator no longer hides the lines after it from the security-surface probe.
 - A file with CRLF line endings keeps its carriage returns in the `changeset` diff.
 - A changed file whose name holds a double quote or a backslash is read whole, and `changeset --name-only` prints the name as stored. Before, the grader treated the change as unreadable.
 - The handoff-log guard refuses a write of `handoff.jsonl` by its bare name from inside `.scratch/`, and one that reaches the log through a symbolic link.
+- `record-extension` changes only the `[harness]` table of `scripts/layout.toml`. It keeps single-quoted entries and Windows line endings, and reads a path already declared in an array over several lines as recorded.
+- The settings refresh no longer stops an upgrade on an unusual hook entry or a `settings.json` that is not UTF-8, and it keeps non-ASCII text as written.
 - A design doc with a non-ASCII file name can be covered by a design-block record.
 - `handoff.py route` blocks at the first gate on a committed PRD that is not UTF-8. Before, it printed a traceback.
 - `grading.py extract` ends without an error when the change cannot be read whole.
 - The board's Markdown view shows link and image syntax in record text as plain text, and code inside backticks exactly as recorded.
 - The route-rule lookup lists `dirty-log` and `layout-unreadable`.
+- `/init` reports a folder linked out of the project in one line.
 - The implementer is told that a consultation request ends its dispatch. On Mistral Vibe one waited 15 minutes for an answer that cannot arrive while it runs.
 - Codex CLI is no longer marked experimental. All 30 recorded eval runs on v0.6.5 and v0.7.1 passed, in headless sessions; no interactive session has run. Known gaps: [cross-tool strategy](docs/cross-tool-strategy.md#codex-cli-known-gaps).
 

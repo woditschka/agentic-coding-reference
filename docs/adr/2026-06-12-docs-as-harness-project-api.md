@@ -1,6 +1,8 @@
 # The Project's Docs Are the Harness–Project API
 
-**Status:** Accepted
+**Status:** Accepted (a chapter the project wrote before its first install is kept, by [2026-12-20](2026-12-20-a-projects-own-chapter-survives-first-contact.md))
+
+> Amendment 2026-12-20 ([a project's own chapter survives first contact](2026-12-20-a-projects-own-chapter-survives-first-contact.md)): on first contact a chapter the project wrote under a managed heading is kept directly after the harness chapter, as `## <title> (project)`. Every later refresh still rewrites the chapter from heading to heading.
 
 ## Context
 

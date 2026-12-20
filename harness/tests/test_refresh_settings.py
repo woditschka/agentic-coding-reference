@@ -283,6 +283,49 @@ class EnsurePresentRefresh(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertIn("skipped", result.stdout)
 
+    def test_a_project_entry_of_another_shape_is_kept_and_the_hooks_register(self):
+        self.deliver_hooks()
+        shapes = (
+            {"matcher": ["Bash"], "hooks": [{"command": hook_command(HOOKS[1])}]},
+            {"matcher": "Bash", "hooks": 5},
+            {"matcher": "Bash", "hooks": [{"command": 5}]},
+        )
+        for shape in shapes:
+            with self.subTest(shape=shape):
+                self.write_settings({"hooks": {PRE_TOOL_USE: [shape]}})
+                result = self.run_refresh()
+                self.assertEqual(result.returncode, 0, result.stderr)
+                entries = self.read_settings()["hooks"][PRE_TOOL_USE]
+                self.assertEqual(entries[0], shape)
+                registered = {
+                    (entry["matcher"], hook["command"].rsplit("/", 1)[-1].rstrip('"'))
+                    for entry in entries[1:]
+                    for hook in entry["hooks"]
+                }
+                self.assertEqual(registered, EXPECTED_PAIRS)
+
+    def test_a_target_that_is_not_utf8_is_skipped_unwritten(self):
+        latin1 = '{"description": "Pr\u00fcfung"}'.encode("latin-1")
+        self.settings.write_bytes(latin1)
+        result = self.run_refresh()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("skipped", result.stdout)
+        self.assertEqual(self.settings.read_bytes(), latin1)
+
+    def test_a_non_ascii_project_value_stays_as_written(self):
+        self.deliver_hooks()
+        self.settings.write_text('{"description": "Pr\u00fcfung"}\n', encoding="utf-8")
+        self.run_refresh()
+        self.assertIn("Pr\u00fcfung", self.settings.read_text(encoding="utf-8"))
+
+    def test_an_escaped_lone_surrogate_is_written_back_escaped(self):
+        self.deliver_hooks()
+        self.settings.write_text('{"description": "\\ud800"}\n', encoding="utf-8")
+        result = self.run_refresh()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("\\ud800", self.settings.read_text(encoding="utf-8"))
+        self.assertIn(AGENT_TEAMS_FLAG, self.read_settings()["env"])
+
     def test_missing_target_created_with_harness_keys(self):
         self.deliver_hooks()
         result = self.run_refresh()

@@ -37,7 +37,10 @@ if [ "$new" = "$cur" ] || [ "$(printf '%s\n%s\n' "$cur" "$new" | sort -V | tail 
   exit 1
 fi
 
-if [ -n "$(git status --porcelain)" ]; then
+# Untracked files are listed whatever status.showUntrackedFiles says: the
+# release commit adds every one of them, and the revert below reads every
+# untracked file as new since this guard.
+if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
   echo "FAIL: working tree not clean — commit or stash first; the release commit holds only this run's bump and propagation" >&2
   exit 1
 fi
@@ -62,46 +65,86 @@ python3 "$here/changelog.py" pending || {
 
 note "release-version: $cur -> $new"
 
+# The guard above found no change and no untracked file that git does not
+# ignore. A step that fails between here and the release commit therefore
+# reverts the tree to the last commit. The checkout restores every tracked
+# file, so an edit another session made to one during the cut is discarded:
+# no other session writes in this tree during a cut. A file that is new and
+# not ignored is removed only under samples/, which the propagation alone
+# writes. Every other new file may be another session's draft, and is moved
+# under .scratch/release-revert/ with its path kept. An ignored file is left
+# as it is, this run's builds under .scratch included.
+# Fix at source, then re-run the same version.
+step="the first stamp"
+revert() {
+  status=$?
+  trap - EXIT HUP INT TERM
+  if [ "$status" -ne 0 ]; then
+    aside=".scratch/release-revert/$(date -u +%Y%m%dT%H%M%SZ)"
+    echo "FAIL: the cut stopped at $step — reverting: tracked files restored to the last commit, edits another session made during the cut included; new files under samples/ removed; every other new file moved under $aside/" >&2
+    # A failed commit leaves the stamps staged; the reset returns them to
+    # the working tree, where the checkout restores them.
+    git reset -q
+    git checkout -- .
+    git ls-files --others --exclude-standard -z | while IFS= read -r -d '' path; do
+      case "$path" in
+        samples/*) rm -f -- "$path" ;;
+        *)
+          mkdir -p "$aside/$(dirname "$path")"
+          mv -- "$path" "$aside/$path"
+          echo "  moved: $path -> $aside/$path" >&2
+          ;;
+      esac
+      # The folders this emptied go too; rmdir stops at one that holds a file.
+      rmdir -p "$(dirname "$path")" 2>/dev/null || true
+    done
+  fi
+  exit "$status"
+}
+trap revert EXIT
+# A signal ends the cut through the same revert. The shell runs the trap once
+# the step it waits for has ended, so the revert never races that step.
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 # Record this cycle's runtime retirements in the manifest before propagation
 # packages it into the plugins — mechanical set arithmetic (the runtime the
 # last tag produced minus what the tree produces now), no human memory.
-# Idempotent: a cycle with no retirements appends nothing. Runs BEFORE the
-# stamps so a failure here (malformed manifest, missing tag) exits with the
-# tree still clean; the battery's retired-paths step re-verifies the
-# coverage during propagate below.
+# Idempotent: a cycle with no retirements appends nothing. The battery's
+# retired-paths step re-verifies the coverage during propagate below.
+step="the retired-paths manifest"
 python3 "$here/retired_paths.py" update "v$cur" "$new"
 
 # VERSION-DATE is the deterministic release date materialize stamps into every
 # consumer's AGENTS.md; a wall-clock-at-materialize value would break the
 # faithfulness battery.
+step="the version stamps"
 printf '%s\n' "$new" > "$here/VERSION"
 date -u +%Y-%m-%d > "$here/VERSION-DATE"
 
 # The unreleased notes become this release's changelog section, headed by the
 # version and the date a project will record; the battery holds the newest
 # section to the stamps.
+step="the changelog section"
 python3 "$here/changelog.py" release "$new" "$(cat "$here/VERSION-DATE")"
 
 # The adoption guide's team-pinning example names the latest release, so a new
 # adopter copy-pasting it never pins one version back. sed -i portability:
 # BSD sed needs the empty suffix argument; GNU sed accepts it too.
+step="the adoption guide's pin"
 guide="$here/../docs/adoption-guide.md"
 sed -i '' -E "s/\"ref\": \"mp-v[0-9]+\.[0-9]+\.[0-9]+\"/\"ref\": \"mp-v$new\"/" "$guide" 2>/dev/null \
   || sed -i -E "s/\"ref\": \"mp-v[0-9]+\.[0-9]+\.[0-9]+\"/\"ref\": \"mp-v$new\"/" "$guide"
 
-# The tree was clean at the guard above, so a battery failure reverts the stamp
-# and its propagation wholesale — fix at source, then re-run the same version.
-# checkout restores tracked files; clean removes files the propagation newly
-# created (untracked, so provably this run's) in the materialization targets.
-if ! "$here/propagate-harness.sh"; then
-  echo "FAIL: propagate-harness failed — reverting the version stamp and its propagation (tree restored to clean)" >&2
-  git checkout -- .
-  git clean -qfd -- samples/
-  exit 1
-fi
+step="propagate-harness"
+"$here/propagate-harness.sh"
 
+step="the release commit"
 git add -A
 git commit -m "chore(release): v$new"
+# The release is committed: nothing after it is this run's to revert.
+trap - EXIT HUP INT TERM
 git tag -a "v$new" -m "harness v$new"
 
 # The marketplace branch gets the release's plugins and the agent-team branch

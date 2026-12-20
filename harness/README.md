@@ -7,7 +7,7 @@ This tree is the one place the harness is authored. The sample projects (`sample
 The split that matters: **runtime vs. project-owned.**
 
 - `core/` and `stacks/<stack>/` hold the **runtime**: skills, agents, hooks, schemas, the engines under `scripts/agent-team/`. `materialize.py` copies them into a target byte-for-byte (a copy, not a render: agents are pre-expanded per tool surface). Under the manifest channel this runtime is **gitignored** in the consumer. Upgrading is a re-`materialize`, never a merge.
-- `init/` holds skeletons for the files the **project owns and commits**: `AGENTS.md`, `.claude/settings.json`, `scripts/layout.toml` (with the channel declaration), `scripts/stack.sh` (what each build check runs), `scripts/backlog.sh` (the `/next` tracker connector), `.vibe/config.toml` and `.vibe/hooks.toml` (only for a project whose tools include `vibe`), `.codex/config.toml` and `.codex/hooks.json` (only for one whose tools include `codex`), and the `docs/` brief roster. The roster is sourced from the doctor templates under `core/.claude/skills/doctor/templates/`; a stack's `<brief>.realization.md` beside them fills that brief's `## Language Realization` section. `init.py` lays these down once and never overwrites an existing project file.
+- `init/` holds skeletons for the files the **project owns and commits**: `AGENTS.md`, `.claude/settings.json`, `scripts/layout.toml` (with the channel declaration), `scripts/stack.sh` (what each build check runs), `scripts/backlog.sh` (the `/next` tracker connector), `.vibe/config.toml` and `.vibe/hooks.toml` (only for a project whose tools include `vibe`), `.codex/config.toml` and `.codex/hooks.json` (only for one whose tools include `codex`), and the `docs/` brief roster. The roster is sourced from the doctor templates under `core/.claude/skills/doctor/templates/`; a stack's `<brief>.realization.md` beside them fills that brief's `## Language Realization` section. `init.py` lays these down once and replaces no project file; an `AGENTS.md` the project wrote first gains the harness chapters.
 
 `init/` is deliberately a sibling of `core/`/`stacks/`, not nested under them, so `materialize.py` (which walks `core` then `stacks/<stack>`) never copies the init skeletons into a target's runtime. The annotated tree:
 
@@ -35,13 +35,14 @@ harness/
 │                    then verify with the installed suites; flags in the script header.
 ├── refresh-gitignore.py, refresh-settings.py   Keep a consumer's .gitignore block
 │                    and settings.json harness keys current (run by materialize).
-├── init.py          Scaffold the project-owned files into a target (never overwrites).
+├── init.py          Scaffold the project-owned files into a target. Replaces no project file;
+│                    an AGENTS.md the project wrote first gains the harness chapters.
 ├── materialize-samples.sh   Stack-agnostic: detect each target's stack, then materialize;
 │                    the default targets are the three stack samples and the bookstore umbrella.
 ├── render-agent-mirrors.py  Render the per-tool agent mirror bodies from each .claude
 │                    base and prune orphaned mirrors (propagate-harness step 1).
 ├── render-route-rules.py  Render the route-rule inventory (route-rules.md) from the
-│                    routing source; the battery gates the rendered copy against it.
+│                    routing sources; the battery gates the rendered copy against them.
 ├── render-adr-index.py  Render the ADR index table in docs/adr/README.md from each
 │                    ADR's filename, H1, and status line; battery step 3l gates it.
 ├── render-gitignore-block.py  Render init/core/gitignore-runtime.txt from the doctor's

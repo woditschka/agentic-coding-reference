@@ -129,9 +129,14 @@ and names the remedy.
    names the command to repeat.
    `VERSION-DATE` is the deterministic release date `materialize` writes into
    consumer `AGENTS.md` files; a wall-clock-at-materialize value would break
-   the faithfulness battery. A battery failure reverts the stamp and its
-   propagation wholesale (mechanics in the script), then aborts with nothing
-   committed — fix at source, re-run the same version.
+   the faithfulness battery. A step that fails up to and including the
+   release commit, or a signal that ends the cut there, reverts the tree to
+   the last commit and aborts with nothing committed. Tracked files are
+   restored, so an edit another session made to one during the cut is
+   discarded: no other session writes in this tree during a cut. A new file
+   under `samples/` is removed. Every other new file is moved under
+   `.scratch/release-revert/<UTC stamp>/` with its path kept, and the script
+   names each. Fix at source, then re-run the same version.
 
 6. **Stop.** Relay the push command the script prints — do not execute it
    ([push requires approval](../../../AGENTS.md)). `scripts/push.sh` lists the

@@ -40,15 +40,15 @@ HOOK_PATH_RE = re.compile(AT_PROJECT_ROOT + r"(\.claude/hooks/[A-Za-z0-9._-]+\.p
 Settings = dict[str, Any]
 
 
-def hook_filename(command: str | None) -> str | None:
+def hook_filename(command: object) -> str | None:
     """Return the hook script a matcher command names, or None."""
-    m = HOOK_RE.search(command or "")
+    m = HOOK_RE.search(command) if isinstance(command, str) else None
     return m.group(1) if m else None
 
 
-def hook_path(command: str | None) -> str | None:
+def hook_path(command: object) -> str | None:
     """Return the project-relative path of the hook script a template command names, or None."""
-    m = HOOK_PATH_RE.search(command or "")
+    m = HOOK_PATH_RE.search(command) if isinstance(command, str) else None
     return m.group(1) if m else None
 
 
@@ -56,12 +56,16 @@ def registered_hooks(pre_entries: list[Any]) -> set[tuple[str, str]]:
     """Return every (matcher, hook script) pair the entries already register."""
     # Keyed by the pair: one script may guard two matchers, and basename-only
     # keying would silently drop the second entry.
+    # An entry whose matcher is no string, or whose hooks are no list, is the
+    # project's and registers nothing.
     pairs: set[tuple[str, str]] = set()
     for entry in pre_entries:
         if not isinstance(entry, dict):
             continue
-        matcher = entry.get("matcher", "")
-        for hook in entry.get("hooks", []) or []:
+        matcher, hooks = entry.get("matcher", ""), entry.get("hooks")
+        if not isinstance(matcher, str) or not isinstance(hooks, list):
+            continue
+        for hook in hooks:
             if isinstance(hook, dict):
                 name = hook_filename(hook.get("command", ""))
                 if name:
@@ -76,8 +80,9 @@ def _read_target(path: Path) -> Settings | None:
         target = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {}
-    except json.JSONDecodeError:
-        print("settings: skipped (target settings.json is not valid JSON)")
+    except (ValueError, RecursionError):
+        # A byte that is not UTF-8 raises a ValueError beside the parse error.
+        print("settings: skipped (target settings.json is not valid UTF-8 JSON)")
         return None
     if not isinstance(target, dict):
         print("settings: skipped (target settings.json is not a JSON object)")
@@ -200,6 +205,17 @@ def _stays_inside(path: Path, root: Path) -> bool:
         return False
 
 
+def _serialized(target: Settings) -> str:
+    # A project's own text stays as it was written. An escaped lone surrogate
+    # has no UTF-8 form, so a file that holds one keeps every escape.
+    text = json.dumps(target, indent=2, ensure_ascii=False)
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return json.dumps(target, indent=2)
+    return text
+
+
 def main(argv: list[str]) -> int:
     """Refresh the target settings from the command line and return the exit code."""
     if len(argv) != ARGS:
@@ -228,7 +244,7 @@ def main(argv: list[str]) -> int:
         + _ensure_hooks(target, template, root)
     )
     if changed:
-        target_path.write_text(json.dumps(target, indent=2) + "\n", encoding="utf-8")
+        target_path.write_text(_serialized(target) + "\n", encoding="utf-8")
     print("settings: " + (", ".join(changed) if changed else "no change"))
     return 0
 

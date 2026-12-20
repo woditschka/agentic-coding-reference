@@ -31,6 +31,7 @@ if sys.version_info < (3, 11):  # noqa: UP036  # pragma: no cover
     )
     raise SystemExit(2)
 
+import json
 import re
 import subprocess
 import tomllib
@@ -84,6 +85,7 @@ RECORD_SUITES_ARGS = (4, 5)
 HARNESS_HEADER = re.compile(r"^[ \t]*\[[ \t]*harness[ \t]*\][ \t]*(#.*)?$")
 TABLE_HEADER = re.compile(r"^[ \t]*\[")
 HARNESS_ANCHOR_KEY = re.compile(r"^[ \t]*(channel|spec_version)[ \t]*=")
+EXTENSIONS_LINE = re.compile(r"^extensions = \[.*\]$")
 VERB_ARGS = 2
 DIAGNOSTIC_LINES = 5
 RETIRED_NOTE = "  [retired — harness/retired-paths.txt]"
@@ -843,25 +845,69 @@ def _tools_line_position(lines: list[str]) -> int | None:
 
 
 def _declare_extension(layout: Path, ext_path: str) -> list[str]:
-    text = layout.read_text(encoding="utf-8")
-    match = re.search(r"^extensions = \[(.*)\]$", text, re.MULTILINE)
-    if match is None:
+    # Read without newline translation, so the file keeps its line endings.
+    text = layout.read_bytes().decode("utf-8")
+    declared = _declared_extensions(text)
+    # Whatever form the array is written in, a path it holds is recorded.
+    if declared is not None and ext_path in declared:
+        return []
+    by_hand = (
+        "Write the key in that form, as `extensions = []` when it is "
+        "absent, then run the command again."
+    )
+    wanted = [*(declared or []), ext_path]
+    # A JSON string is a TOML basic string, so an entry the project wrote in
+    # another form keeps its value.
+    line = (
+        "extensions = ["
+        + ", ".join(json.dumps(entry, ensure_ascii=False) for entry in wanted)
+        + "]"
+    )
+    new_text = None if declared is None else _with_extensions(text, line, wanted)
+    if new_text is None:
         raise MaterializeError(
             FAILURE_EXIT,
             f"materialize: [harness] in {shown_path(layout)} has no entry of the form "
-            "`extensions = [...]` on one line, so the path was not recorded. "
-            "Write the key in that form, as `extensions = []` when it is "
-            "absent, then run the command again.",
+            f"`extensions = [...]` on one line, so the path was not recorded. {by_hand}",
         )
-    current = [e.strip().strip('"') for e in match.group(1).split(",") if e.strip()]
-    if ext_path in current:
-        return []
-    current.append(ext_path)
-    new_line = "extensions = [" + ", ".join(f'"{e}"' for e in current) + "]"
-    write_guard.write_text(
-        layout, text[: match.start()] + new_line + text[match.end() :], encoding="utf-8"
-    )
+    write_guard.write_text(layout, new_text, encoding="utf-8")
     return ["layout.toml"]
+
+
+def _with_extensions(text: str, line: str, wanted: list[str]) -> str | None:
+    """Return the layout with its [harness] extensions line replaced, or None when no line is that key."""
+    # Which line is the key of [harness] is decided by parsing the result: a
+    # same-named key of another table, and a line inside a string or an array
+    # over several lines, change something else and are passed over. The
+    # write therefore happens only when the layout then holds the old entries
+    # and the new one, and nothing else differs.
+    expected = tomllib.loads(text)
+    expected["harness"]["extensions"] = wanted
+    lines = text.splitlines(keepends=True)
+    for index, held in enumerate(lines):
+        bare = held.rstrip("\r\n")
+        if not EXTENSIONS_LINE.match(bare):
+            continue
+        candidate = "".join(
+            [*lines[:index], line + held[len(bare) :], *lines[index + 1 :]]
+        )
+        try:
+            if tomllib.loads(candidate) == expected:
+                return candidate
+        except tomllib.TOMLDecodeError:
+            continue
+    return None
+
+
+def _declared_extensions(text: str) -> list[str] | None:
+    try:
+        harness = tomllib.loads(text).get("harness")
+    except tomllib.TOMLDecodeError:
+        return None
+    entries = harness.get("extensions") if isinstance(harness, dict) else None
+    if not isinstance(entries, list) or not all(isinstance(e, str) for e in entries):
+        return None
+    return entries
 
 
 def _reinclude(target: Path, ext_path: str) -> bool:
@@ -1004,7 +1050,7 @@ def materialize(request: Request) -> int:
     migrate_rules_file(plan.target, migration)
     for line in planned:
         print(f"rules file: {line}")
-    _refresh_managed_chapters(plan.target)
+    _refresh_managed_chapters(plan.target, folded=migration.rename is not None)
     _refresh_project_files(plan)
     _report_extras(plan, installed, former_layout=former_layout)
     if request.verify and verify_runtime(plan.target, _installed_suites(installed)):
@@ -1080,7 +1126,7 @@ def _refuse_escaping_paths(target: Path, rels: Iterable[str]) -> None:
             )
 
 
-def _refresh_managed_chapters(target: Path) -> None:
+def _refresh_managed_chapters(target: Path, *, folded: bool) -> None:
     # AGENTS.md is the project's, but its managed chapters are harness
     # doctrine identified by heading; only those are rewritten from the single
     # source, and a missing heading is reported, never silently added.
@@ -1095,10 +1141,18 @@ def _refresh_managed_chapters(target: Path) -> None:
             "installed. Restore the file in the clone of the reference, then "
             "run materialize again.",
         )
+    # A legacy file folded in this run meets the refresh for the first time.
+    # Every release an upgrade starts from stamps the file it refreshes, so
+    # the refresh keeps a chapter of the project's own only in an unstamped one.
+    first_contact = ["--first-contact"] if folded else []
     status = run_refresh(
-        HERE / "rules-file" / "refresh-chapters.py", target / RULES_FILE, HERE
+        HERE / "rules-file" / "refresh-chapters.py",
+        target / RULES_FILE,
+        HERE,
+        *first_contact,
     )
-    print(f"managed chapters: {status}")
+    for line in status.splitlines():
+        print(f"managed chapters: {line}")
 
 
 def _refresh_project_files(plan: Install) -> None:

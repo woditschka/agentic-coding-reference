@@ -130,6 +130,52 @@ class Scaffold(unittest.TestCase):
         result = run_init(self.target, "java-spring-boot")
         self.assertNotIn("Maven", result.stdout)
 
+    def test_a_chapter_the_project_wrote_under_a_managed_heading_is_kept_and_named(
+        self,
+    ):
+        (self.target / "AGENTS.md").write_text(
+            "# Probe\n\n## Writing Standards\n\nOur own house rules.\n\n"
+            "## Build\n\nmake\n",
+            encoding="utf-8",
+        )
+        result = run_init(self.target, "generic")
+        lines = self.read("AGENTS.md").splitlines()
+        kept = lines.index("## Writing Standards (project)")
+        self.assertLess(lines.index("## Writing Standards"), kept)
+        self.assertEqual(lines[kept + 2], "Our own house rules.")
+        self.assertLess(kept, lines.index("## Build"))
+        self.assertIn("AGENTS.md existed", result.stdout)
+        self.assertIn("## Writing Standards (project)", result.stdout)
+
+    def test_a_kept_chapter_is_named_by_a_run_that_stops_in_a_later_step(self):
+        (self.target / "AGENTS.md").write_text(
+            "# Probe\n\n## Writing Standards\n\nOur own house rules.\n",
+            encoding="utf-8",
+        )
+        with tempfile.TemporaryDirectory() as outside:
+            (self.target / "docs").symlink_to(outside)
+            result = init_result(self.target, "generic")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("init: stopped", result.stderr)
+        self.assertIn("## Writing Standards (project)", self.read("AGENTS.md"))
+        self.assertIn("## Writing Standards (project)", result.stdout)
+
+    def test_a_second_run_keeps_no_second_copy_of_a_kept_chapter(self):
+        (self.target / "AGENTS.md").write_text(
+            "# Probe\n\n## Writing Standards\n\nOur own house rules.\n",
+            encoding="utf-8",
+        )
+        run_init(self.target, "generic")
+        once = self.read("AGENTS.md")
+        result = run_init(self.target, "generic")
+        self.assertEqual(self.read("AGENTS.md"), once)
+        self.assertNotIn("AGENTS.md existed", result.stdout)
+
+    def test_a_greenfield_scaffold_keeps_no_chapter(self):
+        result = run_init(self.target, "generic")
+        self.assertNotIn("(project)", self.read("AGENTS.md"))
+        self.assertNotIn("AGENTS.md existed", result.stdout)
+
     def test_greenfield_scaffold_fills_placeholders(self):
         result = run_init(self.target, "go")
         self.assertIn("created, 0 pre-existing kept", result.stdout)
@@ -174,6 +220,19 @@ class Scaffold(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn("Traceback", result.stderr)
         self.assertIn("init: stopped", result.stderr)
+
+    def test_a_folder_linked_out_of_the_project_stops_with_one_line_and_no_traceback(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as outside:
+            (self.target / ".claude").symlink_to(outside)
+
+            result = init_result(self.target, "generic")
+
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn("Traceback", result.stderr)
+            self.assertIn("init: stopped", result.stderr)
+            self.assertEqual(list(Path(outside).iterdir()), [])
 
     def test_unknown_stack_fails_loud_and_scaffolds_nothing(self):
         # "", "..", and an absolute slug are the pathlib traps membership

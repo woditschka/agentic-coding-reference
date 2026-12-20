@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Sum a set of scanner reports and compare the sum with the recorded scan.
 
-Usage: harness/scan-record.py <reports-dir> [--write]
+Usage: harness/scan-record.py <reports-dir> --begin
+       harness/scan-record.py <reports-dir> [--write]
        harness/scan-record.py --scanned
 
 The folder holds two SkillSpector JSON reports per plugin: `<plugin>.json`
@@ -19,9 +20,13 @@ stage differs between two runs, so its sum is compared and never written
 
 The sum also keeps one digest per plugin, over every file of the built plugin
 except the five a release writes. A symlink counts by its name and target and
-is never followed. --write refuses a plugin with a file newer than its
-reports. --scanned reads no report: it compares the digests of the plugins on
-disk with the recorded ones, and exits 1 when a plugin changed after its
+is never followed. --begin keeps the digests of the built plugins beside the
+reports, before the scanner writes one. --write refuses reports with no
+digests kept before them, and a plugin whose digest differs from the kept
+one: a build copies each file with the time of its source, so a file's time
+says nothing about the build. A comparison names such a plugin as a
+difference. --scanned reads no report: it compares the digests of the plugins
+on disk with the recorded ones, and exits 1 when a plugin changed after its
 scan. release-version.sh runs it before a cut.
 Stdlib only.
 """
@@ -52,8 +57,12 @@ MANIFEST_RELEASE_KEY = "version"
 MACHINE_FILES = frozenset({".DS_Store"})
 MACHINE_DIRS = frozenset({"__pycache__"})
 BASELINED_SUFFIX = "-baseline"
+# The digests of the plugins as --begin found them before their scan, kept
+# beside the reports. A report ends in .json, so this name is none.
+KEPT_DIGESTS = "plugins.sha256"
 USAGE = (
-    "usage: harness/scan-record.py <reports-dir> [--write]\n"
+    "usage: harness/scan-record.py <reports-dir> --begin\n"
+    "       harness/scan-record.py <reports-dir> [--write]\n"
     "       harness/scan-record.py --scanned"
 )
 SAME_EXIT = 0
@@ -201,18 +210,64 @@ def _manifest_as_scanned(path: Path) -> bytes:
     return json.dumps(manifest, sort_keys=True).encode("utf-8")
 
 
-def _stale_plugins(reports: Path, plugins: Path, names: list[str]) -> list[str]:
-    """Return the plugins that hold a file newer than one of their two reports."""
-    stale = []
-    for name in names:
-        scanned = min(
-            (reports / f"{name}{suffix}.json").stat().st_mtime
-            for suffix in ("", BASELINED_SUFFIX)
+def _read_kept(kept: Path) -> dict[str, str]:
+    # One line per plugin: the digest, two spaces, the name.
+    digests = {}
+    for line in kept.read_text(encoding="utf-8").splitlines():
+        digest, _, name = line.partition("  ")
+        if name:
+            digests[name] = digest
+    return digests
+
+
+def keep_digests(reports: Path, plugins: Path) -> int:
+    """Keep the digest of every built plugin beside the reports a scan is about to write."""
+    names = (
+        sorted(
+            path.name
+            for path in plugins.iterdir()
+            if path.is_dir() and not path.is_symlink()
         )
-        files = _plugin_files(plugins / name)
-        if any(path.lstat().st_mtime > scanned for path in files):
-            stale.append(name)
-    return stale
+        if plugins.is_dir()
+        else []
+    )
+    if not names:
+        raise ScanRecordError(f"{_shown(plugins)}: no built plugin found")
+    lines = [f"{plugin_digest(plugins / name)}  {name}\n" for name in names]
+    kept = reports / KEPT_DIGESTS
+    try:
+        with write_guard.write_scope(reports):
+            write_guard.mkdir(reports, parents=True, exist_ok=True)
+            write_guard.write_text(kept, "".join(lines), encoding="utf-8")
+    except OSError as error:
+        raise ScanRecordError(
+            f"{_shown(kept)}: the digests cannot be kept ({_shown(error)})"
+        ) from error
+    return len(names)
+
+
+def digests_at_scan(reports: Path) -> dict[str, str] | None:
+    """Return each plugin's digest as kept before the scan, or None when none was kept before every report."""
+    kept = reports / KEPT_DIGESTS
+    try:
+        oldest_report = min(path.stat().st_mtime for path in reports.glob("*.json"))
+        # Digests kept after a report say nothing of what that report read.
+        if not kept.is_file() or kept.stat().st_mtime > oldest_report:
+            return None
+        return _read_kept(kept)
+    except (OSError, ValueError) as error:
+        raise ScanRecordError(
+            f"{_shown(kept)}: the kept digests cannot be read ({_shown(error)})"
+        ) from error
+
+
+def _changed_since_scan(at_scan: dict[str, str], scanned: Summary) -> list[str]:
+    """Return the plugins whose files are no longer the ones kept before the scan."""
+    return [
+        name
+        for name, summary in scanned["plugins"].items()
+        if at_scan.get(name) != summary["digest"]
+    ]
 
 
 def summarize(reports: Path, plugins: Path) -> Summary:
@@ -412,7 +467,7 @@ def _scanned(record: Path, plugins: Path) -> int:
     return DIFFERENT_EXIT if lines else SAME_EXIT
 
 
-def _write(scanned: Summary, reports: Path, record: Path, plugins: Path) -> int:
+def _write(scanned: Summary, at_scan: dict[str, str] | None, record: Path) -> int:
     """Replace the record with the sum of a static scan of the plugins as they stand."""
     if scanned["model_stage"]:
         print(
@@ -420,11 +475,19 @@ def _write(scanned: Summary, reports: Path, record: Path, plugins: Path) -> int:
             file=sys.stderr,
         )
         return USAGE_EXIT
-    stale = _stale_plugins(reports, plugins, list(scanned["plugins"]))
+    if at_scan is None:
+        print(
+            "scan-record: no digests were kept before these reports, so the "
+            "plugins they read are unknown — run scan-record.py <reports-dir> "
+            "--begin, then scan again",
+            file=sys.stderr,
+        )
+        return USAGE_EXIT
+    stale = _changed_since_scan(at_scan, scanned)
     if stale:
         print(
-            f"scan-record: a file of {', '.join(stale)} is newer than its "
-            "reports — scan again",
+            f"scan-record: a file of {', '.join(stale)} changed after the scan "
+            "began — run --begin and scan again",
             file=sys.stderr,
         )
         return USAGE_EXIT
@@ -442,18 +505,28 @@ def main(argv: list[str], record: Path = RECORD, plugins: Path = PLUGINS) -> int
         return _scanned(record, plugins)
     flags = [arg for arg in argv[1:] if arg.startswith("--")]
     paths = [arg for arg in argv[1:] if not arg.startswith("--")]
-    if len(paths) != 1 or any(flag != "--write" for flag in flags):
+    if len(paths) != 1 or flags not in ([], ["--write"], ["--begin"]):
         print(USAGE, file=sys.stderr)
         return USAGE_EXIT
+    reports = Path(paths[0])
     try:
-        scanned = summarize(Path(paths[0]), plugins)
+        if flags == ["--begin"]:
+            count = keep_digests(reports, plugins)
+            print(f"kept the digest of each of {count} built plugins in {KEPT_DIGESTS}")
+            return SAME_EXIT
+        scanned = summarize(reports, plugins)
+        at_scan = digests_at_scan(reports)
     except ScanRecordError as error:
         print(f"scan-record: {error}", file=sys.stderr)
         return USAGE_EXIT
     _print_summary(scanned)
     if flags:
-        return _write(scanned, Path(paths[0]), record, plugins)
-    return _compare(scanned, record)
+        return _write(scanned, at_scan, record)
+    same = _compare(scanned, record)
+    stale = _changed_since_scan(at_scan, scanned) if at_scan is not None else []
+    for name in stale:
+        print(f"{_shown(name)}: files changed after the scan began — scan again")
+    return DIFFERENT_EXIT if stale else same
 
 
 if __name__ == "__main__":
