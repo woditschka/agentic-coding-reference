@@ -51,11 +51,24 @@ Spend basis: the run's tokens at the provider's API list prices, summed over the
 - ↳ consult **prd-expert** → **human** · Do you authorize exceptions to NG-5 for cancellation and NG-4 for deletion, limited to visits dated after today on the owner detail page? I recommend this limit so staff can correct booking errors while preserving visit history. If approved, I’ll record the exceptions in the PRD and a new decision record and add REQ-VIS-003. If either restriction stands, I’ll keep cancellation out of scope and leave the PRD unchanged.
 - • route-decision (route-engine)
 
+## Where the time went
+
+Seconds per agent role, in the order the roles first started, read from the tool's own session records on the machine that ran it. **Model** is the time from the latest input before each response to that response. It holds network time. The tool columns count overlapping calls of one session once. **Waiting** is time spent waiting for an agent the role started or for a message. Roles run beside one another and a parent waits for its agents, so the columns add up to more than the run's elapsed time. A role is named as its session records name it, so a variant has its own row. Method and limits: [README § Timing record](../../../../README.md#timing-record).
+
+| agent | sessions | requests | model | build and test | handoff | other tools | waiting | output tokens | timed | reasoning | median | 90% | histogram<br>0.5 to 256 s | failed requests | failed tool calls |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|
+| `(parent)` | 1 | 13 | 38s | 0.0s | 0.6s | 0.9s | 44s | 952 | 100% | 0% | 2.5s | 4.5s | `····▅█▅▄···········` | — | — |
+| `pipeline-coordinator` | 1 | 5 | 11s | 0.0s | 0.2s | 0.2s | 0.0s | 241 | 100% | 0% | — | — | `····█▃▃············` | — | — |
+| `product-requirements-expert` | 2 | 11 | 44s | 0.0s | 1.4s | 0.2s | 0.0s | 1,241 | 100% | 0% | 3.6s | 6.6s | `······█▂▃··········` | — | — |
+
+**Timed** is the share of the role's output tokens its timed requests carry. **Reasoning** is the share of those tokens the model spent reasoning. **Median** and **90%** are read from duration ranges that each span a factor of 1.4, so each lies within 41% of the measured value. **Histogram** counts the timed requests by duration, one mark per range. The first mark holds requests up to 0.5 seconds, each two marks double the duration, and the last holds those above 181 seconds. A mark's height is relative to the role's fullest mark, so two rows compare in form alone. Below 80% timed, the four are not stated; below 10 timed requests, the median and the 90% are not. `—` also marks a figure the tool's records do not state. Token counts are each provider's own units and compare within one tool alone.
+
 ## Artifacts
 
 - [`change.patch`](change.patch) — the agent's diff against the baseline commit
 - [`handoff.jsonl`](handoff.jsonl) — the pipeline's handoff ledger, one record per line
 - [`agent-costs.json`](agent-costs.json) — per-agent and per-stage token and dollar figures
+- [`timing.json`](timing.json) — per-agent seconds by kind, and the request durations
 - [`run.log`](run.log) — prep, gradle, and diagnostic tails
 - [`egress.log`](egress.log) — the confinement proxy's per-request access records
 - [`manifest.json`](manifest.json) — pre-run coordinates: prompt, fingerprint, prep steps

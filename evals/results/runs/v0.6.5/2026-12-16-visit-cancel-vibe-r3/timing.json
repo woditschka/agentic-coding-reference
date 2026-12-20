@@ -1,0 +1,241 @@
+{
+ "schema": "agent-team/run-timing/v1",
+ "tool": "vibe",
+ "parser": "vibe-store/1",
+ "agents": [
+  {
+   "agent": "(parent)",
+   "model": "mistral-large-4-0",
+   "sessions": 1,
+   "started_at": "2026-12-16T15:21:45Z",
+   "ended_at": "2026-12-16T15:26:57Z",
+   "requests": 14,
+   "failed_requests": null,
+   "seconds": {
+    "model": 148.9,
+    "build_test": 0.0,
+    "handoff": 1.2,
+    "other_tools": 0.6,
+    "child_wait": 161.6
+   },
+   "failed_tool_calls": {
+    "build_test": 0,
+    "handoff": 0,
+    "other_tools": 0
+   },
+   "tokens": {
+    "input": 608801,
+    "cached_input": 553472,
+    "output": 13733,
+    "reasoning_recorded": 2382,
+    "output_recorded": 3333
+   },
+   "quality": {
+    "request_coverage": 0.24,
+    "sources": {
+     "seconds": "chunks",
+     "tokens": "summary",
+     "requests": "journal"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 4,
+    "sum_seconds": 37.3,
+    "index": [
+     3,
+     5,
+     7
+    ],
+    "requests": [
+     1,
+     1,
+     2
+    ],
+    "seconds": [
+     3.6,
+     7.0,
+     26.6
+    ],
+    "output_tokens": [
+     285,
+     578,
+     2470
+    ],
+    "reasoning_tokens": [
+     187,
+     455,
+     1740
+    ]
+   }
+  },
+  {
+   "agent": "pipeline-coordinator",
+   "model": "mistral-large-4-0",
+   "sessions": 1,
+   "started_at": "2026-12-16T15:22:05Z",
+   "ended_at": "2026-12-16T15:22:25Z",
+   "requests": 4,
+   "failed_requests": null,
+   "seconds": {
+    "model": 19.4,
+    "build_test": 0.0,
+    "handoff": 0.6,
+    "other_tools": 0.1,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": 0,
+    "handoff": 0,
+    "other_tools": 1
+   },
+   "tokens": {
+    "input": 47506,
+    "cached_input": 30208,
+    "output": 1386,
+    "reasoning_recorded": 561,
+    "output_recorded": 1336
+   },
+   "quality": {
+    "request_coverage": 0.96,
+    "sources": {
+     "seconds": "chunks",
+     "tokens": "summary",
+     "requests": "journal"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 3,
+    "sum_seconds": 17.6,
+    "index": [
+     2,
+     4,
+     6
+    ],
+    "requests": [
+     1,
+     1,
+     1
+    ],
+    "seconds": [
+     2.7,
+     5.0,
+     9.9
+    ],
+    "output_tokens": [
+     181,
+     236,
+     919
+    ],
+    "reasoning_tokens": [
+     117,
+     145,
+     299
+    ]
+   }
+  },
+  {
+   "agent": "product-requirements-expert",
+   "model": "mistral-large-4-0",
+   "sessions": 2,
+   "started_at": "2026-12-16T15:22:31Z",
+   "ended_at": "2026-12-16T15:26:19Z",
+   "requests": 17,
+   "failed_requests": null,
+   "seconds": {
+    "model": 144.2,
+    "build_test": 0.0,
+    "handoff": 1.5,
+    "other_tools": 0.3,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": 0,
+    "handoff": 0,
+    "other_tools": 4
+   },
+   "tokens": {
+    "input": 457420,
+    "cached_input": 386048,
+    "output": 13226,
+    "reasoning_recorded": 9212,
+    "output_recorded": 12482
+   },
+   "quality": {
+    "request_coverage": 0.94,
+    "sources": {
+     "seconds": "chunks",
+     "tokens": "summary",
+     "requests": "journal"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 16,
+    "sum_seconds": 133.7,
+    "index": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     6,
+     7,
+     8,
+     9
+    ],
+    "requests": [
+     2,
+     2,
+     2,
+     1,
+     3,
+     1,
+     2,
+     1,
+     2
+    ],
+    "seconds": [
+     2.3,
+     3.2,
+     5.0,
+     3.3,
+     15.3,
+     8.5,
+     25.5,
+     16.8,
+     53.8
+    ],
+    "output_tokens": [
+     143,
+     214,
+     345,
+     284,
+     1538,
+     869,
+     2831,
+     1804,
+     4454
+    ],
+    "reasoning_tokens": [
+     17,
+     83,
+     178,
+     166,
+     428,
+     229,
+     2189,
+     1586,
+     4336
+    ]
+   }
+  }
+ ]
+}

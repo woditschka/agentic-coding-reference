@@ -41,6 +41,7 @@ from typing import Any, NamedTuple, ParamSpec, Protocol, TypeVar
 from xml.parsers import expat
 
 import summarize
+from claude_sessions import claude_reading
 from summarize import (
     BAR_VERSION,
     JUDGE_FACETS,
@@ -50,6 +51,8 @@ from summarize import (
     RECOST_MAX_GAP,
     RESULT_SCHEMA,
 )
+from timing_page import cost_tokens
+from timing_record import write_timing_record
 
 EVALS = Path(__file__).resolve().parent
 REPO = EVALS.parent
@@ -2003,6 +2006,12 @@ def collect_costs(cell: CellRun, session_id: str | None) -> dict[str, Any] | Non
     return costs
 
 
+def collect_timing(cell: CellRun, costs: dict[str, Any]) -> None:
+    """Write the run's timing record from the transcripts the cost step copied."""
+    transcripts = sorted(cell.transcripts_dir.glob("*.jsonl"))
+    write_timing_record(cell.out_dir, claude_reading(transcripts), cost_tokens(costs))
+
+
 # A real pipeline writes hundreds of ledger records; more marks than this is
 # not a pipeline, and the slice list would bloat the committed run folder.
 MAX_STAGE_MARKS = 10_000
@@ -2963,6 +2972,9 @@ def _collect(cell: CellRun, result: dict[str, Any], session_id: str | None) -> N
         _apply_substrate_gates(cell, result, entries)
     guard(collect_egress_log, cell.mode, cell.out_dir)
     costs = guard(collect_costs, cell, session_id)
+    # Without a cost record no transcript was copied to read the timing from.
+    if costs is not None:
+        guard(collect_timing, cell, costs)
     result["pipeline"] = {
         "handoff_entries": entries or 0,
         # summarize's parser is the single grader-verdict reader.

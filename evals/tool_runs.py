@@ -57,6 +57,8 @@ from run_eval import (
     write_json,
 )
 from summarize import BAR_VERSION, RESULT_SCHEMA, TAG_KIND
+from timing_events import Reading, TokenTotals
+from timing_record import write_timing_record
 
 SOURCES = SCRATCH / "harness-src"
 QUARANTINE = SCRATCH / "quarantine"
@@ -312,6 +314,14 @@ class Recording:
             )
 
         self.step("suite", run)
+
+    def timing(self, read: Callable[[], Reading], stated: TokenTotals) -> None:
+        """Write the run's timing record from what its session records show, held to the tokens the run's usage states."""
+
+        def write() -> None:
+            write_timing_record(self.out_dir, read(), stated)
+
+        self.step("timing", write)
 
     def _oracle(self, measured: Mapping[str, Any] | None) -> dict[str, Any]:
         """Return the oracle block of the result, with the suite beside it."""

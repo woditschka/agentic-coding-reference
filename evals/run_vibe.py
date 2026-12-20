@@ -70,15 +70,19 @@ from run_eval import (
     write_json,
 )
 from summarize import MAX_LEDGER_BYTES
+from timing_page import cost_tokens
 from tool_runs import (
     Conditions,
     Destination,
+    Recording,
     Spend,
     Tool,
     harness_source,
     open_recording,
     tagged_version,
 )
+from vibe_sessions import vibe_reading
+from vibe_watch import JournalWatch
 
 VIBE_RUNS = SCRATCH / "vibe"
 STACK = "java-spring-boot"
@@ -122,6 +126,8 @@ VIBE_STATE = VIBE_DEV_HOME / "state" / "vibe-state"
 SESSION_STORE = Path("logs") / "session" / "unified"
 SESSION_SUMMARY = "listing-summary.json"
 SESSION_META = "meta.json"
+# The requests the journal watch kept during the session, beside its stream.
+WATCHED_REQUESTS = "timing-requests.jsonl"
 MAX_SUMMARY_BYTES = 1 << 20
 SESSION_ID_RE = re.compile(r"[A-Za-z0-9-]+")
 TOKENS_PER_PRICE_UNIT = 1_000_000
@@ -370,16 +376,22 @@ def cost_usd(model: str | None, tokens: tuple[int, int, int]) -> float | None:
     return round(dollars, 4)
 
 
-def read_usage(state: Path, root_id: str) -> Usage | None:
-    """Sum the stored token usage of a root session and its subagents; None when the store does not read whole."""
+def session_store(state: Path, root_id: str) -> Path | None:
+    """Return the one store that holds a root session; None when none or several do."""
     stores = [
         found.parent
         for found in state.glob(f"*/{SESSION_STORE}/{root_id}")
         if found.is_dir()
     ]
-    if len(stores) != 1:
+    return stores[0] if len(stores) == 1 else None
+
+
+def read_usage(state: Path, root_id: str) -> Usage | None:
+    """Sum the stored token usage of a root session and its subagents; None when the store does not read whole."""
+    store = session_store(state, root_id)
+    if store is None:
         return None
-    summaries = [_json_file(path) for path in stores[0].glob(f"*/{SESSION_SUMMARY}")]
+    summaries = [_json_file(path) for path in store.glob(f"*/{SESSION_SUMMARY}")]
     # The store is one project's, and a run's project is fresh, so every
     # session in it belongs to this root. One that does not read, or names
     # another root, means the sum would be wrong.
@@ -390,7 +402,7 @@ def read_usage(state: Path, root_id: str) -> Usage | None:
     tokens = [count for count in counted if count is not None]
     if not tokens or len(tokens) != len(counted):
         return None
-    meta = _json_file(stores[0] / root_id / SESSION_META) or {}
+    meta = _json_file(store / root_id / SESSION_META) or {}
     config = meta.get("config")
     model = config.get("active_model") if isinstance(config, dict) else None
     model = model if isinstance(model, str) else None
@@ -630,6 +642,25 @@ def spend_of(usage: Usage | None) -> Spend:
     return Spend(usage.cost_usd, (usage.model,) if usage.model else (), asdict(usage))
 
 
+def running_store(stream: Path) -> Path | None:
+    """Return the store of the session a stream belongs to, once the stream names its root."""
+    root_id = root_session_id(stream)
+    return session_store(VIBE_STATE, root_id) if root_id else None
+
+
+def record_timing(recording: Recording, usage: Usage | None, stream: Path) -> None:
+    """Write a recorded run's timing record from its store and the requests the watch kept."""
+    root_id = root_session_id(stream)
+    store = session_store(VIBE_STATE, root_id) if root_id else None
+    # A store that did not read whole gave no usage to hold the timing to.
+    if root_id is None or store is None or usage is None:
+        return
+    recording.timing(
+        lambda: vibe_reading(store, root_id, stream.parent / WATCHED_REQUESTS),
+        cost_tokens({"usage": asdict(usage)}),
+    )
+
+
 def run_task(
     task: Task,
     caps: Caps,
@@ -658,14 +689,17 @@ def run_task(
         "model": model,
         "baseline": baseline,
     }
-    result.update(
-        run_session(
-            vibe_argv(session_prompt(task.prompt), caps, model),
-            workdir,
-            out_dir,
-            Deadline(caps.time_limit_minutes * 60 + KILL_GRACE_S),
+    stream = out_dir / "session.jsonl"
+    watched_requests = out_dir / WATCHED_REQUESTS
+    with JournalWatch(lambda: running_store(stream), watched_requests):
+        result.update(
+            run_session(
+                vibe_argv(session_prompt(task.prompt), caps, model),
+                workdir,
+                out_dir,
+                Deadline(caps.time_limit_minutes * 60 + KILL_GRACE_S),
+            )
         )
-    )
     # Vibe ends a session at its own cap with an error exit: the cap is the
     # fact, and a run it ended is told from one that broke.
     # Only an error exit is read for one: a session that ended on its own
@@ -676,7 +710,6 @@ def run_task(
     if recording:
         recording.after_session(workdir, log, stopped=bool(result["stopped"]))
     ledger = workdir / ".scratch" / "handoff.jsonl"
-    stream = out_dir / "session.jsonl"
     # A file past the bound is not read. Its reading is absent, never the
     # empty reading a quiet session would give.
     result["ledger"] = None if oversized(ledger) else asdict(read_ledger(ledger))
@@ -699,6 +732,7 @@ def run_task(
             result["oracle"] = run_oracle(task, build)
 
     if result["stopped"] and recording:
+        record_timing(recording, usage, stream)
         # A measurement that breaks is named, and the paid run is recorded.
         recording.step("held-out test", measure)
     elif result["stopped"] and task.oracles:

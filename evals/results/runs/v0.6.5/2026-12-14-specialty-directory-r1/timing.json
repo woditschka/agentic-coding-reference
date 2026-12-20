@@ -1,0 +1,867 @@
+{
+ "schema": "agent-team/run-timing/v1",
+ "tool": "claude",
+ "parser": "claude-transcript/1",
+ "agents": [
+  {
+   "agent": "(parent)",
+   "model": "claude-opus-5-5",
+   "sessions": 1,
+   "started_at": "2026-12-14T21:33:21Z",
+   "ended_at": "2026-12-14T21:52:41Z",
+   "requests": 34,
+   "failed_requests": 0,
+   "seconds": {
+    "model": 90.1,
+    "build_test": 0.0,
+    "handoff": 2.6,
+    "other_tools": 0.3,
+    "child_wait": 1023.0
+   },
+   "failed_tool_calls": {
+    "build_test": 0,
+    "handoff": 0,
+    "other_tools": 0
+   },
+   "tokens": {
+    "input": 1982080,
+    "cached_input": 1917818,
+    "output": 9201,
+    "reasoning_recorded": 953,
+    "output_recorded": 9201
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "transcript",
+     "tokens": "transcript",
+     "requests": "transcript"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 34,
+    "sum_seconds": 90.1,
+    "index": [
+     -1,
+     0,
+     1,
+     2,
+     3,
+     4,
+     7
+    ],
+    "requests": [
+     1,
+     1,
+     16,
+     7,
+     5,
+     3,
+     1
+    ],
+    "seconds": [
+     0.8,
+     1.1,
+     27.3,
+     15.9,
+     17.2,
+     13.7,
+     14.1
+    ],
+    "output_tokens": [
+     23,
+     51,
+     2237,
+     1645,
+     1734,
+     1648,
+     1863
+    ],
+    "reasoning_tokens": [
+     0,
+     0,
+     171,
+     94,
+     510,
+     137,
+     41
+    ]
+   }
+  },
+  {
+   "agent": "product-requirements-expert",
+   "model": "claude-opus-5-5",
+   "sessions": 1,
+   "started_at": "2026-12-14T21:33:34Z",
+   "ended_at": "2026-12-14T21:34:55Z",
+   "requests": 8,
+   "failed_requests": 0,
+   "seconds": {
+    "model": 80.4,
+    "build_test": 0.0,
+    "handoff": 0.4,
+    "other_tools": 0.3,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": 0,
+    "handoff": 0,
+    "other_tools": 0
+   },
+   "tokens": {
+    "input": 345927,
+    "cached_input": 294008,
+    "output": 9111,
+    "reasoning_recorded": 3633,
+    "output_recorded": 9111
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "transcript",
+     "tokens": "transcript",
+     "requests": "transcript"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 8,
+    "sum_seconds": 80.4,
+    "index": [
+     1,
+     2,
+     4,
+     6,
+     7,
+     9
+    ],
+    "requests": [
+     1,
+     1,
+     1,
+     2,
+     2,
+     1
+    ],
+    "seconds": [
+     1.9,
+     2.5,
+     4.7,
+     19.2,
+     25.4,
+     26.7
+    ],
+    "output_tokens": [
+     204,
+     262,
+     478,
+     1982,
+     3353,
+     2832
+    ],
+    "reasoning_tokens": [
+     0,
+     44,
+     125,
+     877,
+     20,
+     2567
+    ]
+   }
+  },
+  {
+   "agent": "system-design-expert",
+   "model": "claude-opus-5-5",
+   "sessions": 2,
+   "started_at": "2026-12-14T21:34:59Z",
+   "ended_at": "2026-12-14T21:50:11Z",
+   "requests": 22,
+   "failed_requests": 0,
+   "seconds": {
+    "model": 158.5,
+    "build_test": 0.0,
+    "handoff": 1.2,
+    "other_tools": 1.2,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": 0,
+    "handoff": 0,
+    "other_tools": 0
+   },
+   "tokens": {
+    "input": 1168498,
+    "cached_input": 1041407,
+    "output": 17565,
+    "reasoning_recorded": 6416,
+    "output_recorded": 17565
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "transcript",
+     "tokens": "transcript",
+     "requests": "transcript"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 22,
+    "sum_seconds": 158.5,
+    "index": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "requests": [
+     2,
+     6,
+     1,
+     4,
+     2,
+     3,
+     2,
+     1,
+     1
+    ],
+    "seconds": [
+     3.8,
+     14.8,
+     3.3,
+     19.7,
+     12.0,
+     27.1,
+     28.7,
+     20.2,
+     28.9
+    ],
+    "output_tokens": [
+     349,
+     1483,
+     423,
+     1933,
+     1175,
+     3130,
+     3445,
+     2167,
+     3460
+    ],
+    "reasoning_tokens": [
+     0,
+     121,
+     0,
+     1117,
+     363,
+     689,
+     1689,
+     1906,
+     531
+    ]
+   }
+  },
+  {
+   "agent": "feature-implementer",
+   "model": "claude-opus-5-5",
+   "sessions": 1,
+   "started_at": "2026-12-14T21:37:10Z",
+   "ended_at": "2026-12-14T21:48:08Z",
+   "requests": 32,
+   "failed_requests": 0,
+   "seconds": {
+    "model": 316.5,
+    "build_test": 338.2,
+    "handoff": 1.6,
+    "other_tools": 1.7,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": 1,
+    "handoff": 0,
+    "other_tools": 0
+   },
+   "tokens": {
+    "input": 3219026,
+    "cached_input": 3076318,
+    "output": 37775,
+    "reasoning_recorded": 15291,
+    "output_recorded": 37775
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "transcript",
+     "tokens": "transcript",
+     "requests": "transcript"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 32,
+    "sum_seconds": 316.5,
+    "index": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     12
+    ],
+    "requests": [
+     5,
+     8,
+     2,
+     3,
+     4,
+     2,
+     4,
+     1,
+     1,
+     1,
+     1
+    ],
+    "seconds": [
+     9.3,
+     19.7,
+     6.6,
+     13.8,
+     25.7,
+     19.9,
+     56.0,
+     17.1,
+     28.2,
+     41.0,
+     79.2
+    ],
+    "output_tokens": [
+     843,
+     1973,
+     655,
+     1598,
+     3145,
+     2736,
+     7316,
+     2398,
+     3346,
+     4900,
+     8865
+    ],
+    "reasoning_tokens": [
+     24,
+     143,
+     167,
+     176,
+     201,
+     149,
+     1325,
+     88,
+     1809,
+     2565,
+     8644
+    ]
+   }
+  },
+  {
+   "agent": "code-quality-reviewer",
+   "model": "claude-sonnet-5-5",
+   "sessions": 1,
+   "started_at": "2026-12-14T21:48:13Z",
+   "ended_at": "2026-12-14T21:48:38Z",
+   "requests": 6,
+   "failed_requests": 0,
+   "seconds": {
+    "model": 23.4,
+    "build_test": 2.2,
+    "handoff": 0.5,
+    "other_tools": 0.8,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": 0,
+    "handoff": 0,
+    "other_tools": 0
+   },
+   "tokens": {
+    "input": 256105,
+    "cached_input": 204649,
+    "output": 2949,
+    "reasoning_recorded": 741,
+    "output_recorded": 2949
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "transcript",
+     "tokens": "transcript",
+     "requests": "transcript"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 6,
+    "sum_seconds": 23.4,
+    "index": [
+     -1,
+     1,
+     2,
+     3,
+     4,
+     6
+    ],
+    "requests": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "seconds": [
+     0.9,
+     1.7,
+     2.3,
+     3.3,
+     4.1,
+     11.2
+    ],
+    "output_tokens": [
+     23,
+     142,
+     275,
+     552,
+     494,
+     1463
+    ],
+    "reasoning_tokens": [
+     0,
+     0,
+     0,
+     39,
+     231,
+     471
+    ]
+   }
+  },
+  {
+   "agent": "test-reviewer",
+   "model": "claude-sonnet-5-5",
+   "sessions": 1,
+   "started_at": "2026-12-14T21:48:14Z",
+   "ended_at": "2026-12-14T21:49:18Z",
+   "requests": 7,
+   "failed_requests": 0,
+   "seconds": {
+    "model": 31.2,
+    "build_test": 31.7,
+    "handoff": 0.9,
+    "other_tools": 0.2,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": 0,
+    "handoff": 0,
+    "other_tools": 0
+   },
+   "tokens": {
+    "input": 340346,
+    "cached_input": 276074,
+    "output": 3685,
+    "reasoning_recorded": 1307,
+    "output_recorded": 3685
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "transcript",
+     "tokens": "transcript",
+     "requests": "transcript"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 7,
+    "sum_seconds": 31.2,
+    "index": [
+     -1,
+     1,
+     2,
+     3,
+     6,
+     7
+    ],
+    "requests": [
+     1,
+     2,
+     1,
+     1,
+     1,
+     1
+    ],
+    "seconds": [
+     0.9,
+     3.3,
+     2.0,
+     2.9,
+     9.0,
+     12.9
+    ],
+    "output_tokens": [
+     23,
+     381,
+     180,
+     324,
+     1222,
+     1555
+    ],
+    "reasoning_tokens": [
+     0,
+     31,
+     0,
+     0,
+     30,
+     1246
+    ]
+   }
+  },
+  {
+   "agent": "security-reviewer",
+   "model": "claude-opus-5-5",
+   "sessions": 1,
+   "started_at": "2026-12-14T21:48:15Z",
+   "ended_at": "2026-12-14T21:48:53Z",
+   "requests": 10,
+   "failed_requests": 0,
+   "seconds": {
+    "model": 30.9,
+    "build_test": 5.9,
+    "handoff": 0.5,
+    "other_tools": 1.4,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": 0,
+    "handoff": 0,
+    "other_tools": 0
+   },
+   "tokens": {
+    "input": 409024,
+    "cached_input": 360833,
+    "output": 3010,
+    "reasoning_recorded": 403,
+    "output_recorded": 3010
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "transcript",
+     "tokens": "transcript",
+     "requests": "transcript"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 10,
+    "sum_seconds": 30.9,
+    "index": [
+     -1,
+     1,
+     2,
+     4,
+     6
+    ],
+    "requests": [
+     1,
+     1,
+     6,
+     1,
+     1
+    ],
+    "seconds": [
+     0.9,
+     1.7,
+     14.2,
+     4.9,
+     9.3
+    ],
+    "output_tokens": [
+     23,
+     186,
+     1323,
+     491,
+     987
+    ],
+    "reasoning_tokens": [
+     0,
+     0,
+     225,
+     178,
+     0
+    ]
+   }
+  },
+  {
+   "agent": "doc-reviewer",
+   "model": "claude-sonnet-5-5",
+   "sessions": 2,
+   "started_at": "2026-12-14T21:48:16Z",
+   "ended_at": "2026-12-14T21:51:13Z",
+   "requests": 11,
+   "failed_requests": 0,
+   "seconds": {
+    "model": 37.9,
+    "build_test": 0.0,
+    "handoff": 1.2,
+    "other_tools": 0.9,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": 0,
+    "handoff": 0,
+    "other_tools": 0
+   },
+   "tokens": {
+    "input": 431382,
+    "cached_input": 346170,
+    "output": 4601,
+    "reasoning_recorded": 1709,
+    "output_recorded": 4601
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "transcript",
+     "tokens": "transcript",
+     "requests": "transcript"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 11,
+    "sum_seconds": 37.9,
+    "index": [
+     -1,
+     0,
+     1,
+     2,
+     3,
+     5,
+     6
+    ],
+    "requests": [
+     1,
+     1,
+     2,
+     2,
+     2,
+     2,
+     1
+    ],
+    "seconds": [
+     0.8,
+     1.1,
+     3.2,
+     4.9,
+     6.1,
+     13.1,
+     8.7
+    ],
+    "output_tokens": [
+     23,
+     26,
+     310,
+     592,
+     912,
+     1650,
+     1088
+    ],
+    "reasoning_tokens": [
+     0,
+     0,
+     0,
+     155,
+     56,
+     1184,
+     314
+    ]
+   }
+  },
+  {
+   "agent": "feature-implementer-routine",
+   "model": "claude-sonnet-5-5",
+   "sessions": 1,
+   "started_at": "2026-12-14T21:50:16Z",
+   "ended_at": "2026-12-14T21:50:58Z",
+   "requests": 8,
+   "failed_requests": 0,
+   "seconds": {
+    "model": 22.3,
+    "build_test": 18.4,
+    "handoff": 1.4,
+    "other_tools": 0.7,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": 0,
+    "handoff": 0,
+    "other_tools": 0
+   },
+   "tokens": {
+    "input": 409300,
+    "cached_input": 348088,
+    "output": 2966,
+    "reasoning_recorded": 247,
+    "output_recorded": 2966
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "transcript",
+     "tokens": "transcript",
+     "requests": "transcript"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 8,
+    "sum_seconds": 22.3,
+    "index": [
+     1,
+     2,
+     4
+    ],
+    "requests": [
+     3,
+     3,
+     2
+    ],
+    "seconds": [
+     5.1,
+     7.1,
+     10.2
+    ],
+    "output_tokens": [
+     433,
+     859,
+     1674
+    ],
+    "reasoning_tokens": [
+     80,
+     167,
+     0
+    ]
+   }
+  },
+  {
+   "agent": "change-grader",
+   "model": "claude-opus-5-5",
+   "sessions": 1,
+   "started_at": "2026-12-14T21:51:16Z",
+   "ended_at": "2026-12-14T21:52:25Z",
+   "requests": 10,
+   "failed_requests": 0,
+   "seconds": {
+    "model": 67.4,
+    "build_test": 0.0,
+    "handoff": 0.7,
+    "other_tools": 0.6,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": 0,
+    "handoff": 0,
+    "other_tools": 0
+   },
+   "tokens": {
+    "input": 449075,
+    "cached_input": 386203,
+    "output": 7223,
+    "reasoning_recorded": 2375,
+    "output_recorded": 7223
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "transcript",
+     "tokens": "transcript",
+     "requests": "transcript"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 10,
+    "sum_seconds": 67.4,
+    "index": [
+     2,
+     3,
+     5,
+     6,
+     7,
+     8
+    ],
+    "requests": [
+     4,
+     1,
+     2,
+     1,
+     1,
+     1
+    ],
+    "seconds": [
+     9.3,
+     3.4,
+     12.7,
+     8.2,
+     12.6,
+     21.3
+    ],
+    "output_tokens": [
+     892,
+     362,
+     1373,
+     848,
+     1511,
+     2237
+    ],
+    "reasoning_tokens": [
+     38,
+     18,
+     707,
+     503,
+     0,
+     1109
+    ]
+   }
+  }
+ ]
+}

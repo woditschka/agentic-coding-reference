@@ -28,6 +28,7 @@ from typing import NamedTuple
 
 import java_patch
 from java_patch import AddedTest, FileChange, RuleCounts
+from timing_page import record_problems, stored_record, timing_section
 
 EVALS = Path(__file__).resolve().parent
 RUNS_DIR = EVALS / "results" / "runs"
@@ -3298,11 +3299,13 @@ def render(
     return "\n".join(lines)
 
 
+TIMING_RECORD = "timing.json"
 # The run page's artifact roster in render order; only present files render.
 RUN_PAGE_ARTIFACTS: tuple[tuple[str, str], ...] = (
     ("change.patch", "the agent's diff against the baseline commit"),
     ("handoff.jsonl", "the pipeline's handoff ledger, one record per line"),
     ("agent-costs.json", "per-agent and per-stage token and dollar figures"),
+    (TIMING_RECORD, "per-agent seconds by kind, and the request durations"),
     ("run.log", "prep, gradle, and diagnostic tails"),
     ("egress.log", "the confinement proxy's per-request access records"),
     ("manifest.json", "pre-run coordinates: prompt, fingerprint, prep steps"),
@@ -3811,6 +3814,7 @@ class RunFolder:
     grade: str | None = None
     stalled: bool = False
     scope: ScopeFacts | None = None
+    timing: dict[str, object] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -4326,6 +4330,7 @@ def render_run_page(folder: RunFolder) -> str:
         *_change_lines(folder.patch),
         *_pipeline_lines(folder.board, folder.approved),
         *(agents_section(folder.costs) if folder.costs else []),
+        *timing_section(folder.timing),
         *_provenance_lines(folder, facts),
     ]
     return "\n".join(lines) + "\n"
@@ -4361,6 +4366,7 @@ def _run_folder(out_dir: Path) -> RunFolder | None:
         grade=ledger_grader_verdict(out_dir),
         stalled=run_stalled(outcome, out_dir),
         scope=_scope(out_dir),
+        timing=stored_record(out_dir / TIMING_RECORD),
     )
 
 
@@ -5692,6 +5698,16 @@ def _drifted_views(views: dict[Path, str]) -> list[str]:
     return drifted
 
 
+def _broken_timing_records(folders: Mapping[Path, RunFolder]) -> list[str]:
+    """List every timing record that breaks its schema or differs from its cost record."""
+    return sorted(
+        f"{out_dir.relative_to(EVALS).as_posix()}/{TIMING_RECORD} ({problem})"
+        for out_dir, folder in folders.items()
+        if TIMING_RECORD in folder.artifacts
+        for problem in record_problems(folder.timing, folder.costs)[:1]
+    )
+
+
 def _write_views(views: dict[Path, str]) -> None:
     """Write every derived view, removing a dev trend page or a tools page no run backs."""
     TREND.parent.mkdir(parents=True, exist_ok=True)
@@ -5735,11 +5751,12 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
             return 1
-        drifted = _drifted_views(views)
+        drifted = _drifted_views(views) + _broken_timing_records(folders)
         if drifted:
             print(
                 f"derived view(s) drifted from the run folders:"
-                f" {', '.join(drifted)} — regenerate with evals/summarize.py",
+                f" {', '.join(drifted)} — regenerate with evals/summarize.py;"
+                " evals/record_timing.py --force writes a timing record again",
                 file=sys.stderr,
             )
             return 1

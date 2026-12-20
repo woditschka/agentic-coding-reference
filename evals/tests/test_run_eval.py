@@ -3471,3 +3471,68 @@ class RestoreBuildEntrypoints(unittest.TestCase):
         self.assertEqual(
             (self.workdir / "gradlew").read_text(encoding="utf-8"), self.WRAPPER
         )
+
+
+A_TIMED_REQUEST = {
+    "type": "api-request",
+    "id": "r1",
+    "timestamp": "2026-12-19T04:00:00+00:00",
+    "querySource": "sdk",
+    "params": {"model": "a-model"},
+}
+ITS_RESPONSE = {
+    "type": "assistant",
+    "requestRef": "r1",
+    "timestamp": "2026-12-19T04:00:03+00:00",
+    "message": {"usage": {"input_tokens": 7, "output_tokens": 5}},
+}
+
+THEIR_COSTS = {"total": {"total_input": 7, "cache_read": 0, "output": 5}}
+
+
+class CollectedTiming(unittest.TestCase):
+    def a_cell(self, tmp: str, *entries: dict[str, Any]) -> SimpleNamespace:
+        cell = SimpleNamespace(
+            out_dir=Path(tmp) / "run", transcripts_dir=Path(tmp) / "transcripts"
+        )
+        cell.out_dir.mkdir()
+        cell.transcripts_dir.mkdir()
+        (cell.transcripts_dir / "root.jsonl").write_text(
+            "".join(json.dumps(entry) + "\n" for entry in entries), encoding="utf-8"
+        )
+        return cell
+
+    def test_the_copied_transcripts_are_read_into_the_run_folders_timing_record(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cell = self.a_cell(tmp, A_TIMED_REQUEST, ITS_RESPONSE)
+
+            run_eval.collect_timing(cell, THEIR_COSTS)
+
+            record = json.loads((cell.out_dir / "timing.json").read_text())
+        (agent,) = record["agents"]
+        self.assertEqual((agent["requests"], agent["seconds"]["model"]), (1, 3.0))
+
+    def test_transcripts_with_no_request_fail_the_step_and_leave_no_record(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cell = self.a_cell(tmp)
+
+            with self.assertRaisesRegex(ValueError, "show no session"):
+                run_eval.collect_timing(cell, THEIR_COSTS)
+
+            self.assertFalse((cell.out_dir / "timing.json").exists())
+
+    def test_transcripts_of_other_tokens_than_the_cost_record_leave_no_record(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cell = self.a_cell(tmp, A_TIMED_REQUEST, ITS_RESPONSE)
+            other = {"total": {"total_input": 7, "cache_read": 0, "output": 6}}
+
+            with self.assertRaisesRegex(ValueError, "other tokens"):
+                run_eval.collect_timing(cell, other)
+
+            self.assertFalse((cell.out_dir / "timing.json").exists())

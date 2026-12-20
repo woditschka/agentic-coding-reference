@@ -18,6 +18,7 @@ import run_eval
 import run_vibe
 import tool_runs
 from run_eval import VersionRef
+from timing_events import Reading, Reports, SessionSpan, Sources, TokenTotals
 from tool_runs import Conditions, Destination, Spend, Tool
 
 VERSION = VersionRef(label="v9.9.9", kind="tag", expected_version="9.9.9")
@@ -436,6 +437,44 @@ class Result(Recorded):
         self.assertEqual((result["status"], result["error"]), ("error", "init failed"))
 
 
+class TimingRecord(Recorded):
+    def reading(self, *spans: SessionSpan) -> Reading:
+        sources = Sources(seconds="rollout", tokens="rollout", requests="rollout")
+        return Reading(
+            "codex", "codex-rollout/1", sources, Reports(False, False), spans
+        )
+
+    def test_a_reading_of_the_session_is_written_into_the_run_folder(self) -> None:
+        recording = self.opened()
+        span = SessionSpan(
+            "s1", "(parent)", "a-model", 10.0, 70.0, TokenTotals(9, 5, 3)
+        )
+
+        recording.timing(lambda: self.reading(span), span.tokens)
+
+        record = json.loads((recording.out_dir / "timing.json").read_text())
+        self.assertEqual(record["agents"][0]["tokens"]["output"], 3)
+        self.assertEqual(recording.unread, {})
+
+    def test_session_records_that_show_no_session_are_named_as_unread(self) -> None:
+        recording = self.opened()
+
+        recording.timing(self.reading, TokenTotals(0, 0, 0))
+
+        self.assertIn("show no session", recording.unread["timing"])
+        self.assertFalse((recording.out_dir / "timing.json").exists())
+
+    def test_a_read_that_breaks_is_named_and_the_run_is_still_recorded(self) -> None:
+        recording = self.opened()
+
+        def broken() -> Reading:
+            raise OSError("no store")
+
+        recording.timing(broken, TokenTotals(0, 0, 0))
+
+        self.assertEqual(recording.unread, {"timing": "no store"})
+
+
 class AccessRecords(Recorded):
     RECORD = "2026-08-04T10:00:00Z 1797275558.012 0 172.18.0.2 TCP_TUNNEL/200 39 CONNECT x:443\n"
 
@@ -515,11 +554,19 @@ class RecordedRun(unittest.TestCase):
     """Each runner hands a recording each part in the order the folder needs."""
 
     RUNNER: Any = run_codex
+    # What the runner reads its root id with, and a usage its store could state.
+    ROOT_READER = "root_thread_id"
+    USAGE: Any = run_codex.Usage(
+        1, (), {"a-model": run_codex.ModelUsage(4, 0, 900, 700, 0, 50, 5, 0.1)}, 0.1
+    )
+    USAGE_TOKENS = TokenTotals(900, 700, 50)
 
     def caps(self) -> Any:
         return run_codex.Caps(60)
 
-    def run_recorded(self, task: Any, session: dict[str, Any]) -> mock.Mock:
+    def run_recorded(
+        self, task: Any, session: dict[str, Any], **replaced: Any
+    ) -> mock.Mock:
         recording = mock.Mock()
         recording.close.return_value = Path("a-folder")
         recording.step.side_effect = lambda _name, step: step()
@@ -540,8 +587,8 @@ class RecordedRun(unittest.TestCase):
             mock.patch.multiple(
                 self.RUNNER,
                 **dict.fromkeys(names, mock.DEFAULT),
-                run_session=mock.Mock(return_value=session),
                 run_oracle=mock.Mock(return_value={"oracle_passed": True}),
+                **{"run_session": mock.Mock(return_value=session), **replaced},
             ) as mocks,
         ):
             self.RUNNER.run_task(
@@ -553,6 +600,34 @@ class RecordedRun(unittest.TestCase):
             self.install = mocks["install_harness"]
             self.source = mocks["harness_source"]
         return recording
+
+    def with_a_usage(self) -> dict[str, Any]:
+        return {
+            self.ROOT_READER: mock.Mock(return_value="a-root"),
+            "read_usage": mock.Mock(return_value=self.USAGE),
+        }
+
+    def test_the_timing_record_is_held_to_the_usage_and_written_before_the_tests(
+        self,
+    ) -> None:
+        recording = self.run_recorded(
+            a_task(), {"status": "completed", "stopped": True}, **self.with_a_usage()
+        )
+
+        steps = [call[0] for call in recording.method_calls]
+        self.assertEqual(
+            steps[2:], ["after_session", "timing", "step", "suite", "close"]
+        )
+        self.assertEqual(recording.timing.call_args.args[1], self.USAGE_TOKENS)
+
+    def test_a_run_whose_usage_did_not_read_gets_no_timing_record(self) -> None:
+        recording = self.run_recorded(
+            a_task(),
+            {"status": "completed", "stopped": True},
+            **{**self.with_a_usage(), "read_usage": mock.Mock(return_value=None)},
+        )
+
+        recording.timing.assert_not_called()
 
     def test_the_tags_harness_is_installed(self) -> None:
         recording = self.run_recorded(
@@ -630,6 +705,33 @@ class RecordedRun(unittest.TestCase):
 
 class RecordedVibeRun(RecordedRun):
     RUNNER: Any = run_vibe
+    ROOT_READER = "root_session_id"
+    USAGE: Any = run_vibe.Usage(2, 900, 700, 50, "a-model", 0.1)
+
+    def with_a_usage(self) -> dict[str, Any]:
+        return {
+            **super().with_a_usage(),
+            "session_store": mock.Mock(return_value=Path("a-store")),
+        }
+
+    def test_the_journals_are_watched_while_the_session_runs(self) -> None:
+        watch = mock.MagicMock()
+
+        def session(*_args: Any) -> dict[str, Any]:
+            entered = watch.return_value.__enter__.called
+            left = watch.return_value.__exit__.called
+            return {
+                "status": "completed",
+                "stopped": True,
+                "watched": entered and not left,
+            }
+
+        recording = self.run_recorded(
+            a_task(), {}, run_session=session, JournalWatch=watch
+        )
+
+        self.assertTrue(recording.close.call_args.args[0]["watched"])
+        self.assertTrue(watch.return_value.__exit__.called)
 
     def caps(self) -> Any:
         return run_vibe.Caps(250, 20.0, 120)

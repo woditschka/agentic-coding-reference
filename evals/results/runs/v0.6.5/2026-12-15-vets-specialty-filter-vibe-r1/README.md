@@ -382,11 +382,32 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 </details>
 
+## Where the time went
+
+Seconds per agent role, in the order the roles first started, read from the tool's own session records on the machine that ran it. **Model** is a session's span less its tool calls. It holds network time. The tool columns count overlapping calls of one session once. **Waiting** is time spent waiting for an agent the role started or for a message. Roles run beside one another and a parent waits for its agents, so the columns add up to more than the run's elapsed time. A role is named as its session records name it, so a variant has its own row. Method and limits: [README § Timing record](../../../../README.md#timing-record).
+
+| agent | sessions | requests | model | build and test | handoff | other tools | waiting | output tokens | timed | reasoning | median | 90% | histogram<br>0.5 to 256 s | failed requests | failed tool calls |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|
+| `(parent)` | 1 | 52 | 8m 51s | 38s | 5.5s | 5.9s | 89m 3s | 26,898 | 10% | — | — | — | — | — | 0 |
+| `pipeline-coordinator` | 1 | 4 | 27s | 0.0s | 0.1s | 0.1s | 0.0s | 2,213 | 98% | 55% | — | — | `···█··██··█········` | — | 2 |
+| `product-requirements-expert` | 2 | 42 | 7m 58s | 0.0s | 1.4s | 2.7s | 0.0s | 48,652 | 99% | 75% | 4.9s | 26s | `··▂·█▇█▇▇▇▅▂▃▂▂·▂··` | — | 7 |
+| `system-design-expert` | 3 | 56 | 8m 13s | 0.0s | 2.5s | 2.0s | 0.0s | 47,693 | 98% | 72% | 3.9s | 17s | `···▃█▇▇▆▆▅▃▃▃·▂·▂··` | — | 13 |
+| `feature-implementer-routine` | 1 | 37 | 7m 15s | 7m 52s | 3.9s | 2.9s | 0.0s | 42,746 | 100% | 65% | 4.8s | 36s | `····▄█▂▆▄▅▂▂·▂▂·▂··` | — | 3 |
+| `test-reviewer` | 3 | 77 | 14m 44s | 4m 26s | 1.2s | 8.0s | 0.0s | 75,927 | 100% | 81% | 3.4s | 41s | `··▁▄▅█▇▆▃▃▂·▁▃▂▂▁··` | — | 11 |
+| `code-quality-reviewer` | 4 | 85 | 14m 21s | 15s | 1.4s | 7.5s | 0.0s | 82,727 | 98% | 81% | 3.9s | 33s | `··▃▅▆▇█▅▅▃▅▅▂▅▃····` | — | 16 |
+| `security-reviewer` | 4 | 97 | 16m 49s | 1m 17s | 2.5s | 9.4s | 0.0s | 87,529 | 99% | 82% | 4.8s | 27s | `··▁▂▃█▅▆▄▃▂▄▃▂▂▁···` | — | 18 |
+| `doc-reviewer` | 4 | 96 | 18m 33s | 0.0s | 1.8s | 14s | 0.0s | 108,469 | 99% | 84% | 3.6s | 36s | `··▂▃▇▅█▅▃▃▃▂▃▃▂▃···` | — | 17 |
+| `feature-implementer` | 3 | 158 | 20m 36s | 12m 36s | 12s | 17s | 0.0s | 110,132 | 99% | 72% | 3.9s | 15s | `···▂▃▇█▆▄▃▃▂▂▁▂▁···` | — | 15 |
+| `change-grader` | 1 | 15 | 1m 54s | 0.0s | 1.5s | 2.1s | 0.0s | 8,745 | 99% | 66% | 3.4s | 19s | `···▃██▃▆▃·▆▃·▃·····` | — | 2 |
+
+**Timed** is the share of the role's output tokens its timed requests carry. **Reasoning** is the share of those tokens the model spent reasoning. **Median** and **90%** are read from duration ranges that each span a factor of 1.4, so each lies within 41% of the measured value. **Histogram** counts the timed requests by duration, one mark per range. The first mark holds requests up to 0.5 seconds, each two marks double the duration, and the last holds those above 181 seconds. A mark's height is relative to the role's fullest mark, so two rows compare in form alone. Below 80% timed, the four are not stated; below 10 timed requests, the median and the 90% are not. `—` also marks a figure the tool's records do not state. Token counts are each provider's own units and compare within one tool alone.
+
 ## Artifacts
 
 - [`change.patch`](change.patch) — the agent's diff against the baseline commit
 - [`handoff.jsonl`](handoff.jsonl) — the pipeline's handoff ledger, one record per line
 - [`agent-costs.json`](agent-costs.json) — per-agent and per-stage token and dollar figures
+- [`timing.json`](timing.json) — per-agent seconds by kind, and the request durations
 - [`run.log`](run.log) — prep, gradle, and diagnostic tails
 - [`egress.log`](egress.log) — the confinement proxy's per-request access records
 - [`manifest.json`](manifest.json) — pre-run coordinates: prompt, fingerprint, prep steps

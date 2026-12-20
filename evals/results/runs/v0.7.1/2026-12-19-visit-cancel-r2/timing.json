@@ -1,0 +1,70 @@
+{
+ "schema": "agent-team/run-timing/v1",
+ "tool": "claude",
+ "parser": "claude-transcript/1",
+ "agents": [
+  {
+   "agent": "(parent)",
+   "model": "claude-opus-5-5",
+   "sessions": 1,
+   "started_at": "2026-12-19T00:06:42Z",
+   "ended_at": "2026-12-19T00:07:02Z",
+   "requests": 4,
+   "failed_requests": 0,
+   "seconds": {
+    "model": 19.8,
+    "build_test": 0.0,
+    "handoff": 0.0,
+    "other_tools": 0.1,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": 0,
+    "handoff": 0,
+    "other_tools": 0
+   },
+   "tokens": {
+    "input": 169255,
+    "cached_input": 135462,
+    "output": 1925,
+    "reasoning_recorded": 650,
+    "output_recorded": 1925
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "transcript",
+     "tokens": "transcript",
+     "requests": "transcript"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 4,
+    "sum_seconds": 19.8,
+    "index": [
+     2,
+     7
+    ],
+    "requests": [
+     3,
+     1
+    ],
+    "seconds": [
+     7.8,
+     12.1
+    ],
+    "output_tokens": [
+     758,
+     1167
+    ],
+    "reasoning_tokens": [
+     296,
+     354
+    ]
+   }
+  }
+ ]
+}

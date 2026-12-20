@@ -1,0 +1,994 @@
+{
+ "schema": "agent-team/run-timing/v1",
+ "tool": "vibe",
+ "parser": "vibe-store/1",
+ "agents": [
+  {
+   "agent": "(parent)",
+   "model": "mistral-5-flash",
+   "sessions": 1,
+   "started_at": "2026-12-19T15:41:45Z",
+   "ended_at": "2026-12-19T16:44:31Z",
+   "requests": 33,
+   "failed_requests": null,
+   "seconds": {
+    "model": 333.1,
+    "build_test": 0.0,
+    "handoff": 1.0,
+    "other_tools": 1.7,
+    "child_wait": 3429.9
+   },
+   "failed_tool_calls": {
+    "build_test": 0,
+    "handoff": 0,
+    "other_tools": 0
+   },
+   "tokens": {
+    "input": 1136795,
+    "cached_input": 1094144,
+    "output": 9635,
+    "reasoning_recorded": 394,
+    "output_recorded": 1837
+   },
+   "quality": {
+    "request_coverage": 0.19,
+    "sources": {
+     "seconds": "chunks",
+     "tokens": "summary",
+     "requests": "journal"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 3,
+    "sum_seconds": 11.5,
+    "index": [
+     1,
+     2,
+     5
+    ],
+    "requests": [
+     1,
+     1,
+     1
+    ],
+    "seconds": [
+     2.0,
+     2.0,
+     7.6
+    ],
+    "output_tokens": [
+     147,
+     335,
+     1355
+    ],
+    "reasoning_tokens": [
+     85,
+     158,
+     151
+    ]
+   }
+  },
+  {
+   "agent": "product-requirements-expert",
+   "model": "mistral-5-flash",
+   "sessions": 1,
+   "started_at": "2026-12-19T15:41:57Z",
+   "ended_at": "2026-12-19T15:52:10Z",
+   "requests": 46,
+   "failed_requests": null,
+   "seconds": {
+    "model": 611.0,
+    "build_test": 0.0,
+    "handoff": 0.5,
+    "other_tools": 1.2,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": 0,
+    "handoff": 0,
+    "other_tools": 4
+   },
+   "tokens": {
+    "input": 4485335,
+    "cached_input": 4405760,
+    "output": 91400,
+    "reasoning_recorded": 75311,
+    "output_recorded": 88025
+   },
+   "quality": {
+    "request_coverage": 0.96,
+    "sources": {
+     "seconds": "chunks",
+     "tokens": "summary",
+     "requests": "journal"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 46,
+    "sum_seconds": 585.0,
+    "index": [
+     -1,
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13
+    ],
+    "requests": [
+     3,
+     5,
+     7,
+     4,
+     4,
+     5,
+     4,
+     3,
+     2,
+     3,
+     1,
+     1,
+     2,
+     1,
+     1
+    ],
+    "seconds": [
+     2.9,
+     5.6,
+     12.3,
+     10.0,
+     13.0,
+     22.1,
+     29.9,
+     27.3,
+     30.9,
+     56.2,
+     31.4,
+     40.7,
+     117.6,
+     73.2,
+     112.0
+    ],
+    "output_tokens": [
+     187,
+     513,
+     1308,
+     1274,
+     1963,
+     2925,
+     4137,
+     3661,
+     4758,
+     9671,
+     4652,
+     6274,
+     19522,
+     9967,
+     17213
+    ],
+    "reasoning_tokens": [
+     41,
+     211,
+     320,
+     712,
+     681,
+     1858,
+     2972,
+     2987,
+     3643,
+     8435,
+     1546,
+     6106,
+     19198,
+     9711,
+     16890
+    ]
+   }
+  },
+  {
+   "agent": "system-design-expert",
+   "model": "mistral-5-flash",
+   "sessions": 1,
+   "started_at": "2026-12-19T15:52:14Z",
+   "ended_at": "2026-12-19T16:01:42Z",
+   "requests": 36,
+   "failed_requests": null,
+   "seconds": {
+    "model": 566.9,
+    "build_test": 0.0,
+    "handoff": 0.5,
+    "other_tools": 0.9,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": 0,
+    "handoff": 0,
+    "other_tools": 2
+   },
+   "tokens": {
+    "input": 3093891,
+    "cached_input": 2992128,
+    "output": 79441,
+    "reasoning_recorded": 71262,
+    "output_recorded": 79138
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "chunks",
+     "tokens": "summary",
+     "requests": "journal"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 36,
+    "sum_seconds": 563.8,
+    "index": [
+     -1,
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     8,
+     10,
+     11,
+     12,
+     13
+    ],
+    "requests": [
+     3,
+     4,
+     4,
+     5,
+     2,
+     3,
+     3,
+     1,
+     5,
+     2,
+     1,
+     2,
+     1
+    ],
+    "seconds": [
+     2.7,
+     4.6,
+     6.3,
+     11.7,
+     6.2,
+     15.3,
+     22.2,
+     9.5,
+     94.7,
+     70.5,
+     62.1,
+     149.3,
+     108.7
+    ],
+    "output_tokens": [
+     199,
+     457,
+     594,
+     1748,
+     847,
+     2385,
+     3072,
+     1479,
+     12815,
+     12138,
+     8555,
+     20683,
+     14166
+    ],
+    "reasoning_tokens": [
+     33,
+     232,
+     128,
+     629,
+     651,
+     1447,
+     2229,
+     1268,
+     11920,
+     10008,
+     8380,
+     20341,
+     13996
+    ]
+   }
+  },
+  {
+   "agent": "feature-implementer",
+   "model": "mistral-5-flash",
+   "sessions": 2,
+   "started_at": "2026-12-19T16:01:49Z",
+   "ended_at": "2026-12-19T16:34:49Z",
+   "requests": 84,
+   "failed_requests": null,
+   "seconds": {
+    "model": 976.4,
+    "build_test": 464.1,
+    "handoff": 1.6,
+    "other_tools": 3.4,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": 0,
+    "handoff": 0,
+    "other_tools": 7
+   },
+   "tokens": {
+    "input": 12532607,
+    "cached_input": 12304896,
+    "output": 119441,
+    "reasoning_recorded": 42741,
+    "output_recorded": 52591
+   },
+   "quality": {
+    "request_coverage": 0.44,
+    "sources": {
+     "seconds": "chunks",
+     "tokens": "summary",
+     "requests": "journal"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 51,
+    "sum_seconds": 401.8,
+    "index": [
+     -1,
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     10,
+     12,
+     13
+    ],
+    "requests": [
+     4,
+     6,
+     9,
+     8,
+     9,
+     4,
+     7,
+     2,
+     1,
+     1
+    ],
+    "seconds": [
+     3.9,
+     7.2,
+     16.0,
+     18.5,
+     31.4,
+     18.7,
+     47.7,
+     69.8,
+     83.0,
+     105.5
+    ],
+    "output_tokens": [
+     314,
+     641,
+     1566,
+     2369,
+     4014,
+     2668,
+     5635,
+     9651,
+     10205,
+     15528
+    ],
+    "reasoning_tokens": [
+     98,
+     295,
+     523,
+     1181,
+     1698,
+     1305,
+     2847,
+     9449,
+     10048,
+     15297
+    ]
+   }
+  },
+  {
+   "agent": "code-quality-reviewer",
+   "model": "mistral-5-flash",
+   "sessions": 2,
+   "started_at": "2026-12-19T16:17:01Z",
+   "ended_at": "2026-12-19T16:36:26Z",
+   "requests": 37,
+   "failed_requests": null,
+   "seconds": {
+    "model": 419.1,
+    "build_test": 38.9,
+    "handoff": 0.6,
+    "other_tools": 2.6,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": 0,
+    "handoff": 0,
+    "other_tools": 6
+   },
+   "tokens": {
+    "input": 1745475,
+    "cached_input": 1620992,
+    "output": 53983,
+    "reasoning_recorded": 47365,
+    "output_recorded": 53272
+   },
+   "quality": {
+    "request_coverage": 0.99,
+    "sources": {
+     "seconds": "chunks",
+     "tokens": "summary",
+     "requests": "journal"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 36,
+    "sum_seconds": 413.2,
+    "index": [
+     -1,
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     10,
+     11
+    ],
+    "requests": [
+     4,
+     6,
+     2,
+     3,
+     4,
+     2,
+     2,
+     2,
+     3,
+     2,
+     4,
+     2
+    ],
+    "seconds": [
+     3.1,
+     7.8,
+     3.3,
+     7.5,
+     14.2,
+     9.8,
+     14.2,
+     19.3,
+     39.3,
+     37.6,
+     141.8,
+     115.4
+    ],
+    "output_tokens": [
+     155,
+     788,
+     426,
+     1046,
+     1752,
+     1352,
+     2110,
+     3347,
+     6262,
+     5692,
+     16731,
+     13611
+    ],
+    "reasoning_tokens": [
+     43,
+     290,
+     269,
+     790,
+     1403,
+     1065,
+     1825,
+     2388,
+     4967,
+     5305,
+     15830,
+     13190
+    ]
+   }
+  },
+  {
+   "agent": "test-reviewer",
+   "model": "mistral-5-flash",
+   "sessions": 2,
+   "started_at": "2026-12-19T16:17:01Z",
+   "ended_at": "2026-12-19T16:41:24Z",
+   "requests": 55,
+   "failed_requests": null,
+   "seconds": {
+    "model": 761.1,
+    "build_test": 71.1,
+    "handoff": 0.2,
+    "other_tools": 2.9,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": 0,
+    "handoff": 0,
+    "other_tools": 6
+   },
+   "tokens": {
+    "input": 3570578,
+    "cached_input": 3415552,
+    "output": 98868,
+    "reasoning_recorded": 86103,
+    "output_recorded": 98126
+   },
+   "quality": {
+    "request_coverage": 0.99,
+    "sources": {
+     "seconds": "chunks",
+     "tokens": "summary",
+     "requests": "journal"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 55,
+    "sum_seconds": 750.5,
+    "index": [
+     -2,
+     -1,
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     12,
+     13
+    ],
+    "requests": [
+     1,
+     1,
+     7,
+     6,
+     6,
+     4,
+     3,
+     3,
+     4,
+     5,
+     6,
+     3,
+     3,
+     2,
+     1
+    ],
+    "seconds": [
+     0.6,
+     0.9,
+     8.6,
+     9.6,
+     14.9,
+     12.8,
+     13.5,
+     19.5,
+     36.8,
+     66.1,
+     115.9,
+     82.8,
+     110.0,
+     132.7,
+     125.8
+    ],
+    "output_tokens": [
+     60,
+     95,
+     955,
+     1076,
+     1899,
+     1739,
+     1745,
+     2260,
+     3241,
+     8447,
+     16989,
+     9880,
+     14150,
+     19049,
+     16541
+    ],
+    "reasoning_tokens": [
+     0,
+     21,
+     388,
+     674,
+     1311,
+     1199,
+     1272,
+     520,
+     2557,
+     5391,
+     14789,
+     9249,
+     13684,
+     18661,
+     16387
+    ]
+   }
+  },
+  {
+   "agent": "security-reviewer",
+   "model": "mistral-5-flash",
+   "sessions": 2,
+   "started_at": "2026-12-19T16:17:01Z",
+   "ended_at": "2026-12-19T16:38:14Z",
+   "requests": 44,
+   "failed_requests": null,
+   "seconds": {
+    "model": 337.8,
+    "build_test": 30.5,
+    "handoff": 0.5,
+    "other_tools": 2.6,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": 0,
+    "handoff": 0,
+    "other_tools": 7
+   },
+   "tokens": {
+    "input": 1999226,
+    "cached_input": 1890816,
+    "output": 46848,
+    "reasoning_recorded": 39674,
+    "output_recorded": 46139
+   },
+   "quality": {
+    "request_coverage": 0.98,
+    "sources": {
+     "seconds": "chunks",
+     "tokens": "summary",
+     "requests": "journal"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 43,
+    "sum_seconds": 331.2,
+    "index": [
+     -1,
+     0,
+     1,
+     2,
+     3,
+     4,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "requests": [
+     3,
+     5,
+     8,
+     6,
+     1,
+     7,
+     3,
+     4,
+     1,
+     3,
+     2
+    ],
+    "seconds": [
+     2.7,
+     6.1,
+     12.9,
+     14.0,
+     2.9,
+     34.9,
+     32.9,
+     55.3,
+     21.7,
+     78.2,
+     69.5
+    ],
+    "output_tokens": [
+     269,
+     699,
+     1250,
+     1615,
+     363,
+     4562,
+     5450,
+     7711,
+     2884,
+     10931,
+     10405
+    ],
+    "reasoning_tokens": [
+     104,
+     212,
+     832,
+     1068,
+     245,
+     2742,
+     4342,
+     7181,
+     2799,
+     10259,
+     9890
+    ]
+   }
+  },
+  {
+   "agent": "doc-reviewer",
+   "model": "mistral-5-flash",
+   "sessions": 2,
+   "started_at": "2026-12-19T16:17:01Z",
+   "ended_at": "2026-12-19T16:40:00Z",
+   "requests": 33,
+   "failed_requests": null,
+   "seconds": {
+    "model": 810.5,
+    "build_test": 0.0,
+    "handoff": 0.8,
+    "other_tools": 2.2,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": 0,
+    "handoff": 0,
+    "other_tools": 6
+   },
+   "tokens": {
+    "input": 1862618,
+    "cached_input": 1697280,
+    "output": 79435,
+    "reasoning_recorded": 72854,
+    "output_recorded": 78859
+   },
+   "quality": {
+    "request_coverage": 0.99,
+    "sources": {
+     "seconds": "chunks",
+     "tokens": "summary",
+     "requests": "journal"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 31,
+    "sum_seconds": 800.7,
+    "index": [
+     -1,
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     9,
+     10,
+     11,
+     12,
+     13
+    ],
+    "requests": [
+     1,
+     1,
+     1,
+     3,
+     3,
+     3,
+     1,
+     3,
+     3,
+     1,
+     3,
+     4,
+     3,
+     1
+    ],
+    "seconds": [
+     0.9,
+     1.1,
+     1.6,
+     7.0,
+     9.9,
+     14.2,
+     6.3,
+     26.0,
+     44.3,
+     26.1,
+     113.3,
+     221.4,
+     231.6,
+     96.9
+    ],
+    "output_tokens": [
+     43,
+     56,
+     53,
+     524,
+     978,
+     1180,
+     211,
+     2230,
+     4326,
+     2655,
+     11652,
+     22497,
+     22535,
+     9919
+    ],
+    "reasoning_tokens": [
+     14,
+     39,
+     36,
+     255,
+     682,
+     918,
+     127,
+     1848,
+     3834,
+     2541,
+     10097,
+     20859,
+     22009,
+     9595
+    ]
+   }
+  },
+  {
+   "agent": "change-grader",
+   "model": "mistral-5-flash",
+   "sessions": 1,
+   "started_at": "2026-12-19T16:41:28Z",
+   "ended_at": "2026-12-19T16:44:19Z",
+   "requests": 22,
+   "failed_requests": null,
+   "seconds": {
+    "model": 167.7,
+    "build_test": 0.0,
+    "handoff": 0.5,
+    "other_tools": 2.6,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": 0,
+    "handoff": 0,
+    "other_tools": 2
+   },
+   "tokens": {
+    "input": 824273,
+    "cached_input": 771584,
+    "output": 22948,
+    "reasoning_recorded": 18706,
+    "output_recorded": 22889
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "chunks",
+     "tokens": "summary",
+     "requests": "journal"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 21,
+    "sum_seconds": 166.0,
+    "index": [
+     -1,
+     0,
+     1,
+     2,
+     3,
+     4,
+     8,
+     9,
+     10
+    ],
+    "requests": [
+     3,
+     3,
+     1,
+     4,
+     2,
+     3,
+     2,
+     2,
+     1
+    ],
+    "seconds": [
+     2.8,
+     3.5,
+     1.7,
+     8.6,
+     6.5,
+     14.3,
+     34.6,
+     55.8,
+     38.2
+    ],
+    "output_tokens": [
+     348,
+     452,
+     140,
+     1247,
+     884,
+     1645,
+     5444,
+     7549,
+     5180
+    ],
+    "reasoning_tokens": [
+     117,
+     155,
+     71,
+     541,
+     412,
+     527,
+     4521,
+     7345,
+     5017
+    ]
+   }
+  }
+ ]
+}

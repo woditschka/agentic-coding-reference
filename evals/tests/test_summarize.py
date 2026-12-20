@@ -1130,6 +1130,32 @@ class ViewsCheck(unittest.TestCase):
         self.assertIn(f"runs/{UNMEASURED_VERSION}/{broken.name}", stderr)
         self.assertIn("unreadable result.json", stderr)
 
+    def check_with_timing_record(self, text: str) -> tuple[int, str]:
+        (folder,) = self.runs_dir.glob("*/*")
+        (folder / "timing.json").write_text(text, encoding="utf-8")
+        self.run_main()
+        return self.run_main("--check")
+
+    def test_a_timing_record_that_breaks_its_schema_fails_the_check_by_name(
+        self,
+    ) -> None:
+        code, stderr = self.check_with_timing_record('{"schema": "another"}')
+
+        self.assertEqual(code, 1)
+        self.assertIn("visit-edit-r1/timing.json ($: missing required field", stderr)
+
+    def test_a_timing_record_that_does_not_parse_fails_the_check(self) -> None:
+        code, stderr = self.check_with_timing_record('{"schema": ')
+
+        self.assertEqual(code, 1)
+        self.assertIn("timing.json (holds no JSON object)", stderr)
+
+    def test_a_deeply_nested_timing_record_fails_the_check(self) -> None:
+        code, stderr = self.check_with_timing_record("[" * 100_000)
+
+        self.assertEqual(code, 1)
+        self.assertIn("timing.json (holds no JSON object)", stderr)
+
     def test_a_tagged_folder_without_a_result_fails_the_check(self) -> None:
         self.run_main()
         write_run_folder(self.runs_dir, a_placed_manifest(rep=2), None)

@@ -56,6 +56,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, NamedTuple
 
+from codex_sessions import codex_reading
 from run_eval import (
     REPO,
     SCRATCH,
@@ -82,9 +83,11 @@ from run_vibe import (
     run_session,
     session_prompt,
 )
+from timing_page import cost_tokens
 from tool_runs import (
     Conditions,
     Destination,
+    Recording,
     Spend,
     Tool,
     harness_source,
@@ -438,14 +441,8 @@ def _total_size(files: list[Path]) -> int:
         return MAX_STORE_BYTES + 1
 
 
-def read_usage(
-    state: Path, root_id: str, agents: frozenset[str] = frozenset()
-) -> Usage | None:
-    """Sum the stored token usage of a root thread and its agents; None when the store does not read whole.
-
-    `agents` names the threads the session stream showed starting: each must
-    have its file, so a missing one never passes as a lower sum.
-    """
+def thread_files(state: Path, root_id: str) -> list[Path] | None:
+    """Return the files of the one store that holds a root thread; None when it holds anything but thread files within the bounds."""
     stores = {
         found.parents[4]
         for found in state.glob(f"*/{SESSIONS}/*/*/*/rollout-*{root_id}.jsonl")
@@ -454,8 +451,8 @@ def read_usage(
         return None
     files = [path for path in (stores.pop() / SESSIONS).rglob("*") if not path.is_dir()]
     # The store is one project's, and a run's project is fresh, so every
-    # thread in it belongs to this root. A file that is no thread file, one
-    # that does not read, or one of another root means the sum would be wrong.
+    # thread in it belongs to this root. A file that is no thread file means
+    # a reading of the store would be wrong.
     if (
         not files
         or len(files) > MAX_THREAD_FILES
@@ -464,6 +461,22 @@ def read_usage(
         return None
     if _total_size(files) > MAX_STORE_BYTES:
         return None
+    return files
+
+
+def read_usage(
+    state: Path, root_id: str, agents: frozenset[str] = frozenset()
+) -> Usage | None:
+    """Sum the stored token usage of a root thread and its agents; None when the store does not read whole.
+
+    `agents` names the threads the session stream showed starting: each must
+    have its file, so a missing one never passes as a lower sum.
+    """
+    files = thread_files(state, root_id)
+    if files is None:
+        return None
+    # A thread that does not read, or one of another root, means the sum
+    # would be wrong.
     threads = [read_thread(path) for path in files]
     known = [thread for thread in threads if thread is not None]
     if len(known) != len(threads) or any(t.session_id != root_id for t in known):
@@ -527,6 +540,19 @@ def spend_of(usage: Usage | None) -> Spend:
     if usage is None:
         return Spend(None, (), None)
     return Spend(usage.cost_usd, tuple(usage.by_model), asdict(usage))
+
+
+def record_timing(
+    recording: Recording, root_id: str | None, usage: Usage | None
+) -> None:
+    """Write a recorded run's timing record from the thread files of its root."""
+    # A store that did not read whole gave no usage to hold the timing to.
+    if root_id is None or usage is None:
+        return
+    recording.timing(
+        lambda: codex_reading(thread_files(CODEX_STATE, root_id) or []),
+        cost_tokens({"usage": asdict(usage)}),
+    )
 
 
 def run_task(
@@ -598,6 +624,7 @@ def run_task(
             result["oracle"] = run_oracle(task, build)
 
     if result["stopped"] and recording:
+        record_timing(recording, root_id, usage)
         # A measurement that breaks is named, and the paid run is recorded.
         recording.step("held-out test", measure)
     elif result["stopped"] and task.oracles:

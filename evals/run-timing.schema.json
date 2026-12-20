@@ -1,0 +1,363 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "eval-run-timing",
+  "description": "Where the time of one eval run went, per agent, as its tool's session records show it. Durations are measured at the client. One entry per agent role; repeat sessions of a role fold into it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "tool",
+    "parser",
+    "agents"
+  ],
+  "properties": {
+    "schema": {
+      "const": "agent-team/run-timing/v1",
+      "description": "Format marker, local to this repository. A reader refuses any other value."
+    },
+    "tool": {
+      "enum": [
+        "claude",
+        "codex",
+        "vibe"
+      ],
+      "description": "The tool whose session records were read."
+    },
+    "parser": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,39}/[0-9]{1,4}$",
+      "description": "The adapter that read the records, and its version."
+    },
+    "agents": {
+      "type": "array",
+      "description": "One entry per agent role that ran, in order of first start.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "agent",
+          "model",
+          "sessions",
+          "started_at",
+          "ended_at",
+          "requests",
+          "failed_requests",
+          "seconds",
+          "failed_tool_calls",
+          "tokens",
+          "quality",
+          "request_seconds"
+        ],
+        "properties": {
+          "agent": {
+            "type": "string",
+            "pattern": "^(\\((parent|unknown)\\)|[a-z][a-z0-9-]{0,63})$",
+            "description": "The agent role; (parent) is the root session."
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,79}$",
+            "description": "The model the role's sessions ran on; null when they name none or more than one."
+          },
+          "sessions": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Sessions of the role, one per dispatch.",
+            "maximum": 1000000
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Start of the role's first session, UTC."
+          },
+          "ended_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "End of the role's last session, UTC."
+          },
+          "requests": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Model requests, failed ones included.",
+            "maximum": 1000000
+          },
+          "failed_requests": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Model requests that returned an error; null when the tool's records do not state it.",
+            "maximum": 1000000
+          },
+          "seconds": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "model",
+              "build_test",
+              "handoff",
+              "other_tools",
+              "child_wait"
+            ],
+            "description": "Seconds by what they were spent on. Tool calls that overlap count once per class.",
+            "properties": {
+              "model": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Waiting for model requests.",
+                "maximum": 100000000
+              },
+              "build_test": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Tool calls that ran the project's build checks.",
+                "maximum": 100000000
+              },
+              "handoff": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Tool calls that ran the handoff engine.",
+                "maximum": 100000000
+              },
+              "other_tools": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Every other tool call.",
+                "maximum": 100000000
+              },
+              "child_wait": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Waiting for an agent the role started.",
+                "maximum": 100000000
+              }
+            }
+          },
+          "failed_tool_calls": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "build_test",
+              "handoff",
+              "other_tools"
+            ],
+            "description": "Tool calls the tool recorded as failed, by class; null when its records do not state it.",
+            "properties": {
+              "build_test": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "handoff": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "other_tools": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 1000000
+              }
+            }
+          },
+          "tokens": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "input",
+              "cached_input",
+              "output",
+              "reasoning_recorded",
+              "output_recorded"
+            ],
+            "properties": {
+              "input": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Input tokens, cached ones included.",
+                "maximum": 1000000000000
+              },
+              "cached_input": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Input tokens read from the provider's cache.",
+                "maximum": 1000000000000
+              },
+              "output": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Output tokens as billed, reasoning included.",
+                "maximum": 1000000000000
+              },
+              "reasoning_recorded": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Reasoning tokens of the requests in request_seconds; a part of output_recorded.",
+                "maximum": 1000000000000
+              },
+              "output_recorded": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Output tokens of the requests in request_seconds.",
+                "maximum": 1000000000000
+              }
+            }
+          },
+          "quality": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "request_coverage",
+              "sources"
+            ],
+            "properties": {
+              "request_coverage": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "Share of the output tokens that request_seconds covers; null when the role produced none.",
+                "maximum": 100
+              },
+              "sources": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "seconds",
+                  "tokens",
+                  "requests"
+                ],
+                "description": "The record of the tool's store each block was read from.",
+                "properties": {
+                  "seconds": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z-]{0,23}$"
+                  },
+                  "tokens": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z-]{0,23}$"
+                  },
+                  "requests": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z-]{0,23}$"
+                  }
+                }
+              }
+            }
+          },
+          "request_seconds": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "schema",
+              "base",
+              "scale",
+              "count",
+              "sum_seconds",
+              "index",
+              "requests",
+              "seconds",
+              "output_tokens",
+              "reasoning_tokens"
+            ],
+            "description": "Durations of the finished requests as a sparse exponential histogram, after the OpenTelemetry definition: bucket i holds (base^(i/2^scale), base^((i+1)/2^scale)] seconds. The five columns are parallel and omit empty buckets. Null when no request was timed.",
+            "properties": {
+              "schema": {
+                "const": "agent-team/timing-histogram/v1",
+                "description": "Format marker, local to this repository."
+              },
+              "base": {
+                "const": 2,
+                "description": "Growth base of the bucket bounds."
+              },
+              "scale": {
+                "const": 1,
+                "description": "Resolution: 2^scale buckets per doubling."
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Requests in all buckets.",
+                "maximum": 1000000
+              },
+              "sum_seconds": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Seconds of all requests.",
+                "maximum": 100000000
+              },
+              "index": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -20,
+                  "maximum": 39
+                },
+                "description": "Bucket indexes, strictly rising.",
+                "maxItems": 60
+              },
+              "requests": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000000
+                },
+                "description": "Requests per bucket.",
+                "maxItems": 60
+              },
+              "seconds": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100000000
+                },
+                "description": "Seconds per bucket.",
+                "maxItems": 60
+              },
+              "output_tokens": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "description": "Output tokens per bucket, reasoning included.",
+                "maxItems": 60
+              },
+              "reasoning_tokens": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "description": "Reasoning tokens per bucket, as the tool reports them.",
+                "maxItems": 60
+              }
+            }
+          }
+        }
+      },
+      "maxItems": 64
+    }
+  }
+}
