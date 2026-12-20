@@ -8,6 +8,7 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 
 ## [Unreleased]
 
+- The implementer is told that a consultation request ends its dispatch. On Mistral Vibe one waited 15 minutes for an answer that cannot arrive while it runs.
 - Codex CLI is no longer marked experimental. All 30 recorded eval runs on v0.6.5 and v0.7.1 passed, in headless sessions; no interactive session has run. Known gaps: [cross-tool strategy](docs/cross-tool-strategy.md#codex-cli-known-gaps).
 
 **To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update.

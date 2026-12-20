@@ -146,7 +146,7 @@ Every transition is an append-only JSON record on a single line of `.scratch/han
 
 **Intention upstream, tests with the code.** A `prd-entry` states behaviors as acceptance criteria, one per behavior, and names no test. The implementer owns every test decision. Each `build-pass` carries a coverage trace: the tests that prove each criterion and each edge case. The append refuses a trace with a gap. The test reviewer judges whether each test proves its criterion.
 
-Consultation roundtrips preserve the requesting specialist's active state: after a `consultation-response`, the router routes back to the requester, not forward to the next pipeline stage.
+A consultation roundtrip keeps the slice at the requester's stage. The request closes the requester's dispatch, and after a `consultation-response`, the router routes back to the requester, not forward to the next pipeline stage.
 
 ## Dispatch-Event Contract and Recovery Paths
 

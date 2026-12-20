@@ -232,11 +232,11 @@ For each reviewer agent in all five tool directories — the four-reviewer floor
 
 ### 12. Consultation Routing Semantics
 
-The consultation roundtrip is the mechanism by which an in-flight specialist (typically `feature-implementer`) gets a focused answer from another specialist (typically `system-design-expert`) or from the human without advancing the pipeline. Verify the semantics are consistently described:
+The consultation roundtrip is the mechanism by which a specialist mid-work (typically `feature-implementer`) gets a focused answer from another specialist (typically `system-design-expert`) or from the human without advancing the pipeline. Verify the semantics are consistently described:
 
 - [ ] `handoff-routing` skill: documents Gate 2b for consultation records; states that after a `consultation-response` the router returns control **back to the requesting specialist**, not forward to the next pipeline stage.
 - [ ] `pipeline-coordinator` agent: defers consultation transitions to `route` (which executes both hops) and never re-decides them; any consultation prose it keeps follows the back-route semantics above.
-- [ ] `tdd-workflow` skill: the design-check decision tree directs the implementer to append a `consultation-request` rather than block waiting; the inner loop resumes when the matching `consultation-response` arrives.
+- [ ] `tdd-workflow` skill: the design-check decision tree directs the implementer to append a `consultation-request` and close the dispatch, because the answer arrives through `route` after it. The inner loop resumes once `route` returns the matching `consultation-response`. The `feature-implementer` body states the same stop and its reason.
 - [ ] `design-validation` skill: describes both triage mode (returns one of the six `design-block` verdicts) and consultation mode (returns a `consultation-response`); the agent reads the input record type and acts accordingly.
 - [ ] `system-design-expert` agent: write scope includes appending `consultation-response` records to `.scratch/handoff.jsonl`; `docs/ubiquitous-language.md` is in scope for the entry of a term its design introduces, and for the whole vocabulary **only** on the `foundational` triage path.
 - [ ] `feature-implementer` agent: write scope includes appending `consultation-request` records; agent does not modify `docs/` directly.
