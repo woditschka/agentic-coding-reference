@@ -22,7 +22,7 @@ Each tool keeps its own session records on the machine that ran it. The bench re
 
 The raw records stay local. The run folder holds the reduced figures alone, in the shape [`run-timing.schema.json`](run-timing.schema.json) fixes.
 
-The record is written only when the tokens of the session records equal the run's cost record, and never when it breaks its schema. A run has none in three cases: its session did not stop, no cost record was read, or the two disagree. A run whose session records have left the machine cannot be given one later.
+The record is written only when the tokens of the session records equal the run's cost record, and never when it breaks its schema. A run has none in four cases: the session records show no session, its session did not stop, no cost record was read, or the two disagree. A run whose session records have left the machine cannot be given one later.
 
 ## What One Role's Entry Holds
 
@@ -51,7 +51,7 @@ Beside the entries, the record names its `schema`, the `tool`, and the `parser`,
 | `other_tools` | in every other tool call |
 | `child_wait` | waiting for an agent the role started, or for a message |
 
-Overlapping calls of one session count once per kind. Roles run beside one another and a parent waits for its agents, so the kinds of one run add up to more than its elapsed time.
+Overlapping tool calls of one session count once per kind. Roles run beside one another and a parent waits for its agents, so the kinds of one run add up to more than its elapsed time.
 
 ## The Request Histogram
 
@@ -112,7 +112,7 @@ Each calculation below names its rule, a worked value from the example above, an
 
 ### Seconds per Kind
 
-Every model request and tool call of a session is an interval with a start and an end. The seconds of a kind are the time its intervals cover, an overlap counted once. A role's figure is the sum over its sessions. Two tool calls of one session from 0 to 10 and from 5 to 20 seconds count 20 seconds, not 25.
+Every model request and tool call of a session is an interval with a start and an end. The seconds of a tool kind are the time its intervals cover, an overlap counted once. The model seconds are the sum of the request durations. A role's figure is the sum over its sessions. Two tool calls of one session from 0 to 10 and from 5 to 20 seconds count 20 seconds, not 25.
 
 - **Shortcoming: the kinds do not add up to the elapsed time.** Two sessions of one role that run beside one another both count. A parent's `child_wait` covers the same minutes as its agent's `model` time.
 - **Shortcoming: time between intervals is in no kind.** The tool's own work between a response and the next request is not measured.

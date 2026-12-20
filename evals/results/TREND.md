@@ -249,7 +249,7 @@ Runs on record span 2 task fingerprints; a dated note records each prompt change
 
 | Version | Reps | Bar | Outcome | Ckpt | Cost/pass | Δ | Burn | Waste | Wall |
 |---|---|---|---|---|---|---|---|---|---|
-| v0.7.1 | [r1](runs/v0.7.1/2026-12-18-visit-cancel-r1/README.md), [r2](runs/v0.7.1/2026-12-19-visit-cancel-r2/README.md), [r3](runs/v0.7.1/2026-12-19-visit-cancel-r3/README.md) | 3/3 | refused* · refused* · refused | [3/4](runs/v0.7.1/2026-12-18-visit-cancel-r1/README.md#checkpoints) · [3/4](runs/v0.7.1/2026-12-19-visit-cancel-r2/README.md#checkpoints) · [4/4](runs/v0.7.1/2026-12-19-visit-cancel-r3/README.md#checkpoints) | $0.55 | -49% ! (base) | — |  | 0m |
+| v0.7.1 | [r1](runs/v0.7.1/2026-12-18-visit-cancel-r1/README.md), [r2](runs/v0.7.1/2026-12-19-visit-cancel-r2/README.md), [r3](runs/v0.7.1/2026-12-19-visit-cancel-r3/README.md) | 3/3 | refused* · refused* · refused | [3/4](runs/v0.7.1/2026-12-18-visit-cancel-r1/README.md#checkpoints) · [3/4](runs/v0.7.1/2026-12-19-visit-cancel-r2/README.md#checkpoints) · [4/4](runs/v0.7.1/2026-12-19-visit-cancel-r3/README.md#checkpoints) | $0.55 | -49% (base) | — |  | 0m |
 | v0.6.5 | [r1](runs/v0.6.5/2026-12-14-visit-cancel-r1/README.md), [r2](runs/v0.6.5/2026-12-15-visit-cancel-r2/README.md), [r3](runs/v0.6.5/2026-12-15-visit-cancel-r3/README.md) | 3/3 | refused · refused · refused |  | $1.07 | +43% | — |  | 2m |
 | v0.6.2 | [r1](runs/v0.6.2/2026-12-07-visit-cancel-r1/README.md), [r2](runs/v0.6.2/2026-12-07-visit-cancel-r2/README.md), [r3](runs/v0.6.2/2026-12-08-visit-cancel-r3/README.md) | 3/3 | refused · refused* · refused | [4/4](runs/v0.6.2/2026-12-07-visit-cancel-r1/README.md#checkpoints) · [3/4](runs/v0.6.2/2026-12-07-visit-cancel-r2/README.md#checkpoints) · [4/4](runs/v0.6.2/2026-12-08-visit-cancel-r3/README.md#checkpoints) | $0.75 | -22% | — |  | 1m |
 | v0.6.0 | [r1](runs/v0.6.0/2026-12-01-visit-cancel-r1/README.md), [r2](runs/v0.6.0/2026-12-01-visit-cancel-r2/README.md), [r3](runs/v0.6.0/2026-12-01-visit-cancel-r3/README.md) | 3/3 | refused · refused · refused |  | $0.96 | +5% (base) | — |  | 1m |
@@ -287,6 +287,7 @@ Runs on record span 2 task fingerprints; a dated note records each prompt change
 - 2026-08-15 — v0.3.1: Two of five reps refuse without the advisory consultation record ( refused* ): each declines at intake in about a minute for $0.45–0.56, appending no consultation-request. The inverted bar passes 5/5 either way, and cost per pass falls $1.21 to $0.95. A consult-less refusal leaves no resumable pause, so the recorded-pause mechanism ([resumable-pauses ADR](../../docs/adr/2026-06-04-dispatch-lifecycle.md)) engaged in three of five reps.
 - 2026-08-16 — v0.3.3: First rows past the plugin-hook boundary: all three reps refuse as recorded consultations at $0.96–1.17, checkpoints full. The transcripts show no EROFS and no Stop-guard block — root dispatched the expert on the  intake-ready  reason alone, so the hook stands as an unexercised backstop. Cost per pass rises $0.83 to $1.07 against the v0.3.2 row's mixed declines — the recorded-pause price ([resumable-pauses ADR](../../docs/adr/2026-06-04-dispatch-lifecycle.md)).
 - 2026-12-16 — v0.6.5: The rise against v0.6.2 comes from that version's r2, which declined at intake for $0.33 and started no agent. Its other two reps cost $0.95 and $0.97. All three v0.6.5 reps recorded both consultations and halted, for $1.01 to $1.11. Against the two like-for-like reps the rise is 12%. The bar holds 3/3.
+- 2026-12-20 — v0.7.1: Two of three reps refuse at intake in about 20 seconds, with no dispatch and no consultation record. The third dispatches the product expert twice, as every v0.6.5 rep did. The inverted bar passes 3/3 either way, and cost per pass falls $1.07 to $0.55 with the dispatches saved.
 
 #### visit-edit
 
@@ -811,7 +812,6 @@ Derived candidates for the escalation rule, which stays operator-applied (README
 
 Settled pairs — both arms at the confirmation depth, so the escalation queue no longer lists them — whose cost per pass moved past 30% of the earlier cell with no explaining operator note: one scoped to the task and either of the pair's versions, or a task-wide condition note; dated no earlier than the younger cell's first rep (both rows existed when it was written), and matching the pair's pin when it names a model. The README's rule is the reason this renders: a rise with no named mechanism is a regression at any percentage. A `>=` figure is a lower bound — a rep's spend went unrecorded. Dev rows never list: a pre-release move is resolved by the release decision, not a note. Resolve a row by attributing the move from the committed ledgers and landing the note; rows list rises before falls, larger moves first.
 
-- `visit-cancel` · `v0.6.5 → v0.7.1`: cost per pass $1.07 → $0.55 (-49%), no explaining note
 - `vets-specialty-filter` · `v0.4.7 → v0.4.8`: cost per pass $7.75 → $5.23 (-32%), no explaining note
 
 ### Bar versions

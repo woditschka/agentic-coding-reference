@@ -908,3 +908,13 @@ text = """
 Reviewers asked for 4.8 changes per run (0–14). Glossary updated in 6
 of 12 runs. Vet filter in the database query in every rep. Asked the experts mid-build in
 2 of 12 runs. Added a cache to its new vet query in 1 of 12 runs."""
+
+[[note]]
+date = 2026-12-20
+task = "visit-cancel"
+version = "v0.7.1"
+text = """
+Two of three reps refuse at intake in about 20 seconds, with no dispatch
+and no consultation record. The third dispatches the product expert
+twice, as every v0.6.5 rep did. The inverted bar passes 3/3 either way,
+and cost per pass falls $1.07 to $0.55 with the dispatches saved."""

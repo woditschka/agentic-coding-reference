@@ -254,6 +254,16 @@ class RecordSchema(unittest.TestCase):
         (error,) = timing_record.record_errors(record)
         self.assertIn("unexpected field 'fit'", error)
 
+    def test_a_record_without_an_agent_or_with_a_number_json_cannot_write_is_reported(
+        self,
+    ) -> None:
+        empty = timing_record.timing_record(self.reading)
+        empty["agents"] = []
+        self.assertTrue(timing_record.record_errors(empty))
+        unwritable = timing_record.timing_record(self.reading)
+        unwritable["request_coverage"] = float("nan")
+        self.assertTrue(timing_record.record_errors(unwritable))
+
     def test_a_histogram_that_breaks_a_relation_is_reported_with_its_role(self) -> None:
         record = timing_record.timing_record(self.reading)
         record["agents"][0]["request_seconds"]["count"] = 5
