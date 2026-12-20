@@ -243,3 +243,5 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-12-18** — Move the Mistral Vibe agents to Mistral 5 Flash, a preview model the project's Vibe config defines ([ADR](adr/2026-11-28-mistral-vibe-as-a-fourth-tool.md)).
 - **2026-12-18** — Let `codex-dev` follow the newest Codex CLI release, with a flag check in the image build ([ADR](adr/2026-12-12-codex-dev-confines-codex-cli.md)).
 - **2026-12-19** — Drop the experimental label from the Codex CLI target and state its evidence: 30 recorded eval runs cleared the bench's bar ([ADR](adr/2026-12-12-codex-cli-as-a-fifth-tool.md)).
+- **2026-12-19** — Record v0.7.1 on Claude Code, Codex CLI and Mistral Vibe: all 45 runs cleared the bar, with Vibe on Mistral 5 Flash ([ADR](adr/2026-12-14-the-bench-records-tagged-runs-on-codex-cli-and-mistral-vibe.md)).
+- **2026-12-20** — Record where each eval run's time went, per agent role: model, build, handoff, other tools and waiting, on all three tools.
