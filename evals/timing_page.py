@@ -29,11 +29,45 @@ SHAPE_BUCKETS = range(
 )
 SHAPE_MARKS = "▁▂▃▄▅▆▇█"
 SHAPE_EMPTY = "·"
-# The header states the span the marks cover: the lower bound of the first
-# range and the upper bound of the last.
+# The durations the header's scale names, in seconds. Seven ranges lie
+# between one tick and the next, so no label reaches its neighbour.
+SCALE_SECONDS = (1, 10, 100)
+
+
+SCALE_TICK = "│"
+# Between the labels the line holds the dot of the tick line: a viewer
+# collapses a run of spaces, and the labels would leave their ticks.
+SCALE_BLANK = SHAPE_EMPTY
+
+
+def _shape_scale() -> tuple[str, str]:
+    """Return the scale's two lines, one character per drawn range: the labels, and a tick under each."""
+    width = len(SHAPE_BUCKETS)
+    labels = [SCALE_BLANK] * width
+    ticks = [SHAPE_EMPTY] * width
+    for seconds in SCALE_SECONDS:
+        tick = bucket_index(seconds) - SHAPE_BUCKETS[0]
+        label = f"{seconds:g}"
+        start = tick - (len(label) - 1) // 2
+        taken = labels[max(start, 0) : start + len(label)]
+        if start < 0 or start + len(label) > width or set(taken) != {SCALE_BLANK}:
+            raise ValueError(
+                f"the scale label {label} runs past the drawn ranges or into its neighbour"
+            )
+        labels[start : start + len(label)] = label
+        ticks[tick] = SCALE_TICK
+    return "".join(labels), "".join(ticks)
+
+
+# A tick points at the mark that holds its duration. It stands under the
+# label's middle digit, or the one left of the middle: the 1 of 10.
+SHAPE_SCALE, SHAPE_TICKS = _shape_scale()
+# The header states the span the marks cover, the lower bound of the first
+# range and the upper bound of the last, and the scale below it.
 SHAPE_COLUMN = (
     f"histogram<br>{upper_bound(SHAPE_BUCKETS[0] - 1):.2g} to "
-    f"{upper_bound(SHAPE_BUCKETS[-1]):g} s"
+    f"{upper_bound(SHAPE_BUCKETS[-1]):g} s<br>`{SHAPE_SCALE}`"
+    f"<br>`{SHAPE_TICKS}`"
 )
 HEADING = "## Where the time went"
 METHOD_LINK = "[the timing record](../../../../timing.md)"
@@ -56,7 +90,9 @@ SPREAD_NOTE = (
     " carry, and **reasoning** the share of those the model spent reasoning."
     " **Median** and **90%** are estimates, within 41% of the measured value."
     " **Histogram** counts the timed requests by duration, one mark per"
-    f" range; two marks double the duration. `{ABSENT}` marks a figure that"
+    " range; two marks double the duration. Each vertical line in its"
+    " header points at the mark that holds the number of seconds above it."
+    f" `{ABSENT}` marks a figure that"
     " is not stated. How each figure is calculated, and what it cannot"
     f" carry: {METHOD_LINK}."
 )
@@ -222,7 +258,9 @@ def timing_section(record: object) -> list[str]:
     # that passes it holds nothing that could break a cell or the arithmetic.
     if not isinstance(record, dict) or record_errors(record):
         return []
-    alignment = ("---" if column in LEFT_COLUMNS else "---:" for column in COLUMNS)
+    # Left by name: a header cell is centred otherwise, and the scale in the
+    # histogram header must stand over the marks at any column width.
+    alignment = (":---" if column in LEFT_COLUMNS else "---:" for column in COLUMNS)
     return [
         "",
         HEADING,

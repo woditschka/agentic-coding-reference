@@ -177,7 +177,7 @@ The run page renders the record as **Where the time went**, one row per role.
 | histogram | the timed requests by duration, one mark per bucket |
 | failed requests, failed tool calls | the counts, or a dash where the tool's records state none |
 
-The histogram column draws buckets −3 to 15, 19 marks from 0.35 to 256 seconds, and its header states that span. The first mark also holds every shorter request, and the last every longer one. A mark's height is its bucket's share of the role's fullest bucket, so two rows compare in form alone, not in count. A dot is a bucket with no request.
+The histogram column draws buckets −3 to 15, 19 marks from 0.35 to 256 seconds, and its header states that span. Below the span the header holds a scale of two lines: `··1······10····100·` over `··│······│······│··`. Each vertical line points at the mark whose bucket holds the number of seconds above it, under the middle of the number or the digit left of it: 0.71 to 1 second, 8 to 11.3, and 90.5 to 128. The first mark also holds every shorter request, and the last every longer one. A mark's height is its bucket's share of the role's fullest bucket, so two rows compare in form alone, not in count. A dot is a bucket with no request.
 
 ```
 ···▅▆█▃▁·▁▁········

@@ -12,7 +12,7 @@ from timing_events import (
     TokenTotals,
     ToolCall,
 )
-from timing_page import ABSENT, HEADING, timing_section
+from timing_page import ABSENT, HEADING, SHAPE_SCALE, SHAPE_TICKS, timing_section
 from timing_record import timing_record
 
 START = 1_800_000_000.0
@@ -99,8 +99,39 @@ class TimingSection(unittest.TestCase):
     def test_the_drawn_column_is_headed_by_its_unit_and_range(self) -> None:
         section = timing_section(a_record(a_request(3.0, OUTPUT_TOKENS)))
         self.assertTrue(
-            any("| histogram<br>0.35 to 256 s |" in line for line in section)
+            any(
+                "| histogram<br>0.35 to 256 s<br>`··1······10····100·`"
+                "<br>`··│······│······│··` |" in line
+                for line in section
+            )
         )
+
+    def test_each_scale_label_has_its_middle_or_left_of_middle_digit_over_its_tick(
+        self,
+    ) -> None:
+        for seconds in (1.0, 10.0, 100.0):
+            row = the_row(a_record(a_request(seconds, OUTPUT_TOKENS)))
+            drawn = row[13].strip("`").index("█")
+            label = f"{seconds:g}"
+            start = drawn - (len(label) - 1) // 2
+            self.assertEqual(SHAPE_SCALE[start : start + len(label)], label, seconds)
+            self.assertEqual(SHAPE_SCALE[drawn], label[(len(label) - 1) // 2], seconds)
+            self.assertEqual(SHAPE_TICKS[drawn], "│", seconds)
+        self.assertEqual(SHAPE_TICKS.count("│"), 3)
+
+    def test_the_label_line_holds_a_dot_wherever_it_holds_no_label(self) -> None:
+        # A run of spaces collapses in a viewer, and the labels leave their ticks.
+        self.assertEqual(set(SHAPE_SCALE) - set("01"), {"·"})
+
+    def test_the_histogram_column_is_aligned_left_in_the_delimiter_row(self) -> None:
+        section = timing_section(a_record(a_request(3.0, OUTPUT_TOKENS)))
+        delimiters = next(line for line in section if line.startswith("|:---"))
+        self.assertEqual(delimiters.strip("|").split("|")[13], ":---")
+
+    def test_the_scale_is_as_wide_as_the_marks(self) -> None:
+        row = the_row(a_record(a_request(3.0, OUTPUT_TOKENS)))
+        self.assertEqual(len(SHAPE_SCALE), len(row[13].strip("`")))
+        self.assertEqual(len(SHAPE_TICKS), len(row[13].strip("`")))
 
     def test_a_request_beyond_the_drawn_ranges_is_drawn_in_the_last(self) -> None:
         row = the_row(a_record(a_request(4000.0, OUTPUT_TOKENS)))

@@ -363,8 +363,8 @@ One row per agent transcript, spend-heaviest first. Full token and per-stage fig
 
 Seconds per agent role, in the order the roles first started. **Model** is the time from each request to its response. Roles run beside one another and a parent waits for its agents, so the columns add up to more than the run's elapsed time.
 
-| agent | sessions | requests | model | build and test | handoff | other tools | waiting | output tokens | timed | reasoning | median | 90% | histogram<br>0.35 to 256 s | failed requests | failed tool calls |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|
+| agent | sessions | requests | model | build and test | handoff | other tools | waiting | output tokens | timed | reasoning | median | 90% | histogram<br>0.35 to 256 s<br>`··1······10····100·`<br>`··│······│······│··` | failed requests | failed tool calls |
+|:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|:---|---:|---:|
 | `(parent)` | 1 | 31 | 1m 10s | 42s | 2.5s | 0.0s | 6m 29s | 6,624 | 100% | 8% | 1.7s | 3.5s | `··▃▇█▆▃▂··▂········` | 0 | 0 |
 | `product-requirements-expert` | 1 | 9 | 56s | 0.0s | 0.5s | 0.2s | 0.0s | 6,139 | 100% | 44% | — | — | `····▆▃·▃▆█·········` | 0 | 0 |
 | `system-design-expert` | 1 | 11 | 57s | 0.0s | 0.5s | 0.5s | 0.0s | 6,263 | 100% | 24% | 2.7s | 11s | `····▂█▂·▂▄▂········` | 0 | 0 |
@@ -375,7 +375,7 @@ Seconds per agent role, in the order the roles first started. **Model** is the t
 | `doc-reviewer` | 1 | 5 | 13s | 0.0s | 0.8s | 0.2s | 0.0s | 1,499 | 100% | 13% | — | — | `··▅··█▅▅···········` | 0 | 0 |
 | `change-grader` | 1 | 6 | 50s | 0.2s | 0.3s | 0.6s | 0.0s | 5,911 | 100% | 35% | — | — | `····▅·█··▅▅▅·······` | 0 | 0 |
 
-**Timed** is the share of the role's output tokens its timed requests carry, and **reasoning** the share of those the model spent reasoning. **Median** and **90%** are estimates, within 41% of the measured value. **Histogram** counts the timed requests by duration, one mark per range; two marks double the duration. `—` marks a figure that is not stated. How each figure is calculated, and what it cannot carry: [the timing record](../../../../timing.md).
+**Timed** is the share of the role's output tokens its timed requests carry, and **reasoning** the share of those the model spent reasoning. **Median** and **90%** are estimates, within 41% of the measured value. **Histogram** counts the timed requests by duration, one mark per range; two marks double the duration. Each vertical line in its header points at the mark that holds the number of seconds above it. `—` marks a figure that is not stated. How each figure is calculated, and what it cannot carry: [the timing record](../../../../timing.md).
 
 ## Artifacts
 
