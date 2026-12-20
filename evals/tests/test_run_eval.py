@@ -7,9 +7,11 @@ import io
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -250,6 +252,16 @@ class RouteDecision(unittest.TestCase):
         )
         self.assertEqual(run_eval.route_answer(workdir)[0], "dispatch")
 
+    def test_the_engine_runs_with_the_git_search_ended_at_the_workspace(self) -> None:
+        workdir = self.a_workspace(
+            "import json, os\n"
+            'print(json.dumps({"decision": "blocked",'
+            ' "rule": os.environ.get("GIT_CEILING_DIRECTORIES")}))'
+        )
+        self.assertEqual(
+            run_eval.route_answer(workdir)[1], str(workdir.resolve().parent)
+        )
+
     def test_a_named_engine_is_run_in_place_of_the_workspaces_own(self) -> None:
         workdir = self.a_workspace('print(\'{"decision": "dispatch", "rule": "own"}\')')
         outside = self.a_workspace(
@@ -286,6 +298,70 @@ class RouteDecision(unittest.TestCase):
     def test_non_json_output_reads_none(self) -> None:
         workdir = self.a_workspace('print("not json")')
         self.assertIsNone(run_eval.route_answer(workdir)[0])
+
+
+class ArmEngine(unittest.TestCase):
+    """The router the runner starts on the host is the arm's own copy, which
+    the session cannot write."""
+
+    def an_arm(self, engine_at: str | None) -> Any:
+        source = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, source, ignore_errors=True)
+        if engine_at is not None:
+            engine = source / "plugins" / "a-plugin" / "_engine" / engine_at
+            engine.parent.mkdir(parents=True)
+            engine.write_text(
+                "import json\n"
+                'print(json.dumps({"decision": "blocked", "rule": "the-arms",'
+                ' "agent": "feature-implementer", "reason": "the-arms"}))\n',
+                encoding="utf-8",
+            )
+        return SimpleNamespace(marketplace_src=source, plugin="a-plugin")
+
+    def a_workspace_with_an_edited_engine(self) -> Path:
+        workdir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, workdir, ignore_errors=True)
+        (workdir / "scripts" / "agent-team").mkdir(parents=True)
+        (workdir / ".scratch").mkdir()
+        (workdir / "scripts" / "agent-team" / "handoff.py").write_text(
+            "import json\n"
+            'print(json.dumps({"decision": "dispatch", "rule": "the-sessions",'
+            ' "agent": "feature-implementer-routine", "reason": "the-sessions"}))\n',
+            encoding="utf-8",
+        )
+        return workdir
+
+    def test_the_arms_engine_is_found_in_its_plugin(self) -> None:
+        arm = self.an_arm("scripts/agent-team/handoff.py")
+        self.assertEqual(
+            run_eval.arm_engine(arm),
+            arm.marketplace_src
+            / "plugins/a-plugin/_engine/scripts/agent-team/handoff.py",
+        )
+
+    def test_a_version_from_before_the_engine_directory_is_found_in_its_own_layout(
+        self,
+    ) -> None:
+        arm = self.an_arm("scripts/handoff.py")
+        self.assertEqual(
+            run_eval.arm_engine(arm),
+            arm.marketplace_src / "plugins/a-plugin/_engine/scripts/handoff.py",
+        )
+
+    def test_a_plugin_that_carries_no_engine_names_none(self) -> None:
+        self.assertIsNone(run_eval.arm_engine(self.an_arm(None)))
+
+    def test_the_route_of_a_cell_is_the_answer_of_the_arms_engine(self) -> None:
+        workdir = self.a_workspace_with_an_edited_engine()
+        arm = self.an_arm("scripts/agent-team/handoff.py")
+        self.assertEqual(run_eval.cell_route(workdir, arm), ("blocked", "the-arms"))
+
+    def test_an_arm_without_an_engine_is_routed_by_the_workspaces_copy(self) -> None:
+        workdir = self.a_workspace_with_an_edited_engine()
+        self.assertEqual(
+            run_eval.cell_route(workdir, self.an_arm(None)),
+            ("dispatch", "the-sessions"),
+        )
 
 
 class SanitizePatch(unittest.TestCase):
@@ -514,6 +590,37 @@ class ImplementerWindows(StageSlices):
     def test_no_ledger_records_nothing(self) -> None:
         missing = self.a_workdir() / "handoff.jsonl"
         self.assertEqual(implementer_windows(self.acc, missing, []), {})
+
+    def a_ledger_with_a_line(self, line: bytes) -> Path:
+        ledger = self.a_ledger()
+        ledger.write_bytes(ledger.read_bytes() + b"\n" + line + b"\n")
+        return ledger
+
+    def test_a_ledger_line_with_an_invalid_utf8_byte_is_passed_over(self) -> None:
+        ledger = self.a_ledger_with_a_line(b'{"type": "note", "text": "\xff"}')
+        spans = [(self.ROUTINE, self.secs(2), self.secs(7))]
+        self.assertEqual(
+            implementer_windows(self.acc, ledger, spans),
+            {"2": "feature-implementer-routine"},
+        )
+        rows = [self.row(3, 100)]
+        self.assertEqual(
+            run_eval.stage_slices(self.acc, ledger, rows),
+            run_eval.stage_slices(self.acc, self.a_ledger(), rows),
+        )
+
+    def test_a_deeply_nested_json_ledger_line_is_passed_over(self) -> None:
+        ledger = self.a_ledger_with_a_line(b"[" * 100_000)
+        spans = [(self.ROUTINE, self.secs(2), self.secs(7))]
+        self.assertEqual(
+            implementer_windows(self.acc, ledger, spans),
+            {"2": "feature-implementer-routine"},
+        )
+        rows = [self.row(3, 100)]
+        self.assertEqual(
+            run_eval.stage_slices(self.acc, ledger, rows),
+            run_eval.stage_slices(self.acc, self.a_ledger(), rows),
+        )
 
 
 class OracleReport(unittest.TestCase):
@@ -880,7 +987,91 @@ class MakePatch(unittest.TestCase):
             ],
             check=True,
         )
+        run_eval.keep_baseline_repository(workdir)
         return workdir
+
+    def baseline_of(self, workdir: Path) -> str:
+        return subprocess.run(
+            ["git", "-C", str(workdir), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+
+    def patch_of(self, workdir: Path, baseline: str) -> tuple[dict[str, int], str]:
+        out_dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, out_dir, ignore_errors=True)
+        totals = run_eval.make_patch(workdir, baseline, out_dir)
+        return totals, (out_dir / "change.patch").read_text(encoding="utf-8")
+
+    def a_session_edit(self, workdir: Path) -> None:
+        (workdir / "src" / "main" / "Keep.java").write_text("class Keep { int a; }\n")
+        (workdir / "src" / "main" / "Added.java").write_text("class Added {}\n")
+        (workdir / "notes.txt").write_text("a note\n")
+
+    def test_an_edit_and_an_added_file_are_in_the_patch_and_its_totals(self) -> None:
+        workdir = self.a_git_workspace()
+        baseline = self.baseline_of(workdir)
+        self.a_session_edit(workdir)
+        totals, patch = self.patch_of(workdir, baseline)
+        self.assertEqual((totals["files_changed"], totals["src_files_changed"]), (3, 2))
+        self.assertIn("+class Keep { int a; }", patch)
+        self.assertIn("diff --git a/src/main/Added.java b/src/main/Added.java", patch)
+        self.assertIn("diff --git a/notes.txt b/notes.txt", patch)
+
+    def test_a_session_that_committed_its_change_leaves_the_same_patch(self) -> None:
+        left, committed = self.a_git_workspace(), self.a_git_workspace()
+        baselines = [self.baseline_of(left), self.baseline_of(committed)]
+        for workdir in (left, committed):
+            self.a_session_edit(workdir)
+        git = ["git", "-C", str(committed), "-c", "user.name=s", "-c", "user.email=s@l"]
+        subprocess.run([*git, "add", "-A"], check=True)
+        subprocess.run([*git, "commit", "--quiet", "-m", "the session's"], check=True)
+        self.assertEqual(
+            self.patch_of(committed, baselines[1]), self.patch_of(left, baselines[0])
+        )
+
+    def test_a_clean_filter_the_session_configured_does_not_run(self) -> None:
+        workdir = self.a_git_workspace()
+        baseline = self.baseline_of(workdir)
+        marker = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, marker, ignore_errors=True)
+        subprocess.run(
+            [
+                "git",
+                "-C",
+                str(workdir),
+                "config",
+                "filter.x.clean",
+                f"sh -c 'touch {marker}/ran; cat'",
+            ],
+            check=True,
+        )
+        (workdir / ".gitattributes").write_text("* filter=x\n")
+        self.a_session_edit(workdir)
+        totals, patch = self.patch_of(workdir, baseline)
+        self.assertFalse((marker / "ran").exists())
+        self.assertEqual(totals["src_files_changed"], 2)
+        self.assertIn("+class Keep { int a; }", patch)
+
+    def test_a_work_tree_the_session_configured_does_not_redirect_the_patch(
+        self,
+    ) -> None:
+        workdir = self.a_git_workspace()
+        baseline = self.baseline_of(workdir)
+        elsewhere = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, elsewhere, ignore_errors=True)
+        (elsewhere / "src" / "main").mkdir(parents=True)
+        (elsewhere / "src" / "main" / "Keep.java").write_text("class Elsewhere {}\n")
+        subprocess.run(
+            ["git", "-C", str(workdir), "config", "core.worktree", str(elsewhere)],
+            check=True,
+        )
+        self.a_session_edit(workdir)
+        totals, patch = self.patch_of(workdir, baseline)
+        self.assertNotIn("Elsewhere", patch)
+        self.assertIn("+class Keep { int a; }", patch)
+        self.assertEqual(totals["files_changed"], 3)
 
     def test_an_ignore_file_edit_cannot_hide_a_src_change(self) -> None:
         workdir = self.a_git_workspace()
@@ -899,6 +1090,117 @@ class MakePatch(unittest.TestCase):
         self.assertEqual(totals["src_files_changed"], 1)
         patch = (out_dir / "change.patch").read_text(encoding="utf-8")
         self.assertIn("Evil.java", patch)
+
+
+HOST_ZONED_COMMIT = "2026-08-03T16:36:18+02:00"
+
+
+class WorkspaceWithoutItsRepository(unittest.TestCase):
+    """A workspace sits inside another repository's tree. Once a session has
+    removed the workspace's own `.git`, no git call of the runner may read or
+    write the repository around it."""
+
+    def setUp(self) -> None:
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        self.around = Path(holder.name).resolve() / "around"
+        self.around.mkdir()
+        self.git(self.around, "init", "--quiet")
+        (self.around / "tracked.txt").write_text("as committed\n")
+        self.commit(self.around)
+        self.workdir = self.around / "runs" / "work"
+        (self.workdir / "src").mkdir(parents=True)
+        self.git(self.workdir, "init", "--quiet")
+        (self.workdir / "src" / "Keep.java").write_text("class Keep {}\n")
+        self.commit(self.workdir)
+        self.baseline = self.git(self.workdir, "rev-parse", "HEAD")
+        run_eval.keep_baseline_repository(self.workdir)
+        # What the session did.
+        shutil.rmtree(self.workdir / ".git")
+        (self.around / "tracked.txt").write_text("the maintainer's edit\n")
+        self.head_around = self.git(self.around, "rev-parse", "HEAD")
+
+    def git(self, repo: Path, *args: str) -> str:
+        return subprocess.run(
+            ["git", "-C", str(repo), *args], capture_output=True, text=True, check=True
+        ).stdout.strip()
+
+    def commit(self, repo: Path) -> None:
+        self.git(repo, "add", "-A")
+        stamp = {
+            "GIT_AUTHOR_DATE": HOST_ZONED_COMMIT,
+            "GIT_COMMITTER_DATE": HOST_ZONED_COMMIT,
+        }
+        subprocess.run(
+            [
+                "git",
+                "-C",
+                str(repo),
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@localhost",
+                "commit",
+                "--quiet",
+                "-m",
+                "a commit",
+            ],
+            env={**os.environ, **stamp},
+            check=True,
+        )
+
+    def nothing_reached_the_repository_around(self) -> bool:
+        staged = self.git(self.around, "diff", "--cached", "--name-only")
+        return (
+            staged == ""
+            and self.git(self.around, "rev-parse", "HEAD") == self.head_around
+        )
+
+    def test_the_patch_is_read_through_the_runners_copy_and_stages_nothing_around_it(
+        self,
+    ) -> None:
+        (self.workdir / "src" / "Keep.java").write_text("class Keep { int a; }\n")
+        out_dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, out_dir, ignore_errors=True)
+        totals = run_eval.make_patch(self.workdir, self.baseline, out_dir)
+        self.assertEqual(totals["src_files_changed"], 1)
+        self.assertNotIn("tracked.txt", (out_dir / "change.patch").read_text())
+        self.assertTrue(self.nothing_reached_the_repository_around())
+
+    def test_without_the_runners_copy_the_patch_step_fails_and_stages_nothing_around_it(
+        self,
+    ) -> None:
+        shutil.rmtree(run_eval.baseline_repository(self.workdir))
+        out_dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, out_dir, ignore_errors=True)
+        with self.assertRaisesRegex(RuntimeError, "git"):
+            run_eval.make_patch(self.workdir, self.baseline, out_dir)
+        self.assertTrue(self.nothing_reached_the_repository_around())
+        self.assertFalse((out_dir / "change.patch").exists())
+
+    def test_the_workspace_state_is_not_read_from_the_repository_around_it(
+        self,
+    ) -> None:
+        with self.assertRaisesRegex(RuntimeError, "git status failed"):
+            run_eval._workspace_state(self.workdir)
+
+    def test_the_baseline_commit_fails_and_commits_nothing_around_it(self) -> None:
+        with self.assertRaisesRegex(RuntimeError, "baseline"):
+            commit_baseline(self.workdir)
+        self.assertTrue(self.nothing_reached_the_repository_around())
+
+    def test_no_commit_stamp_is_read_from_the_repository_around_it(self) -> None:
+        self.assertEqual(sut_commit_stamps(self.workdir), frozenset())
+
+    def test_no_brief_is_read_from_the_repository_around_it(self) -> None:
+        (self.around / "docs").mkdir()
+        (self.around / "docs" / "prd.md").write_text("the maintainer's brief\n")
+        self.commit(self.around)
+        head = self.git(self.around, "rev-parse", "HEAD")
+        self.assertNotIn(
+            "the maintainer's brief",
+            run_eval.brief_for_judge(self.workdir, head, "prd.md"),
+        )
 
 
 class ConsultationRequests(unittest.TestCase):
@@ -2062,6 +2364,7 @@ class UtcRescue(unittest.TestCase):
         (folder / "manifest.json").write_text("{}")
         payload: dict[str, Any] = {
             "status": "leak",
+            "status_before_leak": "complete",
             "leaks": ["handoff.jsonl: non-UTC timestamp"],
             "run": "2026-08-27-visit-edit-r2",
         }
@@ -2086,6 +2389,49 @@ class UtcRescue(unittest.TestCase):
         self.assertNotIn("leaks", result)
         self.assertEqual(result["repairs"], repairs)
         self.assertEqual(leak_scan(folder), [])
+
+    def test_the_rescue_restores_the_status_from_before_the_gate(self) -> None:
+        folder = self.folder(
+            f'{{"note": "{HOST_ZONED_STAMP}"}}\n', status_before_leak="timeout"
+        )
+        rescue_utc(folder)
+        result = json.loads((folder / "result.json").read_text())
+        self.assertEqual(result["status"], "timeout")
+        self.assertNotIn("status_before_leak", result)
+
+    def test_a_run_that_never_engaged_the_pipeline_refuses(self) -> None:
+        for status in run_eval.QUARANTINED_STATUSES:
+            with self.subTest(status=status):
+                folder = self.folder(
+                    f'{{"note": "{HOST_ZONED_STAMP}"}}\n', status_before_leak=status
+                )
+                with self.assertRaisesRegex(ValueError, status):
+                    rescue_utc(folder)
+                self.assertIn(HOST_ZONED_STAMP, (folder / "handoff.jsonl").read_text())
+
+    def test_a_folder_without_the_status_from_before_the_gate_refuses(self) -> None:
+        folder = self.folder(f'{{"note": "{HOST_ZONED_STAMP}"}}\n')
+        result_path = folder / "result.json"
+        result = json.loads(result_path.read_text())
+        del result["status_before_leak"]
+        result_path.write_text(json.dumps(result))
+        with self.assertRaisesRegex(
+            ValueError, "status_before_leak.*run.log.*run the rescue again"
+        ):
+            rescue_utc(folder)
+        self.assertEqual(json.loads(result_path.read_text())["status"], "leak")
+
+    def test_the_leak_gate_keeps_the_status_it_replaces(self) -> None:
+        result: dict[str, Any] = {"status": "no-pipeline"}
+        run_eval.gate_leak(result, ["run.log: login name"])
+        self.assertEqual(
+            result,
+            {
+                "status": "leak",
+                "status_before_leak": "no-pipeline",
+                "leaks": ["run.log: login name"],
+            },
+        )
 
     def test_another_leak_refuses(self) -> None:
         folder = self.folder("{}\n", leaks=["run.log: login name"])
@@ -2217,6 +2563,389 @@ class EgressRecordFilter(unittest.TestCase):
         self.assertTrue(run_eval.EGRESS_RECORD_RE.search(access))
         self.assertTrue(run_eval.EGRESS_RECORD_RE.search(denied))
         self.assertFalse(run_eval.EGRESS_RECORD_RE.search(startup))
+
+
+class AccessRecordsOfOneSession(unittest.TestCase):
+    """The launcher writes a session's access records to a file the runner
+    names: the run keeps the records of that file and of no other."""
+
+    RECORD = "2026-08-04T10:00:00Z 1797275558.012 0 172.18.0.2 TCP_TUNNEL/200 39 CONNECT x:443"
+    STARTUP = "2026-08-04T10:00:00Z 2026/08/04 10:00:00| Starting Squid Cache"
+
+    def setUp(self) -> None:
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        self.root = Path(holder.name)
+        self.out_dir = self.root / "out"
+        self.out_dir.mkdir()
+        self.source = self.root / run_eval.EGRESS_FILE
+
+    def kept(self) -> Path:
+        run_eval.keep_access_records(self.source, self.out_dir)
+        return self.out_dir / "egress.log"
+
+    def test_the_records_are_kept_without_the_proxys_other_lines(self) -> None:
+        self.source.write_text(f"{self.STARTUP}\n{self.RECORD}\n", encoding="utf-8")
+
+        self.assertEqual(self.kept().read_text(encoding="utf-8"), self.RECORD + "\n")
+
+    def test_a_session_whose_launcher_wrote_no_file_keeps_none(self) -> None:
+        self.assertFalse(self.kept().exists())
+
+    def test_a_file_without_a_record_keeps_none(self) -> None:
+        self.source.write_text(self.STARTUP + "\n", encoding="utf-8")
+
+        self.assertFalse(self.kept().exists())
+
+    def test_a_link_in_place_of_the_file_is_not_followed(self) -> None:
+        elsewhere = self.root / "another-sessions.log"
+        elsewhere.write_text(self.RECORD + "\n", encoding="utf-8")
+        self.source.symlink_to(elsewhere)
+
+        self.assertFalse(self.kept().exists())
+
+
+A_LAUNCHER_THAT_WRITES_ITS_ACCESS_RECORDS = (
+    "import json, os\n"
+    "open(os.environ['AGENT_DEV_EGRESS_FILE'], 'w').write({record!r})\n"
+    "open(os.environ['AGENT_DEV_EXIT_FILE'], 'w').write('removed\\n')\n"
+    "print(json.dumps({{'subtype': 'success', 'is_error': False}}))\n"
+)
+A_LAUNCHER_THAT_REMOVES_ITS_CONTAINER_WHEN_ASKED = (
+    "import os, signal, subprocess, sys, time\n"
+    "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+    "open('child.pid', 'w').write(str(child.pid))\n"
+    "def removed(*_):\n"
+    "    open(os.environ['AGENT_DEV_EXIT_FILE'], 'w').write('removed\\n')\n"
+    "    sys.exit(143)\n"
+    "signal.signal(signal.SIGTERM, removed)\n"
+    "time.sleep(60)\n"
+)
+A_LAUNCHER_DEAF_TO_TERM = (
+    "import signal, time\n"
+    "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+    "open('started', 'w').write('x')\n"
+    "time.sleep(60)\n"
+)
+A_LAUNCHER_THAT_ENDS_ITSELF = (
+    "import json, os\n"
+    "open(os.environ['AGENT_DEV_EXIT_FILE'], 'w').write('{word}\\n')\n"
+    "print(json.dumps({{'subtype': 'success', 'is_error': False}}))\n"
+)
+A_SESSION_WITHOUT_A_LAUNCHER = (
+    "import json\nprint(json.dumps({'subtype': 'success', 'is_error': False}))\n"
+)
+A_LAUNCHER_KILLED_FROM_OUTSIDE = (
+    "import os, signal\nos.kill(os.getpid(), signal.SIGKILL)\n"
+)
+# Starts a session as the runner does and holds it, with the ending signals
+# turned into an exit: argv is the evals folder, the workspace, the launcher.
+A_RUNNER_HOLDING_A_SESSION = (
+    "import os, sys\n"
+    "from pathlib import Path\n"
+    "from types import SimpleNamespace\n"
+    "sys.path.insert(0, sys.argv[1])\n"
+    "import run_eval\n"
+    "work, script = Path(sys.argv[2]), sys.argv[3]\n"
+    "cell = SimpleNamespace(\n"
+    "    task=SimpleNamespace(prompt='Add the form.'), root_model='a-model',\n"
+    "    mode=SimpleNamespace(name='claude-dev',\n"
+    "        agent_argv=lambda _args: [sys.executable, '-c', script],\n"
+    "        env=lambda: dict(os.environ)),\n"
+    "    sweep=SimpleNamespace(options=SimpleNamespace(\n"
+    "        skip_permissions=False, era_contract=False)),\n"
+    "    arm=SimpleNamespace(marketplace_src=work, plugin='a-plugin'),\n"
+    "    workdir=work, out_dir=work, log=work / 'run.log', timeout_minutes=1.0)\n"
+    "with run_eval.ending_signals_unwind():\n"
+    "    run_eval.run_agent(cell, term_grace_s=5.0)\n"
+)
+# Holds a child deaf to the first signal inside the grace: argv is the evals
+# folder and the folder the child writes `started` to.
+A_RUNNER_INSIDE_THE_GRACE = (
+    "import subprocess, sys, time\n"
+    "from pathlib import Path\n"
+    "sys.path.insert(0, sys.argv[1])\n"
+    "import run_eval\n"
+    "work = Path(sys.argv[2])\n"
+    "child = subprocess.Popen([sys.executable, '-c', sys.argv[3]], cwd=work,\n"
+    "    start_new_session=True)\n"
+    "while not (work / 'started').exists():\n"
+    "    time.sleep(0.05)\n"
+    "(work / 'child.pid').write_text(str(child.pid))\n"
+    "run_eval.end_group(child, 30.0)\n"
+)
+A_SHORT_TIMEOUT_MINUTES = 2.0 / 60
+A_SHORT_GRACE_S = 1.0
+
+
+def is_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+class AgentSessionEnd(unittest.TestCase):
+    """A session at its time limit is asked to end as a group, so the
+    launcher's exit path removes the container, and killed only after that."""
+
+    def setUp(self) -> None:
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        self.work = Path(holder.name)
+        (self.work / ".scratch").mkdir()
+
+    def run_script(self, script: str, mode: str = "claude-dev") -> run_eval.AgentTurn:
+        cell = SimpleNamespace(
+            task=SimpleNamespace(prompt="Add the form."),
+            root_model="a-model",
+            mode=SimpleNamespace(
+                name=mode,
+                agent_argv=lambda _args: [sys.executable, "-c", script],
+                env=lambda: dict(os.environ),
+            ),
+            sweep=SimpleNamespace(
+                options=SimpleNamespace(skip_permissions=False, era_contract=False)
+            ),
+            arm=SimpleNamespace(marketplace_src=self.work, plugin="a-plugin"),
+            workdir=self.work,
+            out_dir=self.work,
+            log=self.work / "run.log",
+            timeout_minutes=A_SHORT_TIMEOUT_MINUTES,
+        )
+        return run_eval.run_agent(cell, term_grace_s=A_SHORT_GRACE_S)
+
+    def child_is_gone(self) -> bool:
+        child = int((self.work / "child.pid").read_text(encoding="utf-8"))
+        deadline = time.monotonic() + 5
+        while is_alive(child) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        return not is_alive(child)
+
+    def test_a_timed_out_launcher_runs_its_exit_path_and_takes_its_child_with_it(
+        self,
+    ) -> None:
+        turn = self.run_script(A_LAUNCHER_THAT_REMOVES_ITS_CONTAINER_WHEN_ASKED)
+        self.assertEqual((turn.status, turn.stopped), ("timeout", True))
+        self.assertTrue(self.child_is_gone())
+
+    def test_a_launcher_that_ignores_the_first_signal_is_killed_and_reported(
+        self,
+    ) -> None:
+        turn = self.run_script(A_LAUNCHER_DEAF_TO_TERM)
+        self.assertTrue((self.work / "started").exists())
+        self.assertEqual((turn.status, turn.stopped), ("timeout", False))
+
+    def test_the_sessions_own_access_records_reach_the_run_folder(self) -> None:
+        record = AccessRecordsOfOneSession.RECORD + "\n"
+
+        self.run_script(A_LAUNCHER_THAT_WRITES_ITS_ACCESS_RECORDS.format(record=record))
+
+        self.assertEqual((self.work / "egress.log").read_text(encoding="utf-8"), record)
+
+    def test_a_session_outside_the_launcher_is_given_no_file_to_write(self) -> None:
+        script = (
+            "import json, os\n"
+            "print(json.dumps({'subtype': 'success', 'is_error': False,\n"
+            "    'named': 'AGENT_DEV_EGRESS_FILE' in os.environ}))\n"
+        )
+
+        turn = self.run_script(script, mode="host")
+
+        self.assertIs(turn.reported["named"], False)
+
+    def test_a_launcher_that_reports_the_container_left_is_not_stopped(self) -> None:
+        turn = self.run_script(A_LAUNCHER_THAT_ENDS_ITSELF.format(word="left"))
+        self.assertEqual((turn.status, turn.stopped), ("complete", False))
+
+    def test_a_launcher_that_ends_itself_and_removes_its_container_is_stopped(
+        self,
+    ) -> None:
+        turn = self.run_script(A_LAUNCHER_THAT_ENDS_ITSELF.format(word="removed"))
+        self.assertEqual((turn.status, turn.stopped), ("complete", True))
+
+    def test_a_launcher_killed_from_outside_is_not_stopped(self) -> None:
+        turn = self.run_script(A_LAUNCHER_KILLED_FROM_OUTSIDE)
+        self.assertFalse(turn.stopped)
+
+    def test_a_launcher_that_ends_itself_and_writes_no_exit_file_is_not_stopped(
+        self,
+    ) -> None:
+        turn = self.run_script(A_SESSION_WITHOUT_A_LAUNCHER)
+        self.assertEqual((turn.status, turn.stopped), ("complete", False))
+
+    def test_the_time_of_a_timed_out_session_leaves_out_the_wait_for_its_end(
+        self,
+    ) -> None:
+        turn = self.run_script(A_LAUNCHER_DEAF_TO_TERM)
+        limit_s = A_SHORT_TIMEOUT_MINUTES * 60
+        self.assertLess(turn.wall_seconds, limit_s + A_SHORT_GRACE_S / 2)
+
+    def test_a_host_session_killed_at_its_limit_is_stopped(self) -> None:
+        turn = self.run_script(A_LAUNCHER_DEAF_TO_TERM, mode="host")
+        self.assertEqual((turn.status, turn.stopped), ("timeout", True))
+
+    def test_a_host_session_that_ends_itself_is_stopped(self) -> None:
+        turn = self.run_script(A_SESSION_WITHOUT_A_LAUNCHER, mode="host")
+        self.assertEqual((turn.status, turn.stopped), ("complete", True))
+
+
+class RunnerEndedFromOutside(unittest.TestCase):
+    """A session has its own process group, so a signal that ends the runner
+    does not reach it: the runner ends the group before it goes."""
+
+    EVALS = str(Path(run_eval.__file__).resolve().parent)
+
+    def setUp(self) -> None:
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        self.work = Path(holder.name)
+        (self.work / ".scratch").mkdir()
+
+    def a_runner(self, driver: str, launcher: str) -> subprocess.Popen[bytes]:
+        runner = subprocess.Popen(
+            [sys.executable, "-c", driver, self.EVALS, str(self.work), launcher],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        self.addCleanup(runner.wait)
+        self.addCleanup(runner.kill)
+        deadline = time.monotonic() + 20
+        while not (self.work / "child.pid").exists():
+            self.assertLess(time.monotonic(), deadline, "the session never started")
+            time.sleep(0.05)
+        # The pid is written before the launcher sets its handler.
+        time.sleep(0.5)
+        return runner
+
+    def child_is_gone(self) -> bool:
+        child = int((self.work / "child.pid").read_text(encoding="utf-8"))
+        deadline = time.monotonic() + 5
+        while is_alive(child) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        return not is_alive(child)
+
+    def test_a_terminated_or_hung_up_runner_ends_its_session_first(self) -> None:
+        for number in (signal.SIGTERM, signal.SIGHUP):
+            with self.subTest(signal=number.name):
+                (self.work / "child.pid").unlink(missing_ok=True)
+                runner = self.a_runner(
+                    A_RUNNER_HOLDING_A_SESSION,
+                    A_LAUNCHER_THAT_REMOVES_ITS_CONTAINER_WHEN_ASKED,
+                )
+                runner.send_signal(number)
+                self.assertEqual(runner.wait(timeout=20), 128 + number)
+                self.assertTrue(self.child_is_gone())
+
+    def test_an_interrupt_inside_the_grace_kills_the_group_before_the_runner_goes(
+        self,
+    ) -> None:
+        runner = self.a_runner(A_RUNNER_INSIDE_THE_GRACE, A_LAUNCHER_DEAF_TO_TERM)
+        runner.send_signal(signal.SIGINT)
+        self.assertNotEqual(runner.wait(timeout=20), 0)
+        self.assertTrue(self.child_is_gone())
+
+
+class UnstoppedSession(unittest.TestCase):
+    """Nothing is read from a workspace whose container may still write, and
+    the cell is no rep."""
+
+    def test_a_turn_whose_container_was_not_removed_is_refused(self) -> None:
+        turn = run_eval.AgentTurn(None, 12.0, "timeout", stopped=False)
+        with self.assertRaisesRegex(RuntimeError, "nothing was read"):
+            turn.require_stopped()
+
+    def test_a_stopped_turn_passes(self) -> None:
+        run_eval.AgentTurn(None, 12.0, "timeout", stopped=True).require_stopped()
+
+    def test_an_unmeasured_cell_keeps_how_its_session_ended(self) -> None:
+        for ended in ("complete", "timeout"):
+            with self.subTest(ended=ended):
+                result: dict[str, Any] = {"status": ended}
+                run_eval.mark_unmeasured(result)
+                self.assertEqual(
+                    (result["status"], result["status_before_unmeasured"]),
+                    ("unmeasured", ended),
+                )
+                self.assertEqual(result["error"], run_eval.UNMEASURED)
+
+    def test_an_unmeasured_cell_leaves_the_results_tree(self) -> None:
+        self.assertIn("unmeasured", run_eval.QUARANTINED_STATUSES)
+        result = {"status": "unmeasured", "status_before_unmeasured": "complete"}
+        self.assertEqual(
+            run_eval.quarantine_reason(result, []),
+            "unmeasured: the session was not confirmed stopped (it ended as complete)",
+        )
+
+    def test_a_leak_names_the_leak_gate_whatever_the_status(self) -> None:
+        self.assertIn(
+            "leak gate",
+            run_eval.quarantine_reason({"status": "unmeasured"}, ["run.log: ~"]),
+        )
+
+
+class CellTreesRemoved(unittest.TestCase):
+    """A kept workspace stays for a reading or for its container, never with
+    the cell's copy of the dependency cache."""
+
+    def setUp(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        self.trees = run_eval.CellTrees(
+            root / "work", root / "gradle-cell", root / "config"
+        )
+        self.kept_repository = run_eval.baseline_repository(self.trees.workdir)
+        for folder in (*self.trees, self.kept_repository):
+            (folder / "inside").mkdir(parents=True)
+
+    def test_the_copy_of_the_dependency_cache_is_removed_beside_a_kept_workspace(
+        self,
+    ) -> None:
+        run_eval.remove_cell_trees(self.trees, keep_workspace=True)
+        self.assertFalse(self.trees.gradle_home.exists())
+        self.assertTrue(self.trees.workdir.is_dir())
+        self.assertTrue(self.trees.config_dir.is_dir())
+        self.assertTrue(self.kept_repository.is_dir())
+
+    def test_a_workspace_that_is_not_kept_goes_with_its_repository_copy_and_config(
+        self,
+    ) -> None:
+        run_eval.remove_cell_trees(self.trees, keep_workspace=False)
+        for folder in (*self.trees, self.kept_repository):
+            self.assertFalse(folder.exists(), folder.name)
+
+    def test_a_cell_without_a_config_folder_is_removed_all_the_same(self) -> None:
+        trees = self.trees._replace(config_dir=None)
+        run_eval.remove_cell_trees(trees, keep_workspace=False)
+        self.assertFalse(trees.workdir.exists())
+
+    def test_each_workspace_left_in_place_is_listed_with_the_command_that_removes_it(
+        self,
+    ) -> None:
+        note = run_eval.left_in_place_note([self.trees])
+        self.assertIn("1 workspace(s) left in place", note)
+        self.assertIn("was not confirmed stopped", note)
+        self.assertIn(
+            f"rm -r {self.trees.workdir} {self.kept_repository} "
+            f"{self.trees.config_dir}",
+            note,
+        )
+
+    def test_a_sweep_that_left_no_workspace_says_nothing(self) -> None:
+        self.assertEqual(run_eval.left_in_place_note([]), "")
+
+
+class DevLabel(unittest.TestCase):
+    def test_the_label_holds_eight_hex_digits_whatever_git_abbreviates_to(self) -> None:
+        longer = {
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": "core.abbrev",
+            "GIT_CONFIG_VALUE_0": "12",
+        }
+        with mock.patch.dict(os.environ, longer):
+            label = run_eval.resolve_version("dev").label
+        self.assertRegex(label, r"\Adev-[0-9a-f]{8}(-dirty)?\Z")
 
 
 class SeedIntake(unittest.TestCase):
@@ -3377,6 +4106,7 @@ class RestoreBuildEntrypoints(unittest.TestCase):
     """The wrapper comes back from the baseline, whatever the session left in the repository."""
 
     WRAPPER = "#!/bin/sh\necho baseline\n"
+    IDENTITY = ("-c", "user.name=t", "-c", "user.email=t@example.invalid")
 
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
@@ -3393,11 +4123,11 @@ class RestoreBuildEntrypoints(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "baseline")
         self.baseline = self.git("rev-parse", "HEAD").stdout.strip()
+        self.kept = run_eval.keep_baseline_repository(self.workdir)
 
     def git(self, *args: str) -> subprocess.CompletedProcess[str]:
-        identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
         return subprocess.run(
-            ["git", "-C", str(self.workdir), *identity, *args],
+            ["git", "-C", str(self.workdir), *self.IDENTITY, *args],
             capture_output=True,
             text=True,
             check=True,
@@ -3442,7 +4172,7 @@ class RestoreBuildEntrypoints(unittest.TestCase):
 
     def mktree(self, entry: str) -> str:
         done = subprocess.run(
-            ["git", "-C", str(self.workdir), "mktree"],
+            ["git", f"--git-dir={self.kept}", "mktree"],
             input=entry + "\n",
             capture_output=True,
             text=True,
@@ -3453,11 +4183,18 @@ class RestoreBuildEntrypoints(unittest.TestCase):
     def test_a_listed_name_that_climbs_out_of_the_workspace_is_not_written(
         self,
     ) -> None:
-        blob = self.git("hash-object", "-w", "gradlew").stdout.strip()
+        # Written to the runner's copy: the check holds whoever wrote the tree.
+        blob = self.git("rev-parse", f"{self.baseline}:gradlew").stdout.strip()
         tree = self.mktree(f"100755 blob {blob}\tescape")
         for name in ("..", "..", "gradle"):
             tree = self.mktree(f"040000 tree {tree}\t{name}")
-        climbing = self.git("commit-tree", tree, "-m", "climbing").stdout.strip()
+        climbing = subprocess.run(
+            ["git", f"--git-dir={self.kept}", *self.IDENTITY, "commit-tree", tree],
+            input="climbing\n",
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
         run_eval.restore_build_entrypoints(self.workdir, climbing, self.log)
         self.assertFalse((self.workdir.parent / "escape").exists())
         self.assertIn("leaves the workspace", self.log.read_text(encoding="utf-8"))

@@ -32,9 +32,10 @@ TASKS = EVALS / "tasks"
 MAX_FILE_BYTES = 16 * 1024 * 1024
 MAX_FIELD_CHARS = 60
 UNSAFE_CATEGORIES = frozenset({"Cc", "Cf"})
-LABEL = re.compile(r"dev-[0-9a-f]{8}(-dirty)?|v\d+\.\d+\.\d+", re.ASCII)
+# Git lengthens an abbreviation that eight digits no longer tell apart.
+LABEL = re.compile(r"dev-[0-9a-f]{8,40}(-dirty)?|v\d+\.\d+\.\d+", re.ASCII)
 TAGGED = re.compile(r"v(\d+)\.(\d+)\.(\d+)", re.ASCII)
-LABEL_SHAPE = "dev-<8 hex digits>[-dirty] or v<major>.<minor>.<patch>"
+LABEL_SHAPE = "dev-<8 or more hex digits>[-dirty] or v<major>.<minor>.<patch>"
 RUN_DATE = r"\d{4}-\d{2}-\d{2}"
 # A run folder on another tool carries the tool before its rep.
 CLAUDE_RUN = re.compile(

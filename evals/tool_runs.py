@@ -18,7 +18,6 @@ import re
 import shutil
 import subprocess
 import tempfile
-import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -26,6 +25,7 @@ from typing import Any
 
 import summarize
 from run_eval import (
+    QUARANTINED_STATUSES,
     REPO,
     RUNS_DIR,
     SCRATCH,
@@ -36,15 +36,18 @@ from run_eval import (
     clone_tag_source,
     collect_handoff,
     consultation_requests,
-    copy_egress_records,
     eval_definitions_dirty,
+    gate_leak,
+    keep_access_records,
     leak_scan,
     load_config,
     local_now,
     make_patch,
+    mark_unmeasured,
     next_rep,
     now_iso,
     pipeline_incomplete,
+    quarantine_reason,
     quoted_sut_stamps,
     resolve_base,
     resolve_version,
@@ -75,11 +78,6 @@ SESSION_STATUS = {
     "timeout": summarize.STATUS_TIMEOUT,
 }
 STATUS_ERROR = "agent-error"
-UNMEASURED = (
-    "the session's container was not removed: the tree could still change,"
-    " so nothing was read from it and neither the suite nor the held-out"
-    " test ran"
-)
 # The stop reasons that name a cap of the tool. Another reason is recorded
 # and leaves the run an error.
 CAPS = frozenset({"deadline"})
@@ -238,7 +236,6 @@ class Recording:
     # What a collection step could not read, by step; the run is recorded
     # with the rest.
     unread: dict[str, str] = field(default_factory=dict)
-    session_from: float = 0.0
 
     def installed(self, baseline: str, intake_note: str | None) -> None:
         """Record the baseline commit and the seeded intake in the manifest."""
@@ -246,19 +243,10 @@ class Recording:
         if intake_note:
             self.manifest["prep"].append(intake_note)
         write_json(self.out_dir / "manifest.json", self.manifest)
-        self.session_from = time.time()
 
     def workspace_made(self, workdir: Path) -> None:
         """Read the offsets the project's own history publishes, before any session writes to the clone."""
         self.sut_stamps = sut_commit_stamps(workdir)
-
-    def _egress(self) -> None:
-        """Copy the launcher's access records when its log is this session's."""
-        # The launcher writes the log as it exits, and a launcher that was
-        # killed writes none: an older log is another session's.
-        log = self.tool.home / "last-egress.log"
-        if log.is_file() and log.stat().st_mtime >= self.session_from:
-            copy_egress_records(self.tool.home, self.out_dir)
 
     def _ledger(self, workdir: Path, log: Path) -> None:
         """Copy the ledger and read what it shows of the pipeline."""
@@ -292,10 +280,16 @@ class Recording:
         except Exception as error:  # noqa: BLE001 — a paid run is recorded with what could be read
             self.unread[name] = scrub(sanitize_text(str(error)))[:PROBE_CHARS]
 
-    def after_session(self, workdir: Path, log: Path, *, stopped: bool) -> None:
+    def after_session(
+        self, workdir: Path, log: Path, *, stopped: bool, egress: Path | None = None
+    ) -> None:
         """Collect what the session left: the access records, the ledger, the router's answer, and the diff."""
-        # First, since the launcher's next start overwrites its access log.
-        self.step("access records", self._egress)
+        # The file the launcher wrote for this session alone; a run without a
+        # launcher names none.
+        if egress is not None:
+            self.step(
+                "access records", lambda: keep_access_records(egress, self.out_dir)
+            )
         # A container that was not removed may still write: a ledger or a
         # tree read now could change under the read.
         if not stopped:
@@ -377,12 +371,18 @@ class Recording:
         if self.diff is not None:
             result["diff"] = self.diff
         if not run.get("stopped"):
-            result["error"] = UNMEASURED
+            mark_unmeasured(result)
+
+        # A ledger line that is no object breaks this reading alone: the run
+        # keeps what was measured.
+        def completion() -> None:
+            result["pipeline"]["incomplete"] = pipeline_incomplete(
+                self.out_dir, self.task.kind, result
+            )
+
+        self.step("completion", completion)
         if self.unread:
             result["unread"] = dict(self.unread)
-        result["pipeline"]["incomplete"] = pipeline_incomplete(
-            self.out_dir, self.task.kind, result
-        )
         result["outcome"] = (
             summarize.run_outcome(status, self.pipeline.get("route_rule"))
             or summarize.OUTCOME_OPEN
@@ -429,17 +429,17 @@ class Recording:
             result["sut_quoted_stamps"] = quoted
         write_json(self.out_dir / "result.json", result)
         leaks = leak_scan(self.out_dir, self.sut_stamps)
-        if not leaks:
+        if not leaks and result["status"] not in QUARANTINED_STATUSES:
             return self.out_dir
-        result["status"] = "leak"
-        result["leaks"] = leaks
-        write_json(self.out_dir / "result.json", result)
+        if leaks:
+            gate_leak(result, leaks)
+            write_json(self.out_dir / "result.json", result)
         held = QUARANTINE / self.version.label / self.attempt
         shutil.rmtree(held, ignore_errors=True)
         held.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(self.out_dir), str(held))
         print(
-            f"  -> leak gate: host identity in artifacts ({', '.join(leaks)})"
+            f"  -> {quarantine_reason(result, leaks)}"
             " — folder held under evals/.runs/quarantine/, not committed"
         )
         return None

@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import run_eval
 import run_vibe
 from run_eval import ERA_ENTRY_PROMPT
 from run_vibe import (
@@ -436,7 +437,7 @@ class SessionTimeout(unittest.TestCase):
         # Not waited for: the group holds one exited member.
         time.sleep(A_MOMENT_FOR_THE_EXIT_S)
 
-        run_vibe._signal_group(exited.pid, signal.SIGKILL)
+        run_eval.signal_group(exited.pid, signal.SIGKILL)
 
     def test_a_timed_out_session_takes_its_child_with_it(self):
         result = self.run_script(A_SESSION_WITH_A_CHILD)
@@ -503,6 +504,22 @@ class SessionTimeout(unittest.TestCase):
         result = self.run_script(f"import sys; print({said!r}, file=sys.stderr)")
 
         self.assertTrue(result["stopped"])
+
+    def test_the_session_is_named_a_file_of_its_own_for_its_access_records(self):
+        self.run_script(
+            "import os; open(os.environ['AGENT_DEV_EGRESS_FILE'], 'w').write('x')"
+        )
+
+        self.assertEqual(
+            (self.work / run_vibe.EGRESS_FILE).read_text(encoding="utf-8"), "x"
+        )
+
+    def test_access_records_of_an_earlier_session_are_removed_first(self):
+        (self.work / run_vibe.EGRESS_FILE).write_text("earlier\n", encoding="utf-8")
+
+        self.run_script("print('done')")
+
+        self.assertFalse((self.work / run_vibe.EGRESS_FILE).exists())
 
     def test_a_report_from_an_earlier_session_is_not_read(self):
         (self.work / run_vibe.EXIT_FILE).write_text("removed\n", encoding="ascii")

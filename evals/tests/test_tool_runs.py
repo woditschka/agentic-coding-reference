@@ -3,10 +3,8 @@ version it accepts, the harness source, the folder and its manifest, the
 result, and the folder that leaves the tree."""
 
 import json
-import os
 import shutil
 import tempfile
-import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -321,9 +319,22 @@ class Result(Recorded):
         self.assertIsNone(result["agent"]["accounted"]["cost"])
         self.assertFalse((folder / "agent-costs.json").exists())
 
-    def test_a_tree_that_could_still_change_is_recorded_as_unmeasured(self) -> None:
-        result = self.closed(a_session(stopped=False, oracle=None))
+    def test_a_tree_that_could_still_change_is_unmeasured_and_leaves_the_results_tree(
+        self,
+    ) -> None:
+        recording = self.opened()
+        recording.after_session(self.workdir, self.log, stopped=False)
+        session = a_session(stopped=False, oracle=None)
 
+        folder = recording.close(session, SPEND, self.log)
+
+        self.assertIsNone(folder)
+        self.assertFalse(recording.out_dir.exists())
+        held = list((self.root / "quarantine" / "v9.9.9").iterdir())
+        self.assertEqual(len(held), 1)
+        result = json.loads((held[0] / "result.json").read_text())
+        self.assertEqual(result["status"], "unmeasured")
+        self.assertEqual(result["status_before_unmeasured"], "complete")
         self.assertIn("nothing was read", result["error"])
         self.assertNotIn("diff", result)
         self.assertEqual(set(result["pipeline"]), {"incomplete"})
@@ -368,6 +379,21 @@ class Result(Recorded):
         self.assertEqual(result["pipeline"]["closing_rule"], "feature-complete")
         self.assertEqual(result["diff"]["files_changed"], 1)
         self.assertEqual(result["outcome"], "open")
+
+    def test_a_ledger_line_that_is_no_object_keeps_what_was_measured(self) -> None:
+        (self.workdir / ".scratch" / "handoff.jsonl").write_text(
+            '{"type": "route-decision", "rule": "feature-complete"}\nnull\n',
+            encoding="utf-8",
+        )
+
+        result = self.closed()
+
+        self.assertEqual(result["status"], "complete")
+        self.assertIn("not an object", result["unread"]["completion"])
+        self.assertNotIn("incomplete", result["pipeline"])
+        self.assertEqual(result["diff"]["files_changed"], 1)
+        self.assertEqual(result["oracle"]["passed"], 2)
+        self.assertEqual(result["agent"]["accounted"]["cost"], SPEND.cost_usd)
 
     def test_a_tag_without_the_engine_names_the_router_as_unread(self) -> None:
         with mock.patch.object(tool_runs, "ENGINE", Path("no/such/handoff.py")):
@@ -476,30 +502,33 @@ class TimingRecord(Recorded):
 
 
 class AccessRecords(Recorded):
+    """A recording keeps the access records of the file its own session's
+    launcher wrote, and none when the session names no file."""
+
     RECORD = "2026-08-04T10:00:00Z 1797275558.012 0 172.18.0.2 TCP_TUNNEL/200 39 CONNECT x:443\n"
 
-    def recorded(self, *, log_age_s: float) -> tool_runs.Recording:
-        home = self.root / "launcher"
-        home.mkdir()
-        tool = Tool("codex", "codex-dev", home)
+    def recorded(self, *, written: bool) -> tool_runs.Recording:
+        tool = Tool("codex", "codex-dev", self.root / "launcher")
         recording = tool_runs.open_recording(tool, VERSION, a_task(), CONDITIONS)
         recording.installed(BASELINE, None)
-        log = home / "last-egress.log"
-        log.write_text(self.RECORD, encoding="utf-8")
-        stamp = time.time() - log_age_s
-        os.utime(log, (stamp, stamp))
-        recording.after_session(self.workdir, self.log, stopped=True)
+        egress = self.root / "launcher-egress"
+        if written:
+            egress.write_text(self.RECORD, encoding="utf-8")
+        recording.after_session(self.workdir, self.log, stopped=True, egress=egress)
         return recording
 
-    def test_the_log_the_sessions_launcher_wrote_is_copied(self) -> None:
-        recording = self.recorded(log_age_s=-5)
+    def test_the_records_the_sessions_launcher_wrote_are_kept(self) -> None:
+        recording = self.recorded(written=True)
 
-        self.assertTrue((recording.out_dir / "egress.log").is_file())
+        self.assertEqual(
+            (recording.out_dir / "egress.log").read_text(encoding="utf-8"), self.RECORD
+        )
 
-    def test_a_log_older_than_the_session_is_another_sessions(self) -> None:
-        recording = self.recorded(log_age_s=3600)
+    def test_a_session_whose_launcher_wrote_none_keeps_none(self) -> None:
+        recording = self.recorded(written=False)
 
         self.assertFalse((recording.out_dir / "egress.log").exists())
+        self.assertNotIn("access records", recording.unread)
 
 
 class LeakGate(Recorded):
@@ -523,6 +552,7 @@ class LeakGate(Recorded):
         self.assertEqual(len(held), 1)
         result = json.loads((held[0] / "result.json").read_text())
         self.assertEqual(result["status"], "leak")
+        self.assertEqual(result["status_before_leak"], "complete")
 
 
 class VibeStopReason(unittest.TestCase):
@@ -579,7 +609,6 @@ class RecordedRun(unittest.TestCase):
             "commit_baseline",
             "seed_intake",
             "restore_build_entrypoints",
-            "cell_gradle_home",
             "GradleBuild",
         )
         with (
@@ -587,8 +616,12 @@ class RecordedRun(unittest.TestCase):
             mock.patch.multiple(
                 self.RUNNER,
                 **dict.fromkeys(names, mock.DEFAULT),
-                run_oracle=mock.Mock(return_value={"oracle_passed": True}),
-                **{"run_session": mock.Mock(return_value=session), **replaced},
+                cell_gradle_home=self.a_gradle_home,
+                **{
+                    "run_oracle": mock.Mock(return_value={"oracle_passed": True}),
+                    "run_session": mock.Mock(return_value=session),
+                    **replaced,
+                },
             ) as mocks,
         ):
             self.RUNNER.run_task(
@@ -600,6 +633,14 @@ class RecordedRun(unittest.TestCase):
             self.install = mocks["install_harness"]
             self.source = mocks["harness_source"]
         return recording
+
+    def a_gradle_home(self, _run_name: str) -> Path:
+        """Stand in for the copy of the dependency cache a measurement makes."""
+        holder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, holder, ignore_errors=True)
+        self.gradle_home = holder / "gradle-cell"
+        (self.gradle_home / "caches").mkdir(parents=True)
+        return self.gradle_home
 
     def with_a_usage(self) -> dict[str, Any]:
         return {
@@ -657,6 +698,23 @@ class RecordedRun(unittest.TestCase):
 
         recording.suite.assert_called_once()
 
+    def test_the_copy_of_the_dependency_cache_is_removed_after_the_tests(self) -> None:
+        self.run_recorded(a_task(), {"status": "completed", "stopped": True})
+
+        self.assertFalse(self.gradle_home.exists())
+
+    def test_the_copy_of_the_dependency_cache_is_removed_when_the_tests_break(
+        self,
+    ) -> None:
+        with self.assertRaises(OSError):
+            self.run_recorded(
+                a_task(),
+                {"status": "completed", "stopped": True},
+                run_oracle=mock.Mock(side_effect=OSError("no gradle")),
+            )
+
+        self.assertFalse(self.gradle_home.exists())
+
     def test_a_tree_that_could_still_change_has_no_suite_run(self) -> None:
         recording = self.run_recorded(a_task(), {"status": "timeout", "stopped": False})
 
@@ -676,7 +734,6 @@ class RecordedRun(unittest.TestCase):
             "harness_source",
             "commit_baseline",
             "seed_intake",
-            "cell_gradle_home",
             "GradleBuild",
         )
         session = {"status": "completed", "stopped": True}
@@ -685,6 +742,7 @@ class RecordedRun(unittest.TestCase):
             mock.patch.multiple(
                 self.RUNNER,
                 **dict.fromkeys(names, mock.DEFAULT),
+                cell_gradle_home=self.a_gradle_home,
                 run_session=mock.Mock(return_value=session),
                 restore_build_entrypoints=mock.Mock(side_effect=OSError("no tree")),
             ),

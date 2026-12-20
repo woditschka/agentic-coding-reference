@@ -691,6 +691,11 @@ class CommandLine(SweepCase):
 
         self.assertEqual((code, complaint), (0, ""))
 
+    def test_a_dev_label_of_a_longer_commit_abbreviation_is_reported(self) -> None:
+        code, complaint = self.exit_and_stderr("dev-0000000ab-dirty")
+
+        self.assertEqual((code, complaint), (0, ""))
+
     def test_a_label_of_another_shape_exits_1(self) -> None:
         for label in ("../v0.1.0", "dev-0000000-dirty", "v0.1", f"{A_LABEL}\n"):
             with self.subTest(label=label):

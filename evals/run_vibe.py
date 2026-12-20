@@ -35,12 +35,11 @@ gradle build.
 """
 
 import argparse
-import contextlib
 import datetime
 import json
 import os
 import re
-import signal
+import shutil
 import subprocess
 import sys
 import time
@@ -50,13 +49,21 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 from run_eval import (
+    EGRESS_FILE,
+    EGRESS_FILE_VARIABLE,
     ERA_ENTRY_PROMPT,
+    EXIT_FILE,
+    EXIT_FILE_VARIABLE,
     REPO,
     SCRATCH,
+    TERM_GRACE_S,
     GradleBuild,
     Task,
     cell_gradle_home,
     commit_baseline,
+    container_removed,
+    end_group,
+    ending_signals_unwind,
     load_config,
     load_tasks,
     log_to,
@@ -99,9 +106,6 @@ FAIL_CLOSED = "fail-closed"
 # The session is killed this long after its own time limit, so a hung
 # container ends the run instead of holding it.
 KILL_GRACE_S = 600
-# On that deadline the session's process group is asked to end, so the
-# launcher's exit trap removes the container, and killed after this long.
-TERM_GRACE_S = 60
 RUN_RECORD = "vibe-run.json"
 # A feature run needs more than 75 minutes on this tool: two of five were cut
 # at that limit on 2026-12-13 and 2026-12-14.
@@ -109,11 +113,6 @@ TIME_LIMIT_MINUTES = 120
 # Vibe names the cap that ended a session in a line of this form on stderr.
 STOP_LINE = re.compile(r"^Stopped: ([a-z][a-z -]{0,40})\r?$", re.MULTILINE)
 STOP_TAIL_BYTES = 4096
-# The launcher writes the fate of the session container to the file this
-# variable names: one word, after its exit path removed the container.
-EXIT_FILE_VARIABLE = "AGENT_DEV_EXIT_FILE"
-EXIT_FILE = "launcher-exit"
-CONTAINER_REMOVED = "removed"
 
 # vibe-dev keeps each project's Vibe home on the host, and Vibe keeps one
 # summary per session there, the root's and each subagent's. The layout is
@@ -527,51 +526,6 @@ def install_harness(
     log_to(log, "doctor", _must(doctor, "doctor"))
 
 
-def _signal_group(pgid: int, sig: signal.Signals) -> None:
-    # A group whose last member has exited is the wanted end state. macOS
-    # answers with a permission error, not a lookup error, while the group
-    # still holds an exited member nobody has waited for. The group is the
-    # session's own, so no other permission error can occur here.
-    with contextlib.suppress(ProcessLookupError, PermissionError):
-        os.killpg(pgid, sig)
-
-
-def _end_group(proc: subprocess.Popen[bytes], term_grace_s: float) -> bool:
-    """End the session's process group and return whether it ended on the first signal."""
-    # The launcher runs the tool as a child of its own, which outlives a kill
-    # of the launcher alone and keeps writing to the workspace. SIGTERM lets
-    # the launcher's exit trap remove the container; SIGKILL skips that trap.
-    _signal_group(proc.pid, signal.SIGTERM)
-    try:
-        proc.wait(timeout=term_grace_s)
-    except subprocess.TimeoutExpired:
-        _signal_group(proc.pid, signal.SIGKILL)
-        proc.wait()
-        return False
-    # The launcher has ended; a member of its group that ignored the first
-    # signal has not, and would write under the held-out test.
-    _signal_group(proc.pid, signal.SIGKILL)
-    return True
-
-
-def container_removed(exit_file: Path) -> bool:
-    """Report whether the launcher recorded that it removed the session container.
-
-    The file sits beside the workspace, which alone is mounted into the
-    session, so the session cannot write it. A launcher that was killed ran
-    no exit path and leaves no file: its container counts as still there.
-    """
-    try:
-        if (
-            exit_file.is_symlink()
-            or exit_file.stat().st_size > len(CONTAINER_REMOVED) + 1
-        ):
-            return False
-        return exit_file.read_text(encoding="ascii").strip() == CONTAINER_REMOVED
-    except (OSError, ValueError):
-        return False
-
-
 class Deadline(NamedTuple):
     """How long a session may run, and how long it has to end once asked."""
 
@@ -589,6 +543,8 @@ def run_session(
     stopped = True
     exit_file = out_dir / EXIT_FILE
     exit_file.unlink(missing_ok=True)
+    egress_file = out_dir / EGRESS_FILE
+    egress_file.unlink(missing_ok=True)
     with (
         (out_dir / "session.jsonl").open("w", encoding="utf-8") as stream,
         (out_dir / "session.err").open("w", encoding="utf-8") as errors,
@@ -598,7 +554,11 @@ def run_session(
             stdin=subprocess.DEVNULL,
             stdout=stream,
             stderr=errors,
-            env={**os.environ, EXIT_FILE_VARIABLE: str(exit_file)},
+            env={
+                **os.environ,
+                EXIT_FILE_VARIABLE: str(exit_file),
+                EGRESS_FILE_VARIABLE: str(egress_file),
+            },
             start_new_session=True,
         ) as proc,
     ):
@@ -606,11 +566,11 @@ def run_session(
             code = proc.wait(timeout=deadline.timeout_s)
         except subprocess.TimeoutExpired:
             status = "timeout"
-            stopped = _end_group(proc, deadline.term_grace_s)
+            stopped = end_group(proc, deadline.term_grace_s)
         except BaseException:
             # The session has its own process group, so an interrupt of the
             # runner does not reach it: end it here.
-            _end_group(proc, deadline.term_grace_s)
+            end_group(proc, deadline.term_grace_s)
             raise
     if code not in (0, None):
         status = "error"
@@ -708,7 +668,9 @@ def run_task(
         stop_reason(out_dir / "session.err") if result["status"] == "error" else None
     )
     if recording:
-        recording.after_session(workdir, log, stopped=bool(result["stopped"]))
+        recording.after_session(
+            workdir, log, stopped=bool(result["stopped"]), egress=out_dir / EGRESS_FILE
+        )
     ledger = workdir / ".scratch" / "handoff.jsonl"
     # A file past the bound is not read. Its reading is absent, never the
     # empty reading a quiet session would give.
@@ -723,13 +685,16 @@ def run_task(
     # still write to the workspace: the held-out test would read a moving tree.
     def measure() -> None:
         restore_build_entrypoints(workdir, baseline, log)
-        build = GradleBuild(
-            workdir=workdir, log=log, gradle_home=cell_gradle_home(out_dir.name)
-        )
-        if recording:
-            recording.suite(build)
-        if task.oracles:
-            result["oracle"] = run_oracle(task, build)
+        gradle_home = cell_gradle_home(out_dir.name)
+        # The copy of the dependency cache is the measurement's alone.
+        try:
+            build = GradleBuild(workdir=workdir, log=log, gradle_home=gradle_home)
+            if recording:
+                recording.suite(build)
+            if task.oracles:
+                result["oracle"] = run_oracle(task, build)
+        finally:
+            shutil.rmtree(gradle_home, ignore_errors=True)
 
     if result["stopped"] and recording:
         record_timing(recording, usage, stream)
@@ -769,7 +734,7 @@ def main() -> int:
     if args.task not in tasks:
         print(f"run_vibe: unknown task {args.task}", file=sys.stderr)
         return 2
-    with one_run_at_a_time(f"run_vibe.py {args.task}"):
+    with one_run_at_a_time(f"run_vibe.py {args.task}"), ending_signals_unwind():
         return _run(args, tasks[args.task])
 
 

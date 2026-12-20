@@ -48,6 +48,7 @@ import datetime
 import json
 import os
 import re
+import shutil
 import stat
 import sys
 from collections import Counter
@@ -58,12 +59,14 @@ from typing import Any, NamedTuple
 
 from codex_sessions import codex_reading
 from run_eval import (
+    EGRESS_FILE,
     REPO,
     SCRATCH,
     GradleBuild,
     Task,
     cell_gradle_home,
     commit_baseline,
+    ending_signals_unwind,
     load_config,
     load_tasks,
     make_workspace,
@@ -595,7 +598,9 @@ def run_task(
         )
     )
     if recording:
-        recording.after_session(workdir, log, stopped=bool(result["stopped"]))
+        recording.after_session(
+            workdir, log, stopped=bool(result["stopped"]), egress=out_dir / EGRESS_FILE
+        )
     ledger = workdir / ".scratch" / "handoff.jsonl"
     stream = out_dir / "session.jsonl"
     # A file past the bound is not read. Its reading is absent, never the
@@ -615,13 +620,16 @@ def run_task(
     # still write to the workspace: the held-out test would read a moving tree.
     def measure() -> None:
         restore_build_entrypoints(workdir, baseline, log)
-        build = GradleBuild(
-            workdir=workdir, log=log, gradle_home=cell_gradle_home(out_dir.name)
-        )
-        if recording:
-            recording.suite(build)
-        if task.oracles:
-            result["oracle"] = run_oracle(task, build)
+        gradle_home = cell_gradle_home(out_dir.name)
+        # The copy of the dependency cache is the measurement's alone.
+        try:
+            build = GradleBuild(workdir=workdir, log=log, gradle_home=gradle_home)
+            if recording:
+                recording.suite(build)
+            if task.oracles:
+                result["oracle"] = run_oracle(task, build)
+        finally:
+            shutil.rmtree(gradle_home, ignore_errors=True)
 
     if result["stopped"] and recording:
         record_timing(recording, root_id, usage)
@@ -659,7 +667,7 @@ def main() -> int:
     if args.task not in tasks:
         print(f"run_codex: unknown task {args.task}", file=sys.stderr)
         return 2
-    with one_run_at_a_time(f"run_codex.py {args.task}"):
+    with one_run_at_a_time(f"run_codex.py {args.task}"), ending_signals_unwind():
         return _run(args, tasks[args.task])
 
 

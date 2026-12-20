@@ -578,7 +578,6 @@ class HeldOutTest(unittest.TestCase):
             "commit_baseline",
             "seed_intake",
             "restore_build_entrypoints",
-            "cell_gradle_home",
             "GradleBuild",
         )
         with (
@@ -586,6 +585,7 @@ class HeldOutTest(unittest.TestCase):
             mock.patch.multiple(
                 run_codex,
                 **dict.fromkeys(names, mock.DEFAULT),
+                cell_gradle_home=lambda _name: Path(folder) / "gradle-cell",
                 run_session=mock.Mock(return_value=session),
                 run_oracle=mock.Mock(return_value={"oracle_passed": True}),
             ),

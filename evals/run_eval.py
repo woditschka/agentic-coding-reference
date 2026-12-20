@@ -26,7 +26,9 @@ import json
 import math
 import os
 import re
+import shlex
 import shutil
+import signal
 import stat
 import statistics
 import subprocess
@@ -34,7 +36,7 @@ import sys
 import tempfile
 import tomllib
 from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
 from typing import Any, NamedTuple, ParamSpec, Protocol, TypeVar
@@ -102,7 +104,9 @@ MAX_REQ_NUMBER = 999
 MIN_STAMPS_FOR_WALL = 2
 NUMSTAT_FIELDS = 3
 TERMINAL_ESCAPE_BYTES = ("\x1b", "\x90", "\x98", "\x9b", "\x9c", "\x9d", "\x9e", "\x9f")
-QUARANTINED_STATUSES = ("no-pipeline", "truncated-pipeline")
+# A session that was not confirmed stopped is recorded under this status.
+STATUS_UNMEASURED = "unmeasured"
+QUARANTINED_STATUSES = ("no-pipeline", "truncated-pipeline", STATUS_UNMEASURED)
 
 
 def login_regex(name: str) -> re.Pattern[str] | None:
@@ -410,7 +414,9 @@ def resolve_version(spec: str) -> VersionRef:
                 f"version label {spec!r} contains unsupported characters"
             )
         return VersionRef(label=spec, kind="tag", expected_version=spec.lstrip("v"))
-    head = sh(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"]).stdout.strip()
+    # Eight digits at least, whatever length git abbreviates to by itself:
+    # the label of one commit reads the same in every sweep.
+    head = sh(["git", "-C", str(REPO), "rev-parse", "--short=8", "HEAD"]).stdout.strip()
     dirty = bool(sh(["git", "-C", str(REPO), "status", "--porcelain"]).stdout.strip())
     label = f"dev-{head}" + ("-dirty" if dirty else "")
     expected = (REPO / "harness" / "VERSION").read_text(encoding="utf-8").strip()
@@ -820,6 +826,14 @@ class SweepOptions:
         )
 
 
+class CellTrees(NamedTuple):
+    """The scratch trees of one cell: its workspace, its copy of the dependency cache, its config folder."""
+
+    workdir: Path
+    gradle_home: Path
+    config_dir: Path | None
+
+
 @dataclass(frozen=True, slots=True)
 class Sweep:
     """What every cell of one sweep shares."""
@@ -829,6 +843,8 @@ class Sweep:
     base_sha: str
     mode_name: str
     options: SweepOptions
+    # The workspaces of unmeasured cells, left in place for the operator.
+    left: list[CellTrees] = field(default_factory=list)
 
 
 @dataclass(frozen=True, slots=True)
@@ -965,6 +981,16 @@ def _install_engine_sliver(cell: CellRun, executed: list[str]) -> None:
             "engine-sliver setup left no handoff.py engine in the workspace — "
             "the cell would run engine-less"
         )
+
+
+def arm_engine(arm: Arm) -> Path | None:
+    """Return the routing engine the arm's plugin carries, or None when it carries none."""
+    # The copy in the workspace is the session's to change, and the runner
+    # starts the engine on the host. A version from before the plugin held
+    # its engine has the workspace's copy alone.
+    root = arm.marketplace_src / "plugins" / arm.plugin / "_engine"
+    engine = root / engine_dir(root) / "handoff.py"
+    return engine if engine.is_file() else None
 
 
 def engine_dir(workdir: Path) -> str:
@@ -1154,11 +1180,22 @@ def seed_intake(task: Task, workdir: Path, log: Path) -> str | None:
     return f"seeded intake-decision {req_id} from the task prompt"
 
 
+def workspace_git_env(workdir: Path) -> dict[str, str]:
+    """Return the environment in which git reads the workspace's own repository or none."""
+    # A workspace sits inside this repository's tree, and the session can
+    # remove or break its `.git`. Git would then search upward and act on
+    # the reference; the ceiling ends the search at the workspace.
+    return {**os.environ, "GIT_CEILING_DIRECTORIES": str(workdir.resolve().parent)}
+
+
 def commit_baseline(workdir: Path) -> str:
     """Commit the installed state and return its sha, so the agent's diff excludes prep writes."""
     # Stamped in UTC: git stores the offset in the commit object, and an
     # agent quoting the log would otherwise carry the host's zone.
-    sh(["git", "-C", str(workdir), "add", "-A"])
+    bound = workspace_git_env(workdir)
+    staged = sh(["git", "-C", str(workdir), "add", "-A"], env=bound)
+    if staged.returncode != 0:
+        raise RuntimeError(f"baseline staging failed: {staged.stderr.strip()}")
     stamp = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%S+00:00")
     commit = sh(
         [
@@ -1175,11 +1212,42 @@ def commit_baseline(workdir: Path) -> str:
             "-m",
             "chore: install harness runtime",
         ],
-        env={**os.environ, "GIT_AUTHOR_DATE": stamp, "GIT_COMMITTER_DATE": stamp},
+        env={**bound, "GIT_AUTHOR_DATE": stamp, "GIT_COMMITTER_DATE": stamp},
     )
     if commit.returncode != 0:
         raise RuntimeError(f"baseline commit failed: {commit.stderr.strip()}")
-    return sh(["git", "-C", str(workdir), "rev-parse", "HEAD"]).stdout.strip()
+    head = sh(["git", "-C", str(workdir), "rev-parse", "HEAD"], env=bound)
+    if head.returncode != 0:
+        raise RuntimeError(f"baseline commit unreadable: {head.stderr.strip()}")
+    keep_baseline_repository(workdir)
+    return head.stdout.strip()
+
+
+def baseline_repository(workdir: Path) -> Path:
+    """Name the runner's copy of the workspace's repository, beside the workspace and outside it."""
+    return workdir.parent / f"{workdir.name}.baseline.git"
+
+
+def keep_baseline_repository(workdir: Path) -> Path:
+    """Copy the workspace's repository to the runner's side, before a session can write to it."""
+    # A session can write `.git/config` and `.gitattributes` in its
+    # workspace: a filter, a redirected work tree. After the session git
+    # reads this copy, whose config no session wrote. It lies outside the
+    # one directory a confined session has mounted.
+    kept = baseline_repository(workdir)
+    if kept.exists():
+        shutil.rmtree(kept)
+    shutil.copytree(workdir / ".git", kept, symlinks=True)
+    return kept
+
+
+def baseline_git(workdir: Path) -> list[str]:
+    """Return the git command that reads the workspace's files through the runner's copy of its repository."""
+    return [
+        "git",
+        f"--git-dir={baseline_repository(workdir)}",
+        f"--work-tree={workdir}",
+    ]
 
 
 def gradle_seed_home() -> Path:
@@ -1538,9 +1606,11 @@ TIER_NOTE_CHARS = 80
 class LedgerTail:
     """Read the workspace handoff ledger incrementally for the live view."""
 
-    def __init__(self, path: Path) -> None:
-        """Start a tail at the top of the ledger."""
+    def __init__(self, path: Path, engine: Path | None = None) -> None:
+        """Start a tail at the top of the ledger, with the engine that derives a tier."""
         self.path = path
+        # The workspace's own copy unless one is named.
+        self.engine = engine
         self.offset = 0
         self.capped = False
 
@@ -1553,16 +1623,18 @@ class LedgerTail:
         ):
             return ""
         workspace = self.path.parent.parent
+        engine = self.engine or workspace / engine_dir(workspace) / "handoff.py"
         try:
             proc = subprocess.run(
                 [
                     sys.executable,
-                    f"{engine_dir(workspace)}/handoff.py",
+                    str(engine),
                     "tier",
                     "--req-id",
                     record["req_id"],
                 ],
                 cwd=workspace,
+                env=workspace_git_env(workspace),
                 capture_output=True,
                 text=True,
                 timeout=30,
@@ -1627,13 +1699,131 @@ class LedgerTail:
         return lines
 
 
+# The launcher writes the fate of the session container to the file this
+# variable names: one word, after its exit path removed the container.
+EXIT_FILE_VARIABLE = "AGENT_DEV_EXIT_FILE"
+EXIT_FILE = "launcher-exit"
+# The launcher writes this session's access records to the file this variable
+# names. Its own last-egress.log is one file for every session of the tool.
+EGRESS_FILE_VARIABLE = "AGENT_DEV_EGRESS_FILE"
+EGRESS_FILE = "launcher-egress"
+CONTAINER_REMOVED = "removed"
+# At its time limit the session's process group is asked to end, so the
+# launcher's exit path removes the container, and killed after this long.
+TERM_GRACE_S = 60
+UNMEASURED = (
+    "the session's container was not removed: the tree could still change,"
+    " so nothing was read from it and neither the suite nor the held-out"
+    " test ran"
+)
+
+
+class SessionNotStoppedError(RuntimeError):
+    """The session's container may still write to the workspace, so nothing was read from it."""
+
+    def __init__(self) -> None:
+        """Carry the one message a result records for an unmeasured cell."""
+        super().__init__(UNMEASURED)
+
+
+def signal_group(pgid: int, sig: signal.Signals) -> None:
+    """Send a signal to a session's process group, whether or not a member is left."""
+    # A group whose last member has exited is the wanted end state. macOS
+    # answers with a permission error, not a lookup error, while the group
+    # still holds an exited member nobody has waited for. The group is the
+    # session's own, so no other permission error can occur here.
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(pgid, sig)
+
+
+def end_group(proc: subprocess.Popen[Any], term_grace_s: float) -> bool:
+    """End the session's process group and return whether it ended on the first signal."""
+    # The launcher runs the tool as a child of its own, which outlives a kill
+    # of the launcher alone and keeps writing to the workspace. SIGTERM lets
+    # the launcher's exit trap remove the container; SIGKILL skips that trap.
+    signal_group(proc.pid, signal.SIGTERM)
+    try:
+        proc.wait(timeout=term_grace_s)
+    except subprocess.TimeoutExpired:
+        signal_group(proc.pid, signal.SIGKILL)
+        proc.wait()
+        return False
+    except BaseException:
+        # An interrupt of the runner during the grace: the group still ends
+        # before the runner unwinds and removes the workspace under it.
+        signal_group(proc.pid, signal.SIGKILL)
+        raise
+    # The launcher has ended; a member of its group that ignored the first
+    # signal has not, and would write under the held-out test.
+    signal_group(proc.pid, signal.SIGKILL)
+    return True
+
+
+def container_removed(exit_file: Path) -> bool:
+    """Report whether the launcher recorded that it removed the session container.
+
+    The file sits outside the workspace, which alone is mounted into the
+    session, so the session cannot write it. A launcher that was killed ran
+    no exit path and leaves no file: its container counts as still there.
+    """
+    try:
+        if (
+            exit_file.is_symlink()
+            or exit_file.stat().st_size > len(CONTAINER_REMOVED) + 1
+        ):
+            return False
+        return exit_file.read_text(encoding="ascii").strip() == CONTAINER_REMOVED
+    except (OSError, ValueError):
+        return False
+
+
+def session_stopped(mode_name: str, exit_file: Path) -> bool:
+    """Tell whether a finished session's container is known to be gone."""
+    # A host session has no container. Its process group is signalled only
+    # at the limit, so a child that a self-ended session left is not ended.
+    if mode_name != "claude-dev":
+        return True
+    # The launcher's word alone counts, however the launcher ended. One
+    # killed from outside ran no exit path, and one that writes no exit
+    # file is older than the rule: neither says the container is gone.
+    return container_removed(exit_file)
+
+
+class AgentTurn(NamedTuple):
+    """One headless agent turn: its result JSON, wall seconds, status, and whether it is stopped."""
+
+    reported: dict[str, Any] | None
+    wall_seconds: float
+    status: str
+    stopped: bool
+
+    def require_stopped(self) -> None:
+        """Refuse a turn whose container may still write: a ledger or a tree read now could change under the read."""
+        if not self.stopped:
+            raise SessionNotStoppedError
+
+
+class _Limits(NamedTuple):
+    """How long a session may run, and how long its group has to end once asked."""
+
+    timeout_s: float
+    term_grace_s: float
+
+
+class _Waited(NamedTuple):
+    """How the wait for a session ended: at the limit or not, and after how many seconds."""
+
+    timed_out: bool
+    wall_seconds: float
+
+
 def _await_agent(
-    proc: subprocess.Popen[bytes],
+    proc: subprocess.Popen[Any],
     started: datetime.datetime,
-    timeout_s: float,
     tail: LedgerTail,
-) -> bool:
-    """Wait for the agent while printing the live ledger, returning whether it timed out."""
+    limits: _Limits,
+) -> _Waited:
+    """Wait for the agent while printing the live ledger; say whether it timed out and how long the session ran."""
 
     def show_progress() -> None:
         elapsed = int((local_now() - started).total_seconds())
@@ -1644,25 +1834,29 @@ def _await_agent(
     try:
         while True:
             elapsed_s = (local_now() - started).total_seconds()
-            if elapsed_s >= timeout_s:
+            if elapsed_s >= limits.timeout_s:
                 timed_out = True
                 break
             try:
-                proc.wait(timeout=min(LIVE_POLL_SECONDS, timeout_s - elapsed_s))
+                proc.wait(timeout=min(LIVE_POLL_SECONDS, limits.timeout_s - elapsed_s))
                 break
             except subprocess.TimeoutExpired:
                 show_progress()
     finally:
+        # The session's time, read before its group is ended: the launcher's
+        # cleanup after the limit is no part of it.
+        wall = (local_now() - started).total_seconds()
         # No raise may orphan the paid agent before the workdir is torn down.
+        # The session has its own process group, so an interrupt of the
+        # runner does not reach it: it is ended here.
         if proc.poll() is None:
-            proc.kill()
-            proc.wait()
+            end_group(proc, limits.term_grace_s)
     show_progress()
-    return timed_out
+    return _Waited(timed_out, wall)
 
 
-def run_agent(cell: CellRun) -> tuple[dict[str, Any] | None, float, str]:
-    """Run one headless agent turn, returning its result JSON, wall seconds, and status."""
+def run_agent(cell: CellRun, term_grace_s: float = TERM_GRACE_S) -> AgentTurn:
+    """Run one headless agent turn, returning its result JSON, wall seconds, status, and whether it is stopped."""
     # Only a zero exit with a success subtype counts as complete.
     claude_args = agent_claude_args(
         cell.task.prompt,
@@ -1676,30 +1870,49 @@ def run_agent(cell: CellRun) -> tuple[dict[str, Any] | None, float, str]:
     )
     argv = cell.mode.agent_argv(claude_args)
     started = local_now()
-    tail = LedgerTail(cell.workdir / ".scratch" / "handoff.jsonl")
+    tail = LedgerTail(cell.workdir / ".scratch" / "handoff.jsonl", arm_engine(cell.arm))
     # Output goes through temp files, not pipes: an unread pipe deadlocks a
     # chatty child.
+    # The exit file and the access records sit in a folder of the runner's
+    # own, which no session mounts.
     with (
         tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as out_fh,
         tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as err_fh,
+        tempfile.TemporaryDirectory() as holder,
     ):
+        exit_file = Path(holder) / EXIT_FILE
+        egress_file = Path(holder) / EGRESS_FILE
+        env = cell.mode.env()
+        if cell.mode.name == "claude-dev":
+            env[EXIT_FILE_VARIABLE] = str(exit_file)
+            env[EGRESS_FILE_VARIABLE] = str(egress_file)
         proc = subprocess.Popen(
             argv,
             cwd=cell.workdir,
-            env=cell.mode.env(),
+            env=env,
             stdin=subprocess.DEVNULL,
             stdout=out_fh,
             stderr=err_fh,
+            start_new_session=True,
         )
-        timed_out = _await_agent(proc, started, cell.timeout_minutes * 60, tail)
-        wall = (local_now() - started).total_seconds()
+        timed_out, wall = _await_agent(
+            proc,
+            started,
+            tail,
+            _Limits(cell.timeout_minutes * 60, term_grace_s),
+        )
+        stopped = session_stopped(cell.mode.name, exit_file)
+        try:
+            keep_access_records(egress_file, cell.out_dir)
+        except OSError as error:
+            log_to(cell.log, "access records", f"not kept: {error}")
         out_fh.seek(0)
         err_fh.seek(0)
         stdout, stderr = out_fh.read(), err_fh.read()
     if timed_out:
         log_to(cell.log, "agent run", f"TIMEOUT after {cell.timeout_minutes} minutes")
         log_to(cell.log, "agent run stderr (timeout)", stderr[-LOG_TAIL_CHARS:])
-        return None, wall, "timeout"
+        return AgentTurn(None, wall, "timeout", stopped)
     log_to(
         cell.log, f"agent run stderr (exit {proc.returncode})", stderr[-LOG_TAIL_CHARS:]
     )
@@ -1713,13 +1926,13 @@ def run_agent(cell: CellRun) -> tuple[dict[str, Any] | None, float, str]:
                 "exit 137 — SIGKILL; an out-of-memory kill of the container "
                 "is the common cause",
             )
-        return None, wall, "error"
+        return AgentTurn(None, wall, "error", stopped)
     ok = (
         proc.returncode == 0
         and parsed.get("subtype") == "success"
         and not parsed.get("is_error")
     )
-    return parsed, wall, "complete" if ok else "agent-error"
+    return AgentTurn(parsed, wall, "complete" if ok else "agent-error", stopped)
 
 
 def collect_handoff(workdir: Path, out_dir: Path, log: Path) -> int:
@@ -1757,20 +1970,12 @@ def collect_handoff(workdir: Path, out_dir: Path, log: Path) -> int:
     return sum(1 for line in content.splitlines() if line.strip())
 
 
-def collect_egress_log(mode: ExecMode, out_dir: Path) -> None:
-    """Preserve the proxy's per-request access records beside the run."""
+def keep_access_records(source: Path, out_dir: Path) -> None:
+    """Keep the access records a launcher wrote for one session as the run's `egress.log`."""
     # The allow-list includes github.com, where this public repository
     # lives; the records keep that residual auditable per run.
-    if mode.name != "claude-dev":
-        return
-    home = Path(os.environ.get("CLAUDE_DEV_HOME", Path.home() / ".config/claude-dev"))
-    copy_egress_records(home, out_dir)
-
-
-def copy_egress_records(launcher_home: Path, out_dir: Path) -> None:
-    """Copy the access records of a launcher's last session into the run folder."""
-    source = launcher_home / "last-egress.log"
-    if not source.is_file():
+    # A launcher that was killed writes no file, and the run then has none.
+    if source.is_symlink() or not source.is_file():
         return
     records = [
         line
@@ -1785,7 +1990,10 @@ def sut_commit_stamps(workdir: Path) -> frozenset[str]:
     """Return the non-UTC stamps the SUT's own history already publishes."""
     # Git renders a commit's stored offset, so an agent quoting a commit
     # date emits public repository data, not the host clock.
-    log = sh(["git", "-C", str(workdir), "log", "--format=%aI%n%cI"])
+    log = sh(
+        ["git", "-C", str(workdir), "log", "--format=%aI%n%cI"],
+        env=workspace_git_env(workdir),
+    )
     if log.returncode != 0:
         return frozenset()
     return frozenset(NON_UTC_STAMP_RE.findall(log.stdout))
@@ -1864,6 +2072,9 @@ def route_answer(
         proc = subprocess.run(
             [sys.executable, str(script), "route"],
             cwd=workdir,
+            # The engine reads the workspace's own repository, commits and
+            # config: the route depends on what the session committed.
+            env=workspace_git_env(workdir),
             capture_output=True,
             text=True,
             timeout=60,
@@ -1884,6 +2095,11 @@ def route_answer(
         value if isinstance(value, str) else None,
         rule if isinstance(rule, str) else None,
     )
+
+
+def cell_route(workdir: Path, arm: Arm) -> tuple[str | None, str | None]:
+    """Ask the arm's own engine for the route, the workspace's copy only when the arm's plugin carries none."""
+    return route_answer(workdir, arm_engine(arm))
 
 
 UsageRow = tuple[Any, dict[str, Any]]
@@ -2063,10 +2279,12 @@ def implementer_windows(
     if not ledger.is_file() or ledger.stat().st_size > MAX_LEDGER_BYTES:
         return {}
     marks: list[tuple[int, float, str, str | None]] = []
-    for no, line in enumerate(ledger.read_text(encoding="utf-8").splitlines(), 1):
+    # errors="replace": one invalid byte must not cost the rep its cost record.
+    text = ledger.read_text(encoding="utf-8", errors="replace")
+    for no, line in enumerate(text.splitlines(), 1):
         try:
             record = json.loads(line)
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
         if not isinstance(record, dict) or not isinstance(record.get("type"), str):
             continue
@@ -2106,10 +2324,10 @@ def implementer_windows(
 def _stage_marks(acc: ModuleType, ledger: Path) -> list[tuple[float, str, str | None]]:
     """Return the timestamped (seconds, type, author) marks of the ledger records."""
     marks: list[tuple[float, str, str | None]] = []
-    for line in ledger.read_text(encoding="utf-8").splitlines():
+    for line in ledger.read_text(encoding="utf-8", errors="replace").splitlines():
         try:
             record = json.loads(line)
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
         if not isinstance(record, dict) or not isinstance(record.get("type"), str):
             continue
@@ -2170,13 +2388,15 @@ def stage_slices(
 
 def make_patch(workdir: Path, baseline_sha: str, out_dir: Path) -> dict[str, int]:
     """Record the agent's diff against the baseline commit and return its totals."""
-    # Hardened against agent-written git config: no hooks, no fsmonitor, no
-    # external diff or textconv drivers run during collection. src/ stages
-    # with --force so an agent-edited ignore file cannot hide a src change.
+    # Git reads the runner's copy of the repository, so no config the
+    # session wrote is read: no filter of its own runs and no `core.worktree`
+    # redirects the read. The index is the copy's, so a commit the session
+    # made changes nothing: the diff is the tree against the baseline. No
+    # hooks, no fsmonitor, no external diff or textconv drivers run. src/
+    # stages with --force so an agent-edited ignore file cannot hide a src
+    # change.
     hardened = [
-        "git",
-        "-C",
-        str(workdir),
+        *baseline_git(workdir),
         "-c",
         "core.fsmonitor=false",
         "-c",
@@ -2194,12 +2414,25 @@ def make_patch(workdir: Path, baseline_sha: str, out_dir: Path) -> dict[str, int
         "-c",
         "diff.dstPrefix=b/",
     ]
-    sh([*hardened, "add", "-A"])
-    sh([*hardened, "add", "-A", "-f", "--", "src"])
+    bound = workspace_git_env(workdir)
+
+    def git(*args: str) -> str:
+        done = sh([*hardened, *args], env=bound)
+        if done.returncode != 0:
+            raise RuntimeError(
+                f"git {args[0]} failed in the workspace (exit {done.returncode}): "
+                f"{done.stderr.strip()[-PROBE_TAIL_CHARS:]}"
+            )
+        return done.stdout
+
+    git("add", "-A")
+    # A workspace without a src/ folder has nothing to force.
+    if (workdir / "src").exists():
+        git("add", "-A", "-f", "--", "src")
     diff_args = ["diff", "--cached", "--no-ext-diff", "--no-textconv", baseline_sha]
-    patch = sh([*hardened, *diff_args]).stdout
+    patch = git(*diff_args)
+    numstat = git(*diff_args, "--numstat", "-z")
     (out_dir / "change.patch").write_text(sanitize_text(patch), encoding="utf-8")
-    numstat = sh([*hardened, *diff_args, "--numstat", "-z"]).stdout
     return parse_numstat(numstat)
 
 
@@ -2314,10 +2547,10 @@ BUILD_ENTRYPOINTS = ("gradlew", "gradlew.bat", "gradle")
 
 
 def _baseline_git(workdir: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
-    """Read one object of the workspace's repository, with object replacement off."""
+    """Read one object of the runner's copy of the repository, with object replacement off."""
     return subprocess.run(
-        ["git", "-C", str(workdir), *args],
-        env={**os.environ, "GIT_NO_REPLACE_OBJECTS": "1"},
+        [*baseline_git(workdir), *args],
+        env={**workspace_git_env(workdir), "GIT_NO_REPLACE_OBJECTS": "1"},
         stdin=subprocess.DEVNULL,
         capture_output=True,
         check=False,
@@ -2451,7 +2684,10 @@ def sanitize_patch(patch: str) -> tuple[str, int]:
 
 def brief_for_judge(brief_repo: Path, brief_commit: str, name: str) -> str:
     """Return a project brief pinned at a commit, with the harness stamp lines dropped."""
-    show = sh(["git", "-C", str(brief_repo), "show", f"{brief_commit}:docs/{name}"])
+    show = sh(
+        ["git", "-C", str(brief_repo), "show", f"{brief_commit}:docs/{name}"],
+        env=workspace_git_env(brief_repo),
+    )
     if show.returncode != 0:
         return ""
     return "\n".join(
@@ -2831,6 +3067,7 @@ def _workspace_state(workdir: Path) -> tuple[set[str], str]:
             "--ignored",
         ],
         cwd=workdir,
+        env=workspace_git_env(workdir),
     )
     if status.returncode != 0:
         raise RuntimeError(
@@ -2963,14 +3200,17 @@ def _apply_substrate_gates(cell: CellRun, result: dict[str, Any], entries: int) 
         )
 
 
-def _collect(cell: CellRun, result: dict[str, Any], session_id: str | None) -> None:
-    """Collect the ledger, the egress log, the costs, and the pipeline facts, best effort."""
+def _collect(
+    cell: CellRun,
+    result: dict[str, Any],
+    session_id: str | None,
+) -> None:
+    """Collect the ledger, the costs, and the pipeline facts, best effort."""
     guard = best_effort(result, cell.log, "collection")
     entries = guard(collect_handoff, cell.workdir, cell.out_dir, cell.log)
     # A guard failure in collection (entries None) never voids the paid rep.
     if cell.sweep.options.era_contract and entries is not None:
         _apply_substrate_gates(cell, result, entries)
-    guard(collect_egress_log, cell.mode, cell.out_dir)
     costs = guard(collect_costs, cell, session_id)
     # Without a cost record no transcript was copied to read the timing from.
     if costs is not None:
@@ -2982,7 +3222,7 @@ def _collect(cell: CellRun, result: dict[str, Any], session_id: str | None) -> N
         "consultation_requests": guard(consultation_requests, cell.out_dir) or 0,
     }
     # The rule tells the end of a slice from a standing halt: both block.
-    route, rule = guard(route_answer, cell.workdir) or (None, None)
+    route, rule = guard(cell_route, cell.workdir, cell.arm) or (None, None)
     result["pipeline"]["route_decision"] = route
     result["pipeline"]["route_rule"] = rule
     if costs is not None:
@@ -3038,7 +3278,8 @@ def _judge_if_due(cell: CellRun, result: dict[str, Any], baseline_sha: str) -> N
     judge = JudgeInput(
         cfg=cell.sweep.cfg,
         task_prompt=cell.task.prompt,
-        brief_repo=cell.workdir,
+        # The runner's copy: the workspace's own repository is the session's.
+        brief_repo=baseline_repository(cell.workdir),
         brief_commit=baseline_sha,
         out_dir=cell.out_dir,
         log=cell.log,
@@ -3061,15 +3302,51 @@ def _run_cell_steps(
         suite_green_base = (
             run_gradle(seed_build, ["test"], "suite baseline (pristine)") == 0
         )
-    agent_json, wall, status = run_agent(cell)
-    result.update(_agent_facts(agent_json, wall, status))
-    _collect(cell, result, (agent_json or {}).get("session_id"))
+    turn = run_agent(cell)
+    result.update(_agent_facts(turn.reported, turn.wall_seconds, turn.status))
+    turn.require_stopped()
+    _collect(cell, result, (turn.reported or {}).get("session_id"))
     _measure(cell, result, baseline_sha, suite_green_base=suite_green_base)
     _judge_if_due(cell, result, baseline_sha)
 
 
+def gate_leak(result: dict[str, Any], leaks: list[str]) -> None:
+    """Mark a result as leak-gated, keeping the status the gate replaces."""
+    # The rescue restores the kept status: a leak says nothing of how the run ended.
+    result["status_before_leak"] = result.get("status")
+    result["status"] = "leak"
+    result["leaks"] = leaks
+
+
+def mark_unmeasured(result: dict[str, Any]) -> None:
+    """Record a cell whose session was not confirmed stopped, keeping how the session itself ended."""
+    # No rep: nothing was read from the tree, so the cell holds no
+    # measurement for a trend row or a page to count.
+    result["status_before_unmeasured"] = result.get("status")
+    result["status"] = STATUS_UNMEASURED
+    result["error"] = UNMEASURED
+
+
+def quarantine_reason(result: Mapping[str, Any], leaks: list[str]) -> str:
+    """Say which gate moves a run folder out of the results tree."""
+    if leaks:
+        return f"leak gate: host identity in artifacts ({', '.join(leaks)})"
+    status = result.get("status")
+    if status == STATUS_UNMEASURED:
+        return (
+            "unmeasured: the session was not confirmed stopped "
+            f"(it ended as {result.get('status_before_unmeasured')})"
+        )
+    if status == "no-pipeline":
+        return (
+            "no-pipeline gate: empty handoff ledger — the run measured "
+            "the bare model, not the harness"
+        )
+    return f"abandonment gate: {result.get('truncation')}"
+
+
 def _quarantine(cell: CellRun, result: dict[str, Any], leaks: list[str]) -> None:
-    """Move a leaking or never-engaged run folder out of the results tree."""
+    """Move a leaking, never-engaged or unmeasured run folder out of the results tree."""
     # None of these folders may ever be committable, so they leave the tree
     # a blanket `git add` could publish.
     write_json(cell.out_dir / "result.json", result)
@@ -3078,17 +3355,8 @@ def _quarantine(cell: CellRun, result: dict[str, Any], leaks: list[str]) -> None
         shutil.rmtree(quarantine)
     quarantine.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(cell.out_dir), str(quarantine))
-    if leaks:
-        reason = f"leak gate: host identity in artifacts ({', '.join(leaks)})"
-    elif result.get("status") == "no-pipeline":
-        reason = (
-            "no-pipeline gate: empty handoff ledger — the run measured "
-            "the bare model, not the harness"
-        )
-    else:
-        reason = f"abandonment gate: {result.get('truncation')}"
     print(
-        f"  -> {reason} "
+        f"  -> {quarantine_reason(result, leaks)} "
         f"— folder quarantined under evals/.runs/quarantine/, not committed"
     )
 
@@ -3106,6 +3374,19 @@ def _print_grade(task: Task, result: dict[str, Any]) -> None:
     )
 
 
+def remove_cell_trees(trees: CellTrees, *, keep_workspace: bool) -> None:
+    """Remove a finished cell's scratch trees; a kept workspace stays with its config folder."""
+    # The copy of the dependency cache is the measurement's alone, and a
+    # kept workspace has no use for it.
+    shutil.rmtree(trees.gradle_home, ignore_errors=True)
+    if keep_workspace:
+        return
+    shutil.rmtree(trees.workdir, ignore_errors=True)
+    shutil.rmtree(baseline_repository(trees.workdir), ignore_errors=True)
+    if trees.config_dir is not None:
+        shutil.rmtree(trees.config_dir, ignore_errors=True)
+
+
 def _result_record(run_name: str) -> dict[str, Any]:
     """Build the result record of one cell before any step runs."""
     return {
@@ -3118,8 +3399,27 @@ def _result_record(run_name: str) -> dict[str, Any]:
     }
 
 
+def left_in_place_note(left: list[CellTrees]) -> str:
+    """List the workspaces of unmeasured cells with the command that removes each, or return nothing."""
+    lines = []
+    for trees in left:
+        paths = [trees.workdir, baseline_repository(trees.workdir)]
+        if trees.config_dir is not None:
+            paths.append(trees.config_dir)
+        lines.append(
+            f"  {trees.workdir}\n"
+            "    left in place: its session was not confirmed stopped, and the"
+            " container may still write to it\n"
+            "    once the container is gone: "
+            f"rm -r {' '.join(shlex.quote(str(path)) for path in paths)}"
+        )
+    if not lines:
+        return ""
+    return f"sweep: {len(lines)} workspace(s) left in place\n" + "\n".join(lines)
+
+
 def run_cell(sweep: Sweep, arm: Arm, task: Task, progress: str) -> dict[str, Any]:
-    """Run one cell end to end and return its result record."""
+    """Run one cell end to end and return its result record; a workspace left in place joins the sweep's list."""
     cell = _cell_run(sweep, arm, task)
     print(
         f"[{progress} · {arm.version.label} · {task.id} · r{cell.rep}] "
@@ -3129,12 +3429,20 @@ def run_cell(sweep: Sweep, arm: Arm, task: Task, progress: str) -> dict[str, Any
     write_json(cell.out_dir / "manifest.json", manifest)
     result = _result_record(cell.run_name)
     sut_stamps: frozenset[str] = frozenset()
+    session_live = False
     try:
         make_workspace(sweep.cfg, sweep.base_sha, cell.workdir)
         # Captured while the clone exists: the leak gate runs after the
         # workspace is removed.
         sut_stamps = sut_commit_stamps(cell.workdir)
         _run_cell_steps(cell, manifest, result)
+    except SessionNotStoppedError as error:
+        # Removing the tree under a container that still writes to it would
+        # race the session: the workspace stays for the operator to remove.
+        session_live = True
+        mark_unmeasured(result)
+        sweep.left.append(CellTrees(cell.workdir, cell.gradle_home, cell.config_dir))
+        log_to(cell.log, "cell error", f"{error}; workspace left at {cell.workdir}")
     except Exception as error:  # noqa: BLE001 — a broken cell records and never stops the sweep
         result["error"] = scrub(sanitize_text(str(error)))
         log_to(cell.log, "cell error", str(error))
@@ -3144,16 +3452,15 @@ def run_cell(sweep: Sweep, arm: Arm, task: Task, progress: str) -> dict[str, Any
         if quoted:
             result["sut_quoted_stamps"] = quoted
         write_json(cell.out_dir / "result.json", result)
-        if not sweep.options.keep_workdir:
-            shutil.rmtree(cell.workdir, ignore_errors=True)
-            shutil.rmtree(cell.gradle_home, ignore_errors=True)
-            if cell.config_dir is not None:
-                shutil.rmtree(cell.config_dir, ignore_errors=True)
+        remove_cell_trees(
+            CellTrees(cell.workdir, cell.gradle_home, cell.config_dir),
+            keep_workspace=sweep.options.keep_workdir or session_live,
+        )
     leaks = leak_scan(cell.out_dir, sut_stamps)
+    quarantined = result.get("status") in QUARANTINED_STATUSES
     if leaks:
-        result["status"] = "leak"
-        result["leaks"] = leaks
-    if leaks or result.get("status") in QUARANTINED_STATUSES:
+        gate_leak(result, leaks)
+    if leaks or quarantined:
         _quarantine(cell, result, leaks)
     _print_grade(task, result)
     return result
@@ -3331,12 +3638,8 @@ def utc_stamp(stamp: str) -> str:
     return moment.isoformat().replace("+00:00", "Z")
 
 
-def rescue_utc(folder: Path) -> list[str]:
-    """Normalize a quarantined folder's non-UTC stamps to UTC in place and clear its leak status."""
-    # The conversion keeps the instant and drops the zone, so the record's
-    # meaning is unchanged; a folder gated for anything else is refused.
-    result_path = folder / "result.json"
-    result = json.loads(result_path.read_text(encoding="utf-8"))
+def _status_before_leak(folder: Path, result: dict[str, Any]) -> str:
+    """Return the status the leak gate replaced, refusing a folder gated for more than non-UTC stamps."""
     leaks = result.get("leaks") or []
     if result.get("status") != "leak" or not leaks:
         raise ValueError(f"{folder.name}: not a leak-gated folder")
@@ -3344,6 +3647,27 @@ def rescue_utc(folder: Path) -> list[str]:
         raise ValueError(f"{folder.name}: leak beyond non-UTC stamps: {leaks}")
     if result.get("truncation"):
         raise ValueError(f"{folder.name}: also gated for {result['truncation']!r}")
+    # A leak says nothing of how the run ended, so no status is assumed.
+    before = result.get("status_before_leak")
+    if not before:
+        raise ValueError(
+            f"{folder.name}: result.json holds no status_before_leak, so the "
+            "status the leak gate replaced is unknown. Read how the session "
+            "ended from run.log, add that status to result.json as "
+            "status_before_leak, then run the rescue again"
+        )
+    if before in QUARANTINED_STATUSES:
+        raise ValueError(f"{folder.name}: also gated as {before}")
+    return str(before)
+
+
+def rescue_utc(folder: Path) -> list[str]:
+    """Normalize a quarantined folder's non-UTC stamps to UTC in place and restore its status."""
+    # The conversion keeps the instant and drops the zone, so the record's
+    # meaning is unchanged; a folder gated for anything else is refused.
+    result_path = folder / "result.json"
+    result = json.loads(result_path.read_text(encoding="utf-8"))
+    before = _status_before_leak(folder, result)
     repairs: list[str] = []
     for path in sorted(folder.rglob("*")):
         if not path.is_file() or path == result_path:
@@ -3360,7 +3684,8 @@ def rescue_utc(folder: Path) -> list[str]:
         text = FULL_STAMP_RE.sub(lambda m: utc_stamp(m.group(0)), text)
         path.write_bytes(text.encode("utf-8", "surrogateescape"))
         repairs.append(f"{path.name}: {len(full)} non-UTC stamp(s) normalized to UTC")
-    result["status"] = "complete"
+    result["status"] = before
+    del result["status_before_leak"]
     del result["leaks"]
     result["repairs"] = [*result.get("repairs", []), *repairs]
     write_json(result_path, result)
@@ -3754,7 +4079,8 @@ def _parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:
     parser.add_argument(
         "--keep-workdir",
         action="store_true",
-        help="keep workspaces and config dirs for debugging",
+        help="keep workspaces and config dirs for debugging; the cell's copy "
+        "of the dependency cache is removed all the same",
     )
     parser.add_argument(
         "--timeout-minutes",
@@ -3861,6 +4187,9 @@ def _sweep(
                 gate_discards += 1
     finally:
         _teardown(installed)
+        # Also when the sweep ends early: nothing else names these trees.
+        if sweep.left:
+            print(left_in_place_note(sweep.left))
     # An unattended sweep must not end looking green with silently missing
     # reps.
     if gate_discards:
@@ -3870,6 +4199,30 @@ def _sweep(
         )
     regenerate_trend()
     return 1 if infra_errors else 0
+
+
+# The signals that end a runner from outside: a `kill`, a closed terminal.
+ENDING_SIGNALS = (signal.SIGTERM, signal.SIGHUP)
+SIGNAL_EXIT_BASE = 128
+
+
+@contextlib.contextmanager
+def ending_signals_unwind() -> Iterator[None]:
+    """Turn a signal that ends the runner into an exit that unwinds, so a running session's group is ended first."""
+    # A session has its own process group, and neither signal reaches it.
+    # Ended by the default action, the runner would leave the agent running
+    # and spending. The exit runs each `finally` on the way out, as an
+    # interrupt from the keyboard does.
+
+    def unwind(number: int, _frame: object) -> None:
+        raise SystemExit(SIGNAL_EXIT_BASE + number)
+
+    before = {number: signal.signal(number, unwind) for number in ENDING_SIGNALS}
+    try:
+        yield
+    finally:
+        for number, handler in before.items():
+            signal.signal(number, handler)
 
 
 @contextlib.contextmanager
@@ -3934,7 +4287,7 @@ def main() -> int:
             "an unpinned run falls back to the executing CLI's current default model"
         )
     what = "run_eval.py --oracle-check" if args.oracle_check else "a run_eval.py sweep"
-    with one_run_at_a_time(what):
+    with one_run_at_a_time(what), ending_signals_unwind():
         return _held_run(args, cfg, tasks, task_ids)
 
 
