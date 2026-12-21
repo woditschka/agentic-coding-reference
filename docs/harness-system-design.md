@@ -120,6 +120,8 @@ Every import edge under `core/scripts` is declared in the battery's allow table 
 | `marketplace/engines-notice.py` | plugin-shipped hook | Tell a starting session when a marketplace project's engines are missing, or its recorded release date is older than the plugin's or absent. Otherwise count the copied engine files that differ from the plugin's checksum list. Registered in a plugin's `hooks.json` alone |
 | `marketplace/verify-install.py` | consumer-shipped application | Compare the copied engines with the plugin's checksums, and stop on an engine-folder entry the list does not name. Then import every engine module and ask each command for its help |
 | `render-gitignore-block.py` | renderer | The consumer `.gitignore` block, rendered from the doctor's runtime roster and drift-gated |
+| `render-branch-baseline.py` | renderer | The scanner baseline at the root of the branch `agent-team`. Printed for the files of a built branch tree, from the plugin reasons and the branch's own |
+| `scan_baseline.py` | library | Reads, matches and renders scanner baseline entries for the packager and the branch renderer |
 | `verify-harness.py` and `verify_harness/` | launcher and package | The battery; see [The Battery](#the-battery) |
 | `*.sh` | orchestrators | `propagate-harness.sh` sequences render, materialize, package, battery; `materialize-samples.sh`, `release-version.sh`, `marketplace/setup.sh` sequence their one operation each. `registry.sh` is the sourced helper library, roster-free by a producer test. `review-survey.sh` prints the size, churn, and overlap measurements the `/review-harness` agents anchor on |
 

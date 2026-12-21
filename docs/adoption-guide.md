@@ -325,7 +325,7 @@ The rating is a sound cue to read before installing. Three files in each plugin 
 - **`README.md` § For a security review.** What holds for the plugin's scripts: no network, guarded child processes and writes, the standard library only.
 - **`.skillspector-baseline.yaml`.** The same reasons in the form the scanner reads. Each entry names a rule, a file or folder, and a pattern for the matched text. The hook file has one entry for all its hooks. The scanner applies the file only under `--use-shipped-baseline`; `--show-suppressed` prints each finding beside its reason.
 
-With the baseline applied no finding stays open, and the rating is "caution", not "safe". The scanner gives "safe" only to a plugin it inspected in full, and it reads seven files only in part (eight in the Go plugin). The causes it names are spans where its parser cannot tell where a quoted command ends, text its deterministic layer cannot evaluate, and the hook registration file. Each plugin's `SECURITY.md` names the files. The harness does not reshape working code to fit a scanner's parser, so "caution" is the result a reviewer sees.
+With the baseline applied no finding stays open, and the rating is "caution", not "safe". The scanner gives "safe" only to a plugin it inspected in full, and it reads six files only in part (seven in the Go plugin). The causes it names are spans where its parser cannot tell where a quoted command ends, text its deterministic layer cannot evaluate, and the hook registration file. Each plugin's `SECURITY.md` names the files. The harness does not reshape working code to fit a scanner's parser, so "caution" is the result a reviewer sees.
 
 The figures are those of `harness/marketplace/scan-record.json`. `/scan-plugins` reruns the scan before a release and holds the result against that record.
 
@@ -333,7 +333,7 @@ Each plugin's baseline holds only the entries whose file and text exist in that 
 
 The reference fixes a finding that names a defect and explains one that names a capability. It does not reword the harness to avoid a scanner's keyword ([ADR](adr/2026-12-07-a-scanner-finding-is-fixed-or-explained.md)).
 
-The plugin directory is the unit to scan. A scan of the repository root also reads the test suites, the eval fixtures and the samples, which no project runs. The copy channel installs the same skills, hooks and engines under other paths, with the test suites, and carries no baseline.
+The plugin directory is one unit to scan, and each generated branch is another. The branch `marketplace` carries the three plugins' reasons in one `.skillspector-baseline.yaml` at its root, each path under its plugin's folder. The branch `agent-team` carries one for the installer, the files it copies and their test suites; an entry for a suite folder covers every file of that suite. `/scan-plugins` scans both branch trees with the plugins, and `scan-record.json` holds all five results. A scan of the `main` branch also reads the eval fixtures and the samples, which no project runs. A project the copy channel installed carries no baseline.
 
 ## Handoff Append Pre-Approval (One-Time, Per Tool)
 

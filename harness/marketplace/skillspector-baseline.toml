@@ -250,13 +250,13 @@ reason = "The project's build runs in the environment the session already has, a
 id = 'AST4'
 path = '_engine/scripts/agent-team/handoff/grading_engine.py'
 message = '*sys.executable, "-E", "-B", str(ENGINE)*'
-reason = "Starts the project's copy of the grading engine, scripts/agent-team/grading.py, which the install step copied from this plugin, under the running interpreter."
+reason = "Starts the project's copy of the grading engine, scripts/agent-team/grading.py, which the install step copied, under the running interpreter."
 
 [[rules]]
 id = 'AST4'
 path = 'init.py'
 message = '*sys.executable,*"rules-file" / "refresh-chapters.py"*'
-reason = 'Starts the bundled chapter refresh, a file of this plugin, under the running interpreter.'
+reason = 'Starts the chapter refresh that ships beside it, under the running interpreter.'
 
 [[rules]]
 id = 'AST4'
@@ -268,25 +268,25 @@ reason = 'The install check starts each copied engine once under the running int
 id = 'AST3'
 path = 'registry.py'
 message = '*module_from_spec(spec)'
-reason = 'For init.py, loads rules-file/migrate-rules-file.py or _engine/scripts/agent-team/gitcall.py, files of this plugin, from fixed paths.'
+reason = 'For init.py, loads the rules-file migration or the git call of the engines, two files that ship beside it, from fixed paths.'
 
 [[rules]]
 id = 'AST3'
 path = 'registry.py'
 message = '*exec_module(module)'
-reason = 'For init.py, loads rules-file/migrate-rules-file.py or _engine/scripts/agent-team/gitcall.py, files of this plugin, from fixed paths.'
+reason = 'For init.py, loads the rules-file migration or the git call of the engines, two files that ship beside it, from fixed paths.'
 
 [[rules]]
 id = 'AST3'
 path = 'hooks/engine_copies.py'
 message = 'importlib.util.module_from_spec(spec)'
-reason = 'Loads prune-retired.py, a file of this plugin whose name cannot be imported by name, from a fixed path.'
+reason = 'Loads prune-retired.py, a file a plugin ships beside its hooks, from a fixed path. Its name cannot be imported by name.'
 
 [[rules]]
 id = 'AST3'
 path = 'hooks/engine_copies.py'
 message = 'spec.loader.exec_module(module)'
-reason = 'Loads prune-retired.py, a file of this plugin whose name cannot be imported by name, from a fixed path.'
+reason = 'Loads prune-retired.py, a file a plugin ships beside its hooks, from a fixed path. Its name cannot be imported by name.'
 
 [[rules]]
 id = 'AST7'

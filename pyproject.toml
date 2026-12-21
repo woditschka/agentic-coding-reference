@@ -165,6 +165,8 @@ files = [
     "harness/changelog.py",
     "harness/render-adr-index.py",
     "harness/scan-record.py",
+    "harness/scan_baseline.py",
+    "harness/render-branch-baseline.py",
     "harness/marketplace/engines-notice.py",
     "harness/marketplace/prune-retired.py",
     "harness/marketplace/verify-install.py",

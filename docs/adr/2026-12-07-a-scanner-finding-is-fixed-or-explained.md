@@ -1,6 +1,8 @@
 # A Scanner Finding Is Fixed or Explained
 
-**Status:** Accepted
+**Status:** Accepted (each generated branch carries the reasons at its root as well, by [2026-12-21](2026-12-21-each-generated-branch-carries-its-scan-reasons.md))
+
+> Amendment 2026-12-21 ([each generated branch carries its scan reasons](2026-12-21-each-generated-branch-carries-its-scan-reasons.md)): the branches `marketplace` and `agent-team` each carry one `.skillspector-baseline.yaml` at their root, built from the same reasons. The rule for a finding stands.
 
 ## Context
 

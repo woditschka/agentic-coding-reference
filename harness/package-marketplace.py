@@ -10,12 +10,10 @@ generation on every run, so an unchanged source renders an identical tree.
 Stdlib only.
 """
 
-import fnmatch
 import hashlib
 import json
 import re
 import sys
-import tomllib
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
@@ -23,6 +21,7 @@ from typing import NamedTuple
 HERE = Path(__file__).resolve().parent
 BUILT_MARKETPLACE = HERE.parent / ".scratch" / "marketplace"
 sys.path.insert(0, str(HERE))
+import scan_baseline  # noqa: E402
 import write_guard  # noqa: E402
 from registry import (  # noqa: E402
     ENGINE_SLIVER,
@@ -104,7 +103,6 @@ SKILL_PATH_REWRITES: dict[str, tuple[tuple[str, str], ...]] = {
 ENGINE_CHECKSUMS = "engine.sha256"
 # The reasons for a security scanner's findings; each plugin gets the entries it holds.
 SCAN_BASELINE = HERE / "marketplace/skillspector-baseline.toml"
-SCAN_BASELINE_KEYS = frozenset({"id", "path", "message", "reason"})
 BUNDLED_PRODUCER_MODULES = (
     "init.py",
     "registry.py",
@@ -434,66 +432,75 @@ def _render_setup_bundle(stack: str, plugin_dir: Path, release: Release) -> None
     )
 
 
-def _scan_baseline_rules() -> list[dict[str, str]]:
-    source = tomllib.loads(SCAN_BASELINE.read_text(encoding="utf-8"))
-    rules: list[dict[str, str]] = source["rules"]
-    for rule in rules:
-        if set(rule) != SCAN_BASELINE_KEYS:
-            raise PackageError(
-                f"package-marketplace: {SCAN_BASELINE.name}: an entry needs exactly "
-                f"{sorted(SCAN_BASELINE_KEYS)}, got {sorted(rule)}"
-            )
-    return rules
+def _scan_baseline_rules() -> list[scan_baseline.Rule]:
+    try:
+        return scan_baseline.read_rules(SCAN_BASELINE)
+    except scan_baseline.BaselineError as error:
+        raise PackageError(f"package-marketplace: {error}") from error
 
 
-def _rule_applies(rule: Mapping[str, str], plugin_dir: Path) -> bool:
-    """Return whether one file of the plugin sits under the rule's path and holds its text."""
-    # The scanner's own matching: a glob over the whole value, case ignored,
-    # with "*" crossing directory separators and line ends.
-    path = re.compile(fnmatch.translate(rule["path"]), re.IGNORECASE)
-    text = re.compile(fnmatch.translate(f"*{rule['message']}*"), re.IGNORECASE)
-    for candidate in sorted(plugin_dir.rglob("*")):
-        rel = candidate.relative_to(plugin_dir).as_posix()
-        if not candidate.is_file() or not path.match(rel):
-            continue
-        if text.match(candidate.read_text(encoding="utf-8", errors="replace")):
-            return True
-    return False
+def _plugin_rules(plugin_dir: Path) -> list[scan_baseline.Rule]:
+    """Return the entries whose file and text one plugin holds."""
+    files = {
+        path.relative_to(plugin_dir).as_posix(): path
+        for path in plugin_dir.rglob("*")
+        if path.is_file()
+    }
+    return [
+        rule for rule in _scan_baseline_rules() if scan_baseline.files_of(rule, files)
+    ]
 
 
 def _render_scan_baseline(plugin_dir: Path) -> None:
     """Write the reasons for the scanner findings this plugin holds, in the scanner's form."""
-    lines = [
-        "# Reasons for the findings a SkillSpector scan of this plugin reports.",
-        "# Applied only on request: skillspector scan <this directory> --use-shipped-baseline",
-        "# SECURITY.md explains each group.",
-        "#",
-        "# An entry names a rule, a file or folder, and a pattern for the text the",
-        '# scanner matched. In a pattern, "*" stands for any run of characters and',
-        '# "?" for one. The hook file has one entry for all its hooks.',
-        "version: 2",
-        "rules:",
-    ]
-    for rule in _scan_baseline_rules():
-        if not _rule_applies(rule, plugin_dir):
-            continue
-        # A JSON string is a YAML double-quoted scalar.
-        lines.append(f"  - id: {json.dumps(rule['id'])}")
-        lines.extend(
-            f"    {key}: {json.dumps(rule[key])}"
-            for key in ("path", "message", "reason")
-        )
+    header = (
+        "Reasons for the findings a SkillSpector scan of this plugin reports.",
+        "Applied only on request: skillspector scan <this directory> --use-shipped-baseline",
+        "SECURITY.md explains each group.",
+        "",
+        "An entry names a rule, a file or folder, and a pattern for the text the",
+        'scanner matched. In a pattern, "*" stands for any run of characters and',
+        '"?" for one. The hook file has one entry for all its hooks.',
+    )
     write_guard.write_text(
-        plugin_dir / ".skillspector-baseline.yaml",
-        "\n".join(lines) + "\n",
+        plugin_dir / scan_baseline.FILE_NAME,
+        scan_baseline.render(header, _plugin_rules(plugin_dir)),
+        encoding="utf-8",
+    )
+
+
+def _render_branch_scan_baseline(out: Path, plugin_dirs: Sequence[Path]) -> None:
+    """Write the reasons of every plugin for a scan of the whole marketplace branch."""
+    # The scanner reads the baseline at the root of what it scans, so a scan
+    # of the branch finds none of the plugins' own files. Each entry here is
+    # a plugin's entry with the plugin's folder before its path.
+    header = (
+        "Reasons for the findings a SkillSpector scan of this branch reports.",
+        "Applied only on request: skillspector scan <this directory> --use-shipped-baseline",
+        "Each plugin's SECURITY.md explains each group, and each plugin carries",
+        "the same entries for a scan of its own folder.",
+        "",
+        "An entry names a rule, a file or folder, and a pattern for the text the",
+        'scanner matched. In a pattern, "*" stands for any run of characters and',
+        '"?" for one. A hook file has one entry for all its hooks.',
+    )
+    rules = [
+        {**rule, "path": f"plugins/{plugin_dir.name}/{rule['path']}"}
+        for plugin_dir in plugin_dirs
+        for rule in _plugin_rules(plugin_dir)
+    ]
+    write_guard.write_text(
+        out / scan_baseline.FILE_NAME,
+        scan_baseline.render(header, rules),
         encoding="utf-8",
     )
 
 
 def _check_scan_baseline_in_use(plugin_dirs: Sequence[Path]) -> None:
     """Refuse an entry no plugin holds: its file moved, or its text was edited."""
+    held = [_plugin_rules(plugin_dir) for plugin_dir in plugin_dirs]
     for rule in _scan_baseline_rules():
-        if not any(_rule_applies(rule, plugin_dir) for plugin_dir in plugin_dirs):
+        if not any(rule in rules for rules in held):
             raise PackageError(
                 f"package-marketplace: {SCAN_BASELINE.name}: no plugin holds the text of "
                 f"the {rule['id']} entry for {rule['path']} ({rule['message']}); "
@@ -547,7 +554,9 @@ def package(out: Path) -> int:
         read_stamp(HERE / "VERSION", "package-marketplace"),
         read_stamp(HERE / "VERSION-DATE", "package-marketplace"),
     )
-    with write_guard.write_scope(out / "plugins", out / ".claude-plugin"):
+    with write_guard.write_scope(
+        out / "plugins", out / ".claude-plugin", out / scan_baseline.FILE_NAME
+    ):
         # The prior generation goes first, scoped paths only.
         write_guard.remove_tree(out / "plugins")
         write_guard.unlink(out / ".claude-plugin/marketplace.json", missing_ok=True)
@@ -558,9 +567,9 @@ def package(out: Path) -> int:
             for stack in STACKS
             for tool in PLUGIN_TOOLS
         ]
-        _check_scan_baseline_in_use(
-            [out / "plugins" / plugin.name for plugin in plugins]
-        )
+        plugin_dirs = [out / "plugins" / plugin.name for plugin in plugins]
+        _check_scan_baseline_in_use(plugin_dirs)
+        _render_branch_scan_baseline(out, plugin_dirs)
         manifest = {
             # One name across the marketplace, its entries, and the skill prefix.
             "name": PLUGIN_NAMESPACE,

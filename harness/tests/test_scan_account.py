@@ -19,6 +19,10 @@ SECURITY = (HARNESS / "marketplace/plugin-security.md").read_text(encoding="utf-
 README = (HARNESS / "marketplace/plugin-readme.md").read_text(encoding="utf-8")
 GUIDE = (ROOT / "docs/adoption-guide.md").read_text(encoding="utf-8")
 ENGINE_DIR = "_engine/scripts/agent-team/"
+BRANCH_READMES = {
+    "marketplace": HARNESS / "marketplace/branch-readme.md",
+    "agent-team": HARNESS / "agent-team-branch/branch-readme.md",
+}
 WORDS = ("none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
 
 
@@ -116,6 +120,23 @@ class StatedFigures(unittest.TestCase):
                     )
                 for path in partial:
                     self.assertIn(f"`{path.removeprefix(ENGINE_DIR)}`", SECURITY)
+
+
+class BranchReadmes(unittest.TestCase):
+    """Each generated branch's README states the result of a scan under its root baseline."""
+
+    def test_both_branches_are_recorded(self):
+        self.assertEqual(sorted(SCAN.get("branches", {})), sorted(BRANCH_READMES))
+
+    def test_no_finding_stays_open_and_the_rating_is_the_recorded_one(self):
+        for branch, template in BRANCH_READMES.items():
+            with self.subTest(branch=branch):
+                text = template.read_text(encoding="utf-8")
+                recorded = SCAN["branches"][branch]
+
+                self.assertIn("With the file applied no finding stays open", text)
+                self.assertEqual(recorded["open"], {})
+                self.assertIn(f'"{recorded["open_advice"].lower()}"', text)
 
 
 class HookRoster(unittest.TestCase):

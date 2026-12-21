@@ -1,8 +1,10 @@
 # A Release Scans Its Plugins First
 
-**Status:** Accepted (the record is held to digests kept before the scan, not to file times, by [2026-12-20](2026-12-20-a-scan-is-held-to-digests-kept-before-it.md))
+**Status:** Accepted (the record is held to digests kept before the scan, not to file times, by [2026-12-20](2026-12-20-a-scan-is-held-to-digests-kept-before-it.md); the scan also reads both generated branch trees, by [2026-12-21](2026-12-21-each-generated-branch-carries-its-scan-reasons.md))
 
 > Amendment 2026-12-20 ([a scan is held to digests kept before it](2026-12-20-a-scan-is-held-to-digests-kept-before-it.md)): the record is no longer refused by file time. `--begin` keeps each plugin's digest before the scan. `--write` refuses reports with no digests kept before them, and a plugin whose digest differs. The record, the comparison and the release gate stand.
+
+> Amendment 2026-12-21 ([each generated branch carries its scan reasons](2026-12-21-each-generated-branch-carries-its-scan-reasons.md)): the scan reads five folders, the three plugins and the trees of the branches `marketplace` and `agent-team`. The record holds a result for each, and the release gate compares all five.
 
 ## Context
 

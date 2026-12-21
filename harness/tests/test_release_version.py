@@ -45,7 +45,17 @@ START_WAIT_SECONDS = 20
 # Each stand-in writes what its real step writes, then fails on its marker.
 STAND_INS = {
     "harness/package-marketplace.py": "",
-    "harness/scan-record.py": "",
+    # The scan check: it fails on its marker, or on the tree the cut staged.
+    "harness/scan-record.py": """
+import pathlib, sys
+control = pathlib.Path({control!r})
+exported = (control / "exported").read_text().split()
+(control / "exported").unlink()
+if (control / "fail-scan").exists():
+    sys.exit(1)
+if (control / "fail-staged-scan").exists() and "HEAD" not in exported:
+    sys.exit(1)
+""",
     "harness/retired_paths.py": """
 import pathlib
 with pathlib.Path("harness/retired-paths.txt").open("a") as manifest:
@@ -73,7 +83,11 @@ if [ -e {control}/slow-propagate ]; then
 fi
 [ ! -e {control}/fail-propagate ]
 """,
-    "harness/release-branch.sh": "#!/bin/sh\nexit 0\n",
+    # An export names the tree it reads; a build writes nothing.
+    "harness/release-branch.sh": """#!/bin/sh
+[ "$1" != export ] || echo "$4" >> {control}/exported
+exit 0
+""",
 }
 
 
@@ -131,6 +145,20 @@ class FailedCut(ReleaseCase):
         (self.control / FAIL_CHANGELOG).touch()
         result = self.cut()
         self.assert_the_tree_is_as_it_was(result)
+        self.assertIn("reverting", result.stderr)
+
+    def test_a_tree_that_differs_from_the_recorded_scan_is_not_cut(self):
+        (self.control / "fail-scan").touch()
+        result = self.cut()
+        self.assert_the_tree_is_as_it_was(result)
+        self.assertIn("not the ones the recorded scan read", result.stderr)
+        self.assertNotIn("reverting", result.stderr)
+
+    def test_a_file_the_cut_itself_changed_after_the_scan_reverts_the_cut(self):
+        (self.control / "fail-staged-scan").touch()
+        result = self.cut()
+        self.assert_the_tree_is_as_it_was(result)
+        self.assertIn("the cut changed a file the recorded scan read", result.stderr)
         self.assertIn("reverting", result.stderr)
 
     def test_a_failed_propagation_leaves_the_tree_as_it_was(self):

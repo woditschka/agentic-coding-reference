@@ -5,6 +5,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -14,6 +15,7 @@ from _loader import load
 scan_record = load("scan_record", "scan-record.py")
 
 A_PLUGIN = "agent-team-go"
+A_BRANCH = "agent-team"
 A_VERSION = "2.13.9"
 
 
@@ -46,6 +48,7 @@ class ScanRecordCase(unittest.TestCase):
         self.reports.mkdir()
         self.record = Path(holder.name) / "scan-record.json"
         self.plugins = Path(holder.name) / "plugins"
+        self.branches = Path(holder.name) / "branches"
 
     def a_plugin_file(self, name, text, plugin=A_PLUGIN):
         path = self.plugins / plugin / name
@@ -53,10 +56,11 @@ class ScanRecordCase(unittest.TestCase):
         path.write_text(text, encoding="utf-8")
 
     def summed(self):
-        return scan_record.summarize(self.reports, self.plugins)
+        return scan_record.summarize(self.reports, self.plugins, self.branches)
 
     def a_scan(self, plain, baselined, plugin=A_PLUGIN):
-        (self.plugins / plugin).mkdir(parents=True, exist_ok=True)
+        if not (self.branches / plugin).is_dir():
+            (self.plugins / plugin).mkdir(parents=True, exist_ok=True)
         # The digests are kept before the scanner writes a report. The line
         # the step prints is the fixture's, not a test's.
         with contextlib.redirect_stdout(io.StringIO()):
@@ -73,12 +77,21 @@ class ScanRecordCase(unittest.TestCase):
             ["scan-record.py", str(self.reports), *flags],
             record=self.record,
             plugins=self.plugins,
+            branches=self.branches,
         )
 
     def run_scanned(self):
         return scan_record.main(
-            ["scan-record.py", "--scanned"], record=self.record, plugins=self.plugins
+            ["scan-record.py", "--scanned"],
+            record=self.record,
+            plugins=self.plugins,
+            branches=self.branches,
         )
+
+    def a_branch_file(self, name, text, branch=A_BRANCH):
+        path = self.branches / branch / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
 
 
 class Summary(ScanRecordCase):
@@ -473,6 +486,133 @@ class ScannedFiles(ScanRecordCase):
         self.a_plugin_file("README.md", "")
 
         self.assertEqual(self.run_scanned(), 1)
+
+
+class ExportedBranches(ScanRecordCase):
+    """A scan of a branch's exported tree is summed, kept and held to the record as a plugin's is."""
+
+    def recorded(self):
+        self.a_plugin_file("skills/a/SKILL.md", "a skill\n")
+        self.a_branch_file("harness/VERSION", "1.2.3\n")
+        self.a_branch_file("harness/init.py", "as scanned\n")
+        self.a_branch_file("README.md", "# agent-team 1.2.3\n")
+        self.a_scan(a_report([]), a_report([]))
+        self.a_scan(
+            a_report([a_finding("AST4", "harness/init.py")]),
+            a_report([]),
+            plugin=A_BRANCH,
+        )
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(self.run_main("--write"), 0)
+
+    def changed(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = self.run_scanned()
+        self.assertIn(f"{A_BRANCH}: {scan_record.CHANGED}", out.getvalue())
+        return code
+
+    def test_a_branch_is_summed_beside_the_plugins(self):
+        self.recorded()
+
+        summary = self.summed()
+
+        self.assertEqual(list(summary["plugins"]), [A_PLUGIN])
+        self.assertEqual(
+            summary["branches"][A_BRANCH]["findings"], {"AST4 harness/init.py": 1}
+        )
+
+    def test_the_recorded_branch_passes(self):
+        self.recorded()
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(self.run_scanned(), 0)
+
+    def test_a_restamped_branch_is_no_change(self):
+        self.recorded()
+        self.a_branch_file("harness/VERSION", "1.2.4\n")
+        self.a_branch_file("harness/VERSION-DATE", "2027-01-01\n")
+        self.a_branch_file("harness/retired-paths.txt", "scripts/old.py\n")
+        self.a_branch_file("README.md", "# agent-team 1.2.4\n")
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(self.run_scanned(), 0)
+
+    def test_a_readme_changed_beyond_its_version_fails(self):
+        self.recorded()
+        self.a_branch_file("README.md", "# agent-team 1.2.3, and more\n")
+
+        self.assertEqual(self.changed(), 1)
+
+    def test_a_stamp_name_outside_the_stamp_folders_counts(self):
+        self.recorded()
+        self.a_branch_file("harness/core/VERSION", "anything\n")
+
+        self.assertEqual(self.changed(), 1)
+
+    def test_a_stamp_name_below_a_plugin_s_own_folder_counts(self):
+        self.assertTrue(scan_record._is_release_written("plugins/a/VERSION"))
+        self.assertFalse(scan_record._is_release_written("plugins/a/skills/VERSION"))
+
+    def test_a_file_changed_after_the_scan_fails(self):
+        self.recorded()
+        self.a_branch_file("harness/init.py", "changed\n")
+
+        self.assertEqual(self.changed(), 1)
+
+    def test_a_tracked_bytecode_or_system_file_counts(self):
+        self.recorded()
+        self.a_branch_file("harness/core/__pycache__/x.pyc", "bytecode\n")
+
+        self.assertEqual(self.changed(), 1)
+
+    def test_a_branch_named_as_a_plugin_is_refused(self):
+        self.recorded()
+        self.a_branch_file("README.md", "a branch\n", branch=A_PLUGIN)
+
+        with contextlib.redirect_stderr(io.StringIO()) as said:
+            self.assertEqual(self.run_main("--begin"), 2)
+        self.assertIn("the name of a plugin and of an exported branch", said.getvalue())
+
+    def test_an_exported_branch_that_was_never_scanned_fails(self):
+        self.recorded()
+        self.a_branch_file("README.md", "plugins\n", branch="marketplace")
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(self.run_scanned(), 1)
+        self.assertIn("marketplace: not scanned", out.getvalue())
+
+    def test_a_recorded_branch_that_was_not_exported_fails(self):
+        self.recorded()
+        shutil.rmtree(self.branches / A_BRANCH)
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(self.run_scanned(), 1)
+        self.assertIn(f"{A_BRANCH}: recorded, no such", out.getvalue())
+
+    def test_a_branch_changed_after_the_scan_began_is_not_recorded(self):
+        self.recorded()
+        self.a_branch_file("harness/init.py", "changed\n")
+
+        with (
+            contextlib.redirect_stderr(io.StringIO()),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(self.run_main("--write"), 2)
+
+    def test_a_record_from_before_the_branches_were_scanned_is_read(self):
+        self.a_plugin_file("skills/a/SKILL.md", "a skill\n")
+        self.a_scan(a_report([]), a_report([]))
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(self.run_main("--write"), 0)
+        record = json.loads(self.record.read_text(encoding="utf-8"))
+        del record["branches"]
+        self.record.write_text(json.dumps(record), encoding="utf-8")
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(self.run_main(), 0)
 
 
 class ModelStage(ScanRecordCase):

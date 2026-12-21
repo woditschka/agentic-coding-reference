@@ -133,6 +133,39 @@ class Build(BranchCase):
         self.assertEqual(mode, "100755")
         self.assertEqual(self.branch_script("check", BRANCH).returncode, 0)
 
+    def test_a_baseline_the_packager_writes_for_the_branch_is_carried_at_its_root(
+        self,
+    ):
+        self.built()
+        self.git("rm", "-rq", "plugins", ".claude-plugin")
+        writes_it = "(out / '.skillspector-baseline.yaml').write_text('version: 2')\n"
+        self.write(PACKAGER, A_PACKAGER + writes_it)
+        self.release(THE_NEXT_RELEASE)
+
+        self.built(THE_NEXT_RELEASE)
+
+        self.assertIn(".skillspector-baseline.yaml", self.branch_files())
+        self.assertEqual(
+            self.git("show", f"{BRANCH}:.skillspector-baseline.yaml"), "version: 2"
+        )
+        self.assertEqual(self.branch_script("check", BRANCH).returncode, 0)
+
+    def test_an_export_holds_the_files_a_release_of_the_commit_would_ship(self):
+        folder = self.work.parent / "exported"
+        self.write("harness/VERSION", f"{A_RELEASE}\n")
+        self.commit("a-stamped-version")
+
+        result = self.branch_script("export", BRANCH, str(folder))
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.built()
+        exported = sorted(
+            path.relative_to(folder).as_posix()
+            for path in folder.rglob("*")
+            if path.is_file()
+        )
+        self.assertEqual(exported, self.branch_files())
+
     def test_the_user_s_line_endings_do_not_reach_the_built_plugins(self):
         self.git("rm", "-rq", "plugins", ".claude-plugin")
         copies_itself = A_PACKAGER.replace(

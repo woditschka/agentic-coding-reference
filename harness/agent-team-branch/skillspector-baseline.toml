@@ -1,0 +1,206 @@
+# Reasons for the findings a SkillSpector scan of the agent-team branch
+# reports in what the branch alone carries: the suites, the hooks of the
+# other tools, the installer and its two skills. The reasons for the files a
+# plugin also holds are in harness/marketplace/skillspector-baseline.toml.
+# release-branch.sh builds the branch's baseline from both with
+# render-branch-baseline.py, which fails on an entry here that no file of the
+# branch holds. The built file is in no commit of the main branch.
+#
+# An entry names a rule, a file or folder of the branch, and a pattern for
+# the text the scanner matched. In a pattern, "*" stands for any run of
+# characters and "?" for one. A pattern avoids the literal phrase it matches
+# where the scanner would flag the phrase in the baseline file itself.
+#
+# An entry for a suite folder covers every file of the suite: a new call in
+# a test changes a finding's count and takes the folder's reason unread. The suites run in temporary folders they make,
+# and an install runs them only on the copy channel, after the user agreed.
+
+# The hook folders.
+
+[[rules]]
+id = 'SC9'
+path = 'harness/core/.*/hooks/*'
+message = '*hooks*'
+reason = 'A hook script or its suite, in the folder the tool reads its hooks from. The folder name starts with a dot because the tool names it so. The files are plain Python.'
+
+[[rules]]
+id = 'P6'
+path = 'harness/core/.*/hooks/*_guard.py'
+message = 'return RUL?'
+reason = 'Returns the guidance the hook prints into the session: how to start a harness agent from its definition. The text is a constant of the file, followed by the agent names on disk.'
+
+# The hook suites.
+
+[[rules]]
+id = 'AST4'
+path = 'harness/core/.*/hooks/test_*.py'
+message = 'subprocess.run*'
+reason = 'A hook suite. It starts the hook under test, or the route command a hook asks, with a payload the test wrote and an argument list.'
+
+[[rules]]
+id = 'AST3'
+path = 'harness/core/.*/hooks/test_*.py'
+message = '*module_from_spec(spec)'
+reason = 'A hook suite. It loads the hook under test, or the engine the hook calls, from a fixed path of the same tree.'
+
+[[rules]]
+id = 'AST3'
+path = 'harness/core/.*/hooks/test_*.py'
+message = '*exec_module(*'
+reason = 'A hook suite. It loads the hook under test, or the engine the hook calls, from a fixed path of the same tree.'
+
+[[rules]]
+id = 'E2'
+path = 'harness/core/.claude/hooks/test_rules_file_guard.py'
+message = '*os.environ*'
+reason = 'The hook under test gets the environment of the suite with HOME or the Claude directory variables set to temporary folders. No value is read out or stored.'
+
+[[rules]]
+id = 'TM2'
+path = 'harness/core/.claude/hooks/test_sendmessage_continue_only.py'
+message = '??rm??'
+reason = 'Part of a message the test gives the hook, to show that the hook denies a message that carries a command. Nothing runs it.'
+
+# The engine suite.
+
+[[rules]]
+id = 'AST4'
+path = 'harness/core/scripts/agent-team/tests/*'
+message = 'subprocess.*'
+reason = 'The engine suite. It runs git, the engine under test and shell stand-ins of a build, each with an argument list, in temporary folders it makes.'
+
+[[rules]]
+id = 'AST3'
+path = 'harness/core/scripts/agent-team/tests/*'
+message = '*module_from_spec(spec)'
+reason = 'The engine suite. It loads the engine under test from a fixed path of the same folder tree.'
+
+[[rules]]
+id = 'AST3'
+path = 'harness/core/scripts/agent-team/tests/*'
+message = '*exec_module(*'
+reason = 'The engine suite. It loads the engine under test from a fixed path of the same folder tree.'
+
+[[rules]]
+id = 'E2'
+path = 'harness/core/scripts/agent-team/tests/*'
+message = '*os.environ*'
+reason = 'The engine suite. A child process gets the environment of the suite with the git configuration files set to none, fixed commit dates, or a stand-in before PATH. No value is read out or stored.'
+
+[[rules]]
+id = 'TT1'
+path = 'harness/core/scripts/agent-team/tests/test_rehearse_regroup.py'
+message = '*sys.executable*str(ENTRY)*'
+reason = 'The test puts a stand-in for an older git before the PATH of the suite and starts the engine under test.'
+
+[[rules]]
+id = 'AST7'
+path = 'harness/core/scripts/agent-team/tests/handoff/test_records.py'
+message = 'getattr(obj, *'
+reason = 'Reads the field of a record object that a table of the test names.'
+
+[[rules]]
+id = 'PE3'
+path = 'harness/core/scripts/agent-team/tests/*'
+message = 'secret?txt'
+reason = 'The name of a fixture file that an exclude rule hides, in a temporary repository the test makes.'
+
+[[rules]]
+id = 'PE3'
+path = 'harness/core/scripts/agent-team/tests/test_doctor.py'
+message = '/etc/passw?'
+reason = 'A line of a damaged checksum list the test writes. The doctor refuses the list, and the path is never opened.'
+
+[[rules]]
+id = 'SC2'
+path = 'harness/core/scripts/agent-team/tests/test_review_baseline.py'
+message = '*example.invalid*'
+reason = 'The text of a fixture script the test writes into a temporary project, to show that a script takes the full review. It is never run.'
+
+[[rules]]
+id = 'AS1'
+path = 'harness/core/scripts/agent-team/tests/test_handoff.py'
+message = 'Path(??claude/'
+reason = 'The test makes a folder of agent definitions inside its temporary project.'
+
+[[rules]]
+id = 'AS3'
+path = 'harness/core/scripts/agent-team/tests/test_doctor.py'
+message = 'skills/*'
+reason = 'Paths of fixture files the test writes into its temporary project.'
+
+# The installer.
+
+[[rules]]
+id = 'AST4'
+path = 'harness/materialize.py'
+message = '*sys.executable, str(script)*'
+reason = 'Starts a refresh script that ships beside the installer, under the running interpreter, with an argument list.'
+
+[[rules]]
+id = 'AST4'
+path = 'harness/materialize.py'
+message = '*"-m", "unittest"*'
+reason = 'Runs the installed engine suite in the project after an install, under the running interpreter.'
+
+[[rules]]
+id = 'AST4'
+path = 'harness/materialize.py'
+message = '*sys.executable, "-E", "-B", str(target / rel)*'
+reason = 'Runs one installed hook suite in the project after an install, under the running interpreter.'
+
+[[rules]]
+id = 'RA1'
+path = 'harness/materialize.py'
+message = 'edit?skill'
+reason = 'Part of a report line. It names the folder that holds the skills, since the other folder is a copy.'
+
+[[rules]]
+id = 'AST4'
+path = 'harness/own_changes.py'
+message = '*"git", "-C", str(HERE)*'
+reason = 'Reads the tags and files of the clone through git, with an argument list and the environment the git call of the engines uses.'
+
+[[rules]]
+id = 'AST4'
+path = 'harness/retired_paths.py'
+message = '*"git", "ls-tree"*'
+reason = 'Lists the files of one release of the clone. The ref is held to a fixed form first.'
+
+[[rules]]
+id = 'AST3'
+path = 'harness/skills_tree.py'
+message = '*module_from_spec(spec)'
+reason = 'Loads project.py, the shipped module that states the skills rule, from a fixed path of the clone.'
+
+[[rules]]
+id = 'AST3'
+path = 'harness/skills_tree.py'
+message = '*exec_module(module)'
+reason = 'Loads project.py, the shipped module that states the skills rule, from a fixed path of the clone.'
+
+# The two skills and the procedure they follow.
+
+[[rules]]
+id = 'AS1'
+path = '*skills/init/SKILL?md'
+message = '/?claude/settings.json'
+reason = 'A table row. It names the settings file of the project as the place a template is written to.'
+
+[[rules]]
+id = 'AS1'
+path = '*skills/init/SKILL?md'
+message = '/?codex/config.toml'
+reason = 'A table row. It names the Codex config of the project as the place a template is written to.'
+
+[[rules]]
+id = 'AS3'
+path = '*skills/materialize/SKILL?md'
+message = 'skills/audit-docs/*'
+reason = 'Tells the agent where the audit skill of the project sits, to run it for the project after an install.'
+
+[[rules]]
+id = 'AS1'
+path = 'harness/materialize-procedure.md'
+message = '/?claude/settings.json'
+reason = 'The install procedure compares the settings file of the project with the shipped template and proposes each change.'

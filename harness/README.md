@@ -22,7 +22,14 @@ harness/
 ├── marketplace/     Producer-side marketplace assets (setup.sh, materialize skill, engines notice, install check, the scan account: SECURITY.md source, baseline source, scan-record.json); hooks.json renders from the settings skeleton plus the notice. The plugin runs core's hooks under their own names, and core/.claude/hooks/engine_copies.py compares the engines.
 ├── scan-record.py   Sum a set of SkillSpector reports and compare the sum with
 │                    marketplace/scan-record.json; the scan-plugins skill runs the scanner.
-│                    --scanned checks the plugins against the record's digests.
+│                    --scanned checks the plugins and the exported branch trees
+│                    against the record's digests.
+├── scan_baseline.py  Read, match and render scanner baseline entries; the packager
+│                    and render-branch-baseline.py share it.
+├── render-branch-baseline.py  Print the scanner baseline for the root of the branch
+│                    agent-team, from the plugin reasons and the branch's own, for
+│                    the branch files in a folder. release-branch.sh runs it on the
+│                    tree it builds; the file is in no commit of the main branch.
 ├── registry.py      Source of the stack rosters, the TOOLS registry (every
 │                    tool→directory mapping derives from it), and shared helpers
 │                    (detect_stack, read_stamp) for the Python tooling.
@@ -75,8 +82,11 @@ harness/
 │                    plugins, agent-team its installer. Build one commit and the tag
 │                    mp-v<version> or cp-v<version> from a release tag, check the
 │                    local branch (battery), verify a pushed ref (pre-push hook).
+│                    export writes the tree a branch would get from the checked-out
+│                    commit into a folder, for the release scan.
 ├── agent-team-branch/  What the agent-team branch carries: the list of paths, the
-│                    README template, and the channels its installer serves.
+│                    README template, the channels its installer serves, and the
+│                    source of the scanner reasons only this branch needs.
 ├── own_changes.py   What a project changed in its engines since the release it was
 │                    installed from: the list, and the installed form for a diff.
 ├── retired_paths.py  The retired-paths manifest module: parse/coverage helpers and

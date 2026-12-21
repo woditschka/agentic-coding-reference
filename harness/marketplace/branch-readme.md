@@ -19,8 +19,19 @@ The ref `#marketplace` follows each release. The ref `#mp-v{{VERSION}}` stays at
 |---|---|
 | `.claude-plugin/marketplace.json` | The list of plugins |
 | `plugins/agent-team-<stack>/` | One plugin per stack. Each carries a `README.md` and a `SECURITY.md` |
+| `.skillspector-baseline.yaml` | The reason for each finding a SkillSpector scan of this branch reports, for all three plugins |
 | `LICENSE` | The license of the reference, which covers the plugins |
 | `.gitignore` | Keeps operating-system metadata and Python bytecode out of a checkout |
+
+## Before installing
+
+A security scanner that matches patterns rates each plugin "do not install": the hooks guard the handoff log and the scripts run `git` on the project. Each plugin's `SECURITY.md` explains every finding of the static stage of NVIDIA SkillSpector. The same reasons are at the root of this branch in the form the scanner reads, for a scan of the whole checkout:
+
+```bash
+skillspector scan . --no-llm --use-shipped-baseline --show-suppressed
+```
+
+With the file applied no finding stays open, and the rating is "caution": the scanner inspects some files only in part. A scan of one plugin folder reads that plugin's own `.skillspector-baseline.yaml`. Each release is scanned both ways before it is cut.
 
 ## Where the rest is
 

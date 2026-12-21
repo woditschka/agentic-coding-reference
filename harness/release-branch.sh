@@ -4,12 +4,15 @@
 #   harness/release-branch.sh build <branch> <version>  # commit and slim tag
 #   harness/release-branch.sh check <branch>            # the battery's step
 #   harness/release-branch.sh verify <commit> <ref>     # the pre-push hook's rule
+#   harness/release-branch.sh export <branch> <folder> [<tree-ish>]  # the tree a commit would ship
 #
 # Each branch holds what one kind of user installs and nothing else of the
 # reference:
 #
 #   marketplace  mp-v<version>  the release's .claude-plugin/ and plugins/, the
-#                               LICENSE and a .gitignore. A release up to
+#                               LICENSE, a .gitignore, and the scanner
+#                               baseline of the whole branch where the
+#                               release's packager writes one. A release up to
 #                               v0.6.6 holds the plugins in its tag; a later
 #                               one builds them with its own packager. A
 #                               release whose tag lacks
@@ -17,7 +20,10 @@
 #                               no .gitignore.
 #   agent-team   cp-v<version>  the installer and the sources it reads, as
 #                               harness/agent-team-branch/branch-paths.txt
-#                               lists them.
+#                               lists them, and the scanner baseline of the
+#                               whole branch where the release holds
+#                               harness/render-branch-baseline.py, printed by
+#                               it for those files and the README.md.
 #
 # Both carry a README.md rendered from the branch's template. Each release
 # adds one commit and one tag to each branch.
@@ -31,10 +37,18 @@
 # build runs from harness/release-version.sh after the tag exists, and by
 # hand for a release that has none yet. It pushes nothing: scripts/push.sh
 # pushes the branches and their tags with the release.
+#
+# export writes the tree a release cut at HEAD would give the branch into a
+# folder that does not exist yet, built the same way from the commit HEAD
+# names, or from the tree-ish given. A scan before the cut reads that folder.
+# It moves no ref. A relative folder is read from the caller's directory.
 set -eu
+CALLED_FROM="$PWD"
 
 IGNORE_SOURCE="harness/marketplace/branch-gitignore"
 PATHS_SOURCE="harness/agent-team-branch/branch-paths.txt"
+BASELINE_RENDERER="harness/render-branch-baseline.py"
+ROOT_BASELINE=".skillspector-baseline.yaml"
 
 cd "$(git rev-parse --show-toplevel)"
 
@@ -44,7 +58,7 @@ die() {
 }
 
 usage() {
-  echo "usage: harness/release-branch.sh build <branch> <version> | check <branch> | verify <commit> <ref>" >&2
+  echo "usage: harness/release-branch.sh build <branch> <version> | check <branch> | verify <commit> <ref> | export <branch> <folder> [<tree-ish>]" >&2
   exit 2
 }
 
@@ -83,7 +97,11 @@ add_built_plugins() {
     tar -xf "$scratch/source.tar" -C "$scratch/source" &&
     python3 -B "$scratch/source/harness/package-marketplace.py" "$scratch/built" >/dev/null &&
     git -c core.autocrlf=false -c core.fileMode=true -c core.attributesFile=/dev/null \
-      --work-tree="$scratch/built" add -f -- .claude-plugin plugins
+      --work-tree="$scratch/built" add -f -- .claude-plugin plugins &&
+    # The baseline of the whole branch, where the release's packager writes one.
+    { [ ! -f "$scratch/built/$ROOT_BASELINE" ] ||
+      git -c core.autocrlf=false -c core.fileMode=true -c core.attributesFile=/dev/null \
+        --work-tree="$scratch/built" add -f -- "$ROOT_BASELINE"; }
   added=$?
   rm -rf "$scratch"
   return "$added"
@@ -118,6 +136,32 @@ $listed
 EOF
 }
 
+# Print the scanner baseline for the files the index holds, with the renderer
+# and the reasons of release tag $1, and add it to the index at the root. A
+# release cut before the renderer keeps its tree unchanged. The files and the
+# source lie in a scratch folder.
+add_rendered_baseline() {
+  git cat-file -e "$1:$BASELINE_RENDERER" 2>/dev/null || return 0
+  scratch="$(mktemp -d "${TMPDIR:-/tmp}/release-baseline.XXXXXX")" || return 1
+  # Both folders are written from archives of trees, so neither the user's
+  # own git settings nor a file of the working tree changes their content.
+  mkdir "$scratch/source" "$scratch/branch" &&
+    git -c core.autocrlf=false -c core.eol=lf -c core.attributesFile=/dev/null \
+      -c tar.umask=0022 archive -o "$scratch/source.tar" "$1" harness &&
+    tar -xf "$scratch/source.tar" -C "$scratch/source" &&
+    held="$(git write-tree)" &&
+    git -c core.autocrlf=false -c core.eol=lf -c core.attributesFile=/dev/null \
+      -c tar.umask=0022 archive -o "$scratch/branch.tar" "$held" &&
+    tar -xf "$scratch/branch.tar" -C "$scratch/branch" &&
+    python3 -B "$scratch/source/$BASELINE_RENDERER" "$scratch/branch" \
+      >"$scratch/baseline" &&
+    rendered="$(git hash-object -w --no-filters "$scratch/baseline")" &&
+    git update-index --add --cacheinfo "100644,$rendered,$ROOT_BASELINE"
+  added=$?
+  rm -rf "$scratch"
+  return "$added"
+}
+
 # Add one file or folder of tag $1, at path $2, to the index as $3. The mode
 # is the release's own, so a script stays executable.
 add_path() {
@@ -147,9 +191,14 @@ add_branch_paths() {
 
 # Print the hash of the branch tree for one release.
 tree_of() {
-  tag="v$1"
-  git rev-parse -q --verify "refs/tags/$tag^{commit}" >/dev/null ||
-    die "no release tag $tag"
+  git rev-parse -q --verify "refs/tags/v$1^{commit}" >/dev/null ||
+    die "no release tag v$1"
+  tree_at "v$1" "$1"
+}
+
+# Print the hash of the branch tree built from commit $1, stated as version $2.
+tree_at() {
+  tag="$1"
   git cat-file -e "$tag:$README_TEMPLATE" 2>/dev/null ||
     die "$tag predates the $BRANCH branch"
   # A template under TMPDIR: a bare mktemp leaves it on macOS, and a sandbox
@@ -166,10 +215,14 @@ tree_of() {
     add_branch_paths "$tag" || exit 1
     readme="$(
       git show "$tag:$README_TEMPLATE" |
-        sed "s/{{VERSION}}/$1/g" |
+        sed "s/{{VERSION}}/$2/g" |
         git hash-object -w --stdin
     )" || exit 1
     git update-index --add --cacheinfo "100644,$readme,README.md" || exit 1
+    # Last, so the baseline is printed for every other file of the branch.
+    if [ "$BRANCH" = agent-team ]; then
+      add_rendered_baseline "$tag" || exit 1
+    fi
     git write-tree
   )" || {
     rm -f "$index"
@@ -318,7 +371,38 @@ check() {
   echo "$BRANCH: the branch holds $HOLDS of v$version"
 }
 
+# Write the branch tree of a commit or tree into a new folder.
+export_tree() {
+  case "$1" in
+    /*) folder="$1" ;;
+    *) folder="$CALLED_FROM/$1" ;;
+  esac
+  from="$2"
+  [ ! -e "$folder" ] || die "$folder exists; name a folder that does not"
+  version="$(git show "$from:harness/VERSION")" || die "$from holds no harness/VERSION"
+  is_version "$version" || die "harness/VERSION at $from is no MAJOR.MINOR.PATCH version"
+  tree="$(tree_at "$from" "$version")"
+  mkdir -p "$folder" || die "cannot make $folder"
+  # The archive is written first: a pipe would hide a failed git behind tar.
+  # The user's own git settings change no content, as in the build.
+  packed="$(mktemp "${TMPDIR:-/tmp}/release-export.XXXXXX")" || die "cannot make a temporary file"
+  if git -c core.autocrlf=false -c core.eol=lf -c core.attributesFile=/dev/null \
+    -c tar.umask=0022 archive -o "$packed" --format=tar "$tree" &&
+    tar -xf "$packed" -C "$folder"; then
+    rm -f "$packed"
+  else
+    rm -f "$packed"
+    die "cannot write the tree to $folder"
+  fi
+  echo "$BRANCH: $folder holds what a release cut at $from would ship"
+}
+
 case "${1-}" in
+  export)
+    [ $# -eq 3 ] || [ $# -eq 4 ] || usage
+    select_branch "$2"
+    export_tree "$3" "${4-HEAD}"
+    ;;
   build)
     [ $# -eq 3 ] || usage
     select_branch "$2"

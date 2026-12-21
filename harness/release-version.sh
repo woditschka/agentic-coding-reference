@@ -12,7 +12,7 @@
 #
 # Guards: dotted-numeric format, strictly greater than harness/VERSION
 # (forward-only), clean working tree (the release commit must hold only this
-# run's bump and propagation), plugins unchanged since the recorded scan,
+# run's bump and propagation), plugins and branch trees unchanged since the recorded scan,
 # notes waiting under the changelog's Unreleased heading. It never moves
 # harness/UPGRADE-FLOOR: the oldest release an upgrade starts from is the owner's
 # decision, made in a commit of its own.
@@ -45,13 +45,24 @@ if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
   exit 1
 fi
 
-# A plugin that changed after its recorded scan stops the cut: the figures and
-# reasons each plugin ships are those of that scan. The check builds
-# the plugins and hashes their files, the ones this script writes left out,
-# and needs no scanner.
+# A plugin or a generated branch that changed after its recorded scan stops
+# the cut: the figures and reasons each one ships are those of that scan. The
+# check builds the plugins and writes the tree each branch would get from
+# this commit, hashes their files, and needs no scanner. A plugin's hash
+# leaves out the files this script writes.
+branches="$here/../.scratch/branches"
+# Write the tree each branch would get from a commit or a tree, then compare
+# the built plugins and both trees with the recorded digests.
+as_scanned() {
+  rm -rf "$branches"
+  for branch in marketplace agent-team; do
+    sh "$here/release-branch.sh" export "$branch" "$branches/$branch" "$1" >&2 || return 1
+  done
+  python3 "$here/scan-record.py" --scanned >&2
+}
 python3 "$here/package-marketplace.py" >&2
-if ! python3 "$here/scan-record.py" --scanned >&2; then
-  echo "FAIL: the plugins are not the ones the recorded scan read — run /scan-plugins, commit the record, then cut" >&2
+if ! as_scanned HEAD; then
+  echo "FAIL: a branch tree was not built, or the plugins and branches are not the ones the recorded scan read; the lines above say which — fix what they name or run /scan-plugins, commit the record, then cut" >&2
   exit 1
 fi
 
@@ -142,6 +153,15 @@ step="propagate-harness"
 
 step="the release commit"
 git add -A
+# The propagation rendered every derived file again. The staged tree is what
+# the release ships: it is held to the recorded scan once more, the stamps
+# aside, so a file rendered here that the scan never read stops the cut.
+step="the scan check of the stamped tree"
+if ! as_scanned "$(git write-tree)"; then
+  echo "FAIL: the cut changed a file the recorded scan read — the tree was not propagated before the scan; run harness/propagate-harness.sh, commit, /scan-plugins, then cut" >&2
+  exit 1
+fi
+step="the release commit"
 git commit -m "chore(release): v$new"
 # The release is committed: nothing after it is this run's to revert.
 trap - EXIT HUP INT TERM

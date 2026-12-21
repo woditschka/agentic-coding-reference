@@ -36,7 +36,38 @@ STACK_MARKERS = {"go": "go.mod", "java-spring-boot": "pom.xml", "generic": "Make
 MAIN_BRANCH_ONLY = {"harness/materialize-samples.sh"}
 A_HARNESS_PATH = re.compile(r"(?<![\w./-])harness/[\w./-]*\w")
 A_RELATIVE_LINK = re.compile(r"\]\((?!https?:|#)([^)#]+)")
-BRANCH_TOP = [".agents", ".claude", ".gitignore", "LICENSE", "README.md", "harness"]
+ROOT_BASELINE = ".skillspector-baseline.yaml"
+RENDERER = "harness/render-branch-baseline.py"
+BRANCH_REASONS = f"{SOURCES}/skillspector-baseline.toml"
+# What the build runs to print the branch's scanner baseline, and its sources.
+BASELINE_SOURCES = (
+    RENDERER,
+    "harness/scan_baseline.py",
+    "harness/marketplace/skillspector-baseline.toml",
+)
+A_REASON_FOR_THE_README = """
+[[rules]]
+id = 'P2'
+path = 'README.md'
+message = 'agent-team'
+reason = 'The name of the branch.'
+"""
+A_REASON_NO_FILE_HOLDS = """
+[[rules]]
+id = 'AST4'
+path = 'harness/materialize.py'
+message = 'a text no file of the branch holds'
+reason = 'None.'
+"""
+BRANCH_TOP = [
+    ".agents",
+    ".claude",
+    ".gitignore",
+    ROOT_BASELINE,
+    "LICENSE",
+    "README.md",
+    "harness",
+]
 
 
 def listed_sources():
@@ -63,7 +94,7 @@ def same_tree(left: Path, right: Path) -> list[str]:
 class AgentTeamCase(PushGateCase):
     def setUp(self):
         super().setUp()
-        for rel in {SCRIPT, SOURCES, *listed_sources()}:
+        for rel in {SCRIPT, SOURCES, *BASELINE_SOURCES, *listed_sources()}:
             source, target = REPO / rel, self.work / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             if source.is_dir():
@@ -173,6 +204,120 @@ class Content(AgentTeamCase):
         result = self.run_script(SCRIPT, "build", BRANCH, THE_NEXT_RELEASE)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("holds no harness/absent.py", result.stderr)
+
+
+class ScannerBaseline(AgentTeamCase):
+    def test_the_branch_carries_the_reasons_for_its_own_files_at_its_root(self):
+        self.build()
+        clone = self.branch_clone()
+        carried = (clone / ROOT_BASELINE).read_text()
+        # The branch's files alone: git's own folder is no part of the tree.
+        files = self.work.parent / "branch-files"
+        shutil.copytree(clone, files, ignore=shutil.ignore_patterns(".git"))
+
+        printed = subprocess.run(
+            [sys.executable, "-B", str(REPO / RENDERER), str(files)],
+            env=self.env,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+
+        self.assertEqual(carried, printed)
+        self.assertIn('path: "harness/materialize.py"', carried)
+
+    def test_the_baseline_is_no_file_of_the_release_itself(self):
+        tracked = self._git(self.work, "ls-files", "--", f"{SOURCES}/*.yaml")
+        self.assertEqual(tracked, "")
+
+    def test_a_release_without_the_renderer_carries_no_baseline(self):
+        self._git(self.work, "rm", "-q", RENDERER)
+        self.release(THE_NEXT_RELEASE, A_LATER_DATE)
+
+        self.build(THE_NEXT_RELEASE)
+
+        top = self._git(self.work, "ls-tree", "--name-only", BRANCH).splitlines()
+        self.assertNotIn(ROOT_BASELINE, top)
+
+    def test_a_reason_for_the_readme_is_carried(self):
+        with (self.work / BRANCH_REASONS).open("a") as reasons:
+            reasons.write(A_REASON_FOR_THE_README)
+        self.release(THE_NEXT_RELEASE, A_LATER_DATE)
+
+        self.build(THE_NEXT_RELEASE)
+
+        carried = self._git(self.work, "show", f"{BRANCH}:{ROOT_BASELINE}")
+        self.assertIn('path: "README.md"', carried)
+
+    def test_the_user_s_line_endings_do_not_reach_the_baseline(self):
+        self.build()
+        as_built = self._git(self.work, "rev-parse", f"{BRANCH}^{{tree}}")
+        self._git(self.work, "config", "core.autocrlf", "true")
+        self._git(self.work, "config", "core.eol", "crlf")
+
+        self._git(self.work, "branch", "-D", BRANCH)
+        self._git(self.work, "tag", "-d", f"cp-v{A_RELEASE}")
+        self.build()
+
+        again = self._git(self.work, "rev-parse", f"{BRANCH}^{{tree}}")
+        self.assertEqual(again, as_built)
+
+    def test_a_reason_no_branch_file_holds_stops_the_build(self):
+        with (self.work / BRANCH_REASONS).open("a") as reasons:
+            reasons.write(A_REASON_NO_FILE_HOLDS)
+        self.release(THE_NEXT_RELEASE, A_LATER_DATE)
+
+        result = self.run_script(SCRIPT, "build", BRANCH, THE_NEXT_RELEASE)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("no file of the branch holds", result.stderr)
+
+
+class Export(AgentTeamCase):
+    """A scan before the cut reads the tree a release of the checked-out commit would ship."""
+
+    def exported(self, folder):
+        return self.run_script(SCRIPT, "export", BRANCH, str(folder))
+
+    def test_the_folder_holds_what_the_branch_gets_from_the_same_commit(self):
+        folder = self.work.parent / "exported"
+
+        result = self.exported(folder)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.build()
+        self.assertEqual(same_tree(self.branch_clone(), folder), [])
+
+    def test_a_staged_tree_is_exported_in_place_of_the_commit(self):
+        (self.work / "harness/VERSION").write_text(f"{THE_NEXT_RELEASE}\n")
+        self._git(self.work, "add", "-A")
+        staged = self._git(self.work, "write-tree").strip()
+        folder = self.work.parent / "exported"
+
+        result = self.run_script(SCRIPT, "export", BRANCH, str(folder), staged)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            (folder / "harness/VERSION").read_text(), f"{THE_NEXT_RELEASE}\n"
+        )
+        self.assertIn(THE_NEXT_RELEASE, (folder / "README.md").read_text())
+
+    def test_no_ref_moves(self):
+        before = self._git(self.work, "for-each-ref")
+
+        self.exported(self.work.parent / "exported")
+
+        self.assertEqual(self._git(self.work, "for-each-ref"), before)
+
+    def test_a_folder_that_exists_is_refused(self):
+        folder = self.work.parent / "exported"
+        folder.mkdir()
+        (folder / "kept.txt").write_text("kept\n")
+
+        result = self.exported(folder)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual([p.name for p in folder.iterdir()], ["kept.txt"])
 
 
 class Clone(AgentTeamCase):

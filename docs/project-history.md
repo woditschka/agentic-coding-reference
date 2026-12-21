@@ -248,3 +248,4 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-12-20** — Let `/prepare-ship` regroup commits across others: the regroup is rehearsed first, and each new tree passes the gate ([ADR](adr/2026-12-20-a-regroup-is-rehearsed-before-the-branch-moves.md)).
 - **2026-12-20** — Keep a chapter a project wrote under a managed heading when the harness first meets its rules file ([ADR](adr/2026-12-20-a-projects-own-chapter-survives-first-contact.md)).
 - **2026-12-20** — Hold the scan record to plugin digests kept before the scan, in place of file times ([ADR](adr/2026-12-20-a-scan-is-held-to-digests-kept-before-it.md)).
+- **2026-12-21** — Ship the scanner reasons at the root of the branches `marketplace` and `agent-team`, and scan both trees before a release ([ADR](adr/2026-12-21-each-generated-branch-carries-its-scan-reasons.md)).

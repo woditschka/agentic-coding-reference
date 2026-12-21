@@ -49,17 +49,19 @@ class ScanBaselineCase(unittest.TestCase):
 
 
 class RuleApplies(ScanBaselineCase):
+    def held(self, files):
+        plugin = self.a_plugin("p", files)
+        self.a_source(A_RULE)
+        return packager._plugin_rules(plugin)
+
     def test_the_text_under_the_path_applies_across_lines_and_case(self):
-        plugin = self.a_plugin("p", {A_HELD_FILE: THE_HELD_TEXT.upper()})
-        self.assertTrue(packager._rule_applies(A_RULE, plugin))
+        self.assertEqual(self.held({A_HELD_FILE: THE_HELD_TEXT.upper()}), [A_RULE])
 
     def test_the_text_under_another_path_does_not_apply(self):
-        plugin = self.a_plugin("p", {"skills/ship-it/SKILL.md": THE_HELD_TEXT})
-        self.assertFalse(packager._rule_applies(A_RULE, plugin))
+        self.assertEqual(self.held({"skills/ship-it/SKILL.md": THE_HELD_TEXT}), [])
 
     def test_the_path_without_the_text_does_not_apply(self):
-        plugin = self.a_plugin("p", {A_HELD_FILE: "git reset --soft\n"})
-        self.assertFalse(packager._rule_applies(A_RULE, plugin))
+        self.assertEqual(self.held({A_HELD_FILE: "git reset --soft\n"}), [])
 
 
 class RenderedBaseline(ScanBaselineCase):
@@ -79,6 +81,35 @@ class RenderedBaseline(ScanBaselineCase):
         with self.assertRaises(packager.PackageError) as raised:
             packager._scan_baseline_rules()
         self.assertIn("fingerprint", str(raised.exception))
+
+
+class BranchBaseline(ScanBaselineCase):
+    """A scan of the whole marketplace branch reads one baseline at its root."""
+
+    def rendered(self, plugins):
+        with packager.write_guard.write_scope(self.root):
+            packager._render_branch_scan_baseline(self.root, plugins)
+        return (self.root / ".skillspector-baseline.yaml").read_text(encoding="utf-8")
+
+    def test_each_plugins_entry_is_written_under_the_plugins_folder(self):
+        self.a_source(A_RULE)
+        one = self.a_plugin("plugins/one", {A_HELD_FILE: THE_HELD_TEXT})
+        two = self.a_plugin("plugins/two", {A_HELD_FILE: THE_HELD_TEXT})
+
+        rendered = self.rendered([one, two])
+
+        self.assertIn('path: "plugins/one/skills/prepare-ship/*"', rendered)
+        self.assertIn('path: "plugins/two/skills/prepare-ship/*"', rendered)
+
+    def test_a_plugin_that_lacks_the_text_gets_no_entry(self):
+        self.a_source(A_RULE)
+        holding = self.a_plugin("plugins/one", {A_HELD_FILE: THE_HELD_TEXT})
+        without = self.a_plugin("plugins/two", {A_HELD_FILE: "edited\n"})
+
+        rendered = self.rendered([holding, without])
+
+        self.assertIn("plugins/one/", rendered)
+        self.assertNotIn("plugins/two/", rendered)
 
 
 class BaselineInUse(ScanBaselineCase):

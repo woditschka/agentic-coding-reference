@@ -40,13 +40,16 @@ plan-file ADR of 2026-10-20 is the form such an arm takes.
 A **current plugin scan**. Run `/scan-plugins static` here, unless this
 session already ran it on this commit: it reports no difference from
 `harness/marketplace/scan-record.json`. The script holds the other half:
-it refuses a cut when a plugin's files differ from the digest the record
-carries, so a plugin changed after its scan never ships. A
+it refuses a cut when a plugin's files, or the tree of the branch
+`marketplace` or `agent-team`, differ from the digest the record carries.
+It compares at the starting commit and again on the staged tree, so neither
+ships changed after its scan. A
 difference is read and closed there, in a commit before the cut: a defect
 fixed, a capability explained in the shipped baseline, the record and the
 plugins' `SECURITY.md` figures written. A machine without the scanner stops
-here and says so. With plugins unchanged since the record the owner decides
-whether the cut goes on; with a changed plugin the script refuses it. Offer
+here and says so. With plugins and branch trees unchanged since the record the owner decides
+whether the cut goes on; with a changed plugin or branch tree the script
+refuses it. Offer
 the model stage once (`/scan-plugins model`): its findings are read before the
 cut and never block it.
 
@@ -112,7 +115,7 @@ and names the remedy.
    harness/release-version.sh <new-version>
    ```
    It guards: MAJOR.MINOR.PATCH shape, strictly greater than `harness/VERSION`,
-   clean tree, plugins unchanged since the recorded scan, changelog notes
+   clean tree, plugins and branch trees unchanged since the recorded scan, changelog notes
    waiting. It stamps those notes as the
    release's section, records the cycle's runtime retirements
    (`harness/retired_paths.py update`), stamps `VERSION` + `VERSION-DATE` (and

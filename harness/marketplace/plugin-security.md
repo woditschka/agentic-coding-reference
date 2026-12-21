@@ -53,11 +53,11 @@ The rehearsal's identity is a mark any commit can carry: it recognises a gate ch
 
 ## Why the rating stays at caution
 
-Every finding has its reason in the baseline, and the scanner still withholds "safe". That rating needs two things: no open finding, and every file inspected in full. The static scan inspects seven of this plugin's files only in part (eight in the Go plugin) and says so in its report, under three causes:
+Every finding has its reason in the baseline, and the scanner still withholds "safe". That rating needs two things: no open finding, and every file inspected in full. The static scan inspects six of this plugin's files only in part (seven in the Go plugin) and says so in its report, under three causes:
 
 | Cause the scanner names | Files |
 |---|---|
-| A span where its bounded parser could not determine where a command or an expansion ends. The spans hold error messages that quote a command with a value filled in at run time | `backlog.py`, `doctor.py`, `handoff.py`, `handoff/gates.py` and `handoff/records.py` under [`_engine/scripts/agent-team/`](_engine/scripts/agent-team/), and [`rules-file/refresh-chapters.py`](rules-file/refresh-chapters.py) |
+| A span where its bounded parser could not determine where a command or an expansion ends. The spans hold error messages that quote a command with a value filled in at run time | `backlog.py`, `doctor.py`, `handoff.py`, `handoff/gates.py` and `handoff/records.py` under [`_engine/scripts/agent-team/`](_engine/scripts/agent-team/) |
 | The same cause, in a shell file that only the Go plugin carries. It holds the commands of the Go build checks | `init/stacks/go/scripts/stack.sh` |
 | "Obfuscated instruction text could not be fully evaluated by the deterministic layer". The report names no line | `doctor.py` in the engine directory |
 | "Artifact contents could not be fully interpreted" | [`hooks/hooks.json`](hooks/hooks.json) |

@@ -97,8 +97,8 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-12-06 | [Plugins Ship No Test Suites](2026-12-06-plugins-ship-no-test-suites.md) | Accepted |
 | 2026-12-06 | [The Marketplace Serves Claude Code Alone](2026-12-06-the-marketplace-serves-claude-code-alone.md) | Accepted |
 | 2026-12-07 | [A Hook Registration Counts at the Project Root](2026-12-07-a-hook-registration-counts-at-the-project-root.md) | Accepted |
-| 2026-12-07 | [A Release Scans Its Plugins First](2026-12-07-a-release-scans-its-plugins-first.md) | Accepted (the record is held to digests kept before the scan, not to file times, by [2026-12-20](2026-12-20-a-scan-is-held-to-digests-kept-before-it.md)) |
-| 2026-12-07 | [A Scanner Finding Is Fixed or Explained](2026-12-07-a-scanner-finding-is-fixed-or-explained.md) | Accepted |
+| 2026-12-07 | [A Release Scans Its Plugins First](2026-12-07-a-release-scans-its-plugins-first.md) | Accepted (the record is held to digests kept before the scan, not to file times, by [2026-12-20](2026-12-20-a-scan-is-held-to-digests-kept-before-it.md); the scan also reads both generated branch trees, by [2026-12-21](2026-12-21-each-generated-branch-carries-its-scan-reasons.md)) |
+| 2026-12-07 | [A Scanner Finding Is Fixed or Explained](2026-12-07-a-scanner-finding-is-fixed-or-explained.md) | Accepted (each generated branch carries the reasons at its root as well, by [2026-12-21](2026-12-21-each-generated-branch-carries-its-scan-reasons.md)) |
 | 2026-12-07 | [One Materialize Skill on Every Channel](2026-12-07-one-materialize-skill-on-every-channel.md) | Accepted |
 | 2026-12-07 | [The OpenCode Target Moves to OpenCode 2](2026-12-07-the-opencode-target-moves-to-opencode-2.md) | Accepted |
 | 2026-12-07 | [The Plugins Ship Alone on a Branch](2026-12-07-the-plugins-ship-alone-on-a-branch.md) | Accepted (`main` is no marketplace any more, by [2026-12-17](2026-12-17-the-plugins-leave-main.md); a root `.gitignore` joins the branch's content, by [2026-12-10](2026-12-10-the-plugin-keeps-its-engines-in-the-project.md)) |
@@ -119,3 +119,4 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-12-20 | [A Project's Own Chapter Survives First Contact](2026-12-20-a-projects-own-chapter-survives-first-contact.md) | Accepted |
 | 2026-12-20 | [A Regroup Is Rehearsed Before the Branch Moves](2026-12-20-a-regroup-is-rehearsed-before-the-branch-moves.md) | Accepted |
 | 2026-12-20 | [A Scan Is Held to Digests Kept Before It](2026-12-20-a-scan-is-held-to-digests-kept-before-it.md) | Accepted |
+| 2026-12-21 | [Each Generated Branch Carries Its Scan Reasons](2026-12-21-each-generated-branch-carries-its-scan-reasons.md) | Accepted |
