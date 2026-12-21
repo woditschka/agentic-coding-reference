@@ -8,6 +8,8 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-21
+
 - `/init`, `/materialize` and the plugin's setup keep a chapter a project wrote under a harness-managed heading before its first install, in an `AGENTS.md` or a legacy `CLAUDE.md`. It stands directly after the harness chapter as `## <title> (project)`, or `(project 2)` where that heading is taken, and the run names it.
 - The branches `marketplace` and `agent-team` each carry a `.skillspector-baseline.yaml` at their root: the reason for every finding a static SkillSpector scan of the checkout reports. `skillspector scan . --no-llm --use-shipped-baseline` leaves no finding open on either.
 - A project in a folder below its repository's top is reviewed like one at the top. Paths are spelled from the project folder, and exclude globs apply there.
