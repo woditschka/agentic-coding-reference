@@ -50,7 +50,7 @@ SOME_TS = "2026-06-11T10:00:00Z"
 SOME_AUTHOR = "tester"
 
 TEST_SCHEMA = {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "required": ["type", "req_id", "ts", "author"],
     "properties": {
@@ -84,9 +84,9 @@ REF_SCHEMA = {
     "required": ["type", "facet"],
     "properties": {
         "type": {"const": "ref-rec"},
-        "facet": {"$ref": "#/definitions/facet"},
+        "facet": {"$ref": "#/$defs/facet"},
     },
-    "definitions": {"facet": {"enum": ["skim", "scrutinize"]}},
+    "$defs": {"facet": {"enum": ["skim", "scrutinize"]}},
 }
 
 BAD_SCHEMA = {

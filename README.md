@@ -1,6 +1,6 @@
-# agent-team 0.7.1
+# agent-team 0.7.2
 
-This branch installs the agent team of the [Agentic Coding Reference](https://github.com/woditschka/agentic-coding-reference) into a project, as files, for Claude Code, Codex CLI, GitHub Copilot CLI, Mistral Vibe or OpenCode. It holds release 0.7.1 of the installer and the files it copies. It is generated at each release and never edited by hand.
+This branch installs the agent team of the [Agentic Coding Reference](https://github.com/woditschka/agentic-coding-reference) into a project, as files, for Claude Code, Codex CLI, GitHub Copilot CLI, Mistral Vibe or OpenCode. It holds release 0.7.2 of the installer and the files it copies. It is generated at each release and never edited by hand.
 
 ## Install
 
@@ -35,7 +35,7 @@ git pull
 
 Then run the same command again. What each release asks of a project is in the [changelog](https://github.com/woditschka/agentic-coding-reference/blob/main/CHANGELOG.md).
 
-A checkout of the tag `cp-v0.7.1` stays at this release, and `git pull` does not move it. To move it to another release:
+A checkout of the tag `cp-v0.7.2` stays at this release, and `git pull` does not move it. To move it to another release:
 
 ```bash
 git fetch origin tag cp-v<version> && git checkout cp-v<version>
@@ -67,12 +67,22 @@ python3 harness/materialize.py <stack> ../my-service --dry-run
 
 Some installed hooks run on their own during a session. They guard the record of the agents' work, and their source is in `harness/core/.claude/hooks/`.
 
+A security scanner that matches patterns reports a finding where a script starts a process, loads a file by path or reads the environment. The installer, the engines and their test suites do all three. Each finding of the static stage of NVIDIA SkillSpector has its reason in [`.skillspector-baseline.yaml`](.skillspector-baseline.yaml). The scanner applies the file only on request:
+
+```bash
+skillspector scan . --no-llm                                           # every finding
+skillspector scan . --no-llm --use-shipped-baseline --show-suppressed  # the findings beside their reasons
+```
+
+With the file applied no finding stays open. The rating is then "caution", not "safe", since the scanner inspects some files only in part. An entry for a suite folder covers every file of that suite. Each release is scanned this way before it is cut.
+
 ## What is on this branch
 
 | Path | Content |
 |---|---|
 | `.agents/skills/`, `.claude/skills/` | The two commands, `materialize` and `init`, once per folder the tools read |
 | `harness/` | The installer and the files it copies |
+| `.skillspector-baseline.yaml` | The reason for each finding a SkillSpector scan of this branch reports |
 | `LICENSE` | The license of the reference, which covers these files |
 
 ## Where the rest is

@@ -122,7 +122,7 @@ class Finding:
 
 @dataclass(frozen=True, slots=True)
 class Facet:
-    """One grader-verdict facet (#/definitions/facet)."""
+    """One grader-verdict facet (#/$defs/facet)."""
 
     verdict: str | None = None
     note: str | None = None

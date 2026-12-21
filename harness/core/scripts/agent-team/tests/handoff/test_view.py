@@ -28,6 +28,8 @@ from tests.support import (
 )
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
+AN_IMAGE = "![x](https://host.example/p.png)"
+A_LINK = "[docs](https://host.example)"
 A_LONG_TITLE = (
     "Owner search: a page before the first lists the first page rather "
     "than failing outright"
@@ -1026,6 +1028,92 @@ class MarkdownBoard(unittest.TestCase):
         # The renderer swaps a backtick inside a span for the modifier apostrophe.
         self.assertIn("`aʼb.py:7`", out)  # noqa: RUF001
         self.assertIn("uses \\<script> here", out)
+
+    def test_link_and_image_syntax_in_record_text_stays_text(self):
+        out = markdown_view(
+            a_slice_record("prd-entry", title="T"),
+            a_slice_record(
+                "review-feedback",
+                verdict="changes_requested",
+                findings=[
+                    {
+                        "tag": "blocked",
+                        "location": "a.py:7",
+                        "description": f"see {AN_IMAGE} and {A_LINK}",
+                    }
+                ],
+            ),
+        )
+
+        self.assertNotIn(AN_IMAGE, out)
+        self.assertNotIn(A_LINK, out)
+        self.assertIn("see !\\[x\\](https://host.example/p.png)", out)
+        self.assertIn("\\[docs\\](https://host.example)", out)
+
+    def described(self, description):
+        """Return the Markdown view of a review whose one finding carries the description."""
+        finding = {"tag": "blocked", "location": "a.py:7", "description": description}
+        return markdown_view(
+            a_slice_record("prd-entry", title="Add"),
+            a_slice_record(
+                "review-feedback", verdict="changes_requested", findings=[finding]
+            ),
+        )
+
+    def test_the_text_of_a_code_span_reads_as_the_record_wrote_it(self):
+        for span in (
+            "`[REQ-VET-003]`",
+            "`pets[0].name=x`",
+            "`\\d{10}`",
+            "``a ` <b> [c]``",
+        ):
+            with self.subTest(span=span):
+                self.assertIn(f"use {span} here", self.described(f"use {span} here"))
+
+    def test_a_link_beside_a_code_span_is_still_neutral(self):
+        out = self.described("`code` then [x](https://h) and <b>")
+
+        self.assertIn("`code` then \\[x\\](https://h) and \\<b>", out)
+
+    def test_a_code_span_holding_a_bracket_and_parenthesis_opens_no_link(self):
+        out = self.described("[a `](` b](https://h)")
+
+        self.assertIn("\\[a `](` b\\](https://h)", out)
+
+    def test_an_unclosed_backtick_leaves_the_rest_of_the_line_escaped(self):
+        out = self.described("one ` two [x](https://h) ``three")
+
+        self.assertIn("one \\` two \\[x\\](https://h) \\`\\`three", out)
+
+    def test_an_unclosed_backtick_does_not_close_on_the_span_of_the_next_text(self):
+        # The tag and the description are escaped apart and joined in one line.
+        finding = {"tag": "a `", "location": "a.py:7", "description": "`<b>` then <i>"}
+        out = markdown_view(
+            a_slice_record("prd-entry", title="Add"),
+            a_slice_record(
+                "review-feedback", verdict="changes_requested", findings=[finding]
+            ),
+        )
+
+        self.assertIn("a \\`", out)
+        self.assertIn("`<b>` then \\<i>", out)
+
+    def test_text_that_reads_as_a_bare_address_is_left_as_written(self):
+        # A renderer with GitHub's extension links these; the view closes the
+        # tag, the link and the image, and changes no ordinary text.
+        for text in ("https://host.example/p", "www.host.example", "a@host.example"):
+            with self.subTest(text=text):
+                self.assertIn(f"see {text} now", self.described(f"see {text} now"))
+
+    def test_a_subscript_and_a_windows_path_keep_every_character(self):
+        out = self.described("list[int] at C:\\dir\\file")
+
+        self.assertIn("list\\[int\\] at C:\\\\dir\\\\file", out)
+
+    def test_a_backslash_in_record_text_escapes_nothing_after_it(self):
+        out = markdown_view(a_slice_record("prd-entry", title="a \\<b> \\[c]"))
+
+        self.assertIn("— a \\\\\\<b> \\\\\\[c\\]", out)
 
     def test_the_header_takes_the_whole_title_under_verbose(self):
         out = markdown_view(
