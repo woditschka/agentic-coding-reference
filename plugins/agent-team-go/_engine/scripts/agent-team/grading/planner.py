@@ -675,19 +675,47 @@ def plan_context(records: Records) -> PlanContext:
 
 
 def cycle_start(records: Records) -> int:
-    """Return the line of the latest design-block that validly supersedes an earlier one, or 0."""
+    """Return the line the slice's current review cycle counts from, or 0.
+
+    A design-block that validly supersedes an earlier one starts a cycle. So
+    does a prd-entry that opens a later slice of a split: its first plan is a
+    first pass, never a fix pass over the earlier slice's review. The rule is
+    the ledger's, read here over raw records.
+    """
     by_no = dict(records)
-    start = 0
+    start, seen_index = 0, 1
     for no, raw in records:
-        if raw.get("type") != "design-block":
-            continue
-        pointer = raw.get("supersedes_record_at")
-        if not isinstance(pointer, int) or isinstance(pointer, bool) or pointer >= no:
-            continue
-        target = by_no.get(pointer)
-        if isinstance(target, dict) and target.get("type") == "design-block":
+        if _supersedes_a_design_block(no, raw, by_no):
             start = no
+            continue
+        index = _slice_index(raw)
+        if index is not None and index > seen_index:
+            # A new later slice opens; its fix-round repeat does not.
+            start, seen_index = no, index
     return start
+
+
+def _supersedes_a_design_block(no: int, raw: Raw, by_no: dict[int, Raw]) -> bool:
+    """Return whether the record is a design-block pointing back at an earlier design-block."""
+    if raw.get("type") != "design-block":
+        return False
+    pointer = raw.get("supersedes_record_at")
+    # bool is excluded: True passes isinstance(int).
+    if not isinstance(pointer, int) or isinstance(pointer, bool) or pointer >= no:
+        return False
+    target = by_no.get(pointer)
+    return isinstance(target, dict) and target.get("type") == "design-block"
+
+
+def _slice_index(raw: Raw) -> int | None:
+    """Return a prd-entry's slice_of index, or None when it carries none."""
+    slice_of = raw.get("slice_of")
+    if raw.get("type") != "prd-entry" or not isinstance(slice_of, dict):
+        return None
+    index = slice_of.get("index")
+    if isinstance(index, bool) or not isinstance(index, int):
+        return None
+    return index
 
 
 def current_build_pass_line(records: Records) -> int:

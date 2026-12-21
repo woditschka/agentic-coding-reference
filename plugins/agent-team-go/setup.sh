@@ -295,7 +295,10 @@ fi
 # materialize.py's rename on the copy channel. The plan above already refused
 # a project it cannot fold. The report is captured first, so a failure exits
 # through set -e and never hides behind the pipe.
+folded=0
 if [ -f "$migrate" ]; then
+  # A link at AGENTS.md is one the fold replaces with the legacy file.
+  { [ -f "$target/AGENTS.md" ] && [ ! -L "$target/AGENTS.md" ]; } || folded=1
   migrated="$(python3 -I -B "$migrate" "$target")"
   if [ -n "$migrated" ]; then
     printf '%s\n' "$migrated" | sed 's/^/rules file: /'
@@ -309,8 +312,16 @@ fi
 # channel. The bundled rules-file/ stays in the read-only plugin cache; only the
 # project's AGENTS.md is written, and only its managed chapters. A project with
 # no AGENTS.md yet is scaffolded by 'init' (below), which fills the chapters.
+# A project with no layout.toml was never scaffolded by the harness, and an
+# AGENTS.md that the fold above made was a legacy file until this run. A
+# chapter such an unstamped file holds under a managed heading is the
+# project's own text, and the refresh keeps it beside the harness chapter.
 if [ -f "$target/AGENTS.md" ] && [ -f "$here/rules-file/refresh-chapters.py" ]; then
-  ch="$(python3 -I -B "$here/rules-file/refresh-chapters.py" "$target/AGENTS.md" "$here")"
+  if [ -f "$layout" ] && [ "$folded" -eq 0 ]; then
+    ch="$(python3 -I -B "$here/rules-file/refresh-chapters.py" "$target/AGENTS.md" "$here")"
+  else
+    ch="$(python3 -I -B "$here/rules-file/refresh-chapters.py" "$target/AGENTS.md" "$here" --first-contact)"
+  fi
   echo "managed chapters: $ch"
 fi
 

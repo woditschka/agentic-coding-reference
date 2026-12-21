@@ -1,5 +1,5 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "agentic-harness://schemas/scratch/intake-decision.schema.json",
   "title": "Owner→pipeline intake record (intake-decision)",
   "description": "Single JSONL record appended to .scratch/handoff.jsonl when intake for a slice concludes. Interactive: the intake skill's expert-persona discussion ends by recording the owner's request and decisions, quoted verbatim. Headless: pipeline preparation seeds the record from the task prompt's decision clauses. The router dispatches product-requirements-expert on this record (rule intake-ready); the expert grounds the slice's prd-entry in these quotes. Root appends and relays the record; it never paraphrases the content.",

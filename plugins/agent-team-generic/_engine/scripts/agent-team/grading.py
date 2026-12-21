@@ -48,7 +48,7 @@ if (_HERE := str(Path(__file__).resolve().parent)) not in sys.path:
 
 import gitcall
 from changeset.config import ChangeSetError, load_exclude_globs
-from changeset.emit import changesets_for
+from changeset.emit import changesets_for, outside_project_note
 from changeset.git_facts import WORKTREE, ChangeSet
 from changeset.workspace import Member, WorkspaceError, load_members
 from grading.config import (
@@ -106,8 +106,16 @@ class Install(NamedTuple):
     members: tuple[Member, ...]
 
     def changesets(self, args: argparse.Namespace) -> tuple[ChangeSet, ...]:
-        """Return the project's change set and one per present member, resolved from the arguments."""
-        return changesets_for(args, self.exclude_globs, self.members)
+        """Return the project's change set and one per present member, resolved from the arguments.
+
+        A change outside the folder of a project below its repository's top
+        is in no set; the command says on stderr how many paths were left out.
+        """
+        changesets = changesets_for(args, self.exclude_globs, self.members)
+        left_out = outside_project_note(changesets[0])
+        if left_out is not None:
+            report(args.cmd, left_out)
+        return changesets
 
 
 def cmd_extract(args: argparse.Namespace) -> int:
@@ -157,6 +165,10 @@ def _extract_summary(changeset: ChangeSet, features: Raw) -> str:
         return "extract: base ref unresolved — diff features are null (-> scrutinize)"
     if changeset.head is None:
         return "extract: working-tree snapshot failed — diff features are null (-> scrutinize)"
+    if features["files"] is None:
+        # A workspace member is unresolved, or the listing counts lines the
+        # diff does not show.
+        return "extract: the change could not be read whole — diff features are null (-> scrutinize)"
     return (
         f"extract: {features['files_changed']} files, "
         f"{features['module_count']} modules, {features['hunks']} hunks, "

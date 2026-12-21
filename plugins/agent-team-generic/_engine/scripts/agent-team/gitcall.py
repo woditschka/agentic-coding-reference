@@ -15,7 +15,8 @@ variable and fetches it through the promisor remote's transport. Git still
 runs what the repository's own configuration names for the commands used: the
 clean filter, or the process filter, of a path's filter attribute, when add
 stages the path or diff compares it with the working tree, and the smudge
-filter, or the process filter, when the rewind writes a path. The
+filter, or the process filter, when the rewind or the gate checkout writes
+a path. The
 environment sets GIT_NO_REPLACE_OBJECTS=1, so a replace ref never stands in
 for the object a caller names; a history a project grafts with replace refs
 is read as its commits record it. The runner beneath them is private to
@@ -34,10 +35,24 @@ Reading, the files:
 Reading, the change between two objects:
     changed_paths, changed_path_listing, line_counts, patch.
 
-Writing, two operations, and no other operation writes anything:
+Reading, a range of commits:
+    range_commits, range_log, range_messages, commits_no_remote_holds,
+    tags_in_range, holds_path, reached_by_a_ref, is_rehearsed,
+    current_branch, has_uncommitted_changes, configured_email.
+
+Writing, four operations, and no other operation writes anything:
     tree_of_working_copy stages the working tree into a scratch index and
     writes the blob and tree objects into the repository's object store. The
     repository's index and working tree stay unchanged.
+    rehearsed_commits builds the commits a regroup would make and writes
+    their blob, tree and commit objects into the object store. No ref, index
+    or working file changes, no ref names what it writes, and it starts no
+    merge driver and no filter.
+    add_gate_checkout and remove_gate_checkout, one operation in two halves,
+    check a rehearsed commit out into a new folder and remove that folder.
+    The folder is a worktree of the repository at a commit no ref reaches;
+    no branch and no ref of the repository changes, and no hook runs. Git
+    keeps the folder's own HEAD beside its other worktree records.
     rewind_unpublished_commits moves the current branch, the index and the
     working tree back to an earlier commit, the only operation that moves a
     branch. It refuses before anything moves unless every check of its
@@ -103,8 +118,10 @@ _NO_PROGRAMS = (
 # The change set's reads spell every path as stored and pair renames.
 _CHANGE_SET_CONFIG = ("-c", "core.quotepath=false", "-c", "core.renames=true")
 # Every change-set diff reads the stored content, whatever driver or
-# converter the user's configuration names.
-_DIFF = ("diff", "--no-ext-diff", "--no-textconv")
+# converter the user's configuration names. It spells each path from the
+# folder it runs in and leaves out a change outside that folder: a project
+# below its repository's top folder reads like one at the top.
+_DIFF = ("diff", "--no-ext-diff", "--no-textconv", "--relative")
 # merge-base --is-ancestor answers 1 for "not an ancestor"; any other
 # non-zero exit is git's own failure.
 _NOT_AN_ANCESTOR = 1
@@ -112,6 +129,30 @@ _NOT_AN_ANCESTOR = 1
 _NONE_IGNORED = 1
 # check-ignore --verbose -z prints four fields a path: source, line, pattern, path.
 _RULE_FIELDS = 4
+# A range line holds a commit and its tree, then the parents.
+_COMMIT_AND_TREE = 2
+# A logged commit holds an id, an address, a date and a subject.
+_LOGGED_FIELDS = 4
+# merge-tree answers 1 when the two sides do not merge cleanly.
+_NOT_A_CLEAN_MERGE = 1
+# A rehearsed commit is read for its tree alone, so its message and its
+# identity are fixed: no file and no user setting reaches it.
+_REHEARSED_COMMIT = "rehearsed"
+_REHEARSAL_IDENTITY = {
+    "GIT_AUTHOR_NAME": "rehearsal",
+    "GIT_AUTHOR_EMAIL": "rehearsal@invalid",
+    "GIT_COMMITTER_NAME": "rehearsal",
+    "GIT_COMMITTER_EMAIL": "rehearsal@invalid",
+}
+# The first git on which every guard of the rehearsal holds: lazy fetch is
+# off from 2.45, and merge-tree takes a merge base and an attribute source
+# from 2.40 and 2.41.
+REHEARSAL_NEEDS_GIT = (2, 45)
+# `git version` prints "git version <number>"; the number is the third word.
+_VERSION_WORD = 2
+_MERGE_DRIVER_KEYS = r"^merge\..*\.driver$"
+# git config answers 1 when no key matches.
+_NO_SUCH_KEY = 1
 # git would read a dash-led revision as an option, and an empty one as HEAD or
 # as nothing, depending on the command.
 _REFUSED_REVISION = "a revision is empty or begins with a dash, so git was not run"
@@ -164,12 +205,37 @@ class RewindFailedError(RewindError):
         self.head = head
 
 
+class RegroupRefusedError(RuntimeError):
+    """A regroup the rehearsal did not build; the message is the reason."""
+
+
 class Rewind(NamedTuple):
     """A finished rewind: the branch that moved, the commit it left, and whether REWIND_BACKUP_REF names that commit."""
 
     branch: str
     old: str
     backed_up: bool
+
+
+class CheckoutRefusedError(RuntimeError):
+    """A gate checkout that was not made or not removed; the message is the reason."""
+
+
+class LoggedCommit(NamedTuple):
+    """One commit as a log shows it: its id, its author's address, its author date and its subject."""
+
+    commit: str
+    email: str
+    date: str
+    subject: str
+
+
+class RangeCommit(NamedTuple):
+    """One commit of a range: its id, its tree and its parents."""
+
+    commit: str
+    tree: str
+    parents: tuple[str, ...]
 
 
 class IgnoreRule(NamedTuple):
@@ -220,18 +286,36 @@ def _run(
     """Run git with the arguments in the root's repository, or the working directory's, and return the finished process.
 
     The environment is read at each call, so a variable set after import
-    reaches git. Output decodes as text under the given error handler.
+    reaches git. Output decodes as UTF-8 under the given error handler, byte
+    for byte: a carriage return stays one, so git's output breaks into lines
+    at the newline alone.
     """
     location = [] if root is None else ["-C", str(root)]
-    return subprocess.run(
+    done = subprocess.run(
         ["git", *location, *_NO_PROGRAMS, *args],
-        input=stdin,
+        input=None if stdin is None else stdin.encode("utf-8", errors),
         capture_output=True,
-        text=True,
-        errors=errors,
         env={**git_environment(os.environ), **(extra_env or {})},
         check=False,
     )
+    return subprocess.CompletedProcess(
+        done.args,
+        done.returncode,
+        done.stdout.decode("utf-8", errors),
+        done.stderr.decode("utf-8", errors),
+    )
+
+
+def output_lines(output: str) -> list[str]:
+    """Return the lines of git's output, split at the newline alone.
+
+    splitlines() also breaks at a carriage return, a form feed and the
+    Unicode separators, which a path, a name or a changed line can hold.
+    """
+    lines = output.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    return lines
 
 
 def _refused(*revisions: str) -> bool:
@@ -274,13 +358,13 @@ def commit_messages(root: Root = None) -> str:
     return done.stdout
 
 
-# --- The working directory's files against HEAD, as git spells them, decoded strictly ---
+# --- The working directory's files against HEAD: content decoded strictly, paths as stored ---
 
 
 def _lines(*args: str) -> list[str] | None:
     """Return the stdout lines of git in the working directory; None when git fails."""
     done = _run(*args)
-    return done.stdout.splitlines() if done.returncode == 0 else None
+    return output_lines(done.stdout) if done.returncode == 0 else None
 
 
 def path_prefix() -> str | None:
@@ -288,7 +372,7 @@ def path_prefix() -> str | None:
     lines = _lines("rev-parse", "--show-prefix")
     if lines is None:
         return None
-    return lines[0].strip() if lines else ""
+    return lines[0] if lines else ""
 
 
 def committed_at_head(path: str) -> bool | None:
@@ -298,24 +382,46 @@ def committed_at_head(path: str) -> bool | None:
 
 
 def lines_at_head(path: str) -> list[str] | None:
-    """Return the lines of the repository-relative path at HEAD; None when git fails."""
-    return _lines("show", f"HEAD:{path}")
+    """Return the lines of the repository-relative path at HEAD, split as text; None when git fails."""
+    # The content is a document, not git's own output. It breaks into lines
+    # as the working copy of the same file does when read as text.
+    done = _run("show", f"HEAD:{path}")
+    return done.stdout.splitlines() if done.returncode == 0 else None
+
+
+def _names(*args: str) -> list[str] | None:
+    """Return the NUL-separated paths git prints in the working directory, each as stored; None when git fails.
+
+    A line-separated listing quotes a name that holds a byte outside ASCII,
+    which then equals no path a record spells. A name that is not UTF-8
+    decodes with replacement, so it equals no such path either.
+    """
+    done = _run(*args, errors="replace")
+    if done.returncode != 0:
+        return None
+    return [name for name in done.stdout.split("\0") if name]
 
 
 def paths_changed_since_head(pathspecs: Sequence[str]) -> list[str] | None:
     """Return the tracked paths under the pathspecs that differ from HEAD, relative to the working directory; None when git fails."""
-    return _lines("diff", "--relative", "--name-only", "HEAD", "--", *pathspecs)
+    return _names("diff", "--relative", "--name-only", "-z", "HEAD", "--", *pathspecs)
 
 
 def untracked_paths(pathspecs: Sequence[str]) -> list[str] | None:
     """Return the untracked, unignored paths under the pathspecs; None when git fails."""
-    return _lines("ls-files", "--others", "--exclude-standard", "--", *pathspecs)
+    return _names("ls-files", "-z", "--others", "--exclude-standard", "--", *pathspecs)
 
 
 def ignored_paths(pathspecs: Sequence[str]) -> list[str] | None:
     """Return the untracked, ignored paths under the pathspecs; None when git fails."""
-    return _lines(
-        "ls-files", "--others", "--ignored", "--exclude-standard", "--", *pathspecs
+    return _names(
+        "ls-files",
+        "-z",
+        "--others",
+        "--ignored",
+        "--exclude-standard",
+        "--",
+        *pathspecs,
     )
 
 
@@ -464,7 +570,339 @@ def commit_authors(base: str, tip: str, root: Root = None) -> list[str]:
     if _refused(base, tip):
         raise GitError("log", _REFUSED_REVISION)
     log = _checked("log", "--format=%an", f"{base}..{tip}", root=root)
-    return [author for author in log.splitlines() if author]
+    return [author for author in output_lines(log) if author]
+
+
+def range_commits(base: str, tip: str, root: Root = None) -> list[RangeCommit]:
+    """Return the commits reachable from the tip and not from the base, oldest first; raise GitError when git fails or either is empty or dash-led."""
+    if _refused(base, tip):
+        raise GitError("log", _REFUSED_REVISION)
+    log = _checked("log", "--reverse", "--format=%H %T %P", f"{base}..{tip}", root=root)
+    return [
+        RangeCommit(fields[0], fields[1], tuple(fields[2:]))
+        for fields in (line.split() for line in output_lines(log))
+        if len(fields) >= _COMMIT_AND_TREE
+    ]
+
+
+def current_branch(root: Root = None) -> str | None:
+    """Return the name of the branch checked out; None on a detached HEAD or when git fails."""
+    ref = _answer("symbolic-ref", "--quiet", "HEAD", root=root)
+    if ref is None or not ref.startswith(_BRANCH_PREFIX):
+        return None
+    return ref.removeprefix(_BRANCH_PREFIX)
+
+
+def has_uncommitted_changes(root: Root = None) -> bool:
+    """Return whether any file, tracked or not, or the index differs from HEAD; raise GitError when git fails."""
+    status = _checked("status", "--porcelain", "--ignore-submodules=none", root=root)
+    return bool(status.strip())
+
+
+def configured_email(root: Root = None) -> str | None:
+    """Return the address git's configuration gives the user; None when it gives none."""
+    return _answer("config", "user.email", root=root)
+
+
+def commits_no_remote_holds(base: str, tip: str, root: Root = None) -> list[str]:
+    """Return the commits of a range that no remote-tracking branch reaches; raise GitError when git fails or either end is empty or dash-led."""
+    if _refused(base, tip):
+        raise GitError("rev-list", _REFUSED_REVISION)
+    listing = _checked(
+        "rev-list", tip, f"^{base}", "--not", "--remotes", "--", root=root
+    )
+    return listing.split()
+
+
+def tags_in_range(base: str, tip: str, root: Root = None) -> list[str]:
+    """Return the tags that name a commit reachable from the tip and not from the base; raise GitError when git fails or either end is empty or dash-led."""
+    if _refused(base, tip):
+        raise GitError("tag", _REFUSED_REVISION)
+    listing = _checked("tag", "--merged", tip, "--no-merged", base, root=root)
+    return listing.split()
+
+
+def range_log(base: str, tip: str, root: Root = None) -> list[LoggedCommit]:
+    """Return each commit of a range with its author's address, author date and subject, oldest first; raise GitError when git fails or either end is empty or dash-led."""
+    if _refused(base, tip):
+        raise GitError("log", _REFUSED_REVISION)
+    log = _checked(
+        "log",
+        "--reverse",
+        "-z",
+        "--format=%H%x1f%ae%x1f%aI%x1f%s",
+        f"{base}..{tip}",
+        root=root,
+    )
+    rows = (entry.split("\x1f") for entry in log.split("\0") if entry)
+    return [LoggedCommit(*row) for row in rows if len(row) == _LOGGED_FIELDS]
+
+
+def range_messages(base: str, tip: str, root: Root = None) -> str:
+    """Return the message of every commit of a range; raise GitError when git fails or either end is empty or dash-led."""
+    if _refused(base, tip):
+        raise GitError("log", _REFUSED_REVISION)
+    return _checked("log", "--format=%B", f"{base}..{tip}", root=root)
+
+
+def holds_path(revision: str, path: str, root: Root = None) -> bool:
+    """Return whether the revision's tree holds the repository-relative path; False when it holds none, git fails, or the revision is empty or dash-led."""
+    if _refused(revision) or not path or ":" in revision:
+        return False
+    return _run("cat-file", "-e", f"{revision}:{path}", root=root).returncode == 0
+
+
+def reached_by_a_ref(commit: str, root: Root = None) -> bool:
+    """Return whether a branch, a tag, any other ref or HEAD reaches the commit; raise GitError when git fails or the commit is empty or dash-led."""
+    if _refused(commit):
+        raise GitError("for-each-ref", _REFUSED_REVISION)
+    named = _checked("for-each-ref", "--count=1", "--contains", commit, root=root)
+    return bool(named.strip()) or is_ancestor_of_head(commit, root) is not False
+
+
+# --- The rehearsal of a regroup: writes objects, moves nothing ---
+
+
+def _picked_onto(tip: str, commit: str, root: Root) -> str:
+    """Return a commit holding the tip's tree with one commit's change applied; raise RegroupRefusedError where it does not apply cleanly."""
+    merged = _run(
+        f"--attr-source={tip}",
+        "-c",
+        "merge.renormalize=false",
+        "merge-tree",
+        "--write-tree",
+        "--merge-base",
+        f"{commit}^",
+        tip,
+        commit,
+        root=root,
+        errors="replace",
+    )
+    if merged.returncode == _NOT_A_CLEAN_MERGE:
+        raise RegroupRefusedError(
+            f"{commit} does not apply cleanly in the order the plan gives it"
+        )
+    tree = merged.stdout.split()[0] if merged.stdout.split() else ""
+    if merged.returncode != 0 or not _FULL_COMMIT_ID.fullmatch(tree):
+        raise GitError("merge-tree", merged.stderr)
+    return _rehearsed_commit(tree, tip, root)
+
+
+def _rehearsed_commit(tree: str, parent: str, root: Root) -> str:
+    """Write a commit of the tree on the parent, under a fixed message and a fixed identity, and return its id."""
+    return _checked(
+        "commit-tree",
+        tree,
+        "-p",
+        parent,
+        "-m",
+        _REHEARSED_COMMIT,
+        root=root,
+        extra_env=_REHEARSAL_IDENTITY,
+    ).strip()
+
+
+def _require_a_git_that_rehearses(root: Root) -> None:
+    """Refuse a git older than the rehearsal needs, and a repository whose configuration names a merge driver."""
+    words = _checked("version", root=root).split()
+    numbers = words[2].split(".")[:2] if len(words) > _VERSION_WORD else []
+    if len(numbers) != len(REHEARSAL_NEEDS_GIT) or not all(
+        number.isdigit() for number in numbers
+    ):
+        raise GitError("version", "git names no version")
+    if (int(numbers[0]), int(numbers[1])) < REHEARSAL_NEEDS_GIT:
+        raise RegroupRefusedError(
+            "the rehearsal needs git "
+            f"{REHEARSAL_NEEDS_GIT[0]}.{REHEARSAL_NEEDS_GIT[1]} or later"
+        )
+    drivers = _run("config", "--get-regexp", _MERGE_DRIVER_KEYS, root=root)
+    if drivers.returncode == 0 and drivers.stdout.strip():
+        raise RegroupRefusedError(
+            "git's configuration names a merge driver, a program the rehearsal "
+            "does not start"
+        )
+    if drivers.returncode not in (0, _NO_SUCH_KEY):
+        raise GitError("config", drivers.stderr)
+
+
+def _require_a_plan(base: str, groups: Sequence[Sequence[str]], root: Root) -> None:
+    """Refuse a plan with no group, an empty group, or a commit that is no full id of this repository."""
+    if not groups or not all(groups):
+        raise RegroupRefusedError("the plan names no group, or an empty one")
+    for commit in (base, *(commit for group in groups for commit in group)):
+        if not _FULL_COMMIT_ID.fullmatch(commit) or commit_of(commit, root) != commit:
+            raise RegroupRefusedError(
+                "the plan names a commit that is no full commit id of this repository"
+            )
+
+
+def rehearsed_commits(
+    base: str, groups: Sequence[Sequence[str]], root: Root = None
+) -> list[str]:
+    """Build one commit a group on top of the base, and return their ids in order.
+
+    Each group's commit holds the tree its picks leave, in the order given.
+    A pick is a three-way merge of the commit against its own parent, as
+    cherry-pick makes it, computed without an index or a working tree. It
+    reads the attributes of the tree it picks onto, never a working file.
+
+    Blob, tree and commit objects are written, and nothing else: no ref,
+    index or working file changes, and no ref names the objects, so git
+    removes them in time. The commits carry a fixed message and a fixed
+    identity; only their trees are of use.
+
+    No program starts. A repository whose configuration names a merge
+    driver is refused before any object is written, and content is merged
+    as stored, with no clean or smudge filter.
+
+    Raise RegroupRefusedError, with nothing written, on a git older than
+    REHEARSAL_NEEDS_GIT, a configured merge driver or a malformed plan.
+    Raise it as well when a pick does not apply cleanly, or when a group's
+    picks leave the tree of its parent, which `git commit` refuses as
+    empty. Raise GitError when git fails.
+    """
+    _require_a_git_that_rehearses(root)
+    _require_a_plan(base, groups, root)
+    built: list[str] = []
+    parent = base
+    for group in groups:
+        tip = parent
+        for commit in group:
+            tip = _picked_onto(tip, commit, root)
+        tree = tree_of(tip, root)
+        if tree is None:
+            raise GitError("rev-parse", "a rehearsed pick has no tree")
+        if tree == tree_of(parent, root):
+            raise RegroupRefusedError(
+                f"the group that ends with {group[-1]} leaves no change, and "
+                "git commits no empty group"
+            )
+        parent = _rehearsed_commit(tree, parent, root)
+        built.append(parent)
+    return built
+
+
+# --- The checkout a gate runs in: one folder made, and the same folder removed ---
+
+
+def _gate_commit(commit: str, root: Root) -> None:
+    """Refuse a commit that is no full id of this repository, or that a ref or HEAD reaches."""
+    if not _FULL_COMMIT_ID.fullmatch(commit) or commit_of(commit, root) != commit:
+        raise CheckoutRefusedError(
+            "the commit is no full commit id of this repository, and nothing was written"
+        )
+    if reached_by_a_ref(commit, root) or not is_rehearsed(commit, root):
+        raise CheckoutRefusedError(
+            "the commit is not one the rehearsal built that no ref reaches, "
+            "and nothing was written"
+        )
+
+
+def is_rehearsed(commit: str, root: Root = None) -> bool:
+    """Return whether the commit carries the identity and the message the rehearsal gives its commits."""
+    stamp = _answer(
+        "log",
+        "-1",
+        "--encoding=UTF-8",
+        "--format=%ae%x1f%ce%x1f%B",
+        commit,
+        "--",
+        root=root,
+    )
+    address = _REHEARSAL_IDENTITY["GIT_AUTHOR_EMAIL"]
+    return stamp == f"{address}\x1f{address}\x1f{_REHEARSED_COMMIT}"
+
+
+def add_gate_checkout(commit: str, folder: Path, root: Root = None) -> Path:
+    """Check a rehearsed commit out into a new folder, detached, and return the folder.
+
+    Refused, with nothing written, unless the commit is a full id that
+    carries the rehearsal's identity and message and that no ref and no
+    HEAD of this worktree reaches, the folder does not exist, and the
+    folder above it does. Git writes the commit's files there and registers the folder
+    as a worktree of the repository; no branch and no ref of the repository
+    changes. No hook runs. Git runs the smudge filter, or the process
+    filter, the repository's configuration names for a path it writes.
+    Raise CheckoutRefusedError on a refusal, GitError when git fails.
+    """
+    _gate_commit(commit, root)
+    target = Path(folder).absolute()
+    if target.exists() or target.is_symlink() or not target.parent.is_dir():
+        raise CheckoutRefusedError(
+            "the folder exists already, or the folder above it does not, "
+            "and nothing was written"
+        )
+    store = _checked(
+        "rev-parse", "--path-format=absolute", "--git-common-dir", root=root
+    ).strip()
+    if target.resolve().is_relative_to(Path(store).resolve()):
+        raise CheckoutRefusedError(
+            "the folder lies in the repository's own git folder, and nothing "
+            "was written"
+        )
+    _checked("worktree", "add", "--quiet", "--detach", str(target), commit, root=root)
+    return target
+
+
+def _linked_worktrees(root: Root) -> dict[Path, str | None]:
+    """Return each worktree git lists after the first, by its folder: the commit of a detached one, None for one on a branch."""
+    listing = _checked("worktree", "list", "--porcelain", "-z", root=root)
+    found: dict[Path, str | None] = {}
+    for entry in listing.split("\0\0")[1:]:
+        fields = dict(line.partition(" ")[::2] for line in entry.split("\0") if line)
+        if "worktree" in fields:
+            detached = "detached" in fields
+            found[Path(fields["worktree"]).resolve()] = (
+                fields.get("HEAD", "") if detached else None
+            )
+    return found
+
+
+def _require_nothing_else_in(target: Path, others: Sequence[Path], root: Root) -> None:
+    """Refuse a folder that holds the working directory or another worktree."""
+    here = (Path() if root is None else Path(root)).resolve()
+    if here.is_relative_to(target):
+        raise CheckoutRefusedError(
+            "the command runs inside the folder, and nothing was removed. Run "
+            "it from the project's own checkout."
+        )
+    if any(other != target and other.is_relative_to(target) for other in others):
+        raise CheckoutRefusedError(
+            "the folder holds another worktree, and nothing was removed"
+        )
+
+
+def remove_gate_checkout(folder: Path, root: Root = None) -> None:
+    """Remove a folder add_gate_checkout made, with every file the gate left in it.
+
+    Refused, with nothing removed, unless git lists the folder as a detached
+    worktree of the repository, other than its first, at a commit that
+    carries the rehearsal's identity and message and that no ref reaches. A
+    folder git does not list, a worktree on a branch, a worktree at a commit
+    of the history, and a worktree at a commit made by hand or by the gate
+    are never removed; nor is a folder that holds the working directory or
+    another worktree. The identity is a mark any commit can carry, so the
+    command recognises a gate checkout and proves none. Raise
+    CheckoutRefusedError on a refusal, GitError when git fails.
+    """
+    target = Path(folder).resolve()
+    listed = _linked_worktrees(root)
+    commit = listed.get(target)
+    if commit is None:
+        raise CheckoutRefusedError(
+            "git lists no detached worktree at the folder, and nothing was removed"
+        )
+    _require_nothing_else_in(target, list(listed), root)
+    if (
+        not _FULL_COMMIT_ID.fullmatch(commit)
+        or reached_by_a_ref(commit, root)
+        or not is_rehearsed(commit, root)
+    ):
+        raise CheckoutRefusedError(
+            "the folder holds no commit the rehearsal built that no ref "
+            "reaches, so it is no gate checkout, and nothing was removed"
+        )
+    _checked("worktree", "remove", "--force", str(target), root=root)
 
 
 def unignored_files(root: Root = None) -> list[str]:
@@ -526,19 +964,21 @@ def _require_revisions(span: Comparison) -> None:
         raise GitError("diff", _REFUSED_REVISION)
 
 
-def changed_path_listing(span: Comparison, *, pair_renames: bool) -> str:
-    """Return the changed paths, one a line; a paired rename lists only its new name. Raise GitError when git fails or an end is empty or dash-led."""
+def changed_path_listing(span: Comparison, *, pair_renames: bool) -> list[str]:
+    """Return the changed paths under the pathspecs, each as stored; a paired rename lists only its new name. Raise GitError when git fails or an end is empty or dash-led."""
     _require_revisions(span)
     renames = "--find-renames" if pair_renames else "--no-renames"
-    return _checked(
+    out = _checked(
         *_DIFF,
         "--name-only",
+        "-z",
         renames,
         span.left,
         span.right,
         *_paths(span.pathspecs),
         root=span.root,
     )
+    return [name for name in out.split("\0") if name]
 
 
 def line_counts(span: Comparison) -> str:
@@ -571,7 +1011,7 @@ def patch(span: Comparison, *, prefix: str, zero_context: bool) -> str:
     )
 
 
-# --- The two writing operations ---
+# --- The scratch tree and the rewind; the rehearsal and the gate checkout stand above ---
 
 
 def tree_of_working_copy(index: Path, root: Root = None) -> str:
@@ -689,7 +1129,8 @@ def _require_writable_paths(target: str, root: Root) -> None:
     asked too, because a sandbox can deny one file by name.
     """
     top = top_level(root)
-    for name in changed_paths("HEAD", target, root):
+    # Read from the top: a diff leaves out a change outside the folder it runs in.
+    for name in changed_paths("HEAD", target, top):
         denied = _takes_no_write(top / name)
         if denied is not None:
             raise RewindRefusedError(

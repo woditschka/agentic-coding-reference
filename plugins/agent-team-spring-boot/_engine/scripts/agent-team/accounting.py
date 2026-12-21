@@ -22,7 +22,6 @@ import argparse
 import datetime
 import json
 import os
-import re
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -368,11 +367,56 @@ def default_projects_root() -> str:
     return str(home / ".claude" / "projects")
 
 
+# Claude Code cuts a longer directory name to this length and appends a dash
+# and a hash of the whole path, in base 36. Observed on Claude Code 2.1.353.
+SLUG_MAX = 200
+# The last code point one UTF-16 unit holds.
+BASIC_PLANE_MAX = 0xFFFF
+_SLUG_KEPT = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+_BASE36 = "0123456789abcdefghijklmnopqrstuvwxyz"
+# The lone surrogates a byte that is no UTF-8 decodes to.
+UNDECODED_FIRST, UNDECODED_LAST = "\udc80", "\udcff"
+
+
 def slug_for(cwd: str) -> str:
     """Encode a project path the way Claude Code names its project directory."""
-    # Every non-alphanumeric character maps to '-'; the statusline and
-    # cache-report resolvers use the same rule.
-    return re.sub(r"[^a-zA-Z0-9]", "-", cwd)
+    # Each UTF-16 unit that is no ASCII letter or digit maps to '-': a
+    # character outside the basic plane takes two units, hence two dashes.
+    # tools/agent-dev/agent_dev_profiles.py states the same rule: the two
+    # trees install apart and import nothing from each other, and one table
+    # of names in each tree's tests holds the two to one answer. The
+    # cache-report resolver asks this function.
+    slug = "".join(
+        ch if ch in _SLUG_KEPT else "-" * (2 if ord(ch) > BASIC_PLANE_MAX else 1)
+        for ch in cwd
+    )
+    if len(slug) <= SLUG_MAX:
+        return slug
+    return f"{slug[:SLUG_MAX]}-{_base36(abs(_utf16_hash(cwd)))}"
+
+
+def _utf16_hash(text: str) -> int:
+    # The 32-bit signed hash h = 31 * h + unit over the UTF-16 units. Claude
+    # Code reads a byte that is no UTF-8 as U+FFFD, and this interpreter
+    # holds it as a lone surrogate, one per byte. A sequence cut short is
+    # one U+FFFD there and one per byte here, so such a path hashes apart.
+    readable = "".join(
+        "\ufffd" if UNDECODED_FIRST <= ch <= UNDECODED_LAST else ch for ch in text
+    )
+    units = readable.encode("utf-16-le", "surrogatepass")
+    value = 0
+    for offset in range(0, len(units), 2):
+        unit = int.from_bytes(units[offset : offset + 2], "little")
+        value = (value * 31 + unit) & 0xFFFFFFFF
+    return value - (1 << 32) if value & 0x80000000 else value
+
+
+def _base36(number: int) -> str:
+    out = ""
+    while number:
+        number, digit = divmod(number, len(_BASE36))
+        out = _BASE36[digit] + out
+    return out or "0"
 
 
 def subagent_transcripts(

@@ -1,13 +1,20 @@
 #!/usr/bin/env python3
 """Refresh the harness-managed chapters of a consumer's AGENTS.md in place, and stamp the release date.
 
-    refresh-chapters.py <rules-file> <harness-root> [version-date]
+    refresh-chapters.py <rules-file> <harness-root> [version-date] [--first-contact]
 
 Each chapter of harness/rules-file/managed-chapters.md is found in the target
-by its `## ` heading outside code fences and replaced through the next such
-heading; every other chapter is the project's, and an absent heading is
-reported and left for init or the materialize migration. Source-only, never
-materialized as runtime; stdlib only.
+by its `## ` heading outside code fences and HTML comments and replaced
+through the next such heading; every other chapter is the project's, and an
+absent heading is reported and left for init or the materialize migration.
+
+--first-contact is given by a caller that meets the project for the first
+time. A rules file with no stamp line was then written by the project alone,
+so a chapter it holds under a managed heading is its own text: the chapter is
+kept directly after the harness chapter, under `## <title> (project)`, and a
+second report line names each kept heading. Where that heading is taken, the
+chapter is kept under `## <title> (project 2)`, or the next free number. A
+stamped file is refreshed as without the option. Source-only, never materialized as runtime; stdlib only.
 """
 
 import os
@@ -16,7 +23,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-USAGE = "usage: refresh-chapters.py <rules-file> <harness-root> [version-date]"
+USAGE = "usage: refresh-chapters.py <rules-file> <harness-root> [version-date] [--first-contact]"
+FIRST_CONTACT = "--first-contact"
+# The suffix of the heading a project's own chapter is kept under.
+PROJECT_SUFFIX = " (project)"
 ARG_COUNTS = (3, 4)
 USAGE_EXIT = 2
 BYTE_ORDER_MARK = "\ufeff"
@@ -33,49 +43,75 @@ class RefreshError(Exception):
     """A source or target defect the refresh reports on stderr and exits on."""
 
 
-def _is_fence(line: str) -> bool:
-    return line.lstrip(" \t").startswith("```")
+FENCE_MARKS = ("```", "~~~")
+COMMENT_OPEN, COMMENT_CLOSE = "<!--", "-->"
+
+
+def _block_state(line: str, block: str | None) -> str | None:
+    """Return the mark of the block a line leaves open: a code fence, a comment, or None."""
+    stripped = line.lstrip(" \t")
+    if block == COMMENT_OPEN:
+        return None if COMMENT_CLOSE in line else block
+    if block is not None:
+        # A block closes only on its own mark, at least as long as the opening
+        # run, so a ~~~ line or a shorter ``` line inside it stays content.
+        return None if stripped.startswith(block) else block
+    if stripped.startswith(FENCE_MARKS):
+        return stripped[: len(stripped) - len(stripped.lstrip(stripped[0]))]
+    # A comment that opens a line and closes on a later one hides the lines
+    # between; the stamp line opens and closes on one line.
+    if stripped.startswith(COMMENT_OPEN) and COMMENT_CLOSE not in stripped:
+        return COMMENT_OPEN
+    return None
+
+
+def _marked(lines: list[str]) -> tuple[list[tuple[str, bool]], str | None]:
+    """Return each line with whether it is a `## ` heading, and the block the last line leaves open."""
+    marked: list[tuple[str, bool]] = []
+    block: str | None = None
+    for line in lines:
+        was_open = block is not None
+        block = _block_state(line, block)
+        heading = not was_open and block is None and line.startswith("## ")
+        marked.append((line, heading))
+    return marked, block
+
+
+def _refuse_hidden_chapters(lines: list[str], titles: list[str]) -> None:
+    """Stop where a block that never closes holds the line of a managed heading."""
+    marked, left_open = _marked(lines)
+    if left_open is None:
+        return
+    headings = {line for line, heading in marked if heading}
+    hidden = [title for title in titles if title in lines and title not in headings]
+    if hidden:
+        kind = "comment" if left_open == COMMENT_OPEN else "code block"
+        raise RefreshError(
+            f"a {kind} that never closes holds the line '{hidden[0]}', so the "
+            "chapter cannot be told from the block's text and nothing was "
+            f"written. Close the {kind} in AGENTS.md, then run the refresh again"
+        )
 
 
 def chapter_titles(lines: list[str]) -> list[str]:
-    """Return each `## ` heading outside a code fence, in order."""
-    titles, fence = [], False
-    for line in lines:
-        if _is_fence(line):
-            fence = not fence
-            continue
-        if not fence and line.startswith("## "):
-            titles.append(line)
-    return titles
+    """Return each `## ` heading outside a code fence and a comment, in order."""
+    return [line for line, heading in _marked(lines)[0] if heading]
 
 
 def heading_present(lines: list[str], title: str) -> bool:
     """Report whether the title is present as a heading outside a code fence."""
-    fence = False
-    for line in lines:
-        if _is_fence(line):
-            fence = not fence
-            continue
-        if not fence and line == title:
-            return True
-    return False
+    return title in chapter_titles(lines)
 
 
 def extract_chapter(lines: list[str], title: str) -> list[str]:
     """Return the chapter from its heading through the line before the next heading, trailing blanks trimmed."""
-    out, started, fence = [], False, False
-    for line in lines:
-        if _is_fence(line):
-            if started:
-                out.append(line)
-            fence = not fence
-            continue
-        if not fence and not started and line == title:
-            started = True
-            out.append(line)
-            continue
-        if started and not fence and line.startswith("## "):
+    out: list[str] = []
+    started = False
+    for line, heading in _marked(lines)[0]:
+        if heading and started:
             break
+        if heading and line == title:
+            started = True
         if started:
             out.append(line)
     while out and not out[-1].strip():
@@ -84,28 +120,62 @@ def extract_chapter(lines: list[str], title: str) -> list[str]:
 
 
 def replace_chapter(lines: list[str], chapter: list[str], title: str) -> list[str]:
-    """Return the lines with the heading-bounded chapter replaced, fence-aware."""
-    out, fence, skip, done = [], False, False, False
-    for line in lines:
-        if _is_fence(line):
-            fence = not fence
-            if not skip:
-                out.append(line)
-            continue
-        if not fence and not done and line == title:
+    """Return the lines with the heading-bounded chapter replaced; a fenced or commented heading bounds nothing."""
+    out: list[str] = []
+    skip, done = False, False
+    marked, left_open = _marked(lines)
+    for line, heading in marked:
+        if heading and not done and line == title:
             out.extend(chapter)
             skip = True
             done = True
             continue
-        if skip and not fence and line.startswith("## "):
+        if heading and skip:
             skip = False
             out.append("")
+        if not skip:
             out.append(line)
-            continue
-        if skip:
-            continue
-        out.append(line)
+    # A block left open runs to the end of the file, so the replacement would
+    # drop every chapter below it.
+    if skip and left_open is not None:
+        kind = "comment" if left_open == COMMENT_OPEN else "code block"
+        raise RefreshError(
+            f"the chapter '{title}' holds a {kind} that never closes, so "
+            "its end cannot be told from the chapters below it and nothing "
+            f"was written. Close the {kind} in AGENTS.md, then run the "
+            "refresh again"
+        )
     return out
+
+
+def _is_project_text(theirs: list[str], ours: list[str]) -> bool:
+    # A heading with nothing below it is the skeleton's slot, and a body equal
+    # to the source is the harness text already.
+    body = [line.rstrip() for line in theirs[1:] if line.strip()]
+    return bool(body) and body != [line.rstrip() for line in ours[1:] if line.strip()]
+
+
+def with_project_chapter(
+    lines: list[str], ours: list[str], title: str
+) -> tuple[list[str], str | None]:
+    """Return the harness chapter, followed by the project's own when it is kept, and the kept heading."""
+    theirs = extract_chapter(lines, title)
+    if not _is_project_text(theirs, ours):
+        return ours, None
+    kept_title = _free_project_title(lines, title)
+    return [*ours, "", kept_title, *theirs[1:]], kept_title
+
+
+def _free_project_title(lines: list[str], title: str) -> str:
+    # A heading the file already holds is another chapter's: the text is kept
+    # under the next free number, so a kept chapter is never written over.
+    taken = set(chapter_titles(lines))
+    kept_title = f"{title}{PROJECT_SUFFIX}"
+    number = 1
+    while kept_title in taken:
+        number += 1
+        kept_title = f"{title}{PROJECT_SUFFIX[:-1]} {number})"
+    return kept_title
 
 
 def stamp_date(lines: list[str], version_date: str) -> list[str]:
@@ -186,7 +256,36 @@ def _backing_file(rules_file: Path) -> Path:
     return backing
 
 
-def _refresh(rules_file: Path, root: Path, version_date: str) -> int:
+class _Tally:
+    """What one pass over the managed chapters did: the count replaced, the headings absent and kept."""
+
+    def __init__(self) -> None:
+        self.refreshed = 0
+        self.absent: list[str] = []
+        self.kept: list[str] = []
+
+
+def _replace_managed(
+    lines: list[str], src_lines: list[str], titles: list[str], *, keeping: bool
+) -> tuple[list[str], _Tally]:
+    tally = _Tally()
+    for title in titles:
+        if not heading_present(lines, title):
+            tally.absent.append(title)
+            continue
+        chapter = extract_chapter(src_lines, title)
+        if keeping:
+            chapter, kept_title = with_project_chapter(lines, chapter, title)
+            if kept_title:
+                tally.kept.append(kept_title)
+        lines = replace_chapter(lines, chapter, title)
+        tally.refreshed += 1
+    return lines, tally
+
+
+def _refresh(
+    rules_file: Path, root: Path, version_date: str, *, first_contact: bool
+) -> int:
     src = root / "rules-file" / "managed-chapters.md"
     if not rules_file.is_file():
         raise RefreshError(f"no AGENTS.md at {rules_file}")
@@ -211,13 +310,11 @@ def _refresh(rules_file: Path, root: Path, version_date: str) -> int:
     # split, not splitlines: only the file's own line ending breaks a line.
     body = raw.removesuffix(newline)
     lines = body.split(newline) if raw else []
-    refreshed, absent = 0, []
-    for title in titles:
-        if heading_present(lines, title):
-            lines = replace_chapter(lines, extract_chapter(src_lines, title), title)
-            refreshed += 1
-        else:
-            absent.append(title)
+    # A stamp line says the harness wrote the managed chapters before.
+    keeping = first_contact and not any(STAMP_LINE.match(line) for line in lines)
+    _refuse_hidden_chapters(lines, titles)
+    lines, tally = _replace_managed(lines, src_lines, titles, keeping=keeping)
+    refreshed, absent = tally.refreshed, tally.absent
     version_date = _release_date(root, version_date)
     stamp_note = ", date not stamped (no VERSION-DATE)"
     if version_date:
@@ -232,13 +329,23 @@ def _refresh(rules_file: Path, root: Path, version_date: str) -> int:
         )
     else:
         print(f"{refreshed} refreshed{stamp_note}")
+    if tally.kept:
+        print(f"kept: {'; '.join(tally.kept)}")
     return 0
 
 
-def apply(rules_file: str | Path, root: str | Path, version_date: str = "") -> int:
-    """Refresh every managed chapter, stamp the date, print the report line, and return the exit code."""
+def apply(
+    rules_file: str | Path,
+    root: str | Path,
+    version_date: str = "",
+    *,
+    first_contact: bool = False,
+) -> int:
+    """Refresh every managed chapter, stamp the date, print the report, and return the exit code."""
     try:
-        return _refresh(Path(rules_file), Path(root), version_date)
+        return _refresh(
+            Path(rules_file), Path(root), version_date, first_contact=first_contact
+        )
     except RefreshError as exc:
         print(f"refresh: {exc}", file=sys.stderr)
         return FAILURE_EXIT
@@ -246,10 +353,12 @@ def apply(rules_file: str | Path, root: str | Path, version_date: str = "") -> i
 
 def main(argv: list[str]) -> int:
     """Refresh from the command line and return the exit code."""
+    first_contact = FIRST_CONTACT in argv[1:]
+    argv = [arg for arg in argv if arg != FIRST_CONTACT]
     if len(argv) not in ARG_COUNTS:
         print(USAGE, file=sys.stderr)
         return USAGE_EXIT
-    return apply(*argv[1:])
+    return apply(*argv[1:], first_contact=first_contact)
 
 
 if __name__ == "__main__":

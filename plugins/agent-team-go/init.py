@@ -16,7 +16,9 @@ A file the project already holds is kept, with four stated changes:
 a layout without the harness table gains it, missing sections of the
 .gitignore block are appended, a project new to the harness gains the
 release date and the managed chapters in its rules file, and a settings file
-that holds a plugin install's entries alone gains the skeleton's keys.
+that holds a plugin install's entries alone gains the skeleton's keys. A
+chapter the project wrote under a managed heading before the harness came is
+kept directly after the harness chapter, as `## <title> (project)`.
 """
 
 import sys
@@ -104,6 +106,8 @@ REALIZATION_SUFFIX = ".realization.md"
 REALIZATION_HEADING = "## Language Realization"
 
 SETTINGS = ".claude/settings.json"
+# The refresh names the chapters it kept in a report line of this prefix.
+KEPT_PREFIX = "kept: "
 # What `claude plugin install --scope project` writes. A file that holds
 # nothing else carries no decision of the project about the other keys.
 PLUGIN_INSTALL_KEYS = {"enabledPlugins", "extraKnownMarketplaces"}
@@ -434,12 +438,23 @@ def scaffold(plan: Plan) -> Tally:
     tally = Tally()
     # A layout file means the harness was here before this run.
     upgrading = plan.layout.is_file() and (plan.target / RULES_FILE).is_file()
+    rules_existed = (plan.target / RULES_FILE).is_file()
     with write_guard.write_scope(plan.target):
         _overlay_skeletons(plan, tally)
         # On an upgrade the first line of the rules file says which release the
         # project holds. The installer reads it before it refreshes the file.
         if not upgrading:
-            _refresh_chapters(plan.target)
+            kept = _refresh_chapters(plan.target, first_contact=rules_existed)
+            if kept:
+                # Said here, not with the summary: a later step that stops
+                # the run must not leave the kept chapters unnamed.
+                print(
+                    f"{RULES_FILE} existed: each harness-managed heading now "
+                    "holds the harness text, and the chapter the project wrote "
+                    f"under it is kept as {kept}. Merge or delete each kept "
+                    "chapter.",
+                    flush=True,
+                )
         _inject_harness_table(plan, tally)
         _normalize_fresh_layout(plan)
         _scaffold_briefs(plan, tally)
@@ -528,17 +543,21 @@ def _drop_hook_matchers(settings_path: Path) -> None:
     write_guard.write_text(settings_path, json.dumps(settings, indent=2) + "\n")
 
 
-def _refresh_chapters(target: Path) -> None:
+def _refresh_chapters(target: Path, *, first_contact: bool) -> str:
+    """Fill the managed chapters of the rules file and return the headings of the chapters it kept."""
     # The skeleton ships each managed heading with an empty body; the single
     # source fills them, and materialize refreshes them on every upgrade.
     if not (target / RULES_FILE).is_file():
-        return
+        return ""
     refresh = subprocess.run(
         [
             sys.executable,
             str(HERE / "rules-file" / "refresh-chapters.py"),
             str(target / RULES_FILE),
             str(HERE),
+            # A rules file older than this run is the project's own: a chapter
+            # it wrote under a managed heading is kept beside the harness one.
+            *(["--first-contact"] if first_contact else []),
         ],
         capture_output=True,
         text=True,
@@ -547,6 +566,12 @@ def _refresh_chapters(target: Path) -> None:
     if refresh.returncode != 0:
         # The child's diagnostic is the only thing a broken tree leaves to debug with.
         raise InitError(refresh.returncode, refresh.stderr, verbatim=True)
+    kept = [
+        line.removeprefix(KEPT_PREFIX)
+        for line in refresh.stdout.splitlines()
+        if line.startswith(KEPT_PREFIX)
+    ]
+    return kept[0] if kept else ""
 
 
 def _inject_harness_table(plan: Plan, tally: Tally) -> None:
@@ -787,6 +812,15 @@ def main(argv: list[str]) -> int:
         else:
             report(exc.message)
         return exc.code
+    except write_guard.WriteOutsideScopeError as exc:
+        # A link in the project leads a skeleton's path out of it.
+        report(
+            f"init: stopped, because a path of the scaffold leads out of the "
+            f"project through a link ({shown(exc)}). Files scaffolded before "
+            "it stay, and a second run keeps each as it is. Replace the link "
+            "with a real folder or file, then run init again."
+        )
+        return FAILURE_EXIT
     except OSError as exc:
         # A refused write, as a sandbox gives for a protected settings file,
         # or any other file error of the scaffold.
