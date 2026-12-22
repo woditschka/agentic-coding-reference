@@ -74,9 +74,10 @@ allow = [
   # ".oaiusercontent.com",         # stored content, as sdmntpr<region>.oaiusercontent.com. Observed in the
   #                                # owner's sessions of 2026-12-12: refused with 403, and the session carried
   #                                # on. Read from the 0.177.3 source: the one place that names the suffix
-  #                                # downloads stored images for the terminal client. What the sessions
-  #                                # asked for there is unknown, and so is what the refusal costs beyond
-  #                                # that download. The suffix serves user-uploaded content: a wide channel.
+  #                                # downloads stored images for the terminal client. On 0.179.0 the
+  #                                # requests came in the first two seconds of a session: likely the plugin
+  #                                # sync at startup, not proven. What the refusal costs is unknown. The
+  #                                # suffix serves user-uploaded content: a wide channel.
   # Off the list, with the reason: api.github.com (the update check, declared
   # off), releases.openai.com (installer and server updates; none runs
   # inside), persistent.oaistatic.com (sprite assets and desktop downloads)

@@ -8,6 +8,10 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 
 ## [Unreleased]
 
+- `/install-dev` updates `claude-dev`, `opencode-dev`, `vibe-dev` and `codex-dev` and rebuilds their images in one run, on a fresh Debian and current toolchains. `tools/agent-dev/install.sh all update` does the same from a terminal.
+
+**To upgrade:** nothing in a project changes. From a clone of the reference, `/install-dev` updates the dev commands.
+
 ## [0.7.3] - 2026-12-22
 
 - Claude Opus 5.6 requires 30-day data retention unless the organization is eligible for zero data retention. Without it the judgment agents fail on Claude Code, which has no fallback. OpenCode names no fallback either, and its behaviour there is unverified.

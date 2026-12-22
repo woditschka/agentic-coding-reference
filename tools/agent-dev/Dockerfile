@@ -25,7 +25,11 @@ ARG DEBIAN_FRONTEND=noninteractive
 # ── base dev tools ──
 # `upgrade` first: base-image packages (libc, libssl, apt, …) get Debian's
 # security fixes at build time, not only when `update --all` re-pulls the base.
-RUN apt-get update && apt-get upgrade -y \
+# BASE_STAMP names one rebuild of this stage: a new value rebuilds every step
+# from here down, and builds that pass the same value share the result.
+ARG BASE_STAMP=0
+RUN echo "base stamp: ${BASE_STAMP}" \
+ && apt-get update && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends \
       git curl wget ca-certificates gnupg build-essential \
       ripgrep jq less unzip zip xz-utils procps openssh-client ncurses-term \

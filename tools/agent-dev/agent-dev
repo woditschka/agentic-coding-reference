@@ -132,7 +132,7 @@ config_py(){ host_python "$CONFIG_PY" --tool "$TOOL" "$@"; }
 PROTECTED=(); PERM_DEFAULT=(); PERM_OVERRIDE=(); PROXY_ENV=()
 ROOT_PATHS=(); ROOT_SHADOWS=(); ROOT_PROJECTS=(); ROOT_LIFETIMES=(); OTHER_COMMANDS=()
 SPEC_RW_DIR=(); SPEC_RW_FILE=(); SPEC_RO=(); SPEC_OVERLAY=()
-BINARY=""; IMAGE_TARGET=""; BUILD_ARG=""; CACHE_BUST_ARG=""; VERSION_ENV=""; DEFAULT_VERSION=""; REPLICA_NAME=""; REPLICA_SCRUBBER=""
+BINARY=""; IMAGE_TARGET=""; BUILD_ARG=""; CACHE_BUST_ARG=""; VERSION_ENV=""; DEFAULT_VERSION=""; FACTS_VERSION=""; REPLICA_NAME=""; REPLICA_SCRUBBER=""
 CREDENTIAL_ENV=""; CREDENTIAL_OW_PATH=""; CREDENTIAL_FILE=""; CREDENTIAL_LINK=""; LOGIN_HINT=""; TELEMETRY_OFF=""; PREPARE=""
 SETTINGS_FLAG=""; SETTINGS_ENV=""; SETTINGS_MOUNT=""; MANDATORY_HOST=""; INFERENCE_ALLOW=""; INFERENCE_SHORT=""
 CREDENTIAL_VENDOR=""; PROFILE_IDE=0
@@ -150,6 +150,7 @@ while IFS= read -r line; do
     CACHE_BUST_ARG)      CACHE_BUST_ARG="$v";;
     VERSION_ENV)         VERSION_ENV="$v";;
     DEFAULT_VERSION)     DEFAULT_VERSION="$v";;
+    FACTS_VERSION)       FACTS_VERSION="$v";;
     REPLICA)             REPLICA_NAME="$v";;
     REPLICA_SCRUBBER)    REPLICA_SCRUBBER="$v";;
     CREDENTIAL_ENV)      CREDENTIAL_ENV="$v";;
@@ -535,30 +536,65 @@ reap_dead(){
 DOCKERFILE="$SELF_DIR/Dockerfile"
 
 # ---- build helpers (empty context: the Dockerfile has no COPY/ADD) ----
+# The stamp names the rebuild of the shared base stage this tool's image stands
+# on. `update --all` takes a new one; build and update repeat the recorded one.
+# Not --no-cache: Docker then holds two results for the same steps, and the
+# next tool's build was seen to take the older one. install.sh hands every tool
+# one stamp, so the first build makes the base and the others share it.
+BASE_STAMP_FILE="$AGENT_HOME/base-stamp"
+BASE_STAMP=0
+[ -s "$BASE_STAMP_FILE" ] && BASE_STAMP="$(cat "$BASE_STAMP_FILE")"
+# Only a build that repeats the recorded stamp needs it to be sound.
+check_recorded_stamp(){
+  [[ "$BASE_STAMP" =~ ^[0-9]+$ ]] || die "invalid base stamp in $BASE_STAMP_FILE (expected digits). Run '$CMD update --all', which writes a new one."
+}
 _build(){
   [ -f "$DOCKERFILE" ] || die "the Dockerfile is missing beside the engine in $SELF_DIR, so no image was built. Run tools/agent-dev/install.sh $TOOL in a clone of the reference that no confined session has written."
   local ctx; ctx="$(mktemp -d)"
   # `if !` keeps errexit from aborting before the temp context is removed.
   if ! "${DOCKER[@]}" build --progress=plain "$@" \
        --target "$IMAGE_TARGET" --build-arg "$BUILD_ARG=$VERSION" \
+       --build-arg "BASE_STAMP=$BASE_STAMP" \
        -t "$TAG" -f "$DOCKERFILE" "$ctx"; then
     rm -rf "$ctx"; die "the image $TAG was not built. The build output above names the step that stopped; run the same command again once that step is corrected."
   fi
   rm -rf "$ctx"
+  # Recorded before the prune and the report: the image already stands on it.
+  [ "$BASE_STAMP" = 0 ] || printf '%s\n' "$BASE_STAMP" > "$BASE_STAMP_FILE"
   # The rebuild leaves the previous $TAG dangling; retire it now — scoped to
   # this tool's images by the Dockerfile's label — so updates never
   # accumulate superseded copies. Prune never removes an image a container
   # still references, so a live session's image stays even untagged.
   "${DOCKER[@]}" image prune -f --filter "label=$CMD.image" >/dev/null 2>&1 || true
+  report_image
 }
-build_full(){ echo "$CMD: building $TAG (first time pulls toolchains, a few min) ..." >&2; _build; }
+# Say what the finished image holds: the tool's release, beside the newest one a
+# launcher fact was read on, and the base it stands on. Layer 0 is Debian
+# and layer 1 the base stage's first step, which every full rebuild writes
+# anew: two tools that print the same base share one set of toolchains. A
+# report only, so a question the engine cannot answer never fails a build.
+report_image(){
+  local release base
+  # A home the account can write: OpenCode makes its cache directory first.
+  local answer; answer="$("${DOCKER[@]}" run --rm --network none -e HOME=/tmp "$TAG" "$BINARY" --version 2>&1 || true)"
+  # The version stands on a line of its own, bare or beside the tool's name.
+  release="$(printf '%s\n' "$answer" | sed -nE 's/^([A-Za-z-]+ )?v?([0-9]+(\.[0-9]+)+).*$/\2/p' | tail -1)"
+  [ -n "$release" ] || warn "$BINARY --version gave no version: ${answer:-no output}"
+  base="$("${DOCKER[@]}" image inspect -f '{{index .RootFS.Layers 1}}' "$TAG" 2>/dev/null || true)"
+  base="${base#sha256:}"
+  echo "$CMD: image ready: $BINARY ${release:-unknown} (newest launcher fact read on $FACTS_VERSION), base ${base:0:12}" >&2
+}
+build_full(){ check_recorded_stamp; echo "$CMD: building $TAG (first time pulls toolchains, a few min) ..." >&2; _build; }
 update_tool(){
+  check_recorded_stamp
   echo "$CMD: rebuilding only the $BINARY layer to '$VERSION' (toolchains cached) ..." >&2
   _build --build-arg "$CACHE_BUST_ARG=$(date +%s)"
 }
 update_all(){
-  echo "$CMD: rebuilding every layer, $BINARY at '$VERSION' (--no-cache --pull) ..." >&2
-  _build --no-cache --pull
+  echo "$CMD: rebuilding every layer, $BINARY at '$VERSION' (a fresh Debian, no older layer) ..." >&2
+  BASE_STAMP="${AGENT_DEV_BASE_STAMP:-$(date +%s)}"
+  [[ "$BASE_STAMP" =~ ^[0-9]+$ ]] || die "AGENT_DEV_BASE_STAMP must be digits (got: $BASE_STAMP)"
+  _build --pull --build-arg "$CACHE_BUST_ARG=$(date +%s)"
 }
 
 # ---- cleanup verb: remove what this tool left behind, touch nothing else ----

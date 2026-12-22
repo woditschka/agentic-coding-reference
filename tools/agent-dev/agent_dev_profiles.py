@@ -86,6 +86,10 @@ class Profile:
     # The version a build installs when that env var is unset: "latest", or a
     # release number for a tool whose facts here were read from one release.
     default_version: str
+    # The newest release a fact in this profile was read or observed on; other
+    # facts may rest on an older one. A build prints it beside the release it
+    # installed, so a gap is visible.
+    facts_version: str
     roots: tuple[StateRoot, ...]
     # Home-relative paths that decide how the tool runs on the host. Every
     # tool's session refuses each of them as a writable mount, as a path
@@ -348,7 +352,7 @@ VIBE_OW_PROVIDER = "open-weight"
 # Vibe counts its request timeout in seconds.
 VIBE_OW_TIMEOUT_S = OW_TIMEOUT_MS // 1000
 # The mistral-vibe major line the facts in this module were read on, last from
-# the 3.2.5 source: the variable names, the telemetry switch, the config layer
+# the 3.2.7 source: the variable names, the telemetry switch, the config layer
 # order and the key's precedence. The image stage reads a bare major as a pip
 # range and installs its newest release, so a build follows the line and never
 # crosses to the next major. Vibe ignores a variable it does not know, so a
@@ -444,7 +448,7 @@ CODEX_SETTINGS_MOUNT = "/etc/codex/config.toml"
 # for either. The flag is a root option, so it precedes a subcommand too.
 CODEX_PREPARE = 'bin=$1; shift; exec "$bin" --no-daemon "$@"'
 # The flags that set the sandbox mode and the approval policy together. Read
-# from the source of 0.177.3: --approve-for-me conflicts with --sandbox, and
+# from the source of 0.179.0: --approve-for-me conflicts with --sandbox, and
 # the bypass flag skips both.
 CODEX_BYPASS_FLAGS = (
     "--approve-for-me",
@@ -530,6 +534,7 @@ CLAUDE = Profile(
     cache_bust_arg="CLAUDE_CACHE_BUST",
     version_env="CLAUDE_DEV_CLAUDE_VERSION",
     default_version="latest",
+    facts_version="2.1.353",
     roots=(
         # Claude Code loads rules, settings and per-project memory from this
         # root, so the shadow is per project and separate under --ow: a file
@@ -617,6 +622,7 @@ OPENCODE = Profile(
     cache_bust_arg="OPENCODE_CACHE_BUST",
     version_env="OPENCODE_DEV_OPENCODE_VERSION",
     default_version=OPENCODE_MAJOR,
+    facts_version="2.4.5",
     roots=(
         # OpenCode loads plugins, agents, commands and MCP servers from its
         # config directory and runs provider SDKs from its cache. Those roots
@@ -708,6 +714,7 @@ VIBE = Profile(
     cache_bust_arg="VIBE_CACHE_BUST",
     version_env="VIBE_DEV_VIBE_VERSION",
     default_version=VIBE_MAJOR,
+    facts_version="3.2.7",
     roots=(
         # Vibe keeps everything per user under ~/.vibe: config, hooks, agents,
         # skills, plugins, the API key, the trust file and one session store
@@ -782,7 +789,7 @@ VIBE = Profile(
     inference_short="POST /v1/chat/completions",
     credential_vendor="Mistral",
     # Vibe reads MISTRAL_API_KEY, and a value in the process environment wins
-    # over ~/.vibe/.env (read from the 3.2.5 source). The launcher therefore
+    # over ~/.vibe/.env (read from the 3.2.7 source). The launcher therefore
     # passes its held key only when the project's own .env names none.
     key_env="MISTRAL_API_KEY",
     key_account="mistral-api-key",
@@ -801,6 +808,7 @@ CODEX = Profile(
     cache_bust_arg="CODEX_CACHE_BUST",
     version_env="CODEX_DEV_CODEX_VERSION",
     default_version=CODEX_DEFAULT_VERSION,
+    facts_version="0.179.0",
     roots=(
         # Codex keeps everything per user under ~/.codex: the login, the user
         # config with each project's trust answer, hooks, rules, skills,
@@ -969,6 +977,7 @@ def shell_profile(profile: Profile) -> str:
         f"CACHE_BUST_ARG={profile.cache_bust_arg}",
         f"VERSION_ENV={profile.version_env}",
         f"DEFAULT_VERSION={profile.default_version}",
+        f"FACTS_VERSION={profile.facts_version}",
         f"REPLICA={profile.replica}",
         f"REPLICA_SCRUBBER={profile.replica_scrubber}",
         f"CREDENTIAL_ENV={profile.credential_env}",

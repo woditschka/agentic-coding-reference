@@ -75,6 +75,7 @@ Each skill's `SKILL.md` states when it runs and its limits.
 | `ideas` | Keep the owner's private ideas list; never copies an entry into anything public |
 | `upgrade-deps` | Check pinned tool, plugin, dependency and model versions against upstream; bump and verify |
 | `install-harness-statusline` | Install or update the statusline and cache-report tooling in `~/.claude/` |
+| `install-dev` | Install or update all four dev commands and rebuild their images, in one run |
 | `install-claude-dev` | Install or update the claude-dev tooling |
 | `install-opencode-dev` | Install or update the opencode-dev tooling |
 | `install-vibe-dev` | Install or update the vibe-dev tooling |

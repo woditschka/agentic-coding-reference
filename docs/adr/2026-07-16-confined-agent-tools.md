@@ -1,12 +1,14 @@
 # Confined Agent Tools
 
-**Status:** Accepted (a third command, `vibe-dev`, and two version pins added by [2026-11-28](2026-11-28-mistral-vibe-as-a-fourth-tool.md); a third pin added 2026-12-07; a fourth command, `codex-dev`, and a third settings delivery added by [2026-12-12](2026-12-12-codex-dev-confines-codex-cli.md))
+**Status:** Accepted (a third command, `vibe-dev`, and two version pins added by [2026-11-28](2026-11-28-mistral-vibe-as-a-fourth-tool.md); a third pin added 2026-12-07; the base stamp added 2026-12-22; a fourth command, `codex-dev`, and a third settings delivery added by [2026-12-12](2026-12-12-codex-dev-confines-codex-cli.md))
 
 > Amendment 2026-11-28 ([Mistral Vibe as a fourth tool](2026-11-28-mistral-vibe-as-a-fourth-tool.md)): the shipped surface is three commands and three policy files, not two. `vibe-dev` shares nothing read-write and keeps Vibe's own trust prompt. Pin maintenance is no longer zero: the Vibe stage pins 3.1.5 and the OpenCode stage the 1.x line. No maintainer run has built the Vibe stage. The confinement boundary stands.
 
 > Amendment 2026-12-07: the base stage carries golangci-lint at one exact version, a third pin. The pin is for function: a Go project's `make lint` asks for one version, and the linter is a prerequisite no build file installs. The build compares the archive with the release's own checksum file. That stores no digest, so it adds no upkeep; it catches a damaged download and not a replaced release. Node and Go still float.
 
 > Amendment 2026-12-12 ([codex-dev confines the Codex CLI](2026-12-12-codex-dev-confines-codex-cli.md)): the shipped surface is four commands and four policy files. A profile may name a path its settings document is mounted at, read-only, beside the argv flag and the environment variable. A profile with no request shape for the reverse port refuses `--ow`. The Codex stage is held to the `0.177` minor line, a range and not a pin. The owner built the Codex stage and completed one device login on 2026-12-12. The confinement boundary stands.
+
+> Amendment 2026-12-22: a base stamp, a build argument the first base step reads, names one rebuild of the shared base stage. `update --all` takes a new stamp and records it per command; `build` and `update` repeat the recorded one. It replaces `--no-cache`. A run over the four tools rebuilt the base uncached for the first, and the other three builds then took an older cached base. `install.sh all update` hands the four builds one stamp, and all four images then reported one base. The confinement boundary stands.
 
 ## Context
 

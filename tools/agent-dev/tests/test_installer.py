@@ -5,8 +5,11 @@ import os
 import pathlib
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
+
+from agent_dev_profiles import PROFILES
 
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent.parent
 INSTALLER = TOOLS_DIR / "install.sh"
@@ -190,6 +193,173 @@ class Check(InstallerTests):
         self.assertIn("[no-such-table]", out)
 
 
+class Update(InstallerTests):
+    """The image rebuild, against a stub engine that records every call."""
+
+    def setUp(self):
+        super().setUp()
+        self.log = self.home / "docker.log"
+        self.bin.mkdir()
+        # A launcher refuses to run from inside the project it would mount.
+        self.project = self.home / "project"
+        self.project.mkdir()
+
+    def engine_env(self) -> dict[str, str]:
+        return {
+            "PATH": f"{self.bin}:{os.environ.get('PATH', '/usr/bin:/bin')}",
+            "HOME": str(self.home),
+            "BIN": str(self.bin),
+        }
+
+    def update(self, tool: str, build_fails_for: str = "no-such-target"):
+        docker = self.bin / "docker"
+        docker.write_text(
+            "#!/bin/sh\n"
+            f'echo "$*" >> "{self.log}"\n'
+            f'case "$*" in *"--target {build_fails_for} "*) exit 1;; esac\n'
+            'case "$*" in *" --version") echo "tool 9.8.7";; '
+            '*"image inspect"*) echo sha256:0123456789abcdef;; esac\n'
+        )
+        docker.chmod(0o755)
+        return subprocess.run(
+            [str(INSTALLER), tool, "update"],
+            env=self.engine_env(),
+            cwd=str(self.project),
+            capture_output=True,
+            text=True,
+            timeout=TIMEOUT_S,
+            check=False,
+        )
+
+    def built(self) -> list[str]:
+        """Name the image target of each build call, in call order."""
+        calls = self.log.read_text().splitlines()
+        return [c.split("--target ")[1].split()[0] for c in calls if "--target " in c]
+
+    def base_stamps(self) -> list[str]:
+        """Return the base stamp of each build that pulls Debian, in call order."""
+        return [
+            c.split("BASE_STAMP=")[1].split()[0]
+            for c in self.log.read_text().splitlines()
+            if "--pull" in c
+        ]
+
+    def test_one_tool_is_installed_and_its_image_alone_rebuilt(self):
+        result = self.update("opencode")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.bin / "opencode-dev").is_file())
+        self.assertEqual(self.built(), ["opencode"])
+        self.assertEqual(len(self.base_stamps()), 1)
+        self.assertNotEqual(self.base_stamps(), ["0"])
+
+    def test_all_installs_every_command_and_rebuilds_every_image(self):
+        result = self.update("all")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for command in TOOLS:
+            self.assertTrue((self.bin / command).is_file(), command)
+        self.assertEqual(self.built(), [tool for tool, _, _ in TOOLS.values()])
+
+    def test_all_hands_every_build_one_new_base_stamp(self):
+        self.update("all")
+        stamps = self.base_stamps()
+        self.assertEqual(len(stamps), len(TOOLS))
+        self.assertEqual(len(set(stamps)), 1)
+        self.assertNotEqual(stamps[0], "0")
+
+    def test_a_later_update_stays_on_the_recorded_base(self):
+        self.update("opencode")
+        stamp = self.base_stamps()[0]
+        self.log.unlink()
+        result = subprocess.run(
+            [str(self.bin / "opencode-dev"), "update"],
+            env=self.engine_env(),
+            cwd=str(self.project),
+            capture_output=True,
+            text=True,
+            timeout=TIMEOUT_S,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"BASE_STAMP={stamp} ", self.log.read_text())
+        self.assertEqual(self.base_stamps(), [])
+
+    def test_a_rebuild_of_every_layer_replaces_the_recorded_base(self):
+        stamp_file = self.data("opencode-dev") / "base-stamp"
+        stamp_file.parent.mkdir(parents=True)
+        for recorded in ("1", "not digits"):
+            with self.subTest(recorded=recorded):
+                self.log.unlink(missing_ok=True)
+                stamp_file.write_text(f"{recorded}\n")
+                result = self.update("opencode")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertNotEqual(self.base_stamps(), ["1"])
+                self.assertEqual(stamp_file.read_text().split(), self.base_stamps())
+
+    def test_an_interrupt_ends_the_run_for_every_tool(self):
+        docker = self.bin / "docker"
+        docker.write_text(
+            "#!/bin/sh\n"
+            f'echo "$*" >> "{self.log}"\n'
+            "trap 'exit 1' INT\n"
+            'case "$*" in *"--target "*) kill -INT 0; exit 1;; esac\n'
+        )
+        docker.chmod(0o755)
+        # A background run of the suite inherits an ignored SIGINT, and bash
+        # cannot trap a signal that was ignored when it started.
+        restore = (
+            "import os, signal, sys; "
+            "signal.signal(signal.SIGINT, signal.SIG_DFL); "
+            "os.execv(sys.argv[1], sys.argv[1:])"
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", restore, str(INSTALLER), "all", "update"],
+            env=self.engine_env(),
+            cwd=str(self.project),
+            capture_output=True,
+            text=True,
+            timeout=TIMEOUT_S,
+            check=False,
+            start_new_session=True,
+        )
+        self.assertEqual(result.returncode, 130, result.stderr)
+        self.assertEqual(self.built(), ["claude"])
+
+    def test_the_first_base_step_reads_the_stamp(self):
+        base = (TOOLS_DIR / "Dockerfile").read_text().split(" AS base\n")[1]
+        before, first_run = base.split("\nRUN ", 1)
+        self.assertIn("\nARG BASE_STAMP=", before)
+        self.assertIn("${BASE_STAMP}", first_run.split("\n")[0])
+
+    def test_a_failed_build_leaves_the_recorded_base_unchanged(self):
+        self.update("opencode", build_fails_for="opencode")
+        self.assertFalse((self.data("opencode-dev") / "base-stamp").exists())
+
+    def test_each_image_is_reported_with_its_release_and_its_base(self):
+        result = self.update("vibe")
+        self.assertIn(
+            "vibe-dev: image ready: vibe 9.8.7 "
+            f"(newest launcher fact read on {PROFILES['vibe'].facts_version}), "
+            "base 0123456789ab\n",
+            result.stderr,
+        )
+
+    def test_a_failed_build_is_named_and_the_other_tools_still_update(self):
+        result = self.update("all", build_fails_for="opencode")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("update failed for: opencode-dev.", result.stderr)
+        self.assertEqual(self.built(), [tool for tool, _, _ in TOOLS.values()])
+
+
+class All(InstallerTests):
+    def test_apply_then_check_covers_every_tool(self):
+        self.assertEqual(self.run_installer("all", "apply").returncode, 0)
+        result = self.run_installer("all", "check")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("missing", result.stdout)
+        for command in TOOLS:
+            self.assertIn(f"== {command}: check", result.stdout)
+
+
 class ResetConfig(InstallerTests):
     def test_the_old_policy_is_kept_as_bak_and_the_shipped_one_restored(self):
         self.run_installer("opencode", "apply")
@@ -205,7 +375,12 @@ class ResetConfig(InstallerTests):
 
 class Usage(InstallerTests):
     def test_a_missing_or_unknown_tool_prints_usage_and_exits_two(self):
-        for args in ((), ("nonesuch",), ("claude", "bogus-mode")):
+        for args in (
+            (),
+            ("nonesuch",),
+            ("claude", "bogus-mode"),
+            ("all", "reset-config"),
+        ):
             with self.subTest(args=args):
                 result = self.run_installer(*args)
                 self.assertEqual(result.returncode, 2)

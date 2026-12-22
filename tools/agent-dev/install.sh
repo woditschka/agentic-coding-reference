@@ -3,9 +3,17 @@
 # its own: installing one command never touches another.
 #   install.sh <tool> check         show drift between the repo copies and the installed targets
 #   install.sh <tool> apply         install/update the targets (default when no mode is given)
+#   install.sh <tool> update        apply, then rebuild every layer of the tool's image from a
+#                                   freshly pulled Debian (<command> update --all)
 #   install.sh <tool> reset-config  restore the shipped policy file (keeps the old one as .bak)
 # <tool> is claude (the claude-dev command), opencode (the opencode-dev command),
-# vibe (the vibe-dev command) or codex (the codex-dev command).
+# vibe (the vibe-dev command) or codex (the codex-dev command). all runs check, apply
+# or update for the four in turn: a failure in one does not stop the next, and the
+# exit is non-zero when any failed. The images share one base stage: all update
+# hands every command the same base stamp, so the first build makes the base and the
+# others stand on it. Ctrl-C ends the whole run. reset-config takes one tool at a
+# time. update starts the installed command, which refuses a directory that contains
+# its own files: run it from a clone, not from the home folder.
 #   command -> ~/.local/bin/<command>             (override: BIN=/usr/local/bin, may need sudo)
 #   data    -> ~/.config/<command>/{agent-dev, agent_dev.py, agent_dev_config.py,
 #                                   agent_dev_profiles.py, Dockerfile, open_weight_preflight.py,
@@ -34,6 +42,29 @@ SRC="$(cd "$(dirname "$0")" && pwd -P)"
 BIN="${BIN:-$HOME/.local/bin}"
 TOOL="${1:-}"
 MODE="${2:-apply}"
+usage(){
+  echo "usage: install.sh <claude|opencode|vibe|codex> [check|apply|update|reset-config]" >&2
+  echo "       install.sh all [check|apply|update]" >&2
+  exit 2
+}
+
+if [ "$TOOL" = all ]; then
+  case "$MODE" in check|apply|update) ;; *) usage;; esac
+  failed=()
+  # Docker answers Ctrl-C with an ordinary exit, which the loop would read as one
+  # tool's failure and go on to the next build.
+  trap 'echo "install.sh: $MODE stopped at $t-dev; the commands after it are unchanged." >&2; exit 130' INT
+  AGENT_DEV_BASE_STAMP="$(date +%s)"; export AGENT_DEV_BASE_STAMP
+  for t in claude opencode vibe codex; do
+    echo "== $t-dev: $MODE"
+    "$SRC/install.sh" "$t" "$MODE" || failed+=("$t-dev")
+  done
+  if [ ${#failed[@]} -gt 0 ]; then
+    echo "install.sh: $MODE failed for: ${failed[*]}. The error is under each command's heading above." >&2
+    exit 1
+  fi
+  exit 0
+fi
 
 # Files every command's install carries: the engine, its modules and the image.
 engine=(agent-dev agent_dev.py agent_dev_config.py agent_dev_profiles.py Dockerfile open_weight_preflight.py)
@@ -54,7 +85,7 @@ case "$TOOL" in
     CMD=codex-dev
     tool_files=()
     retired_files=();;
-  *) echo "usage: install.sh <claude|opencode|vibe|codex> [check|apply|reset-config]" >&2; exit 2;;
+  *) usage;;
 esac
 # The data dir's override variable is the command's name, upper-cased with
 # underscores and _HOME appended (claude-dev -> CLAUDE_DEV_HOME).
@@ -144,7 +175,7 @@ case "$MODE" in
     fi
     : # check reports; a clean report is a zero exit, not the last test's verdict
     ;;
-  apply)
+  apply|update)
     mkdir -p "$BIN" "$DATA"
     install -m 0755 "$SRC/$CMD" "$BIN/$CMD"
     for f in "${managed[@]}"; do
@@ -162,6 +193,7 @@ case "$MODE" in
     echo "installed command: $BIN/$CMD"
     echo "installed data:    $DATA/{$(IFS=,; echo "${managed[*]}"),$POLICY}"
     case ":$PATH:" in *":$BIN:"*) ;; *) echo "install.sh: $BIN is not on PATH, so '$CMD' runs only by its full path. Add $BIN to PATH.";; esac
+    if [ "$MODE" = update ]; then "$BIN/$CMD" update --all; fi
     ;;
   reset-config)
     mkdir -p "$DATA"
@@ -169,5 +201,5 @@ case "$MODE" in
     write_config "$DATA/$POLICY"
     echo "restored: $DATA/$POLICY"
     ;;
-  *) echo "usage: install.sh <claude|opencode|vibe|codex> [check|apply|reset-config]" >&2; exit 2;;
+  *) usage;;
 esac

@@ -446,6 +446,7 @@ codex-dev                     # Codex confined: its own sandbox off, approvals o
 
 | Skill | Purpose |
 |-------|---------|
+| `install-dev` | Install or update all four commands and rebuild their images in one run. Asks about differences in the policy files, and about unread changes in `tools/agent-dev`. |
 | `install-claude-dev` | Install or update the tooling. Runs the installer's check mode, shows drift, applies on approval; never overwrites an existing `claude-dev.toml`. |
 | `install-opencode-dev` | The same for `opencode-dev`: its own check, apply and policy file, and no change to `claude-dev`. |
 | `install-vibe-dev` | The same for `vibe-dev`: its own check, apply and policy file, and no change to the other commands. |
