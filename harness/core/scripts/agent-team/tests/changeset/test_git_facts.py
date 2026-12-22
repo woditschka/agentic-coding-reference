@@ -22,6 +22,8 @@ from changeset.git_facts import (
     snapshot_worktree,
 )
 
+from tests.built_repository import BuiltRepositoryCase
+
 SOME_GLOBS = ("vendor/**", "gen/*.generated")
 A_MEMBER_PATH = "../product-api"
 A_MEMBER_PREFIX = f"{A_MEMBER_PATH}/"
@@ -61,18 +63,16 @@ class ExcludePathspecs(unittest.TestCase):
         )
 
 
-class Repository(unittest.TestCase):
+class Repository(BuiltRepositoryCase):
     """A repository whose second commit changes a kept file, a vendored file, and a Latin-1 file."""
 
     def setUp(self):
-        self.repo = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.repo)
-        cwd = Path.cwd()
+        super().setUp()
+        self.addCleanup(os.chdir, Path.cwd())
         os.chdir(self.repo)
-        self.addCleanup(os.chdir, cwd)
-        self.git("init", "-q")
-        self.git("config", "user.email", "t@example.com")
-        self.git("config", "user.name", "t")
+
+    def build(self):
+        self.init()
         (self.repo / "keep.txt").write_text("a\n")
         (self.repo / "vendor").mkdir()
         (self.repo / "vendor" / "lib.txt").write_text("a\n")
@@ -83,9 +83,7 @@ class Repository(unittest.TestCase):
         (self.repo / "latin1.txt").write_bytes(LATIN1_BYTES)
         self.git("add", "-A")
         self.git("commit", "-qm", "change")
-
-    def git(self, *args):
-        subprocess.run(["git", *args], check=True, capture_output=True, text=True)
+        return {}
 
     def changed_names(self, globs):
         span = gitcall.Comparison("HEAD~1", "HEAD", exclude_pathspecs(globs))

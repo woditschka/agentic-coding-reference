@@ -21,6 +21,8 @@ from grading.features import (
     tree_files,
 )
 
+from tests.built_repository import BuiltRepositoryCase
+
 # An external diff driver or text converter that hides every change it is asked to show.
 A_COMMAND_THAT_PRINTS_NOTHING = shutil.which("true") or "/usr/bin/true"
 A_PROBE = r"@\w+Mapping\("
@@ -244,34 +246,22 @@ class ParseNumstat(unittest.TestCase):
         self.assertTrue(self.fold(numstat(A_SENSITIVE_ROW))["sensitive"])
 
 
-class DiffFeatures(unittest.TestCase):
+class DiffFeatures(BuiltRepositoryCase):
     """The row over a real repository: one prod file, its test, a binary, and a doc."""
 
     def setUp(self):
-        self.repo = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.repo)
-        cwd = Path.cwd()
+        super().setUp()
+        self.addCleanup(os.chdir, Path.cwd())
         os.chdir(self.repo)
-        self.addCleanup(os.chdir, cwd)
-        self.git("init", "-q")
-        self.git("config", "user.email", "t@example.com")
-        self.git("config", "user.name", "t")
+
+    def build(self):
+        self.init()
         (self.repo / "src").mkdir()
         (self.repo / "src" / "a.txt").write_text("one\ntwo\n")
         (self.repo / "a_test.txt").write_text("check\n")
         self.git("add", "-A")
         self.git("commit", "-qm", "base")
-        self.base = self.git("rev-parse", "HEAD")
-
-    def git(self, *args, stdin=None):
-        done = subprocess.run(
-            ["git", "-C", str(self.repo), *args],
-            check=True,
-            capture_output=True,
-            text=True,
-            input=stdin,
-        )
-        return done.stdout.strip()
+        return {"base": self.git("rev-parse", "HEAD")}
 
     def test_the_row_derives_its_totals_from_the_classified_files(self):
         (self.repo / "src" / "a.txt").write_text("one\ntwo\nthree\n")
@@ -329,27 +319,6 @@ class DiffFeatures(unittest.TestCase):
         row = self.features_of_the_worktree(a_review_config())
 
         self.assertEqual(row["hunks"], 1)
-
-    def test_a_carriage_return_before_hunk_mimicking_content_adds_no_hunk(self):
-        self.git("config", "core.autocrlf", "false")
-        (self.repo / "src" / "a.txt").write_bytes(b"one\ntwo\nx\r@@ -1 +1 @@\n")
-
-        row = self.features_of_the_worktree(a_review_config())
-
-        self.assertEqual(row["hunks"], 1)
-
-    def test_a_carriage_return_before_header_mimicking_content_hides_no_later_line(
-        self,
-    ):
-        review = validate_review({"security_surface": ["exec\\("]}, ())
-        self.git("config", "core.autocrlf", "false")
-        (self.repo / "src" / "a.txt").write_bytes(
-            b"one\ntwo\nx = 1\rdiff \nexec(cmd)\n"
-        )
-
-        row = self.features_of_the_worktree(review)
-
-        self.assertEqual(row["security_surface_paths"], ["src/a.txt"])
 
     def test_a_listing_the_diff_does_not_back_yields_the_null_row(self):
         (self.repo / "src" / "a.txt").write_text("one\ntwo\nthree\n")
@@ -431,7 +400,7 @@ class DiffFeatures(unittest.TestCase):
         self.assertEqual(tree_files(self.base, tree, ()), ["src/a.txt"])
 
     def test_a_path_git_cannot_decode_fails_the_read_closed(self):
-        blob = self.git("hash-object", "-w", "--stdin", stdin="x\n")
+        blob = self.git("hash-object", "-w", "--stdin", input="x\n")
         subprocess.run(
             [
                 b"git",

@@ -221,6 +221,11 @@ from .scope_lock import (
     OverrideSources as OverrideSources,
     scope_lock_errors as scope_lock_errors,
 )
+from .slice_start import (
+    Head as Head,
+    slice_opening as slice_opening,
+    starting_commits as starting_commits,
+)
 from .text import (
     GIST_LIMIT as GIST_LIMIT,
     LOCATION_LIMIT as LOCATION_LIMIT,

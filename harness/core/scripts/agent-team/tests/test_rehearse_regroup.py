@@ -8,6 +8,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests.built_repository import BuiltRepositoryCase
+
 ENTRY = Path(__file__).resolve().parent.parent / "rehearse_regroup.py"
 CHECK = ENTRY.with_name("check_regroup.py")
 NAME = "rehearse_regroup.py: "
@@ -26,39 +28,23 @@ def _git_version() -> tuple[int, int]:
     shutil.which("git") is None or _git_version() < (2, 45),
     "git 2.45 or later required: the rehearsal refuses an older git",
 )
-class Rehearsal(unittest.TestCase):
+class Rehearsal(BuiltRepositoryCase):
     """A range of three commits over two files: a change, another file, a fix of the change."""
 
     def setUp(self):
-        holder = tempfile.TemporaryDirectory()
-        self.addCleanup(holder.cleanup)
-        self.repo = Path(holder.name).resolve() / "repo"
-        self.repo.mkdir()
-        self.messages = self.repo.parent / "messages"
+        super().setUp()
+        self.messages = self.top / "messages"
         self.messages.mkdir()
-        self.plan = self.repo.parent / "plan"
-        for args in (
-            ("init", "-q", "-b", "main"),
-            ("config", "user.email", "t@example.invalid"),
-            ("config", "user.name", "t"),
-            ("config", "commit.gpgsign", "false"),
-        ):
-            self.git(*args)
-        self.base = self.commit(A_FILE, "a\n")
-        self.first = self.commit(A_FILE, "a\nb\n")
-        self.other = self.commit(ANOTHER_FILE, "x\n")
-        self.fix = self.commit(A_FILE, "a\nb\nc\n")
+        self.plan = self.top / "plan"
 
-    def git(self, *args, env=None):
-        done = subprocess.run(
-            ["git", *args],
-            cwd=self.repo,
-            check=True,
-            capture_output=True,
-            text=True,
-            env=env,
-        )
-        return done.stdout.strip()
+    def build(self):
+        self.init()
+        return {
+            "base": self.commit(A_FILE, "a\n"),
+            "first": self.commit(A_FILE, "a\nb\n"),
+            "other": self.commit(ANOTHER_FILE, "x\n"),
+            "fix": self.commit(A_FILE, "a\nb\nc\n"),
+        }
 
     def commit(self, name, text, date=None):
         (self.repo / name).write_text(text, encoding="utf-8")

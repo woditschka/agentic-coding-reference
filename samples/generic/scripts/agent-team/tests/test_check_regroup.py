@@ -3,9 +3,10 @@
 import shutil
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
+
+from tests.built_repository import BuiltRepositoryCase
 
 ENTRY = Path(__file__).resolve().parent.parent / "check_regroup.py"
 NAME = "check_regroup.py: "
@@ -13,32 +14,21 @@ A_FILE, ANOTHER_FILE = "one.txt", "two.txt"
 
 
 @unittest.skipIf(shutil.which("git") is None, "git required")
-class RehearsedRegroup(unittest.TestCase):
+class RehearsedRegroup(BuiltRepositoryCase):
     """A range of three commits over two files, and rehearsals of it built beside it."""
 
     def setUp(self):
-        holder = tempfile.TemporaryDirectory()
-        self.addCleanup(holder.cleanup)
-        self.repo = Path(holder.name).resolve()
-        for args in (
-            ("init", "-q", "-b", "main"),
-            ("config", "user.email", "t@example.invalid"),
-            ("config", "user.name", "t"),
-            ("config", "commit.gpgsign", "false"),
-        ):
-            self.git(*args)
-        self.base = self.commit(A_FILE, "a\n")
-        self.first = self.commit(A_FILE, "a\nb\n")
-        self.other = self.commit(ANOTHER_FILE, "x\n")
-        self.fix = self.commit(A_FILE, "a\nb\nc\n")
-        self.plan = self.repo.parent / f"{self.repo.name}.plan"
-        self.addCleanup(self.plan.unlink, missing_ok=True)
+        super().setUp()
+        self.plan = self.top / "plan"
 
-    def git(self, *args):
-        done = subprocess.run(
-            ["git", *args], cwd=self.repo, check=True, capture_output=True, text=True
-        )
-        return done.stdout.strip()
+    def build(self):
+        self.init()
+        return {
+            "base": self.commit(A_FILE, "a\n"),
+            "first": self.commit(A_FILE, "a\nb\n"),
+            "other": self.commit(ANOTHER_FILE, "x\n"),
+            "fix": self.commit(A_FILE, "a\nb\nc\n"),
+        }
 
     def commit(self, name, text):
         (self.repo / name).write_text(text, encoding="utf-8")

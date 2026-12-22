@@ -14,33 +14,19 @@ from pathlib import Path
 import gitcall
 import rewind_unpublished_commits
 
+from tests.built_repository import BuiltRepositoryCase
+
 ENTRY = Path(__file__).resolve().parent.parent / "rewind_unpublished_commits.py"
 NAME = "rewind_unpublished_commits.py: "
 
 
 @unittest.skipIf(shutil.which("git") is None, "git required")
-class RewindCommand(unittest.TestCase):
+class RewindCommand(BuiltRepositoryCase):
     """A repository of two commits; the command runs in it."""
 
-    def setUp(self):
-        holder = tempfile.TemporaryDirectory()
-        self.addCleanup(holder.cleanup)
-        self.repo = Path(holder.name).resolve()
-        for args in (
-            ("init", "-q", "-b", "main"),
-            ("config", "user.email", "t@example.invalid"),
-            ("config", "user.name", "t"),
-            ("config", "commit.gpgsign", "false"),
-        ):
-            self.git(*args)
-        self.base = self.commit("a\n")
-        self.head = self.commit("b\n")
-
-    def git(self, *args):
-        done = subprocess.run(
-            ["git", *args], cwd=self.repo, check=True, capture_output=True, text=True
-        )
-        return done.stdout.strip()
+    def build(self):
+        self.init()
+        return {"base": self.commit("a\n"), "head": self.commit("b\n")}
 
     def commit(self, text):
         (self.repo / "keep.txt").write_text(text, encoding="utf-8")

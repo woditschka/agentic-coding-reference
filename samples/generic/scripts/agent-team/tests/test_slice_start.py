@@ -5,13 +5,12 @@ import os
 import subprocess
 import unittest
 
-from tests.support import A_SLICE, SOME_TS, RouteCase, a_slice_record
+from tests.support import A_SLICE, RouteCase, a_slice_record
 
-# A second before and a second after SOME_TS, the time every record carries.
+# A second before and a second after the time every record carries.
 BEFORE_THE_INTAKE = "2026-06-11T09:59:59Z"
 AFTER_THE_INTAKE = "2026-06-11T10:00:01Z"
 A_MEMBER_KEY = "api"
-PRODUCT = "product-requirements-expert"
 
 
 def an_intake():
@@ -65,35 +64,17 @@ class SliceStart(RouteCase):
 
         self.assertEqual(self.recorded_starts(), [{"commit": self.base}])
 
-    def test_a_second_intake_before_any_work_still_records_the_start(self):
-        self.write_log(an_intake(), an_intake())
-
-        self.assertEqual(self.recorded_starts(), [{"commit": self.base}])
-
     def test_a_later_decision_carries_no_start(self):
         self.write_log(an_intake())
         self.recorded_starts()
 
         self.assertEqual(self.recorded_starts(), [{"commit": self.base}, None])
 
-    def test_a_requirement_holding_more_than_its_intake_records_no_start(self):
-        for later in ("dispatch-start", "prd-entry"):
-            with self.subTest(later=later):
-                self.write_log(an_intake(), a_slice_record(later, author=PRODUCT))
-
-                self.assertEqual(self.recorded_starts(), [None])
-
-    def test_work_committed_after_the_intake_leaves_the_slice_without_a_start(self):
+    def test_a_decision_on_another_ledger_carries_no_start(self):
+        self.log = self.root / "elsewhere.jsonl"
         self.write_log(an_intake())
-        self.commit(self.root, AFTER_THE_INTAKE)
 
         self.assertEqual(self.recorded_starts(), [None])
-
-    def test_a_commit_in_the_intakes_own_second_is_the_start(self):
-        self.write_log(an_intake())
-        same_second = self.commit(self.root, SOME_TS)
-
-        self.assertEqual(self.recorded_starts(), [{"commit": same_second}])
 
     def test_a_member_committed_by_the_opening_is_named_and_a_later_one_is_not(self):
         members = {A_MEMBER_KEY: BEFORE_THE_INTAKE, "late": AFTER_THE_INTAKE}

@@ -24,6 +24,7 @@ The Python lives in five trees with one direction of flow. The shipped runtime u
 | `handoff/roster.py` | leaf | The reviewer roster from the layout and the pass roster from the active review plan |
 | `handoff/ladder.py` | leaf | The reviewer ladder, the dissent ceilings, and outstanding dissent of one review pass |
 | `handoff/scope_lock.py` | leaf | Gate 1's scope lock over the Non-Goals delta and the overrides' cited sources |
+| `handoff/slice_start.py` | leaf | The commits a slice starts from, decided over the ledger and the heads the entry read |
 | `handoff/repository.py` | gateway | The repository reads the gates and the audit make, behind one protocol: HEAD state, the PRD at HEAD and in the tree, the dirty design docs, the docs baseline |
 | `handoff/non_goals.py` | leaf | The PRD's Non-Goals table and the rows changed against HEAD |
 | `handoff/grading_engine.py` | gateway | The one start of the grading engine as a child: its command, its timeout, and the isolated interpreter flags |
@@ -81,7 +82,7 @@ Execution model, as it exists:
 | Layout | `grading/config.py` | the conventions leaf, whose compiled record it validates the `[conventions]` table into |
 | Workspace | `changeset/workspace.py` | the exclude-filter leaf, whose glob predicate the contract globs share |
 | Ledger | `handoff/ledger.py` | the schema and records leaves |
-| Routing leaves | `handoff/findings.py`, `handoff/tiers.py`, `handoff/roster.py`, `handoff/ladder.py`, `handoff/scope_lock.py` | the ledger and the leaves; the ladder adds findings and the roster, the tiers add findings |
+| Routing leaves | `handoff/findings.py`, `handoff/tiers.py`, `handoff/roster.py`, `handoff/ladder.py`, `handoff/scope_lock.py`, `handoff/slice_start.py` | the ledger and the leaves; the ladder adds findings and the roster, the tiers add findings |
 | Repository gateway | `handoff/repository.py`, `handoff/non_goals.py` | the timestamps leaf and `gitcall.py`; the Non-Goals delta reads through the gateway's protocol |
 | Grading engine gateway | `handoff/grading_engine.py` | nothing in the package; the entry script alone imports it |
 | Append gates and the audit | `handoff/autofix.py`, `handoff/gates.py` | the ledger, the leaves, and the repository gateway; the gates add the audit |

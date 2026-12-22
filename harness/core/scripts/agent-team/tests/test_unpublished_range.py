@@ -3,9 +3,10 @@
 import shutil
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
+
+from tests.built_repository import BuiltRepositoryCase
 
 ENTRY = Path(__file__).resolve().parent.parent / "unpublished_range.py"
 NAME = "unpublished_range.py: "
@@ -13,39 +14,24 @@ OWN, OTHER = "own@example.invalid", "other@example.invalid"
 
 
 @unittest.skipIf(shutil.which("git") is None, "git required")
-class FeatureBranch(unittest.TestCase):
+class FeatureBranch(BuiltRepositoryCase):
     """A clone two commits ahead of its remote's default branch, one of them an ADR."""
 
-    def setUp(self):
-        holder = tempfile.TemporaryDirectory()
-        self.addCleanup(holder.cleanup)
-        top = Path(holder.name).resolve()
-        self.remote, self.repo = top / "remote.git", top / "repo"
-        subprocess.run(
-            ["git", "init", "-q", "--bare", "-b", "main", str(self.remote)], check=True
-        )
-        subprocess.run(
-            ["git", "clone", "-q", str(self.remote), str(self.repo)],
-            check=True,
-            capture_output=True,
-        )
-        for key, value in (
-            ("user.email", OWN),
-            ("user.name", "t"),
-            ("commit.gpgsign", "false"),
-        ):
-            self.git("config", key, value)
-        self.published = self.commit("docs/adr/2026-01-01-old.md", "old\n")
+    def build(self):
+        self.git("init", "-q", "--bare", "-b", "main", "remote.git", cwd=self.top)
+        self.git("clone", "-q", "remote.git", "repo", cwd=self.top)
+        # A clone records where its remote was; each copy has its own beside it.
+        self.git("remote", "set-url", "origin", "../remote.git")
+        self.identify()
+        self.git("config", "user.email", OWN)
+        published = self.commit("docs/adr/2026-01-01-old.md", "old\n")
         self.git("push", "-q", "-u", "origin", "main")
         self.git("remote", "set-head", "origin", "main")
-        self.first = self.commit("docs/adr/2026-01-02-new.md", "new\n")
-        self.second = self.commit("docs/adr/2026-01-01-old.md", "old, amended\n")
-
-    def git(self, *args):
-        done = subprocess.run(
-            ["git", *args], cwd=self.repo, check=True, capture_output=True, text=True
-        )
-        return done.stdout.strip()
+        return {
+            "published": published,
+            "first": self.commit("docs/adr/2026-01-02-new.md", "new\n"),
+            "second": self.commit("docs/adr/2026-01-01-old.md", "old, amended\n"),
+        }
 
     def commit(self, name, text, subject="change", author=None):
         file = self.repo / name
@@ -148,13 +134,23 @@ class FeatureBranch(unittest.TestCase):
         self.assertIn("another author than user.email", self.refusal())
 
     def test_a_transitional_line_the_range_added_to_a_doc_is_listed(self):
-        self.commit("docs/design.md", "The engine reads.\nIt no longer writes.\n")
+        self.commit(
+            "docs/design.md",
+            "The engine reads.\nIt no longer writes.\nIt formerly wrote.\n",
+        )
         self.commit("docs/adr/2026-01-03-x.md", "The check is no longer run.\n")
         lines = self.run_it("--docs", "docs").stdout.splitlines()
         self.assertEqual(
             [line for line in lines if line.startswith("transitional ")],
-            ["transitional docs/design.md: It no longer writes."],
+            [
+                "transitional docs/design.md: It no longer writes.",
+                "transitional docs/design.md: It formerly wrote.",
+            ],
         )
+
+    def test_without_a_docs_path_nothing_is_searched(self):
+        self.commit("docs/design.md", "It no longer writes.\n")
+        self.assertNotIn("transitional ", self.run_it().stdout)
 
     def test_a_transitional_line_behind_a_form_feed_is_listed(self):
         self.commit("docs/design.md", "A page break.\x0cIt no longer writes.\n")
@@ -164,50 +160,12 @@ class FeatureBranch(unittest.TestCase):
             ["transitional docs/design.md: A page break. It no longer writes."],
         )
 
-    def test_a_transitional_line_behind_a_carriage_return_is_listed(self):
-        self.git("config", "core.autocrlf", "false")
-        self.commit("docs/design.md", "Fine.\rIt no longer reads.\n")
-        lines = self.run_it("--docs", "docs").stdout.splitlines()
-        self.assertEqual(
-            [line for line in lines if line.startswith("transitional ")],
-            ["transitional docs/design.md: Fine. It no longer reads."],
-        )
-
-    def test_a_transitional_line_of_a_crlf_doc_is_listed_once(self):
-        self.git("config", "core.autocrlf", "false")
-        self.commit("docs/design.md", "The engine reads.\r\nIt no longer writes.\r\n")
-        lines = self.run_it("--docs", "docs").stdout.splitlines()
-        self.assertEqual(
-            [line for line in lines if line.startswith("transitional ")],
-            ["transitional docs/design.md: It no longer writes."],
-        )
-
-    def test_a_transitional_line_in_a_doc_with_a_quoted_name_names_that_doc(self):
-        self.commit("docs/design.md", "The engine reads.\n")
-        self.commit('docs/we"ird.md', "It no longer writes.\n")
-        lines = self.run_it("--docs", "docs").stdout.splitlines()
-        self.assertEqual(
-            [line for line in lines if line.startswith("transitional ")],
-            ['transitional docs/we"ird.md: It no longer writes.'],
-        )
-
     def test_a_doc_line_that_names_a_range_commit_is_listed(self):
         self.commit("docs/design.md", f"Fixed in {self.first[:7]}.\n")
         lines = self.run_it("--docs", "docs").stdout.splitlines()
         self.assertEqual(
             [line for line in lines if line.startswith("names-commit ")],
             [f"names-commit docs/design.md:1: Fixed in {self.first[:7]}."],
-        )
-
-    def test_an_added_line_that_begins_like_a_file_header_keeps_its_file(self):
-        self.commit("docs/design.md", "++ formerly plus\nIt no longer does.\n")
-        lines = self.run_it("--docs", "docs").stdout.splitlines()
-        self.assertEqual(
-            [line for line in lines if line.startswith("transitional ")],
-            [
-                "transitional docs/design.md: ++ formerly plus",
-                "transitional docs/design.md: It no longer does.",
-            ],
         )
 
     def test_a_run_below_the_top_folder_is_refused(self):

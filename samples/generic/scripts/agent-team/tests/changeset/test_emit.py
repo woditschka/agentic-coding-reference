@@ -23,6 +23,8 @@ from changeset.emit import (
 from changeset.git_facts import WORKTREE, numstat, snapshot_worktree
 from changeset.workspace import Member
 
+from tests.built_repository import BuiltRepositoryCase
+
 SOME_COMMIT = "abc1234"
 NO_GLOBS = ()
 SOME_GLOBS = ("vendor/**",)
@@ -237,34 +239,26 @@ class RequirementUnderReview(unittest.TestCase):
         self.assertNotIn("\x07", stderr.getvalue())
 
 
-class ChangeSetForArguments(unittest.TestCase):
+class ChangeSetForArguments(BuiltRepositoryCase):
     """A repository with one base commit, one later commit, and an edit in the working tree."""
 
     def setUp(self):
-        self.repo = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.repo)
-        cwd = Path.cwd()
+        super().setUp()
+        self.addCleanup(os.chdir, Path.cwd())
         os.chdir(self.repo)
-        self.addCleanup(os.chdir, cwd)
-        self.git("init", "-q")
-        self.git("config", "user.email", "t@example.com")
-        self.git("config", "user.name", "t")
+
+    def build(self):
+        self.init()
         (self.repo / ".gitignore").write_text(".scratch/\n")
         (self.repo / "keep.txt").write_text("a\n")
         self.git("add", "-A")
         self.git("commit", "-qm", "base")
-        self.first = self.git("rev-parse", "HEAD")
+        first = self.git("rev-parse", "HEAD")
         (self.repo / "keep.txt").write_text("b\n")
         self.git("add", "-A")
         self.git("commit", "-qm", "second")
-        self.second = self.git("rev-parse", "HEAD")
         (self.repo / "keep.txt").write_text("c\n")
-
-    def git(self, *args):
-        done = subprocess.run(
-            ["git", *args], check=True, capture_output=True, text=True
-        )
-        return done.stdout.strip()
+        return {"first": first, "second": self.git("rev-parse", "HEAD")}
 
     def test_the_working_tree_diffs_against_head_by_default(self):
         changeset = changeset_for(arguments())
@@ -391,33 +385,27 @@ class ChangeSetForArguments(unittest.TestCase):
         self.assertIn("unresolved", stderr.getvalue())
 
 
-class ProjectBelowTheRepositoryTop(unittest.TestCase):
+class ProjectBelowTheRepositoryTop(BuiltRepositoryCase):
     """A repository whose project sits in a folder below its top, with a layout file at each level."""
 
     def setUp(self):
-        self.repo = Path(tempfile.mkdtemp()).resolve()
-        self.addCleanup(shutil.rmtree, self.repo)
-        self.project = self.repo / "proj"
+        super().setUp()
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(self.project)
+
+    @property
+    def project(self):
+        return self.repo / "proj"
+
+    def build(self):
+        self.init()
         for folder in (self.repo, self.project):
             (folder / "scripts").mkdir(parents=True)
             (folder / "scripts" / "layout.toml").write_text("sensitive = []\n")
         (self.project / ".gitignore").write_text(".scratch/\n")
-        self.git("init", "-q")
-        self.git("config", "user.email", "t@example.com")
-        self.git("config", "user.name", "t")
         self.git("add", "-A")
         self.git("commit", "-qm", "base")
-        cwd = Path.cwd()
-        os.chdir(self.project)
-        self.addCleanup(os.chdir, cwd)
-
-    def git(self, *args):
-        subprocess.run(
-            ["git", "-C", str(self.repo), *args],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
+        return {}
 
     def test_an_edit_to_the_projects_layout_file_forces_and_drops_the_filter(self):
         (self.project / "scripts" / "layout.toml").write_text("sensitive = ['x']\n")

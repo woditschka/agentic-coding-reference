@@ -11,6 +11,8 @@ from pathlib import Path
 import gitcall
 from gitcall import Comparison, IgnoreRule, git_environment
 
+from tests.built_repository import BuiltRepositoryCase
+
 A_DIFF_DRIVER = "/usr/bin/true"
 A_SPACED_NAME = "a b; c.log"
 LATIN1_BYTES = b"caf\xe9\n"
@@ -95,6 +97,17 @@ class GitEnvironment(unittest.TestCase):
         self.assertEqual(environment["GIT_NO_LAZY_FETCH"], "1")
 
 
+class OutputLines(unittest.TestCase):
+    def test_a_line_ends_at_the_newline_alone(self):
+        for inside in ("\r", "\f", "\u2028"):
+            with self.subTest(inside=inside):
+                line = f"x{inside}@@ -1 +1 @@"
+
+                self.assertEqual(
+                    gitcall.output_lines(f"{line}\nnext\n"), [line, "next"]
+                )
+
+
 def _scratch(test: unittest.TestCase) -> Path:
     holder = tempfile.TemporaryDirectory()
     test.addCleanup(holder.cleanup)
@@ -102,21 +115,16 @@ def _scratch(test: unittest.TestCase) -> Path:
 
 
 @unittest.skipIf(shutil.which("git") is None, "git required")
-class Operations(unittest.TestCase):
+class Operations(BuiltRepositoryCase):
     """A repository whose second commit changes keep.txt and adds a Latin-1 file; the process runs in it."""
 
     def setUp(self):
-        self.repo = _scratch(self)
-        cwd = Path.cwd()
+        super().setUp()
+        self.addCleanup(os.chdir, Path.cwd())
         os.chdir(self.repo)
-        self.addCleanup(os.chdir, cwd)
-        for args in (
-            ("init", "-q"),
-            ("config", "user.email", "t@example.invalid"),
-            ("config", "user.name", "t"),
-            ("config", "commit.gpgsign", "false"),
-        ):
-            self.git(*args)
+
+    def build(self):
+        self.init()
         self.write("keep.txt", "a\n")
         self.write("vendor/lib.txt", "a\n")
         self.write(".gitignore", "*.log\n")
@@ -124,14 +132,10 @@ class Operations(unittest.TestCase):
         self.write("keep.txt", "b\n")
         (self.repo / "latin1.txt").write_bytes(LATIN1_BYTES)
         self.commit("change")
-        self.head = self.git("rev-parse", "HEAD")
-        self.base = self.git("rev-parse", "HEAD~1")
-
-    def git(self, *args):
-        done = subprocess.run(
-            ["git", *args], check=True, capture_output=True, text=True
-        )
-        return done.stdout.strip()
+        return {
+            "head": self.git("rev-parse", "HEAD"),
+            "base": self.git("rev-parse", "HEAD~1"),
+        }
 
     def write(self, name, text):
         (self.repo / name).parent.mkdir(parents=True, exist_ok=True)
@@ -247,6 +251,7 @@ class Operations(unittest.TestCase):
             gitcall.ignored_untracked_files(["vendor"], self.repo), ["vendor/x.log"]
         )
         self.assertIsNone(gitcall.tracked_files(["vendor"], _scratch(self)))
+        self.assertIsNone(gitcall.ignored_untracked_files(["vendor"], _scratch(self)))
 
     def test_is_ignored_reads_the_directory_above_a_dead_reinclude(self):
         self.write(".gitignore", "bare/\n!bare/kept/\nstar/*\n!star/kept/\n")
@@ -634,34 +639,18 @@ class PartialClone(unittest.TestCase):
 
 
 @unittest.skipIf(shutil.which("git") is None, "git required")
-class RewindUnpublishedCommits(unittest.TestCase):
+class RewindUnpublishedCommits(BuiltRepositoryCase):
     """A repository of three commits on main: base, a second that changes keep.txt and adds sub/new.txt, a third that changes keep.txt again."""
 
-    def setUp(self):
-        self.repo = _scratch(self)
-        for args in (
-            ("init", "-q", "-b", "main"),
-            ("config", "user.email", "t@example.invalid"),
-            ("config", "user.name", "t"),
-            ("config", "commit.gpgsign", "false"),
-        ):
-            self.git(*args)
+    def build(self):
+        self.init()
         self.write("keep.txt", "a\n")
-        self.base = self.commit("base")
+        base = self.commit("base")
         self.write("keep.txt", "b\n")
         self.write("sub/new.txt", "x\n")
-        self.second = self.commit("second")
+        second = self.commit("second")
         self.write("keep.txt", "c\n")
-        self.head = self.commit("third")
-
-    def git(self, *args):
-        done = subprocess.run(
-            ["git", "-C", str(self.repo), *args],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        return done.stdout.strip()
+        return {"base": base, "second": second, "head": self.commit("third")}
 
     def write(self, name, text):
         (self.repo / name).parent.mkdir(parents=True, exist_ok=True)

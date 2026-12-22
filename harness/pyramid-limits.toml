@@ -4,9 +4,7 @@
 # one, or a process moved to setUpClass, pass the count and hold no rule better.
 
 [starts-a-process]
-# 617 and two: the change-set command's exit code and its --base-tree flag exist
-# only where a process runs the command.
-"samples/generic/scripts/agent-team test discovery" = 619
+"samples/generic/scripts/agent-team test discovery" = 606
 # 588 and four: the mutation check's answer is what git and the suites it starts say.
 "harness/tests" = 592
 "evals/tests" = 90

@@ -32,7 +32,35 @@ A rule reaches the unit layer when its code reads no file, runs no git and start
 - The decision takes records and values, and its cases are unit tests.
 - The gathering function holds no rule. One integration test shows that it reads the real source and passes the facts on.
 - A rule that only a repository or a child process can reach is separated first. Patching the package's own functions is no substitute.
-- The separation is a refactor of the engine: the contract nets print no difference, and it lands before the tests move.
+- The separation is a refactor of the engine: the contract nets print no difference.
+
+Every engine starts git through `gitcall.py`, the gateway that guards the engines against git's mechanics. Its suite holds how each operation answers, against real git. The readers of a diff or a numstat hold the format cases, over text. A suite above both tests its own rules over values, and each connection once.
+
+The commit a slice starts from shows the steps. While one function asks git and decides, the rule is reachable only through the command and a real repository:
+
+```python
+def test_a_commit_in_the_intakes_own_second_is_the_start(self):
+    self.write_log(an_intake())
+    same_second = self.commit(self.root, SOME_TS)
+
+    self.assertEqual(self.recorded_starts(), [{"commit": same_second}])
+```
+
+1. Name the facts the decision needs: the moment the slice opened, and for each repository its commit and commit time.
+2. Give them a type, `Head`, and write the test against a function that takes it. The test fails, because the function does not exist.
+3. Move the comparison into that function, `starting_commits` in `handoff/slice_start.py`. The entry keeps the git calls.
+4. State each case with a value in place of a commit.
+5. Keep one test through the command for each connection: the project's repository, a member's, and the ledger.
+6. Run `harness/mutation-check.py --against` the last commit, then the contract nets.
+
+The same case over values:
+
+```python
+def test_a_commit_in_the_openings_own_second_is_the_start(self):
+    head = a_head(seconds=int(THE_OPENING))
+
+    self.assertEqual(starting_commits(THE_OPENING, head, {}), {"commit": A_COMMIT})
+```
 
 ## Coverage
 
@@ -151,7 +179,7 @@ Every decoder of agent-written input has one test per applicable shape, named af
 
 - A test owns its world: one `TemporaryDirectory` registered with `addCleanup`, built in `setUp` or in the test body, never shared across tests.
 - Environment isolation goes through `unittest.mock.patch.dict(os.environ, ...)`, including `HOME` and the transcript root, so a suite never reads the operator's `~/.claude`.
-- A git repository fixture is created by the test with `user.name` and `user.email` set locally; no test depends on the operator's git configuration.
+- Each test works in its own git repository, with `user.name` and `user.email` set locally; no test depends on the operator's git configuration. Where the tests of a class share a starting history, `BuiltRepositoryCase` holds the setup in one place. It builds the history once and copies it for each test.
 - No test writes outside its temporary directory or the repository's ignored scratch paths.
 - Immutable module-level fixtures are allowed; a mutable module-level fixture is a defect.
 

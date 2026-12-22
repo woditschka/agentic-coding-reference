@@ -4,9 +4,10 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
+
+from tests.built_repository import BuiltRepositoryCase
 
 ENTRY = Path(__file__).resolve().parent.parent / "gate_checkout.py"
 REHEARSAL = {
@@ -19,46 +20,26 @@ HOOK = "#!/bin/sh\ntouch ../hook-ran\n"
 
 
 @unittest.skipIf(shutil.which("git") is None, "git required")
-class RehearsedCommit(unittest.TestCase):
+class RehearsedCommit(BuiltRepositoryCase):
     """A repository with one commit on main and one commit no ref reaches."""
 
     def setUp(self):
-        holder = tempfile.TemporaryDirectory()
-        self.addCleanup(holder.cleanup)
-        self.top = Path(holder.name).resolve()
-        self.repo, self.folder = self.top / "repo", self.top / "gate"
-        self.repo.mkdir()
-        for args in (
-            ("init", "-q", "-b", "main"),
-            ("config", "user.email", "t@example.invalid"),
-            ("config", "user.name", "t"),
-            ("config", "commit.gpgsign", "false"),
-        ):
-            self.git(*args)
+        super().setUp()
+        self.folder = self.top / "gate"
+
+    def build(self):
+        self.init()
         (self.repo / "a.txt").write_text("a\n", encoding="utf-8")
         self.git("add", "-A")
         self.git("commit", "-qm", "one")
-        self.head = self.git("rev-parse", "HEAD")
-        tree = self.git("rev-parse", "HEAD^{tree}")
-        self.by_hand = self.git("commit-tree", tree, "-p", self.head, "-m", "mine")
-        self.rehearsed = subprocess.run(
-            ["git", "commit-tree", tree, "-p", self.head, "-m", "rehearsed"],
-            cwd=self.repo,
-            check=True,
-            capture_output=True,
-            text=True,
-            env={**os.environ, **REHEARSAL},
-        ).stdout.strip()
-
-    def git(self, *args, cwd=None):
-        done = subprocess.run(
-            ["git", *args],
-            cwd=cwd or self.repo,
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        return done.stdout.strip()
+        head = self.git("rev-parse", "HEAD")
+        unreached = ("commit-tree", "HEAD^{tree}", "-p", head, "-m")
+        rehearsal = {**os.environ, **REHEARSAL}
+        return {
+            "head": head,
+            "by_hand": self.git(*unreached, "mine"),
+            "rehearsed": self.git(*unreached, "rehearsed", env=rehearsal),
+        }
 
     def run_it(self, *args):
         return subprocess.run(
