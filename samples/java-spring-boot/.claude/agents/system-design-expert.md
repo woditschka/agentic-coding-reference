@@ -12,7 +12,7 @@ tools:
   - mcp__idea__get_project_modules
   - mcp__idea__get_project_dependencies
   - Bash
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: medium
 maxTurns: 40
 toolCallBudget: 27

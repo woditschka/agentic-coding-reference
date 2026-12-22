@@ -287,14 +287,14 @@ class OwFlag(unittest.TestCase):
 
     def test_the_plan_names_the_reverse_port_the_shape_and_the_map(self):
         self.write_config(
-            '[open-weight]\n[open-weight.models]\n"claude-opus-5-5" = "glm-5.3:cloud"\n'
+            '[open-weight]\n[open-weight.models]\n"claude-opus-5-6" = "glm-5.3:cloud"\n'
         )
         result = self.access("--ow")
         self.assertEqual(result.returncode, 0, result.stderr)
         out = result.stdout
         self.assertIn("proxy:3129 -> host.docker.internal:11434", out)
         self.assertIn("allow  POST /v1/messages", out)
-        self.assertIn("model  glm-5.3:cloud <- claude-opus-5-5 (session)", out)
+        self.assertIn("model  glm-5.3:cloud <- claude-opus-5-6 (session)", out)
         self.assertIn("the stored login is not mounted", out)
         # The credential directory is not in the mount table under --ow.
         self.assertNotIn("credentials (private", out)
@@ -302,7 +302,7 @@ class OwFlag(unittest.TestCase):
     def test_a_lan_peer_is_named_and_flagged_as_leaving_the_machine(self):
         self.write_config(
             '[open-weight]\npeer = "192.168.1.123"\n'
-            '[open-weight.models]\n"claude-opus-5-5" = "glm-5.3:cloud"\n'
+            '[open-weight.models]\n"claude-opus-5-6" = "glm-5.3:cloud"\n'
         )
         result = self.access("--ow")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -311,7 +311,7 @@ class OwFlag(unittest.TestCase):
 
     def test_without_the_flag_a_valid_table_changes_nothing(self):
         self.write_config(
-            '[open-weight]\n[open-weight.models]\n"claude-opus-5-5" = "glm-5.3:cloud"\n'
+            '[open-weight]\n[open-weight.models]\n"claude-opus-5-6" = "glm-5.3:cloud"\n'
         )
         result = self.access()
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -382,7 +382,7 @@ class OwLaunch(unittest.TestCase):
         (self.data / "claude-dev.toml").write_text(
             '[egress]\nallow = ["api.anthropic.com"]\n'
             f'[open-weight]\npeer = "127.0.0.1"\nport = {self.peer_port}\n'
-            '[open-weight.models]\n"claude-opus-5-5" = "glm-5.3:cloud"\n'
+            '[open-weight.models]\n"claude-opus-5-6" = "glm-5.3:cloud"\n'
         )
         env = {
             "PATH": f"{self.bin_dir}:{os.environ.get('PATH', '/usr/bin:/bin')}",
@@ -414,15 +414,15 @@ class OwLaunch(unittest.TestCase):
         )
         self.assertIn('"ANTHROPIC_BASE_URL":"http://proxy:3129"', session_exec)
         self.assertIn(
-            '"modelOverrides":{"claude-opus-5-5":"glm-5.3:cloud"}', session_exec
+            '"modelOverrides":{"claude-opus-5-6":"glm-5.3:cloud"}', session_exec
         )
         session_run = next(c for c in calls if c.startswith("run --rm"))
         self.assertNotIn(str(self.data / "auth"), session_run)
         self.assertIn("CLAUDE_SECURESTORAGE_CONFIG_DIR=", session_run)
         self.assertIn("NO_PROXY=localhost,127.0.0.1,proxy", session_run)
         self.assertIn(f"model server: 127.0.0.1:{self.peer_port};", result.stderr)
-        self.assertIn("--ow glm-5.3:cloud <- claude-opus-5-5 (session)", result.stderr)
-        self.assertIn('"model":"claude-opus-5-5"', session_exec)
+        self.assertIn("--ow glm-5.3:cloud <- claude-opus-5-6 (session)", result.stderr)
+        self.assertIn('"model":"claude-opus-5-6"', session_exec)
 
     def test_without_the_flag_the_credential_mount_and_proxy_bypass_are_as_before(self):
         result, calls = self.launch()

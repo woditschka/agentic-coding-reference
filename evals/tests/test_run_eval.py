@@ -4059,7 +4059,7 @@ if __name__ == "__main__":
 
 
 class ListPrices(unittest.TestCase):
-    """The accounting module's rates against platform.claude.com pricing, 2026-11-10."""
+    """The accounting module's rates against platform.claude.com pricing, 2026-12-21."""
 
     acc: ModuleType
 
@@ -4072,8 +4072,10 @@ class ListPrices(unittest.TestCase):
         listed = [
             ("claude-fable-5-2", 8.00, 40.00, 0.025),
             ("claude-fable-5-1", 10.00, 50.00, 0.025),
+            ("claude-opus-5-6", 4.00, 20.00, 0.05),
             ("claude-opus-5-5", 4.00, 20.00, 0.05),
             ("claude-opus-5", 5.00, 25.00, 0.10),
+            ("claude-sonnet-5-6", 2.00, 10.00, 0.05),
             ("claude-sonnet-5-5", 2.00, 10.00, 0.05),
             ("claude-sonnet-5", 2.00, 10.00, 0.10),
             ("claude-sonnet-4-6", 3.00, 15.00, 0.10),
@@ -4089,6 +4091,8 @@ class ListPrices(unittest.TestCase):
         for display, model in [
             ("Claude Sonnet 5.5", "claude-sonnet-5-5"),
             ("Claude Opus 5.5", "claude-opus-5-5"),
+            ("Claude Sonnet 5.6", "claude-sonnet-5-6"),
+            ("Claude Opus 5.6", "claude-opus-5-6"),
             ("Claude Haiku 5.5", "claude-haiku-5-5"),
             ("Claude Fable 5.2", "claude-fable-5-2"),
         ]:

@@ -1,6 +1,6 @@
 # Generated copy of .agents/skills/. Edit a skill there: an install rewrites this folder.
 d2d364070aa3a0dbe59be6671c64548bd14239fb05a6e97bb17f770931df0111  adr-template/SKILL.md
-25ceebb23dabe022b700ec0045bbf4f3dfd8c2f3148af7b82b6e1c42ff1c6a3b  audit-agents/SKILL.md
+77bde19da0da5b36a5b6d50a8e8e167c5bc68cd0ffbd5d969f5e4d552bfac46c  audit-agents/SKILL.md
 dc101317798a9e71990a3258430979958a05e3225ab79b74e26530ba54530186  audit-docs/SKILL.md
 86fa01a6126a2a80e1f51aede054bda24a88c305b578caaba8ade9371741fc36  change-grading/SKILL.md
 e9d4850e0e874e30b9df768db504ccd3865b0411a605b4fbd6825f475300c9ae  code-quality-gate/SKILL.md

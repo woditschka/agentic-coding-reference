@@ -4,7 +4,7 @@ description: >-
   Selected only when the router's ledger-derived tier names routine work;
   never dispatch it directly.
 mode: subagent
-model: openrouter/anthropic/claude-sonnet-5.5
+model: openrouter/anthropic/claude-sonnet-5.6
 steps: 60
 permissions:
   - { action: webfetch, resource: "*", effect: deny }

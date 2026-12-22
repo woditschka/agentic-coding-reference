@@ -4,7 +4,7 @@ description: >-
   quality. Validates PRD, system-design, and ADRs against the checklist
   in the document-writing skill.
 mode: subagent
-model: openrouter/anthropic/claude-sonnet-5.5
+model: openrouter/anthropic/claude-sonnet-5.6
 steps: 40
 permissions:
   - { action: edit, resource: "*", effect: deny }

@@ -9,7 +9,7 @@ tools:
   - goland/get_file_problems
   - goland/get_symbol_info
   - goland/search_symbol
-model: ['Claude Opus 5.5 (copilot)', 'Claude Opus 5 (copilot)']
+model: ['Claude Opus 5.6 (copilot)', 'Claude Opus 5.5 (copilot)']
 toolCallBudget: 40
 ---
 

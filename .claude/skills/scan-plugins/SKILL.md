@@ -23,7 +23,7 @@ metadata:
 
 A team that installs a plugin, or clones the branch `marketplace` or `agent-team`, may scan it first. This skill runs that scan before they do, so a release never ships a finding nobody has read. The rule for a finding is the decision record's ([a scanner finding is fixed or explained](../../../docs/adr/2026-12-07-a-scanner-finding-is-fixed-or-explained.md)). A defect is fixed. A capability is explained in the shipped baseline. No harness text changes to satisfy a pattern.
 
-**Usage:** `/scan-plugins` runs the static stage and asks about the model stage. `/scan-plugins static` skips the question. `/scan-plugins model [<model>]` runs both stages; the model defaults to `claude-opus-5-5`. A model name holds letters, digits, dots and hyphens only. Check the argument against that before building a command, and stop on any other name.
+**Usage:** `/scan-plugins` runs the static stage and asks about the model stage. `/scan-plugins static` skips the question. `/scan-plugins model [<model>]` runs both stages; the model defaults to `claude-opus-5-6`. A model name holds letters, digits, dots and hyphens only. Check the argument against that before building a command, and stop on any other name.
 
 ## Two stages
 

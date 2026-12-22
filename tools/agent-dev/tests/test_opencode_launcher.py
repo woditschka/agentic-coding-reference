@@ -28,9 +28,9 @@ SOME_HOST_ID = "testhost"
 # The shipped policy without its [open-weight] table, which is its last table.
 POLICY_WITHOUT_OW = POLICY.read_text().split("\n[open-weight]\n")[0] + "\n"
 OW_TABLE = (
-    '\n[open-weight]\nmodel = "claude-opus-5.5"\n'
-    '[open-weight.models]\n"claude-opus-5.5" = "glm-5.3:cloud"\n'
-    '"claude-sonnet-5.5" = "glm-5.3-flash:cloud"\n'
+    '\n[open-weight]\nmodel = "claude-opus-5.6"\n'
+    '[open-weight.models]\n"claude-opus-5.6" = "glm-5.3:cloud"\n'
+    '"claude-sonnet-5.6" = "glm-5.3-flash:cloud"\n'
 )
 RUN_SHADOWS = ("opencode-config", "opencode-state", "opencode-cache", "opencode-claude")
 DISCARDED = "private shadow, discarded on exit"
@@ -230,7 +230,7 @@ class OwPlan(OpenCodeLauncher):
         self.assertIn("proxy:3129 -> host.docker.internal:11434", result.stdout)
         self.assertIn("allow  POST /v1/chat/completions", result.stdout)
         self.assertIn(
-            "model  glm-5.3:cloud <- claude-opus-5.5 (session)", result.stdout
+            "model  glm-5.3:cloud <- claude-opus-5.6 (session)", result.stdout
         )
 
     def test_the_shipped_policy_enables_the_flag_on_ollama_with_the_glm_map(self):
@@ -238,9 +238,9 @@ class OwPlan(OpenCodeLauncher):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("proxy:3129 -> host.docker.internal:11434", result.stdout)
         self.assertIn(
-            "model  glm-5.3:cloud <- claude-opus-5.5 (session)", result.stdout
+            "model  glm-5.3:cloud <- claude-opus-5.6 (session)", result.stdout
         )
-        self.assertIn("model  glm-5.3-flash:cloud <- claude-sonnet-5.5", result.stdout)
+        self.assertIn("model  glm-5.3-flash:cloud <- claude-sonnet-5.6", result.stdout)
 
     def test_a_cloud_tag_is_named_as_leaving_through_the_peer(self):
         result = self.access("--ow")
@@ -248,7 +248,7 @@ class OwPlan(OpenCodeLauncher):
 
     def test_a_local_map_carries_no_cloud_note(self):
         self.write_policy(
-            '\n[open-weight]\n[open-weight.models]\n"claude-opus-5.5" = "qwen3-coder:30b"\n'
+            '\n[open-weight]\n[open-weight.models]\n"claude-opus-5.6" = "qwen3-coder:30b"\n'
         )
         self.assertNotIn("cloud tag", self.access("--ow").stdout)
 
@@ -322,7 +322,7 @@ class Launch(OpenCodeLauncher):
         (self.data / "opencode-dev.toml").write_text(
             POLICY_WITHOUT_OW
             + f'\n[open-weight]\npeer = "127.0.0.1"\nport = {self.peer_port}\n'
-            '[open-weight.models]\n"claude-opus-5.5" = "glm-5.3:cloud"\n'
+            '[open-weight.models]\n"claude-opus-5.6" = "glm-5.3:cloud"\n'
         )
         env = self.env()
         env["PATH"] = f"{self.bin_dir}:{env['PATH']}"

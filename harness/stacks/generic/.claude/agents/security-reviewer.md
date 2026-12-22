@@ -9,7 +9,7 @@ tools:
   - Write
 disallowedTools:
   - Edit
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: medium
 maxTurns: 40
 toolCallBudget: 27

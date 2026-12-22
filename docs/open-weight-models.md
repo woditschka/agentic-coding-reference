@@ -1,6 +1,6 @@
 # Open-Weight Models
 
-On Claude Code, Copilot CLI and OpenCode, every harness agent pins one of two Anthropic models in its frontmatter, `claude-opus-5-5` or `claude-sonnet-5-5`. On Mistral Vibe every agent pins one Mistral model, `mistral-5-flash`. On Codex CLI every agent pins one of two OpenAI models, `gpt-6.3-astra` or `gpt-6.2-sol`. The runtime ships no provider configuration. The same runtime runs on an open-weight model when the agent tool points at a provider that serves it and remaps the pinned names in the tool's own configuration. The pins never change. Claude Code remaps them through the `modelOverrides` settings key and OpenCode through the `id` field of a model entry, so both keep the two-tier split. Copilot CLI takes one provider model for the whole session and loses the split. Mistral Vibe has one pin and no split to keep. No mapping is stated for Codex CLI: its `[model_providers]` key takes a Responses-compatible endpoint, and nothing has been run. Every mapping lives in a file the operator owns, never in the materialized runtime, so no harness change is involved. This document carries the mapping per tool, a worked example on Ollama Cloud, and the operating notes that decide whether a run completes.
+On Claude Code, Copilot CLI and OpenCode, every harness agent pins one of two Anthropic models in its frontmatter, `claude-opus-5-6` or `claude-sonnet-5-6`. On Mistral Vibe every agent pins one Mistral model, `mistral-5-flash`. On Codex CLI every agent pins one of two OpenAI models, `gpt-6.3-astra` or `gpt-6.2-sol`. The runtime ships no provider configuration. The same runtime runs on an open-weight model when the agent tool points at a provider that serves it and remaps the pinned names in the tool's own configuration. The pins never change. Claude Code remaps them through the `modelOverrides` settings key and OpenCode through the `id` field of a model entry, so both keep the two-tier split. Copilot CLI takes one provider model for the whole session and loses the split. Mistral Vibe has one pin and no split to keep. No mapping is stated for Codex CLI: its `[model_providers]` key takes a Responses-compatible endpoint, and nothing has been run. Every mapping lives in a file the operator owns, never in the materialized runtime, so no harness change is involved. This document carries the mapping per tool, a worked example on Ollama Cloud, and the operating notes that decide whether a run completes.
 
 The gates, the router, the hooks, and the ledger are deterministic and model-agnostic. What varies with the model is prompt discipline. The eval bench is the instrument that measures it: trend rows key on the model pin, and the served model's name lands in every rep's transcript. The mapping per tool follows, then the example, then the confined runs, then the operating notes.
 
@@ -19,7 +19,7 @@ Three values map: the endpoint URL, the credential, and one provider model per p
 
 **Claude Code.** `modelOverrides` is a settings map from a model name Claude Code knows to the ID the provider uses. With the two pinned IDs as keys, every specialist dispatch is rewritten on the way out, including a subagent whose frontmatter pins the full ID. The root session follows through the `model` key set to the opus pin. The map applies with `ANTHROPIC_BASE_URL` set to an Ollama daemon. `.claude/settings.local.json` is per-operator, and its `modelOverrides` outranks the same key in the committed `settings.json`. Claude Code ignores the file in git only when it creates the file itself; a hand-written one needs a `.gitignore` line, and the harness's ignore block does not carry it. Removing the `env`, `model`, and `modelOverrides` keys restores the Anthropic defaults; the file also holds the operator's permission allowlist, so it is edited, not deleted. `CLAUDE_CODE_SUBAGENT_MODEL` with `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` is the one-model shortcut: every pin runs on one model and the tier split is lost.
 
-**OpenCode.** Agents name `openrouter/anthropic/claude-opus-5.5`. The operator's config overrides the `openrouter` provider's transport and rewrites each model entry's upstream id through the `modelID` field. The provider page of OpenCode 2 describes it as the model or deployment ID sent to the provider. The config lives in `~/.config/opencode/opencode.json`, which merges under the project's `opencode.json`, and `{env:NAME}` substitution keeps the credential out of the file. OpenCode reads the provider through its OpenAI-compatible endpoint, not the Anthropic one. OpenCode ships on the copy channel only.
+**OpenCode.** Agents name `openrouter/anthropic/claude-opus-5.6`. The operator's config overrides the `openrouter` provider's transport and rewrites each model entry's upstream id through the `modelID` field. The provider page of OpenCode 2 describes it as the model or deployment ID sent to the provider. The config lives in `~/.config/opencode/opencode.json`, which merges under the project's `opencode.json`, and `{env:NAME}` substitution keeps the credential out of the file. OpenCode reads the provider through its OpenAI-compatible endpoint, not the Anthropic one. OpenCode ships on the copy channel only.
 
 **Copilot CLI.** Four shell variables switch the session to an own provider. They are the base URL, the provider type (`openai` by default, `azure`, or `anthropic`), an optional key, and the one model ID. The vendor page names Ollama as a local provider and requires a model with tool calling and streaming, with a context window of at least 128k tokens recommended. The agent frontmatter's list of hosted display names has no documented interaction with the session model, so both tiers run on the one model named.
 
@@ -40,8 +40,8 @@ Two public sources bound how far that starting point sits from the pinned models
 
 | Pinned name | Tier | Ollama Cloud model in the example |
 |---|---|---|
-| `claude-opus-5-5` | Judgment: requirements, design, involved implementation, security, grading | `glm-5.3:cloud` |
-| `claude-sonnet-5-5` | Checklist: coordination, routine implementation, code quality, tests, docs | `glm-5.3-flash:cloud` |
+| `claude-opus-5-6` | Judgment: requirements, design, involved implementation, security, grading | `glm-5.3:cloud` |
+| `claude-sonnet-5-6` | Checklist: coordination, routine implementation, code quality, tests, docs | `glm-5.3-flash:cloud` |
 
 Both tags list `tools` and `thinking` among their capabilities in `ollama show`. With the daemon running:
 
@@ -62,10 +62,10 @@ grep -qx '.claude/settings.local.json' .gitignore || echo '.claude/settings.loca
     "ANTHROPIC_AUTH_TOKEN": "ollama",
     "API_TIMEOUT_MS": "1800000"
   },
-  "model": "claude-opus-5-5",
+  "model": "claude-opus-5-6",
   "modelOverrides": {
-    "claude-opus-5-5": "glm-5.3:cloud",
-    "claude-sonnet-5-5": "glm-5.3-flash:cloud"
+    "claude-opus-5-6": "glm-5.3:cloud",
+    "claude-sonnet-5-6": "glm-5.3-flash:cloud"
   }
 }
 ```
@@ -85,13 +85,13 @@ OpenCode reads the same daemon through its OpenAI-compatible endpoint. The title
         "apiKey": "ollama"
       },
       "models": {
-        "anthropic/claude-opus-5.5": { "modelID": "glm-5.3:cloud" },
-        "anthropic/claude-sonnet-5.5": { "modelID": "glm-5.3-flash:cloud" }
+        "anthropic/claude-opus-5.6": { "modelID": "glm-5.3:cloud" },
+        "anthropic/claude-sonnet-5.6": { "modelID": "glm-5.3-flash:cloud" }
       }
     }
   },
   "agents": {
-    "title": { "model": "openrouter/anthropic/claude-sonnet-5.5" }
+    "title": { "model": "openrouter/anthropic/claude-sonnet-5.6" }
   }
 }
 ```
@@ -112,7 +112,7 @@ export COPILOT_MODEL=glm-5.3:cloud
 
 ### The default
 
-The shipped `[open-weight]` table names the host's Ollama daemon as the peer and maps the two pins to the pairing in the [worked example](#worked-example-ollama-cloud). The opus pin is the root session's model. A pin is the model name an agent carries in its frontmatter, `claude-opus-5-5` in `claude-dev.toml`. `opencode-dev.toml` spells its pins dotted, `claude-opus-5.5`: the part of an OpenCode agent's model after `openrouter/anthropic/`.
+The shipped `[open-weight]` table names the host's Ollama daemon as the peer and maps the two pins to the pairing in the [worked example](#worked-example-ollama-cloud). The opus pin is the root session's model. A pin is the model name an agent carries in its frontmatter, `claude-opus-5-6` in `claude-dev.toml`. `opencode-dev.toml` spells its pins dotted, `claude-opus-5.6`: the part of an OpenCode agent's model after `openrouter/anthropic/`.
 
 Without `--ow` the table changes nothing. The launcher validates it on every launch and refuses a defect by name.
 
@@ -143,8 +143,8 @@ Edit the installed policy file: `~/.config/claude-dev/claude-dev.toml` or `~/.co
 ```toml
 # Both pins on one local model, for a host that holds one model at a time
 [open-weight.models]
-"claude-opus-5-5"   = "qwen3-coder:30b"
-"claude-sonnet-5-5" = "qwen3-coder:30b"
+"claude-opus-5-6"   = "qwen3-coder:30b"
+"claude-sonnet-5-6" = "qwen3-coder:30b"
 ```
 
 ```toml
@@ -160,8 +160,8 @@ peer = "192.168.1.50"
 port = 8000
 
 [open-weight.models]
-"claude-opus-5-5"   = "Qwen/Qwen3-Coder-30B-A3B-Instruct"
-"claude-sonnet-5-5" = "Qwen/Qwen3-Coder-30B-A3B-Instruct"
+"claude-opus-5-6"   = "Qwen/Qwen3-Coder-30B-A3B-Instruct"
+"claude-sonnet-5-6" = "Qwen/Qwen3-Coder-30B-A3B-Instruct"
 ```
 
 ```toml

@@ -117,8 +117,8 @@ def toml_escaped(character: str) -> str:
 SOME_LAN_PEER = "192.168.1.123"
 SOME_OW_PORT = 11434
 MESSAGES_PATH = "/v1/messages"
-SOME_OPUS_PIN = "claude-opus-5-5"
-SOME_SONNET_PIN = "claude-sonnet-5-5"
+SOME_OPUS_PIN = "claude-opus-5-6"
+SOME_SONNET_PIN = "claude-sonnet-5-6"
 SOME_OPUS_TAG = "glm-5.3:cloud"
 SOME_SONNET_TAG = "hf.co/org/model:q8"
 REFUSED_PEER_SHAPES = (

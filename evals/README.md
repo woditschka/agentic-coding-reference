@@ -103,7 +103,7 @@ Results are worded to what the rule resolves. Passing means no regression above 
 
 The rule catches a 30% rise in the total about 98 times in 100, and a 15% rise about three times in five. It raises about one false alarm in twenty.
 
-The 12% and the per-task ranges come from the recorded runs on the current model pin. `summarize.py --noise` recomputes them, and they are recomputed when the pin or the task set changes. The script resamples two arms of three rep-sets from the per-task pools, each rep normalised by its cell's median, under a fixed seed. Each pool is sorted before sampling, so the figure does not depend on rep order. A newer pin is read once every task priced on it holds three cells. `--noise` names the pin it read and the number of tasks pooled. The threshold is the 95th percentile of the ratio of the arms' means, 12.4% on the record through v0.5.1; the two catch rates read 98% and 63%.
+The 12% and the per-task ranges come from the recorded runs on the newest model pin that holds three cells per task. `summarize.py --noise` recomputes them, and they are recomputed when the pin or the task set changes. The script resamples two arms of three rep-sets from the per-task pools, each rep normalised by its cell's median, under a fixed seed. Each pool is sorted before sampling, so the figure does not depend on rep order. A newer pin is read once every task priced on it holds three cells. `--noise` names the pin it read and the number of tasks pooled. The threshold is the 95th percentile of the ratio of the arms' means, 12.4% on the record through v0.5.1; the two catch rates read 98% and 63%.
 
 ### Bar versions
 

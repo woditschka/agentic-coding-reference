@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 # ── API pricing ($ per million tokens) ─────────────────────────────────────
-# Source: platform.claude.com pricing, current as of 2026-11-10. This block is
+# Source: platform.claude.com pricing, current as of 2026-12-21. This block is
 # the single edit point when Anthropic changes prices; no consumer copies a
 # rate into shell, skill, or doc prose.
 #
@@ -53,15 +53,17 @@ PRICE = {
 # introductory pricing through 2026-08-31 and made the standard price on
 # 2026-08-22 (platform.claude.com pricing: "the previously scheduled increase
 # to $3/$15 ... will not occur"). Sonnet 5.5 (released 2026-09-28) lists at
-# the same $2/$10; its cache reads differ (CACHE_READ_MULT_OVERRIDE). The
-# `sonnet-5` needles are prefixes of its id and display name, so one entry
-# prices both tiers. Opus 5.5 lists at $4/$20, below the Opus family. Haiku
-# 5.5 lists at $0.10/$0.50, a tenth of the Haiku family. Fable 5.2 lists at
-# $8/$40, below the Fable family. Each needle set is tested ahead of its
-# family.
+# the same $2/$10, and so does Sonnet 5.6 (released 2026-12-21); their cache
+# reads differ (CACHE_READ_MULT_OVERRIDE). The `sonnet-5` needles are prefixes
+# of each id and display name, so one entry prices the three releases. Opus
+# 5.5 and Opus 5.6 (released 2026-12-21) list at $4/$20, below the Opus
+# family. Haiku 5.5 lists at $0.10/$0.50, a tenth of the Haiku family. Fable
+# 5.2 lists at $8/$40, below the Fable family. Each needle set is tested
+# ahead of its family.
 PRICE_OVERRIDE = (
     (("sonnet-5", "sonnet 5"), (2.00, 10.00)),
     (("opus-5-5", "opus 5.5"), (4.00, 20.00)),
+    (("opus-5-6", "opus 5.6"), (4.00, 20.00)),
     (("haiku-5-5", "haiku 5.5"), (0.10, 0.50)),
     (("fable-5-2", "fable 5.2"), (8.00, 40.00)),
 )
@@ -80,9 +82,9 @@ CACHE_WRITE_1H_MULT = 2.00
 # Per-model cache-read overrides, matched as a lowercase substring (id or
 # display-name form) before the flat multiplier: Fable and Mythos 5.1 and 5.2
 # price cache reads at 0.025x base input ($0.25/MTok on 5.1, $0.20/MTok on
-# 5.2), Opus 5.5 at 0.05x ($0.20/MTok), and Sonnet 5.5 at 0.05x ($0.10/MTok,
-# where Sonnet 5 reads at the flat 0.10x), all per platform.claude.com
-# pricing. The write multipliers carry no per-model split.
+# 5.2), Opus 5.5 and 5.6 at 0.05x ($0.20/MTok), and Sonnet 5.5 and 5.6 at
+# 0.05x ($0.10/MTok, where Sonnet 5 reads at the flat 0.10x), all per
+# platform.claude.com pricing. The write multipliers carry no per-model split.
 CACHE_READ_MULT_OVERRIDE = (
     (("fable-5-1", "fable 5.1"), 0.025),
     (("mythos-5-1", "mythos 5.1"), 0.025),
@@ -90,6 +92,8 @@ CACHE_READ_MULT_OVERRIDE = (
     (("mythos-5-2", "mythos 5.2"), 0.025),
     (("opus-5-5", "opus 5.5"), 0.05),
     (("sonnet-5-5", "sonnet 5.5"), 0.05),
+    (("opus-5-6", "opus 5.6"), 0.05),
+    (("sonnet-5-6", "sonnet 5.6"), 0.05),
 )
 
 TOKENS_PER_MILLION = 1_000_000

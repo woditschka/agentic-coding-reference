@@ -33,15 +33,15 @@ BASIC_POLICY = f'[egress]\nallow = ["{SOME_DOMAIN}"]\n'
 EMPTY_ALLOW_POLICY = "[egress]\nallow = []\n"
 OW_POLICY = (
     BASIC_POLICY
-    + '[open-weight]\npeer = "host"\n[open-weight.models]\n"claude-opus-5-5" = "glm-5.3:cloud"\n'
+    + '[open-weight]\npeer = "host"\n[open-weight.models]\n"claude-opus-5-6" = "glm-5.3:cloud"\n'
 )
 # Two names on one target, the lower tier written first: alphabetical order
 # and file order both put haiku ahead of opus, and the tier order does not.
 SOME_TAG = "glm-5.3:cloud"
 TWO_TIERS_ONE_TARGET_POLICY = (
     BASIC_POLICY
-    + '[open-weight]\nmodel = "claude-opus-5-5"\n[open-weight.models]\n'
-    + f'"claude-haiku-4-5" = "{SOME_TAG}"\n"claude-opus-5-5" = "{SOME_TAG}"\n'
+    + '[open-weight]\nmodel = "claude-opus-5-6"\n[open-weight.models]\n'
+    + f'"claude-haiku-4-5" = "{SOME_TAG}"\n"claude-opus-5-6" = "{SOME_TAG}"\n'
 )
 ALLOW_LIST_RULE = "http_access allow session allowed"
 OPEN_MODE_RULE = "http_access allow session"
@@ -173,7 +173,7 @@ class Settings(VerbCase):
     def test_names_sharing_a_target_list_in_the_profiles_tier_order(self):
         _, out, _ = self.claude("settings", self.config(TWO_TIERS_ONE_TARGET_POLICY))
         self.assertIn(
-            f"OW_TARGET={SOME_TAG} <- claude-opus-5-5 (session), claude-haiku-4-5",
+            f"OW_TARGET={SOME_TAG} <- claude-opus-5-6 (session), claude-haiku-4-5",
             out.splitlines(),
         )
 

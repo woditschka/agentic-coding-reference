@@ -60,3 +60,7 @@ Option 4.
 ## Not Decided
 
 - An account of the model stage in `SECURITY.md`. It waits for a first run and its findings.
+
+## Amendment 2026-12-21: The Model Stage Defaults to Claude Opus 5.6
+
+The model stage runs on `claude-opus-5-6` unless another model is given. Claude Opus 5.6 released on 2026-12-21 at the Opus 5.5 rate. The stage's findings are read and never counted, so the scan record does not depend on the model.

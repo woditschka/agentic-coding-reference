@@ -104,8 +104,8 @@ The model pins name the same release in each tool's syntax on three tools. Mistr
 
 | Pin | Claude Code | OpenCode | GitHub Copilot | Mistral Vibe | Codex CLI |
 |---|---|---|---|---|---|
-| Sonnet | `claude-sonnet-5-5` | `openrouter/anthropic/claude-sonnet-5.5` | `['Claude Sonnet 5.5 (copilot)', 'Claude Sonnet 5 (copilot)']` | `mistral-5-flash` | `gpt-6.2-sol` |
-| Opus | `claude-opus-5-5` | `openrouter/anthropic/claude-opus-5.5` | `['Claude Opus 5.5 (copilot)', 'Claude Opus 5 (copilot)']` | `mistral-5-flash` | `gpt-6.3-astra` |
+| Sonnet | `claude-sonnet-5-6` | `openrouter/anthropic/claude-sonnet-5.6` | `['Claude Sonnet 5.6 (copilot)', 'Claude Sonnet 5.5 (copilot)']` | `mistral-5-flash` | `gpt-6.2-sol` |
+| Opus | `claude-opus-5-6` | `openrouter/anthropic/claude-opus-5.6` | `['Claude Opus 5.6 (copilot)', 'Claude Opus 5.5 (copilot)']` | `mistral-5-flash` | `gpt-6.3-astra` |
 
 The Copilot pin is a two-entry fallback chain: Copilot silently substitutes its session default for an unavailable model, so the chain pins the fallback to the prior same-tier release. Running the pins on another provider is an operator-side mapping per tool with the pins untouched; [`open-weight-models.md`](open-weight-models.md#the-mapping) carries it, Copilot CLI's session-level own-provider variables included. Invocation differs per tool. Claude Code invokes skills with `/<skill>` and delegates via the Agent tool. OpenCode loads a skill through its `skill` tool and delegates through its `subagent` tool. Copilot CLI uses `/fleet` for parallel review. Mistral Vibe loads a `user-invocable` skill with `/<skill>` and delegates through `agents.spawn`. Vibe rejects an agent file whose `active_model` names an alias the session does not define, and never falls back to the session's model. Codex CLI loads a skill by description or by `$<skill>` and delegates through its spawn tool with `agent_type`.
 

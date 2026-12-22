@@ -8,7 +8,7 @@ tools:
   - Glob
   - Grep
   - Read
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: medium
 maxTurns: 60
 toolCallBudget: 40

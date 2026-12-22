@@ -4,7 +4,7 @@ description: >-
   conventions. Checks naming, function design, package structure,
   error handling, and record design.
 mode: subagent
-model: openrouter/anthropic/claude-sonnet-5.5
+model: openrouter/anthropic/claude-sonnet-5.6
 steps: 40
 permissions:
   - { action: edit, resource: "*", effect: deny }

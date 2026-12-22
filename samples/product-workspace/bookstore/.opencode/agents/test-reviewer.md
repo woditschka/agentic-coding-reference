@@ -4,7 +4,7 @@ description: >-
   Validates that tests are thorough, mocking is minimized, and edge
   cases are covered.
 mode: subagent
-model: openrouter/anthropic/claude-sonnet-5.5
+model: openrouter/anthropic/claude-sonnet-5.6
 steps: 40
 permissions:
   - { action: edit, resource: "*", effect: deny }

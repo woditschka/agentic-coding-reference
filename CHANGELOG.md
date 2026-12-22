@@ -8,6 +8,15 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 
 ## [Unreleased]
 
+- Claude Opus 5.6 requires 30-day data retention unless the organization is eligible for zero data retention. Without it the judgment agents fail on Claude Code, which has no fallback. OpenCode names no fallback either, and its behaviour there is unverified.
+- The judgment agents pin `claude-opus-5-6`: the two experts, the implementer, the security reviewer and the change grader.
+- The checklist agents pin `claude-sonnet-5-6`: the coordinator, the review planner, the routine implementer and the code-quality, test and doc reviewers.
+- On Copilot CLI each agent lists the 5.6 model first and the 5.5 model as its fallback. Where an organization has not enabled Opus 5.6, the judgment agents run 5.5.
+- On OpenCode the agents name `openrouter/anthropic/claude-opus-5.6` and `openrouter/anthropic/claude-sonnet-5.6`.
+- The statusline and the handoff board price Opus 5.6 at $4/$20 and Sonnet 5.6 at $2/$10 per million tokens, with cache reads at 0.05× input.
+
+**To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. A project that maps the pins to another provider renames the keys to `claude-opus-5-6` and `claude-sonnet-5-6`, dotted on OpenCode. That covers `modelOverrides`, the `opencode.json` model entries and `[open-weight.models]` in an installed `claude-dev.toml` or `opencode-dev.toml`, which the install skills keep. The `[open-weight] model` line there names one of those keys and is renamed with them. `/install-harness-statusline` updates the cost report.
+
 ## [0.7.2] - 2026-12-21
 
 - `/init`, `/materialize` and the plugin's setup keep a chapter a project wrote under a harness-managed heading before its first install, in an `AGENTS.md` or a legacy `CLAUDE.md`. It stands directly after the harness chapter as `## <title> (project)`, or `(project 2)` where that heading is taken, and the run names it.

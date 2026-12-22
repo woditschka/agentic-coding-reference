@@ -3,7 +3,7 @@ description: >-
   Orchestrates the feature delivery pipeline. Use for `escalate` decisions
   and intake neither the `intake` skill nor the `next` triage classified.
 mode: subagent
-model: openrouter/anthropic/claude-sonnet-5.5
+model: openrouter/anthropic/claude-sonnet-5.6
 steps: 20
 permissions:
   - { action: edit, resource: "*", effect: deny }
