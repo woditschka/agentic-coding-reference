@@ -9,7 +9,7 @@ tools:
   - Glob
   - Grep
   - Read
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: medium
 maxTurns: 60
 toolCallBudget: 40

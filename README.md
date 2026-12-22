@@ -1,6 +1,6 @@
-# agent-team plugins 0.7.2
+# agent-team plugins 0.7.3
 
-This branch holds the Claude Code plugins of the [Agentic Coding Reference](https://github.com/woditschka/agentic-coding-reference), release 0.7.2, and nothing else of that repository. It is generated at each release and never edited by hand.
+This branch holds the Claude Code plugins of the [Agentic Coding Reference](https://github.com/woditschka/agentic-coding-reference), release 0.7.3, and nothing else of that repository. It is generated at each release and never edited by hand.
 
 ## Install
 
@@ -11,7 +11,7 @@ This branch holds the Claude Code plugins of the [Agentic Coding Reference](http
 
 `<stack>` is `go`, `spring-boot` or `generic`. Restart Claude Code, then run `/agent-team:materialize` in the project.
 
-The ref `#marketplace` follows each release. The ref `#mp-v0.7.2` stays at this one.
+The ref `#marketplace` follows each release. The ref `#mp-v0.7.3` stays at this one.
 
 ## What is here
 

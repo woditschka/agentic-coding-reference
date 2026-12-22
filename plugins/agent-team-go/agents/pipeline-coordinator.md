@@ -11,7 +11,7 @@ tools:
 disallowedTools:
   - Edit
   - Write
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: medium
 maxTurns: 20
 toolCallBudget: 14

@@ -12,7 +12,7 @@ tools:
   - mcp__idea__get_file_problems
   - mcp__idea__get_symbol_info
   - mcp__idea__search_symbol
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: medium
 maxTurns: 60
 toolCallBudget: 40
