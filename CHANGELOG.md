@@ -8,6 +8,8 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-22
+
 - Claude Opus 5.6 requires 30-day data retention unless the organization is eligible for zero data retention. Without it the judgment agents fail on Claude Code, which has no fallback. OpenCode names no fallback either, and its behaviour there is unverified.
 - The judgment agents pin `claude-opus-5-6`: the two experts, the implementer, the security reviewer and the change grader.
 - The checklist agents pin `claude-sonnet-5-6`: the coordinator, the review planner, the routine implementer and the code-quality, test and doc reviewers.
