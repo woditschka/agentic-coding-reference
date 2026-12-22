@@ -2,7 +2,7 @@
   "branches": {
     "agent-team": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "3a08ae558b32a236f8eaff7d90bb367a2c313e5e2e30a487627287bd23e5c12e",
+      "digest": "630e69a0969d39da41799e81a39dbbd88734f5896c81960719e6d97efa60f0c5",
       "findings": {
         "AS1 .agents/skills/init/SKILL.md": 2,
         "AS1 .claude/skills/init/SKILL.md": 2,
@@ -173,7 +173,7 @@
     },
     "marketplace": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "22680e1bb1038c2dc636f9abc08269fa5287eb438f73c493635b221d354e1559",
+      "digest": "e174bba7c64f42bfb72bbcb24e2e9a9e085f9fe7e9390d4b15c8db4211893e2f",
       "findings": {
         "AS1 plugins/agent-team-generic/init/core/.codex/config.toml": 1,
         "AS1 plugins/agent-team-generic/registry.py": 1,
@@ -304,7 +304,7 @@
   "plugins": {
     "agent-team-generic": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "5b557565288782678ef74de445d5facb907491bd66fc3bf8c3b0b60e0dc288a3",
+      "digest": "302daa0334321490e4c1c5c8b263d660c71032106f412cc61d4368584b0d3af8",
       "findings": {
         "AS1 init/core/.codex/config.toml": 1,
         "AS1 registry.py": 1,
@@ -359,7 +359,7 @@
     },
     "agent-team-go": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "905eb919f0aeaa489a88244f6364cb48f151dec4475da80010fc4005108a12a2",
+      "digest": "3375f1165e8a99b4781ed455b7eca003fa00f46e70bb43b489e164b0c489be5a",
       "findings": {
         "AS1 init/core/.codex/config.toml": 1,
         "AS1 registry.py": 1,
@@ -416,7 +416,7 @@
     },
     "agent-team-spring-boot": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "8ef70e182231a39e6b39bdce04422aa8af5e8d0cba2cf09eae887b5a6667d023",
+      "digest": "06665df20d5d81463a3e040bb673c2abbd5c0a050170a1f33f6fd571f2f5d621",
       "findings": {
         "AS1 init/core/.codex/config.toml": 1,
         "AS1 registry.py": 1,
