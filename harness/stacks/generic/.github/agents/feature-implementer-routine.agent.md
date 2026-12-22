@@ -6,7 +6,7 @@ tools:
   - editFiles
   - search
   - runTerminalCommand
-model: ['Claude Sonnet 5.5 (copilot)', 'Claude Sonnet 5 (copilot)']
+model: ['Claude Sonnet 5.6 (copilot)', 'Claude Sonnet 5.5 (copilot)']
 toolCallBudget: 40
 ---
 

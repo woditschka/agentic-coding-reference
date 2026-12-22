@@ -5,7 +5,7 @@ description: >-
   derives its tests from the acceptance criteria, writes tests first, then
   implements code to pass those tests.
 mode: subagent
-model: openrouter/anthropic/claude-opus-5.5
+model: openrouter/anthropic/claude-opus-5.6
 steps: 60
 permissions:
   - { action: webfetch, resource: "*", effect: deny }

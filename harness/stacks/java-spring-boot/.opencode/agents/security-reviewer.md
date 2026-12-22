@@ -4,7 +4,7 @@ description: >-
   injection attacks, unsafe file operations, dependency risks, and
   data integrity concerns.
 mode: subagent
-model: openrouter/anthropic/claude-opus-5.5
+model: openrouter/anthropic/claude-opus-5.6
 steps: 40
 permissions:
   - { action: edit, resource: "*", effect: deny }

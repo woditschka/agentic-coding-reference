@@ -27,12 +27,16 @@ OPUS = "claude-opus-4-8"
 OPUS_5 = "claude-opus-5"
 OPUS_5_5 = "claude-opus-5-5"
 OPUS_5_5_DISPLAY_NAME = "Opus 5.5"
+OPUS_5_6 = "claude-opus-5-6"
+OPUS_5_6_DISPLAY_NAME = "Opus 5.6"
 OPUS_DISPLAY_NAME = "Opus 4.8"
 SONNET = "claude-sonnet-4-6"
 SONNET_5 = "claude-sonnet-5-20260101"
 SONNET_5_DISPLAY_NAME = "Sonnet 5"
 SONNET_5_5 = "claude-sonnet-5-5"
 SONNET_5_5_DISPLAY_NAME = "Sonnet 5.5"
+SONNET_5_6 = "claude-sonnet-5-6"
+SONNET_5_6_DISPLAY_NAME = "Sonnet 5.6"
 HAIKU = "claude-haiku-4-5"
 HAIKU_5_5 = "claude-haiku-5-5"
 HAIKU_5_5_DISPLAY_NAME = "Haiku 5.5"
@@ -164,6 +168,8 @@ class Pricing(unittest.TestCase):
                 "sonnet 5": SONNET_5_RATE,
                 "opus-5-5": OPUS_5_5_RATE,
                 "opus 5.5": OPUS_5_5_RATE,
+                "opus-5-6": OPUS_5_5_RATE,
+                "opus 5.6": OPUS_5_5_RATE,
                 "haiku-5-5": HAIKU_5_5_RATE,
                 "haiku 5.5": HAIKU_5_5_RATE,
                 "fable-5-2": FABLE_5_2_RATE,
@@ -192,6 +198,10 @@ class Pricing(unittest.TestCase):
                 "opus 5.5": OPUS_5_5_READ_MULT,
                 "sonnet-5-5": SONNET_5_5_READ_MULT,
                 "sonnet 5.5": SONNET_5_5_READ_MULT,
+                "opus-5-6": OPUS_5_5_READ_MULT,
+                "opus 5.6": OPUS_5_5_READ_MULT,
+                "sonnet-5-6": SONNET_5_5_READ_MULT,
+                "sonnet 5.6": SONNET_5_5_READ_MULT,
             },
         )
         self.assertEqual(cc.TOKENS_PER_MILLION, MTOK)
@@ -210,15 +220,20 @@ class Pricing(unittest.TestCase):
     def test_sonnet5_override_beats_family(self):
         self.assertEqual(cc._rate(SONNET_5), SONNET_5_RATE)
         self.assertEqual(cc._rate(SONNET_5_DISPLAY_NAME), SONNET_5_RATE)
-        # Sonnet 5.5 lists at the same rate; the needles are prefixes of its id
-        # and display name, so the one entry prices both tiers.
+        # Sonnet 5.5 and 5.6 list at the same rate; the needles are prefixes of
+        # each id and display name, so the one entry prices them too.
         self.assertEqual(cc._rate(SONNET_5_5), SONNET_5_RATE)
         self.assertEqual(cc._rate(SONNET_5_5_DISPLAY_NAME), SONNET_5_RATE)
+        self.assertEqual(cc._rate(SONNET_5_6), SONNET_5_RATE)
+        self.assertEqual(cc._rate(SONNET_5_6_DISPLAY_NAME), SONNET_5_RATE)
         self.assertEqual(cc._rate(SONNET), SONNET_RATE)
 
-    def test_opus_5_5_override_beats_family(self):
+    def test_opus_5_5_and_5_6_overrides_beat_family(self):
         self.assertEqual(cc._rate(OPUS_5_5), OPUS_5_5_RATE)
         self.assertEqual(cc._rate(OPUS_5_5_DISPLAY_NAME), OPUS_5_5_RATE)
+        # Opus 5.6 lists at the Opus 5.5 rate.
+        self.assertEqual(cc._rate(OPUS_5_6), OPUS_5_5_RATE)
+        self.assertEqual(cc._rate(OPUS_5_6_DISPLAY_NAME), OPUS_5_5_RATE)
         self.assertEqual(cc._rate(OPUS_5), OPUS_RATE)
 
     def test_haiku_5_5_override_beats_family(self):
@@ -261,6 +276,12 @@ class CacheReadMultiplier(unittest.TestCase):
         self.assertEqual(cc._read_mult(SONNET_5_5_DISPLAY_NAME), SONNET_5_5_READ_MULT)
         self.assertEqual(cc._read_mult(SONNET_5), CACHE_READ_MULT)
         self.assertEqual(cc._read_mult(SONNET_5_DISPLAY_NAME), CACHE_READ_MULT)
+
+    def test_opus_and_sonnet_5_6_read_at_the_5_5_override(self):
+        self.assertEqual(cc._read_mult(OPUS_5_6), OPUS_5_5_READ_MULT)
+        self.assertEqual(cc._read_mult(OPUS_5_6_DISPLAY_NAME), OPUS_5_5_READ_MULT)
+        self.assertEqual(cc._read_mult(SONNET_5_6), SONNET_5_5_READ_MULT)
+        self.assertEqual(cc._read_mult(SONNET_5_6_DISPLAY_NAME), SONNET_5_5_READ_MULT)
 
 
 class UsageFields(unittest.TestCase):

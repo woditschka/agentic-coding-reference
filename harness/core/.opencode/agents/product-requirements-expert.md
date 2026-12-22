@@ -4,7 +4,7 @@ description: >-
   on a recorded intake-decision, in consultation mode on a requirement gap,
   for the next slice of a split, or to revise a REQ.
 mode: subagent
-model: openrouter/anthropic/claude-opus-5.5
+model: openrouter/anthropic/claude-opus-5.6
 steps: 40
 permissions:
   - { action: webfetch, resource: "*", effect: deny }
