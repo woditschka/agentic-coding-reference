@@ -141,22 +141,22 @@ class Operations(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-qm", message)
 
-    def test_inside_repository(self):
+    def test_only_a_folder_git_tracks_is_inside_a_repository(self):
         self.assertTrue(gitcall.inside_repository(self.repo))
         self.assertFalse(gitcall.inside_repository(_scratch(self)))
 
-    def test_has_commits(self):
+    def test_an_unborn_repository_has_no_commits(self):
         unborn = _scratch(self)
         self.git("init", "-q", str(unborn))
 
         self.assertTrue(gitcall.has_commits())
         self.assertFalse(gitcall.has_commits(unborn))
 
-    def test_head_commit(self):
+    def test_the_head_is_read_and_is_none_outside_a_repository(self):
         self.assertEqual(gitcall.head_commit(self.repo), self.head)
         self.assertIsNone(gitcall.head_commit(_scratch(self)))
 
-    def test_head_commit_seconds(self):
+    def test_the_head_time_is_the_committers_time(self):
         stamp = float(self.git("log", "-1", "--format=%ct"))
 
         self.assertEqual(gitcall.head_commit_seconds(), stamp)
@@ -169,7 +169,7 @@ class Operations(unittest.TestCase):
         self.assertIn("not a git repository", raised.exception.stderr)
         self.assertTrue(str(raised.exception).startswith("git log failed: "))
 
-    def test_path_prefix(self):
+    def test_the_prefix_is_the_folder_below_the_top(self):
         self.assertEqual(gitcall.path_prefix(), "")
         os.chdir(self.repo / "vendor")
 
@@ -233,7 +233,7 @@ class Operations(unittest.TestCase):
         self.assertEqual(gitcall.untracked_paths(specs), ["new.txt"])
         self.assertEqual(gitcall.ignored_paths(specs), ["x.log"])
 
-    def test_last_commit_time(self):
+    def test_the_last_commit_time_is_empty_for_an_untracked_path(self):
         self.assertRegex(gitcall.last_commit_time(["keep.txt"]), r"^\d{4}-\d\d-\d\dT")
         self.assertEqual(gitcall.last_commit_time(["absent.txt"]), "")
 
@@ -372,7 +372,7 @@ class Operations(unittest.TestCase):
         self.assertFalse(gitcall.has_uncommitted_changes())
         self.assertEqual(gitcall.configured_email(), self.git("config", "user.email"))
 
-    def test_tree_of(self):
+    def test_a_commit_resolves_to_its_tree_and_an_unknown_one_to_none(self):
         self.assertEqual(
             gitcall.tree_of(self.head), self.git("rev-parse", "HEAD^{tree}")
         )
@@ -397,7 +397,7 @@ class Operations(unittest.TestCase):
         self.assertEqual(only.parents, (self.base,))
         self.assertEqual(gitcall.range_commits(self.head, self.head), [])
 
-    def test_commit_authors(self):
+    def test_the_authors_of_a_range_are_listed(self):
         self.assertEqual(gitcall.commit_authors(self.base, self.head), ["t"])
 
     def test_changed_paths_and_the_listing(self):
@@ -427,7 +427,7 @@ class Operations(unittest.TestCase):
             ["back\\slash.txt", 'we"ird.txt'],
         )
 
-    def test_line_counts(self):
+    def test_the_line_counts_carry_modes_and_paths(self):
         counts = gitcall.line_counts(Comparison(self.base, self.head))
 
         self.assertIn("1\t1\tkeep.txt\0", counts)

@@ -32,7 +32,7 @@ def home_var(command: str) -> str:
     return command.upper().replace("-", "_") + "_HOME"
 
 
-class CommandFixture(unittest.TestCase):
+class CommandCase(unittest.TestCase):
     """A home, a project and one data dir per tool, each outside the others."""
 
     def setUp(self):
@@ -112,7 +112,7 @@ class CommandFixture(unittest.TestCase):
         return checkout
 
 
-class StubLaunchCase(CommandFixture):
+class StubLaunchCase(CommandCase):
     """A launch driven to the session exec against a stub engine that records every call."""
 
     def setUp(self):

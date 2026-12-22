@@ -35,7 +35,7 @@ TOOLS = {
 }
 
 
-class InstallerTests(unittest.TestCase):
+class InstallerCase(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -71,7 +71,7 @@ class InstallerTests(unittest.TestCase):
         return checkout
 
 
-class Apply(InstallerTests):
+class Apply(InstallerCase):
     def test_each_tool_installs_its_command_its_engine_and_its_own_files(self):
         for command, (tool, own, _) in TOOLS.items():
             with self.subTest(command=command):
@@ -132,7 +132,7 @@ class Apply(InstallerTests):
                     )
 
 
-class Check(InstallerTests):
+class Check(InstallerCase):
     def test_a_fresh_home_reports_everything_missing(self):
         result = self.run_installer("claude", "check")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -193,7 +193,7 @@ class Check(InstallerTests):
         self.assertIn("[no-such-table]", out)
 
 
-class Update(InstallerTests):
+class Update(InstallerCase):
     """The image rebuild, against a stub engine that records every call."""
 
     def setUp(self):
@@ -350,7 +350,7 @@ class Update(InstallerTests):
         self.assertEqual(self.built(), [tool for tool, _, _ in TOOLS.values()])
 
 
-class All(InstallerTests):
+class All(InstallerCase):
     def test_apply_then_check_covers_every_tool(self):
         self.assertEqual(self.run_installer("all", "apply").returncode, 0)
         result = self.run_installer("all", "check")
@@ -360,7 +360,7 @@ class All(InstallerTests):
             self.assertIn(f"== {command}: check", result.stdout)
 
 
-class ResetConfig(InstallerTests):
+class ResetConfig(InstallerCase):
     def test_the_old_policy_is_kept_as_bak_and_the_shipped_one_restored(self):
         self.run_installer("opencode", "apply")
         policy = self.data("opencode-dev") / "opencode-dev.toml"
@@ -373,7 +373,7 @@ class ResetConfig(InstallerTests):
         )
 
 
-class Usage(InstallerTests):
+class Usage(InstallerCase):
     def test_a_missing_or_unknown_tool_prints_usage_and_exits_two(self):
         for args in (
             (),

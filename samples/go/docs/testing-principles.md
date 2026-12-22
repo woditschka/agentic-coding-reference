@@ -1,271 +1,221 @@
-<!-- harness: 2026-06-26 -->
+<!-- harness: 2026-12-22 -->
 # Testing Principles
 
-This document defines how this project writes, structures, and organizes tests. The principles are language-agnostic; language-specific conventions live in the project's `AGENTS.md`.
+This document defines how this project writes, structures, and organizes tests.
 
 ## Tests Are Specifications
 
-A well-written test answers three questions instantly:
-
-1. **What world does this test live in?** (Setup)
-2. **What action triggers the behavior?** (Exercise)
-3. **What should the world look like afterward?** (Verification)
-
-If a reader needs more than a few seconds to answer all three, the test is too complex.
+A reader sees in seconds what world a test lives in, what action triggers the behavior, and what the world looks like afterward. A test that needs longer is too complex. Nothing in it restates what the code already says: no phase comments, no assertion messages on self-evident checks, no narration.
 
 ## Four-Phase Test Structure
 
-Organize every test into four distinct phases:
-
-1. **Arrange** — build the world the test needs
-2. **Act** — trigger the behavior under test
-3. **Assert** — check that reality matches expectations
-4. **Cleanup** — restore the world (ideally automatic)
-
-Separate phases with blank lines. When the test is clean, phase comments (`// Arrange`) are redundant noise. Remove them.
-
-This applies broadly: never add prose that restates what the code already says. Phase comments, descriptive assertion messages on self-evident chains, and inline comments narrating obvious logic all violate this rule.
+Every test arranges its world, acts, asserts, and cleans up, ideally automatically. Blank lines separate the phases. The body is a straight line: no branch and no loop decides what is asserted.
 
 ## Test Pyramid
 
-```text
-         +----------+
-         |   E2E    |  Full pipeline tests
-         |  (~5%)   |
-        +------------+
-        | Integration |  Real I/O, real data
-        |  (~15%)     |
-       +--------------+
-       |  Unit Tests   |  Pure functions, no I/O
-       |  (~80%)       |
-       +---------------+
-```
-
-| Layer | Scope | I/O | Count |
+| Layer | Scope | I/O | Share |
 |-------|-------|-----|-------|
-| **Unit** | Single function or class | None — pure logic | ~80% of tests |
-| **Integration** | Multi-component with real I/O | Real filesystem, real data | ~15% of tests |
-| **E2E** | Full pipeline | Real filesystem, real output | ~5% of tests |
+| **Unit** | One function or class, or a client with its real collaborators | None: pure logic | ~80% of tests |
+| **Integration** | Several components | Real filesystem, database, or framework | ~15% of tests |
+| **E2E** | Full pipeline | Real input, real output | ~5% of tests |
 
-The pyramid is a pyramid of units in the test-driven sense. Its layers are the levels of abstraction the code is written at, and a test lives at the level of the unit it drives. A unit is the smallest public seam with logic of its own: a pure function, a value object, an aggregate root. The layer above is itself a unit, the client, whose collaborators are the units below; its tests are sociable, running the real collaborators and asserting only the composition. The table above shows the same layers by their I/O. A test with no I/O is a unit test, whether it drives one unit or a client with its real collaborators. Real I/O makes it an integration test. The full pipeline is end-to-end.
+The layers are the levels of abstraction the code is written at, and a test lives at the level of the unit it drives. A unit is the smallest public seam with logic of its own: a pure function, a value object, an aggregate root. The layer above is its client. Tests of a client are sociable: they run the real collaborators and assert only the composition.
 
-The bet is test-driven design. The first test at a seam is red before the seam exists, so testability pressure decides where the seams go. The test is written first as the API's first client, against calls that do not exist yet. The red compile is the design review: an awkward call changes the API, never the test. A design is judged by whether a client builds on a unit without reaching inside it. On the domain side the seam is the aggregate root as the architecture brief defines it: one entry point, invariants held inside the consistency boundary, internals unreachable from outside. In code it is the Single Level of Abstraction Principle: a function reads at one level and delegates to functions one level down, or composes siblings at its own level. The loop that produces the shape, red at the seam, green, refactor at each green, is the `tdd-workflow` skill's.
+The first test at a seam is red before the seam exists, so testability decides where the seams go. The test is the API's first client: an awkward call changes the API, never the test. The cycle is the `tdd-workflow` skill's.
 
-- **Thorough at the unit.** Every branch, boundary value, and adversarial input of a unit's logic appears once, in the unit's own suite. Thoroughness scales with the logic: a one-line predicate earns one test, a decision table earns one table when every row yields the same kind of outcome.
-- **Only the delta above.** A client tests the logic it adds: which collaborators it consults in which situation, and how it composes their results. It exercises a collaborator through one representative path per decision it makes, never through the collaborator's case table. Every branch of the composition still appears once; what the layer skips is repetition, not rigor.
-- **A unit is public.** A private helper is covered through its caller. Logic that deserves its own case table is extracted to a public seam with a domain name, and the extraction is what earns the tests. A rule reachable through no public seam is a design smell, not a testing problem. The aggregate root that owns the rule becomes public, and its internals stay private behind it. Extraction to a named public seam is the fix; widening a private helper's visibility for a test is the placement smell the review flags.
+## Seams
 
-The test to remove is a higher-level test whose only assertion is a value a collaborator computes. The case moves down to that unit; the higher-level test keeps one assertion showing the collaborator was consulted.
+A test attaches at the seam a client calls: the aggregate root, the command, the engine's entry. It imports what a client imports, never the file that happens to hold a helper, so code that moves between files moves no test.
 
-The pyramid's question — could this rule have been tested without the framework? — applies to rules the design doc assigns below the boundary. A rule the design assigns to the boundary layer (request binding, normalization, response shaping) is tested at that layer. Extracting it for a unit test is placement drift, not pyramid progress.
+A private helper is covered through its root. Extraction earns a suite only when the extracted unit carries a decision table a client would otherwise repeat. A rule reachable through no public seam is a design smell: the root that owns the rule becomes public, and its internals stay private. A helper's visibility is never widened for a test.
+
+A rule the design doc assigns below the boundary is tested there, without the framework. A rule it assigns to the boundary layer (request binding, normalization, response shaping) is tested at that layer. Extracting it for a unit test is placement drift, not pyramid progress.
+
+### Decisions Apart From I/O
+
+A rule reaches the unit layer when its code touches no database, file, network or clock. This is the Humble Object pattern: one function gathers the facts, and a second, pure function decides over them. The decision's cases are unit tests. One integration test shows that the gathering code reads the real source and hands the facts on. A rule the design assigns below the boundary that only a framework can reach is separated first.
 
 ## Coverage
 
-| Target | Scope |
-|--------|-------|
-| 80% line coverage | `internal/` packages |
+Every decision path and every equivalence class of a unit's inputs appears once, in the unit's own suite, with boundaries tested where the code compares. A one-line predicate earns one test. A decision table earns one table-driven test when every row yields the same kind of outcome (a value, a refusal, a side effect); rows of different kinds are separate tests.
 
-Coverage is judged by behavior exercised, not lines touched. The number is a tripwire, not a goal: a drop below the target signals untested behavior slipped in; reaching it proves nothing by itself. Raising coverage with assertion-free tests is a defect, not progress.
+A rule is covered when breaking it fails a test in the suite of the unit that owns it.
+
+The client above tests only the logic it adds: which collaborators it consults in which situation, and how it composes their results. It takes one representative path per decision, never a collaborator's case table. A higher-level test whose only assertion is a value a collaborator computes is the test to remove: the case moves down, and one assertion stays that shows the collaborator was consulted.
+
+Line coverage is measured, never targeted. A drop signals untested behavior; a rise proves nothing by itself.
+
+## The Cost of a Test
+
+Every test is paid for on every refactor, so the count is a cost, never a score. A test earns its place when a plausible change to the code would fail it and no other test does. A test no change would fail is a finding of the same weight as a missing test, and a missing-test finding names the change it would catch. A finding that adds work without naming the defect it prevents is itself the defect. A behavior-preserving change that rewrites more test lines than source lines has found tests coupled to structure.
+
+Whether two tests overlap is decided by the defects they catch, never by their names. Whoever removes or moves a test names the defect it catches and the lower test that also catches it. Where that is in doubt, plant the defect (negate a condition, skip a branch, drop a result), run the lower suite, and restore the code. A defect only that test catches gets a test at the lowest layer that can hold it. A test that is the only proof of a connection stays.
 
 ## Mocking Policy
 
-Prefer real implementations over mocks in all layers.
+Real implementations come first, at every layer.
 
 | Principle | Rule |
 |-----------|------|
-| **Real objects first** | Construct real value objects. They are immutable and cheap to create. |
-| **Real I/O for integration** | Use real files, real filesystem, real test data. |
-| **Mock only at system boundaries** | HTTP clients, WebSocket connections, external APIs — these are the only acceptable mock points. |
-| **Never mock internal code** | Internal packages, domain objects, and services use real implementations. |
-| **Hand-write mocks** | When mocking is necessary, hand-write simple implementations. No mock frameworks. The slice's design record names the double per boundary. |
+| **Real objects first** | Value objects, domain objects and internal services are never mocked |
+| **Real I/O for integration** | Real files, a real datastore, real test data |
+| **Doubles only at system boundaries** | HTTP clients, sockets, external APIs |
+| **Hand-write doubles** | A simple implementation, no mock framework. The slice's design record names the double per boundary |
 
-If a test needs more lines of setup than assertion, that is a signal the production code needs a simpler interface — not that the test needs mocks.
+More setup than assertion means the production code needs a simpler interface, not that the test needs mocks.
 
 ## Test Naming
 
-Tests describe behavior, not implementation. The name should read as a specification.
-
-| Convention | Rule |
-|------------|------|
-| Test class/file names | Describe the scenario or action being tested |
-| Test method/function names | Describe the expected outcome |
-| Data-driven tests | One assertion over an input table; the name states every row; a distinct behavior is its own test |
-
-Go imposes the `TestXxx` prefix; within it, the name still reads as a specification of the expected outcome (`TestSummaryRendersCacheMissRate`, not `TestSummary1`). The machine-checkable floor (the regex handoff validation applies to `test_names`) lives in `scripts/layout.toml` as `test_name_pattern`; this section carries the school the floor cannot express.
+A name reads as a specification: the class or file names the scenario, the method or function names the expected outcome. The name of a data-driven test states every row. A distinct behavior is its own test.
 
 ## Three-Tier Data Naming Convention
 
-Every value in a test falls into one of three tiers. The naming convention makes each tier explicit.
-
 | Tier | Purpose | Naming Convention | Example |
 |------|---------|-------------------|---------|
-| **Meaningful** | Directly affects the expected outcome | Role-describing name | `QUANTITY`, `DISCOUNT_RATE`, `HOURLY_WAGE` |
-| **Irrelevant** | Required by the API but has no bearing on outcome | `SOME_` / `ANY_` prefix, or a named default | `SOME_EMAIL`, `ANY_ADDRESS`, `anEmployee()` |
+| **Meaningful** | Affects the expected outcome | Role-describing name | `QUANTITY`, `DISCOUNT_RATE` |
+| **Irrelevant** | Required by the API, no bearing on the outcome | `SOME_` / `ANY_` prefix, or a named default | `SOME_EMAIL`, `anEmployee()` |
 | **Mystery** | Bare literal with no explanation | **Eliminate** | `42`, `"hello@x.com"` |
 
-A test with zero Tier 3 values is self-documenting. The reader scans names alone and knows which data drives the test and which is scaffolding.
-
-### Constants Placement
-
-| Scope | When to Use |
-|-------|-------------|
-| Class/file level | Universally irrelevant fixtures (`ANY_ADDRESS`, `SOME_PRODUCT`) |
-| Method level | Locally irrelevant values (`SOME_QUANTITY`) or scenario-specific meaningful values (`DISCOUNT_PCT`) |
+A value the expected result is computed from is meaningful, so it never carries a `SOME_` or `ANY_` prefix. A named value that copies a production constant is hidden coupling: read the constant, or assert through the behavior it shapes. Constants irrelevant to every test sit at class or file level; scenario-specific values sit in the method.
 
 ## Test Data Construction
 
-### One Construction API
+A domain type has one public way to come into being: its constructor, or one named creator where the name adds meaning or input is normalized. That entry point takes every mandatory parameter and enforces the invariants. What the domain lets vary, mandatory or optional, varies through `with` copies on the type, `owner.withAddress(address)`, each routed through the same entry point. Attributes that belong together form a value object with one wither. A change a business rule governs is a named operation, never a wither.
 
-A domain type has one public way to come into being: its constructor, or one named creator such as `Address.of(...)`. The named creator earns its place where the name adds meaning or input is normalized before validation. That entry point takes every mandatory parameter and enforces the type's invariants, so no instance exists in an invalid state. Attributes the domain lets vary after creation, the optional ones first, are set through `with` copies on the type, `owner.withAddress(address)`, each routed through the same entry point. A test varies a mandatory component the same way, since the copy re-enters the entry point. Attributes that belong together form a value object with one wither. Where the group is small and its order reads itself, the wither may take the parts directly, `withAddress("Alexanderplatz 1", "10178 Berlin")`, as a thin overload that builds the value object. A change a business rule governs is a named operation, never a wither.
+Production, persistence mapping, and tests construct the same way. There is no test-only builder, factory, or second construction path.
 
-Tests call exactly that API. Production, persistence mapping, and tests construct the same way; there is no test-only builder, factory class, or second construction path.
+An instance whose values do not matter hides behind a **named default**, `aShipment()`: a function without logic or parameters that calls the entry point with irrelevant values. A handle the test framework needs is the one parameter it may take. A test that cares about one attribute starts there and applies one wither. A value object with named arguments, `new Money(TEN, EUR)`, needs no default. Where instances share a datastore or run in parallel, the default generates unique values from a counter or UUID.
 
 ```text
 BAD:  createShipment("WH-01", "Seattle", "Portland", 12.5, "FastFreight", 2)   -- a test-only factory; which value matters is invisible
-GOOD: aShipment().withCarrier(FAST_FREIGHT).withWeight(OVERWEIGHT_KG)           -- the type's own API; the varied values are visible
-GOOD: new Money(TEN, EUR)                                                       -- a value object with all-named arguments
+BAD:  new Vehicle(anEngine(), aTransmission(), ELECTRIC)                       -- the reader sees objects the outcome ignores
+GOOD: aShipment().withCarrier(FAST_FREIGHT).withWeight(OVERWEIGHT_KG)          -- the type's own API; the varied values are visible
 ```
-
-When the mandatory signature changes, the named defaults are the only test code that changes.
-
-### Named Defaults
-
-An instance whose values do not matter to the test hides behind a one-line named default that calls the type's entry point with irrelevant values:
-
-```text
-aShipment()      -- every mandatory parameter filled with SOME_/ANY_ values
-anOwner()        -- nothing about the owner matters
-```
-
-A named default is a name for values, not a second API. It holds no logic and takes no parameters. It is the only place the test tree fills a mandatory parameter it does not care about. A test that cares about one attribute starts from the default and applies one wither. Where instances share a datastore or run in parallel, the default generates unique values (counter or UUID) so tests never collide.
-
-### Collapse Irrelevant Dependencies
-
-If the test outcome does not depend on an object, the reader should not see it:
-
-```text
-BAD:  engine = anEngine(); trans = aTransmission(); vehicle = new Vehicle(engine, trans, ELECTRIC)
-GOOD: vehicle = aVehicle().withDrive(ELECTRIC)
-```
-
-### The Go Shape
-
-A type with invariants hides its fields and has one constructor function whose error return is the invariant check: `NewOrder(customer, lines) (Order, error)`. A value type without invariants exposes its fields, and a keyed composite literal names every argument at the call site: `Address{Street: "Alexanderplatz 1", City: "Berlin"}`. Optional attributes are `With` methods on a value receiver, which return a copy for free, the shape of `context.WithTimeout` and `req.WithContext`. Functional options belong to infrastructure components, never to domain types. A named default is a test helper: `func anOrder(t *testing.T) Order { t.Helper(); ... }` fails the test on a constructor error and returns the value, and table-driven cases carry the varied values as named struct fields.
 
 ## Derived Expectations
 
-Expected values should be derived from test inputs so the reader can verify correctness by reading the code alone.
+An expected value that is a function of the inputs is written as that function, so the reader verifies it by reading: `gross - (gross * TAX_RATE)`, never `142.50`.
 
-```text
-BAD:  assertEquals(142.50, payroll.getNetAmount())   -- where did 142.50 come from?
-GOOD: gross = HOURS * RATE; assertThat(payroll.getNetAmount()).isEqualTo(gross - (gross * TAX_RATE))
-```
-
-If an expected value is a function of the inputs, express that function explicitly. The test becomes self-verifying documentation.
+A value the type computes itself is asserted on its own, against that explicit function. An expected object that computes the value with the same code repeats the same mistake and proves nothing.
 
 ## Assertions
 
-### Fluent Assertions
-
-Prefer assertion libraries that produce chained, readable, self-documenting assertions with rich failure messages.
-
 | Principle | Rule |
 |-----------|------|
-| Use the most direct assertion available | Pick the assertion that states the intent exactly |
-| One assertion per concern | Multiple assertions on the same result are fine; testing unrelated concerns is not |
-| No branching in assertions | No `if/else`, `switch`, or loops. Use collection-aware assertions instead |
-| Whole-object comparison | Compare complete expected objects rather than picking apart fields |
-
-### Stop Re-Testing Other Units
-
-Assert only on the behavior the test owns. Trust that other components' own tests cover them. Build the expected object and compare in one shot rather than asserting on individual fields that belong to another unit. A sociable test never repeats a collaborator's case table; the layer rule is in [Test Pyramid](#test-pyramid).
+| The most direct assertion available | It states the intent exactly and fails with a rich message |
+| One concern per test | Several assertions on one result are fine; unrelated concerns are not |
+| Whole-object comparison | Compare a complete expected object, not picked-apart fields |
+| Collection-aware assertions | No index access |
+| Only what the test owns | Another unit's values are covered by its own suite ([Coverage](#coverage)) |
 
 ## Cleanup
 
-### Default to Ephemeral Fixtures
-
-If no persistent side effect occurs (no database writes, no file creation), cleanup should be empty. Use in-memory objects that vanish when the test ends.
-
-### Never Share Mutable Fixtures
-
-Shared mutable state causes unrepeatable tests, interacting tests, and mystery guests. Each test builds exactly the state it needs through the type's entry point and the suite's named defaults.
-
-Shared fixtures are acceptable only when immutable — static reference data that no test modifies.
-
-### Automate Persistent Cleanup
-
-Register each persistent object at creation time. Let the test framework iterate and clean them all, catching errors individually. Never write per-test teardown logic.
+Fixtures are in memory where nothing persists, and cleanup is then empty. Each test builds its own state; a fixture is shared only when it is immutable. A persistent object is registered when it is created, and shared code cleans every registered object in reverse order, children before parents, catching errors one by one. No test writes its own teardown.
 
 ## Testing Vocabulary
 
-All patterns accumulate into a domain-specific testing vocabulary: named defaults, custom assertions, named constants, and `SOME_`/`ANY_` placeholders.
-
-Once the vocabulary exists:
-- Writing a new test reuses existing named defaults and assertions
-- Reading is consistent — developers see `aCustomer().withDiscount(DISCOUNT_PCT)` and understand instantly
-- Maintenance is cheap — a signature change updates one named default, not every test
-- Scaling approaches zero cost per new test
-
-Extract shared test utilities into a common base class or utility module. The vocabulary is a project-wide asset.
+Named defaults, custom assertions and named constants form one shared vocabulary in a common module. A new test reuses it before it adds to it.
 
 ## Edge Case and Boundary Testing
 
-### Boundary Testing
+A suite covers these where the unit's input admits them and the code treats them differently: empty input, a single item, missing state on a first run, corrupted data, special characters and Unicode.
 
-Every test suite should cover:
-- Empty input
-- Single item
-- Missing state (first run scenario)
-- Corrupted or invalid data
-- Special characters and Unicode edge cases
-
-### Error Path Testing
-
-- All error scenarios documented in system-design.md have test coverage
-- Corrupted data triggers recovery, not crashes
-- I/O errors are caught and logged
-- Unparseable input produces a warning, not an exception
+- **Errors:** every error scenario the system design documents has a test. Corrupted data triggers recovery, not a crash; I/O errors are caught and logged; unparseable input produces a warning.
+- **State:** a second run without changes produces identical output; new, changed and removed items are detected; state survives a round trip through serialization.
 
 ### Concurrency Testing
 
-- Shared mutable state has concurrent-access tests using real concurrency primitives
-- Interleavings are choreographed deterministically, never with sleeps
-- Blocking test operations carry timeouts so a deadlock fails fast
+Shared mutable state has concurrent-access tests with real concurrency primitives. Interleavings are choreographed deterministically, never with sleeps, and blocking operations carry timeouts.
 
 ### Adversarial Input Testing
 
-- Every decoder of untrusted input has adversarial tests: malformed, truncated, oversized
-- Malformed input is rejected at the boundary, not propagated raw
-- Where the project adopts the stack's fuzzer, fuzz targets cover the decoders; the floor is parameterized adversarial fixtures
+Every decoder of untrusted input has tests for malformed, truncated and oversized input, which is rejected at the boundary. Where the project adopts the stack's fuzzer, fuzz targets cover the decoders.
 
-### State and Idempotency Testing
+## Test Smells
 
-- First run creates output
-- Second run with no changes produces identical output
-- New, changed, and removed items are detected
-- State round-trips correctly through serialization
+Most names follow Gerard Meszaros, *xUnit Test Patterns*. A review names the smell and its fix:
 
-## Agent Decision Checklist
+| Smell | Sign | Fix |
+|-------|------|-----|
+| General Fixture | The setup builds more than the test reads | Named defaults for the minimal world |
+| Test Code Duplication | The same setup or check in several suites | The shared vocabulary |
+| Eager Test | One test drives several behaviors | One test per behavior |
+| Conditional Test Logic | A loop or branch decides what is asserted | A straight-line body |
+| Slow Test | A rule assigned below the boundary is proven through a framework, database or process | The decision apart from its I/O |
+| Fragile Test | A rearrangement that keeps behavior fails the test | An assertion at the public seam |
+| Poor defect localization | One broken rule fails many tests | The rule proven once, at its owner |
 
-When an agent writes or refactors a test, it walks through these checks:
+## Language Realization
 
-1. **Structure:** Four phases separated by blank lines alone?
-2. **No narration:** Free of comments and messages that restate code?
-3. **Fluent assertions:** Using the preferred assertion style?
-4. **Linearity:** No branching or loops in the test body?
-5. **Focus:** Only asserting on behavior this test owns, at the unit that owns the logic, with the layer above exercising one representative path through it?
-6. **Whole objects:** Comparing complete expected objects?
-7. **Collection assertions:** Using collection-aware assertions instead of index-based access?
-8. **Named patterns:** Recurring verification sequences extracted?
-9. **Automatic cleanup:** Framework handles teardown?
-10. **One construction API:** Every object built through the type's entry point and its `with` copies, irrelevant ones behind a named default; no test-only builder or factory?
-11. **No mystery values:** Every literal is named or declared irrelevant?
-12. **Signal vs. noise:** Reader can tell at a glance which values matter?
-13. **Transparent expectations:** Expected values derived from inputs?
-14. **Zero duplication:** Reusable patterns in the shared vocabulary?
+How this project realizes the brief in Go with the standard `testing` package.
 
-## How This Relates to Project-Level Docs
+### Naming in Go
 
-This document defines the principles. This project applies them:
+Go imposes the `TestXxx` prefix. Within it, the name still states the outcome: `TestSummaryRendersCacheMissRate`, not `TestSummary1`. A subtest name completes that sentence.
 
-- [`AGENTS.md`](../AGENTS.md) — table-driven tests, `t.Run()` subtests, `cmp.Diff` for struct comparison, `t.Helper()` for helpers, no assertion libraries
+### Go Test Idioms
+
+| Principle | Realization |
+|-----------|-------------|
+| Assertions | Standard comparisons, and `cmp.Diff` (go-cmp) for a struct with exported fields; no assertion library. The `if` around `t.Errorf` is the assertion, not a branch |
+| Data-driven tests | A table with named fields and `t.Run()`; the body has no branch per case |
+| Failure message | The call, its input, got and want: `Fee(%d) = %v, want %v` |
+| Helpers | `t.Helper()` first; a setup error ends the test with `t.Fatal` |
+| Cleanup | `t.Cleanup()` and `t.TempDir()` |
+| Doubles | A small hand-written fake behind the interface its consumer declares |
+
+### The Go Shape
+
+A type with invariants hides its fields and has one constructor function whose error return is the invariant check: `NewOrder(customer, lines) (Order, error)`. A value type without invariants exposes its fields, and a keyed composite literal names every argument at the call site: `Address{Street: "Alexanderplatz 1", City: "Berlin"}`.
+
+Optional attributes are `With` methods on a value receiver, which return a copy. Functional options belong to infrastructure components, never to domain types. A named default is a test helper that fails the test on a constructor error and returns the value: `func anOrder(t *testing.T) Order`. Table cases carry the varied values as named struct fields.
+
+### Worked Example in Go
+
+The step-by-step form is inspired by Gerard Meszaros, *xUnit Test Patterns*. A library charges a fee for each day a loan is late. The first draft of its test:
+
+```go
+func TestFee(t *testing.T) {
+	loan, _ := NewLoan("Ada", "978-3", time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC))
+	fee := loan.FeeAt(time.Date(2026, 3, 18, 0, 0, 0, 0, time.UTC))
+	if fee.Days > 0 {
+		if fee.Cents != 150 {
+			t.Error("wrong fee")
+		}
+	}
+}
+```
+
+The steps to the bar:
+
+1. Name the outcome: `TestFee` becomes `TestLateLoanCostsTheDailyRatePerDay`.
+2. Remove the branch: no `if` around the assertion.
+3. Hide what does not matter: borrower, book and start move into `aLoan`.
+4. Name what matters: the return date becomes the due date plus `daysLate`.
+5. Derive the expectation: `150` becomes `daysLate * DailyRateCents`.
+6. Compare the whole value: one `Fee` against one `Fee`.
+
+```go
+func TestLateLoanCostsTheDailyRatePerDay(t *testing.T) {
+	const daysLate = 3
+	loan := aLoan(t)
+
+	got := loan.FeeAt(loan.DueDate().AddDate(0, 0, daysLate))
+
+	want := Fee{Days: daysLate, Cents: daysLate * DailyRateCents}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("FeeAt(%d days late) mismatch (-want +got):\n%s", daysLate, diff)
+	}
+}
+
+func aLoan(t *testing.T) Loan {
+	t.Helper()
+	loan, err := NewLoan(someBorrower, someBook, someStart)
+	if err != nil {
+		t.Fatalf("NewLoan: %v", err)
+	}
+	return loan
+}
+```
+
+The rule needs no database and no clock, so this is a unit test. The handler that returns the fee keeps one test, which shows that it asks the loan.

@@ -52,7 +52,7 @@ def a_session(**overrides: Any) -> dict[str, Any]:
     }
 
 
-class Recorded(unittest.TestCase):
+class RecordedRunCase(unittest.TestCase):
     """A temp results tree and scratch tree, with the host steps of a recording replaced."""
 
     def setUp(self) -> None:
@@ -166,7 +166,7 @@ class VersionToRecord(unittest.TestCase):
             tool_runs.tagged_version("dev")
 
 
-class HarnessSource(Recorded):
+class HarnessSource(RecordedRunCase):
     def setUp(self) -> None:
         super().setUp()
         shutil.rmtree(self.root / "harness-src")
@@ -214,7 +214,7 @@ class HarnessSource(Recorded):
         self.assertEqual(list((self.root / "harness-src").iterdir()), [])
 
 
-class FolderAndManifest(Recorded):
+class FolderAndManifest(RecordedRunCase):
     def test_the_folder_name_carries_the_tool(self) -> None:
         recording = self.opened()
 
@@ -259,7 +259,7 @@ class FolderAndManifest(Recorded):
         )
 
 
-class Result(Recorded):
+class Result(RecordedRunCase):
     def test_a_closed_slice_is_finished(self) -> None:
         self.ledger({"type": "route-decision", "rule": "feature-complete"})
 
@@ -463,7 +463,7 @@ class Result(Recorded):
         self.assertEqual((result["status"], result["error"]), ("error", "init failed"))
 
 
-class TimingRecord(Recorded):
+class TimingRecord(RecordedRunCase):
     def reading(self, *spans: SessionSpan) -> Reading:
         sources = Sources(seconds="rollout", tokens="rollout", requests="rollout")
         return Reading(
@@ -501,7 +501,7 @@ class TimingRecord(Recorded):
         self.assertEqual(recording.unread, {"timing": "no store"})
 
 
-class AccessRecords(Recorded):
+class AccessRecords(RecordedRunCase):
     """A recording keeps the access records of the file its own session's
     launcher wrote, and none when the session names no file."""
 
@@ -531,7 +531,7 @@ class AccessRecords(Recorded):
         self.assertNotIn("access records", recording.unread)
 
 
-class LeakGate(Recorded):
+class LeakGate(RecordedRunCase):
     def test_an_offset_a_session_commit_carries_is_not_exempt(self) -> None:
         recording = self.opened()
         self.session_stamps.add("2026-08-04T12:00:00+02:00")

@@ -21,6 +21,8 @@
 -- **Non-determinism is the input.** An agent is sometimes wrong, and its account of itself is not evidence. What an agent may start, what counts as reviewed, and when a run stops are read from the record (§ Handoff Contract). The record holds agents; it does not hold the human's decision.
 -- **Frugal on both axes.** Wall time: parallel where independent, nothing that does not pay, a question for the human before the work its answer could undo. Cost: the right expert on the right model tier, each owner once and in order.
 -
+-**Opposing goals sit in different roles.** The implementer follows the briefs. The reviewers for tests and code quality push back on too little and on too much: a missing test and a redundant one are both findings. The security reviewer holds the threats. The requirements expert may object to the scope, and the design expert may stop a slice that conflicts with the design. The human decides what the roles cannot settle.
+-
 -Friction has one legitimate source: a disagreement about substance. A step that only makes the human confirm a decision already made is a defect.
 -
 -| Architectural | the whole codebase | Is the whole codebase still well-shaped? (Structural review — planned for application code; running today over the reference itself) |

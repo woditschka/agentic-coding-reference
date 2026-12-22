@@ -10,7 +10,7 @@ This document carries the tactical pattern catalog this project builds with. It 
 The high-level laws designs are evaluated against. The `design-validation` skill enforces them at triage. Rewrite the list to fit this project; keep it short and enforceable.
 
 1. **Security and reliability are emergent** — must be designed in, not retrofitted.
-2. **Consistency over novelty** — match existing patterns unless there is a compelling reason.
+2. **Consistency over novelty** — match existing patterns unless there is a compelling reason. A security law is always that reason: a neighbor's weakness is never a pattern to match.
 3. **Explicit dependencies** — every integration point documented.
 4. **Layer respect** — features belong in appropriate architectural layers.
 5. **Minimal surface** — prefer module-internal visibility.
@@ -76,7 +76,7 @@ Direct mapping has two gates: the project owns both ends, **and** the stored sha
 
 ## Language Realization
 
-<!-- How this project implements the catalog in its language and framework: the construct that realizes each pattern, and where each kind of logic is placed. A stack that ships a realization fills this section at init from `templates/architecture-principles.realization.md`; otherwise the owner writes it. -->
+<!-- How this project implements the catalog in its language and framework: the construct that realizes each pattern, and where each kind of logic is placed. A stack that ships a realization fills this section at init from `.agents/skills/doctor/templates/architecture-principles.realization.md`; otherwise the owner writes it. -->
 
 ## Naming
 

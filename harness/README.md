@@ -66,6 +66,11 @@ harness/
 │                    verdict and seconds, then the set's verdict. Run before a refactor
 │                    commit. Writes the seconds to .scratch/contract-net-times/, one file per
 │                    run.
+├── mutation-check.py  Plants one defect at a time in an engine module and lists the ones
+│                    its tests miss; with --against REF, the ones the tests at that commit
+│                    still caught. Run before tests are removed or moved. Plants for two minutes.
+├── pyramid-limits.toml  The most tests of each suite that may start a process; the
+│                    battery counts them as it runs the suites and fails one more.
 ├── task_runner.py   Runs tasks, each in order or beside the others, times every one
 │                    and reports each as it finishes. The battery's suite runner and
 │                    the ledger replay hand it their work; VERIFY_HARNESS_WORKERS
@@ -129,6 +134,8 @@ harness/
 │                    egress, shell egress, network files — each entry with its why.
 ├── handbook-delta.expected  The pinned, reviewed delta between docs/agentic-harness.md
 │                    and the installed copy; verify-harness step 3e fails on any other delta.
+├── sample-brief-delta.expected  The judged lines by which a sample's principle briefs
+│                    differ from what an install writes; step 3c fails on any other line.
 ├── enforcer-tactics.expected  The judged set of stack-enforcer checklist lines naming a
 │                    building block or annotation without citing the brief; step 3p fails
 │                    on any other line (ADR 2026-09-21, now in 2026-06-13-documentation-standards).

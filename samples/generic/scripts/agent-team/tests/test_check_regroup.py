@@ -13,7 +13,7 @@ A_FILE, ANOTHER_FILE = "one.txt", "two.txt"
 
 
 @unittest.skipIf(shutil.which("git") is None, "git required")
-class ARehearsedRegroup(unittest.TestCase):
+class RehearsedRegroup(unittest.TestCase):
     """A range of three commits over two files, and rehearsals of it built beside it."""
 
     def setUp(self):

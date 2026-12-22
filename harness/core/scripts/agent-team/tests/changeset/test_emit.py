@@ -11,15 +11,16 @@ import unittest
 from argparse import Namespace
 from pathlib import Path
 
-from changeset.baseline import baseline_for, read_ledger
+from changeset.baseline import Ledger, baseline_for, fallback_base, read_ledger
 from changeset.config import ChangeSetError
 from changeset.emit import (
     base_trees,
     changesets_for,
     cmd_changeset,
     default_base,
+    unnamed_slice,
 )
-from changeset.git_facts import WORKTREE, numstat
+from changeset.git_facts import WORKTREE, numstat, snapshot_worktree
 from changeset.workspace import Member
 
 SOME_COMMIT = "abc1234"
@@ -30,14 +31,31 @@ A_TREE = "a" * 40
 ANOTHER_TREE = "b" * 40
 A_REQUIREMENT = "REQ-AA-001"
 ANOTHER_REQUIREMENT = "REQ-BB-001"
+AN_UNKNOWN_REQUIREMENT = "REQ-ZZ-999"
+A_MISSING_COMMIT = "0" * 40
+# A req_id that carries a terminal title sequence and a screen clear.
+A_REQUIREMENT_WITH_CONTROL_BYTES = "X\x1b]0;t\x07\x1b[2J"
 
 
 def a_member(key="api", path=A_MEMBER_PATH):
     return Member(key=key, path=path, stack="generic", contracts=(), depends_on=())
 
 
-def arguments(base=None, head=WORKTREE, base_tree=None, name_only=False):
-    return Namespace(base=base, head=head, base_tree=base_tree, name_only=name_only)
+def arguments(**given):
+    """Return the parsed arguments of a plain run over the working tree, changed by `given`."""
+    plain = {
+        "base": None,
+        "head": WORKTREE,
+        "base_tree": None,
+        "name_only": False,
+        "feature": None,
+    }
+    return Namespace(**{**plain, **given})
+
+
+def a_decision(req_id, **fields):
+    record = {"type": "route-decision", "req_id": req_id, "author": "route-engine"}
+    return {**record, **fields}
 
 
 def changeset_for(args):
@@ -97,8 +115,7 @@ class LedgerReading(unittest.TestCase):
         return read_ledger(path)
 
     def decision(self, req_id, **fields):
-        record = {"type": "route-decision", "req_id": req_id, "author": "route-engine"}
-        return json.dumps({**record, **fields})
+        return json.dumps(a_decision(req_id, **fields))
 
     def test_the_first_decision_of_a_requirement_names_its_start(self):
         ledger = self.ledger(
@@ -107,6 +124,21 @@ class LedgerReading(unittest.TestCase):
         )
 
         self.assertEqual(ledger.start_of(A_REQUIREMENT).commit, A_TREE)
+
+    def test_a_start_of_another_requirement_is_never_borrowed(self):
+        ledger = self.ledger(
+            self.decision(ANOTHER_REQUIREMENT, start={"commit": A_TREE}),
+            self.decision(A_REQUIREMENT),
+        )
+
+        self.assertIsNone(ledger.start_of(A_REQUIREMENT))
+
+    def test_a_start_the_engine_did_not_write_is_none(self):
+        ledger = self.ledger(
+            self.decision(A_REQUIREMENT, author="root", start={"commit": A_TREE})
+        )
+
+        self.assertIsNone(ledger.start_of(A_REQUIREMENT))
 
     def test_a_line_that_repeats_a_key_is_no_record(self):
         first, second = (
@@ -152,6 +184,57 @@ class LedgerReading(unittest.TestCase):
         self.assertEqual(
             read_ledger(Path(tempfile.gettempdir()) / "absent.jsonl").records, ()
         )
+
+
+class RequirementUnderReview(unittest.TestCase):
+    """A ledger of two open requirements, and the arguments that must name one of them."""
+
+    LEDGER = Ledger((a_decision(A_REQUIREMENT), a_decision(ANOTHER_REQUIREMENT)))
+
+    def test_a_requirement_the_ledger_holds_is_named(self):
+        self.assertIsNone(unnamed_slice(arguments(feature=A_REQUIREMENT), self.LEDGER))
+
+    def test_a_requirement_the_ledger_does_not_hold_is_refused(self):
+        refusal = unnamed_slice(arguments(feature=AN_UNKNOWN_REQUIREMENT), self.LEDGER)
+
+        self.assertIn(AN_UNKNOWN_REQUIREMENT, refusal)
+
+    def test_two_open_requirements_without_a_name_are_refused_naming_both(self):
+        refusal = unnamed_slice(arguments(), self.LEDGER)
+
+        for expected in (A_REQUIREMENT, ANOTHER_REQUIREMENT, "--feature"):
+            self.assertIn(expected, refusal)
+
+    def test_an_explicit_base_needs_no_name(self):
+        self.assertIsNone(unnamed_slice(arguments(base=SOME_COMMIT), self.LEDGER))
+
+    def test_one_open_requirement_needs_no_name(self):
+        closed = a_decision(A_REQUIREMENT, rule="feature-complete")
+
+        self.assertIsNone(
+            unnamed_slice(arguments(), Ledger((*self.LEDGER.records, closed)))
+        )
+
+    def test_the_command_prints_the_refusal_without_control_bytes_and_no_diff(self):
+        holder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, holder)
+        ledger = holder / "handoff.jsonl"
+        ledger.write_text(
+            "".join(
+                json.dumps(a_decision(req_id)) + "\n"
+                for req_id in (A_REQUIREMENT, A_REQUIREMENT_WITH_CONTROL_BYTES)
+            ),
+            encoding="utf-8",
+        )
+        stdout, stderr = io.StringIO(), io.StringIO()
+
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            code = cmd_changeset(arguments(), NO_GLOBS, ledger=ledger)
+
+        self.assertEqual((code, stdout.getvalue()), (1, ""))
+        self.assertIn("X]0;t[2J", stderr.getvalue())
+        self.assertNotIn("\x1b", stderr.getvalue())
+        self.assertNotIn("\x07", stderr.getvalue())
 
 
 class ChangeSetForArguments(unittest.TestCase):
@@ -234,6 +317,52 @@ class ChangeSetForArguments(unittest.TestCase):
         self.git("commit", "-qm", "rewritten")
 
         self.assertEqual(baseline_for(self.first).reason, "slice-start-not-ancestor")
+
+    def test_a_start_that_names_no_object_is_named_as_unreachable(self):
+        self.assertEqual(
+            baseline_for(A_MISSING_COMMIT).reason, "slice-start-unreachable"
+        )
+
+    def test_the_fallback_base_is_the_merge_base_with_the_default_branch(self):
+        self.git("branch", "-M", "main")
+        self.git("checkout", "-q", "-b", "feature")
+        self.git("commit", "-qam", "branch work")
+
+        self.assertEqual(fallback_base(), self.second)
+
+    def test_a_recorded_start_is_the_base_and_the_emit_says_nothing_about_it(self):
+        ledger = self.repo / ".scratch" / "handoff.jsonl"
+        ledger.parent.mkdir()
+        start = a_decision(A_REQUIREMENT, start={"commit": self.first})
+        ledger.write_text(json.dumps(start) + "\n", encoding="utf-8")
+        self.git("commit", "-qam", "all of the work")
+        stdout, stderr = io.StringIO(), io.StringIO()
+
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            code = cmd_changeset(arguments(name_only=True), NO_GLOBS, ledger=ledger)
+
+        self.assertEqual((code, stderr.getvalue()), (0, ""))
+        self.assertEqual(stdout.getvalue().split(), ["keep.txt"])
+        self.assertEqual(changeset_for(arguments()).base, self.first)
+
+    def test_a_rule_in_the_clones_own_exclude_file_is_named_as_a_local_override(self):
+        (self.repo / ".git" / "info" / "exclude").write_text("secret.txt\n")
+        (self.repo / "secret.txt").write_text("hidden from the snapshot\n")
+
+        changeset = changeset_for(arguments())
+
+        self.assertIn("local-git-override", changeset.forced)
+
+    def test_a_layout_edit_of_an_earlier_round_still_drops_the_fix_deltas_filter(self):
+        (self.repo / "scripts").mkdir()
+        (self.repo / "scripts" / "layout.toml").write_text("sensitive = []\n")
+        earlier = snapshot_worktree()
+        (self.repo / "keep.txt").write_text("d\n")
+
+        (project,) = changesets_for(arguments(base_tree=earlier), SOME_GLOBS)
+
+        self.assertIn("layout-changed", project.forced)
+        self.assertEqual(project.exclude_globs, ())
 
     def test_a_layout_check_git_cannot_run_is_a_git_failure(self):
         self.drop_object(self.git("rev-parse", f"{self.first}^{{tree}}"))

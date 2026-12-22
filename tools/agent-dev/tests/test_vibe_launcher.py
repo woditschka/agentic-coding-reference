@@ -176,7 +176,7 @@ def probed_environment(result: subprocess.CompletedProcess[str]) -> dict[str, st
     return dict(record.split("=", 1) for record in records)
 
 
-class VibeLauncher(unittest.TestCase):
+class VibeLauncherCase(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -354,7 +354,7 @@ class VibeLauncher(unittest.TestCase):
         return table
 
 
-class Plan(VibeLauncher):
+class Plan(VibeLauncherCase):
     def test_the_vibe_home_is_a_private_shadow_for_this_project_alone(self):
         note = self.rows(self.access())["~/.vibe"]
         self.assertTrue(note.startswith("private shadow <-"), note)
@@ -441,7 +441,7 @@ class Plan(VibeLauncher):
         self.assertIn("--allow api.mistral.ai", err)
 
 
-class FirstRun(VibeLauncher):
+class FirstRun(VibeLauncherCase):
     """A session with no key anywhere is told how to store one for every project."""
 
     def test_a_launch_with_no_key_stored_prints_the_key_hint(self):
@@ -461,7 +461,7 @@ class FirstRun(VibeLauncher):
         self.assertNotIn("\nkey:", result.stdout)
 
 
-class KeyPlan(VibeLauncher):
+class KeyPlan(VibeLauncherCase):
     """The plan names the key the next session runs with, and never reads it."""
 
     def test_a_keychain_item_is_named_by_service_and_account(self):
@@ -560,7 +560,7 @@ class KeyPlan(VibeLauncher):
         self.assertIn("key: none stored", result.stdout)
 
 
-class KeyVerb(VibeLauncher):
+class KeyVerb(VibeLauncherCase):
     """`vibe-dev key` stores one key for every project and `key --forget` removes it."""
 
     def test_the_keychain_takes_the_key_with_the_value_asked_for_last(self):
@@ -636,7 +636,7 @@ class KeyVerb(VibeLauncher):
         self.assertFalse((self.data / "auth").exists())
 
 
-class ProjectKeys(VibeLauncher):
+class ProjectKeys(VibeLauncherCase):
     """A key a project holds itself keeps the held key out; the launcher names it and removes it on request."""
 
     REMOVE_PROMPT = b"[y/N] "
@@ -785,7 +785,7 @@ class ProjectKeys(VibeLauncher):
         self.assertIn("read from the macOS Keychain", self.access().stdout)
 
 
-class OwPlan(VibeLauncher):
+class OwPlan(VibeLauncherCase):
     def test_the_plan_names_the_chat_path_and_the_map(self):
         self.write_policy(OW_TABLE)
         result = self.access("--ow")
@@ -814,7 +814,7 @@ class OwPlan(VibeLauncher):
         self.assertEqual(self.access().returncode, 0)
 
 
-class Fences(VibeLauncher):
+class Fences(VibeLauncherCase):
     def test_the_ide_bridge_is_not_offered(self):
         result = self.access("--ide")
         self.assertNotEqual(result.returncode, 0)
@@ -852,7 +852,7 @@ class Fences(VibeLauncher):
                 self.assertIn(needle, result.stderr)
 
 
-class Help(VibeLauncher):
+class Help(VibeLauncherCase):
     def test_help_is_the_commands_own_usage_and_needs_no_config(self):
         (self.data / "vibe-dev.toml").write_text("not = = toml")
         result = self.run_command("help")
@@ -872,7 +872,7 @@ class Help(VibeLauncher):
         self.assertIn("--trust", out)
 
 
-class LaunchFixture(VibeLauncher):
+class LaunchCase(VibeLauncherCase):
     """A launch driven to the session exec against a stub engine and a local listing."""
 
     def setUp(self):
@@ -938,7 +938,7 @@ class LaunchFixture(VibeLauncher):
         return [run[i + 1] for i, arg in enumerate(run[:-1]) if arg == "-v"]
 
 
-class Launch(LaunchFixture):
+class Launch(LaunchCase):
     """What a launch passes to the engine and the session."""
 
     def test_the_session_command_runs_the_prepare_step_then_vibe(self):
@@ -1179,7 +1179,7 @@ class PrepareStep(unittest.TestCase):
                 )
 
 
-class HeldKeyLaunch(LaunchFixture):
+class HeldKeyLaunch(LaunchCase):
     """The held key reaches the tool in the environment of one call, and nothing else carries it."""
 
     def setUp(self):

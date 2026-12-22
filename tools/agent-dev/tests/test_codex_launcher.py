@@ -12,7 +12,7 @@ import agent_dev_profiles as p
 from agent_dev_config import project_shadow_key
 
 from tests.marks import parallel_safe
-from tests.support import TOOLS_DIR, CommandFixture, StubLaunchCase
+from tests.support import TOOLS_DIR, CommandCase, StubLaunchCase
 from tests.test_launcher import write_executable
 
 # Every test here writes only under its own temporary folder and reads the
@@ -87,7 +87,7 @@ def rows(result) -> dict[str, str]:
     return table
 
 
-class CodexFixture(CommandFixture):
+class CodexCase(CommandCase):
     """A host with a Codex home: one shareable name, two written directories, a login and a session store."""
 
     def setUp(self):
@@ -112,7 +112,7 @@ class CodexFixture(CommandFixture):
         return self.data[COMMAND] / "state" / "codex-state" / key
 
 
-class Plan(CodexFixture):
+class Plan(CodexCase):
     def test_the_codex_home_is_a_private_shadow_for_this_project_alone(self):
         note = rows(self.plan())["~/.codex"]
         self.assertTrue(note.startswith("private shadow <-"), note)
@@ -178,7 +178,7 @@ class Plan(CodexFixture):
         self.assertIn("chatgpt.com is not on the allow-list", result.stderr)
 
 
-class FirstRun(CodexFixture):
+class FirstRun(CodexCase):
     """One login serves every project, so the hint reads the shared file alone."""
 
     def test_no_stored_login_names_the_device_login_both_hosts_and_the_file(self):
@@ -196,7 +196,7 @@ class FirstRun(CodexFixture):
         self.assertNotIn("first run", self.plan().stderr)
 
 
-class Refusals(CodexFixture):
+class Refusals(CodexCase):
     def test_the_open_weight_flag_is_refused_and_says_what_to_do(self):
         # The shared message names a table the shipped policy "documents";
         # codex-dev ships none, so that advice would lead nowhere.
@@ -244,7 +244,7 @@ class Refusals(CodexFixture):
                 )
 
 
-class Help(CodexFixture):
+class Help(CodexCase):
     def test_help_is_the_commands_own_usage_and_needs_no_config(self):
         self.write_policy("not = = toml")
         result = self.run_script(TOOLS_DIR / COMMAND, "help")

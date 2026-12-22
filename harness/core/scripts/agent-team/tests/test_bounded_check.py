@@ -29,7 +29,7 @@ def is_running(pid):
     return facts.rpartition(")")[2].split()[0] != "Z"
 
 
-class BoundedCheckTest(unittest.TestCase):
+class BoundedCheck(unittest.TestCase):
     def setUp(self):
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)

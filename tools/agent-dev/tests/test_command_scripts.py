@@ -8,7 +8,7 @@ import subprocess
 import unittest
 
 from tests.marks import parallel_safe
-from tests.support import COMMANDS, LAUNCH_TIMEOUT_S, TOOLS_DIR, CommandFixture
+from tests.support import COMMANDS, LAUNCH_TIMEOUT_S, TOOLS_DIR, CommandCase
 
 # Every test here writes only under its own temporary folder and reads the
 # source checkout, so the battery runs this file's classes side by side.
@@ -31,7 +31,7 @@ slot.write_bytes(external._code_to_timestamp_pyc(code, int(stat.st_mtime), stat.
 """
 
 
-class InProjectCopy(CommandFixture):
+class InProjectCopy(CommandCase):
     """A copy inside the project the session mounts read-write could be rewritten by it."""
 
     def copy_checkout(self, command: str):
@@ -80,7 +80,7 @@ class InProjectCopy(CommandFixture):
                 self.assertIn(f"{command} [options]", result.stdout)
 
 
-class SymlinkedCommand(CommandFixture):
+class SymlinkedCommand(CommandCase):
     """A link to a command is followed: the checks read where the file really lives."""
 
     def test_a_link_to_a_copy_inside_the_project_is_refused(self):
@@ -115,7 +115,7 @@ class SymlinkedCommand(CommandFixture):
         self.assertIn("opencode-dev [options]", result.stdout)
 
 
-class Bytecode(CommandFixture):
+class Bytecode(CommandCase):
     """A checkout's modules run from source: bytecode beside them is neither read nor written."""
 
     def plant(self, checkout: pathlib.Path, marker: pathlib.Path) -> None:
@@ -148,7 +148,7 @@ class Bytecode(CommandFixture):
         self.assertEqual(sorted(checkout.rglob("*")), before)
 
 
-class EngineChoice(CommandFixture):
+class EngineChoice(CommandCase):
     def fake_engine(self, command: str) -> None:
         engine = self.data[command] / "agent-dev"
         engine.write_text(FAKE_ENGINE)

@@ -1725,7 +1725,7 @@ class Suites(unittest.TestCase):
     def test_another_channel_has_no_row(self):
         self.assertEqual(self.rows(self.project("ignored", channel="manifest")), [])
 
-    def test_committed_passes(self):
+    def test_a_committed_suite_passes(self):
         self.assertEqual(
             [r.status for r in self.rows(self.project("committed"))], [doctor.PASS]
         )

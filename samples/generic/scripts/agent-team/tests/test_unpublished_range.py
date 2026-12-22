@@ -13,7 +13,7 @@ OWN, OTHER = "own@example.invalid", "other@example.invalid"
 
 
 @unittest.skipIf(shutil.which("git") is None, "git required")
-class AFeatureBranch(unittest.TestCase):
+class FeatureBranch(unittest.TestCase):
     """A clone two commits ahead of its remote's default branch, one of them an ADR."""
 
     def setUp(self):

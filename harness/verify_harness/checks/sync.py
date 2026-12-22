@@ -115,6 +115,17 @@ class DemoRun:
 
 
 TEMPLATES_REL = Path(".claude/skills/doctor/templates")
+# The briefs that carry principles. The others hold a project's own content.
+PRINCIPLE_BRIEFS = (
+    "architecture-principles.md",
+    "security-principles.md",
+    "testing-principles.md",
+)
+BRIEF_STAMP = "<!-- harness: "
+# The workspace states the boundaries between its members in place of the stack's table.
+OWN_REALIZATIONS = (
+    Path("samples/product-workspace/bookstore/docs/security-principles.md"),
+)
 ENFORCER_SKILLS = ("code-quality-review", "design-validation")
 CHECKLIST_LINE = re.compile(r"^\s*- \[ \] ")
 # The vocabulary of the brief's open catalog plus any framework annotation:
@@ -1983,6 +1994,8 @@ def _carrier_realization_problems(stack: str, carrier: Path) -> list[str]:
         brief = carrier / _brief_path(template)
         if not (ROOT / brief).is_file():
             continue  # _brief_problems reports a stack sample's missing brief
+        if brief in OWN_REALIZATIONS:
+            continue
         body = _section_body(read_text(ROOT / brief), REALIZATION_HEADING)
         if body is None:
             problems.append(
@@ -1995,6 +2008,52 @@ def _carrier_realization_problems(stack: str, carrier: Path) -> list[str]:
                 f"{rel(fragment)} — the sample carries the fragment verbatim"
             )
     return problems
+
+
+def _brief_lines(text: str, *, realized: bool) -> Counter[str]:
+    """Count a brief's lines without the date stamp, and without the realization body when a fragment pins it."""
+    body = _section_body(text, REALIZATION_HEADING) if realized else None
+    pinned = Counter(body.splitlines()) if body else Counter()
+    lines = Counter(
+        line for line in text.splitlines() if not line.startswith(BRIEF_STAMP)
+    )
+    kept = lines - pinned
+    del kept[""]
+    return kept
+
+
+def _sample_brief_delta() -> Counter[str]:
+    """Count the lines by which each sample's principle briefs differ from what an install writes."""
+    carriers = [(stack, Path("samples") / stack) for stack in STACKS]
+    delta: Counter[str] = Counter()
+    for stack, carrier in (*carriers, *FRAGMENT_CARRIERS):
+        for name in PRINCIPLE_BRIEFS:
+            fragment = name.removesuffix(".md") + REALIZATION_SUFFIX
+            brief = carrier / _brief_path(name)
+            realized = (
+                brief not in OWN_REALIZATIONS
+                and (HERE / "stacks" / stack / TEMPLATES_REL / fragment).is_file()
+            )
+            template = _brief_lines(
+                read_text(HERE / "core" / TEMPLATES_REL / name), realized=realized
+            )
+            sample = _brief_lines(read_text(ROOT / brief), realized=realized)
+            for sign, lines in (("-", template - sample), ("+", sample - template)):
+                for line, count in lines.items():
+                    delta[f"{brief.as_posix()}: {sign}{line}"] += count
+    return delta
+
+
+def _sample_brief_drift_problems() -> list[str]:
+    """Compare the samples' brief differences against the pinned, judged set."""
+    return _pinned_multiset_problems(
+        HERE / "sample-brief-delta.expected",
+        _sample_brief_delta(),
+        "the samples' principle briefs vs what an install writes",
+        "Fix: carry the template's change into the sample brief, or move the "
+        "sample's rule into the\ntemplate or the stack's fragment. A line enters "
+        "the expected file only when the sample alone needs it.",
+    )
 
 
 def _adr_placement_problems(stack: str) -> list[str]:
@@ -2073,13 +2132,14 @@ def check_roster_sync(b: Battery) -> None:
     """Hold the project-owned rosters and skeleton copies in sync with the shipped runtime."""
     b.note(
         "project-owned roster sync (skills tables incl. root, agents README, "
-        "init coverage, realization pin)"
+        "init coverage, realization pin, sample brief delta)"
     )
     problems = _hook_registration_problems()
     for stack in STACKS:
         problems.extend(_stack_roster_problems(stack))
     problems.extend(_root_skill_table_problems())
-    b.report(problems, "tables and skeleton coverage in sync")
+    problems.extend(_sample_brief_drift_problems())
+    b.report(problems, "tables, skeleton coverage and sample briefs in sync")
 
 
 def _outside_placeholder_scan(folder: Path) -> bool:

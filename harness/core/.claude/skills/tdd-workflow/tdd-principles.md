@@ -127,7 +127,7 @@ The self-review pass between the final gate's checks and `build-pass` (`tdd-work
 
 - Refactor only when all tests are green.
 - No new behavior during refactor. If the refactoring introduces a new code path, it needs its own Red-Green cycle.
-- Apply the testing vocabulary patterns from [`testing-principles.md`](../../../docs/testing-principles.md): extract named defaults, promote constants, compose higher-level named defaults.
+- Apply the testing vocabulary patterns from [`testing-principles.md`](../../../docs/testing-principles.md): extract named defaults, promote constants.
 - Run all tests after each refactoring step.
 - State the outcome in one transcript line per cycle: what was cleaned up, or why nothing needed it (`tdd-workflow` § TDD Cycle, step 5). No file records it; no reviewer reads it.
 

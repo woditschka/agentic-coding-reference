@@ -19,7 +19,7 @@ NAME = "rewind_unpublished_commits.py: "
 
 
 @unittest.skipIf(shutil.which("git") is None, "git required")
-class TheCommand(unittest.TestCase):
+class RewindCommand(unittest.TestCase):
     """A repository of two commits; the command runs in it."""
 
     def setUp(self):

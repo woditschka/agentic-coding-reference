@@ -123,7 +123,7 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(argv[argv.index("--model") + 1], SOL)
 
 
-class _Files(unittest.TestCase):
+class FilesCase(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
@@ -139,7 +139,7 @@ class _Files(unittest.TestCase):
         return path
 
 
-class SessionStream(_Files):
+class SessionStream(FilesCase):
     def stream(self, *events):
         return self.plant("stream", *events, name="session.jsonl")
 
@@ -228,7 +228,7 @@ class SessionStream(_Files):
         self.assertEqual(reading.spawned, 0)
 
 
-class ThreadFile(_Files):
+class ThreadFile(FilesCase):
     def test_each_request_is_counted_under_its_model(self):
         path = self.plant(
             ROOT,
@@ -384,7 +384,7 @@ class ThreadFile(_Files):
         self.assertIsNone(read_thread(path))
 
 
-class TokenUsage(_Files):
+class TokenUsage(FilesCase):
     def test_the_root_and_its_agents_are_summed_by_model(self):
         self.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000_000, 900_000, 10_000))
         self.plant(
@@ -567,7 +567,7 @@ class Pricing(unittest.TestCase):
         self.assertIsNone(cost_usd("gpt-9", Tokens(input=100)))
 
 
-class HeldOutTest(unittest.TestCase):
+class HeldOutOracles(unittest.TestCase):
     def run_with(self, session):
         task = mock.Mock(id="a-task", prompt="Fix the pager.", oracles=["one"])
         names = (

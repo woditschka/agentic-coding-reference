@@ -57,7 +57,7 @@ def a_run(**overrides: Any) -> Any:
     return SimpleNamespace(**{**fields, **overrides})
 
 
-class VersionFolder(unittest.TestCase):
+class VersionFolderCase(unittest.TestCase):
     """A version's results folder, filled the way the runners fill it."""
 
     def setUp(self) -> None:
@@ -85,7 +85,7 @@ class VersionFolder(unittest.TestCase):
         return folder
 
 
-class ReadRecord(VersionFolder):
+class ReadRecord(VersionFolderCase):
     def test_finished_runs_are_counted_per_cell(self) -> None:
         self.add(CODEX, 1)
         self.add(CODEX, 2)
@@ -227,7 +227,7 @@ class StopRequests(unittest.TestCase):
         self.assertEqual(code, 5)
 
 
-class RunCells(VersionFolder):
+class RunCells(VersionFolderCase):
     def run_cells(
         self, *results: str | None, stop_in: int | None = None
     ) -> tuple[int, int]:
@@ -274,7 +274,7 @@ class RunCells(VersionFolder):
                 self.assertEqual(self.run_cells(status, "complete"), (1, 1))
 
 
-class Main(VersionFolder):
+class Main(VersionFolderCase):
     def setUp(self) -> None:
         super().setUp()
         self.runner = StubRunner(self.run_one)

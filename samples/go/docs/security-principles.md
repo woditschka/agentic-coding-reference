@@ -19,22 +19,21 @@ Internal code, past the boundary, trusts its contracts — defensive checks belo
 
 ## Language Realization
 
-State-of-the-art defaults for this Go project, derived from its dependency policy and threat model (`docs/system-design.md`). These are the bar a change starts from, not a floor to argue down.
+The defaults a change in this Go project starts from:
 
-| Class | Principle at risk | High-bar default |
-|---|---|---|
-| Dependency trust | Least privilege | Auditing every transitive dependency directly is infeasible, so trust is inherited from provenance. A library that recognized, security-conscious Go projects (e.g. Kubernetes, Prometheus) depend on and have validated is acceptable; anything outside that vetted set is flagged for an ADR. Importing those projects' own heavyweight clients is a separate concern, gated by `docs/system-design.md` § Dependency Policy for transitive surface. Prefer the standard library first |
-| Supply-chain integrity | Defense in depth | `go mod verify` and `govulncheck` run in the gate; `go.sum` committed; transitive set reviewed via `go list -m all` on change |
-| Untrusted input | Defense in depth | Validate decoded JSON/YAML at the boundary; bound reads with `io.LimitReader`; reject malformed input rather than trusting it |
-| Command & path injection | Fail secure | Never build a shell string; `exec.Command` with an argument slice. Resolve and confine file paths; reject `..` traversal |
-| Secrets | Least privilege | From env or a secret manager, never source or CLI args; never logged; compared with `subtle.ConstantTimeCompare` |
-| Cryptography & randomness | Fail secure | `crypto/*` standard library only, no homegrown primitives; `crypto/rand` for tokens and salts |
-| Transport security | Defense in depth | `net/http` with TLS 1.2 minimum (prefer 1.3); never `InsecureSkipVerify`; client and server timeouts always set |
-| Concurrency & resources | Fail secure | `go test -race` clean; propagate `context` cancellation; `defer` every `Close`; bound allocations |
-| Log & output safety | Defense in depth | `log/slog` structured fields; strip newlines from logged external values (log injection); escape any rendered output |
-| Type safety | Fail secure | Check the `ok` of every assertion; check pointers before dereference; respect slice bounds |
-
-The exhaustive item-by-item sweep — `govulncheck` interpretation, container hardening, and the full severity table — lives in the `security-checks` skill, which the security-reviewer runs.
+| Class | High-bar default |
+|---|---|
+| Dependency trust | The standard library first, then libraries that security-conscious Go projects such as Kubernetes and Prometheus depend on. Anything else, and those projects' own clients, is flagged for an ADR |
+| Supply-chain integrity | `scripts/agent-team/build-tool.sh scan-vulnerabilities` runs `go mod verify` and `govulncheck` at security review; `go.sum` committed; transitive set reviewed via `go list -m all` on change |
+| Untrusted input | Validate decoded JSON/YAML at the boundary; bound request bodies with `http.MaxBytesReader`; reject malformed input |
+| Command & path injection | Never build a shell string; `exec.Command` with an argument slice. Open untrusted paths through `os.Root` |
+| Authorization | Denied by default and checked on the server for each request |
+| Secrets | From env or a secret manager, never source or CLI args; never logged; compared with `subtle.ConstantTimeCompare` |
+| Cryptography & randomness | `crypto/*` first, then `golang.org/x/crypto`, never homegrown; passwords through argon2id or bcrypt, never a plain hash; `crypto/rand` for tokens and salts |
+| Transport security | `net/http` with TLS 1.2 minimum (prefer 1.3); never `InsecureSkipVerify`; client and server timeouts always set |
+| Concurrency & resources | `go test -race` clean; propagate `context` cancellation; `defer` every `Close`; bound allocations |
+| Log & output safety | `log/slog` structured fields; strip newlines from logged external values (log injection); escape any rendered output |
+| Type safety | Check the `ok` of every type assertion |
 
 ## Standing Gaps
 

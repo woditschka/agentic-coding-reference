@@ -1,6 +1,6 @@
 # The Maintainer Workflow Is Tiered: a Deterministic Battery Under One Judgment Skill
 
-**Status:** Accepted (the pre-push hook's battery run replaced by a push command, and the bash scan extended to `scripts/` and `.githooks/`, by [2026-12-05](2026-12-05-a-push-runs-the-battery-before-it-connects.md))
+**Status:** Accepted (the pre-push hook's battery run replaced by a push command, and the bash scan extended to `scripts/` and `.githooks/`, by [2026-12-05](2026-12-05-a-push-runs-the-battery-before-it-connects.md); the rule that prose is never gated narrowed by [2026-12-22](2026-12-22-a-test-is-judged-by-the-defects-it-catches.md))
 
 ## Context
 

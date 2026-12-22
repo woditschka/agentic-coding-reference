@@ -30,7 +30,7 @@ Names are accurate, and their length is proportional to their scope. A single le
 
 ## Single Level of Abstraction
 
-A function body reads at one level of abstraction. It calls functions one level down, or composes siblings at its own level, and never reaches up; a module lists its functions in that descending order (the Stepdown Rule). A body that scans the ledger, decides policy, and formats prompt text in one pass is three functions. The mechanical limits are the ones the battery enforces; the design rule is the reason they exist. The test pyramid follows the same levels, as [`harness-testing-principles.md`](harness-testing-principles.md#test-pyramid) states.
+A function body reads at one level of abstraction. It calls functions one level down, or composes siblings at its own level, and never reaches up; a module lists its functions in that descending order (the Stepdown Rule). A body that scans the ledger, decides policy, and formats prompt text in one pass is three functions. The mechanical limits are the ones the battery enforces; the design rule is the reason they exist. The test pyramid follows the same levels, as [`harness-testing-principles.md`](harness-testing-principles.md#test-pyramid) states. A function that decides reads no file, runs no git and starts no process; its caller gathers the facts ([Decisions Apart From I/O](harness-testing-principles.md#decisions-apart-from-io)).
 
 | Limit | Value | Enforced by |
 |---|---|---|

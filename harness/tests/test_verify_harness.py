@@ -1177,6 +1177,129 @@ class ShellScriptsWaitForTheirChildren(unittest.TestCase):
         self.assertEqual(found, {})
 
 
+class NamingRules(unittest.TestCase):
+    """The naming rules of the testing brief that a scan can judge."""
+
+    def problems_of(self, name, method="test_an_empty_ledger_is_refused"):
+        source = f"class {name}(TestCase):\n    def {method}(self): ...\n"
+        return lint.test_name_problems({"test_x.py": source})
+
+    def test_a_noun_phrase_with_an_outcome_method_passes(self):
+        for name in ("WriteGate", "AnswerFormat", "Testbed"):
+            with self.subTest(name=name):
+                self.assertEqual(self.problems_of(name), [])
+
+    def test_an_acronym_that_opens_with_an_a_is_no_article(self):
+        self.assertEqual(self.problems_of("ADRIndex"), [])
+
+    def test_a_test_affix_at_either_end_is_named(self):
+        for name in ("TestLedger", "LedgerTest", "LedgerTests"):
+            with self.subTest(name=name):
+                self.assertEqual(
+                    self.problems_of(name),
+                    [f"test_x.py:1: class {name} carries a Test affix"],
+                )
+
+    def test_a_leading_article_is_named(self):
+        for name in ("ALedger", "AnOldLedger", "TheLedger"):
+            with self.subTest(name=name):
+                self.assertEqual(
+                    self.problems_of(name),
+                    [f"test_x.py:1: class {name} starts with an article"],
+                )
+
+    def test_a_case_class_that_carries_tests_is_named(self):
+        self.assertEqual(
+            self.problems_of("LedgerCase"),
+            ["test_x.py:1: class LedgerCase is named a base and carries tests"],
+        )
+
+    def test_a_method_of_two_words_is_named_as_a_topic(self):
+        self.assertEqual(
+            self.problems_of("Ledger", method="test_empty_input"),
+            ["test_x.py:2: Ledger.test_empty_input names a topic, not an outcome"],
+        )
+
+
+class FixtureBaseNames(unittest.TestCase):
+    """The name of a class other test classes inherit."""
+
+    A_READER = "class Reading({base}):\n    def test_a_line_is_read(self): ...\n"
+
+    def test_a_base_that_ends_in_case_passes(self):
+        source = "class LedgerCase(TestCase): ...\n" + self.A_READER.format(
+            base="LedgerCase"
+        )
+
+        self.assertEqual(lint.test_name_problems({"test_x.py": source}), [])
+
+    def test_a_base_imported_from_a_support_module_is_named_there(self):
+        modules = {
+            "tests/support.py": "class LedgerFixture(TestCase): ...\n",
+            "tests/test_x.py": "from tests.support import LedgerFixture\n"
+            + self.A_READER.format(base="LedgerFixture"),
+        }
+
+        self.assertEqual(
+            lint.test_name_problems(modules),
+            ["tests/support.py:1: fixture base LedgerFixture does not end in Case"],
+        )
+
+    def test_a_fake_that_another_fake_inherits_is_no_fixture_base(self):
+        source = "class FakeClock: ...\nclass StoppedClock(FakeClock): ...\n"
+
+        self.assertEqual(lint.test_name_problems({"test_x.py": source}), [])
+
+
+class PyramidLimit(unittest.TestCase):
+    """The most tests of a suite that may start a process."""
+
+    LIMIT = 5
+
+    def problem(self, starting, limits=None):
+        outcome = suite_runner.Outcome(ran=9, listed=9, failures=(), starting=starting)
+        limits = {"a suite": self.LIMIT} if limits is None else limits
+        return suites.pyramid_problem("a suite", outcome, limits)
+
+    def test_a_suite_at_its_limit_holds_it(self):
+        self.assertIsNone(self.problem(self.LIMIT))
+
+    def test_one_more_test_that_starts_a_process_breaks_it(self):
+        self.assertIn(f"the limit is {self.LIMIT}", self.problem(self.LIMIT + 1))
+
+    def test_a_suite_without_a_limit_is_refused(self):
+        self.assertIn("has no limit", self.problem(0, limits={}))
+
+    def test_a_run_without_a_count_is_refused(self):
+        self.assertIn("printed no count", self.problem(None))
+
+
+class NamingCheck(unittest.TestCase):
+    def test_a_named_problem_fails_the_step(self):
+        root = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, root)
+        suite = root / "evals" / "tests" / "test_x.py"
+        suite.parent.mkdir(parents=True)
+        suite.write_text(
+            "class TestX:\n    def test_an_x_is_kept(self): ...\n", encoding="utf-8"
+        )
+        b = battery.Battery(quick=False)
+        failures = io.StringIO()
+
+        with (
+            mock.patch.object(lint, "ROOT", root),
+            mock.patch.object(text, "ROOT", root),
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(failures),
+        ):
+            lint.check_test_names(b)
+
+        self.assertIn(
+            "evals/tests/test_x.py:1: class TestX carries a Test affix",
+            failures.getvalue(),
+        )
+
+
 class RunTimesFolder(unittest.TestCase):
     """The run files stay inside the checkout and out of git."""
 
@@ -2406,6 +2529,55 @@ class ShippedProseGates(unittest.TestCase):
             ):
                 check(b)
             self.assertFalse(b.failed, check.__name__)
+
+
+class SampleBriefDelta(unittest.TestCase):
+    """The principle briefs of one sample against the templates an install fills."""
+
+    TEMPLATE = (
+        "<!-- harness: {{HARNESS_DATE}} -->\n# T\n\nA shared rule.\n\n"
+        "## Language Realization\n\n<!-- slot -->\n\n## Checklist\n\nc\n"
+    )
+    INSTALLED = TEMPLATE.replace("{{HARNESS_DATE}}", "2026-01-01").replace(
+        "<!-- slot -->", "The stack's own rule."
+    )
+
+    def delta_of(self, sample):
+        """Return the delta when one sample carries this text as each of its principle briefs."""
+        root = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, root)
+        core = root / "harness/core" / sync.TEMPLATES_REL
+        stack = root / "harness/stacks/go" / sync.TEMPLATES_REL
+        docs = root / "samples/go/docs"
+        for folder in (core, stack, docs):
+            folder.mkdir(parents=True)
+        for name in sync.PRINCIPLE_BRIEFS:
+            (core / name).write_text(self.TEMPLATE, encoding="utf-8")
+            fragment = name.removesuffix(".md") + sync.REALIZATION_SUFFIX
+            (stack / fragment).write_text("The stack's own rule.\n", encoding="utf-8")
+            (docs / name).write_text(sample, encoding="utf-8")
+        with (
+            mock.patch.object(sync, "ROOT", root),
+            mock.patch.object(sync, "HERE", root / "harness"),
+            mock.patch.object(sync, "STACKS", ("go",)),
+            mock.patch.object(sync, "FRAGMENT_CARRIERS", ()),
+        ):
+            return sync._sample_brief_delta()
+
+    def test_a_sample_that_equals_a_fresh_install_has_no_delta(self):
+        self.assertEqual(self.delta_of(self.INSTALLED), {})
+
+    def test_a_rule_the_sample_lacks_and_one_it_adds_are_both_named(self):
+        drifted = self.INSTALLED.replace("A shared rule.", "An older rule.")
+
+        self.assertEqual(
+            self.delta_of(drifted),
+            {
+                f"samples/go/docs/{name}: {line}": 1
+                for name in sync.PRINCIPLE_BRIEFS
+                for line in ("-A shared rule.", "+An older rule.")
+            },
+        )
 
 
 class TomlMirror(unittest.TestCase):

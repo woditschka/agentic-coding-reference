@@ -268,7 +268,7 @@ class ToolSets(InstallCase):
         self.assert_doctor_passes()
 
 
-class TheCopy(InstallCase):
+class ClaudeCopy(InstallCase):
     """Claude Code's copy is rewritten from the home on every install."""
 
     def test_an_own_skill_in_the_home_reaches_the_copy(self):

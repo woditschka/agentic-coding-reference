@@ -4,6 +4,8 @@ The harness ships a testing brief to every consumer and expects its tests to rea
 
 The suites are the harness's executable specification. The battery runs them on every edit, so a test that asserts implementation detail taxes every later refactor. A rule with no test is a rule the next refactor is free to break. The brief therefore pushes in two directions at once: every rule the code enforces has one test that names it, and nothing else is tested.
 
+Where the goals pull apart, the order is protection, readability, speed. A faster suite is welcome when it follows from a clearer one. No test loses its real collaborator, and no rule its test, to save time.
+
 Sections follow: the pyramid and its measure, the mocking policy, the naming school, data construction, and what not to test. Then fixtures, running beside other tests, and the suite layout the battery runs.
 
 ## Test Pyramid
@@ -19,17 +21,42 @@ The layers are the code's levels of abstraction, and the transported brief's Tes
 
 A suite reaches its units through the seam it tests. `handoff` is the one package that declares a surface, so its suites import that surface and a module split or merge there changes one re-export and moves no test. The `grading` and `changeset` suites import the submodule under test. The contract nets are what let the suites move under a refactor: they compare every command's output between a baseline checkout and the tree, and they never name a module. The measure of the suites is the coverage table below, never their count.
 
+The battery counts the tests that start a process while it runs each suite, and prints their share. `harness/pyramid-limits.toml` holds the most each suite may have; one more fails the battery. A limit goes down as tests move, and raising one needs its reason in the file.
+
+The 70% target sits below the shipped brief's 80%, because much of this code drives git and files.
+
+### Decisions Apart From I/O
+
+A rule reaches the unit layer when its code reads no file, runs no git and starts no process. This is the Humble Object pattern: one function gathers the facts, and a second, pure function decides over them.
+
+- The decision takes records and values, and its cases are unit tests.
+- The gathering function holds no rule. One integration test shows that it reads the real source and passes the facts on.
+- A rule that only a repository or a child process can reach is separated first. Patching the package's own functions is no substitute.
+- The separation is a refactor of the engine: the contract nets print no difference, and it lands before the tests move.
+
 ## Coverage
 
-The shipped runtime is standard-library only, so no coverage tool runs. Coverage is logical, measured by rule and by input shape, never by line or by test count:
+The shipped runtime is standard-library only, so no coverage tool runs. Coverage is semantic: a rule is covered when breaking it fails a test in the suite of the unit that owns it. A test that only mentions the rule covers nothing. The targets are counted by rule and by input shape, never by line or by test count:
 
 | Target | Measure | Current |
 |---|---|---|
-| 100% of reachable route rules | every rule name in the generated route-rule inventory appears in a test name or assertion | 67 of 68; `unroutable-state` is the exhaustive match's fallback and unreachable by construction |
+| 100% of reachable route rules | breaking the rule fails a test in the routing suites | not measured; a test names 67 of the 68 rules in the generated inventory, and `unroutable-state` is unreachable by construction |
 | 100% of battery checks | every check function has a producer test that drives it on a synthetic tree | the lint, confinement, import-boundary, retired-paths, toolchain-pin, prose, and tools/eval sub-suite checks |
 | 100% of decoders | every reader of agent-written input has a test per input shape in [Adversarial Inputs](#adversarial-inputs) | every decoder the design's threat-model table names has its own suite; no gate counts shapes |
 
-A rule the inventory lists and no test names is untested, whatever the line count says. The remaining check functions, the rendered-parity, content-invariant, and sample steps, run against the real tree on every battery invocation; nothing drives them on a synthetic one.
+A rule the inventory lists and no test names is untested. A rule a test names is covered only once a planted defect shows it. The remaining check functions, the rendered-parity, content-invariant, and sample steps, run against the real tree on every battery invocation; nothing drives them on a synthetic one.
+
+### Mutation Testing
+
+Whether two tests overlap is decided by the defects they catch, never by their names. The check runs before a test is removed or moved, and on a rule that changed:
+
+1. Plant one defect at a time in the code the test covers: a condition negated, a branch never taken, a result dropped.
+2. Record which tests fail for each defect, in the old suite and in the new one.
+3. A defect that only the old suite catches gets a test at the lowest layer that can hold it.
+4. A defect that neither suite catches is an open gap when it changes behavior, and it gets a unit test.
+5. A higher test is redundant when lower tests catch every defect it catches. It stays when it is the one test of a connection.
+
+`harness/mutation-check.py` plants the defects of step 1 in a scratch copy of a runtime engine and lists the ones the tests miss. `--against REF` tries those on the tests at a commit and marks what the change lost. It plants no new defect after two minutes unless told otherwise, and the battery never runs it. There is no score to reach: a missed defect that no caller can see needs no test.
 
 ## Mocking Policy
 
@@ -45,7 +72,9 @@ Never patch a function of the package under test, and never assert on how a doub
 
 ## Test Naming
 
-A failure report reads as a broken specification. The class names the subject or scenario as a noun phrase; the method names the outcome as a sentence.
+A failure report reads as a broken specification. The class names the subject or scenario as a noun phrase; the method names the outcome as a sentence. The naming style is inspired by John Ferguson Smart's *JUnit Kung Fu*.
+
+The class is the context, and the method is what holds in it. Class and method read together as one statement, so the method does not repeat the class. `WriteGate` with `test_a_rename_outside_the_tree_is_refused` tells a reader what broke without opening the file.
 
 | Element | Convention | Example |
 |---|---|---|
@@ -55,7 +84,11 @@ A failure report reads as a broken specification. The class names the subject or
 | Method | `test_` plus the outcome in plain words | `test_two_silent_starts_block_as_stalled` |
 | Rule test | the method states the outcome and its body asserts the route rule or check name it pins | `test_an_unknown_abort_reason_escalates`, asserting `abort-unknown` |
 
-A suite groups its tests by the subject a class names: one class per check, rule family, or scenario, so a report reads by subject. No `Test`-prefixed class and no topic-shaped method name (`test_ordering`, `test_invalid`) remains under `harness/`, `tools/`, or `evals/`; every class is a bare noun phrase and every method names an outcome.
+The bash end-to-end suites follow the same style. Each check hands its helper one sentence that states the outcome, as in `expect "a former name still calls its verb"`. A failure prints that sentence.
+
+A suite groups its tests by the subject a class names: one class per check, rule family, or scenario, so a report reads by subject. A method name says what is true, not what is looked at: `test_a_folder_without_commits_has_no_head`, never `test_head_commit`.
+
+Battery step 1j holds the part a scan can judge under `harness/`, `tools/`, and `evals/`. It reads every module of the test trees and follows a base imported by name across files. It refuses a `Test` affix, a leading article, a fixture base without the `Case` suffix, a `Case` class that carries tests, and a method name of one or two words. Whether a longer name states an outcome is the reviewer's question.
 
 ## Test Data
 
@@ -83,6 +116,20 @@ The battery runs every suite on every edit, so an unnecessary test is a recurrin
 - **Whole-render snapshots.** A renderer test asserts the lines that carry the behavior under test. Byte-exact comparison is reserved for contracts whose bytes are the interface: canonical record serialization and generated inventories.
 - **Combinatorial parametrization.** Boundary shapes from [Adversarial Inputs](#adversarial-inputs) appear once each; a cross product of them proves nothing further.
 - **Narration.** No numbered guard list in a suite docstring, no phase comments, no assertion messages restating the assertion. The test names are the list.
+
+## Test Smells
+
+Most names follow Gerard Meszaros, *xUnit Test Patterns*. A review names the smell and its fix:
+
+| Smell | Sign in these suites | Fix |
+|---|---|---|
+| General Fixture | a base class builds files that most of its tests never read | each test builds the minimal world it needs, through named defaults |
+| Test Code Duplication | several suites define the same `git` or `commit` helper | one creation method in the test tree's support module |
+| Eager Test | one test drives several behaviors, and its name covers only one | one test per behavior; an end-to-end test may assert one run's several outputs |
+| Conditional Test Logic | a loop or branch in the test decides what is asserted | a linear body; a simulator the test needs is a unit with its own tests |
+| Slow Test | a rule is proven through a child process or a repository | the decision apart from its I/O, and a unit test |
+| Fragile Test | a rearrangement that keeps behavior fails the test | an assertion at the public seam, with real collaborators |
+| Poor defect localization | one broken rule fails many tests | the rule proven once, at the unit that owns it |
 
 ## Adversarial Inputs
 
@@ -119,7 +166,7 @@ suite_mark = parallel_safe        # every class of the file
 
 
 @parallel_safe                    # one class of an unmarked file
-class ProtectedPaths(CommandFixture): ...
+class ProtectedPaths(CommandCase): ...
 
 
 @parallel_safe(False)             # one class of a marked file that runs in order
@@ -158,9 +205,9 @@ Install-time verification in a consumer runs the exact installed module list, ne
 
 Before a test lands, in this order:
 
-1. Does the name read as an outcome, and does it contain the rule it pins?
+1. Does the name read as an outcome, and does the body assert the rule it pins?
 2. Is every value named by role, declared irrelevant, or derived from an input?
 3. Is the world built from real records and real files, with a double only at a process, tool, or clock boundary?
 4. Does the test assert logic this unit adds, at the level that owns it, never a collaborator's case table?
-5. Is the body linear: no branching, no loops, no try/except around the act?
-6. Would deleting the test leave a rule in the inventory unnamed? If not, the test is redundant.
+5. Is the body linear: no branching, no loops, no try/except around the act? A `subTest` loop over cases of one outcome is a table, not a loop.
+6. Which defect does this test catch that no other test catches? Without one, the test is redundant, unless it is the one test of a connection.

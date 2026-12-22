@@ -26,7 +26,7 @@ def _git_version() -> tuple[int, int]:
     shutil.which("git") is None or _git_version() < (2, 45),
     "git 2.45 or later required: the rehearsal refuses an older git",
 )
-class ARehearsal(unittest.TestCase):
+class Rehearsal(unittest.TestCase):
     """A range of three commits over two files: a change, another file, a fix of the change."""
 
     def setUp(self):
@@ -313,7 +313,7 @@ class ARehearsal(unittest.TestCase):
 
 
 @unittest.skipIf(shutil.which("git") is None, "git required")
-class AnOlderGit(unittest.TestCase):
+class OlderGit(unittest.TestCase):
     """A git that names version 2.44, first on the PATH."""
 
     def test_the_rehearsal_is_refused(self):

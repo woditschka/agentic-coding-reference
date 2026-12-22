@@ -98,7 +98,7 @@ def write_folder(
     return folder
 
 
-class RunsDir(unittest.TestCase):
+class RunsDirCase(unittest.TestCase):
     """A temp results tree the loader and the views read in place of the recorded one."""
 
     def setUp(self) -> None:
@@ -131,7 +131,7 @@ class RunsDir(unittest.TestCase):
         return code, stderr.getvalue()
 
 
-class FolderNameCarriesTheTool(RunsDir):
+class FolderNameCarriesTheTool(RunsDirCase):
     RESULT: dict[str, Any] = {"status": "complete"}  # noqa: RUF012
 
     def test_a_folder_named_for_its_manifests_tool_loads(self) -> None:
@@ -244,7 +244,7 @@ class HowARunEnded(unittest.TestCase):
         self.assertIsNone(run_outcome("complete", None))
 
 
-class OutcomeOnTheLoadedRun(RunsDir):
+class OutcomeOnTheLoadedRun(RunsDirCase):
     def test_the_results_own_word_is_kept(self) -> None:
         write_folder(
             self.runs_dir, a_manifest("vibe"), {"status": "timeout", "outcome": "cut"}
@@ -478,7 +478,7 @@ class TrendStaysWithClaudeCode(unittest.TestCase):
         )
 
 
-class ReviewCountsOnTheLoadedRun(RunsDir):
+class ReviewCountsOnTheLoadedRun(RunsDirCase):
     def loaded(self, *records: dict[str, Any]) -> Run:
         folder = write_folder(
             self.runs_dir, a_manifest("codex"), {"status": "complete"}
@@ -1820,7 +1820,7 @@ class TestingPrinciples(unittest.TestCase):
         self.assertNotIn(summarize.PRINCIPLES_HEADING, page)
 
 
-class ToolsPageOnDisk(RunsDir):
+class ToolsPageOnDisk(RunsDirCase):
     def test_the_page_is_written_beside_the_trend(self) -> None:
         write_folder(self.runs_dir, a_manifest("codex"), {"status": "complete"})
 

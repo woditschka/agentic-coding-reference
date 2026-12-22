@@ -3,6 +3,7 @@
 
 import itertools
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -91,7 +92,7 @@ class TreePlan(unittest.TestCase):
             }
         )
         self.assertEqual(
-            [(j.argv[3:], j.parallel, j.tests) for j in jobs],
+            [(j.argv[4:], j.parallel, j.tests) for j in jobs],
             [
                 (("tests.b.Plain", "tests.c.Other"), False, 7),
                 (("tests.a.Slow",), True, 3),
@@ -208,6 +209,49 @@ class Tally(unittest.TestCase):
         )
         self.assertEqual([label for label, _ in outcome.failures], ["serial", "beside"])
         self.assertIn("beside broke", outcome.failures[1][1])
+
+
+class ProcessCounts(unittest.TestCase):
+    """The tests that start a process, as each job's own count adds up."""
+
+    def starting(self, *stderr):
+        jobs = [job(str(n), parallel=False) for n in range(len(stderr))]
+        done = {
+            str(n): subprocess.CompletedProcess([], 0, stdout="", stderr=text)
+            for n, text in enumerate(stderr)
+        }
+        return suite_runner.run_jobs(
+            jobs, workers=SOME_CORES, run=lambda argv, _cwd: done[argv[1]]
+        ).starting
+
+    def test_the_counts_of_all_jobs_are_summed(self):
+        self.assertEqual(
+            self.starting(
+                "Started a process: 2 tests\n", "Started a process: 3 tests\n"
+            ),
+            5,
+        )
+
+    def test_a_job_without_a_count_leaves_the_sum_unknown(self):
+        self.assertIsNone(self.starting("Started a process: 2 tests\n", "Ran 1 test\n"))
+
+    def test_a_test_counts_once_however_many_processes_it_starts(self):
+        script = Path(tempfile.mkdtemp()) / "test_x.py"
+        self.addCleanup(shutil.rmtree, script.parent)
+        script.write_text(
+            "import subprocess, sys, unittest\n"
+            "class Starts(unittest.TestCase):\n"
+            "    def test_two_processes_end(self):\n"
+            "        for _ in range(2):\n"
+            "            subprocess.run([sys.executable, '-c', ''], check=True)\n"
+            "    def test_nothing_is_started(self): ...\n"
+            "unittest.main()\n"
+        )
+        (only,) = suite_runner.script_jobs([script], script.parent)
+
+        outcome = suite_runner.run_jobs([only], workers=1)
+
+        self.assertEqual((outcome.ran, outcome.starting), (2, 1))
 
 
 class Times(unittest.TestCase):

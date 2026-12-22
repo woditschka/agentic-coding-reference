@@ -28,6 +28,8 @@ from verify_harness.text import HERE, ROOT, read_text, rel
 # Control bytes minus newline and tab, stripped from subprocess output before
 # the battery re-prints it.
 _CTRL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+# The most tests of each suite that may start a process.
+PYRAMID_LIMITS = HERE / "pyramid-limits.toml"
 DISCOVER = (sys.executable, "-m", "unittest", "discover", "-s", "tests", "-t", ".")
 SCRIPT_SUITE_FLOOR = 16
 # The branches harness/release-branch.sh generates from a release tag.
@@ -351,7 +353,7 @@ def check_unit_suites(b: Battery) -> None:
     for script, output in outcome.failures:
         b.fail(f"{rel(script)} did not pass:")
         b.show_fail(_printable(output))
-    if not outcome.failures:
+    if not outcome.failures and _holds_pyramid(b, "harness/tests", outcome):
         b.record_pass(f"{len(suites)} suites pass")
 
 
@@ -639,15 +641,51 @@ def _tree_outcome_passes(b: Battery, label: str, outcome: Outcome) -> str | None
     return str(outcome.ran)
 
 
+def pyramid_problem(label: str, outcome: Outcome, limits: dict[str, int]) -> str | None:
+    """Say how a suite breaks its limit of tests that start a process; None when it holds it."""
+    if outcome.starting is None:
+        return f"{label}: a job printed no count of the tests that start a process"
+    limit = limits.get(label)
+    if limit is None:
+        return f"{label} has no limit in {rel(PYRAMID_LIMITS)}; it has {outcome.starting} tests that start a process"
+    if outcome.starting > limit:
+        return (
+            f"{label}: {outcome.starting} tests start a process, the limit is {limit}. "
+            "Fix: test the rule apart from its I/O, or remove a higher test a lower "
+            f"one covers. Raising the limit in {rel(PYRAMID_LIMITS)} needs its reason there"
+        )
+    return None
+
+
+def _holds_pyramid(b: Battery, label: str, outcome: Outcome) -> bool:
+    """Hold one suite to its limit, and print its share and any room the limit leaves."""
+    limits = tomllib.loads(read_text(PYRAMID_LIMITS))["starts-a-process"]
+    problem = pyramid_problem(label, outcome, limits)
+    if problem is not None:
+        b.fail(problem)
+        return False
+    share = round(100 * (outcome.starting or 0) / outcome.ran)
+    room = limits[label] - (outcome.starting or 0)
+    hint = f"; {room} below the limit on this machine" if room else ""
+    print(f"  {label}: {share}% of {outcome.ran} tests start a process{hint}")
+    return True
+
+
 def _tree_suite_passes(b: Battery, cwd: Path, label: str) -> str | None:
     """Run a discovery tree through the suite runner, returning the test count or None on failure."""
     jobs = tree_jobs(cwd)
     if jobs is None:
         # The classes could not be listed, a failed import among the causes;
         # plain discovery runs the tree and reports what is wrong with it.
-        print(f"  {label}: the classes could not be listed; run in order")
+        print(
+            f"  {label}: the classes could not be listed; run in order, with no process count"
+        )
         return _discovered_suite_passes(b, cwd, label)
-    return _tree_outcome_passes(b, label, run_jobs(jobs, workers=worker_count()))
+    outcome = run_jobs(jobs, workers=worker_count())
+    ran = _tree_outcome_passes(b, label, outcome)
+    if ran is None or not _holds_pyramid(b, label, outcome):
+        return None
+    return ran
 
 
 def _toolboxes() -> list[Path]:

@@ -1,6 +1,6 @@
 # Documentation Standards Ship as Runtime, With a Budget, Provenance, and Stack Fragments
 
-**Status:** Accepted
+**Status:** Accepted (the empty testing and Go slots filled by [2026-12-22](2026-12-22-a-test-is-judged-by-the-defects-it-catches.md))
 
 ## Context
 

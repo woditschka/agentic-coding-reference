@@ -37,6 +37,9 @@ MARK_NAME = "parallel_safe"
 CLASS_MARK = "PARALLEL_SAFE"
 FILE_MARK = "suite_mark"
 RAN = re.compile(r"^Ran (\d+) tests?", re.MULTILINE)
+STARTED = re.compile(r"^Started a process: (\d+) tests", re.MULTILINE)
+# Runs a suite as Python would and adds the count of tests that start a process.
+COUNTED = (sys.executable, str(Path(__file__).resolve().parent / "counted_suite.py"))
 # A listed class name becomes an argument of the job's command, so it is held
 # to a dotted Python name; anything else could be read as an option.
 CLASS_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*")
@@ -106,6 +109,8 @@ class Outcome:
     # Each job's own time, and the time the whole run took from start to end.
     times: tuple[JobTime, ...] = ()
     wall: float = 0.0
+    # The tests that started a process; None when a job printed no count.
+    starting: int | None = None
 
     def dropped(self) -> bool:
         """Say whether the jobs ran another number of tests than discovery listed."""
@@ -173,7 +178,7 @@ def script_jobs(scripts: Sequence[Path], cwd: Path) -> list[Job]:
     return [
         Job(
             label=str(script),
-            argv=(sys.executable, str(script)),
+            argv=(*COUNTED, str(script)),
             cwd=cwd,
             parallel=is_marked(script.read_text(encoding="utf-8")),
         )
@@ -216,7 +221,7 @@ def plan_tree(listing: str, cwd: Path) -> list[Job] | None:
     classes = _listed_classes(listing)
     if classes is None:
         return None
-    unittest_argv = (sys.executable, "-m", "unittest")
+    unittest_argv = (*COUNTED, "-m", "unittest")
     unmarked = [(name, tests) for name, tests, marked in classes if not marked]
     jobs = []
     if unmarked:
@@ -255,6 +260,7 @@ def tally(
 ) -> Outcome:
     """Sum what the finished jobs printed: the tests run, each failure's output, and each job's seconds."""
     ran = 0
+    starting: int | None = 0
     failures = []
     times = []
     # The serial jobs come first and each group keeps its order, so a failure
@@ -266,6 +272,10 @@ def tally(
         # a test that echoes another run's output comes before it.
         counted = RAN.findall(process.stderr)
         ran += int(counted[-1]) if counted else 0
+        started = STARTED.findall(process.stderr)
+        starting = (
+            starting + int(started[-1]) if started and starting is not None else None
+        )
         # A time holds no process output: the battery writes it to a record.
         times.append(
             JobTime(
@@ -286,6 +296,7 @@ def tally(
         failures=tuple(failures),
         times=tuple(times),
         wall=result.seconds,
+        starting=starting,
     )
 
 

@@ -19,7 +19,7 @@ HOOK = "#!/bin/sh\ntouch ../hook-ran\n"
 
 
 @unittest.skipIf(shutil.which("git") is None, "git required")
-class ARehearsedCommit(unittest.TestCase):
+class RehearsedCommit(unittest.TestCase):
     """A repository with one commit on main and one commit no ref reaches."""
 
     def setUp(self):

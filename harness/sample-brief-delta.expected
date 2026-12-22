@@ -1,0 +1,43 @@
+# The judged lines by which a sample's architecture, security and testing briefs
+# differ from what an install writes for its stack. Verify-harness step 3c
+# compares line by line, without order, and ignores the date stamp. The
+# Language Realization section is held to its fragment by the same step.
+#   - a line of the template the sample lacks    + a line only the sample carries
+# A template change reaches every sample, or its line is judged here. A rule
+# every project of a stack needs belongs in the template or the stack's fragment.
+samples/go/docs/architecture-principles.md: +5. **Minimal surface** — prefer `internal/` packages.
+samples/go/docs/architecture-principles.md: +The high-level laws designs are evaluated against. The `design-validation` skill enforces them at triage.
+samples/go/docs/architecture-principles.md: -5. **Minimal surface** — prefer module-internal visibility.
+samples/go/docs/architecture-principles.md: -The high-level laws designs are evaluated against. The `design-validation` skill enforces them at triage. Rewrite the list to fit this project; keep it short and enforceable.
+samples/java-spring-boot/docs/architecture-principles.md: +1. **Pipeline integrity** — the processing pipeline is the backbone; features must fit within it.
+samples/java-spring-boot/docs/architecture-principles.md: +4. **Granular failure** — errors should be as granular as possible.
+samples/java-spring-boot/docs/architecture-principles.md: +5. **Records for data, components for behavior** — keep the data model clean.
+samples/java-spring-boot/docs/architecture-principles.md: +6. **Test-data driven** — every input handling change must work against test data.
+samples/java-spring-boot/docs/architecture-principles.md: +The high-level laws designs are evaluated against. The `design-validation` skill enforces them at triage.
+samples/java-spring-boot/docs/architecture-principles.md: -1. **Security and reliability are emergent** — must be designed in, not retrofitted.
+samples/java-spring-boot/docs/architecture-principles.md: -4. **Layer respect** — features belong in appropriate architectural layers.
+samples/java-spring-boot/docs/architecture-principles.md: -5. **Minimal surface** — prefer module-internal visibility.
+samples/java-spring-boot/docs/architecture-principles.md: -6. **Understandable systems** — if it cannot be reasoned about, it cannot be secured.
+samples/java-spring-boot/docs/architecture-principles.md: -7. **Fail secure** — errors leave the system in a safe state.
+samples/java-spring-boot/docs/architecture-principles.md: -The high-level laws designs are evaluated against. The `design-validation` skill enforces them at triage. Rewrite the list to fit this project; keep it short and enforceable.
+samples/product-workspace/bookstore/docs/architecture-principles.md: +1. **Pipeline integrity** — the processing pipeline is the backbone; features must fit within it.
+samples/product-workspace/bookstore/docs/architecture-principles.md: +4. **Granular failure** — errors should be as granular as possible.
+samples/product-workspace/bookstore/docs/architecture-principles.md: +5. **Records for data, components for behavior** — keep the data model clean.
+samples/product-workspace/bookstore/docs/architecture-principles.md: +6. **Test-data driven** — every input handling change must work against test data.
+samples/product-workspace/bookstore/docs/architecture-principles.md: +The high-level laws designs are evaluated against. The `design-validation` skill enforces them at triage.
+samples/product-workspace/bookstore/docs/architecture-principles.md: -1. **Security and reliability are emergent** — must be designed in, not retrofitted.
+samples/product-workspace/bookstore/docs/architecture-principles.md: -4. **Layer respect** — features belong in appropriate architectural layers.
+samples/product-workspace/bookstore/docs/architecture-principles.md: -5. **Minimal surface** — prefer module-internal visibility.
+samples/product-workspace/bookstore/docs/architecture-principles.md: -6. **Understandable systems** — if it cannot be reasoned about, it cannot be secured.
+samples/product-workspace/bookstore/docs/architecture-principles.md: -7. **Fail secure** — errors leave the system in a safe state.
+samples/product-workspace/bookstore/docs/architecture-principles.md: -The high-level laws designs are evaluated against. The `design-validation` skill enforces them at triage. Rewrite the list to fit this project; keep it short and enforceable.
+samples/product-workspace/bookstore/docs/security-principles.md: +- No dependency scanner runs in any member's build; the versions come from Spring Boot's BOM and the `upgrade-deps` skill checks them against upstream.
+samples/product-workspace/bookstore/docs/security-principles.md: +- Transport security is not configured (NG-2).
+samples/product-workspace/bookstore/docs/security-principles.md: +The product's trust boundaries run between its members, so this section states them; a member adds a brief of its own only where it has a boundary of its own.
+samples/product-workspace/bookstore/docs/security-principles.md: +| Boundary | Class at risk | Control |
+samples/product-workspace/bookstore/docs/security-principles.md: +| The catalog contract, consumer side | Untrusted response content and a hostile or absent peer | The mapper validates each book into a domain value; deadline, retry, and concurrency limit bound the call |
+samples/product-workspace/bookstore/docs/security-principles.md: +| The catalog contract, provider side | Untrusted request shape | The generated stubs reject a malformed message before the endpoint runs; the endpoint reads no request field |
+samples/product-workspace/bookstore/docs/security-principles.md: +| The page's HTTP surface | Injection through rendered values | Thymeleaf escapes every rendered value; the page renders domain records, never raw wire strings |
+samples/product-workspace/bookstore/docs/security-principles.md: +|---|---|---|
+samples/product-workspace/bookstore/docs/security-principles.md: -Checks the project does not run, and why: an unconfigured dependency scanner, a scan the runtime cannot reach. A reviewer states a listed gap in one clause and raises nothing for it. A gap not listed here is a finding; the `security-checks` skill says how it is raised and how it reaches this list.
+samples/product-workspace/bookstore/docs/security-principles.md: -Specialize this section to the stack with state-of-the-art, high-bar defaults, derived from the project's own dependency policy and threat model (`docs/system-design.md`): the concrete vulnerability classes that matter here, the principle each puts at risk, and the current best-practice control that prevents it. These defaults are the bar a change starts from, not a floor to argue down. Keep it to the classes a reviewer would actually flag; the `security-checks` skill holds the exhaustive checklist.

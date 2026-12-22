@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tomllib
 from dataclasses import dataclass
+from os.path import commonprefix
 from pathlib import Path
 
 from verify_harness.battery import Battery, shell_scripts
@@ -438,6 +439,8 @@ VERIFY_HARNESS_ALLOWED: dict[str, set[str]] = {
     # The annotation probe runs as a subprocess on the shipped tree, so a
     # shipped module never sees the checker.
     "probe_annotations.py": set(),
+    # The counting launcher runs as a suite's own process.
+    "counted_suite.py": set(),
     "checks/sync.py": {"verify_harness.battery", "verify_harness.text"},
     "checks/suites.py": {
         "verify_harness.battery",
@@ -931,6 +934,127 @@ def check_annotation_evaluation(b: Battery) -> None:
         b.fail(f"an annotation in the shipped runtime does not evaluate:\n    {detail}")
         return
     b.record_pass(proc.stdout.strip())
+
+
+TEST_NAME_TARGETS = ("harness", "tools", "evals")
+_TEST_AFFIX = re.compile(r"^Tests?(?=[A-Z]|$)|Tests?$")
+# A capital and a lower-case letter after the article, so ADRIndex is no article.
+_LEADING_ARTICLE = re.compile(r"^(?:A|An|The)[A-Z][a-z]")
+FEWEST_OUTCOME_WORDS = 3
+
+
+def test_name_problems(modules: dict[str, str]) -> list[str]:
+    """List the names in a test tree's modules, by path, that break the naming rules a scan can judge."""
+    nodes = {path: list(ast.walk(ast.parse(text))) for path, text in modules.items()}
+    classes = {
+        (path, node.name): node
+        for path, found in nodes.items()
+        for node in found
+        if isinstance(node, ast.ClassDef)
+    }
+    imports = {path: _imported_names(found) for path, found in nodes.items()}
+    parents = {
+        key: _parents(key[0], node, imports[key[0]], classes)
+        for key, node in classes.items()
+    }
+    inherited = {parent for found in parents.values() for parent in found}
+    problems = []
+    for key, node in classes.items():
+        methods = _test_methods(node)
+        if methods:
+            found = _test_class_problems(node, methods)
+        elif (
+            key in inherited
+            and not node.name.endswith("Case")
+            and _is_test_case(key, classes, parents)
+        ):
+            found = [f"{node.lineno}: fixture base {node.name} does not end in Case"]
+        else:
+            found = []
+        problems += [f"{key[0]}:{problem}" for problem in found]
+    return problems
+
+
+TestMethod = ast.FunctionDef | ast.AsyncFunctionDef
+
+
+def _imported_names(nodes: list[ast.AST]) -> dict[str, tuple[str, str]]:
+    """Map each name a module imports to the file stem and the name it comes from."""
+    return {
+        alias.asname or alias.name: ((n.module or "").rsplit(".", 1)[-1], alias.name)
+        for n in nodes
+        if isinstance(n, ast.ImportFrom)
+        for alias in n.names
+    }
+
+
+def _parents(
+    path: str,
+    node: ast.ClassDef,
+    imported: dict[str, tuple[str, str]],
+    classes: dict[tuple[str, str], ast.ClassDef],
+) -> list[tuple[str, str]]:
+    """Return the scanned classes a class inherits: from its own module, else from the one its import names."""
+    found = []
+    for base in node.bases:
+        if not isinstance(base, ast.Name):
+            continue
+        stem, name = imported.get(base.id, (Path(path).stem, base.id))
+        named = [k for k in classes if k[1] == name and Path(k[0]).stem == stem]
+        # Two trees may hold a support module of one name; the nearest is meant.
+        if named:
+            found.append(max(named, key=lambda k: len(commonprefix((k[0], path)))))
+    return found
+
+
+def _is_test_case(
+    key: tuple[str, str],
+    classes: dict[tuple[str, str], ast.ClassDef],
+    parents: dict[tuple[str, str], list[tuple[str, str]]],
+) -> bool:
+    """Return whether a class descends from unittest's TestCase through the scanned classes."""
+    if any(ast.unparse(base).endswith("TestCase") for base in classes[key].bases):
+        return True
+    return any(_is_test_case(p, classes, parents) for p in parents[key] if p != key)
+
+
+def _test_methods(c: ast.ClassDef) -> list[TestMethod]:
+    """Return the test methods a class defines itself."""
+    return [
+        n for n in c.body if isinstance(n, TestMethod) and n.name.startswith("test")
+    ]
+
+
+def _test_class_problems(c: ast.ClassDef, methods: list[TestMethod]) -> list[str]:
+    """List what is wrong with the name of a class that carries tests, and with its methods' names."""
+    problems = []
+    if _TEST_AFFIX.search(c.name):
+        problems.append(f"{c.lineno}: class {c.name} carries a Test affix")
+    if _LEADING_ARTICLE.match(c.name):
+        problems.append(f"{c.lineno}: class {c.name} starts with an article")
+    if c.name.endswith("Case"):
+        problems.append(f"{c.lineno}: class {c.name} is named a base and carries tests")
+    problems += [
+        f"{m.lineno}: {c.name}.{m.name} names a topic, not an outcome"
+        for m in methods
+        if len(m.name.split("_")) - 1 < FEWEST_OUTCOME_WORDS
+    ]
+    return problems
+
+
+def check_test_names(b: Battery) -> None:
+    """Hold the names of the Python tests to the testing brief's naming rules."""
+    b.note("test names")
+    problems = []
+    for target in TEST_NAME_TARGETS:
+        modules = {
+            rel(file): read_text(file)
+            for file in sorted((ROOT / target).rglob("*.py"))
+            if (file.name.startswith("test_") or "tests" in file.parts)
+            and not any(p in ("__pycache__", ".runs") for p in file.parts)
+        }
+        problems += test_name_problems(modules)
+    b.report(problems, "every scanned test name fits the brief")
 
 
 def check_python_syntax(b: Battery) -> None:

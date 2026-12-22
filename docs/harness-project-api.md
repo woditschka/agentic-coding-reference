@@ -86,7 +86,7 @@ Terms used in `prd.md` and `system-design.md` match the canonical spellings here
 | `## Test Pyramid` | Distribution across test levels, with rationale | Numeric ratios present |
 | `## Mocking Policy` | When test doubles are permitted, as an ordered preference | — |
 | `## Test Naming` | The naming school, with examples | — |
-| `## Coverage` | What is measured and why the target is sufficient | Numeric target present |
+| `## Coverage` | What is measured and what a covered rule is | — |
 
 ### `architecture-principles.md`
 

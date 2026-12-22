@@ -9,7 +9,7 @@ import unittest
 from agent_dev_profiles import PROFILES
 
 from tests.marks import parallel_safe
-from tests.support import COMMANDS, TOOLS_DIR, CommandFixture
+from tests.support import COMMANDS, TOOLS_DIR, CommandCase
 
 # Every test here writes only under its own temporary folder and reads the
 # source checkout, so the battery runs this file's classes side by side.
@@ -25,7 +25,7 @@ OWN_ROOTS = {
 }
 
 
-class ProjectFences(CommandFixture):
+class ProjectFences(CommandCase):
     """The project mounts read-write, so one that is, or contains, a host-run path hands it over."""
 
     def test_a_project_containing_a_data_dir_is_refused_for_both_tools(self):
@@ -103,7 +103,7 @@ class ProjectFences(CommandFixture):
                 self.assertEqual(self.access(command, cwd=parent).returncode, 0)
 
 
-class DataDirFences(CommandFixture):
+class DataDirFences(CommandCase):
     """No session mounts any tool's data dir: it holds host-run code, the login and all state."""
 
     def test_the_other_tools_data_dir_is_refused_read_write_and_read_only(self):
@@ -149,7 +149,7 @@ class DataDirFences(CommandFixture):
                     )
 
 
-class ResolvedMounts(CommandFixture):
+class ResolvedMounts(CommandCase):
     """A fence reads physical paths: a link or a trailing `..` must not walk around it."""
 
     def setUp(self):
@@ -210,7 +210,7 @@ class ResolvedMounts(CommandFixture):
         self.assertNotIn("assets-link", result.stdout)
 
 
-class LinkedFile(CommandFixture):
+class LinkedFile(CommandCase):
     """A link to a file is seen where the link names it; the checks judge its target."""
 
     def link_to(self, target: pathlib.Path) -> pathlib.Path:
@@ -249,7 +249,7 @@ def folds_letter_case(directory: pathlib.Path) -> bool:
         probe.rmdir()
 
 
-class LetterCase(CommandFixture):
+class LetterCasing(CommandCase):
     """Where the filesystem folds letter case, another spelling names the same path."""
 
     def setUp(self):
@@ -291,7 +291,7 @@ class LetterCase(CommandFixture):
         self.assertNotIn("NOTES.TXT", result.stdout)
 
 
-class ConfigFile(CommandFixture):
+class ConfigFile(CommandCase):
     """Claude Code's own config file decides how it runs on the host, like its config directory."""
 
     def test_no_command_mounts_it_writable(self):
@@ -302,7 +302,7 @@ class ConfigFile(CommandFixture):
                 self.assert_refused(result, "may not mount", "~/.claude.json")
 
 
-class SameFile(CommandFixture):
+class SameFile(CommandCase):
     """A fence compares the file itself, since a spelling is not the only name a file has."""
 
     def setUp(self):
@@ -336,7 +336,7 @@ class SameFile(CommandFixture):
                 self.assert_refused(result, "may not mount", "~/.claude.json")
 
 
-class StateRootParents(CommandFixture):
+class StateRootParents(CommandCase):
     """A state root's parent directory is the session's own tmpfs; no mount lands on it."""
 
     def test_a_mount_at_a_nested_roots_parent_is_refused(self):
@@ -352,7 +352,7 @@ class StateRootParents(CommandFixture):
         self.assertEqual(result.returncode, 0, result.stderr)
 
 
-class TakenDestinations(CommandFixture):
+class TakenDestinations(CommandCase):
     """A path the session already mounts takes no second mount."""
 
     def test_the_project_directory_is_refused_read_only(self):
@@ -391,7 +391,7 @@ class TakenDestinations(CommandFixture):
         self.assertEqual(result.returncode, 0, result.stderr)
 
 
-class SymlinkedConfigDirectory(CommandFixture):
+class SymlinkedConfigDirectory(CommandCase):
     """Dotfile managers link ~/.config elsewhere; the fences read through the link."""
 
     def setUp(self):
@@ -429,7 +429,7 @@ class SymlinkedConfigDirectory(CommandFixture):
         self.assert_refused(result, "not inside")
 
 
-class ProtectedPaths(CommandFixture):
+class ProtectedPaths(CommandCase):
     """Every tool's host config is shareable read-only and never writable, from either tool."""
 
     def setUp(self):
@@ -502,7 +502,7 @@ class ProtectedPaths(CommandFixture):
         self.assert_refused(result, "~/.agents decides how vibe runs")
 
 
-class HostRunCode(CommandFixture):
+class HostRunCode(CommandCase):
     """What runs on the host is never writable from a session."""
 
     def setUp(self):

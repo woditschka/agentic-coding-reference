@@ -1,0 +1,70 @@
+How this project realizes the brief in Java with JUnit and AssertJ.
+
+### Naming in Java
+
+The style is behavior-driven and inspired by John Ferguson Smart's *JUnit Kung Fu*. The class names the scenario and the method names the outcome:
+
+| Test Type | Naming Convention |
+|-----------|-------------------|
+| Unit test class | `WhenYou{Action}` |
+| Integration test class | `{Feature}IT` |
+| Test method, parameterized or not | `the{Subject}Should{Outcome}()` |
+
+### Java Test Idioms
+
+| Principle | Realization |
+|-----------|-------------|
+| Assertions | AssertJ only: `assertThat(actual).isEqualTo(expected)`, never JUnit's `assertEquals` or `assertTrue` |
+| Whole-object comparison | A record against a record; `usingRecursiveComparison().ignoringFields(...)` where an id or timestamp is generated |
+| Collections | `containsExactly`, `extracting`, `singleElement`, `allSatisfy`; no index access, no loop |
+| Exceptions | `assertThatThrownBy(...)` |
+| Amounts | `isEqualByComparingTo` for a lone `BigDecimal`, since `equals` also compares the scale |
+| Data-driven tests | `@ParameterizedTest` with `@CsvSource`; the method name covers every row |
+| Repeated checks | AssertJ's own vocabulary first; a custom assertion class at the third repeat |
+| Cleanup | `@TempDir` for files; a persistent object is registered when it is created, and one shared `@AfterEach` deletes in reverse order, children before parents |
+
+### Worked Example in Java
+
+The step-by-step form is inspired by Gerard Meszaros, *xUnit Test Patterns*. A library charges a fee for each day a loan is late. The first draft of its test:
+
+```java
+@Test
+void testFee() {
+    Loan loan = new Loan("Ada", "978-3", LocalDate.of(2026, 3, 1));
+    Fee fee = loan.feeAt(LocalDate.of(2026, 3, 18));
+    if (fee.days() > 0) {
+        assertEquals(3, fee.days());
+        assertEquals(new BigDecimal("1.50"), fee.amount());
+    }
+}
+```
+
+The steps to the bar:
+
+1. Name the scenario and the outcome: `testFee` becomes `WhenYouReturnALoanLate` and `theFeeShouldChargeEachDayLate`.
+2. Remove the branch: no `if` around the assertions.
+3. Hide what does not matter: borrower, book and start move into `aLoan()`.
+4. Name what matters: the return date becomes the due date plus `DAYS_LATE`.
+5. Derive the expectation: `1.50` becomes the daily rate times `DAYS_LATE`.
+6. Compare the whole value: one `Fee` against one `Fee`.
+
+```java
+class WhenYouReturnALoanLate {
+    @Test
+    void theFeeShouldChargeEachDayLate() {
+        final int DAYS_LATE = 3;
+        Loan loan = aLoan();
+
+        Fee fee = loan.feeAt(loan.dueDate().plusDays(DAYS_LATE));
+
+        assertThat(fee).isEqualTo(
+            new Fee(DAYS_LATE, Loan.DAILY_RATE.multiply(BigDecimal.valueOf(DAYS_LATE))));
+    }
+
+    private static Loan aLoan() {
+        return new Loan(SOME_BORROWER, SOME_BOOK, SOME_START);
+    }
+}
+```
+
+The rule needs no Spring context, no database and no clock, so this is a unit test. The controller that returns the fee keeps one test, which shows that it asks the loan.

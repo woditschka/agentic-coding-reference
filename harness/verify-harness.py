@@ -12,7 +12,7 @@ re-enumerating:
   1g import boundaries (scripts)         3j  route-rule inventory sync
   1h no-network egress (glue)            3k  retired-paths manifest
   1i confined writes (glue)              3l  adr-index sync
-                                         3m  gitignore-block sync
+  1j test names (testing brief)          3m  gitignore-block sync
                                          3n  shipped prose self-containment
                                          3o  runtime-number-free prose
                                          3p  enforcer tactic pin (stack skills)
@@ -104,6 +104,7 @@ from verify_harness.checks.lint import (  # noqa: E402
     check_ruff_lint,
     check_shellcheck,
     check_stdlib_only,
+    check_test_names,
 )
 from verify_harness.checks.suites import (  # noqa: E402
     check_build_file_refs,
@@ -211,6 +212,7 @@ def _run_steps(b: Battery) -> None:
     check_import_boundaries(b)
     check_no_network(b)
     check_confined_writes(b)
+    check_test_names(b)
     check_python_syntax(b)
     check_annotation_evaluation(b)
     check_agent_body_parity(b)

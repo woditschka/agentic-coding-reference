@@ -10,7 +10,7 @@ This document carries the tactical pattern catalog this project builds with. It 
 The high-level laws designs are evaluated against. The `design-validation` skill enforces them at triage.
 
 1. **Pipeline integrity** — the processing pipeline is the backbone; features must fit within it.
-2. **Consistency over novelty** — match existing patterns unless there is a compelling reason.
+2. **Consistency over novelty** — match existing patterns unless there is a compelling reason. A security law is always that reason: a neighbor's weakness is never a pattern to match.
 3. **Explicit dependencies** — every integration point documented.
 4. **Granular failure** — errors should be as granular as possible.
 5. **Records for data, components for behavior** — keep the data model clean.

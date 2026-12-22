@@ -51,7 +51,7 @@ def tool_calls(reading: Any) -> list[ToolCall]:
     return [event for event in reading.events if isinstance(event, ToolCall)]
 
 
-class Folder(unittest.TestCase):
+class FolderCase(unittest.TestCase):
     """A temporary folder the test owns."""
 
     def setUp(self) -> None:
@@ -59,7 +59,7 @@ class Folder(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.folder)
 
 
-class SessionRecordFiles(Folder):
+class SessionRecordFiles(FolderCase):
     def test_a_missing_file_yields_no_line(self) -> None:
         self.assertEqual(
             list(session_records.object_lines(self.folder / "none.jsonl")), []
@@ -143,7 +143,7 @@ def a_tool_use(use: str, name: str, **tool_input: str) -> dict[str, Any]:
     return {"type": "tool_use", "id": use, "name": name, "input": tool_input}
 
 
-class ClaudeTranscript(Folder):
+class ClaudeTranscript(FolderCase):
     def read(self, records: list[dict[str, Any]], name: str = "root.jsonl") -> Any:
         return claude_reading([write_lines(self.folder / name, records)])
 
@@ -270,7 +270,7 @@ def a_codex_usage(thread: str, when: float, output: int = 40) -> dict[str, Any]:
     return {"type": "token_usage_record", "timestamp": at(when), "payload": payload}
 
 
-class CodexThreadFile(Folder):
+class CodexThreadFile(FolderCase):
     def read(self, records: list[dict[str, Any]]) -> Any:
         return codex_reading([write_lines(self.folder / "rollout-a.jsonl", records)])
 
@@ -445,7 +445,7 @@ def a_journal_request(
     ]
 
 
-class VibeStore(Folder):
+class VibeStore(FolderCase):
     def session(self, name: str, entries: list[dict[str, Any]], **stated: str) -> Path:
         folder = self.folder / name
         (folder / "chunks").mkdir(parents=True)
@@ -761,7 +761,7 @@ class VibeStore(Folder):
         )
 
 
-class RunningJournal(Folder):
+class RunningJournal(FolderCase):
     """A store with one session's journal folder, and a watch polled by the test."""
 
     def setUp(self) -> None:

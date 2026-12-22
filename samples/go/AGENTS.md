@@ -233,7 +233,7 @@ Follow [Google Go Testing Best Practices](https://google.github.io/styleguide/go
 - **Test helpers**: Mark with `t.Helper()`, use `t.Cleanup()` for teardown
 - **No assertion libraries**: Use standard comparisons, not testify/assert
 - **Mocking policy**: Real implementations > stubs > mocks; mock only at system boundaries
-- **Coverage**: target and scope defined in [`docs/testing-principles.md`](docs/testing-principles.md#coverage)
+- **Coverage**: measured by behavior, as defined in [`docs/testing-principles.md`](docs/testing-principles.md#coverage)
 
 ## Scratch Directory
 

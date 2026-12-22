@@ -41,7 +41,7 @@ def project_key(path: pathlib.Path) -> str:
     return project_shadow_key(str(path))
 
 
-class OpenCodeLauncher(unittest.TestCase):
+class OpenCodeLauncherCase(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -104,7 +104,7 @@ class OpenCodeLauncher(unittest.TestCase):
         return table
 
 
-class Plan(OpenCodeLauncher):
+class Plan(OpenCodeLauncherCase):
     def test_config_state_cache_and_claude_are_discarded_with_the_session(self):
         rows = self.rows(self.access())
         for path in (
@@ -189,7 +189,7 @@ class Plan(OpenCodeLauncher):
         self.assertNotIn("allow  opencode.ai\n", self.access().stdout)
 
 
-class FirstRun(OpenCodeLauncher):
+class FirstRun(OpenCodeLauncherCase):
     """The login lives in the project's data shadow, so each project starts without one."""
 
     def test_an_empty_project_shadow_prints_the_login_and_allow_list_hint(self):
@@ -208,7 +208,7 @@ class FirstRun(OpenCodeLauncher):
         self.assertNotIn("first run", self.access("--ow").stderr)
 
 
-class ProjectShadowKeys(OpenCodeLauncher):
+class ProjectShadowKeys(OpenCodeLauncherCase):
     def test_paths_a_character_replacing_key_would_merge_get_separate_shadows(self):
         # /x/a-b and /x/a/b both became -x-a-b under the old key, sharing a login.
         flat = self.tmp / "a-b"
@@ -222,7 +222,7 @@ class ProjectShadowKeys(OpenCodeLauncher):
         self.assertEqual(len(notes), 2)
 
 
-class OwPlan(OpenCodeLauncher):
+class OwPlan(OpenCodeLauncherCase):
     def test_the_plan_names_the_chat_path_and_the_map(self):
         self.write_policy(OW_TABLE)
         result = self.access("--ow")
@@ -268,7 +268,7 @@ class OwPlan(OpenCodeLauncher):
         self.assertIn("[telemetry]", result.stderr)
 
 
-class Fences(OpenCodeLauncher):
+class Fences(OpenCodeLauncherCase):
     def assert_refused(self, result, *needles: str):
         self.assertNotEqual(result.returncode, 0)
         for needle in ("may not mount", *needles):
@@ -290,7 +290,7 @@ class Fences(OpenCodeLauncher):
         self.assert_refused(self.access("--rw", str(self.tmp)), "it contains")
 
 
-class Help(OpenCodeLauncher):
+class Help(OpenCodeLauncherCase):
     def test_help_is_the_commands_own_usage_and_needs_no_config(self):
         (self.data / "opencode-dev.toml").write_text("not = = toml")
         result = self.run_command("help")
@@ -301,7 +301,7 @@ class Help(OpenCodeLauncher):
         self.assertNotIn("claude", result.stdout.lower())
 
 
-class Launch(OpenCodeLauncher):
+class Launch(OpenCodeLauncherCase):
     """A launch driven to the session exec against a stub engine and a local listing."""
 
     def setUp(self):

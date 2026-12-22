@@ -163,7 +163,7 @@ Use Grep to search for dangerous code patterns during review:
 |---|---|
 | `append\|concat\|format\|printf\|+.*html\|\.write(` in `src/main/java/` | Unescaped output |
 | `Runtime\|ProcessBuilder\|exec(` in `src/main/java/` | Shell execution |
-| `enableDefaultTyping\|JsonTypeInfo\|WRAPPER_ARRAY` in `src/main/java/` | Unsafe Jackson config |
+| `enableDefaultTyping\|activateDefaultTyping\|setDefaultTyping\|JsonTypeInfo\|WRAPPER_ARRAY` in `src/main/java/` | Unsafe Jackson config |
 | `Files\.\|FileWriter\|FileOutputStream\|BufferedWriter` in `src/main/java/` | File operations |
 | `followLinks\|NOFOLLOW` in `src/main/java/` | Symlink handling |
 | `/tmp/` in `src/main/java/` | System tmp usage (should use `.scratch/tmp/`) |
