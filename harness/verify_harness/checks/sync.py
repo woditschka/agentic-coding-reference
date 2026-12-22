@@ -223,7 +223,7 @@ FRONTMATTER_VOCABULARY: dict[str, frozenset[str]] = {
     COPILOT_AGENTS: frozenset(
         {"name", "description", "tools", "model", "hooks", "mcp-servers", "handoffs"}
     ),
-    # OpenCode 2.4.5, the native agent keys. A file that carries `permissions`
+    # OpenCode 2.6.7, the native agent keys. A file that carries `permissions`
     # is read as native, and a 1.x key in it is ignored with a log warning.
     OPENCODE_AGENTS: frozenset(
         {
@@ -279,7 +279,8 @@ FRONTMATTER_VOCABULARY: dict[str, frozenset[str]] = {
         }
     ),
 }
-# OpenCode 2.4.5, the actions its built-in tools check (permissions page).
+# The actions OpenCode's built-in tools check: the permissions page at 2.4.5,
+# and artifact_publish from the 2.6.7 source.
 OPENCODE_PERMISSION_ACTIONS = frozenset(
     {
         "read",
@@ -293,6 +294,7 @@ OPENCODE_PERMISSION_ACTIONS = frozenset(
         "webfetch",
         "websearch",
         "generate_image",
+        "artifact_publish",
         "browser",
         "external_directory",
         "execute",

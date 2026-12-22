@@ -622,7 +622,7 @@ OPENCODE = Profile(
     cache_bust_arg="OPENCODE_CACHE_BUST",
     version_env="OPENCODE_DEV_OPENCODE_VERSION",
     default_version=OPENCODE_MAJOR,
-    facts_version="2.4.5",
+    facts_version="2.6.7",
     roots=(
         # OpenCode loads plugins, agents, commands and MCP servers from its
         # config directory and runs provider SDKs from its cache. Those roots

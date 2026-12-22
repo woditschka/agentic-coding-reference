@@ -250,3 +250,4 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-12-20** — Hold the scan record to plugin digests kept before the scan, in place of file times ([ADR](adr/2026-12-20-a-scan-is-held-to-digests-kept-before-it.md)).
 - **2026-12-21** — Ship the scanner reasons at the root of the branches `marketplace` and `agent-team`, and scan both trees before a release ([ADR](adr/2026-12-21-each-generated-branch-carries-its-scan-reasons.md)).
 - **2026-12-21** — Move both tiers to Claude Opus 5.6 and Claude Sonnet 5.6 at unchanged list prices, unmeasured; the eval root and judge pins move with them ([ADR](adr/2026-06-11-model-tiering.md#amendment-2026-12-21-both-tiers-move-to-the-56-releases)).
+- **2026-12-22** — Update all four dev commands and rebuild their images on one shared fresh base with `/install-dev`.
