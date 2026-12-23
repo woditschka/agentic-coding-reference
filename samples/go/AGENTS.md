@@ -227,13 +227,7 @@ All documentation, comments, and PRDs must follow the writing standards of the `
 
 Follow [Google Go Testing Best Practices](https://google.github.io/styleguide/go/best-practices#test-structure).
 
-- **Table-driven tests**: Use explicit field names and `t.Run()` for subtests
-- **Useful failure messages**: `t.Errorf("Func(%v) = %v, want %v", input, got, want)`
-- **Struct comparison**: Use `github.com/google/go-cmp/cmp` for diff output
-- **Test helpers**: Mark with `t.Helper()`, use `t.Cleanup()` for teardown
-- **No assertion libraries**: Use standard comparisons, not testify/assert
-- **Mocking policy**: Real implementations > stubs > mocks; mock only at system boundaries
-- **Coverage**: measured by behavior, as defined in [`docs/testing-principles.md`](docs/testing-principles.md#coverage)
+- **Testing principles**: See [`docs/testing-principles.md`](docs/testing-principles.md) for the test pyramid, coverage measure, test naming, mocking policy, data naming, and the test smells. Its § Language Realization holds the Go idioms.
 
 ## Scratch Directory
 

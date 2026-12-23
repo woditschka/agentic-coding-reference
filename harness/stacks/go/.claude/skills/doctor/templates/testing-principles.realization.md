@@ -21,7 +21,7 @@ Go imposes the `TestXxx` prefix. Within it, the name still states the outcome: `
 
 A type with invariants hides its fields and has one constructor function whose error return is the invariant check: `NewOrder(customer, lines) (Order, error)`. A value type without invariants exposes its fields, and a keyed composite literal names every argument at the call site: `Address{Street: "Alexanderplatz 1", City: "Berlin"}`.
 
-Optional attributes are `With` methods on a value receiver, which return a copy. Functional options belong to infrastructure components, never to domain types. A named default is a test helper that fails the test on a constructor error and returns the value: `func anOrder(t *testing.T) Order`. One value may follow the handle when the name announces it: `aLoanStartedOn(t, leapDay)`. Table cases carry the varied values as named struct fields.
+Attributes the domain lets vary are `With` methods on a value receiver, which return a copy. Functional options belong to infrastructure components, never to domain types. A named default is a test helper that fails the test on a constructor error and returns the value: `func anOrder(t *testing.T) Order`. One value may follow the handle when the name announces it: `aLoanStartedOn(t, leapDay)`. Table cases carry the varied values as named struct fields.
 
 ### Worked Example in Go
 
@@ -71,4 +71,4 @@ func aLoan(t *testing.T) Loan {
 }
 ```
 
-The rule needs no database and no clock, so this is a unit test. The handler that returns the fee keeps one test, which shows that it asks the loan.
+The rule needs no database and no clock, so this is a unit test. The handler that returns the fee keeps one test, which shows that the response carries the loan's fee.

@@ -202,7 +202,7 @@ All documentation, comments, and PRDs must follow the writing standards of the `
 ## Testing Strategy
 
 - **TDD**: Write failing tests before production code. Bug fixes start with a reproducing test.
-- **No mocks**: All tests use real value objects and real I/O. No Mockito or mock libraries.
+- **No mock libraries**: value objects and internal services are real. A hand-written double stands in only at a system boundary, as [`docs/testing-principles.md`](docs/testing-principles.md#mocking-policy) defines.
 - **Testing principles**: See [`docs/testing-principles.md`](docs/testing-principles.md) for the test pyramid, coverage measure, BDD naming conventions, mocking policy, assertion patterns, data naming, and the test smells.
 
 ## Scratch Directory

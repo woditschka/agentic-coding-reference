@@ -10,6 +10,11 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 
 - `/harvest` is gone. An improvement a project made to its harness goes into `/harness` of a clone by hand, and `/materialize` carries it to every project.
 - The testing brief `/init` writes is shorter: the decision checklist is gone, and each rule stands once. It gains rules for independent tests, for keeping decisions apart from I/O, for sharing test code without base classes and for naming what a test varies. It also gains a table of test smells and a Language Realization section. Go and Java Spring Boot projects get that section filled, with a worked example; a generic project writes its own.
+- The testing brief, the test reviewer's checklist and `AGENTS.md` agree on each rule. The design decides how an error is handled, a test passes in the clock and any randomness, and edge cases stand in one list.
+- The test reviewer and the implementer take the testing rules from `docs/testing-principles.md` alone. The reviewer raises a finding when the brief has no Language Realization section.
+- The implementer reads a slice's new tests as one set before it reports the build green. Values one rule refuses become one table, and a test goes when the remaining tests catch everything it catches.
+- The Java testing brief ends every test class name in `Test`, as in `WhenYouReturnALoanLateTest`. Maven's default settings skip the former names, `WhenYou{Action}` and `{Feature}IT`.
+- `/derive-briefs` records a gap as a pattern, with the search that finds it where one exists, so the entry stays true when a change fixes one place.
 - The security brief `/init` writes for a Go or Java Spring Boot project carries the stack's security defaults in its Language Realization section: untrusted input, injection, secrets, transport and resource limits.
 - `/install-dev` updates `claude-dev`, `opencode-dev`, `vibe-dev` and `codex-dev` and rebuilds their images in one run, on a fresh Debian and current toolchains. `tools/agent-dev/install.sh all update` does the same from a terminal.
 - `codex-dev` changes and deletes no file of the operator when it clears a directory a session left in place of its login, even while a second session is running. `/install-dev` brings the fix.
@@ -17,7 +22,7 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 - `codex-dev` starts again after a session left a deeply nested JSON file in place of its login. The launcher refuses the file and removes it, where every later launch ended with an error.
 - The installed test suites pass on a machine whose git configuration has its own hooks, signing key or ignore file. Git before 2.32 still reads them.
 
-**To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. It proposes the new and the shortened sections for `docs/testing-principles.md` and `docs/security-principles.md`, and the owner accepts or declines each. From a clone of the reference, `/install-dev` updates the dev commands.
+**To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. It proposes the new and the shortened sections for `docs/testing-principles.md` and `docs/security-principles.md`, and the owner accepts or declines each. A project that declines the Language Realization section keeps its test idioms in `AGENTS.md`. From a clone of the reference, `/install-dev` updates the dev commands.
 
 ## [0.7.3] - 2026-12-22
 

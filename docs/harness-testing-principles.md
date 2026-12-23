@@ -6,8 +6,6 @@ The suites are the harness's executable specification. The battery runs them on 
 
 Where the goals pull apart, the order is protection, readability, speed. A faster suite is welcome when it follows from a clearer one. No test loses its real collaborator, and no rule its test, to save time.
 
-Sections follow: the pyramid and its measure, the mocking policy, the naming school, shared test code, data construction, and what not to test. Then fixtures, running beside other tests, and the suite layout the battery runs.
-
 ## Test Pyramid
 
 | Layer | Scope | I/O | Target share | Runner |
@@ -27,21 +25,20 @@ The 70% target sits below the shipped brief's 80%, because much of this code dri
 
 ### Decisions Apart From I/O
 
-A rule reaches the unit layer when its code reads no file, runs no git and starts no process. This is the Humble Object pattern: one function gathers the facts, and a second, pure function decides over them.
+The I/O that keeps a rule out of the unit layer here is a file, git, or a child process. This is the Humble Object pattern: one function gathers the facts, and a second, pure function decides over them.
 
-- The decision takes records and values, and its cases are unit tests.
-- The gathering function holds no rule. One integration test shows that it reads the real source and passes the facts on.
+- The decision takes records and values. The gathering function holds no rule.
 - A rule that only a repository or a child process can reach is separated first. Patching the package's own functions is no substitute.
 - The separation is a refactor of the engine: the contract nets print no difference.
 
 Every engine starts git through `gitcall.py`, the gateway that guards the engines against git's mechanics. Its suite holds how each operation answers, against real git. The readers of a diff or a numstat hold the format cases, over text. A suite above both tests its own rules over values, and each connection once.
 
-The commit a slice starts from shows the steps. While one function asks git and decides, the rule is reachable only through the command and a real repository:
+The commit a slice starts from shows the steps. While one function asks git and decides, the rule is reachable only through the command and a real repository. The sketch shows such a test:
 
 ```python
 def test_a_commit_in_the_intakes_own_second_is_the_start(self):
-    self.write_log(an_intake())
-    same_second = self.commit(self.root, SOME_TS)
+    self.write_log(an_intake(ts=THE_OPENING))
+    same_second = self.commit(self.root, THE_OPENING)
 
     self.assertEqual(self.recorded_starts(), [{"commit": same_second}])
 ```
@@ -59,24 +56,24 @@ The same case over values:
 def test_a_commit_in_the_openings_own_second_is_the_start(self):
     head = a_head(seconds=int(THE_OPENING))
 
-    self.assertEqual(starting_commits(THE_OPENING, head, {}), {"commit": A_COMMIT})
+    self.assertEqual(starting_commits(THE_OPENING, head, ()), {"commit": A_COMMIT})
 ```
 
 ## Coverage
 
-The shipped runtime is standard-library only, so no coverage tool runs. Coverage is semantic: a rule is covered when breaking it fails a test in the suite of the unit that owns it. A test that only mentions the rule covers nothing. The targets are counted by rule and by input shape, never by line or by test count:
+The shipped runtime is standard-library only, so no coverage tool runs. A test that only mentions a rule covers nothing. The targets are counted by rule and by input shape, never by line or by test count:
 
 | Target | Measure | Current |
 |---|---|---|
 | 100% of reachable route rules | breaking the rule fails a test in the routing suites | not measured; a test names 67 of the 68 rules in the generated inventory, and `unroutable-state` is unreachable by construction |
-| 100% of battery checks | every check function has a producer test that drives it on a synthetic tree | the lint, confinement, import-boundary, retired-paths, toolchain-pin, prose, stack-token, root-link, spec-version, and tools/eval sub-suite checks |
+| 100% of battery checks | every check function has a producer test that drives it on a synthetic tree | the lint, test-name, confinement, import-boundary, retired-paths, upgrade-floor, release-list, published-figure, toolchain-pin, prose, stack-token, root-link, spec-version, and tools/eval sub-suite checks |
 | 100% of decoders | every reader of agent-written input has a test per input shape in [Adversarial Inputs](#adversarial-inputs) | every decoder the design's threat-model table names has its own suite; no gate counts shapes |
 
 A rule the inventory lists and no test names is untested. A rule a test names is covered only once a planted defect shows it. The remaining check functions, the rendered-parity, content-invariant, and sample steps, run against the real tree on every battery invocation; nothing drives them on a synthetic one.
 
 ### Mutation Testing
 
-Whether two tests overlap is decided by the defects they catch, never by their names. The check runs before a test is removed or moved, and on a rule that changed:
+The check that decides whether two tests overlap runs before a test is removed or moved, and on a rule that changed:
 
 1. Plant one defect at a time in the code the test covers: a condition negated, a branch never taken, a result dropped.
 2. Record which tests fail for each defect, in the old suite and in the new one.
@@ -94,7 +91,7 @@ Ordered preference, first applicable wins:
 2. **Real files.** A temporary directory per test holds a real ledger, a real `layout.toml`, a real git repository. The script under test reads them the way it reads a consumer's. The developer's own git settings decide no result: `tests/git_settings.py` of the engine's tests takes them out of the process, called by the test package or the shared loader. A shell suite exports the same variables.
 3. **Real subprocess.** A composition root is tested by running it, through `sys.executable`, against the temporary tree, and asserting on exit code and output.
 4. **Injected fake.** A boundary the code already injects as a callable, such as the planner's git readers, receives a hand-written function returning fixed facts.
-5. **Patched boundary attribute.** `unittest.mock.patch` on a module's `subprocess`, `shutil.which`, `datetime`, or `os.environ`, when a real process, tool, or clock cannot be arranged.
+5. **Patched boundary attribute.** `unittest.mock.patch` on a module's `subprocess`, `shutil.which`, or `os.environ`, when a real process or tool cannot be arranged. The clock is patched in one place, the test of the function that stamps the time; every other rule takes the time as a value.
 
 Never patch a function of the package under test, and never assert on how a double was called when the behavior it produced is already asserted. `MagicMock` appears only as the return value of a patched boundary. No mock framework beyond the standard library enters the tree.
 
@@ -102,7 +99,7 @@ Never patch a function of the package under test, and never assert on how a doub
 
 A failure report reads as a broken specification. The class names the subject or scenario as a noun phrase; the method names the outcome as a sentence. The naming style is inspired by John Ferguson Smart's *JUnit Kung Fu*.
 
-The class is the context, and the method is what holds in it. Class and method read together as one statement, so the method does not repeat the class. `WriteGate` with `test_a_rename_outside_the_tree_is_refused` tells a reader what broke without opening the file.
+The class is the context, and the method is what holds in it. Class and method read together as one statement, so the method does not repeat the class. `WriteGate` with `test_path_rename_fires` tells a reader what broke without opening the file.
 
 | Element | Convention | Example |
 |---|---|---|
@@ -113,7 +110,9 @@ The class is the context, and the method is what holds in it. Class and method r
 
 The bash end-to-end suites follow the same style. Each check hands its helper one sentence that states the outcome, as in `expect "a former name still calls its verb"`. A failure prints that sentence.
 
-A suite groups its tests by the subject a class names: one class per check, rule family, or scenario, so a report reads by subject. A method name says what is true, not what is looked at: `test_a_folder_without_commits_has_no_head`, never `test_head_commit`.
+A suite groups its tests by the subject a class names: one class per check, rule family, or scenario, so a report reads by subject. A method name says what is true, not what is looked at: `test_a_repository_without_a_commit_is_unborn`, never `test_head_commit`.
+
+Test code is exempt from three lint rules. A test's name is its description, so a docstring would repeat it. A test takes and returns nothing a caller reads, so an annotation adds no information. An expected number reads best beside the assertion that holds it.
 
 Battery step 1j holds the part a scan can judge under `harness/`, `tools/`, and `evals/`. It reads every module of the test trees and follows a base imported by name across files. It refuses a `Test` affix, a leading article, a `Case` suffix on a class that carries tests, and a method name of one or two words. Whether a longer name states an outcome is the reviewer's question.
 
@@ -123,7 +122,7 @@ Test classes share code by composition. A test class inherits `unittest.TestCase
 
 | What is shared | Form | Example |
 |---|---|---|
-| The world a test acts in | a function that takes the test, registers its cleanup there and returns an object the test holds | `self.world = a_world(self)` |
+| The world a test acts in | a function that takes the test, registers its cleanup there and returns an object the test holds | `self.world, self.tool = a_tool_world(self, "claude-dev")` |
 | The tested object, ready for use | a function that builds a new one per call and hides only what no expectation depends on | `self.ledger = a_ledger(self)` |
 | A step on that world | a method of the object | `self.tool.access("--rw", path)` |
 | A variation of a world | a further function or object that is given the first; never a subclass | `Tool(self.world, "claude-dev")` |
@@ -147,38 +146,21 @@ The three-tier convention applies with Python spelling:
 | Irrelevant | a `SOME_` or `ANY_` constant, or a named default function | `SOME_REQ_ID`, `a_build_pass()` |
 | Mystery | a bare literal in a test body | eliminated |
 
-A value that a rule compares or calculates with is meaningful. A value that only passes through, the same going in and coming out, may carry `SOME_`: a policy allows `SOME_DOMAIN`, and the printed list holds `SOME_DOMAIN`.
-
 A named default is a function that calls the type's constructor with irrelevant values. A test that cares about one field starts from the default and applies `dataclasses.replace`. A raw ledger record is a dict, and its default takes the fields as keywords: `a_slice_record("build-pass", author=IMPLEMENTER)`. After the test handle, one positional value is allowed where the function's name makes it plain; every further value is a keyword. A ledger fixture is built from records and written through the same serializer production uses, so a schema change moves one named default, not fifty JSON strings. The exception is a parse-boundary test, where the malformed bytes are the point and are written raw.
-
-An expected value is derived from the inputs in the test body. A literal expected value that a reader cannot trace to an input is a mystery value.
 
 ## What Not to Test
 
 The battery runs every suite on every edit, so an unnecessary test is a recurring cost. These shapes are removed when found and never added:
 
-- **A test per private function.** Private helpers are covered through the public behavior that calls them. A private function that needs its own test is asking to become a module with a public contract. A rule reachable only by routing a whole ledger is the design smell: the unit that owns it gets a public seam and its own suite.
+- **A rule proven by routing a whole ledger.** The unit that owns the rule gets a public seam and its own suite.
 - **Interaction assertions.** Asserting that a double was called, in what order, or with which arguments, when the resulting behavior is already asserted.
-- **A collaborator's case through its client.** A routing test does not re-assert schema validation or which round a cycle is in; a view test does not re-assert routing. Each case is tested once, at the unit that owns the logic; the client's test shows the collaborator was consulted.
-- **The type checker's job.** No test passes a wrong type to see it rejected; `mypy --strict` owns that.
+- **The type checker's job.** No test passes a wrong type to a typed internal function to see it rejected; `mypy --strict` owns that. A decoder of outside input is tested with one, per [Adversarial Inputs](#adversarial-inputs).
 - **Duplicate levels.** A rule proven by a unit test is not proven again through the subprocess path. The integration test for a script asserts the wiring: exit code, output channel, one representative decision.
+- **Several outcomes in one unit test.** One test holds one behavior. An end-to-end test may assert the several outputs of one run.
+- **A simulator without tests.** A simulator a test needs is a unit with its own tests.
 - **Whole-render snapshots.** A renderer test asserts the lines that carry the behavior under test. Byte-exact comparison is reserved for contracts whose bytes are the interface: canonical record serialization and generated inventories.
 - **Combinatorial parametrization.** Boundary shapes from [Adversarial Inputs](#adversarial-inputs) appear once each; a cross product of them proves nothing further.
 - **Narration.** No numbered guard list in a suite docstring, no phase comments, no assertion messages restating the assertion. The test names are the list.
-
-## Test Smells
-
-Most names follow Gerard Meszaros, *xUnit Test Patterns*. A review names the smell and its fix:
-
-| Smell | Sign in these suites | Fix |
-|---|---|---|
-| General Fixture | a shared world builds files that most of its tests never read | each test builds the minimal world it needs, through named defaults |
-| Test Code Duplication | several suites define the same `git` or `commit` helper, or the same `SOME_` constant | one creation method in the test tree's support module |
-| Eager Test | one test drives several behaviors, and its name covers only one | one test per behavior; an end-to-end test may assert one run's several outputs |
-| Conditional Test Logic | a loop or branch in the test decides what is asserted | a linear body; a simulator the test needs is a unit with its own tests |
-| Slow Test | a rule is proven through a child process or a repository | the decision apart from its I/O, and a unit test |
-| Fragile Test | a rearrangement that keeps behavior fails the test | an assertion at the public seam, with real collaborators |
-| Poor defect localization | one broken rule fails many tests | the rule proven once, at the unit that owns it |
 
 ## Adversarial Inputs
 
@@ -203,36 +185,7 @@ Every decoder of agent-written input has one test per applicable shape, named af
 - Each test works in its own git repository, with `user.name` and `user.email` set locally; no test depends on the operator's git configuration. Where the tests of a class share a starting history, the history is built once and copied for each test.
 - No test writes outside its temporary directory or the repository's ignored scratch paths.
 - Immutable module-level fixtures are allowed; a mutable module-level fixture is a defect.
-
-## Running Beside Other Tests
-
-The battery runs its Python test trees and the harness test scripts through one runner, `harness/verify_harness/suite_runner.py`. The hook suites of the sample step run one after the other, outside it. A test runs after the one before it unless it carries the `parallel_safe` mark its test tree defines:
-
-```python
-from tests.marks import parallel_safe
-
-suite_mark = parallel_safe        # every class of the file
-
-
-@parallel_safe                    # one class of an unmarked file
-class ProtectedPaths(unittest.TestCase): ...
-
-
-@parallel_safe(False)             # one class of a marked file that runs in order
-class UsesAFixedPort(unittest.TestCase): ...
-```
-
-The mark is a claim about each test it covers: the test writes only under its own temporary directory and reads nothing another test changes. The rules of [Fixtures and Cleanup](#fixtures-and-cleanup) are what make the claim true.
-
-- A class's own mark decides, then its file's `suite_mark`; with neither the class runs in order. A subclass does not inherit its parent's mark.
-- In a discovery tree, each marked class runs as a process of its own, beside the others. All other classes run in one process, sorted by name.
-- A suite script, as under `harness/tests/`, is one process and imports the mark as `from marks import parallel_safe`. It runs beside the others when its file is marked and no class in it opts out. The runner reads a script's source and does not import it. A form it is unsure of keeps the script in order: the mark under another name, a second assignment to `suite_mark`, the mark called with any argument.
-- The decorator lives in the test tree, `tools/agent-dev/tests/marks.py` and `harness/tests/marks.py` today; a tree gets its own with its first marked test, and the copies are one text. The runner imports none of them. In a discovery tree it reads what the mark left on the class and the file, so the mark counts under any import name.
-- The runner starts as many processes at once as the machine has cores. `VERIFY_HARNESS_WORKERS=1` runs them one after the other, which tells a test that fails only in company from one that fails alone.
-- Steps run one after the other; the runner works inside a step.
-- A discovery tree's run is held to its count: the tests that ran equal the tests discovery lists, or the step fails. A tree whose classes cannot be listed runs by plain discovery, in order; the step says so and fails on a run of no test. A suite script is held to its exit code.
-
-A test is marked after repeated runs beside the others pass. A test that fails only in company is fixed at the test; the mark is never removed to hide it.
+- A test that meets these rules may carry the `parallel_safe` mark. Its claim and its runner are described in [`harness-system-design.md`](harness-system-design.md#suites-beside-each-other).
 
 ## Suite Layout
 
@@ -241,7 +194,7 @@ A test is marked after repeated runs beside the others pass. A test that fails o
 | Runtime | `harness/core/scripts/agent-team/tests/`, mirroring `handoff/`, `grading/`, `changeset/` | package import from the engine directory | 4, per materialized sample |
 | Stack slices | `harness/stacks/<stack>/scripts/agent-team/tests/grading/` | same, on the stack's shipped defaults; the project's layout only through the loader | 4 |
 | Hooks | `harness/core/.claude/hooks/test_<hook>.py`, `harness/core/.vibe/hooks/test_<hook>.py`, `harness/core/.codex/hooks/test_<hook>.py` | runs the hook as a subprocess on stdin JSON | 4 |
-| Producer | `harness/tests/`, one file per script plus the skeleton-layout pin | `_loader.load` by path, since the scripts keep hyphenated names; the pin imports the core package | 6 |
+| Producer | `harness/tests/`, one file per script or group of battery checks, plus the skeleton-layout pin | `_loader.load` by path, since the scripts keep hyphenated names; the pin imports the core package | 6 |
 | Tools | `tools/agent-dev/tests/` | direct import | 6b |
 | Eval bench | `evals/tests/` | direct import | 6bc |
 | End-to-end | `harness/tests/test-*.sh` | installs a channel into a throwaway tree | 6c, 8, 9 |
@@ -257,6 +210,7 @@ Before a test lands, in this order:
 1. Does the name read as an outcome, and does the body assert the rule it pins?
 2. Is every value named by role, declared irrelevant, or derived from an input?
 3. Is the world built from real records and real files, with a double only at a process, tool, or clock boundary?
-4. Does the test assert logic this unit adds, at the level that owns it, never a collaborator's case table?
-5. Is the body linear: no branching, no loops, no try/except around the act? A `subTest` loop over cases of one outcome is a table, not a loop.
-6. Which defect does this test catch that no other test catches? Without one, the test is redundant, unless it is the one test of a connection.
+4. Does the test pass alone and in any order, on state it built itself?
+5. Does the test assert logic this unit adds, at the level that owns it, never a collaborator's case table?
+6. Is the body linear: no branching, no loops, no try/except around the act? A `subTest` loop over cases of one outcome is a table, not a loop.
+7. Which defect does this test catch that no other test catches? Without one, the test is redundant, unless it is the one test of a connection.

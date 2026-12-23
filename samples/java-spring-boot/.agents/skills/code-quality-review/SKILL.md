@@ -80,7 +80,7 @@ The free tier is the default on every path: where the better form costs nothing 
 ### Comments and Javadoc
 - [ ] Comments explain WHY; none restate what the code already says (`legible-cold`)
 - [ ] A comment a better name would make redundant is a rename, not a comment
-- [ ] No requirement ids, edge-case numbers, or handoff vocabulary in code comments; the test that covers the case carries the citation
+- [ ] No requirement ids, edge-case numbers, or handoff vocabulary in comments; the coverage trace carries the link
 - [ ] Javadoc scope follows the brief; the default is public types and API only, one sentence of purpose. No `@param`/`@return` tags that restate the signature, no empty tags, no `@return` naming the wrong type
 - [ ] No narration comments on test methods (the brief's § Tests Are Specifications)
 - [ ] List every added comment block: `python3 scripts/agent-team/grading.py conventions-map` (license headers excluded); each hit failing a bullet above is an `autofix` finding, severity `fixable`

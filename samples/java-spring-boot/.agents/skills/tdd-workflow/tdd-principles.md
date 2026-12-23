@@ -62,7 +62,7 @@ The Red and Green phases produce tests and code; the Refactor phase has one job 
 
 | Rule | Slug | What it means |
 |---|---|---|
-| **Legible cold** | `legible-cold` | Names are accurate. Structure reflects intent. Non-obvious decisions carry a why-comment or an ADR. Comments explain WHY, not WHAT — well-named identifiers cover the WHAT. Code is self-documenting first: a comment a better name would make redundant is a rename. A requirement or edge case is cited in the test that covers it, never in a code comment. A doc comment states purpose and never restates a signature; its scope follows the project's brief. A computation or condition repeated at sibling sites, in code or a template, is written once and referenced. A function reads at one level of abstraction and delegates one level down or sideways, never up (the Single Level of Abstraction Principle). |
+| **Legible cold** | `legible-cold` | Names are accurate. Structure reflects intent. Non-obvious decisions carry a why-comment or an ADR. Comments explain WHY, not WHAT — well-named identifiers cover the WHAT. Code is self-documenting first: a comment a better name would make redundant is a rename. The coverage trace (`handoff-append` § Build-Pass Coverage Trace) links a requirement or edge case to its tests; no comment cites it. A doc comment states purpose and never restates a signature; its scope follows the project's brief. A computation or condition repeated at sibling sites, in code or a template, is written once and referenced. A function reads at one level of abstraction and delegates one level down or sideways, never up (the Single Level of Abstraction Principle). |
 | **Tested as specification** | `tested-as-spec` | See [`testing-principles.md`](../../../docs/testing-principles.md) — test names read as a specification of the system; no tests of implementation detail — an interaction assertion whose outcome a behavioral assertion already covers is one; new tests construct through the type's entry point and the suite's named defaults; mocking follows the brief's § Mocking Policy and the double the slice's design record names per boundary; each rule is tested once, at the unit that owns it, with the layer above exercising one representative path, never the unit's case table. |
 | **Correct under stated conditions** | `correct` | Behaves correctly for every case in the spec, including listed failure modes. Boundaries validate inputs; internal code trusts its contracts. See [`testing-principles.md`](../../../docs/testing-principles.md) § Edge Case and Boundary Testing for the test side. |
 
@@ -113,7 +113,7 @@ The self-review pass between the final gate's checks and `build-pass` (`tdd-work
 
 - Write exactly one test that fails.
 - The test must fail for the right reason — a missing method, wrong return value, or unhandled case. Not a compilation error in unrelated code.
-- The test must follow the conventions in [`testing-principles.md`](../../../docs/testing-principles.md): four-phase structure, three-tier data naming, one construction API, derived expectations.
+- The test follows [`testing-principles.md`](../../../docs/testing-principles.md).
 - Run the test and confirm it fails before proceeding.
 
 ## Green Phase Rules

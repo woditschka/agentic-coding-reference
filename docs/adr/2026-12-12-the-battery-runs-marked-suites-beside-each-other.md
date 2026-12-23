@@ -65,4 +65,4 @@ Tests in this repository were written to run alone. A test may share a port, a f
 
 - [Tiered maintainer workflow](2026-07-02-tiered-maintainer-workflow.md): names when the battery runs, which sets what a minute of it costs.
 - [A push runs the battery before it connects](2026-12-05-a-push-runs-the-battery-before-it-connects.md): the second run of every push.
-- [`docs/harness-testing-principles.md` § Running Beside Other Tests](../harness-testing-principles.md#running-beside-other-tests): the mark's rule for a test author.
+- [`docs/harness-system-design.md` § Suites Beside Each Other](../harness-system-design.md#suites-beside-each-other): the mark's rule for a test author.

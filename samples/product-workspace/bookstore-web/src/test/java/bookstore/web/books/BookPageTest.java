@@ -15,8 +15,8 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 /** The page over the real catalog service; only the transport behind its port is a fake. */
 @WebMvcTest(BookController.class)
-@Import({CatalogService.class, BookPageIT.FakeCatalogClient.class})
-class BookPageIT {
+@Import({CatalogService.class, BookPageTest.FakeCatalogClient.class})
+class BookPageTest {
 
   private static final Book A_BOOK =
       new Book("AI Engineering", "Building Applications with Foundation Models");

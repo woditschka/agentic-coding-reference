@@ -2,12 +2,12 @@ How this project realizes the brief in Java with JUnit and AssertJ.
 
 ### Naming in Java
 
-The style is behavior-driven and inspired by John Ferguson Smart's *JUnit Kung Fu*. The class names the scenario and the method names the outcome:
+The style is behavior-driven and inspired by John Ferguson Smart's *JUnit Kung Fu*. The class names the scenario and the method names the outcome. Every test class ends in `Test`, so Maven and Gradle both run it by default:
 
 | Test Type | Naming Convention |
 |-----------|-------------------|
-| Unit test class | `WhenYou{Action}` |
-| Integration test class | `{Feature}IT` |
+| Unit test class | `WhenYou{Action}Test` |
+| Integration test class | `{Feature}Test` |
 | Test method, parameterized or not | `the{Subject}Should{Outcome}()` |
 
 ### Java Test Idioms
@@ -16,7 +16,9 @@ The style is behavior-driven and inspired by John Ferguson Smart's *JUnit Kung F
 |-----------|-------------|
 | Assertions | AssertJ only: `assertThat(actual).isEqualTo(expected)`, never JUnit's `assertEquals` or `assertTrue` |
 | Whole-object comparison | A record against a record; `usingRecursiveComparison().ignoringFields(...)` where an id or timestamp is generated |
-| Collections | `containsExactly`, `extracting`, `singleElement`, `allSatisfy`; no index access, no loop |
+| Several checks on one object | One chain, never separate `assertThat()` calls |
+| Strings | `startsWith`, `contains`, `matches` |
+| Collections | `containsExactly`, `containsExactlyInAnyOrder`, `hasSize`, `extracting`, `singleElement`, `allSatisfy`; no index access, no loop |
 | Exceptions | `assertThatThrownBy(...)` |
 | Amounts | `isEqualByComparingTo` for a lone `BigDecimal`, since `equals` also compares the scale |
 | Data-driven tests | `@ParameterizedTest` with `@CsvSource`; the method name covers every row |
@@ -43,7 +45,7 @@ void testFee() {
 
 The steps to the bar:
 
-1. Name the scenario and the outcome: `testFee` becomes `WhenYouReturnALoanLate` and `theFeeShouldChargeEachDayLate`.
+1. Name the scenario and the outcome: `testFee` becomes `WhenYouReturnALoanLateTest` and `theFeeShouldChargeEachDayLate`.
 2. Remove the branch: no `if` around the assertions.
 3. Hide what does not matter: borrower, book and start move into `aLoan()`.
 4. Name what matters: the return date becomes the due date plus `DAYS_LATE`.
@@ -51,7 +53,7 @@ The steps to the bar:
 6. Compare the whole value: one `Fee` against one `Fee`.
 
 ```java
-class WhenYouReturnALoanLate {
+class WhenYouReturnALoanLateTest {
     @Test
     void theFeeShouldChargeEachDayLate() {
         final int DAYS_LATE = 3;
@@ -69,4 +71,4 @@ class WhenYouReturnALoanLate {
 }
 ```
 
-The rule needs no Spring context, no database and no clock, so this is a unit test. The controller that returns the fee keeps one test, which shows that it asks the loan.
+The rule needs no Spring context, no database and no clock, so this is a unit test. The controller that returns the fee keeps one test, which shows that the response carries the loan's fee.
