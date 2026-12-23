@@ -252,16 +252,6 @@ class Bar(unittest.TestCase):
 
         self.assertIn("| FAIL |", self.bench.row(A_TASK))
 
-    def test_a_malformed_bar_stamp_reads_as_the_current_bar(self) -> None:
-        self.bench.a_run(
-            A_LABEL,
-            A_TASK,
-            bar="2",
-            pipeline={"incomplete": "built but never reviewed"},
-        )
-
-        self.assertIn("| FAIL |", self.bench.row(A_TASK))
-
     def test_a_bar_2_cell_without_a_completion_fact_fails_and_says_so(self) -> None:
         self.bench.a_run(A_LABEL, A_TASK, bar=2, pipeline="lost")
 

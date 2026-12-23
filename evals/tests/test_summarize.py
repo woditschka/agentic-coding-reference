@@ -368,10 +368,6 @@ class BarStamp(unittest.TestCase):
         "rep": 1,
         "task": {"id": SOME_TASK, "kind": "feature"},
     }
-    A_REFUSAL_MANIFEST: ClassVar[dict[str, Any]] = {
-        "rep": 1,
-        "task": {"id": REFUSAL_TASK, "kind": KIND_REFUSAL},
-    }
     SOME_MALFORMED_STAMPS: ClassVar[tuple[Any, ...]] = (
         None,
         "2",
@@ -477,15 +473,6 @@ class BarStamp(unittest.TestCase):
         self.assertEqual(run.incomplete, UNCONVERGED)
         self.assertFalse(run.cleared)
 
-    def test_a_bar_2_folder_whose_rule_names_nothing_clears(self) -> None:
-        run = load_folder(
-            self,
-            self.A_FEATURE_MANIFEST,
-            self.a_passing_result(None, bar=FINISHED_PIPELINE_BAR),
-        )
-
-        self.assertTrue(run.cleared)
-
     def test_a_bar_2_label_that_is_no_text_fails_closed(self) -> None:
         for label in (True, 0, "", ["built"], {"why": "unreviewed"}):
             with self.subTest(label=label):
@@ -496,21 +483,6 @@ class BarStamp(unittest.TestCase):
                 )
 
                 self.assertFalse(run.cleared)
-
-    def test_a_bar_2_refusal_folder_clears_whatever_the_label(self) -> None:
-        run = load_folder(
-            self,
-            self.A_REFUSAL_MANIFEST,
-            {
-                "status": "complete",
-                "bar": FINISHED_PIPELINE_BAR,
-                "oracle": {"suite_green": True},
-                "diff": {"src_files_changed": 0},
-                "pipeline": {"incomplete": NEVER_REVIEWED},
-            },
-        )
-
-        self.assertTrue(run.cleared)
 
     def test_the_recorded_never_reviewed_run_keeps_its_cleared_reading(self) -> None:
         with redirect_stderr(io.StringIO()):

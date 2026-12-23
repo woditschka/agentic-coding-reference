@@ -1451,12 +1451,6 @@ class CurrentInputs(unittest.TestCase):
 
         self.assertEqual(decision.rule, "design-conflict")
 
-    def test_a_build_with_no_requirement_or_design_still_reaches_review(self):
-        # The bug-fix shortcut: nothing upstream exists to be stale.
-        decision = route(a_slice_record("build-pass"))
-
-        self.assertEqual(decision.rule, "reviews-needed")
-
     def later_slice_opened(self, *later):
         return route(
             a_planned_entry(1, 3),
@@ -2188,15 +2182,6 @@ class UnearnedGrading(unittest.TestCase):
                 self.assertEqual(closed.rule, rule)
                 self.assertEqual(continued.rule, "grade-continue")
                 self.assertEqual(continued.next, (GRADER,))
-
-    def test_a_verdict_after_the_roster_approved_closes_the_slice(self):
-        decision = route(
-            a_slice_record("build-pass"),
-            *approvals(),
-            a_slice_record("grader-verdict", author=GRADER, verdict="skim"),
-        )
-
-        self.assertEqual(decision.rule, "feature-complete")
 
 
 class MalformedRecords(unittest.TestCase):

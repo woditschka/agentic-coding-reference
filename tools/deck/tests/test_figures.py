@@ -65,6 +65,11 @@ def words_on(drawn):
     return {c.get("value") for c in drawn.values() if c.get("value")}
 
 
+def marks(drawn, prefix):
+    """Return the names of the drawn marks whose id starts with the prefix."""
+    return {i.removeprefix(prefix) for i in drawn if i.startswith(prefix)}
+
+
 def exported_height(drawn):
     """The height the draw.io export gives a figure: its drawn extent plus the border."""
     tops = [
@@ -251,9 +256,6 @@ class SharedConventions(unittest.TestCase):
                 self.assertFalse({"band_ltm", "band_stm", "router"} & set(drawn))
 
     def test_the_seats_differ_only_in_who_stands_at_each_step(self):
-        def marks(drawn, prefix):
-            return {i.removeprefix(prefix) for i in drawn if i.startswith(prefix)}
-
         steps = {"pre", "sde", "fi", "rev", "grad"}
         everywhere = steps | {"user", "human"}
         self.assertEqual(marks(self.seats["team"], "who_"), everywhere)
@@ -287,9 +289,6 @@ class SharedConventions(unittest.TestCase):
     def test_a_person_attending_a_helper_is_linked_and_one_away_stays_as_an_outline(
         self,
     ):
-        def marks(drawn, prefix):
-            return {i.removeprefix(prefix) for i in drawn if i.startswith(prefix)}
-
         steps = {"pre", "sde", "fi", "rev", "grad"}
         attended = {"team": set(), "assisted": steps, "in": {"pre", "sde", "rev"}}
         attended["on"] = {"pre", "sde"}

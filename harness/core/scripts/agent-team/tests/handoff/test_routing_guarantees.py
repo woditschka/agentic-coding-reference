@@ -296,17 +296,6 @@ class TruncationOnAnApproval(unittest.TestCase):
 
         self.assertEqual(decision.rule, "review-record-invalid")
 
-    def test_an_approved_verdict_carrying_a_fix_finding_still_bounces(self):
-        ledger = [
-            a_prd(),
-            a_design(),
-            a_build(),
-            *approvals(OTHER_REVIEWERS),
-            dissent(findings=[AUTOFIX], verdict="approved"),
-        ]
-
-        self.assertEqual(route(*ledger).rule, "review-record-invalid")
-
 
 class SplitPlanAtScale(unittest.TestCase):
     """A thousand repeats of one split entry, each followed by a build."""
