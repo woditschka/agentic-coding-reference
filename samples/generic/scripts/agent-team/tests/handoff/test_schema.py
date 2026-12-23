@@ -29,6 +29,7 @@ from handoff import (
     with_layout_sources,
 )
 
+from tests.folders import a_folder
 from tests.support import (
     _REPO_SCHEMAS,
     BAD_SCHEMA,
@@ -454,20 +455,21 @@ class ReferenceResolution(unittest.TestCase):
         self.assertIn("$ref chain too deep", str(caught.exception))
 
 
-class SchemaDirectoryCase(unittest.TestCase):
-    """A schema directory holding the test schema, written per test."""
+def write_schema(schemas: Path, record_type: str, text: str) -> None:
+    (schemas / f"{record_type}.schema.json").write_text(text)
 
+
+def a_schema_folder(test: unittest.TestCase) -> Path:
+    """Return a folder that holds the test schema alone."""
+    schemas = a_folder(test)
+    write_schema(schemas, "test-rec", json.dumps(TEST_SCHEMA))
+    return schemas
+
+
+class SchemaLoading(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.schemas = Path(tmp.name)
-        self.write("test-rec", json.dumps(TEST_SCHEMA))
+        self.schemas = a_schema_folder(self)
 
-    def write(self, record_type, text):
-        (self.schemas / f"{record_type}.schema.json").write_text(text)
-
-
-class SchemaLoading(SchemaDirectoryCase):
     def load(self, record_type, layout=None):
         return load_schema(str(self.schemas), record_type, layout)
 
@@ -488,7 +490,7 @@ class SchemaLoading(SchemaDirectoryCase):
         self.assertIn("no schema for record type 'no[2Jpe'", str(caught.exception))
 
     def test_the_known_types_are_listed_without_control_characters(self):
-        self.write("odd\x1b[2Jname", "{}")
+        write_schema(self.schemas, "odd\x1b[2Jname", "{}")
         with self.assertRaises(SchemaError) as caught:
             self.load("nope")
 
@@ -498,7 +500,7 @@ class SchemaLoading(SchemaDirectoryCase):
     def test_a_type_that_names_a_path_is_refused_before_any_file_is_read(self):
         # Each type would reach a readable schema file outside the folder.
         (self.schemas / "sub").mkdir()
-        self.write("sub/inner", json.dumps(TEST_SCHEMA))
+        write_schema(self.schemas, "sub/inner", json.dumps(TEST_SCHEMA))
         outside = self.schemas.parent / f"{self.schemas.name}-outside"
         outside.mkdir()
         self.addCleanup(outside.rmdir)
@@ -532,7 +534,7 @@ class SchemaLoading(SchemaDirectoryCase):
         self.assertIn(f"in {self.schemas}/an[2Jother", str(caught.exception))
 
     def test_an_invalid_json_schema_file_is_a_schema_error(self):
-        self.write("broken-rec", "{")
+        write_schema(self.schemas, "broken-rec", "{")
 
         with self.assertRaises(SchemaError) as caught:
             self.load("broken-rec")
@@ -542,7 +544,7 @@ class SchemaLoading(SchemaDirectoryCase):
         )
 
     def test_a_non_object_schema_file_is_a_schema_error(self):
-        self.write("list-rec", "[]")
+        write_schema(self.schemas, "list-rec", "[]")
 
         with self.assertRaises(SchemaError) as caught:
             self.load("list-rec")
@@ -550,14 +552,17 @@ class SchemaLoading(SchemaDirectoryCase):
         self.assertIn("is not a JSON object", str(caught.exception))
 
     def test_a_layout_pattern_is_applied_while_loading(self):
-        self.write("pf-rec", json.dumps(PATTERNFROM_SCHEMA))
+        write_schema(self.schemas, "pf-rec", json.dumps(PATTERNFROM_SCHEMA))
 
         schema = self.load("pf-rec", {"test_name_pattern": "^Test"})
 
         self.assertEqual(schema["properties"]["tname"]["pattern"], "^Test")
 
 
-class LogSchemaErrors(SchemaDirectoryCase):
+class LogSchemaErrors(unittest.TestCase):
+    def setUp(self):
+        self.schemas = a_schema_folder(self)
+
     def errors_of(self, *raws, layout=None):
         entries = [LogEntry(no, raw) for no, raw in enumerate(raws, 1)]
         return log_schema_errors(entries, str(self.schemas), layout or {})

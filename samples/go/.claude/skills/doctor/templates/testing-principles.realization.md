@@ -13,6 +13,7 @@ Go imposes the `TestXxx` prefix. Within it, the name still states the outcome: `
 | Failure message | The call, its input, got and want: `Fee(%d) = %v, want %v` |
 | Helpers | `t.Helper()` first; a setup error ends the test with `t.Fatal` |
 | Cleanup | `t.Cleanup()` and `t.TempDir()` |
+| Shared test code | Functions and `some…` constants in a `_test.go` file of the package. Once a second package needs them, they move to `internal/testutil`, exported and qualified: `testutil.SomeEmail`. A named default for a domain type stays in its own package's `_test.go`, which avoids an import cycle. No suite struct is embedded |
 | Doubles | A small hand-written fake behind the interface its consumer declares |
 
 ### The Go Shape

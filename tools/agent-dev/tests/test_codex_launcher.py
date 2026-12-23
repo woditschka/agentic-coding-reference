@@ -14,8 +14,10 @@ from agent_dev_config import project_shadow_key
 from tests.marks import parallel_safe
 from tests.support import (
     TOOLS_DIR,
-    CommandCase,
-    StubLaunchCase,
+    Tool,
+    World,
+    a_tool_world,
+    assert_refused,
     mount_rows,
     write_executable,
 )
@@ -82,42 +84,42 @@ def settings_stub() -> str:
     )
 
 
-class CodexCase(CommandCase):
-    """A host with a Codex home: one shareable name, two written directories, a login and a session store."""
+def a_codex_host(test: unittest.TestCase) -> tuple[World, Tool]:
+    """Return a host with a Codex home: one shareable name, two written directories, a login and a session store."""
+    world, tool = a_tool_world(test, COMMAND)
+    codex = world.home / ".codex"
+    (codex / "skills").mkdir(parents=True)
+    (codex / "rules").mkdir()
+    (codex / "sessions").mkdir()
+    (codex / "AGENTS.md").write_text("rules")
+    (codex / "auth.json").write_text("{}")
+    (codex / "config.toml").write_text("")
+    (world.home / ".agents" / "skills").mkdir(parents=True)
+    return world, tool
 
+
+def codex_shadow(world: World, tool: Tool) -> pathlib.Path:
+    """Return the folder that stands for ~/.codex in a session of the world's project."""
+    key = project_shadow_key(str(world.project))
+    return tool.data / "state" / "codex-state" / key
+
+
+class Plan(unittest.TestCase):
     def setUp(self):
-        super().setUp()
-        codex = self.home / ".codex"
-        (codex / "skills").mkdir(parents=True)
-        (codex / "rules").mkdir()
-        (codex / "sessions").mkdir()
-        (codex / "AGENTS.md").write_text("rules")
-        (codex / "auth.json").write_text("{}")
-        (codex / "config.toml").write_text("")
-        (self.home / ".agents" / "skills").mkdir(parents=True)
+        self.world, self.tool = a_codex_host(self)
 
-    def write_policy(self, text: str) -> None:
-        (self.data[COMMAND] / "codex-dev.toml").write_text(text)
-
-    def plan(self, *flags: str, **kwargs):
-        return self.access(COMMAND, *flags, **kwargs)
-
-    def shadow(self) -> pathlib.Path:
-        key = project_shadow_key(str(self.project))
-        return self.data[COMMAND] / "state" / "codex-state" / key
-
-
-class Plan(CodexCase):
     def test_the_codex_home_is_a_private_shadow_for_this_project_alone(self):
-        note = mount_rows(self.plan())["~/.codex"]
+        note = mount_rows(self.tool.access())["~/.codex"]
         self.assertTrue(note.startswith("private shadow <-"), note)
-        self.assertTrue(note.endswith(project_shadow_key(str(self.project))), note)
+        self.assertTrue(
+            note.endswith(project_shadow_key(str(self.world.project))), note
+        )
 
     def test_the_agents_home_is_discarded_with_the_session(self):
-        self.assertEqual(mount_rows(self.plan())["~/.agents"], DISCARDED)
+        self.assertEqual(mount_rows(self.tool.access())["~/.agents"], DISCARDED)
 
     def test_host_config_is_shared_read_only_and_only_what_exists(self):
-        table = mount_rows(self.plan())
+        table = mount_rows(self.tool.access())
         for path in ("~/.codex/AGENTS.md", "~/.agents/skills"):
             with self.subTest(path=path):
                 self.assertEqual(table[path], SHARED_READ_ONLY)
@@ -127,14 +129,14 @@ class Plan(CodexCase):
     def test_the_hosts_login_config_and_sessions_are_never_mounted(self):
         # A mounted auth.json would hand the host's login to the session, and
         # a refresh inside would replace the token the host holds.
-        table = mount_rows(self.plan())
+        table = mount_rows(self.tool.access())
         for name in ("auth.json", "config.toml", "sessions"):
             with self.subTest(name=name):
                 self.assertNotIn(f"~/.codex/{name}", table)
 
     def test_the_settings_document_is_planned_as_a_read_only_mount(self):
         # Without the row, `access` would hide the one mount outside the home.
-        result = self.plan()
+        result = self.tool.access()
         self.assertIn(SETTINGS_ROW, mount_rows(result))
         self.assertIn(
             "the launcher's settings for codex", mount_rows(result)[SETTINGS_ROW]
@@ -143,25 +145,29 @@ class Plan(CodexCase):
 
     def test_the_login_directory_is_planned_and_no_key_is_held(self):
         # Without the row, `access` would hide the one mount every project shares.
-        result = self.plan()
+        result = self.tool.access()
         self.assertIn("credentials (private", result.stdout)
         self.assertNotIn("\nkey: ", result.stdout)
 
     def test_the_plan_moves_no_login(self):
         # `access` launches nothing, so a project's own login stays where it is.
-        self.shadow().mkdir(parents=True)
-        (self.shadow() / "auth.json").write_text(A_LOGIN)
-        result = self.plan()
-        self.assertFalse((self.shadow() / "auth.json").is_symlink())
-        self.assertFalse((self.data[COMMAND] / "auth" / "auth.json").exists())
+        codex_shadow(self.world, self.tool).mkdir(parents=True)
+        (codex_shadow(self.world, self.tool) / "auth.json").write_text(A_LOGIN)
+        result = self.tool.access()
+        self.assertFalse(
+            (codex_shadow(self.world, self.tool) / "auth.json").is_symlink()
+        )
+        self.assertFalse((self.tool.data / "auth" / "auth.json").exists())
         self.assertNotIn("first run", result.stderr)
 
     def test_the_plan_creates_no_link(self):
-        self.plan()
-        self.assertFalse((self.shadow() / "auth.json").is_symlink())
+        self.tool.access()
+        self.assertFalse(
+            (codex_shadow(self.world, self.tool) / "auth.json").is_symlink()
+        )
 
     def test_the_default_allow_list_reaches_the_backend_and_the_login_host_only(self):
-        out = self.plan().stdout
+        out = self.tool.access().stdout
         self.assertIn("allow  chatgpt.com\n", out)
         self.assertIn("allow  auth.openai.com\n", out)
         for optional in ("api.openai.com", "ab.chatgpt.com", "sentry.io"):
@@ -169,17 +175,20 @@ class Plan(CodexCase):
                 self.assertNotIn(optional, out)
 
     def test_a_list_without_the_backend_warns_by_name(self):
-        self.write_policy(POLICY_WITHOUT_CHATGPT)
-        result = self.plan()
+        self.tool.write_policy(POLICY_WITHOUT_CHATGPT)
+        result = self.tool.access()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("chatgpt.com is not on the allow-list", result.stderr)
 
 
-class FirstRun(CodexCase):
+class FirstRun(unittest.TestCase):
     """One login serves every project, so the hint reads the shared file alone."""
 
+    def setUp(self):
+        _, self.tool = a_codex_host(self)
+
     def test_no_stored_login_names_the_device_login_both_hosts_and_the_file(self):
-        result = self.plan()
+        result = self.tool.access()
         self.assertIn("this is the first run, and no login is stored", result.stderr)
         self.assertIn("codex-dev login --device-auth", result.stderr)
         self.assertIn("chatgpt.com and auth.openai.com", result.stderr)
@@ -187,20 +196,24 @@ class FirstRun(CodexCase):
 
     def test_a_stored_login_prints_no_hint_in_a_project_that_never_ran(self):
         # A hint per project would send the operator to sign in again.
-        store = self.data[COMMAND] / "auth"
+        store = self.tool.data / "auth"
         store.mkdir()
         (store / "auth.json").write_text(A_LOGIN)
-        self.assertNotIn("first run", self.plan().stderr)
+        self.assertNotIn("first run", self.tool.access().stderr)
 
 
-class Refusals(CodexCase):
+class Refusals(unittest.TestCase):
+    def setUp(self):
+        self.world, self.tool = a_codex_host(self)
+
     def test_the_open_weight_flag_is_refused_and_says_what_to_do(self):
         # The shared message names a table the shipped policy "documents";
         # codex-dev ships none, so that advice would lead nowhere.
         for flag in ("--ow", "--open-weight"):
             with self.subTest(flag=flag):
-                result = self.plan(flag)
-                self.assert_refused(
+                result = self.tool.access(flag)
+                assert_refused(
+                    self,
                     result,
                     "codex-dev: --ow is not offered by codex-dev",
                     "nothing was started",
@@ -210,41 +223,52 @@ class Refusals(CodexCase):
 
     def test_an_open_weight_table_is_refused_by_name(self):
         # An accepted table would read as policy while the flag stays refused.
-        self.write_policy(POLICY.read_text() + OW_TABLE)
-        result = self.plan()
-        self.assert_refused(result, "codex-dev: ", "[open-weight] table", "Remove it")
+        self.tool.write_policy(POLICY.read_text() + OW_TABLE)
+        result = self.tool.access()
+        assert_refused(self, result, "codex-dev: ", "[open-weight] table", "Remove it")
 
     def test_the_shipped_policy_carries_no_open_weight_table(self):
-        self.assertIsNone(c.load(POLICY, str(self.home)).open_weight)
+        self.assertIsNone(c.load(POLICY, str(self.world.home)).open_weight)
 
     def test_a_telemetry_table_is_read(self):
         # The reader refuses the table for a tool with no env declaration;
         # Codex's switch is in the settings document.
-        self.write_policy(TELEMETRY_ON)
-        self.assertEqual(self.plan().returncode, 0)
+        self.tool.write_policy(TELEMETRY_ON)
+        self.assertEqual(self.tool.access().returncode, 0)
 
     def test_the_ide_bridge_is_not_offered(self):
-        self.assert_refused(self.plan("--ide"), "--ide is not offered by codex-dev")
+        assert_refused(
+            self, self.tool.access("--ide"), "--ide is not offered by codex-dev"
+        )
 
     def test_a_project_inside_the_codex_home_is_refused(self):
-        result = self.plan(cwd=self.home / ".codex" / "skills")
-        self.assert_refused(result, "not inside ~/.codex")
+        result = self.tool.access(cwd=self.world.home / ".codex" / "skills")
+        assert_refused(self, result, "not inside ~/.codex")
 
     def test_a_writable_mount_of_the_codex_home_is_refused_by_every_command(self):
         # A session that could write ~/.codex/hooks.json would run on the host.
-        target = str(self.home / ".codex" / "skills")
+        target = str(self.world.home / ".codex" / "skills")
         for profile in p.PROFILES.values():
             with self.subTest(command=profile.command):
-                result = self.access(profile.command, "--rw", target)
-                self.assert_refused(
-                    result, "may not mount", "decides how codex runs on the host"
+                result = self.world.run(
+                    TOOLS_DIR / profile.command,
+                    "access",
+                    "--rw",
+                    target,
+                    env=self.tool.env(),
+                )
+                assert_refused(
+                    self, result, "may not mount", "decides how codex runs on the host"
                 )
 
 
-class Help(CodexCase):
+class Help(unittest.TestCase):
+    def setUp(self):
+        _, self.tool = a_codex_host(self)
+
     def test_help_is_the_commands_own_usage_and_needs_no_config(self):
-        self.write_policy("not = = toml")
-        result = self.run_script(TOOLS_DIR / COMMAND, "help")
+        self.tool.write_policy("not = = toml")
+        result = self.tool.run("help")
         self.assertEqual(result.returncode, 0, result.stderr)
         for phrase in (
             "codex-dev [options]",
@@ -257,7 +281,7 @@ class Help(CodexCase):
                 self.assertIn(phrase, result.stdout)
 
     def test_help_names_every_flag_that_replaces_the_default_posture(self):
-        result = self.run_script(TOOLS_DIR / COMMAND, "help")
+        result = self.tool.run("help")
         patterns = {
             pattern
             for choice in p.CODEX.permission_default
@@ -271,15 +295,17 @@ class Help(CodexCase):
                 )
 
 
-class Launch(StubLaunchCase):
+class Launch(unittest.TestCase):
     """A launch driven to the session exec against a stub engine that keeps the settings file."""
 
     def setUp(self):
-        super().setUp()
-        write_executable(self.stubs / "docker", settings_stub())
+        self.world, self.tool = a_tool_world(self, COMMAND)
+        self.world.put_engine_on_path()
+        write_executable(self.world.stubs / "docker", settings_stub())
 
     def start(self, *flags: str):
-        return self.launch(COMMAND, *flags)
+        result, record = self.tool.launch(*flags)
+        return result, record.splitlines()
 
     def session_run(self, calls: list[str]) -> str:
         return next(call for call in calls if call.startswith("run --rm"))
@@ -288,7 +314,7 @@ class Launch(StubLaunchCase):
         return next(call for call in calls if call.startswith("exec -i "))
 
     def mounted_settings(self) -> dict:
-        return tomllib.loads(pathlib.Path(f"{self.log}.settings").read_text())
+        return tomllib.loads(pathlib.Path(f"{self.world.log}.settings").read_text())
 
     def test_the_session_starts_codex_without_the_daemon_under_the_default_posture(
         self,
@@ -370,7 +396,7 @@ class Launch(StubLaunchCase):
         run = self.session_run(calls)
         self.assertRegex(
             run,
-            rf" -v {re.escape(str(self.data[COMMAND]))}/run/[^ :]+/session-settings"
+            rf" -v {re.escape(str(self.tool.data))}/run/[^ :]+/session-settings"
             rf":{re.escape(SETTINGS_ROW)}:ro ",
         )
         self.assertEqual(
@@ -381,11 +407,11 @@ class Launch(StubLaunchCase):
 
     def test_the_settings_file_is_readable_by_its_owner_alone(self):
         self.start()
-        listing = pathlib.Path(f"{self.log}.listing").read_text()
+        listing = pathlib.Path(f"{self.world.log}.listing").read_text()
         self.assertTrue(listing.startswith("-rw-------"), listing)
 
     def test_the_telemetry_table_lifts_the_declaration_in_the_mounted_file(self):
-        (self.data[COMMAND] / "codex-dev.toml").write_text(TELEMETRY_ON)
+        self.tool.write_policy(TELEMETRY_ON)
         self.start()
         settings = self.mounted_settings()
         self.assertNotIn("analytics", settings)
@@ -403,8 +429,9 @@ class Launch(StubLaunchCase):
         self.assertNotIn("-e http_proxy=", run)
 
     def test_a_host_api_key_never_crosses(self):
-        env = self.env(OPENAI_API_KEY=SOME_HOST_KEY, CODEX_API_KEY=SOME_HOST_KEY)
-        result, log = self.run_recorded(TOOLS_DIR / COMMAND, env=env)
+        result, log = self.tool.launch(
+            OPENAI_API_KEY=SOME_HOST_KEY, CODEX_API_KEY=SOME_HOST_KEY
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("exec ", log)
         self.assertNotIn(SOME_HOST_KEY, log)
@@ -414,16 +441,16 @@ class Launch(StubLaunchCase):
     def test_the_shadows_are_keyed_by_project_and_by_run(self):
         _, calls = self.start()
         run = self.session_run(calls)
-        key = project_shadow_key(str(self.project))
-        self.assertIn(f"/state/codex-state/{key}:{self.home}/.codex ", run)
+        key = project_shadow_key(str(self.world.project))
+        self.assertIn(f"/state/codex-state/{key}:{self.world.home}/.codex ", run)
         self.assertRegex(
             run,
-            rf"{re.escape(str(self.data[COMMAND]))}/run/[^ :]+/state/codex-agents:",
+            rf"{re.escape(str(self.tool.data))}/run/[^ :]+/state/codex-agents:",
         )
 
     def test_the_run_directory_is_removed_after_the_launch(self):
         self.start()
-        run_dir = self.data[COMMAND] / "run"
+        run_dir = self.tool.data / "run"
         self.assertEqual(list(run_dir.rglob("*")) if run_dir.exists() else [], [])
 
     def test_an_open_weight_launch_creates_nothing_on_the_engine(self):
@@ -435,20 +462,21 @@ class Launch(StubLaunchCase):
         )
 
 
-class SharedLogin(StubLaunchCase):
+class SharedLogin(unittest.TestCase):
     """One login file in the launcher's data, reached from every project's shadow by a link."""
 
     def setUp(self):
-        super().setUp()
-        write_executable(self.stubs / "docker", settings_stub())
-        self.store = pathlib.Path(os.path.realpath(self.data[COMMAND])) / "auth"
+        self.world, self.tool = a_tool_world(self, COMMAND)
+        self.world.put_engine_on_path()
+        write_executable(self.world.stubs / "docker", settings_stub())
+        self.store = pathlib.Path(os.path.realpath(self.tool.data)) / "auth"
         self.shared = self.store / "auth.json"
-        self.outside = self.tmp / "outside.json"
+        self.outside = self.world.tmp / "outside.json"
         self.outside.write_text(ANOTHER_LOGIN)
 
     def link(self, project: pathlib.Path | None = None) -> pathlib.Path:
-        key = project_shadow_key(str(project or self.project))
-        return self.data[COMMAND] / "state" / "codex-state" / key / "auth.json"
+        key = project_shadow_key(str(project or self.world.project))
+        return self.tool.data / "state" / "codex-state" / key / "auth.json"
 
     def store_login(self, text: str = A_LOGIN) -> None:
         self.store.mkdir(exist_ok=True)
@@ -461,15 +489,15 @@ class SharedLogin(StubLaunchCase):
     def session_does(self, script: str) -> None:
         """Make the stub session run one shell script against the host paths."""
         write_executable(
-            pathlib.Path(f"{self.log}.act"),
+            pathlib.Path(f"{self.world.log}.act"),
             f"#!/bin/sh\nLINK='{self.link()}'\nSHARED='{self.shared}'\n"
             f"OUTSIDE='{self.outside}'\n{script}\n",
         )
 
     def start(self, *flags: str):
-        result, calls = self.launch(COMMAND, *flags)
+        result, record = self.tool.launch(*flags)
         self.assertEqual(result.returncode, 0, result.stderr)
-        return result, calls
+        return result, record.splitlines()
 
     def assert_nothing_read_is_printed(self, result) -> None:
         for value in ("first-login-value", "second-login-value"):
@@ -497,8 +525,8 @@ class SharedLogin(StubLaunchCase):
         self.project_login()
         self.start()
         first = self.link()
-        self.project = self.tmp / "second-project"
-        self.project.mkdir()
+        self.world.project = self.world.tmp / "second-project"
+        self.world.project.mkdir()
         result, _ = self.start()
         self.assertNotEqual(self.link(), first)
         self.assertEqual(self.link().read_text(), A_LOGIN)
@@ -554,20 +582,20 @@ class SharedLogin(StubLaunchCase):
                 result, _ = self.start()
                 self.assertFalse(self.shared.exists())
                 self.assertIn(REFUSED, result.stderr)
-                pathlib.Path(f"{self.log}.act").unlink(missing_ok=True)
+                pathlib.Path(f"{self.world.log}.act").unlink(missing_ok=True)
 
     def test_a_sign_out_in_one_project_leaves_the_other_with_a_link_and_the_hint(self):
         self.store_login()
         self.start()
         first = self.link()
-        self.project = self.tmp / "second-project"
-        self.project.mkdir()
+        self.world.project = self.world.tmp / "second-project"
+        self.world.project.mkdir()
         self.session_does('rm "$LINK"')
         self.start()
         self.assertFalse(self.shared.exists())
         self.assertEqual(first.readlink(), self.shared)
-        self.project = self.tmp / "project"
-        pathlib.Path(f"{self.log}.act").unlink()
+        self.world.project = self.world.tmp / "project"
+        pathlib.Path(f"{self.world.log}.act").unlink()
         result, _ = self.start()
         self.assertIn("this is the first run, and no login is stored", result.stderr)
 
@@ -580,7 +608,7 @@ class SharedLogin(StubLaunchCase):
         self.assertIn("may write the login back", result.stderr)
 
     def test_a_refused_open_weight_launch_creates_no_link(self):
-        result, _ = self.launch(COMMAND, "--ow")
+        result, _ = self.tool.launch("--ow")
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse(self.link().is_symlink())
         self.assertFalse(self.store.exists())
@@ -670,7 +698,7 @@ class SharedLogin(StubLaunchCase):
         self.store_login()
         for flags in (("cleanup",), ("cleanup", "--all")):
             with self.subTest(flags=flags):
-                self.launch(COMMAND, *flags)
+                self.tool.launch(*flags)
                 self.assertEqual(self.shared.read_text(), A_LOGIN)
 
 

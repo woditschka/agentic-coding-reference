@@ -7,7 +7,7 @@ import sys
 import unittest
 from pathlib import Path
 
-from tests.built_repository import BuiltRepositoryCase
+from tests.built_repository import History, Repo
 
 ENTRY = Path(__file__).resolve().parent.parent / "gate_checkout.py"
 REHEARSAL = {
@@ -19,32 +19,37 @@ REHEARSAL = {
 HOOK = "#!/bin/sh\ntouch ../hook-ran\n"
 
 
+def unreached_commits(top: Path) -> tuple[str, str, str]:
+    """Return the head and two commits no ref reaches: one made by hand, one by a rehearsal."""
+    repo = Repo(top / "repo").init()
+    repo.write("a.txt", "a\n")
+    head = repo.commit("one")
+    unreached = ("commit-tree", "HEAD^{tree}", "-p", head, "-m")
+    rehearsal = {**os.environ, **REHEARSAL}
+    return (
+        head,
+        repo.git(*unreached, "mine"),
+        repo.git(*unreached, "rehearsed", env=rehearsal),
+    )
+
+
+UNREACHED_COMMITS = History(unreached_commits)
+
+
 @unittest.skipIf(shutil.which("git") is None, "git required")
-class RehearsedCommit(BuiltRepositoryCase):
+class RehearsedCommit(unittest.TestCase):
     """A repository with one commit on main and one commit no ref reaches."""
 
     def setUp(self):
-        super().setUp()
-        self.folder = self.top / "gate"
-
-    def build(self):
-        self.init()
-        (self.repo / "a.txt").write_text("a\n", encoding="utf-8")
-        self.git("add", "-A")
-        self.git("commit", "-qm", "one")
-        head = self.git("rev-parse", "HEAD")
-        unreached = ("commit-tree", "HEAD^{tree}", "-p", head, "-m")
-        rehearsal = {**os.environ, **REHEARSAL}
-        return {
-            "head": head,
-            "by_hand": self.git(*unreached, "mine"),
-            "rehearsed": self.git(*unreached, "rehearsed", env=rehearsal),
-        }
+        top, commits = UNREACHED_COMMITS.copy_for(self)
+        self.head, self.by_hand, self.rehearsed = commits
+        self.repo = Repo(top / "repo")
+        self.folder = top / "gate"
 
     def run_it(self, *args):
         return subprocess.run(
             [sys.executable, "-B", str(ENTRY), *args],
-            cwd=self.repo,
+            cwd=self.repo.path,
             capture_output=True,
             text=True,
             check=False,
@@ -63,21 +68,24 @@ class RehearsedCommit(BuiltRepositoryCase):
         return self.run_it("remove", "--at", str(folder or self.folder))
 
     def test_a_rehearsed_commit_is_checked_out_detached_and_no_ref_changes(self):
-        refs = self.git("for-each-ref")
+        refs = self.repo.git("for-each-ref")
         done = self.add()
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual((self.folder / "a.txt").read_text(encoding="utf-8"), "a\n")
-        self.assertEqual(self.git("rev-parse", "HEAD", cwd=self.folder), self.rehearsed)
         self.assertEqual(
-            (self.git("for-each-ref"), self.git("rev-parse", "HEAD")), (refs, self.head)
+            self.repo.git("rev-parse", "HEAD", cwd=self.folder), self.rehearsed
+        )
+        self.assertEqual(
+            (self.repo.git("for-each-ref"), self.repo.git("rev-parse", "HEAD")),
+            (refs, self.head),
         )
 
     def test_the_checkout_runs_no_hook(self):
-        hook = self.repo / ".git" / "hooks" / "post-checkout"
+        hook = self.repo.path / ".git" / "hooks" / "post-checkout"
         hook.write_text(HOOK, encoding="utf-8")
         hook.chmod(0o755)
         self.add()
-        self.assertFalse((self.top / "hook-ran").exists())
+        self.assertFalse((self.folder.parent / "hook-ran").exists())
 
     def test_a_checkout_is_removed_with_what_the_gate_left(self):
         self.add()
@@ -85,7 +93,7 @@ class RehearsedCommit(BuiltRepositoryCase):
         done = self.remove()
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertFalse(self.folder.exists())
-        self.assertEqual(len(self.git("worktree", "list").splitlines()), 1)
+        self.assertEqual(len(self.repo.git("worktree", "list").splitlines()), 1)
 
     def test_a_commit_a_branch_reaches_is_refused(self):
         done = self.add(commit=self.head)
@@ -100,7 +108,9 @@ class RehearsedCommit(BuiltRepositoryCase):
         self.assertFalse(self.folder.exists())
 
     def test_a_worktree_at_a_commit_made_by_hand_is_never_removed(self):
-        self.git("worktree", "add", "-q", "--detach", str(self.folder), self.by_hand)
+        self.repo.git(
+            "worktree", "add", "-q", "--detach", str(self.folder), self.by_hand
+        )
         (self.folder / "work.txt").write_text("mine\n", encoding="utf-8")
         done = self.remove()
         self.assertEqual(done.returncode, 1)
@@ -108,7 +118,9 @@ class RehearsedCommit(BuiltRepositoryCase):
 
     def test_a_gate_checkout_the_gate_committed_in_is_never_removed(self):
         self.add()
-        self.git("commit", "-q", "--allow-empty", "-m", "by the gate", cwd=self.folder)
+        self.repo.git(
+            "commit", "-q", "--allow-empty", "-m", "by the gate", cwd=self.folder
+        )
         done = self.remove()
         self.assertEqual(done.returncode, 1)
         self.assertTrue(self.folder.exists())
@@ -116,7 +128,7 @@ class RehearsedCommit(BuiltRepositoryCase):
     def test_a_folder_that_holds_another_worktree_is_never_removed(self):
         self.add()
         inner = self.folder / "inner"
-        self.git("worktree", "add", "-q", "-b", "mine", str(inner), self.head)
+        self.repo.git("worktree", "add", "-q", "-b", "mine", str(inner), self.head)
         done = self.remove()
         self.assertEqual(done.returncode, 1)
         self.assertIn("holds another worktree", done.stderr)
@@ -136,14 +148,14 @@ class RehearsedCommit(BuiltRepositoryCase):
         self.assertTrue(self.folder.exists())
 
     def test_a_folder_in_the_git_folder_is_refused(self):
-        inside = self.repo / ".git" / "gate"
+        inside = self.repo.path / ".git" / "gate"
         done = self.add(folder=inside)
         self.assertEqual(done.returncode, 1)
         self.assertIn("the repository's own git folder", done.stderr)
         self.assertFalse(inside.exists())
 
     def test_a_log_encoding_setting_does_not_hide_a_rehearsed_commit(self):
-        self.git("config", "i18n.logOutputEncoding", "UTF-16")
+        self.repo.git("config", "i18n.logOutputEncoding", "UTF-16")
         self.assertEqual(self.add().returncode, 0)
         self.assertEqual(self.remove().returncode, 0)
 
@@ -172,20 +184,20 @@ class RehearsedCommit(BuiltRepositoryCase):
         self.assertTrue(self.folder.exists())
 
     def test_the_main_checkout_is_never_removed(self):
-        self.git("checkout", "-q", "--detach", self.rehearsed)
-        done = self.remove(self.repo)
+        self.repo.git("checkout", "-q", "--detach", self.rehearsed)
+        done = self.remove(self.repo.path)
         self.assertEqual(done.returncode, 1)
-        self.assertTrue((self.repo / "a.txt").exists())
+        self.assertTrue((self.repo.path / "a.txt").exists())
 
     def test_a_worktree_on_a_branch_is_never_removed(self):
-        self.git("worktree", "add", "-q", "-b", "work", str(self.folder))
+        self.repo.git("worktree", "add", "-q", "-b", "work", str(self.folder))
         done = self.remove()
         self.assertEqual(done.returncode, 1)
         self.assertIn("git lists no detached worktree at the folder", done.stderr)
         self.assertTrue(self.folder.exists())
 
     def test_a_detached_worktree_at_a_commit_of_the_history_is_never_removed(self):
-        self.git("worktree", "add", "-q", "--detach", str(self.folder), self.head)
+        self.repo.git("worktree", "add", "-q", "--detach", str(self.folder), self.head)
         done = self.remove()
         self.assertEqual(done.returncode, 1)
         self.assertIn("no commit the rehearsal built that no ref reaches", done.stderr)

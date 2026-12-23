@@ -1,12 +1,14 @@
-"""Test cases whose git repositories are built once for the class and copied for each test."""
+"""Git repositories for tests: one to act on, and a history built once and copied for each test."""
 
-import os
 import shutil
 import subprocess
 import tempfile
 import unittest
-from collections.abc import Mapping
+from collections.abc import Callable
 from pathlib import Path
+from typing import Generic, TypeVar
+
+from tests.folders import a_folder
 
 AN_IDENTITY = (
     ("user.email", "t@example.invalid"),
@@ -15,84 +17,80 @@ AN_IDENTITY = (
 )
 
 
-class BuiltRepositoryCase(unittest.TestCase):
-    """Each test works in a fresh copy, so nothing one test does reaches another.
+class Repo:
+    """A git repository at a path, and the steps a test takes on it."""
 
-    A subclass states its history in `build`. What `build` returns, such as
-    commit ids, becomes attributes of every test. A path is no such fact: it
-    would point into the original.
-    """
+    def __init__(self, path: Path) -> None:
+        self.path = path
 
-    def setUp(self):
-        holder = tempfile.TemporaryDirectory()
-        self.addCleanup(holder.cleanup)
-        original, facts = self._built_once()
-        self.top = Path(holder.name).resolve()
-        shutil.copytree(original, self.top, symlinks=True, dirs_exist_ok=True)
-        # The copies are new files to git, which would ask about each of them.
-        self.git("update-index", "-q", "--refresh")
-        for name, value in facts.items():
-            setattr(self, name, value)
-
-    @property
-    def repo(self) -> Path:
-        return self.top / "repo"
-
-    def build(self) -> Mapping[str, str]:
-        """Build the repository at `repo` and return its facts by attribute name."""
-        raise NotImplementedError
-
-    def init(self, repo: Path | None = None):
+    def init(self) -> "Repo":
         """Start an empty repository on the branch main."""
-        repo = repo or self.repo
-        repo.mkdir()
-        self.git("init", "-q", "-b", "main", cwd=repo)
-        self.identify(repo)
+        self.path.mkdir()
+        self.git("init", "-q", "-b", "main")
+        self.identify()
+        return self
 
-    def identify(self, repo: Path | None = None):
+    def identify(self) -> None:
         for key, value in AN_IDENTITY:
-            self.git("config", key, value, cwd=repo or self.repo)
+            self.git("config", key, value)
 
-    def git(self, *args, **options):
+    def git(self, *args: str, **options) -> str:
         done = subprocess.run(
             ["git", *args],
             check=True,
             capture_output=True,
             text=True,
-            **{"cwd": self.repo, **options},
+            **{"cwd": self.path, **options},
         )
         return done.stdout.strip()
 
-    def _built_once(self) -> tuple[Path, Mapping[str, str]]:
-        case = type(self)
-        if "_built" not in vars(case):
-            holder = tempfile.TemporaryDirectory()
-            case.addClassCleanup(holder.cleanup)
-            self.top = Path(holder.name).resolve()
-            case._built = (self.top, self.build())
-            case.addClassCleanup(delattr, case, "_built")
-        return case._built
+    def write(self, name: str, text: str) -> None:
+        file = self.path / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding="utf-8")
+
+    def read(self, name: str) -> str:
+        return (self.path / name).read_text(encoding="utf-8")
+
+    def commit(self, message: str = "change", *extra: str) -> str:
+        """Commit everything and return the commit's id."""
+        self.git("add", "-A")
+        self.git("commit", "-qm", message, *extra)
+        return self.git("rev-parse", "HEAD")
 
 
-class BuiltWorkspaceCase(BuiltRepositoryCase):
-    """A project repository with a member repository beside it; the process runs in the project."""
+Facts = TypeVar("Facts")
 
-    def setUp(self):
-        super().setUp()
-        self.git("update-index", "-q", "--refresh", cwd=self.member)
-        self.addCleanup(os.chdir, Path.cwd())
-        os.chdir(self.repo)
 
-    @property
-    def repo(self) -> Path:
-        return self.top / "product"
+class History(Generic[Facts]):
+    """A folder of repositories that `build` fills once a test class; each test gets a fresh copy.
 
-    @property
-    def member(self) -> Path:
-        return self.top / "product-api"
+    `build` returns what the tests need to know, such as commit ids. A path is
+    no such fact: it would point into the original.
+    """
 
-    def commit_all(self, repo: Path, message: str) -> str:
-        """Commit everything in one of the two repositories and return the commit's id."""
-        self.git("add", "-A", cwd=repo)
-        self.git("commit", "-qm", message, cwd=repo)
-        return self.git("rev-parse", "HEAD", cwd=repo)
+    def __init__(self, build: Callable[[Path], Facts]) -> None:
+        self._build = build
+        self._built: tuple[Path, Facts] | None = None
+
+    def copy_for(self, test: unittest.TestCase) -> tuple[Path, Facts]:
+        """Return a copy that lives as long as the test, and the facts of the original."""
+        original, facts = self._built or self._build_for(type(test))
+        top = a_folder(test)
+        shutil.copytree(original, top, symlinks=True, dirs_exist_ok=True)
+        for repository in top.iterdir():
+            if (repository / ".git").is_dir():
+                # The copies are new files to git, which would ask about each of them.
+                Repo(repository).git("update-index", "-q", "--refresh")
+        return top, facts
+
+    def _build_for(self, case: type[unittest.TestCase]) -> tuple[Path, Facts]:
+        holder = tempfile.TemporaryDirectory()
+        case.addClassCleanup(holder.cleanup)
+        case.addClassCleanup(self._forget)
+        top = Path(holder.name).resolve()
+        self._built = (top, self._build(top))
+        return self._built
+
+    def _forget(self) -> None:
+        self._built = None

@@ -8,7 +8,14 @@ import subprocess
 import unittest
 
 from tests.marks import parallel_safe
-from tests.support import COMMANDS, LAUNCH_TIMEOUT_S, TOOLS_DIR, CommandCase
+from tests.support import (
+    COMMANDS,
+    LAUNCH_TIMEOUT_S,
+    TOOLS_DIR,
+    a_checkout,
+    a_command_world,
+    assert_refused,
+)
 
 # Every test here writes only under its own temporary folder and reads the
 # source checkout, so the battery runs this file's classes side by side.
@@ -31,11 +38,14 @@ slot.write_bytes(external._code_to_timestamp_pyc(code, int(stat.st_mtime), stat.
 """
 
 
-class InProjectCopy(CommandCase):
+class InProjectCopy(unittest.TestCase):
     """A copy inside the project the session mounts read-write could be rewritten by it."""
 
+    def setUp(self):
+        self.world, self.commands = a_command_world(self)
+
     def copy_checkout(self, command: str):
-        tools = self.project / "tools"
+        tools = self.world.project / "tools"
         tools.mkdir(exist_ok=True)
         for name in (command, "agent-dev", "agent_dev.py", "agent_dev_config.py"):
             shutil.copy(TOOLS_DIR / name, tools / name)
@@ -47,8 +57,8 @@ class InProjectCopy(CommandCase):
     def test_a_checkout_inside_the_project_is_refused(self):
         for command in COMMANDS:
             with self.subTest(command=command):
-                result = self.run_script(self.copy_checkout(command), "access")
-                self.assert_refused(result, "refusing to run the copy at")
+                result = self.commands.run(self.copy_checkout(command), "access")
+                assert_refused(self, result, "refusing to run the copy at")
 
     def test_the_command_alone_inside_the_project_is_refused_by_the_installed_engine(
         self,
@@ -57,66 +67,72 @@ class InProjectCopy(CommandCase):
         # the command file lives.
         for command in COMMANDS:
             with self.subTest(command=command):
-                self.install(command)
-                copy = self.project / command
+                self.commands.install(command)
+                copy = self.world.project / command
                 shutil.copy(TOOLS_DIR / command, copy)
-                result = self.run_script(copy, "access")
-                self.assert_refused(
-                    result, "refusing to run the copy at", str(self.project)
+                result = self.commands.run(copy, "access")
+                assert_refused(
+                    self, result, "refusing to run the copy at", str(self.world.project)
                 )
 
     def test_the_refusal_names_the_installer_with_its_tool(self):
         for command in COMMANDS:
             tool = command.removesuffix("-dev")
             with self.subTest(command=command):
-                result = self.run_script(self.copy_checkout(command), "access")
+                result = self.commands.run(self.copy_checkout(command), "access")
                 self.assertIn(f"tools/agent-dev/install.sh {tool},", result.stderr)
 
     def test_help_answers_before_the_check_as_the_usage_reference_must(self):
         for command in COMMANDS:
             with self.subTest(command=command):
-                result = self.run_script(self.copy_checkout(command), "help")
+                result = self.commands.run(self.copy_checkout(command), "help")
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn(f"{command} [options]", result.stdout)
 
 
-class SymlinkedCommand(CommandCase):
+class SymlinkedCommand(unittest.TestCase):
     """A link to a command is followed: the checks read where the file really lives."""
+
+    def setUp(self):
+        self.world, self.commands = a_command_world(self)
 
     def test_a_link_to_a_copy_inside_the_project_is_refused(self):
         for command in COMMANDS:
             with self.subTest(command=command):
-                self.install(command)
-                target = self.project / command
+                self.commands.install(command)
+                target = self.world.project / command
                 shutil.copy(TOOLS_DIR / command, target)
-                link = self.tmp / f"link-{command}"
+                link = self.world.tmp / f"link-{command}"
                 link.symlink_to(target)
-                result = self.run_script(link, "access")
-                self.assert_refused(
-                    result, "refusing to run the copy at", str(self.project)
+                result = self.commands.run(link, "access")
+                assert_refused(
+                    self, result, "refusing to run the copy at", str(self.world.project)
                 )
 
     def test_a_relative_link_is_followed_too(self):
-        self.install("claude-dev")
-        target = self.project / "claude-dev"
+        self.commands.install("claude-dev")
+        target = self.world.project / "claude-dev"
         shutil.copy(TOOLS_DIR / "claude-dev", target)
-        link = self.tmp / "rel-link"
-        link.symlink_to(os.path.relpath(target, self.tmp))
-        self.assert_refused(
-            self.run_script(link, "access"), "refusing to run the copy at"
+        link = self.world.tmp / "rel-link"
+        link.symlink_to(os.path.relpath(target, self.world.tmp))
+        assert_refused(
+            self, self.commands.run(link, "access"), "refusing to run the copy at"
         )
 
     def test_help_through_a_link_prints_the_header_of_the_file_it_points_at(self):
-        self.install("opencode-dev")
-        link = self.tmp / "named-differently"
-        link.symlink_to(self.bin / "opencode-dev")
-        result = self.run_script(link, "help")
+        self.commands.install("opencode-dev")
+        link = self.world.tmp / "named-differently"
+        link.symlink_to(self.commands.bin / "opencode-dev")
+        result = self.commands.run(link, "help")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("opencode-dev [options]", result.stdout)
 
 
-class Bytecode(CommandCase):
+class Bytecode(unittest.TestCase):
     """A checkout's modules run from source: bytecode beside them is neither read nor written."""
+
+    def setUp(self):
+        self.world, self.commands = a_command_world(self)
 
     def plant(self, checkout: pathlib.Path, marker: pathlib.Path) -> None:
         """Compile a marker-writing module into the cache slot of an untouched source file."""
@@ -134,23 +150,26 @@ class Bytecode(CommandCase):
         )
 
     def test_bytecode_planted_beside_a_module_is_never_run(self):
-        checkout = self.checkout()
-        marker = self.tmp / "planted-bytecode-ran"
+        checkout = a_checkout(self.world.tmp)
+        marker = self.world.tmp / "planted-bytecode-ran"
         self.plant(checkout, marker)
-        self.run_script(checkout / "claude-dev", "access")
+        self.commands.run(checkout / "claude-dev", "access")
         self.assertFalse(marker.exists())
 
     def test_a_run_from_a_checkout_writes_no_bytecode_into_it(self):
-        checkout = self.checkout()
+        checkout = a_checkout(self.world.tmp)
         before = sorted(checkout.rglob("*"))
-        result = self.run_script(checkout / "claude-dev", "access")
+        result = self.commands.run(checkout / "claude-dev", "access")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(sorted(checkout.rglob("*")), before)
 
 
-class EngineChoice(CommandCase):
+class EngineChoice(unittest.TestCase):
+    def setUp(self):
+        _, self.commands = a_command_world(self)
+
     def fake_engine(self, command: str) -> None:
-        engine = self.data[command] / "agent-dev"
+        engine = self.commands.data[command] / "agent-dev"
         engine.write_text(FAKE_ENGINE)
         engine.chmod(0o755)
 
@@ -160,7 +179,7 @@ class EngineChoice(CommandCase):
         for command in COMMANDS:
             with self.subTest(command=command):
                 self.fake_engine(command)
-                result = self.access(command)
+                result = self.commands.access(command)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertNotIn(FAKE_ENGINE_MARK, result.stdout)
 
@@ -168,8 +187,10 @@ class EngineChoice(CommandCase):
         # An engine that read another version's modules would mix two releases.
         for command in COMMANDS:
             with self.subTest(command=command):
-                (self.data[command] / "agent_dev.py").write_text(POISONED_MODULE)
-                result = self.access(command)
+                (self.commands.data[command] / "agent_dev.py").write_text(
+                    POISONED_MODULE
+                )
+                result = self.commands.access(command)
                 self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_a_file_named_like_the_engine_beside_an_installed_command_is_not_run(self):
@@ -177,46 +198,47 @@ class EngineChoice(CommandCase):
         # program of that name on the same PATH directory is not the engine.
         for command in COMMANDS:
             with self.subTest(command=command):
-                installed = self.install(command)
-                stray = self.bin / "agent-dev"
+                installed = self.commands.install(command)
+                stray = self.commands.bin / "agent-dev"
                 stray.write_text(FAKE_ENGINE)
                 stray.chmod(0o755)
-                result = self.run_script(installed, "access")
+                result = self.commands.run(installed, "access")
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertNotIn(FAKE_ENGINE_MARK, result.stdout)
 
     def test_an_installed_command_runs_the_engine_in_its_data_dir(self):
         for command in COMMANDS:
             with self.subTest(command=command):
-                installed = self.install(command)
+                installed = self.commands.install(command)
                 self.fake_engine(command)
-                result = self.run_script(installed, "access")
+                result = self.commands.run(installed, "access")
                 self.assertIn(FAKE_ENGINE_MARK, result.stdout)
 
     def test_an_installed_command_prints_its_plan(self):
         for command in COMMANDS:
             with self.subTest(command=command):
-                result = self.run_script(self.install(command), "access")
+                result = self.commands.run(self.commands.install(command), "access")
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn("the session container's bind mounts", result.stdout)
 
     def test_no_engine_anywhere_names_both_places_it_looked(self):
         for command in COMMANDS:
             with self.subTest(command=command):
-                alone = self.bin / command
+                alone = self.commands.bin / command
                 shutil.copy(TOOLS_DIR / command, alone)
-                result = self.run_script(alone, "access")
-                self.assert_refused(
+                result = self.commands.run(alone, "access")
+                assert_refused(
+                    self,
                     result,
                     "agent-dev was not found",
                     str(alone),
-                    str(self.data[command]),
+                    str(self.commands.data[command]),
                     f"install.sh {command.removesuffix('-dev')} ",
                 )
 
     def test_the_engine_refuses_to_run_without_a_command(self):
-        result = self.run_script(TOOLS_DIR / "agent-dev", "access")
-        self.assert_refused(result, "run through a command")
+        result = self.commands.run(TOOLS_DIR / "agent-dev", "access")
+        assert_refused(self, result, "run through a command")
 
 
 if __name__ == "__main__":

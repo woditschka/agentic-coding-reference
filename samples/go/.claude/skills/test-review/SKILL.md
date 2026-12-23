@@ -68,7 +68,7 @@ Judge placement against the components `docs/system-design.md` assigns first and
 - [ ] Mark helpers with `t.Helper()`
 - [ ] Use `t.Cleanup()` for teardown
 - [ ] New tests reuse the suite's existing helpers, fakes, and fixtures before adding new ones; conventions match the host file, and copied setup is renamed to its actual role (`consistent-with-codebase`)
-- [ ] Helpers return values, not assert
+- [ ] A setup helper returns values and does not assert; a check several tests repeat is an assertion function
 - [ ] Setup errors use `t.Fatal`, not `t.Error`
 
 ### Mocking Policy

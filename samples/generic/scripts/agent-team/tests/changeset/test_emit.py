@@ -3,7 +3,6 @@
 import contextlib
 import io
 import json
-import os
 import shutil
 import tempfile
 import unittest
@@ -22,7 +21,8 @@ from changeset.emit import (
 from changeset.git_facts import WORKTREE, numstat, snapshot_worktree
 from changeset.workspace import Member
 
-from tests.built_repository import BuiltRepositoryCase, BuiltWorkspaceCase
+from tests.built_repository import History, Repo
+from tests.folders import work_in
 
 SOME_COMMIT = "abc1234"
 NO_GLOBS = ()
@@ -238,33 +238,35 @@ class RequirementUnderReview(unittest.TestCase):
         self.assertNotIn("\x07", stderr.getvalue())
 
 
-class ChangeSetForArguments(BuiltRepositoryCase):
+def two_commits_and_an_edit(top: Path) -> tuple[str, str]:
+    """Return both commits; the working tree holds an edit after the second."""
+    repo = Repo(top / "repo").init()
+    repo.write(".gitignore", ".scratch/\n")
+    repo.write("keep.txt", "a\n")
+    first = repo.commit("base")
+    repo.write("keep.txt", "b\n")
+    second = repo.commit("second")
+    repo.write("keep.txt", "c\n")
+    return first, second
+
+
+TWO_COMMITS_AND_AN_EDIT = History(two_commits_and_an_edit)
+
+
+class ChangeSetForArguments(unittest.TestCase):
     """A repository with one base commit, one later commit, and an edit in the working tree."""
 
     def setUp(self):
-        super().setUp()
-        self.addCleanup(os.chdir, Path.cwd())
-        os.chdir(self.repo)
-
-    def build(self):
-        self.init()
-        (self.repo / ".gitignore").write_text(".scratch/\n")
-        (self.repo / "keep.txt").write_text("a\n")
-        self.git("add", "-A")
-        self.git("commit", "-qm", "base")
-        first = self.git("rev-parse", "HEAD")
-        (self.repo / "keep.txt").write_text("b\n")
-        self.git("add", "-A")
-        self.git("commit", "-qm", "second")
-        (self.repo / "keep.txt").write_text("c\n")
-        return {"first": first, "second": self.git("rev-parse", "HEAD")}
+        top, (self.first, self.second) = TWO_COMMITS_AND_AN_EDIT.copy_for(self)
+        self.repo = Repo(top / "repo")
+        work_in(self, self.repo.path)
 
     def test_the_working_tree_diffs_against_head_by_default(self):
         changeset = changeset_for(arguments())
 
         self.assertEqual((changeset.base, changeset.tip), (self.second, self.second))
         self.assertEqual(changeset.head_kind, "worktree")
-        self.assertNotEqual(changeset.head, self.git("rev-parse", "HEAD^{tree}"))
+        self.assertNotEqual(changeset.head, self.repo.git("rev-parse", "HEAD^{tree}"))
 
     def test_a_committed_range_narrows_its_base_to_the_merge_base(self):
         changeset = changeset_for(arguments(base=self.first, head="HEAD"))
@@ -274,7 +276,7 @@ class ChangeSetForArguments(BuiltRepositoryCase):
         self.assertEqual(changeset.head_kind, "commit")
 
     def test_a_tree_override_diffs_the_raw_tree_with_no_tip(self):
-        tree = self.git("rev-parse", "HEAD^{tree}")
+        tree = self.repo.git("rev-parse", "HEAD^{tree}")
 
         changeset = changeset_for(arguments(base_tree=tree))
 
@@ -293,12 +295,11 @@ class ChangeSetForArguments(BuiltRepositoryCase):
 
     def drop_object(self, name):
         """Remove one loose object, so every git read that needs it fails."""
-        (self.repo / ".git" / "objects" / name[:2] / name[2:]).unlink()
+        (self.repo.path / ".git" / "objects" / name[:2] / name[2:]).unlink()
 
     def test_a_start_whose_ancestry_git_cannot_walk_is_a_git_failure(self):
-        (self.repo / "keep.txt").write_text("d\n")
-        self.git("add", "-A")
-        self.git("commit", "-qm", "third")
+        self.repo.write("keep.txt", "d\n")
+        self.repo.commit("third")
         self.drop_object(self.second)
 
         baseline = baseline_for(self.first)
@@ -306,8 +307,8 @@ class ChangeSetForArguments(BuiltRepositoryCase):
         self.assertEqual(baseline.reason, "git-failed")
 
     def test_a_start_off_the_history_is_named_as_no_ancestor(self):
-        self.git("checkout", "-q", "--orphan", "rewritten")
-        self.git("commit", "-qm", "rewritten")
+        self.repo.git("checkout", "-q", "--orphan", "rewritten")
+        self.repo.git("commit", "-qm", "rewritten")
 
         self.assertEqual(baseline_for(self.first).reason, "slice-start-not-ancestor")
 
@@ -317,18 +318,18 @@ class ChangeSetForArguments(BuiltRepositoryCase):
         )
 
     def test_the_fallback_base_is_the_merge_base_with_the_default_branch(self):
-        self.git("branch", "-M", "main")
-        self.git("checkout", "-q", "-b", "feature")
-        self.git("commit", "-qam", "branch work")
+        self.repo.git("branch", "-M", "main")
+        self.repo.git("checkout", "-q", "-b", "feature")
+        self.repo.git("commit", "-qam", "branch work")
 
         self.assertEqual(fallback_base(), self.second)
 
     def test_a_recorded_start_is_the_base_and_the_emit_says_nothing_about_it(self):
-        ledger = self.repo / ".scratch" / "handoff.jsonl"
+        ledger = self.repo.path / ".scratch" / "handoff.jsonl"
         ledger.parent.mkdir()
         start = a_decision(A_REQUIREMENT, start={"commit": self.first})
         ledger.write_text(json.dumps(start) + "\n", encoding="utf-8")
-        self.git("commit", "-qam", "all of the work")
+        self.repo.git("commit", "-qam", "all of the work")
         stdout, stderr = io.StringIO(), io.StringIO()
 
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
@@ -339,18 +340,17 @@ class ChangeSetForArguments(BuiltRepositoryCase):
         self.assertEqual(changeset_for(arguments()).base, self.first)
 
     def test_a_rule_in_the_clones_own_exclude_file_is_named_as_a_local_override(self):
-        (self.repo / ".git" / "info" / "exclude").write_text("secret.txt\n")
-        (self.repo / "secret.txt").write_text("hidden from the snapshot\n")
+        self.repo.write(".git/info/exclude", "secret.txt\n")
+        self.repo.write("secret.txt", "hidden from the snapshot\n")
 
         changeset = changeset_for(arguments())
 
         self.assertIn("local-git-override", changeset.forced)
 
     def test_a_layout_edit_of_an_earlier_round_still_drops_the_fix_deltas_filter(self):
-        (self.repo / "scripts").mkdir()
-        (self.repo / "scripts" / "layout.toml").write_text("sensitive = []\n")
+        self.repo.write("scripts/layout.toml", "sensitive = []\n")
         earlier = snapshot_worktree()
-        (self.repo / "keep.txt").write_text("d\n")
+        self.repo.write("keep.txt", "d\n")
 
         (project,) = changesets_for(arguments(base_tree=earlier), SOME_GLOBS)
 
@@ -358,7 +358,7 @@ class ChangeSetForArguments(BuiltRepositoryCase):
         self.assertEqual(project.exclude_globs, ())
 
     def test_a_layout_check_git_cannot_run_is_a_git_failure(self):
-        self.drop_object(self.git("rev-parse", f"{self.first}^{{tree}}"))
+        self.drop_object(self.repo.git("rev-parse", f"{self.first}^{{tree}}"))
 
         changeset = changeset_for(arguments(base=self.first))
 
@@ -384,27 +384,26 @@ class ChangeSetForArguments(BuiltRepositoryCase):
         self.assertIn("unresolved", stderr.getvalue())
 
 
-class ProjectBelowTheRepositoryTop(BuiltRepositoryCase):
+def a_project_below_the_top(top: Path) -> None:
+    """Commit one layout file at the repository's top and one in the project's folder."""
+    repo = Repo(top / "repo").init()
+    for name in ("scripts/layout.toml", "proj/scripts/layout.toml"):
+        repo.write(name, "sensitive = []\n")
+    repo.write("proj/.gitignore", ".scratch/\n")
+    repo.commit("base")
+
+
+A_PROJECT_BELOW_THE_TOP = History(a_project_below_the_top)
+
+
+class ProjectBelowTheRepositoryTop(unittest.TestCase):
     """A repository whose project sits in a folder below its top, with a layout file at each level."""
 
     def setUp(self):
-        super().setUp()
-        self.addCleanup(os.chdir, Path.cwd())
-        os.chdir(self.project)
-
-    @property
-    def project(self):
-        return self.repo / "proj"
-
-    def build(self):
-        self.init()
-        for folder in (self.repo, self.project):
-            (folder / "scripts").mkdir(parents=True)
-            (folder / "scripts" / "layout.toml").write_text("sensitive = []\n")
-        (self.project / ".gitignore").write_text(".scratch/\n")
-        self.git("add", "-A")
-        self.git("commit", "-qm", "base")
-        return {}
+        top, _ = A_PROJECT_BELOW_THE_TOP.copy_for(self)
+        self.repo = Repo(top / "repo")
+        self.project = self.repo.path / "proj"
+        work_in(self, self.project)
 
     def test_an_edit_to_the_projects_layout_file_forces_and_drops_the_filter(self):
         (self.project / "scripts" / "layout.toml").write_text("sensitive = ['x']\n")
@@ -415,18 +414,13 @@ class ProjectBelowTheRepositoryTop(BuiltRepositoryCase):
         self.assertEqual(project.exclude_globs, ())
 
     def test_an_edit_to_the_top_folders_layout_file_is_not_the_projects(self):
-        (self.repo / "scripts" / "layout.toml").write_text("sensitive = ['x']\n")
+        self.repo.write("scripts/layout.toml", "sensitive = ['x']\n")
 
         (project,) = changesets_for(arguments(), SOME_GLOBS)
 
         self.assertNotIn("layout-changed", project.forced)
         self.assertIn("outside-project", project.forced)
         self.assertEqual(project.exclude_globs, SOME_GLOBS)
-
-    def write(self, folder, name):
-        path = folder / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("x\n")
 
     def emitted(self, globs=NO_GLOBS, **kwargs):
         """Return what the command prints for the working tree; its messages land in self.stderr."""
@@ -440,7 +434,7 @@ class ProjectBelowTheRepositoryTop(BuiltRepositoryCase):
         return stdout.getvalue()
 
     def test_a_changed_file_is_spelled_from_the_project_folder(self):
-        self.write(self.project, "src/app.py")
+        self.repo.write("proj/src/app.py", "x\n")
 
         (project,) = changesets_for(arguments(), NO_GLOBS)
 
@@ -454,15 +448,15 @@ class ProjectBelowTheRepositoryTop(BuiltRepositoryCase):
         )
 
     def test_a_change_outside_the_project_folder_is_not_in_the_set(self):
-        self.write(self.repo, "other/app.py")
+        self.repo.write("other/app.py", "x\n")
 
         self.assertEqual(self.emitted(name_only=True), "")
         self.assertEqual(self.emitted(), "")
 
     def test_a_change_in_a_sibling_folder_of_a_nested_project_is_reported(self):
-        self.write(self.project, "src/app.py")
-        self.write(self.repo, "other/app.py")
-        self.write(self.repo, "other/more.py")
+        self.repo.write("proj/src/app.py", "x\n")
+        self.repo.write("other/app.py", "x\n")
+        self.repo.write("other/more.py", "x\n")
 
         (project,) = changesets_for(arguments(), SOME_GLOBS)
         listing = self.emitted(name_only=True)
@@ -478,32 +472,41 @@ class ProjectBelowTheRepositoryTop(BuiltRepositoryCase):
         )
 
     def test_a_folder_whose_name_begins_like_the_projects_is_outside_it(self):
-        self.write(self.repo, "proj-two/app.py")
+        self.repo.write("proj-two/app.py", "x\n")
 
         (project,) = changesets_for(arguments(), NO_GLOBS)
 
         self.assertEqual(project.outside_paths, 1)
 
     def test_an_exclude_glob_is_read_from_the_project_folder(self):
-        self.write(self.project, "vendor/lib.py")
-        self.write(self.project, "src/vendor/app.py")
+        self.repo.write("proj/vendor/lib.py", "x\n")
+        self.repo.write("proj/src/vendor/app.py", "x\n")
 
         self.assertEqual(
             self.emitted(SOME_GLOBS, name_only=True), "src/vendor/app.py\n"
         )
 
 
-class WorkspaceChangeSets(BuiltWorkspaceCase):
+def a_workspace_with_edits(top: Path) -> None:
+    """Commit one file in the project and one in the member, then edit both."""
+    for folder, name in (("product", "keep.txt"), ("product-api", "api.txt")):
+        repo = Repo(top / folder).init()
+        repo.write(".gitignore", ".scratch/\n")
+        repo.write(name, "a\n")
+        repo.commit("base")
+        repo.write(name, "b\n")
+
+
+A_WORKSPACE_WITH_EDITS = History(a_workspace_with_edits)
+
+
+class WorkspaceChangeSets(unittest.TestCase):
     """A project repository and one sibling member, each with a base commit and a working-tree edit."""
 
-    def build(self):
-        for repo, name in ((self.repo, "keep.txt"), (self.member, "api.txt")):
-            self.init(repo)
-            (repo / ".gitignore").write_text(".scratch/\n")
-            (repo / name).write_text("a\n")
-            self.commit_all(repo, "base")
-            (repo / name).write_text("b\n")
-        return {}
+    def setUp(self):
+        top, _ = A_WORKSPACE_WITH_EDITS.copy_for(self)
+        self.member = Repo(top / "product-api")
+        work_in(self, top / "product")
 
     def emitted(self, members, **kwargs):
         stdout, self.stderr = io.StringIO(), io.StringIO()
@@ -543,7 +546,7 @@ class WorkspaceChangeSets(BuiltWorkspaceCase):
             changesets_for(arguments(), ("../nobody/**",), (a_member(),))
 
     def test_a_keyed_tree_override_rebases_the_member_only(self):
-        member_tree = self.git("rev-parse", "HEAD^{tree}", cwd=self.member)
+        member_tree = self.member.git("rev-parse", "HEAD^{tree}")
 
         sets = changesets_for(
             arguments(base_tree=[f"api={member_tree}"]), NO_GLOBS, (a_member(),)

@@ -8,7 +8,7 @@ import unittest
 
 from agent_dev_profiles import PROFILES, Profile
 
-from tests.support import StubLaunchCase, write_executable
+from tests.support import a_command_world, write_executable
 
 GIT_CONFIG_NAMES = ("config", "ignore", "attributes")
 DROPPED_CAPABILITIES = "--cap-drop=ALL"
@@ -51,16 +51,22 @@ def mount_specs(call: str) -> list[str]:
     return re.findall(r"(?<= -v )\S+", call)
 
 
-class Hardening(StubLaunchCase):
+class Hardening(unittest.TestCase):
     """Every tool's session and proxy start confined, and every read-only share is mounted so."""
+
+    def setUp(self):
+        self.world, self.commands = a_command_world(self)
+        self.world.put_engine_on_path()
 
     def host_shares(self, profile: Profile) -> list[pathlib.Path]:
         """Create every read-only share the profile names, the git files and one operator mount."""
-        git_files = [self.home / ".gitconfig"]
-        git_files += [self.home / ".config" / "git" / name for name in GIT_CONFIG_NAMES]
-        shares = [self.tmp / "operator-assets"]
+        git_files = [self.world.home / ".gitconfig"]
+        git_files += [
+            self.world.home / ".config" / "git" / name for name in GIT_CONFIG_NAMES
+        ]
+        shares = [self.world.tmp / "operator-assets"]
         for root in profile.roots:
-            shares += [self.home / root.path / name for name in root.share_ro]
+            shares += [self.world.home / root.path / name for name in root.share_ro]
         for share in (*git_files, *shares):
             share.parent.mkdir(parents=True, exist_ok=True)
             if share in git_files or "." in share.name:
@@ -71,8 +77,8 @@ class Hardening(StubLaunchCase):
 
     def assert_launches_hardened(self, profile: Profile) -> None:
         shares = self.host_shares(profile)
-        result, calls = self.launch(
-            profile.command, "--ro", str(self.tmp / "operator-assets")
+        result, calls = self.commands.launch(
+            profile.command, "--ro", str(self.world.tmp / "operator-assets")
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         session_run = engine_call(calls, "run --rm ")
@@ -123,8 +129,8 @@ class Hardening(StubLaunchCase):
         self.assert_launches_hardened(PROFILES["codex"])
 
     def test_an_engine_without_the_bridge_option_still_gets_an_internal_network(self):
-        write_executable(self.stubs / "docker", engine_without_inhibit_stub())
-        result, calls = self.launch("claude-dev")
+        write_executable(self.world.stubs / "docker", engine_without_inhibit_stub())
+        result, calls = self.commands.launch("claude-dev")
         self.assertEqual(result.returncode, 0, result.stderr)
         created = [
             c

@@ -13,21 +13,24 @@ import unittest
 import agent_dev_config as c
 import agent_dev_profiles as p
 
+from tests.support import (
+    SOME_DOMAIN,
+    SOME_MODEL_TAG,
+    SOME_OPUS_PIN,
+    SOME_OTHER_MODEL_TAG,
+    SOME_RO,
+    SOME_RW,
+    SOME_SONNET_PIN,
+)
+
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent.parent
 ENGINE = TOOLS_DIR / "agent-dev"
 DOCKERFILE = TOOLS_DIR / "Dockerfile"
 INSTALLER = TOOLS_DIR / "install.sh"
 HARNESS = TOOLS_DIR.parent.parent / "harness"
 
-SOME_RW = "/a"
-SOME_RO = "/b"
-SOME_DOMAIN = "api.anthropic.com"
-SOME_OPUS_PIN = "claude-opus-5-6"
-SOME_SONNET_PIN = "claude-sonnet-5-6"
 SOME_HAIKU_PIN = "claude-haiku-4-5"
-SOME_HAIKU_TAG = "qwen3:4b"
-SOME_OPUS_TAG = "glm-5.3:cloud"
-SOME_SONNET_TAG = "glm-5.3-flash:cloud"
+SOME_HAIKU_MODEL_TAG = "qwen3:4b"
 SOME_FABLE_PIN = "claude-fable-5-1[1m]"
 PIN_OUTSIDE_THE_FAMILY = "some-other-pin"
 UNKNOWN_TOOL = "nonesuch"
@@ -89,8 +92,8 @@ def a_config(**overrides) -> c.Config:
 def an_ow_config(*models: tuple[str, str]) -> c.OpenWeightConfig:
     """Map the given names, or an opus and a sonnet pin; the first is the session's."""
     mapped = models or (
-        (SOME_OPUS_PIN, SOME_OPUS_TAG),
-        (SOME_SONNET_PIN, SOME_SONNET_TAG),
+        (SOME_OPUS_PIN, SOME_MODEL_TAG),
+        (SOME_SONNET_PIN, SOME_OTHER_MODEL_TAG),
     )
     return c.OpenWeightConfig(models=mapped, model=mapped[0][0])
 
@@ -140,7 +143,7 @@ class ClaudeSettings(unittest.TestCase):
         )
         self.assertEqual(
             settings["modelOverrides"],
-            {SOME_OPUS_PIN: SOME_OPUS_TAG, SOME_SONNET_PIN: SOME_SONNET_TAG},
+            {SOME_OPUS_PIN: SOME_MODEL_TAG, SOME_SONNET_PIN: SOME_OTHER_MODEL_TAG},
         )
         # The root session names a mapped model, or its own name reaches
         # the peer unmapped.
@@ -205,8 +208,8 @@ class OpenCodeSettings(unittest.TestCase):
         self.assertEqual(
             models,
             {
-                f"anthropic/{SOME_OPUS_PIN}": {"modelID": SOME_OPUS_TAG},
-                f"anthropic/{SOME_SONNET_PIN}": {"modelID": SOME_SONNET_TAG},
+                f"anthropic/{SOME_OPUS_PIN}": {"modelID": SOME_MODEL_TAG},
+                f"anthropic/{SOME_SONNET_PIN}": {"modelID": SOME_OTHER_MODEL_TAG},
             },
         )
 
@@ -221,9 +224,9 @@ class OpenCodeSettings(unittest.TestCase):
         # Title generation runs as the title agent; unpinned it reaches the
         # peer as a model the map does not cover.
         three = an_ow_config(
-            (SOME_OPUS_PIN, SOME_OPUS_TAG),
-            (SOME_HAIKU_PIN, SOME_HAIKU_TAG),
-            (SOME_SONNET_PIN, SOME_SONNET_TAG),
+            (SOME_OPUS_PIN, SOME_MODEL_TAG),
+            (SOME_HAIKU_PIN, SOME_HAIKU_MODEL_TAG),
+            (SOME_SONNET_PIN, SOME_OTHER_MODEL_TAG),
         )
         settings = self.settings(a_config(open_weight=three), open_weight=True)
         self.assertEqual(
@@ -233,18 +236,19 @@ class OpenCodeSettings(unittest.TestCase):
 
     def test_a_name_outside_the_claude_family_never_becomes_the_title_model(self):
         mixed = an_ow_config(
-            (SOME_OPUS_PIN, SOME_OPUS_TAG), (PIN_OUTSIDE_THE_FAMILY, SOME_HAIKU_TAG)
+            (SOME_OPUS_PIN, SOME_MODEL_TAG),
+            (PIN_OUTSIDE_THE_FAMILY, SOME_HAIKU_MODEL_TAG),
         )
         settings = self.settings(a_config(open_weight=mixed), open_weight=True)
         self.assertEqual(settings["agents"]["title"]["model"], settings["model"])
 
     def test_a_single_mapped_model_serves_both_roles(self):
-        one = an_ow_config((SOME_OPUS_PIN, SOME_OPUS_TAG))
+        one = an_ow_config((SOME_OPUS_PIN, SOME_MODEL_TAG))
         settings = self.settings(a_config(open_weight=one), open_weight=True)
         self.assertEqual(settings["agents"]["title"]["model"], settings["model"])
 
     def test_a_map_with_no_family_name_gives_the_title_role_to_the_session_model(self):
-        other = an_ow_config((PIN_OUTSIDE_THE_FAMILY, SOME_HAIKU_TAG))
+        other = an_ow_config((PIN_OUTSIDE_THE_FAMILY, SOME_HAIKU_MODEL_TAG))
         settings = self.settings(a_config(open_weight=other), open_weight=True)
         self.assertEqual(
             settings["agents"]["title"]["model"],
@@ -324,12 +328,12 @@ class VibeSettings(unittest.TestCase):
             models,
             {
                 SOME_OPUS_PIN: {
-                    "name": SOME_OPUS_TAG,
+                    "name": SOME_MODEL_TAG,
                     "provider": p.VIBE_OW_PROVIDER,
                     "alias": SOME_OPUS_PIN,
                 },
                 SOME_SONNET_PIN: {
-                    "name": SOME_SONNET_TAG,
+                    "name": SOME_OTHER_MODEL_TAG,
                     "provider": p.VIBE_OW_PROVIDER,
                     "alias": SOME_SONNET_PIN,
                 },
@@ -338,7 +342,7 @@ class VibeSettings(unittest.TestCase):
 
     def test_the_active_model_is_the_mapped_root_model(self):
         variables = self.ow_variables(
-            (SOME_SONNET_PIN, SOME_SONNET_TAG), (SOME_OPUS_PIN, SOME_OPUS_TAG)
+            (SOME_SONNET_PIN, SOME_OTHER_MODEL_TAG), (SOME_OPUS_PIN, SOME_MODEL_TAG)
         )
         self.assertEqual(variables["VIBE_ACTIVE_MODEL"], SOME_SONNET_PIN)
 

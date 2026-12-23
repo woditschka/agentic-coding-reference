@@ -6,7 +6,7 @@ The suites are the harness's executable specification. The battery runs them on 
 
 Where the goals pull apart, the order is protection, readability, speed. A faster suite is welcome when it follows from a clearer one. No test loses its real collaborator, and no rule its test, to save time.
 
-Sections follow: the pyramid and its measure, the mocking policy, the naming school, data construction, and what not to test. Then fixtures, running beside other tests, and the suite layout the battery runs.
+Sections follow: the pyramid and its measure, the mocking policy, the naming school, shared test code, data construction, and what not to test. Then fixtures, running beside other tests, and the suite layout the battery runs.
 
 ## Test Pyramid
 
@@ -108,8 +108,6 @@ The class is the context, and the method is what holds in it. Class and method r
 |---|---|---|
 | Module | `test_<seam family>.py`; the suite imports the seam it tests, through the package surface where the package declares one | `tests/handoff/test_routing.py` |
 | Class | the subject or scenario as a bare noun phrase: no article, no `Test` affix | `ReviewRoundConvergence`, `WriteGate` |
-| Shared fixture base | `<Subject>Case`: the world and the assertion helpers several classes share; it carries no test | `HandoffCase`, `DoctorCase` |
-| Contract | `<Subject>Contract`: tests that several implementations run; it holds the first, and a subclass names each further one. No other class with tests is inherited | `RecordedRunContract` |
 | Method | `test_` plus the outcome in plain words | `test_two_silent_starts_block_as_stalled` |
 | Rule test | the method states the outcome and its body asserts the route rule or check name it pins | `test_an_unknown_abort_reason_escalates`, asserting `abort-unknown` |
 
@@ -117,7 +115,26 @@ The bash end-to-end suites follow the same style. Each check hands its helper on
 
 A suite groups its tests by the subject a class names: one class per check, rule family, or scenario, so a report reads by subject. A method name says what is true, not what is looked at: `test_a_folder_without_commits_has_no_head`, never `test_head_commit`.
 
-Battery step 1j holds the part a scan can judge under `harness/`, `tools/`, and `evals/`. It reads every module of the test trees and follows a base imported by name across files. It refuses a `Test` affix, a leading article, a fixture base without the `Case` suffix, a `Case` class that carries tests, and a method name of one or two words. It also refuses a class whose tests a subclass runs again, unless its name ends in `Contract`. Whether a longer name states an outcome is the reviewer's question.
+Battery step 1j holds the part a scan can judge under `harness/`, `tools/`, and `evals/`. It reads every module of the test trees and follows a base imported by name across files. It refuses a `Test` affix, a leading article, a `Case` suffix on a class that carries tests, and a method name of one or two words. Whether a longer name states an outcome is the reviewer's question.
+
+## Shared Test Code
+
+Test classes share code by composition. A test class inherits `unittest.TestCase` and nothing else, so its own body shows every world it builds and every step it takes.
+
+| What is shared | Form | Example |
+|---|---|---|
+| The world a test acts in | a function that takes the test, registers its cleanup there and returns an object the test holds | `self.world = a_world(self)` |
+| A step on that world | a method of the object | `self.tool.access("--rw", path)` |
+| A variation of a world | a further function or object that is given the first; never a subclass | `Tool(self.world, "claude-dev")` |
+| An assertion | a function that takes the test first | `assert_refused(self, result, "filesystem root")` |
+| An irrelevant value | a constant of the test tree's `support` module, imported by name | `from tests.support import SOME_REQ_ID` |
+| One behavior of several implementations | one test that loops over them with `subTest` | `for command in COMMANDS:` |
+
+A `SOME_` constant that a second file needs moves to `support`; a value that decides an outcome stays in the file of its tests, even when two files repeat it.
+
+A shared object holds no test and asserts nothing on its own. A class asks for the parts it uses: a test that needs a folder does not receive a repository.
+
+Battery step 1j refuses a test class with any other base, including one it cannot find on a class that defines a test. `STANDING_BASES` in `harness/verify_harness/checks/lint.py` lists the project classes that suites still inherit. An entry leaves with its last subclass, and none is added. A new test class inherits none of them.
 
 ## Test Data
 
@@ -152,8 +169,8 @@ Most names follow Gerard Meszaros, *xUnit Test Patterns*. A review names the sme
 
 | Smell | Sign in these suites | Fix |
 |---|---|---|
-| General Fixture | a base class builds files that most of its tests never read | each test builds the minimal world it needs, through named defaults |
-| Test Code Duplication | several suites define the same `git` or `commit` helper | one creation method in the test tree's support module |
+| General Fixture | a shared world builds files that most of its tests never read | each test builds the minimal world it needs, through named defaults |
+| Test Code Duplication | several suites define the same `git` or `commit` helper, or the same `SOME_` constant | one creation method in the test tree's support module |
 | Eager Test | one test drives several behaviors, and its name covers only one | one test per behavior; an end-to-end test may assert one run's several outputs |
 | Conditional Test Logic | a loop or branch in the test decides what is asserted | a linear body; a simulator the test needs is a unit with its own tests |
 | Slow Test | a rule is proven through a child process or a repository | the decision apart from its I/O, and a unit test |
@@ -180,7 +197,7 @@ Every decoder of agent-written input has one test per applicable shape, named af
 
 - A test owns its world: one `TemporaryDirectory` registered with `addCleanup`, built in `setUp` or in the test body, never shared across tests.
 - Environment isolation goes through `unittest.mock.patch.dict(os.environ, ...)`, including `HOME` and the transcript root, so a suite never reads the operator's `~/.claude`.
-- Each test works in its own git repository, with `user.name` and `user.email` set locally; no test depends on the operator's git configuration. Where the tests of a class share a starting history, `BuiltRepositoryCase` holds the setup in one place. It builds the history once and copies it for each test.
+- Each test works in its own git repository, with `user.name` and `user.email` set locally; no test depends on the operator's git configuration. Where the tests of a class share a starting history, the history is built once and copied for each test.
 - No test writes outside its temporary directory or the repository's ignored scratch paths.
 - Immutable module-level fixtures are allowed; a mutable module-level fixture is a defect.
 
@@ -195,7 +212,7 @@ suite_mark = parallel_safe        # every class of the file
 
 
 @parallel_safe                    # one class of an unmarked file
-class ProtectedPaths(CommandCase): ...
+class ProtectedPaths(unittest.TestCase): ...
 
 
 @parallel_safe(False)             # one class of a marked file that runs in order

@@ -3,7 +3,6 @@
 import os
 import shutil
 import subprocess
-import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -11,7 +10,8 @@ from pathlib import Path
 import gitcall
 from gitcall import Comparison, IgnoreRule, git_environment
 
-from tests.built_repository import BuiltRepositoryCase
+from tests.built_repository import History, Repo
+from tests.folders import a_folder, work_in
 
 A_DIFF_DRIVER = "/usr/bin/true"
 A_SPACED_NAME = "a b; c.log"
@@ -108,88 +108,75 @@ class OutputLines(unittest.TestCase):
                 )
 
 
-def _scratch(test: unittest.TestCase) -> Path:
-    holder = tempfile.TemporaryDirectory()
-    test.addCleanup(holder.cleanup)
-    return Path(holder.name).resolve()
+def two_commits(top: Path) -> tuple[str, str]:
+    """Return a base that names a requirement, and a change with a file that is not UTF-8."""
+    repo = Repo(top / "repo").init()
+    repo.write("keep.txt", "a\n")
+    repo.write("vendor/lib.txt", "a\n")
+    repo.write(".gitignore", "*.log\n")
+    base = repo.commit("base REQ-DEMO-001")
+    repo.write("keep.txt", "b\n")
+    (repo.path / "latin1.txt").write_bytes(LATIN1_BYTES)
+    return base, repo.commit("change")
+
+
+TWO_COMMITS = History(two_commits)
 
 
 @unittest.skipIf(shutil.which("git") is None, "git required")
-class Operations(BuiltRepositoryCase):
+class Operations(unittest.TestCase):
     """A repository whose second commit changes keep.txt and adds a Latin-1 file; the process runs in it."""
 
     def setUp(self):
-        super().setUp()
-        self.addCleanup(os.chdir, Path.cwd())
-        os.chdir(self.repo)
-
-    def build(self):
-        self.init()
-        self.write("keep.txt", "a\n")
-        self.write("vendor/lib.txt", "a\n")
-        self.write(".gitignore", "*.log\n")
-        self.commit("base REQ-DEMO-001")
-        self.write("keep.txt", "b\n")
-        (self.repo / "latin1.txt").write_bytes(LATIN1_BYTES)
-        self.commit("change")
-        return {
-            "head": self.git("rev-parse", "HEAD"),
-            "base": self.git("rev-parse", "HEAD~1"),
-        }
-
-    def write(self, name, text):
-        (self.repo / name).parent.mkdir(parents=True, exist_ok=True)
-        (self.repo / name).write_text(text, encoding="utf-8")
-
-    def commit(self, message):
-        self.git("add", "-A")
-        self.git("commit", "-qm", message)
+        top, (self.base, self.head) = TWO_COMMITS.copy_for(self)
+        self.repo = Repo(top / "repo")
+        work_in(self, self.repo.path)
 
     def test_only_a_folder_git_tracks_is_inside_a_repository(self):
-        self.assertTrue(gitcall.inside_repository(self.repo))
-        self.assertFalse(gitcall.inside_repository(_scratch(self)))
+        self.assertTrue(gitcall.inside_repository(self.repo.path))
+        self.assertFalse(gitcall.inside_repository(a_folder(self)))
 
     def test_an_unborn_repository_has_no_commits(self):
-        unborn = _scratch(self)
-        self.git("init", "-q", str(unborn))
+        unborn = a_folder(self)
+        self.repo.git("init", "-q", str(unborn))
 
         self.assertTrue(gitcall.has_commits())
         self.assertFalse(gitcall.has_commits(unborn))
 
     def test_the_head_is_read_and_is_none_outside_a_repository(self):
-        self.assertEqual(gitcall.head_commit(self.repo), self.head)
-        self.assertIsNone(gitcall.head_commit(_scratch(self)))
+        self.assertEqual(gitcall.head_commit(self.repo.path), self.head)
+        self.assertIsNone(gitcall.head_commit(a_folder(self)))
 
     def test_the_head_time_is_the_committers_time(self):
-        stamp = float(self.git("log", "-1", "--format=%ct"))
+        stamp = float(self.repo.git("log", "-1", "--format=%ct"))
 
         self.assertEqual(gitcall.head_commit_seconds(), stamp)
 
     def test_commit_messages_and_the_failure_naming_stderr(self):
-        self.assertIn("base REQ-DEMO-001", gitcall.commit_messages(self.repo))
+        self.assertIn("base REQ-DEMO-001", gitcall.commit_messages(self.repo.path))
         with self.assertRaises(gitcall.GitError) as raised:
-            gitcall.commit_messages(_scratch(self))
+            gitcall.commit_messages(a_folder(self))
 
         self.assertIn("not a git repository", raised.exception.stderr)
         self.assertTrue(str(raised.exception).startswith("git log failed: "))
 
     def test_the_prefix_is_the_folder_below_the_top(self):
         self.assertEqual(gitcall.path_prefix(), "")
-        os.chdir(self.repo / "vendor")
+        os.chdir(self.repo.path / "vendor")
 
         self.assertEqual(gitcall.path_prefix(), "vendor/")
 
     def test_a_folder_name_with_a_form_feed_is_the_whole_prefix(self):
-        folder = self.repo / "a\x0cb"
+        folder = self.repo.path / "a\x0cb"
         folder.mkdir()
         os.chdir(folder)
 
         self.assertEqual(gitcall.path_prefix(), "a\x0cb/")
 
     def test_a_bare_carriage_return_in_a_changed_line_stays_inside_the_line(self):
-        self.git("config", "core.autocrlf", "false")
-        (self.repo / "cr.txt").write_bytes(b"one\rtwo\n")
-        self.commit("a line with a carriage return")
+        self.repo.git("config", "core.autocrlf", "false")
+        (self.repo.path / "cr.txt").write_bytes(b"one\rtwo\n")
+        self.repo.commit("a line with a carriage return")
         span = gitcall.Comparison("HEAD~1", "HEAD", ["cr.txt"])
 
         patch = gitcall.patch(span, prefix="", zero_context=True)
@@ -198,9 +185,9 @@ class Operations(BuiltRepositoryCase):
 
     def test_a_line_of_a_crlf_file_keeps_its_carriage_return(self):
         # The line ends are stored as written, whatever the user's own setting.
-        self.git("config", "core.autocrlf", "false")
-        (self.repo / "crlf.txt").write_bytes(b"one\r\ntwo\r\n")
-        self.commit("a file with CRLF line ends")
+        self.repo.git("config", "core.autocrlf", "false")
+        (self.repo.path / "crlf.txt").write_bytes(b"one\r\ntwo\r\n")
+        self.repo.commit("a file with CRLF line ends")
         span = gitcall.Comparison("HEAD~1", "HEAD", ["crlf.txt"])
 
         patch = gitcall.patch(span, prefix="", zero_context=True)
@@ -208,14 +195,14 @@ class Operations(BuiltRepositoryCase):
         self.assertIn("+one\r\n+two\r\n", patch)
 
     def test_a_file_name_with_a_carriage_return_is_listed_as_stored(self):
-        (self.repo / "cr\r.txt").write_text("x\n", encoding="utf-8")
+        self.repo.write("cr\r.txt", "x\n")
 
         self.assertEqual(gitcall.untracked_paths(["."]), ["cr\r.txt"])
 
     def test_an_author_name_with_a_line_separator_is_one_author(self):
-        self.git("config", "user.name", "a\u2028b")
-        self.write("keep.txt", "c\n")
-        self.commit("by another author")
+        self.repo.git("config", "user.name", "a\u2028b")
+        self.repo.write("keep.txt", "c\n")
+        self.repo.commit("by another author")
 
         authors = gitcall.commit_authors(self.head, "HEAD")
 
@@ -228,9 +215,9 @@ class Operations(BuiltRepositoryCase):
         self.assertIsNone(gitcall.lines_at_head("absent.txt"))
 
     def test_the_working_paths_against_head(self):
-        self.write("keep.txt", "c\n")
-        self.write("new.txt", "x\n")
-        self.write("x.log", "x\n")
+        self.repo.write("keep.txt", "c\n")
+        self.repo.write("new.txt", "x\n")
+        self.repo.write("x.log", "x\n")
         specs = ("keep.txt", "new.txt", "x.log")
 
         self.assertEqual(gitcall.paths_changed_since_head(specs), ["keep.txt"])
@@ -242,58 +229,61 @@ class Operations(BuiltRepositoryCase):
         self.assertEqual(gitcall.last_commit_time(["absent.txt"]), "")
 
     def test_tracked_files_and_ignored_untracked_files(self):
-        self.write("vendor/x.log", "x\n")
+        self.repo.write("vendor/x.log", "x\n")
 
         self.assertEqual(
-            gitcall.tracked_files(["vendor"], self.repo), ["vendor/lib.txt"]
+            gitcall.tracked_files(["vendor"], self.repo.path), ["vendor/lib.txt"]
         )
         self.assertEqual(
-            gitcall.ignored_untracked_files(["vendor"], self.repo), ["vendor/x.log"]
+            gitcall.ignored_untracked_files(["vendor"], self.repo.path),
+            ["vendor/x.log"],
         )
-        self.assertIsNone(gitcall.tracked_files(["vendor"], _scratch(self)))
-        self.assertIsNone(gitcall.ignored_untracked_files(["vendor"], _scratch(self)))
+        self.assertIsNone(gitcall.tracked_files(["vendor"], a_folder(self)))
+        self.assertIsNone(gitcall.ignored_untracked_files(["vendor"], a_folder(self)))
 
     def test_is_ignored_reads_the_directory_above_a_dead_reinclude(self):
-        self.write(".gitignore", "bare/\n!bare/kept/\nstar/*\n!star/kept/\n")
-        self.write("bare/kept/x", "x\n")
-        self.write("star/kept/x", "x\n")
+        self.repo.write(".gitignore", "bare/\n!bare/kept/\nstar/*\n!star/kept/\n")
+        self.repo.write("bare/kept/x", "x\n")
+        self.repo.write("star/kept/x", "x\n")
 
-        self.assertIs(gitcall.is_ignored("bare/kept", self.repo), True)
-        self.assertIs(gitcall.is_ignored("star/kept", self.repo), False)
-        self.assertIsNone(gitcall.is_ignored("star/kept", _scratch(self)))
+        self.assertIs(gitcall.is_ignored("bare/kept", self.repo.path), True)
+        self.assertIs(gitcall.is_ignored("star/kept", self.repo.path), False)
+        self.assertIsNone(gitcall.is_ignored("star/kept", a_folder(self)))
 
     def test_is_ignored_answers_none_where_git_fails_in_another_encoding(self):
-        with (self.repo / ".git" / "config").open("ab") as config:
+        with (self.repo.path / ".git" / "config").open("ab") as config:
             config.write(b"[core]\n\tbare = \xff\xfe\n")
 
-        self.assertIsNone(gitcall.is_ignored("keep.txt", self.repo))
+        self.assertIsNone(gitcall.is_ignored("keep.txt", self.repo.path))
 
     def test_both_ignore_rule_reads_pass_a_spaced_name_unsplit(self):
-        self.write(A_SPACED_NAME, "x\n")
+        self.repo.write(A_SPACED_NAME, "x\n")
         rule = IgnoreRule(".gitignore", "1", "*.log", A_SPACED_NAME)
 
-        self.assertEqual(gitcall.ignore_rules_for([A_SPACED_NAME], self.repo), [rule])
         self.assertEqual(
-            gitcall.reported_ignore_rules([A_SPACED_NAME], self.repo), [rule]
+            gitcall.ignore_rules_for([A_SPACED_NAME], self.repo.path), [rule]
         )
-        self.assertEqual(gitcall.ignore_rules_for(["keep.txt"], self.repo), [])
+        self.assertEqual(
+            gitcall.reported_ignore_rules([A_SPACED_NAME], self.repo.path), [rule]
+        )
+        self.assertEqual(gitcall.ignore_rules_for(["keep.txt"], self.repo.path), [])
 
     def test_only_the_strict_ignore_rule_read_raises_on_failure(self):
-        elsewhere = _scratch(self)
+        elsewhere = a_folder(self)
 
         self.assertEqual(gitcall.reported_ignore_rules(["a.log"], elsewhere), [])
         with self.assertRaises(gitcall.GitError):
             gitcall.ignore_rules_for(["a.log"], elsewhere)
 
     def test_top_level_and_git_path(self):
-        self.assertEqual(gitcall.top_level(self.repo / "vendor"), self.repo)
+        self.assertEqual(gitcall.top_level(self.repo.path / "vendor"), self.repo.path)
         self.assertEqual(gitcall.git_path("info/exclude"), ".git/info/exclude")
         with self.assertRaises(gitcall.GitError):
-            gitcall.top_level(_scratch(self))
+            gitcall.top_level(a_folder(self))
 
     def test_unignored_files_and_ignored_entries(self):
-        self.write("new.txt", "x\n")
-        self.write("logs/a.log", "x\n")
+        self.repo.write("new.txt", "x\n")
+        self.repo.write("logs/a.log", "x\n")
 
         self.assertEqual(
             gitcall.unignored_files(),
@@ -322,7 +312,7 @@ class Operations(BuiltRepositoryCase):
                 run.assert_not_called()
 
     def test_the_change_reads_raise_on_a_dash_led_or_empty_value_before_git(self):
-        written = self.repo.parent / f"{self.repo.name}-diff-output"
+        written = self.repo.path.parent / f"{self.repo.path.name}-diff-output"
         self.addCleanup(written.unlink, missing_ok=True)
         option = f"{AN_OPTION_VALUE}{written}"
         reads = {
@@ -360,31 +350,35 @@ class Operations(BuiltRepositoryCase):
             run.assert_not_called()
 
     def test_the_range_reads_of_a_feature(self):
-        self.git("tag", "marked", self.head)
-        self.git("update-ref", "refs/remotes/origin/main", self.base)
+        self.repo.git("tag", "marked", self.head)
+        self.repo.git("update-ref", "refs/remotes/origin/main", self.base)
 
         (logged,) = gitcall.range_log(self.base, self.head)
         self.assertEqual(logged.commit, self.head)
-        self.assertEqual(logged.email, self.git("log", "-1", "--format=%ae"))
-        self.assertEqual(logged.subject, self.git("log", "-1", "--format=%s"))
+        self.assertEqual(logged.email, self.repo.git("log", "-1", "--format=%ae"))
+        self.assertEqual(logged.subject, self.repo.git("log", "-1", "--format=%s"))
         self.assertIn(logged.subject, gitcall.range_messages(self.base, self.head))
         self.assertEqual(
             gitcall.commits_no_remote_holds(self.base, self.head), [self.head]
         )
         self.assertEqual(gitcall.tags_in_range(self.base, self.head), ["marked"])
         self.assertTrue(gitcall.reached_by_a_ref(self.base))
-        self.assertEqual(gitcall.current_branch(), self.git("branch", "--show-current"))
+        self.assertEqual(
+            gitcall.current_branch(), self.repo.git("branch", "--show-current")
+        )
         self.assertFalse(gitcall.has_uncommitted_changes())
-        self.assertEqual(gitcall.configured_email(), self.git("config", "user.email"))
+        self.assertEqual(
+            gitcall.configured_email(), self.repo.git("config", "user.email")
+        )
 
     def test_a_commit_resolves_to_its_tree_and_an_unknown_one_to_none(self):
         self.assertEqual(
-            gitcall.tree_of(self.head), self.git("rev-parse", "HEAD^{tree}")
+            gitcall.tree_of(self.head), self.repo.git("rev-parse", "HEAD^{tree}")
         )
         self.assertIsNone(gitcall.tree_of(AN_UNKNOWN_COMMIT))
 
     def test_merge_base_and_is_ancestor_of_head(self):
-        unrelated = self.git("commit-tree", "HEAD^{tree}", "-m", "alone")
+        unrelated = self.repo.git("commit-tree", "HEAD^{tree}", "-m", "alone")
 
         self.assertEqual(gitcall.merge_base(self.head, self.base), self.base)
         self.assertIsNone(gitcall.merge_base(self.head, unrelated))
@@ -398,7 +392,7 @@ class Operations(BuiltRepositoryCase):
         (only,) = gitcall.range_commits(self.base, self.head)
 
         self.assertEqual(only.commit, self.head)
-        self.assertEqual(only.tree, self.git("rev-parse", "HEAD^{tree}"))
+        self.assertEqual(only.tree, self.repo.git("rev-parse", "HEAD^{tree}"))
         self.assertEqual(only.parents, (self.base,))
         self.assertEqual(gitcall.range_commits(self.head, self.head), [])
 
@@ -406,8 +400,8 @@ class Operations(BuiltRepositoryCase):
         self.assertEqual(gitcall.commit_authors(self.base, self.head), ["t"])
 
     def test_changed_paths_and_the_listing(self):
-        self.git("mv", "keep.txt", "moved.txt")
-        self.commit("move")
+        self.repo.git("mv", "keep.txt", "moved.txt")
+        self.repo.commit("move")
         span = Comparison("HEAD~1", "HEAD", [":(top)", ":(top,glob,exclude)x/**"])
 
         self.assertEqual(
@@ -423,8 +417,8 @@ class Operations(BuiltRepositoryCase):
 
     def test_the_listing_names_a_file_with_a_quote_or_a_backslash_as_stored(self):
         for name in ('we"ird.txt', "back\\slash.txt"):
-            self.write(name, "x\n")
-        self.commit("names git quotes in a line-separated listing")
+            self.repo.write(name, "x\n")
+        self.repo.commit("names git quotes in a line-separated listing")
         span = Comparison("HEAD~1", "HEAD")
 
         self.assertEqual(
@@ -452,7 +446,7 @@ class Operations(BuiltRepositoryCase):
         span = Comparison("HEAD~1", "HEAD", ["keep.txt"])
         plain = gitcall.patch(span, prefix="", zero_context=False)
         self.assertIn("\n+++ b/keep.txt\n", plain)
-        (self.repo / ".git" / "info" / "attributes").write_text("*.txt diff=hide\n")
+        self.repo.write(".git/info/attributes", "*.txt diff=hide\n")
         for key, value in (
             ("diff.external", A_DIFF_DRIVER),
             ("diff.hide.textconv", A_DIFF_DRIVER),
@@ -461,24 +455,24 @@ class Operations(BuiltRepositoryCase):
             ("diff.mnemonicPrefix", "true"),
         ):
             with self.subTest(key=key):
-                self.git("config", key, value)
-                self.addCleanup(self.git, "config", "--unset", key)
+                self.repo.git("config", key, value)
+                self.addCleanup(self.repo.git, "config", "--unset", key)
 
                 self.assertEqual(
                     gitcall.patch(span, prefix="", zero_context=False), plain
                 )
 
     def test_tree_of_working_copy_leaves_the_real_index_alone(self):
-        self.write("new.txt", "x\n")
-        index = _scratch(self) / "index"
+        self.repo.write("new.txt", "x\n")
+        index = a_folder(self) / "index"
 
         tree = gitcall.tree_of_working_copy(index)
 
-        self.assertIn("new.txt", self.git("ls-tree", "--name-only", tree))
-        self.assertEqual(self.git("status", "--porcelain"), "?? new.txt")
+        self.assertIn("new.txt", self.repo.git("ls-tree", "--name-only", tree))
+        self.assertEqual(self.repo.git("status", "--porcelain"), "?? new.txt")
 
     def test_a_git_dir_variable_never_redirects_the_root(self):
-        other = _scratch(self)
+        other = a_folder(self)
         subprocess.run(["git", "init", "-q", str(other)], check=True)
         for name, value in (
             ("GIT_DIR", str(other / ".git")),
@@ -489,53 +483,55 @@ class Operations(BuiltRepositoryCase):
                 self.subTest(name=name),
                 unittest.mock.patch.dict(os.environ, {name: value}),
             ):
-                self.assertEqual(gitcall.head_commit(self.repo), self.head)
+                self.assertEqual(gitcall.head_commit(self.repo.path), self.head)
 
     def test_the_scratch_index_wins_over_a_callers_index_variable(self):
-        self.write("new.txt", "x\n")
-        callers = _scratch(self) / "callers-index"
-        index = _scratch(self) / "index"
+        self.repo.write("new.txt", "x\n")
+        callers = a_folder(self) / "callers-index"
+        index = a_folder(self) / "index"
 
         with unittest.mock.patch.dict(os.environ, {"GIT_INDEX_FILE": str(callers)}):
             tree = gitcall.tree_of_working_copy(index)
 
-        self.assertIn("new.txt", self.git("ls-tree", "--name-only", tree))
+        self.assertIn("new.txt", self.repo.git("ls-tree", "--name-only", tree))
         self.assertTrue(index.exists())
         self.assertFalse(callers.exists())
 
     def test_tree_of_working_copy_starts_no_monitor_and_no_hook(self):
-        markers = _scratch(self)
+        markers = a_folder(self)
         monitor = markers / "monitor.sh"
         monitor.write_text(MARKER_SCRIPT.format(marker=markers / "monitor-ran"))
-        hook = self.repo / ".git" / "hooks" / "post-index-change"
+        hook = self.repo.path / ".git" / "hooks" / "post-index-change"
         hook.parent.mkdir(exist_ok=True)
         hook.write_text(MARKER_SCRIPT.format(marker=markers / "hook-ran"))
         for program in (monitor, hook):
             program.chmod(0o755)
-        self.git("config", "core.fsmonitor", str(monitor))
-        self.write("keep.txt", "c\n")
-        self.write("new.txt", "x\n")
+        self.repo.git("config", "core.fsmonitor", str(monitor))
+        self.repo.write("keep.txt", "c\n")
+        self.repo.write("new.txt", "x\n")
 
-        gitcall.tree_of_working_copy(_scratch(self) / "index")
+        gitcall.tree_of_working_copy(a_folder(self) / "index")
         gitcall.paths_changed_since_head(["keep.txt"])
 
         self.assertEqual(sorted(p.name for p in markers.iterdir()), ["monitor.sh"])
 
     def test_the_log_reads_start_no_signature_program(self):
-        markers = _scratch(self)
+        markers = a_folder(self)
         program = markers / "gpg.sh"
         program.write_text(MARKER_SCRIPT.format(marker=markers / "gpg-ran"))
         program.chmod(0o755)
-        self.write("keep.txt", "c\n")
-        self.git("add", "-A")
+        self.repo.write("keep.txt", "c\n")
+        self.repo.git("add", "-A")
         signed = subprocess.run(
             ["git", "hash-object", "-t", "commit", "-w", "--stdin"],
-            input=SIGNED_COMMIT.format(tree=self.git("write-tree"), parent=self.head),
+            input=SIGNED_COMMIT.format(
+                tree=self.repo.git("write-tree"), parent=self.head
+            ),
             check=True,
             capture_output=True,
             text=True,
         ).stdout.strip()
-        self.git("update-ref", "HEAD", signed)
+        self.repo.git("update-ref", "HEAD", signed)
 
         def reads():
             return (
@@ -547,27 +543,27 @@ class Operations(BuiltRepositoryCase):
             )
 
         plain = reads()
-        self.git("config", "log.showSignature", "true")
-        self.git("config", "gpg.program", str(program))
+        self.repo.git("config", "log.showSignature", "true")
+        self.repo.git("config", "gpg.program", str(program))
 
         self.assertEqual(reads(), plain)
         self.assertEqual(sorted(p.name for p in markers.iterdir()), ["gpg.sh"])
 
     def test_tree_of_working_copy_keeps_the_clean_filter_s_tree(self):
-        self.git("config", "filter.upper.clean", "tr a-z A-Z")
-        self.write(".gitattributes", "new.txt filter=upper\n")
-        self.write("new.txt", "x\n")
-        index = _scratch(self) / "plain-index"
+        self.repo.git("config", "filter.upper.clean", "tr a-z A-Z")
+        self.repo.write(".gitattributes", "new.txt filter=upper\n")
+        self.repo.write("new.txt", "x\n")
+        index = a_folder(self) / "plain-index"
         env = {**os.environ, "GIT_INDEX_FILE": str(index)}
         for args in (("add", "-A"), ("write-tree",)):
             done = subprocess.run(
                 ["git", *args], env=env, check=True, capture_output=True, text=True
             )
 
-        tree = gitcall.tree_of_working_copy(_scratch(self) / "index")
+        tree = gitcall.tree_of_working_copy(a_folder(self) / "index")
 
         self.assertEqual(tree, done.stdout.strip())
-        self.assertEqual(self.git("cat-file", "-p", f"{tree}:new.txt"), "X")
+        self.assertEqual(self.repo.git("cat-file", "-p", f"{tree}:new.txt"), "X")
 
     def test_the_canonical_environment_overrides_the_callers(self):
         with unittest.mock.patch.dict(os.environ, {"GIT_PAGER": "less"}):
@@ -577,7 +573,7 @@ class Operations(BuiltRepositoryCase):
 
     def test_a_missing_git_binary_raises_os_error(self):
         with (
-            unittest.mock.patch.dict(os.environ, {"PATH": str(self.repo)}),
+            unittest.mock.patch.dict(os.environ, {"PATH": str(self.repo.path)}),
             self.assertRaises(OSError),
         ):
             gitcall.inside_repository()
@@ -591,42 +587,29 @@ class PartialClone(unittest.TestCase):
     """A blob-less clone whose promisor remote names a transport that starts a program; the process runs in it."""
 
     def setUp(self):
-        scratch = _scratch(self)
-        source = scratch / "source"
+        scratch = a_folder(self)
         self.markers = scratch / "markers"
         self.markers.mkdir()
         program = self.markers / "transport.sh"
         program.write_text(MARKER_SCRIPT.format(marker=self.markers / "fetch-ran"))
         program.chmod(0o755)
-        self.git("init", "-q", str(source))
-        for args in (
-            ("config", "uploadpack.allowFilter", "true"),
-            ("config", "user.email", "t@example.invalid"),
-            ("config", "user.name", "t"),
-            ("config", "commit.gpgsign", "false"),
-        ):
-            self.git("-C", str(source), *args)
+        source = Repo(scratch / "source").init()
+        source.git("config", "uploadpack.allowFilter", "true")
         for text in ("a\n", "b\n"):
-            (source / "keep.txt").write_text(text)
-            self.git("-C", str(source), "add", "-A")
-            self.git("-C", str(source), "commit", "-qm", text.strip())
-        clone = scratch / "clone"
-        self.git(
+            source.write("keep.txt", text)
+            source.commit()
+        clone = Repo(scratch / "clone")
+        Repo(scratch).git(
             "clone",
             "-q",
             "--no-checkout",
             "--filter=blob:none",
-            f"file://{source}",
-            str(clone),
+            f"file://{source.path}",
+            str(clone.path),
         )
-        self.git("-C", str(clone), "config", "protocol.ext.allow", "always")
-        self.git("-C", str(clone), "remote", "set-url", "origin", f"ext::{program}")
-        cwd = Path.cwd()
-        os.chdir(clone)
-        self.addCleanup(os.chdir, cwd)
-
-    def git(self, *args):
-        subprocess.run(["git", *args], check=True, capture_output=True, text=True)
+        clone.git("config", "protocol.ext.allow", "always")
+        clone.git("remote", "set-url", "origin", f"ext::{program}")
+        work_in(self, clone.path)
 
     def test_a_missing_object_is_never_fetched(self):
         self.assertIsNone(gitcall.lines_at_head("keep.txt"))
@@ -638,43 +621,40 @@ class PartialClone(unittest.TestCase):
         )
 
 
+def three_commits(top: Path) -> tuple[str, str, str]:
+    """Return three commits; the second adds a file in a folder."""
+    repo = Repo(top / "repo").init()
+    repo.write("keep.txt", "a\n")
+    base = repo.commit("base")
+    repo.write("keep.txt", "b\n")
+    repo.write("sub/new.txt", "x\n")
+    second = repo.commit("second")
+    repo.write("keep.txt", "c\n")
+    return base, second, repo.commit("third")
+
+
+THREE_COMMITS = History(three_commits)
+
+
 @unittest.skipIf(shutil.which("git") is None, "git required")
-class RewindUnpublishedCommits(BuiltRepositoryCase):
+class RewindUnpublishedCommits(unittest.TestCase):
     """A repository of three commits on main: base, a second that changes keep.txt and adds sub/new.txt, a third that changes keep.txt again."""
 
-    def build(self):
-        self.init()
-        self.write("keep.txt", "a\n")
-        base = self.commit("base")
-        self.write("keep.txt", "b\n")
-        self.write("sub/new.txt", "x\n")
-        second = self.commit("second")
-        self.write("keep.txt", "c\n")
-        return {"base": base, "second": second, "head": self.commit("third")}
-
-    def write(self, name, text):
-        (self.repo / name).parent.mkdir(parents=True, exist_ok=True)
-        (self.repo / name).write_text(text, encoding="utf-8")
-
-    def read(self, name):
-        return (self.repo / name).read_text(encoding="utf-8")
-
-    def commit(self, message):
-        self.git("add", "-A")
-        self.git("commit", "-qm", message)
-        return self.git("rev-parse", "HEAD")
+    def setUp(self):
+        top, (self.base, self.second, self.head) = THREE_COMMITS.copy_for(self)
+        self.repo = Repo(top / "repo")
 
     def refusal(self, target):
         with self.assertRaises(gitcall.RewindRefusedError) as raised:
-            gitcall.rewind_unpublished_commits(target, self.repo)
-        self.assertEqual(self.git("rev-parse", "HEAD"), self.head)
+            gitcall.rewind_unpublished_commits(target, self.repo.path)
+        self.assertEqual(self.repo.git("rev-parse", "HEAD"), self.head)
         self.assertIn("nothing moved", str(raised.exception))
         return str(raised.exception)
 
     def not_made(self, target):
         """Rewind to the target, expect git not to make the move, and return its words."""
         with self.assertRaises(gitcall.RewindFailedError) as raised:
-            gitcall.rewind_unpublished_commits(target, self.repo)
+            gitcall.rewind_unpublished_commits(target, self.repo.path)
         self.assertEqual(raised.exception.old, self.head)
         self.assertEqual(raised.exception.head, self.head)
         return raised.exception.stderr
@@ -682,32 +662,36 @@ class RewindUnpublishedCommits(BuiltRepositoryCase):
     def test_the_branch_the_index_and_the_tree_move_and_the_backup_names_the_start(
         self,
     ):
-        done = gitcall.rewind_unpublished_commits(self.base, self.repo)
+        done = gitcall.rewind_unpublished_commits(self.base, self.repo.path)
 
         self.assertEqual(
             done, gitcall.Rewind(branch="main", old=self.head, backed_up=True)
         )
-        self.assertEqual(self.git("rev-parse", "refs/heads/main"), self.base)
-        self.assertEqual(self.git("symbolic-ref", "HEAD"), "refs/heads/main")
-        self.assertEqual(self.git("rev-parse", gitcall.REWIND_BACKUP_REF), self.head)
-        self.assertEqual(self.git("status", "--porcelain"), "")
-        self.assertEqual(self.read("keep.txt"), "a\n")
-        self.assertFalse((self.repo / "sub").exists())
+        self.assertEqual(self.repo.git("rev-parse", "refs/heads/main"), self.base)
+        self.assertEqual(self.repo.git("symbolic-ref", "HEAD"), "refs/heads/main")
+        self.assertEqual(
+            self.repo.git("rev-parse", gitcall.REWIND_BACKUP_REF), self.head
+        )
+        self.assertEqual(self.repo.git("status", "--porcelain"), "")
+        self.assertEqual(self.repo.read("keep.txt"), "a\n")
+        self.assertFalse((self.repo.path / "sub").exists())
 
     def test_the_backup_is_a_target_from_commits_made_after_the_rewind(self):
-        gitcall.rewind_unpublished_commits(self.base, self.repo)
-        self.write("other.txt", "y\n")
-        regrouped = self.commit("regrouped")
+        gitcall.rewind_unpublished_commits(self.base, self.repo.path)
+        self.repo.write("other.txt", "y\n")
+        regrouped = self.repo.commit("regrouped")
 
-        done = gitcall.rewind_unpublished_commits(self.head, self.repo)
+        done = gitcall.rewind_unpublished_commits(self.head, self.repo.path)
 
         self.assertEqual(done.old, regrouped)
-        self.assertEqual(self.git("rev-parse", "HEAD"), self.head)
-        self.assertEqual(self.git("rev-parse", gitcall.REWIND_BACKUP_REF), regrouped)
+        self.assertEqual(self.repo.git("rev-parse", "HEAD"), self.head)
+        self.assertEqual(
+            self.repo.git("rev-parse", gitcall.REWIND_BACKUP_REF), regrouped
+        )
 
     def test_a_target_that_is_no_full_commit_id_is_refused(self):
-        tree = self.git("rev-parse", "HEAD^{tree}")
-        self.git("branch", "side", self.base)
+        tree = self.repo.git("rev-parse", "HEAD^{tree}")
+        self.repo.git("branch", "side", self.base)
         for target in (
             "",
             "side",
@@ -726,103 +710,103 @@ class RewindUnpublishedCommits(BuiltRepositoryCase):
         self.assertIn("nothing to rewind", self.refusal(self.head))
 
     def test_a_commit_off_the_branch_that_is_not_the_backup_is_refused(self):
-        self.git("checkout", "-q", "-b", "side", self.base)
-        self.write("side.txt", "s\n")
-        side = self.commit("side")
-        self.git("checkout", "-q", "main")
+        self.repo.git("checkout", "-q", "-b", "side", self.base)
+        self.repo.write("side.txt", "s\n")
+        side = self.repo.commit("side")
+        self.repo.git("checkout", "-q", "main")
 
         self.assertIn("neither an ancestor", self.refusal(side))
 
     def test_a_detached_head_is_refused(self):
-        self.git("checkout", "-q", "--detach")
+        self.repo.git("checkout", "-q", "--detach")
 
         self.assertIn("no branch", self.refusal(self.base))
 
     def test_a_changed_tracked_file_and_a_staged_change_are_refused(self):
-        self.write("keep.txt", "edited\n")
+        self.repo.write("keep.txt", "edited\n")
         self.assertIn("a tracked file or the index", self.refusal(self.base))
 
-        self.git("add", "keep.txt")
+        self.repo.git("add", "keep.txt")
         self.assertIn("a tracked file or the index", self.refusal(self.base))
 
     def test_an_edit_git_was_told_to_assume_unchanged_is_refused_and_kept(self):
-        self.git("update-index", "--assume-unchanged", "keep.txt")
-        self.write("keep.txt", "mine\n")
+        self.repo.git("update-index", "--assume-unchanged", "keep.txt")
+        self.repo.write("keep.txt", "mine\n")
 
         self.assertIn("would be overwritten", self.not_made(self.base))
-        self.assertEqual(self.read("keep.txt"), "mine\n")
+        self.assertEqual(self.repo.read("keep.txt"), "mine\n")
 
     def test_an_untracked_file_out_of_the_way_stays(self):
-        self.write("notes.txt", "mine\n")
+        self.repo.write("notes.txt", "mine\n")
 
-        gitcall.rewind_unpublished_commits(self.base, self.repo)
+        gitcall.rewind_unpublished_commits(self.base, self.repo.path)
 
-        self.assertEqual(self.read("notes.txt"), "mine\n")
+        self.assertEqual(self.repo.read("notes.txt"), "mine\n")
 
     def test_a_file_no_commit_holds_where_the_target_holds_a_path_is_refused_and_kept(
         self,
     ):
-        self.git("rm", "-qr", "sub")
-        self.write(".gitignore", "ignored\n")
-        self.head = self.commit("remove sub")
+        self.repo.git("rm", "-qr", "sub")
+        self.repo.write(".gitignore", "ignored\n")
+        self.head = self.repo.commit("remove sub")
         for name, place in (("sub/new.txt", "the path"), ("sub", "its folder")):
             for ignored in (False, True):
                 with self.subTest(place=place, ignored=ignored):
-                    self.write(".git/info/exclude", "sub\n" if ignored else "")
-                    self.write(name, "mine\n")
+                    self.repo.write(".git/info/exclude", "sub\n" if ignored else "")
+                    self.repo.write(name, "mine\n")
 
                     self.assertIn("would be overwritten", self.not_made(self.second))
-                    self.assertEqual(self.read(name), "mine\n")
-                    shutil.rmtree(self.repo / "sub", ignore_errors=True)
-                    (self.repo / "sub").unlink(missing_ok=True)
+                    self.assertEqual(self.repo.read(name), "mine\n")
+                    shutil.rmtree(self.repo.path / "sub", ignore_errors=True)
+                    (self.repo.path / "sub").unlink(missing_ok=True)
 
     def test_each_unfinished_operation_is_refused(self):
         for name, operation in gitcall._UNFINISHED_OPERATION_STATE:
             with self.subTest(state=name):
-                state = self.repo / ".git" / name
+                state = self.repo.path / ".git" / name
                 state.write_text(self.second, encoding="utf-8")
 
                 self.assertIn(f"{operation} is in progress", self.refusal(self.base))
                 state.unlink()
 
     def test_a_commit_a_remote_tracking_branch_holds_is_never_dropped(self):
-        self.git("update-ref", "refs/remotes/origin/main", self.second)
+        self.repo.git("update-ref", "refs/remotes/origin/main", self.second)
 
         message = self.refusal(self.base)
 
         self.assertIn(f"holds {self.second}", message)
-        gitcall.rewind_unpublished_commits(self.second, self.repo)
-        self.assertEqual(self.git("rev-parse", "HEAD"), self.second)
+        gitcall.rewind_unpublished_commits(self.second, self.repo.path)
+        self.assertEqual(self.repo.git("rev-parse", "HEAD"), self.second)
 
     @unittest.skipIf(os.geteuid() == 0, "root writes everywhere")
     def test_a_folder_or_a_file_that_takes_no_write_is_refused_before_the_backup(
         self,
     ):
-        folder = self.repo / "sub"
+        folder = self.repo.path / "sub"
         folder.chmod(0o555)
         self.addCleanup(folder.chmod, 0o755)
         self.assertIn(f"the folder {folder} takes no write", self.refusal(self.base))
 
         folder.chmod(0o755)
-        (self.repo / "keep.txt").chmod(0o444)
+        (self.repo.path / "keep.txt").chmod(0o444)
         self.assertIn("keep.txt takes no write", self.refusal(self.base))
-        self.assertIsNone(gitcall.commit_of(gitcall.REWIND_BACKUP_REF, self.repo))
+        self.assertIsNone(gitcall.commit_of(gitcall.REWIND_BACKUP_REF, self.repo.path))
 
     @unittest.skipIf(os.geteuid() == 0, "root writes everywhere")
     def test_a_file_outside_the_folder_the_rewind_runs_in_is_asked_too(self):
-        (self.repo / "keep.txt").chmod(0o444)
-        self.addCleanup((self.repo / "keep.txt").chmod, 0o644)
+        (self.repo.path / "keep.txt").chmod(0o444)
+        self.addCleanup((self.repo.path / "keep.txt").chmod, 0o644)
 
         with self.assertRaises(gitcall.RewindRefusedError) as raised:
-            gitcall.rewind_unpublished_commits(self.base, self.repo / "sub")
+            gitcall.rewind_unpublished_commits(self.base, self.repo.path / "sub")
 
         self.assertIn("keep.txt takes no write", str(raised.exception))
 
     @unittest.skipIf(os.geteuid() == 0, "root enters every folder")
     def test_a_folder_that_cannot_be_entered_above_a_path_is_refused(self):
-        self.write("deep/er/x.txt", "x\n")
-        self.head = self.commit("a nested path")
-        folder = self.repo / "deep"
+        self.repo.write("deep/er/x.txt", "x\n")
+        self.head = self.repo.commit("a nested path")
+        folder = self.repo.path / "deep"
         folder.chmod(0o000)
         self.addCleanup(folder.chmod, 0o755)
 
@@ -846,82 +830,84 @@ class RewindUnpublishedCommits(BuiltRepositoryCase):
             self.checkout_replaced_by("checkout", "--quiet", "--detach", self.base),
             self.assertRaises(gitcall.RewindFailedError) as raised,
         ):
-            gitcall.rewind_unpublished_commits(self.base, self.repo)
+            gitcall.rewind_unpublished_commits(self.base, self.repo.path)
 
         self.assertEqual(raised.exception.head, self.base)
 
     def test_a_backup_that_cannot_be_written_is_reported_with_the_move(self):
-        gitcall.rewind_unpublished_commits(self.second, self.repo)
-        lock = self.repo / ".git" / "refs" / "prepare-ship" / "backup.lock"
+        gitcall.rewind_unpublished_commits(self.second, self.repo.path)
+        lock = self.repo.path / ".git" / "refs" / "prepare-ship" / "backup.lock"
         lock.touch()
 
-        done = gitcall.rewind_unpublished_commits(self.base, self.repo)
+        done = gitcall.rewind_unpublished_commits(self.base, self.repo.path)
 
         self.assertFalse(done.backed_up)
-        self.assertEqual(self.git("rev-parse", "HEAD"), self.base)
+        self.assertEqual(self.repo.git("rev-parse", "HEAD"), self.base)
 
     def test_a_move_git_does_not_make_writes_no_backup(self):
-        (self.repo / ".git" / "index.lock").touch()
+        (self.repo.path / ".git" / "index.lock").touch()
 
         self.assertIn("index.lock", self.not_made(self.base))
-        self.assertIsNone(gitcall.commit_of(gitcall.REWIND_BACKUP_REF, self.repo))
+        self.assertIsNone(gitcall.commit_of(gitcall.REWIND_BACKUP_REF, self.repo.path))
 
     def test_an_undo_git_does_not_make_keeps_the_backup_it_needs(self):
-        gitcall.rewind_unpublished_commits(self.base, self.repo)
-        self.write("sub/new.txt", "mine\n")
+        gitcall.rewind_unpublished_commits(self.base, self.repo.path)
+        self.repo.write("sub/new.txt", "mine\n")
 
         with self.assertRaises(gitcall.RewindFailedError):
-            gitcall.rewind_unpublished_commits(self.head, self.repo)
+            gitcall.rewind_unpublished_commits(self.head, self.repo.path)
 
-        self.assertEqual(self.git("rev-parse", gitcall.REWIND_BACKUP_REF), self.head)
-        (self.repo / "sub/new.txt").unlink()
-        gitcall.rewind_unpublished_commits(self.head, self.repo)
-        self.assertEqual(self.git("rev-parse", "HEAD"), self.head)
+        self.assertEqual(
+            self.repo.git("rev-parse", gitcall.REWIND_BACKUP_REF), self.head
+        )
+        (self.repo.path / "sub/new.txt").unlink()
+        gitcall.rewind_unpublished_commits(self.head, self.repo.path)
+        self.assertEqual(self.repo.git("rev-parse", "HEAD"), self.head)
 
     def test_a_checkout_that_wrote_the_tree_and_not_the_branch_has_not_landed(self):
-        (self.repo / ".git" / "refs" / "heads" / "main.lock").touch()
+        (self.repo.path / ".git" / "refs" / "heads" / "main.lock").touch()
 
         self.assertIn("main.lock", self.not_made(self.base))
-        self.assertEqual(self.read("keep.txt"), "a\n")
-        self.assertIsNone(gitcall.commit_of(gitcall.REWIND_BACKUP_REF, self.repo))
+        self.assertEqual(self.repo.read("keep.txt"), "a\n")
+        self.assertIsNone(gitcall.commit_of(gitcall.REWIND_BACKUP_REF, self.repo.path))
 
     def test_a_checkout_that_stops_after_writing_a_new_file_has_not_landed(self):
-        self.write(".gitattributes", "z-filtered.txt filter=stops\n")
-        self.write("a-plain.txt", "x\n")
-        self.write("z-filtered.txt", "x\n")
-        with_both = self.commit("two files, one filtered")
-        self.git("rm", "-q", "a-plain.txt", "z-filtered.txt")
-        self.head = self.commit("remove both")
-        self.git("config", "filter.stops.smudge", "false")
-        self.git("config", "filter.stops.required", "true")
+        self.repo.write(".gitattributes", "z-filtered.txt filter=stops\n")
+        self.repo.write("a-plain.txt", "x\n")
+        self.repo.write("z-filtered.txt", "x\n")
+        with_both = self.repo.commit("two files, one filtered")
+        self.repo.git("rm", "-q", "a-plain.txt", "z-filtered.txt")
+        self.head = self.repo.commit("remove both")
+        self.repo.git("config", "filter.stops.smudge", "false")
+        self.repo.git("config", "filter.stops.required", "true")
 
         self.not_made(with_both)
 
-        self.assertEqual(self.read("a-plain.txt"), "x\n")
+        self.assertEqual(self.repo.read("a-plain.txt"), "x\n")
 
     def test_a_tag_named_like_the_branch_does_not_change_which_branch_moves(self):
-        self.git("tag", "main", self.second)
+        self.repo.git("tag", "main", self.second)
 
-        done = gitcall.rewind_unpublished_commits(self.base, self.repo)
+        done = gitcall.rewind_unpublished_commits(self.base, self.repo.path)
 
         self.assertEqual(done.branch, "main")
-        self.assertEqual(self.git("symbolic-ref", "HEAD"), "refs/heads/main")
-        self.assertEqual(self.git("rev-parse", "refs/heads/main"), self.base)
+        self.assertEqual(self.repo.git("symbolic-ref", "HEAD"), "refs/heads/main")
+        self.assertEqual(self.repo.git("rev-parse", "refs/heads/main"), self.base)
 
     def test_a_tracked_folder_the_target_holds_as_a_file_is_replaced(self):
-        self.git("rm", "-qr", "sub")
-        self.write("sub", "a file\n")
-        as_file = self.commit("sub as a file")
-        self.git("rm", "-q", "sub")
-        self.write("sub/new.txt", "x\n")
-        self.head = self.commit("sub as a folder again")
+        self.repo.git("rm", "-qr", "sub")
+        self.repo.write("sub", "a file\n")
+        as_file = self.repo.commit("sub as a file")
+        self.repo.git("rm", "-q", "sub")
+        self.repo.write("sub/new.txt", "x\n")
+        self.head = self.repo.commit("sub as a folder again")
 
-        gitcall.rewind_unpublished_commits(as_file, self.repo)
+        gitcall.rewind_unpublished_commits(as_file, self.repo.path)
 
-        self.assertEqual(self.read("sub"), "a file\n")
+        self.assertEqual(self.repo.read("sub"), "a file\n")
 
     def test_an_untracked_file_inside_a_submodule_is_no_tracked_change(self):
-        inner = _scratch(self)
+        inner = a_folder(self)
         for args in (
             ("init", "-q", "-b", "main"),
             (
@@ -939,7 +925,7 @@ class RewindUnpublishedCommits(BuiltRepositoryCase):
             subprocess.run(
                 ["git", "-C", str(inner), *args], check=True, capture_output=True
             )
-        self.git(
+        self.repo.git(
             "-c",
             "protocol.file.allow=always",
             "submodule",
@@ -948,43 +934,43 @@ class RewindUnpublishedCommits(BuiltRepositoryCase):
             str(inner),
             "inner",
         )
-        self.head = self.commit("add a submodule")
-        self.write("inner/build.out", "junk\n")
+        self.head = self.repo.commit("add a submodule")
+        self.repo.write("inner/build.out", "junk\n")
 
-        gitcall.rewind_unpublished_commits(self.second, self.repo)
+        gitcall.rewind_unpublished_commits(self.second, self.repo.path)
 
-        self.assertEqual(self.git("rev-parse", "HEAD"), self.second)
+        self.assertEqual(self.repo.git("rev-parse", "HEAD"), self.second)
 
     def test_a_replace_ref_does_not_stand_in_for_the_target(self):
-        self.git("replace", self.base, self.second)
+        self.repo.git("replace", self.base, self.second)
 
-        gitcall.rewind_unpublished_commits(self.base, self.repo)
+        gitcall.rewind_unpublished_commits(self.base, self.repo.path)
 
-        self.assertEqual(self.read("keep.txt"), "a\n")
+        self.assertEqual(self.repo.read("keep.txt"), "a\n")
 
     def test_a_tracked_file_named_like_a_revision_does_not_stop_the_rewind(self):
-        self.write("HEAD", "a file\n")
-        self.head = self.commit("a file named HEAD")
+        self.repo.write("HEAD", "a file\n")
+        self.head = self.repo.commit("a file named HEAD")
 
-        gitcall.rewind_unpublished_commits(self.base, self.repo)
+        gitcall.rewind_unpublished_commits(self.base, self.repo.path)
 
-        self.assertEqual(self.git("rev-parse", "HEAD"), self.base)
+        self.assertEqual(self.repo.git("rev-parse", "HEAD"), self.base)
 
     def test_the_rewind_starts_no_hook(self):
-        markers = _scratch(self)
-        hooks = self.repo / ".git" / "hooks"
+        markers = a_folder(self)
+        hooks = self.repo.path / ".git" / "hooks"
         hooks.mkdir(exist_ok=True)
         for name in ("reference-transaction", "post-index-change", "post-checkout"):
             (hooks / name).write_text(MARKER_SCRIPT.format(marker=markers / name))
             (hooks / name).chmod(0o755)
 
-        gitcall.rewind_unpublished_commits(self.base, self.repo)
+        gitcall.rewind_unpublished_commits(self.base, self.repo.path)
 
         self.assertEqual(list(markers.iterdir()), [])
 
     def test_outside_a_repository_no_branch_is_checked_out(self):
         with self.assertRaises(gitcall.RewindRefusedError):
-            gitcall.rewind_unpublished_commits(self.base, _scratch(self))
+            gitcall.rewind_unpublished_commits(self.base, a_folder(self))
 
 
 if __name__ == "__main__":

@@ -8,12 +8,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.built_repository import BuiltRepositoryCase
+from tests.built_repository import Repo
+from tests.regroup_range import ANOTHER_FILE, FOUR_COMMITS
 
 ENTRY = Path(__file__).resolve().parent.parent / "rehearse_regroup.py"
 CHECK = ENTRY.with_name("check_regroup.py")
 NAME = "rehearse_regroup.py: "
-A_FILE, ANOTHER_FILE = "one.txt", "two.txt"
 
 
 def _git_version() -> tuple[int, int]:
@@ -28,29 +28,19 @@ def _git_version() -> tuple[int, int]:
     shutil.which("git") is None or _git_version() < (2, 45),
     "git 2.45 or later required: the rehearsal refuses an older git",
 )
-class Rehearsal(BuiltRepositoryCase):
+class Rehearsal(unittest.TestCase):
     """A range of three commits over two files: a change, another file, a fix of the change."""
 
     def setUp(self):
-        super().setUp()
-        self.messages = self.top / "messages"
+        top, (self.base, self.first, self.other, self.fix) = FOUR_COMMITS.copy_for(self)
+        self.repo = Repo(top / "repo")
+        self.plan = top / "plan"
+        self.messages = top / "messages"
         self.messages.mkdir()
-        self.plan = self.top / "plan"
-
-    def build(self):
-        self.init()
-        return {
-            "base": self.commit(A_FILE, "a\n"),
-            "first": self.commit(A_FILE, "a\nb\n"),
-            "other": self.commit(ANOTHER_FILE, "x\n"),
-            "fix": self.commit(A_FILE, "a\nb\nc\n"),
-        }
 
     def commit(self, name, text, date=None):
-        (self.repo / name).write_text(text, encoding="utf-8")
-        self.git("add", "-A")
-        self.git("commit", "-qm", "change", *(["--date", date] if date else []))
-        return self.git("rev-parse", "HEAD")
+        self.repo.write(name, text)
+        return self.repo.commit("change", *(["--date", date] if date else []))
 
     def rehearse(self, *groups, messages=None, blank=0, link=0, **changed):
         self.plan.write_text(
@@ -59,7 +49,7 @@ class Rehearsal(BuiltRepositoryCase):
         for number in range(1, (messages or len(groups)) + 1):
             file = self.messages / f"group-{number}.msg"
             if number == link:
-                file.symlink_to(self.repo.parent / "elsewhere")
+                file.symlink_to(self.repo.path.parent / "elsewhere")
             else:
                 text = "\n \n" if number == blank else f"group {number}\n"
                 file.write_text(text, encoding="utf-8")
@@ -77,7 +67,7 @@ class Rehearsal(BuiltRepositoryCase):
                 str(ENTRY),
                 *(v for pair in values.items() for v in pair),
             ],
-            cwd=self.repo,
+            cwd=self.repo.path,
             capture_output=True,
             text=True,
             check=False,
@@ -98,28 +88,28 @@ class Rehearsal(BuiltRepositoryCase):
         (moved, _), (last, _) = self.groups(
             self.rehearse([self.first, self.fix], [self.other])
         )
-        self.git("checkout", "-q", "--detach", self.base)
-        self.git("cherry-pick", "--no-commit", self.first, self.fix)
-        picked = self.git("write-tree")
-        self.git("reset", "-q", "--hard")
-        self.git("checkout", "-q", "main")
-        self.assertEqual(self.git("rev-parse", f"{moved}^{{tree}}"), picked)
+        self.repo.git("checkout", "-q", "--detach", self.base)
+        self.repo.git("cherry-pick", "--no-commit", self.first, self.fix)
+        picked = self.repo.git("write-tree")
+        self.repo.git("reset", "-q", "--hard")
+        self.repo.git("checkout", "-q", "main")
+        self.assertEqual(self.repo.git("rev-parse", f"{moved}^{{tree}}"), picked)
         self.assertEqual(
-            self.git("rev-parse", f"{last}^{{tree}}"),
-            self.git("rev-parse", f"{self.fix}^{{tree}}"),
+            self.repo.git("rev-parse", f"{last}^{{tree}}"),
+            self.repo.git("rev-parse", f"{self.fix}^{{tree}}"),
         )
 
     def test_a_rehearsal_moves_no_branch_and_changes_no_file(self):
         before = (
-            self.git("rev-parse", "HEAD"),
-            self.git("status", "--porcelain"),
-            self.git("for-each-ref"),
+            self.repo.git("rev-parse", "HEAD"),
+            self.repo.git("status", "--porcelain"),
+            self.repo.git("for-each-ref"),
         )
         self.rehearse([self.first, self.fix], [self.other])
         after = (
-            self.git("rev-parse", "HEAD"),
-            self.git("status", "--porcelain"),
-            self.git("for-each-ref"),
+            self.repo.git("rev-parse", "HEAD"),
+            self.repo.git("status", "--porcelain"),
+            self.repo.git("for-each-ref"),
         )
         self.assertEqual(before, after)
 
@@ -148,21 +138,21 @@ class Rehearsal(BuiltRepositoryCase):
         self.assertIn("group-2.msg holds no text", done.stderr)
 
     def test_a_message_that_is_a_link_is_refused(self):
-        (self.repo.parent / "elsewhere").write_text("text\n", encoding="utf-8")
+        (self.repo.path.parent / "elsewhere").write_text("text\n", encoding="utf-8")
         done = self.rehearse([self.first, self.fix], [self.other], link=2)
         self.assertEqual(done.returncode, 1)
         self.assertIn("group-2.msg is no regular file of message size", done.stderr)
 
     def test_a_refused_plan_writes_no_object(self):
-        before = self.git("count-objects", "-v")
+        before = self.repo.git("count-objects", "-v")
         done = self.rehearse([self.first, self.fix], [self.other, self.base])
         self.assertEqual(done.returncode, 1)
         self.assertIn("picks a commit outside the range", done.stderr)
-        self.assertEqual(self.git("count-objects", "-v"), before)
+        self.assertEqual(self.repo.git("count-objects", "-v"), before)
 
     def test_a_group_whose_picks_cancel_out_is_refused(self):
-        self.git("revert", "--no-edit", self.fix)
-        undone = self.git("rev-parse", "HEAD")
+        self.repo.git("revert", "--no-edit", self.fix)
+        undone = self.repo.git("rev-parse", "HEAD")
         done = self.rehearse(
             [self.first], [self.other], [self.fix, undone], **{"--folded": undone}
         )
@@ -170,19 +160,18 @@ class Rehearsal(BuiltRepositoryCase):
         self.assertIn("leaves no change, and git commits no empty group", done.stderr)
 
     def test_a_repository_with_a_merge_driver_is_refused(self):
-        self.git("config", "merge.ours.driver", "true")
-        before = self.git("count-objects", "-v")
+        self.repo.git("config", "merge.ours.driver", "true")
+        before = self.repo.git("count-objects", "-v")
         done = self.rehearse([self.first, self.fix], [self.other])
         self.assertEqual(done.returncode, 1)
         self.assertIn("names a merge driver, a program the rehearsal", done.stderr)
-        self.assertEqual(self.git("count-objects", "-v"), before)
+        self.assertEqual(self.repo.git("count-objects", "-v"), before)
 
     def test_an_attribute_takes_effect_only_once_its_commit_is_picked(self):
         log = "CHANGELOG"
-        (self.repo / log).write_text("start\n", encoding="utf-8")
-        self.git("add", "-A")
-        self.git("commit", "-qm", "log")
-        base = self.git("rev-parse", "HEAD")
+        (self.repo.path / log).write_text("start\n", encoding="utf-8")
+        self.repo.commit("log")
+        base = self.repo.git("rev-parse", "HEAD")
         one = self.commit(log, "start\none\n")
         union = self.commit(".gitattributes", f"{log} merge=union\n")
         two = self.commit(log, "start\none\ntwo\n")
@@ -209,11 +198,11 @@ class Rehearsal(BuiltRepositoryCase):
         common = ["--folded", self.fix, "--plan", str(self.plan)]
 
         def check(*groups, gated_by):
-            self.git("checkout", "-q", "--detach", self.base)
+            self.repo.git("checkout", "-q", "--detach", self.base)
             for group in groups:
-                self.git("cherry-pick", "--no-commit", *group)
-                self.git("commit", "-qm", "group")
-            rewritten = self.git("rev-parse", "HEAD")
+                self.repo.git("cherry-pick", "--no-commit", *group)
+                self.repo.git("commit", "-qm", "group")
+            rewritten = self.repo.git("rev-parse", "HEAD")
             return subprocess.run(
                 [
                     *check_,
@@ -222,7 +211,7 @@ class Rehearsal(BuiltRepositoryCase):
                     "--gated-by",
                     gated_by or rewritten,
                 ],
-                cwd=self.repo,
+                cwd=self.repo.path,
                 capture_output=True,
                 text=True,
                 check=False,
@@ -230,8 +219,8 @@ class Rehearsal(BuiltRepositoryCase):
 
         check_ = [*entry, *common]
         held = check([self.first, self.fix], [self.other], gated_by=rehearsed)
-        self.git("commit", "-q", "--amend", "-m", "typed, with the same trees")
-        typed = self.git("rev-parse", "HEAD")
+        self.repo.git("commit", "-q", "--amend", "-m", "typed, with the same trees")
+        typed = self.repo.git("rev-parse", "HEAD")
         by_hand = check([self.first, self.fix], [self.other], gated_by=typed)
         self.assertEqual(by_hand.returncode, 1)
         self.assertIn("a commit the rehearsal did not build", by_hand.stderr)
@@ -248,17 +237,17 @@ class Rehearsal(BuiltRepositoryCase):
 
     def test_a_requirement_id_the_rewrite_dropped_fails_the_check(self):
         self.commit(ANOTHER_FILE, "x\ny\n")
-        self.git("commit", "-q", "--amend", "-m", "more, for req-core-007")
-        named = self.git("rev-parse", "HEAD")
+        self.repo.git("commit", "-q", "--amend", "-m", "more, for req-core-007")
+        named = self.repo.git("rev-parse", "HEAD")
         done = self.rehearse(
             [self.first, self.fix], [self.other, named], **{"--folded": named}
         )
         rehearsed = done.stdout.split(" up to ")[1].split(";")[0]
-        self.git("checkout", "-q", "--detach", self.base)
+        self.repo.git("checkout", "-q", "--detach", self.base)
         for group in ([self.first, self.fix], [self.other, named]):
-            self.git("cherry-pick", "--no-commit", *group)
-            self.git("commit", "-qm", "group")
-        rewritten = self.git("rev-parse", "HEAD")
+            self.repo.git("cherry-pick", "--no-commit", *group)
+            self.repo.git("commit", "-qm", "group")
+        rewritten = self.repo.git("rev-parse", "HEAD")
         check = subprocess.run(
             [
                 sys.executable,
@@ -267,7 +256,7 @@ class Rehearsal(BuiltRepositoryCase):
                 *("--base", self.base, "--folded", named, "--plan", str(self.plan)),
                 *("--rehearsed", rewritten, "--gated-by", rehearsed),
             ],
-            cwd=self.repo,
+            cwd=self.repo.path,
             capture_output=True,
             text=True,
             check=False,
@@ -289,7 +278,7 @@ class Rehearsal(BuiltRepositoryCase):
                 *("--base", self.base, "--folded", self.fix, "--plan", str(self.plan)),
                 *("--rehearsed", tips[0], "--gated-by", tips[1]),
             ],
-            cwd=self.repo,
+            cwd=self.repo.path,
             capture_output=True,
             text=True,
             check=False,

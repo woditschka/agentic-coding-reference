@@ -951,33 +951,101 @@ _LEADING_ARTICLE = re.compile(r"^(?:A|An|The)[A-Z][a-z]")
 FEWEST_OUTCOME_WORDS = 3
 
 
-def test_name_problems(modules: dict[str, str]) -> list[str]:
-    """List the names in a test tree's modules, by path, that break the naming rules a scan can judge."""
-    nodes = {path: list(ast.walk(ast.parse(text))) for path, text in modules.items()}
-    classes = {
-        (path, node.name): node
-        for path, found in nodes.items()
-        for node in found
-        if isinstance(node, ast.ClassDef)
+_FRAMEWORK_BASES = frozenset(
+    {
+        "TestCase",
+        "unittest.TestCase",
+        "IsolatedAsyncioTestCase",
+        "unittest.IsolatedAsyncioTestCase",
     }
+)
+# The project classes test classes still inherit, as path:name. An entry leaves
+# with its last subclass; none is added.
+STANDING_BASES = frozenset(
+    {
+        "evals/tests/test_compare_tools.py:VersionFolderCase",
+        "evals/tests/test_progress.py:SweepCase",
+        "evals/tests/test_run_codex.py:FilesCase",
+        "evals/tests/test_run_eval.py:LedgerWorkdirCase",
+        "evals/tests/test_session_timing.py:FolderCase",
+        "evals/tests/test_tool_runs.py:RecordedRunCase",
+        "evals/tests/test_tool_runs.py:RecordedRunContract",
+        "evals/tests/test_tools_page.py:RunsDirCase",
+        "harness/core/.claude/hooks/test_rules_file_guard.py:GuardCase",
+        "harness/core/.codex/hooks/test_codex_agent_guard.py:ProjectCase",
+        "harness/core/.vibe/hooks/test_vibe_spawn_guard.py:ProjectCase",
+        "harness/core/scripts/agent-team/tests/support.py:HandoffCase",
+        "harness/core/scripts/agent-team/tests/support.py:RouteCase",
+        "harness/core/scripts/agent-team/tests/test_accounting.py:TranscriptCase",
+        "harness/core/scripts/agent-team/tests/test_doctor.py:DoctorCase",
+        "harness/core/scripts/agent-team/tests/test_handoff.py:RecordedRefactorCase",
+        "harness/core/scripts/agent-team/tests/test_project.py:EngineCase",
+        "harness/core/scripts/agent-team/tests/test_review_baseline.py:ReviewCase",
+        "harness/tests/rules-file/test_migrate_rules_file.py:MigrationCase",
+        "harness/tests/test_agent_team_branch.py:AgentTeamCase",
+        "harness/tests/test_engine_copies.py:CopiesCase",
+        "harness/tests/test_engines_notice.py:NoticeCase",
+        "harness/tests/test_plugin_approval.py:ApprovalCase",
+        "harness/tests/test_push_gate.py:PushGateCase",
+        "harness/tests/test_release_branch.py:BranchCase",
+        "harness/tests/test_release_version.py:ReleaseCase",
+        "harness/tests/test_render_branch_baseline.py:BranchBaselineCase",
+        "harness/tests/test_scan_baseline.py:ScanBaselineCase",
+        "harness/tests/test_scan_record.py:ScanRecordCase",
+        "harness/tests/test_setup.py:SetupCase",
+        "harness/tests/test_skills_tree.py:InstallCase",
+        "harness/tests/test_upgrade_from_release.py:UpgradeCase",
+        "harness/tests/test_verify_install.py:InstallCase",
+    }
+)
+
+
+def test_name_problems(
+    modules: dict[str, str], standing: frozenset[str] = frozenset()
+) -> list[str]:
+    """List what breaks the testing brief's rules in a test tree's modules, by path: a name, or a test class that inherits a project class not in `standing`."""
+    nodes = {path: list(ast.walk(ast.parse(text))) for path, text in modules.items()}
+    classes = _classes(nodes)
     imports = {path: _imported_names(found) for path, found in nodes.items()}
     parents = {
         key: _parents(key[0], node, imports[key[0]], classes)
         for key, node in classes.items()
     }
-    inherited = {parent for found in parents.values() for parent in found}
     problems = []
     for key, node in classes.items():
         methods = _test_methods(node)
         found = _test_class_problems(node, methods) if methods else []
-        if key in inherited and _is_test_case(key, classes, parents):
-            found += _base_problems(
-                node,
-                own_tests=bool(methods),
-                carries_tests=_carries_tests(key, classes, parents),
-            )
+        if methods or _is_test_case(key, classes, parents):
+            found += _foreign_base_problems(node, parents[key], standing)
         problems += [f"{key[0]}:{problem}" for problem in found]
     return problems
+
+
+def stale_bases(modules: dict[str, str], standing: frozenset[str]) -> list[str]:
+    """List the entries of `standing` whose class no scanned class inherits any more."""
+    nodes = {path: list(ast.walk(ast.parse(text))) for path, text in modules.items()}
+    classes = _classes(nodes)
+    inherited = {
+        f"{path}:{name}"
+        for key, node in classes.items()
+        for path, name in _parents(
+            key[0], node, _imported_names(nodes[key[0]]), classes
+        ).values()
+    }
+    return [
+        f"{entry} is inherited by no test class: remove it from STANDING_BASES"
+        for entry in sorted(standing - inherited)
+    ]
+
+
+def _classes(nodes: dict[str, list[ast.AST]]) -> dict[tuple[str, str], ast.ClassDef]:
+    """Map each class of the parsed modules by its module's path and its name."""
+    return {
+        (path, node.name): node
+        for path, found in nodes.items()
+        for node in found
+        if isinstance(node, ast.ClassDef)
+    }
 
 
 TestMethod = ast.FunctionDef | ast.AsyncFunctionDef
@@ -985,12 +1053,16 @@ TestMethod = ast.FunctionDef | ast.AsyncFunctionDef
 
 def _imported_names(nodes: list[ast.AST]) -> dict[str, tuple[str, str]]:
     """Map each name a module imports to the file stem and the name it comes from."""
-    return {
-        alias.asname or alias.name: ((n.module or "").rsplit(".", 1)[-1], alias.name)
-        for n in nodes
-        if isinstance(n, ast.ImportFrom)
-        for alias in n.names
-    }
+    names: dict[str, tuple[str, str]] = {}
+    for n in nodes:
+        if isinstance(n, ast.ImportFrom):
+            stem = (n.module or "").rsplit(".", 1)[-1]
+            names |= {a.asname or a.name: (stem, a.name) for a in n.names}
+        elif isinstance(n, ast.Import):
+            names |= {
+                a.asname or a.name: ("", a.name.rsplit(".", 1)[-1]) for a in n.names
+            }
+    return names
 
 
 def _parents(
@@ -998,33 +1070,38 @@ def _parents(
     node: ast.ClassDef,
     imported: dict[str, tuple[str, str]],
     classes: dict[tuple[str, str], ast.ClassDef],
-) -> list[tuple[str, str]]:
-    """Return the scanned classes a class inherits: from its own module, else from the one its import names."""
-    found = []
+) -> dict[str, tuple[str, str]]:
+    """Map each base, as written, to the scanned class it names: by its module, else by its name alone."""
+    found = {}
     for base in node.bases:
         if isinstance(base, ast.Name):
             stem, name = imported.get(base.id, (Path(path).stem, base.id))
-        elif isinstance(base, ast.Attribute) and isinstance(base.value, ast.Name):
-            module = base.value.id
+        elif isinstance(base, ast.Attribute):
+            module = ast.unparse(base.value)
             stem, name = imported.get(module, ("", module))[1], base.attr
         else:
             continue
-        named = [k for k in classes if k[1] == name and Path(k[0]).stem == stem]
+        # A package may hand on a class its module does not define.
+        namesakes = [k for k in classes if k[1] == name]
+        named = [k for k in namesakes if Path(k[0]).stem == stem] or namesakes
         # Two trees may hold a support module of one name; the nearest is meant.
         if named:
-            found.append(max(named, key=lambda k: len(commonprefix((k[0], path)))))
+            nearest = max(named, key=lambda k: len(commonprefix((k[0], path))))
+            found[ast.unparse(base)] = nearest
     return found
 
 
 def _is_test_case(
     key: tuple[str, str],
     classes: dict[tuple[str, str], ast.ClassDef],
-    parents: dict[tuple[str, str], list[tuple[str, str]]],
+    parents: dict[tuple[str, str], dict[str, tuple[str, str]]],
 ) -> bool:
     """Return whether a class descends from unittest's TestCase through the scanned classes."""
     if any(ast.unparse(base).endswith("TestCase") for base in classes[key].bases):
         return True
-    return any(_is_test_case(p, classes, parents) for p in parents[key] if p != key)
+    return any(
+        _is_test_case(p, classes, parents) for p in parents[key].values() if p != key
+    )
 
 
 def _test_methods(c: ast.ClassDef) -> list[TestMethod]:
@@ -1034,31 +1111,17 @@ def _test_methods(c: ast.ClassDef) -> list[TestMethod]:
     ]
 
 
-def _carries_tests(
-    key: tuple[str, str],
-    classes: dict[tuple[str, str], ast.ClassDef],
-    parents: dict[tuple[str, str], list[tuple[str, str]]],
-) -> bool:
-    """Return whether a class defines a test or inherits one from a scanned class."""
-    if _test_methods(classes[key]):
-        return True
-    return any(_carries_tests(p, classes, parents) for p in parents[key] if p != key)
-
-
-def _base_problems(
-    c: ast.ClassDef, *, own_tests: bool, carries_tests: bool
+def _foreign_base_problems(
+    c: ast.ClassDef, parents: dict[str, tuple[str, str]], standing: frozenset[str]
 ) -> list[str]:
-    """List what is wrong with a test case that other test classes inherit."""
-    if not carries_tests:
-        if c.name.endswith("Case"):
-            return []
-        return [f"{c.lineno}: fixture base {c.name} does not end in Case"]
-    # A Case with tests of its own is refused by its name already.
-    if c.name.endswith("Contract") or (own_tests and c.name.endswith("Case")):
-        return []
+    """List the bases of a test class that are neither unittest's own nor in `standing`."""
+    allowed = {base for base, (p, n) in parents.items() if f"{p}:{n}" in standing}
+    allowed |= _FRAMEWORK_BASES - parents.keys()
     return [
-        f"{c.lineno}: class {c.name} carries tests that a subclass runs again; "
-        "a Case base holds what they share, a Contract is meant to run again"
+        f"{c.lineno}: test class {c.name} inherits {base}; what tests share is "
+        "a function or an object the test holds"
+        for base in map(ast.unparse, c.bases)
+        if base not in allowed
     ]
 
 
@@ -1080,9 +1143,10 @@ def _test_class_problems(c: ast.ClassDef, methods: list[TestMethod]) -> list[str
 
 
 def check_test_names(b: Battery) -> None:
-    """Hold the names of the Python tests to the testing brief's naming rules."""
+    """Hold the Python tests to the testing brief's rules on names and shared code."""
     b.note("test names")
     problems = []
+    scanned: dict[str, str] = {}
     for target in TEST_NAME_TARGETS:
         modules = {
             rel(file): read_text(file)
@@ -1090,8 +1154,10 @@ def check_test_names(b: Battery) -> None:
             if (file.name.startswith("test_") or "tests" in file.parts)
             and not any(p in ("__pycache__", ".runs") for p in file.parts)
         }
-        problems += test_name_problems(modules)
-    b.report(problems, "every scanned test name fits the brief")
+        problems += test_name_problems(modules, STANDING_BASES)
+        scanned |= modules
+    problems += stale_bases(scanned, STANDING_BASES)
+    b.report(problems, "every scanned test name and test class fits the brief")
 
 
 def check_python_syntax(b: Battery) -> None:

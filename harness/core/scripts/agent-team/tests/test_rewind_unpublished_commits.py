@@ -14,30 +14,36 @@ from pathlib import Path
 import gitcall
 import rewind_unpublished_commits
 
-from tests.built_repository import BuiltRepositoryCase
+from tests.built_repository import History, Repo
 
 ENTRY = Path(__file__).resolve().parent.parent / "rewind_unpublished_commits.py"
 NAME = "rewind_unpublished_commits.py: "
 
 
+def two_commits(top: Path) -> tuple[str, str]:
+    """Return the base and the head of a branch with no remote."""
+    repo = Repo(top / "repo").init()
+    repo.write("keep.txt", "a\n")
+    base = repo.commit()
+    repo.write("keep.txt", "b\n")
+    return base, repo.commit()
+
+
+TWO_COMMITS = History(two_commits)
+
+
 @unittest.skipIf(shutil.which("git") is None, "git required")
-class RewindCommand(BuiltRepositoryCase):
+class RewindCommand(unittest.TestCase):
     """A repository of two commits; the command runs in it."""
 
-    def build(self):
-        self.init()
-        return {"base": self.commit("a\n"), "head": self.commit("b\n")}
-
-    def commit(self, text):
-        (self.repo / "keep.txt").write_text(text, encoding="utf-8")
-        self.git("add", "-A")
-        self.git("commit", "-qm", "change")
-        return self.git("rev-parse", "HEAD")
+    def setUp(self):
+        top, (self.base, self.head) = TWO_COMMITS.copy_for(self)
+        self.repo = Repo(top / "repo")
 
     def run_command(self, *args, cwd=None):
         return subprocess.run(
             [sys.executable, "-B", str(ENTRY), *args],
-            cwd=cwd or self.repo,
+            cwd=cwd or self.repo.path,
             capture_output=True,
             text=True,
             check=False,
@@ -51,34 +57,33 @@ class RewindCommand(BuiltRepositoryCase):
         self.assertEqual(
             report, f"{NAME}the branch main moved from {self.head} to {self.base}."
         )
-        self.assertEqual(self.git("rev-parse", "HEAD"), self.base)
+        self.assertEqual(self.repo.git("rev-parse", "HEAD"), self.base)
         command = shlex.split(undo.split("To undo: ")[1])
         self.assertEqual(command[0], "python3")
         undone = subprocess.run(
             [sys.executable, "-B", *command[1:]],
-            cwd=self.repo,
+            cwd=self.repo.path,
             capture_output=True,
             check=False,
         )
         self.assertEqual(undone.returncode, 0)
-        self.assertEqual(self.git("rev-parse", "HEAD"), self.head)
+        self.assertEqual(self.repo.git("rev-parse", "HEAD"), self.head)
 
     def rewind_with_a_command_the_range_added(self):
         """Commit the command into the repository, rewind past that commit, and return the added commit and the run."""
         for name in ("gitcall.py", ENTRY.name):
-            shutil.copy(ENTRY.parent / name, self.repo / name)
-        self.git("add", "-A")
-        self.git("commit", "-qm", "add the command")
-        added = self.git("rev-parse", "HEAD")
+            shutil.copy(ENTRY.parent / name, self.repo.path / name)
+        self.repo.commit("add the command")
+        added = self.repo.git("rev-parse", "HEAD")
         done = subprocess.run(
             [sys.executable, "-B", ENTRY.name, "--to", self.base],
-            cwd=self.repo,
+            cwd=self.repo.path,
             capture_output=True,
             text=True,
             check=False,
         )
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertFalse((self.repo / ENTRY.name).exists())
+        self.assertFalse((self.repo.path / ENTRY.name).exists())
         return added, done
 
     def test_where_the_rewind_removes_the_command_the_undo_is_gits_own(self):
@@ -86,12 +91,12 @@ class RewindCommand(BuiltRepositoryCase):
 
         command = shlex.split(done.stdout.split("To undo: ")[1])
         self.assertEqual(command[:2], ["git", "checkout"])
-        subprocess.run(command, cwd=self.repo, check=True, capture_output=True)
-        self.assertEqual(self.git("rev-parse", "HEAD"), added)
-        self.assertEqual(self.git("symbolic-ref", "--short", "HEAD"), "main")
+        subprocess.run(command, cwd=self.repo.path, check=True, capture_output=True)
+        self.assertEqual(self.repo.git("rev-parse", "HEAD"), added)
+        self.assertEqual(self.repo.git("symbolic-ref", "--short", "HEAD"), "main")
 
     def test_an_undo_line_the_report_would_alter_is_not_printed(self):
-        self.git("branch", "-m", "fix\u200b")
+        self.repo.git("branch", "-m", "fix\u200b")
 
         _, done = self.rewind_with_a_command_the_range_added()
 
@@ -128,7 +133,7 @@ class RewindCommand(BuiltRepositoryCase):
         self.assertEqual(done.stdout, "")
         self.assertTrue(done.stderr.startswith(NAME), done.stderr)
         self.assertIn("nothing moved", done.stderr)
-        self.assertEqual(self.git("rev-parse", "HEAD"), self.head)
+        self.assertEqual(self.repo.git("rev-parse", "HEAD"), self.head)
 
     def test_a_missing_target_is_a_usage_error(self):
         self.assertEqual(self.run_command().returncode, 2)

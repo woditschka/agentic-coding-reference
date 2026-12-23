@@ -76,7 +76,7 @@ A name reads as a specification: the class or file names the scenario, the metho
 | **Irrelevant** | Required by the API, no bearing on the outcome | `SOME_` / `ANY_` prefix, or a named default | `SOME_EMAIL`, `anEmployee()` |
 | **Mystery** | Bare literal with no explanation | **Eliminate** | `42`, `"hello@x.com"` |
 
-A value the expected result is computed from is meaningful, so it never carries a `SOME_` or `ANY_` prefix. A named value that copies a production constant is hidden coupling: read the constant, or assert through the behavior it shapes. Constants irrelevant to every test sit at class or file level; scenario-specific values sit in the method.
+A value the expected result is computed from is meaningful, so it never carries a `SOME_` or `ANY_` prefix. A named value that copies a production constant is hidden coupling: read the constant, or assert through the behavior it shapes. A value that decides the outcome sits in the method, where the reader needs it, or at the top of its file when several tests there read it. It never moves to the shared module, even when two files repeat it. An irrelevant value sits at the top of its file, and moves to the shared module once a second file needs it.
 
 ## Test Data Construction
 
@@ -112,9 +112,18 @@ A value the type computes itself is asserted on its own, against that explicit f
 
 Fixtures are in memory where nothing persists, and cleanup is then empty. Each test builds its own state; a fixture is shared only when it is immutable. A persistent object is registered when it is created, and shared code cleans every registered object in reverse order, children before parents, catching errors one by one. No test writes its own teardown.
 
-## Testing Vocabulary
+## Shared Test Code
 
-Named defaults, custom assertions and named constants form one shared vocabulary in a common module. A new test reuses it before it adds to it.
+Tests share code by composition, never by inheritance. A test class has no base class of the project, so its own body shows every world it builds and every step it takes. The behavior several implementations promise is one data-driven test over them; each row is a function that builds one implementation. Where they need different framework contexts, the checks are functions that each suite calls.
+
+| What is shared | Form |
+|----------------|------|
+| The world a test acts in | A function that builds it and returns an object the test holds; cleanup is registered where it is built |
+| A step on that world | A method of that object |
+| A repeated check | A function, or a custom assertion |
+| An irrelevant value or named default | A constant or function of one shared module, read by its bare name where the language allows it: `SOME_EMAIL`, `anEmployee()` |
+
+These form one shared vocabulary. A new test reuses it before it adds to it, and a test takes only the parts it reads.
 
 ## Edge Case and Boundary Testing
 
@@ -138,7 +147,8 @@ Most names follow Gerard Meszaros, *xUnit Test Patterns*. A review names the sme
 | Smell | Sign | Fix |
 |-------|------|-----|
 | General Fixture | The setup builds more than the test reads | Named defaults for the minimal world |
-| Test Code Duplication | The same setup or check in several suites | The shared vocabulary |
+| Test Code Duplication | The same setup, check or irrelevant constant in several suites | The shared vocabulary |
+| Test Base Class | A test class inherits setup, helpers or tests from the project | An object or function the test calls |
 | Eager Test | One test drives several behaviors | One test per behavior |
 | Conditional Test Logic | A loop or branch decides what is asserted | A straight-line body |
 | Slow Test | A rule assigned below the boundary is proven through a framework, database or process | The decision apart from its I/O |
@@ -170,7 +180,8 @@ The style is behavior-driven and inspired by John Ferguson Smart's *JUnit Kung F
 | Amounts | `isEqualByComparingTo` for a lone `BigDecimal`, since `equals` also compares the scale |
 | Data-driven tests | `@ParameterizedTest` with `@CsvSource`; the method name covers every row |
 | Repeated checks | AssertJ's own vocabulary first; a custom assertion class at the third repeat |
-| Cleanup | `@TempDir` for files; a persistent object is registered when it is created, and one shared `@AfterEach` deletes in reverse order, children before parents |
+| Cleanup | `@TempDir` for files; a persistent object is registered when it is created, and one extension, held in a non-static `@RegisterExtension` field, runs the registered deletions in reverse order, children before parents: `cleanup.register(() -> loans.delete(loan))` |
+| Shared test code | A `final` class of static functions and constants, used through `import static`: `SOME_EMAIL`, `aLoan()`. No abstract test class. A shared Spring setup is a composed annotation that carries the slice and imports a `@TestConfiguration`; a container is a `@ServiceConnection` bean there |
 
 ### Worked Example in Java
 

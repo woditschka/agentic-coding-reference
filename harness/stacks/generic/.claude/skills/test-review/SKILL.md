@@ -68,7 +68,7 @@ The principles below are language-agnostic. Each **Stack-specific rules** slot i
 ### Test Helpers
 - [ ] Helpers are marked so a failure points at the calling test, not the helper
 - [ ] Teardown is registered to run automatically, not left to manual cleanup
-- [ ] Helpers return values for the test to assert on; they do not assert themselves
+- [ ] A setup helper returns values and does not assert; a check several tests repeat is an assertion function
 - [ ] Setup failures abort the test; only behavior failures are soft failures
 - [ ] **Stack-specific rules:** {{FILL: helper/teardown mechanism}}
 

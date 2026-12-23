@@ -9,7 +9,6 @@ import pathlib
 import stat
 import subprocess
 import sys
-import tempfile
 import tomllib
 import unittest
 
@@ -17,14 +16,18 @@ import agent_dev as cli
 import agent_dev_config as c
 import agent_dev_profiles as p
 
-from tests.support import TOOLS_DIR
+from tests.support import (
+    SOME_DOMAIN,
+    SOME_MODEL_TAG,
+    SOME_SUBNET,
+    SOME_V6_SUBNET,
+    TOOLS_DIR,
+    a_folder,
+)
 
 # A verb answers in well under a second; the limit turns a hang into a failure.
 VERB_TIMEOUT_S = 20
 
-SOME_SUBNET = "172.30.0.0/16"
-SOME_V6_SUBNET = "fd00:1::/64"
-SOME_DOMAIN = "api.anthropic.com"
 SOME_EXTRA_DOMAIN = "extra.example.com"
 SOME_GATEWAY = "host.docker.internal"
 UNKNOWN_TOOL = "nonesuch"
@@ -37,11 +40,10 @@ OW_POLICY = (
 )
 # Two names on one target, the lower tier written first: alphabetical order
 # and file order both put haiku ahead of opus, and the tier order does not.
-SOME_TAG = "glm-5.3:cloud"
 TWO_TIERS_ONE_TARGET_POLICY = (
     BASIC_POLICY
     + '[open-weight]\nmodel = "claude-opus-5-6"\n[open-weight.models]\n'
-    + f'"claude-haiku-4-5" = "{SOME_TAG}"\n"claude-opus-5-6" = "{SOME_TAG}"\n'
+    + f'"claude-haiku-4-5" = "{SOME_MODEL_TAG}"\n"claude-opus-5-6" = "{SOME_MODEL_TAG}"\n'
 )
 ALLOW_LIST_RULE = "http_access allow session allowed"
 OPEN_MODE_RULE = "http_access allow session"
@@ -56,35 +58,34 @@ def run_cli(*argv: str) -> tuple[int, str, str]:
     return status, out.getvalue(), err.getvalue()
 
 
-class VerbCase(unittest.TestCase):
-    def setUp(self):
-        self._dir = tempfile.TemporaryDirectory()
-        self.addCleanup(self._dir.cleanup)
-        self.dir = pathlib.Path(self._dir.name)
-
-    def config(self, text: str) -> str:
-        path = self.dir / "policy.toml"
-        path.write_text(text)
-        return str(path)
-
-    def claude(self, *argv: str) -> tuple[int, str, str]:
-        return run_cli("--tool", "claude", *argv)
+def claude(*argv: str) -> tuple[int, str, str]:
+    return run_cli("--tool", "claude", *argv)
 
 
-class Profile(VerbCase):
+def a_policy(folder: pathlib.Path, text: str) -> str:
+    """Write a policy file into the folder and return its path as an argument."""
+    path = folder / "policy.toml"
+    path.write_text(text)
+    return str(path)
+
+
+class Profile(unittest.TestCase):
     def test_the_profile_verb_prints_the_shell_view_and_needs_no_config(self):
-        status, out, _ = self.claude("profile")
+        status, out, _ = claude("profile")
         self.assertEqual(status, 0)
         self.assertEqual(out, p.shell_profile(p.CLAUDE))
 
 
-class RenameOnto(VerbCase):
+class RenameOnto(unittest.TestCase):
+    def setUp(self):
+        self.folder = a_folder(self)
+
     def test_the_file_replaces_a_link_at_the_target_and_not_what_it_names(self):
-        source, target, named = (self.dir / n for n in ("new", "link", "named"))
+        source, target, named = (self.folder / n for n in ("new", "link", "named"))
         source.write_text("new")
         named.write_text("kept")
         target.symlink_to(named)
-        status, _, _ = self.claude("rename-onto", str(source), str(target))
+        status, _, _ = claude("rename-onto", str(source), str(target))
         self.assertEqual(status, 0)
         self.assertFalse(target.is_symlink())
         self.assertEqual(target.read_text(), "new")
@@ -92,35 +93,41 @@ class RenameOnto(VerbCase):
         self.assertFalse(source.exists())
 
     def test_a_directory_at_the_target_is_refused_in_one_line(self):
-        source, target = self.dir / "new", self.dir / "a-directory"
+        source, target = self.folder / "new", self.folder / "a-directory"
         source.write_text("new")
         target.mkdir()
-        status, _, err = self.claude("rename-onto", str(source), str(target))
+        status, _, err = claude("rename-onto", str(source), str(target))
         self.assertEqual(status, 1)
         self.assertEqual(len(err.splitlines()), 1)
         self.assertEqual(list(target.iterdir()), [])
         self.assertTrue(source.exists())
 
 
-class SessionSettings(VerbCase):
+class SessionSettings(unittest.TestCase):
+    def setUp(self):
+        self.folder = a_folder(self)
+
     def test_the_verb_prints_the_profiles_document(self):
-        status, out, _ = self.claude("session-settings", self.config(BASIC_POLICY))
+        status, out, _ = claude("session-settings", a_policy(self.folder, BASIC_POLICY))
         self.assertEqual(status, 0)
         self.assertEqual(json.loads(out), p.SANDBOX_OFF)
 
     def test_ow_without_a_table_is_refused_with_the_commands_name(self):
-        status, out, err = self.claude(
-            "session-settings", self.config(BASIC_POLICY), "--ow"
+        status, out, err = claude(
+            "session-settings", a_policy(self.folder, BASIC_POLICY), "--ow"
         )
         self.assertEqual(status, 1)
         self.assertEqual(out, "")
         self.assertTrue(err.startswith(f"{p.CLAUDE.command}: "), err)
 
 
-class SquidConf(VerbCase):
+class SquidConf(unittest.TestCase):
+    def setUp(self):
+        self.folder = a_folder(self)
+
     def conf(self, policy: str, *extra: str) -> tuple[int, str, str]:
-        return self.claude(
-            "squid-conf", self.config(policy), "--subnet", SOME_SUBNET, *extra
+        return claude(
+            "squid-conf", a_policy(self.folder, policy), "--subnet", SOME_SUBNET, *extra
         )
 
     def test_each_given_subnet_lands_in_the_client_acl(self):
@@ -157,35 +164,46 @@ class SquidConf(VerbCase):
         self.assertNotIn(ALLOW_LIST_RULE, out.splitlines())
 
     def test_the_per_run_allow_entries_reach_the_allow_list_verb_last(self):
-        status, out, _ = self.claude(
-            "allowlist", self.config(BASIC_POLICY), "--allow", SOME_EXTRA_DOMAIN
+        status, out, _ = claude(
+            "allowlist",
+            a_policy(self.folder, BASIC_POLICY),
+            "--allow",
+            SOME_EXTRA_DOMAIN,
         )
         self.assertEqual(status, 0)
         self.assertEqual(out.splitlines(), [SOME_DOMAIN, SOME_EXTRA_DOMAIN])
 
 
-class Settings(VerbCase):
+class Settings(unittest.TestCase):
+    def setUp(self):
+        self.folder = a_folder(self)
+
     def test_the_settings_verb_is_the_engines_shell_view(self):
-        status, out, _ = self.claude("settings", self.config(BASIC_POLICY))
+        status, out, _ = claude("settings", a_policy(self.folder, BASIC_POLICY))
         self.assertEqual(status, 0)
         self.assertIn(f"PROXY_PORT={c.PROXY_PORT}", out.splitlines())
 
     def test_names_sharing_a_target_list_in_the_profiles_tier_order(self):
-        _, out, _ = self.claude("settings", self.config(TWO_TIERS_ONE_TARGET_POLICY))
+        _, out, _ = claude(
+            "settings", a_policy(self.folder, TWO_TIERS_ONE_TARGET_POLICY)
+        )
         self.assertIn(
-            f"OW_TARGET={SOME_TAG} <- claude-opus-5-6 (session), claude-haiku-4-5",
+            f"OW_TARGET={SOME_MODEL_TAG} <- claude-opus-5-6 (session), claude-haiku-4-5",
             out.splitlines(),
         )
 
 
-class Refusals(VerbCase):
+class Refusals(unittest.TestCase):
+    def setUp(self):
+        self.folder = a_folder(self)
+
     def test_a_telemetry_table_is_refused_for_opencode_and_read_for_claude(self):
-        path = self.config(BASIC_POLICY + "[telemetry]\nenabled = true\n")
+        path = a_policy(self.folder, BASIC_POLICY + "[telemetry]\nenabled = true\n")
         status, _, err = run_cli("--tool", "opencode", "settings", path)
         self.assertEqual(status, 1)
         self.assertTrue(err.startswith("opencode-dev: "), err)
         self.assertIn("[telemetry]", err)
-        status, out, _ = self.claude("settings", path)
+        status, out, _ = claude("settings", path)
         self.assertEqual(status, 0)
         self.assertIn("TELEMETRY=1", out.splitlines())
 
@@ -194,20 +212,20 @@ class Refusals(VerbCase):
     ):
         # Codex has no telemetry variable, so the env declaration alone would
         # make the reader refuse the table that lifts the settings keys.
-        path = self.config(BASIC_POLICY + "[telemetry]\nenabled = true\n")
+        path = a_policy(self.folder, BASIC_POLICY + "[telemetry]\nenabled = true\n")
         status, out, err = run_cli("--tool", "codex", "session-settings", path)
         self.assertEqual(status, 0, err)
         self.assertNotIn("analytics", tomllib.loads(out))
 
     def test_an_open_weight_table_is_refused_for_a_tool_with_no_request_shape(self):
         # The table would validate and read as policy while --ow stays refused.
-        path = self.config(OW_POLICY)
+        path = a_policy(self.folder, OW_POLICY)
         status, out, err = run_cli("--tool", "codex", "settings", path)
         self.assertEqual(status, 1)
         self.assertEqual(out, "")
         self.assertTrue(err.startswith(f"{p.CODEX.command}: {path} has an "), err)
         self.assertIn("[open-weight]", err)
-        self.assertEqual(self.claude("settings", path)[0], 0)
+        self.assertEqual(claude("settings", path)[0], 0)
 
     def test_an_unknown_tool_is_refused_before_anything_is_read(self):
         status, out, err = run_cli("--tool", UNKNOWN_TOOL, "profile")
@@ -217,8 +235,8 @@ class Refusals(VerbCase):
         self.assertIn(UNKNOWN_TOOL, err)
 
     def test_a_config_that_will_not_parse_is_refused_naming_the_file(self):
-        path = self.config(BAD_TOML)
-        status, _, err = self.claude("settings", path)
+        path = a_policy(self.folder, BAD_TOML)
+        status, _, err = claude("settings", path)
         self.assertEqual(status, 1)
         self.assertIn(path, err)
 
@@ -226,8 +244,11 @@ class Refusals(VerbCase):
         self,
     ):
         # squid ignores a malformed entry, which would then read as allowed.
-        status, out, err = self.claude(
-            "allowlist", self.config(BASIC_POLICY), "--allow", URL_NOT_A_DOMAIN
+        status, out, err = claude(
+            "allowlist",
+            a_policy(self.folder, BASIC_POLICY),
+            "--allow",
+            URL_NOT_A_DOMAIN,
         )
         self.assertEqual(status, 1)
         self.assertEqual(out, "")
@@ -235,14 +256,14 @@ class Refusals(VerbCase):
         self.assertIn(URL_NOT_A_DOMAIN, err)
 
 
-class LoginLink(VerbCase):
+class LoginLink(unittest.TestCase):
     """The verb that keeps one login file, run as the launcher runs it."""
 
     def setUp(self):
-        super().setUp()
-        self.shared = self.dir / "auth" / "auth.json"
+        self.folder = a_folder(self)
+        self.shared = self.folder / "auth" / "auth.json"
         self.shared.parent.mkdir()
-        self.link = self.dir / "shadow" / "auth.json"
+        self.link = self.folder / "shadow" / "auth.json"
         self.link.parent.mkdir()
 
     def run_verb(self, phase: str) -> subprocess.CompletedProcess[str]:

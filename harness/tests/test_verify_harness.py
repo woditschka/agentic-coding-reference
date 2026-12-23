@@ -1221,108 +1221,161 @@ class NamingRules(unittest.TestCase):
         )
 
 
-class FixtureBaseNames(unittest.TestCase):
-    """The name of a class other test classes inherit."""
+class SharedByInheritance(unittest.TestCase):
+    """What a test class may inherit: unittest's own classes, and nothing of the project."""
 
-    A_READER = "class Reading({base}):\n    def test_a_line_is_read(self): ...\n"
+    A_TEST = "    def test_a_line_is_read(self): ...\n"
 
-    def test_a_base_that_ends_in_case_passes(self):
-        source = "class LedgerCase(TestCase): ...\n" + self.A_READER.format(
-            base="LedgerCase"
+    @staticmethod
+    def refused(place, name, base):
+        return (
+            f"{place}: test class {name} inherits {base}; what tests share is "
+            "a function or an object the test holds"
         )
+
+    def test_the_frameworks_own_classes_pass(self):
+        for base in ("TestCase", "unittest.TestCase", "IsolatedAsyncioTestCase"):
+            with self.subTest(base=base):
+                source = f"class Reading({base}):\n{self.A_TEST}"
+
+                self.assertEqual(lint.test_name_problems({"test_x.py": source}), [])
+
+    def test_a_project_base_is_refused_where_it_is_inherited(self):
+        source = (
+            "class LedgerCase(TestCase): ...\n"
+            f"class Reading(LedgerCase):\n{self.A_TEST}"
+        )
+
+        self.assertEqual(
+            lint.test_name_problems({"test_x.py": source}),
+            [self.refused("test_x.py:2", "Reading", "LedgerCase")],
+        )
+
+    def test_a_base_the_scan_cannot_find_is_refused_too(self):
+        # A class re-exported through a package is found under no module.
+        source = f"class Reading(shared.LedgerCase):\n{self.A_TEST}"
+
+        self.assertEqual(
+            lint.test_name_problems({"test_x.py": source}),
+            [self.refused("test_x.py:1", "Reading", "shared.LedgerCase")],
+        )
+
+    def test_an_inherited_test_is_refused_however_its_class_is_imported(self):
+        # The class defines no test itself, so only its found base tells.
+        for imported, base in (
+            ("import tests.support", "tests.support.Reads"),
+            ("import tests.support as s", "s.Reads"),
+            ("from tests import support", "support.Reads"),
+            ("from tests import Reads", "Reads"),
+        ):
+            with self.subTest(imported=imported):
+                modules = {
+                    "tests/support.py": f"class Reads(TestCase):\n{self.A_TEST}",
+                    "tests/test_x.py": f"{imported}\nclass FileReading({base}): ...\n",
+                }
+
+                self.assertEqual(
+                    lint.test_name_problems(modules),
+                    [self.refused("tests/test_x.py:2", "FileReading", base)],
+                )
+
+    def test_a_project_class_under_the_frameworks_name_is_refused(self):
+        modules = {
+            "tests/support.py": "class LedgerCase(unittest.TestCase): ...\n",
+            "tests/test_x.py": "from tests.support import LedgerCase as TestCase\n"
+            f"class Reading(TestCase):\n{self.A_TEST}",
+        }
+
+        self.assertEqual(
+            lint.test_name_problems(modules),
+            [self.refused("tests/test_x.py:2", "Reading", "TestCase")],
+        )
+
+    def test_a_mixin_beside_the_framework_class_is_refused(self):
+        source = f"class Reads:\n{self.A_TEST}class FileReading(Reads, TestCase): ...\n"
+
+        self.assertEqual(
+            lint.test_name_problems({"test_x.py": source}),
+            [self.refused("test_x.py:3", "FileReading", "Reads")],
+        )
+
+    def test_a_class_without_tests_that_extends_a_test_case_is_refused(self):
+        modules = {
+            "tests/support.py": "class LedgerCase(TestCase): ...\n",
+            "tests/test_x.py": "from tests.support import LedgerCase\n"
+            "class RouteCase(LedgerCase): ...\n",
+        }
+
+        self.assertEqual(
+            lint.test_name_problems(modules),
+            [self.refused("tests/test_x.py:2", "RouteCase", "LedgerCase")],
+        )
+
+    def test_a_fake_that_another_fake_inherits_is_no_test_class(self):
+        source = "class FakeClock: ...\nclass StoppedClock(FakeClock): ...\n"
 
         self.assertEqual(lint.test_name_problems({"test_x.py": source}), [])
 
-    def test_a_base_imported_from_a_support_module_is_named_there(self):
-        modules = {
-            "tests/support.py": "class LedgerFixture(TestCase): ...\n",
-            "tests/test_x.py": "from tests.support import LedgerFixture\n"
-            + self.A_READER.format(base="LedgerFixture"),
-        }
+
+A_READER_OF_A_LEDGER_CASE = {
+    "tests/support.py": "class LedgerCase(TestCase): ...\n",
+    "tests/test_x.py": "from tests.support import LedgerCase\n"
+    "class Reading(LedgerCase):\n    def test_a_line_is_read(self): ...\n",
+}
+
+
+class StandingBases(unittest.TestCase):
+    """The project classes tests still inherit, a list that only gets shorter."""
+
+    def test_a_listed_base_may_still_be_inherited(self):
+        standing = frozenset({"tests/support.py:LedgerCase"})
 
         self.assertEqual(
-            lint.test_name_problems(modules),
-            ["tests/support.py:1: fixture base LedgerFixture does not end in Case"],
+            lint.test_name_problems(A_READER_OF_A_LEDGER_CASE, standing), []
         )
+        self.assertEqual(lint.stale_bases(A_READER_OF_A_LEDGER_CASE, standing), [])
 
-    @staticmethod
-    def runs_again(place, name):
-        return (
-            f"{place}: class {name} carries tests that a subclass runs again; "
-            "a Case base holds what they share, a Contract is meant to run again"
-        )
-
-    def test_a_class_whose_tests_a_subclass_inherits_is_named(self):
-        for name in ("Reading", "ContractReading"):
-            with self.subTest(name=name):
-                reader = self.A_READER.format(base="TestCase").replace("Reading", name)
-                source = reader + f"class Writing({name}): ...\n"
-
-                self.assertEqual(
-                    lint.test_name_problems({"test_x.py": source}),
-                    [self.runs_again("test_x.py:1", name)],
-                )
-
-    def test_a_base_reached_through_its_module_is_named(self):
+    def test_a_listed_base_does_not_cover_another_class_of_its_name(self):
         modules = {
-            "tests/support.py": self.A_READER.format(base="TestCase"),
-            "tests/test_x.py": "from tests import support as shared\n"
-            "class Writing(shared.Reading): ...\n",
+            "tests/support.py": "class LedgerCase(TestCase): ...\n",
+            "tests/other.py": "class LedgerCase(TestCase): ...\n",
+            "tests/test_x.py": "from tests import other, support\n"
+            "class Reading(support.LedgerCase, other.LedgerCase): ...\n",
         }
 
+        (problem,) = lint.test_name_problems(
+            modules, frozenset({"tests/support.py:LedgerCase"})
+        )
+
+        self.assertIn("inherits other.LedgerCase", problem)
+
+    def test_a_base_of_the_same_name_elsewhere_is_not_the_listed_one(self):
+        standing = frozenset({"other/support.py:LedgerCase"})
+
         self.assertEqual(
-            lint.test_name_problems(modules),
-            [self.runs_again("tests/support.py:1", "Reading")],
+            len(lint.test_name_problems(A_READER_OF_A_LEDGER_CASE, standing)), 1
         )
 
-    def test_a_base_that_inherits_its_tests_from_a_contract_is_named(self):
-        contract = self.A_READER.format(base="TestCase").replace(
-            "Reading", "ReadingContract"
+    def test_an_entry_nobody_inherits_any_more_has_to_leave(self):
+        standing = frozenset({"tests/support.py:GoneCase"})
+
+        self.assertEqual(
+            lint.stale_bases(A_READER_OF_A_LEDGER_CASE, standing),
+            [
+                "tests/support.py:GoneCase is inherited by no test class: "
+                "remove it from STANDING_BASES"
+            ],
         )
-        for name in ("FileReading", "FileCase"):
-            with self.subTest(name=name):
-                source = (
-                    contract
-                    + f"class {name}(ReadingContract): ...\nclass Fast({name}): ...\n"
-                )
 
-                self.assertEqual(
-                    lint.test_name_problems({"test_x.py": source}),
-                    [self.runs_again("test_x.py:3", name)],
-                )
-
-    def test_a_case_that_carries_tests_is_named_once(self):
+    def test_a_case_that_carries_tests_is_named(self):
         source = (
             "class ReadingCase(TestCase):\n    def test_a_line_is_read(self): ...\n"
         )
 
         self.assertEqual(
-            lint.test_name_problems(
-                {"test_x.py": source + "class Writing(ReadingCase): ...\n"}
-            ),
+            lint.test_name_problems({"test_x.py": source}),
             ["test_x.py:1: class ReadingCase is named a base and carries tests"],
         )
-
-    def test_a_mixin_that_is_no_test_case_runs_nothing_again(self):
-        source = (
-            "class Reading:\n    def test_a_line_is_read(self): ...\n"
-            "class FileReading(Reading, TestCase): ...\n"
-        )
-
-        self.assertEqual(lint.test_name_problems({"test_x.py": source}), [])
-
-    def test_a_contract_that_each_implementation_runs_passes(self):
-        contract = self.A_READER.format(base="TestCase").replace(
-            "Reading", "ReadingContract"
-        )
-        source = contract + "class FileReading(ReadingContract): ...\n"
-
-        self.assertEqual(lint.test_name_problems({"test_x.py": source}), [])
-
-    def test_a_fake_that_another_fake_inherits_is_no_fixture_base(self):
-        source = "class FakeClock: ...\nclass StoppedClock(FakeClock): ...\n"
-
-        self.assertEqual(lint.test_name_problems({"test_x.py": source}), [])
 
 
 class PyramidLimit(unittest.TestCase):

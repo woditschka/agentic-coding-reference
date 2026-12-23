@@ -20,7 +20,8 @@ from changeset.git_facts import (
     snapshot_worktree,
 )
 
-from tests.built_repository import BuiltRepositoryCase, BuiltWorkspaceCase
+from tests.built_repository import History, Repo
+from tests.folders import work_in
 
 SOME_GLOBS = ("vendor/**", "gen/*.generated")
 A_MEMBER_PATH = "../product-api"
@@ -61,42 +62,43 @@ class ExcludePathspecs(unittest.TestCase):
         )
 
 
-class Repository(BuiltRepositoryCase):
+def a_change_of_three_files(top: Path) -> None:
+    """Commit two files, then an edit of both with a file that is not UTF-8."""
+    repo = Repo(top / "repo").init()
+    repo.write("keep.txt", "a\n")
+    repo.write("vendor/lib.txt", "a\n")
+    repo.commit("base")
+    repo.write("keep.txt", "b\n")
+    repo.write("vendor/lib.txt", "b\n")
+    (repo.path / "latin1.txt").write_bytes(LATIN1_BYTES)
+    repo.commit("change")
+
+
+A_CHANGE_OF_THREE_FILES = History(a_change_of_three_files)
+
+
+class Repository(unittest.TestCase):
     """A repository whose second commit changes a kept file, a vendored file, and a Latin-1 file."""
 
     def setUp(self):
-        super().setUp()
-        self.addCleanup(os.chdir, Path.cwd())
-        os.chdir(self.repo)
-
-    def build(self):
-        self.init()
-        (self.repo / "keep.txt").write_text("a\n")
-        (self.repo / "vendor").mkdir()
-        (self.repo / "vendor" / "lib.txt").write_text("a\n")
-        self.git("add", "-A")
-        self.git("commit", "-qm", "base")
-        (self.repo / "keep.txt").write_text("b\n")
-        (self.repo / "vendor" / "lib.txt").write_text("b\n")
-        (self.repo / "latin1.txt").write_bytes(LATIN1_BYTES)
-        self.git("add", "-A")
-        self.git("commit", "-qm", "change")
-        return {}
+        top, _ = A_CHANGE_OF_THREE_FILES.copy_for(self)
+        self.repo = Repo(top / "repo")
+        work_in(self, self.repo.path)
 
     def changed_names(self, globs):
         span = gitcall.Comparison("HEAD~1", "HEAD", exclude_pathspecs(globs))
         return gitcall.changed_path_listing(span, pair_renames=True)
 
     def test_a_rename_lists_both_sides_and_keeps_the_counts_on_the_new_one(self):
-        self.git("mv", "keep.txt", "moved.txt")
-        self.git("commit", "-qm", "move")
+        self.repo.git("mv", "keep.txt", "moved.txt")
+        self.repo.git("commit", "-qm", "move")
 
         self.assertEqual(
             numstat("HEAD~1", "HEAD", ()), "0\t0\tmoved.txt\n0\t0\tkeep.txt\n"
         )
 
     def test_a_nested_repository_reads_as_binary(self):
-        nested = self.repo / "nested"
+        nested = self.repo.path / "nested"
         nested.mkdir()
         for args in (
             ("init", "-q"),
@@ -110,13 +112,13 @@ class Repository(BuiltRepositoryCase):
         self.assertIn("-\t-\tnested\n", numstat("HEAD", str(tree), ()))
 
     def test_a_path_with_a_tab_stays_in_one_quoted_column(self):
-        (self.repo / "a\tb.txt").write_text("x\n")
+        self.repo.write("a\tb.txt", "x\n")
         tree = snapshot_worktree()
 
         self.assertIn('1\t0\t"a\\tb.txt"\n', numstat("HEAD", str(tree), ()))
 
     def exclude(self, text):
-        info = self.repo / ".git" / "info"
+        info = self.repo.path / ".git" / "info"
         info.mkdir(exist_ok=True)
         (info / "exclude").write_text(text)
 
@@ -132,21 +134,20 @@ class Repository(BuiltRepositoryCase):
 
     def test_an_exclude_rule_that_hides_an_untracked_file_is_named(self):
         self.exclude("secret.txt\n")
-        (self.repo / "secret.txt").write_text("hidden from the snapshot\n")
+        self.repo.write("secret.txt", "hidden from the snapshot\n")
 
         self.assertEqual(local_overrides(), ("info/exclude",))
 
     def test_a_hidden_file_is_found_from_a_subdirectory(self):
         self.exclude("secret.txt\n")
-        (self.repo / "secret.txt").write_text("hidden from the snapshot\n")
-        os.chdir(self.repo / "vendor")
+        self.repo.write("secret.txt", "hidden from the snapshot\n")
+        os.chdir(self.repo.path / "vendor")
 
         self.assertEqual(local_overrides(), ("info/exclude",))
 
     def test_a_hidden_directory_is_named(self):
         self.exclude("**/hidden/\n")
-        (self.repo / "vendor" / "hidden").mkdir()
-        (self.repo / "vendor" / "hidden" / "a.txt").write_text("a\n")
+        self.repo.write("vendor/hidden/a.txt", "a\n")
 
         self.assertEqual(local_overrides(), ("info/exclude",))
 
@@ -158,9 +159,9 @@ class Repository(BuiltRepositoryCase):
         self.assertEqual(local_overrides(), ())
 
     def test_a_path_the_committed_ignore_file_hides_anyway_is_not_named(self):
-        (self.repo / ".gitignore").write_text("secret.txt\n")
+        self.repo.write(".gitignore", "secret.txt\n")
         self.exclude("secret.txt\n")
-        (self.repo / "secret.txt").write_text("ignored by the project\n")
+        self.repo.write("secret.txt", "ignored by the project\n")
 
         self.assertEqual(local_overrides(), ())
 
@@ -170,7 +171,7 @@ class Repository(BuiltRepositoryCase):
         self.assertEqual(local_overrides(), ())
 
     def test_an_attribute_rule_is_named_whatever_it_matches(self):
-        info = self.repo / ".git" / "info"
+        info = self.repo.path / ".git" / "info"
         info.mkdir(exist_ok=True)
         (info / "attributes").write_text("*.none filter=hide\n")
 
@@ -247,40 +248,47 @@ class PathSpelling(unittest.TestCase):
         self.assertEqual(prefix_numstat("3\t1\ta.txt\n", ""), "3\t1\ta.txt\n")
 
 
-class MemberRepository(BuiltWorkspaceCase):
+def a_workspace(top: Path) -> None:
+    """Commit one file in the project and one in its member."""
+    for folder in ("product", "product-api"):
+        repo = Repo(top / folder).init()
+        repo.write("keep.txt", "a\n")
+        repo.commit("base")
+
+
+A_WORKSPACE = History(a_workspace)
+
+
+class MemberRepository(unittest.TestCase):
     """The git facts of a member, asked for from the project."""
 
-    def build(self):
-        for repo in (self.repo, self.member):
-            self.init(repo)
-            (repo / "keep.txt").write_text("a\n")
-            self.commit_all(repo, "base")
-        return {}
+    def setUp(self):
+        top, _ = A_WORKSPACE.copy_for(self)
+        self.repo, self.member = Repo(top / "product"), Repo(top / "product-api")
+        work_in(self, self.repo.path)
 
     def test_a_root_runs_the_command_in_the_member_not_the_project(self):
-        (self.member / "api.txt").write_text("x\n")
-        self.commit_all(self.member, "api")
+        self.member.write("api.txt", "x\n")
+        self.member.commit("api")
 
         names = gitcall.changed_paths("HEAD~1", "HEAD", Path(A_MEMBER_PATH))
 
         self.assertEqual(names, ["api.txt"])
 
     def test_a_member_snapshot_is_its_own_tree_and_leaves_its_index_alone(self):
-        (self.member / "new.txt").write_text("x\n")
+        self.member.write("new.txt", "x\n")
 
         tree = snapshot_worktree(Path(A_MEMBER_PATH))
 
-        names = self.git("ls-tree", "--name-only", tree, cwd=self.member).split()
+        names = self.member.git("ls-tree", "--name-only", tree).split()
         self.assertEqual(names, ["keep.txt", "new.txt"])
-        self.assertEqual(
-            self.git("status", "--porcelain", cwd=self.member), "?? new.txt"
-        )
-        self.assertFalse(list((self.repo / ".scratch" / "tmp").iterdir()))
+        self.assertEqual(self.member.git("status", "--porcelain"), "?? new.txt")
+        self.assertFalse(list((self.repo.path / ".scratch" / "tmp").iterdir()))
 
     def test_snapshots_taken_at_once_all_name_the_same_tree(self):
         # Reviewers open with the change set in parallel; each call owns its index.
         for number in range(40):
-            (self.member / f"file-{number}.txt").write_text(f"{number}\n")
+            self.member.write(f"file-{number}.txt", f"{number}\n")
         alone = snapshot_worktree(Path(A_MEMBER_PATH))
 
         with ThreadPoolExecutor(max_workers=8) as pool:
@@ -289,7 +297,7 @@ class MemberRepository(BuiltWorkspaceCase):
             )
 
         self.assertEqual(set(trees), {alone})
-        self.assertFalse(list((self.repo / ".scratch" / "tmp").iterdir()))
+        self.assertFalse(list((self.repo.path / ".scratch" / "tmp").iterdir()))
 
 
 class RefHardening(unittest.TestCase):

@@ -11,14 +11,20 @@ import unittest
 
 import agent_dev_config as c
 
+from tests.support import (
+    SOME_DOMAIN,
+    SOME_MODEL_TAG,
+    SOME_OPUS_PIN,
+    SOME_RO,
+    SOME_RW,
+    SOME_SONNET_PIN,
+    SOME_SUBNET,
+    SOME_V6_SUBNET,
+)
+
 LAUNCHER = pathlib.Path(__file__).resolve().parent.parent / "agent-dev"
 
-SOME_SUBNET = "172.30.0.0/16"
-SOME_V6_SUBNET = "fd00:1::/64"
-SOME_DOMAIN = "api.anthropic.com"
 SOME_HOME = "/home/u"
-SOME_RW = "/a"
-SOME_RO = "/b"
 SOME_SOURCE = "somefile.toml"
 ANY_WHAT = "t"
 
@@ -117,10 +123,7 @@ def toml_escaped(character: str) -> str:
 SOME_LAN_PEER = "192.168.1.123"
 SOME_OW_PORT = 11434
 MESSAGES_PATH = "/v1/messages"
-SOME_OPUS_PIN = "claude-opus-5-6"
-SOME_SONNET_PIN = "claude-sonnet-5-6"
-SOME_OPUS_TAG = "glm-5.3:cloud"
-SOME_SONNET_TAG = "hf.co/org/model:q8"
+SOME_REGISTRY_MODEL_TAG = "hf.co/org/model:q8"
 REFUSED_PEER_SHAPES = (
     "http://x",
     "x:11434",
@@ -143,8 +146,8 @@ REFUSED_MODEL_TOKENS = (
     "a=",
 )
 OW_MODELS_TOML = (
-    f'[open-weight.models]\n"{SOME_OPUS_PIN}" = "{SOME_OPUS_TAG}"\n'
-    f'"{SOME_SONNET_PIN}" = "{SOME_SONNET_TAG}"\n'
+    f'[open-weight.models]\n"{SOME_OPUS_PIN}" = "{SOME_MODEL_TAG}"\n'
+    f'"{SOME_SONNET_PIN}" = "{SOME_REGISTRY_MODEL_TAG}"\n'
 )
 
 
@@ -168,7 +171,10 @@ def an_ow_policy(**overrides) -> c.OpenWeightPolicy:
 
 def an_ow_config(**overrides) -> c.OpenWeightConfig:
     base = c.OpenWeightConfig(
-        models=((SOME_OPUS_PIN, SOME_OPUS_TAG), (SOME_SONNET_PIN, SOME_SONNET_TAG)),
+        models=(
+            (SOME_OPUS_PIN, SOME_MODEL_TAG),
+            (SOME_SONNET_PIN, SOME_REGISTRY_MODEL_TAG),
+        ),
         model=SOME_OPUS_PIN,
     )
     return dataclasses.replace(base, **overrides)
@@ -718,13 +724,16 @@ class Loading(unittest.TestCase):
         self.assertEqual(open_weight.port, c.OW_DEFAULT_PORT)
         self.assertEqual(
             open_weight.models,
-            ((SOME_OPUS_PIN, SOME_OPUS_TAG), (SOME_SONNET_PIN, SOME_SONNET_TAG)),
+            (
+                (SOME_OPUS_PIN, SOME_MODEL_TAG),
+                (SOME_SONNET_PIN, SOME_REGISTRY_MODEL_TAG),
+            ),
         )
 
     def test_the_root_model_defaults_to_the_first_mapping_in_file_order(self):
         text = (
-            f'[open-weight]\n[open-weight.models]\n"{SOME_SONNET_PIN}" = "{SOME_SONNET_TAG}"\n'
-            f'"{SOME_OPUS_PIN}" = "{SOME_OPUS_TAG}"\n'
+            f'[open-weight]\n[open-weight.models]\n"{SOME_SONNET_PIN}" = "{SOME_REGISTRY_MODEL_TAG}"\n'
+            f'"{SOME_OPUS_PIN}" = "{SOME_MODEL_TAG}"\n'
         )
         self.assertEqual(self._load(text).open_weight.model, SOME_SONNET_PIN)
 
@@ -794,7 +803,7 @@ class Loading(unittest.TestCase):
             literal = json.dumps(token)
             for text in (
                 f'[open-weight]\n[open-weight.models]\n"{SOME_OPUS_PIN}" = {literal}\n',
-                f'[open-weight]\n[open-weight.models]\n{literal} = "{SOME_OPUS_TAG}"\n',
+                f'[open-weight]\n[open-weight.models]\n{literal} = "{SOME_MODEL_TAG}"\n',
             ):
                 with self.subTest(text=text), self.assertRaises(c.ConfigError):
                     self._load(text)
@@ -858,8 +867,8 @@ class ShellSettings(unittest.TestCase):
         self.assertIn(f"OW_PEER={c.OW_PEER_HOST}", lines)
         self.assertIn(f"OW_PORT={c.OW_DEFAULT_PORT}", lines)
         self.assertIn(f"OW_PROXY_PORT={c.OW_PROXY_PORT}", lines)
-        self.assertIn(f"OW_TAG={SOME_OPUS_TAG}", lines)
-        self.assertIn(f"OW_TARGET={SOME_OPUS_TAG} <- {SOME_OPUS_PIN} (session)", lines)
+        self.assertIn(f"OW_TAG={SOME_MODEL_TAG}", lines)
+        self.assertIn(f"OW_TARGET={SOME_MODEL_TAG} <- {SOME_OPUS_PIN} (session)", lines)
 
     def test_target_lines_group_by_served_model_and_rank_the_names(self):
         # Names sharing a target list on one line, in the order the given
@@ -868,19 +877,20 @@ class ShellSettings(unittest.TestCase):
         shorter_pin, longer_pin = "model-a", "model-with-a-longer-name"
         open_weight = an_ow_config(
             models=(
-                (SOME_OPUS_PIN, SOME_OPUS_TAG),
-                (SOME_SONNET_PIN, SOME_SONNET_TAG),
-                (longer_pin, SOME_OPUS_TAG),
-                (shorter_pin, SOME_OPUS_TAG),
+                (SOME_OPUS_PIN, SOME_MODEL_TAG),
+                (SOME_SONNET_PIN, SOME_REGISTRY_MODEL_TAG),
+                (longer_pin, SOME_MODEL_TAG),
+                (shorter_pin, SOME_MODEL_TAG),
             )
         )
-        self.assertEqual(c.served_tags(open_weight), [SOME_OPUS_TAG, SOME_SONNET_TAG])
+        self.assertEqual(
+            c.served_tags(open_weight), [SOME_MODEL_TAG, SOME_REGISTRY_MODEL_TAG]
+        )
         self.assertEqual(
             c.target_lines(open_weight, by_length),
             [
-                f"{SOME_OPUS_TAG} <- {shorter_pin}, {SOME_OPUS_PIN} (session), "
-                f"{longer_pin}",
-                f"{SOME_SONNET_TAG} <- {SOME_SONNET_PIN}",
+                f"{SOME_MODEL_TAG} <- {shorter_pin}, {SOME_OPUS_PIN} (session), {longer_pin}",
+                f"{SOME_REGISTRY_MODEL_TAG} <- {SOME_SONNET_PIN}",
             ],
         )
 

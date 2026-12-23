@@ -15,6 +15,15 @@ from agent_dev_profiles import PROFILES
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent.parent
 LAUNCH_TIMEOUT_S = 60
 SOME_HOST_ID = "testhost"
+SOME_SUBNET = "172.30.0.0/16"
+SOME_V6_SUBNET = "fd00:1::/64"
+SOME_DOMAIN = "api.anthropic.com"
+SOME_RW = "/a"
+SOME_RO = "/b"
+SOME_OPUS_PIN = "claude-opus-5-6"
+SOME_SONNET_PIN = "claude-sonnet-5-6"
+SOME_MODEL_TAG = "glm-5.3:cloud"
+SOME_OTHER_MODEL_TAG = "glm-5.3-flash:cloud"
 LIVE_PID = 4242
 DEAD_PID = 99999
 COMMANDS = tuple(profile.command for profile in PROFILES.values())
@@ -92,23 +101,43 @@ def mount_rows(result) -> dict[str, str]:
     return table
 
 
-class WorldCase(unittest.TestCase):
+def assert_refused(test: unittest.TestCase, result, *needles: str) -> None:
+    test.assertNotEqual(result.returncode, 0, result.stdout)
+    for needle in needles:
+        test.assertIn(needle, result.stderr)
+
+
+def assert_mount_refused(test: unittest.TestCase, result, *needles: str) -> None:
+    assert_refused(test, result, "may not mount", *needles)
+
+
+def a_folder(test: unittest.TestCase) -> pathlib.Path:
+    """Return an empty folder by its physical path; it is removed after the test."""
+    tmp = tempfile.TemporaryDirectory()
+    test.addCleanup(tmp.cleanup)
+    return pathlib.Path(tmp.name).resolve()
+
+
+def a_model_server(test: unittest.TestCase) -> int:
+    """Start a model server that lists one cloud model, and return its port."""
+    server = http.server.HTTPServer(("127.0.0.1", 0), ModelListing)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    test.addCleanup(server.server_close)
+    test.addCleanup(server.shutdown)
+    return server.server_address[1]
+
+
+class World:
     """A home, a project and a folder of stand-in tools that comes first on the path."""
 
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.tmp = pathlib.Path(tmp.name).resolve()
-        self.home = self.tmp / "home"
-        self.project = self.tmp / "project"
-        self.stubs = self.tmp / "stubs"
-        self.log = self.tmp / "docker.log"
+    def __init__(self, folder: pathlib.Path) -> None:
+        self.tmp = folder
+        self.home = folder / "home"
+        self.project = folder / "project"
+        self.stubs = folder / "stubs"
+        self.log = folder / "docker.log"
         for d in (self.home, self.project, self.stubs):
             d.mkdir()
-
-    def data_dirs(self) -> dict[str, pathlib.Path]:
-        """Map each command whose data dir the environment names to that dir."""
-        raise NotImplementedError
 
     def env(self, **overrides: str) -> dict[str, str]:
         """Return what a normal host sets, and no more: a variable set here hides a script that needs it."""
@@ -116,21 +145,20 @@ class WorldCase(unittest.TestCase):
             "PATH": f"{self.stubs}:{os.environ.get('PATH', '/usr/bin:/bin')}",
             "HOME": str(self.home),
             "DOCKER_LOG": str(self.log),
-            **{home_var(c): str(d) for c, d in self.data_dirs().items()},
             **overrides,
         }
 
-    def run_script(
+    def run(
         self,
         script: pathlib.Path,
         *args: str,
-        cwd: pathlib.Path | None = None,
-        env: dict[str, str] | None = None,
+        env: dict[str, str],
+        cwd: pathlib.Path | str | None = None,
     ):
         return subprocess.run(
             [str(script), *args],
             cwd=str(cwd or self.project),
-            env=env if env is not None else self.env(),
+            env=env,
             # Never the caller's terminal, at which a verb could ask.
             stdin=subprocess.DEVNULL,
             capture_output=True,
@@ -139,87 +167,86 @@ class WorldCase(unittest.TestCase):
             check=False,
         )
 
-    def assert_refused(self, result, *needles: str):
-        self.assertNotEqual(result.returncode, 0, result.stdout)
-        for needle in needles:
-            self.assertIn(needle, result.stderr)
-
-    def assert_mount_refused(self, result, *needles: str):
-        self.assert_refused(result, "may not mount", *needles)
+    def run_recorded(self, script: pathlib.Path, *args: str, **kwargs):
+        """Run a script and return its result with the text the stand-in engine recorded."""
+        # One run, one record: a second run in the same test starts clean.
+        self.log.unlink(missing_ok=True)
+        result = self.run(script, *args, **kwargs)
+        return result, self.log.read_text() if self.log.exists() else ""
 
     def put_engine_on_path(self) -> None:
         """Stand in for the container engine and for the host's process list."""
         write_executable(self.stubs / "ps", ps_stub())
         write_executable(self.stubs / "docker", engine_stub())
 
-    def run_recorded(self, script: pathlib.Path, *args: str, **kwargs):
-        """Run a script and return its result with the text the stand-in engine recorded."""
-        # One run, one record: a second run in the same test starts clean.
-        self.log.unlink(missing_ok=True)
-        result = self.run_script(script, *args, **kwargs)
-        return result, self.log.read_text() if self.log.exists() else ""
 
+class Tool:
+    """One command run from the source checkout, whose data dir alone is relocated."""
 
-class OneToolCase(WorldCase):
-    """The world of one command, whose data dir alone is relocated."""
-
-    COMMAND: str
-
-    def setUp(self):
-        super().setUp()
-        self.data = self.tmp / "data"
+    def __init__(self, world: World, command: str) -> None:
+        self.world = world
+        self.script = TOOLS_DIR / command
+        self.command = command
+        self.data = world.tmp / "data"
         self.data.mkdir()
 
-    def data_dirs(self) -> dict[str, pathlib.Path]:
-        return {self.COMMAND: self.data}
+    def env(self, **overrides: str) -> dict[str, str]:
+        return self.world.env(**{home_var(self.command): str(self.data), **overrides})
 
-    def run_command(self, *args: str, cwd: pathlib.Path | None = None, **env: str):
-        return self.run_script(
-            TOOLS_DIR / self.COMMAND, *args, cwd=cwd, env=self.env(**env)
+    def run(self, *args: str, cwd: pathlib.Path | None = None, **env: str):
+        return self.world.run(self.script, *args, cwd=cwd, env=self.env(**env))
+
+    def access(self, *flags: str, cwd: pathlib.Path | None = None):
+        return self.run("access", *flags, cwd=cwd)
+
+    def launch(self, *flags: str, cwd: pathlib.Path | None = None, **env: str):
+        """Run one launch and return its result with the text the engine recorded."""
+        return self.world.run_recorded(
+            self.script, *flags, cwd=cwd, env=self.env(**env)
         )
 
-    def access(self, *flags: str):
-        return self.run_command("access", *flags)
-
-    def put_launch_world_up(self) -> None:
-        """Give the install its host id, an engine and a model server to reach."""
-        self.name_the_host()
-        self.put_engine_on_path()
-        server = http.server.HTTPServer(("127.0.0.1", 0), ModelListing)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        self.addCleanup(server.server_close)
-        self.addCleanup(server.shutdown)
-        self.peer_port = server.server_address[1]
+    def write_policy(self, text: str) -> None:
+        (self.data / f"{self.command}.toml").write_text(text)
 
     def name_the_host(self) -> None:
         (self.data / "host-id").write_text(f"{SOME_HOST_ID}\n")
 
-    def run_launch(self, *flags: str, cwd: pathlib.Path | None = None, **env: str):
-        """Run one launch and return its result with the text the engine recorded."""
-        return self.run_recorded(
-            TOOLS_DIR / self.COMMAND, *flags, cwd=cwd, env=self.env(**env)
-        )
 
+class Commands:
+    """Every command side by side: one data dir per tool, each outside the others."""
 
-class CommandCase(WorldCase):
-    """The world of every command: one data dir per tool, each outside the others."""
-
-    def setUp(self):
-        super().setUp()
-        self.bin = self.tmp / "bin"
-        self.data = {command: self.tmp / f"data-{command}" for command in COMMANDS}
+    def __init__(self, world: World) -> None:
+        self.world = world
+        self.bin = world.tmp / "bin"
+        self.data = {command: world.tmp / f"data-{command}" for command in COMMANDS}
         for d in (self.bin, *self.data.values()):
             d.mkdir()
 
-    def data_dirs(self) -> dict[str, pathlib.Path]:
-        return self.data
-
     def env(self, **overrides: str) -> dict[str, str]:
-        return super().env(**{"TMPDIR": str(self.tmp), **overrides})
+        homes = {home_var(c): str(d) for c, d in self.data.items()}
+        return self.world.env(**{"TMPDIR": str(self.world.tmp), **homes, **overrides})
+
+    def run(
+        self,
+        script: pathlib.Path,
+        *args: str,
+        cwd: pathlib.Path | str | None = None,
+        env: dict[str, str] | None = None,
+    ):
+        return self.world.run(
+            script, *args, cwd=cwd, env=self.env() if env is None else env
+        )
 
     def access(self, command: str, *flags: str, **kwargs):
         """Run a command's `access` verb from the source checkout."""
-        return self.run_script(TOOLS_DIR / command, "access", *flags, **kwargs)
+        return self.run(TOOLS_DIR / command, "access", *flags, **kwargs)
+
+    def launch(self, command: str, *flags: str):
+        """Run one launch and return its result with the engine calls it made."""
+        result, record = self.world.run_recorded(
+            TOOLS_DIR / command, *flags, env=self.env()
+        )
+        return result, record.splitlines()
 
     def install(self, command: str) -> pathlib.Path:
         """Lay a command out as install.sh does: the script in bin, the code in its data dir."""
@@ -234,31 +261,31 @@ class CommandCase(WorldCase):
     def at_default_homes(self) -> None:
         """Move each tool's data dir to ~/.config/<command>, where an unrelocated one lives."""
         for command in list(self.data):
-            target = self.home / ".config" / command
+            target = self.world.home / ".config" / command
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(self.data[command]), str(target))
             self.data[command] = target
 
-    def checkout(self) -> pathlib.Path:
-        """Lay out a source checkout outside the project: every command beside the engine."""
-        checkout = self.tmp / "checkout"
-        checkout.mkdir()
-        names = [*ENGINE_FILES, "install.sh"]
-        for command in COMMANDS:
-            names += [command, f"{command}.toml"]
-        for name in names:
-            shutil.copy(TOOLS_DIR / name, checkout / name)
-        return checkout
+
+def a_checkout(folder: pathlib.Path) -> pathlib.Path:
+    """Lay out a source checkout in the folder: every command beside the engine."""
+    checkout = folder / "checkout"
+    checkout.mkdir()
+    names = [*ENGINE_FILES, "install.sh"]
+    for command in COMMANDS:
+        names += [command, f"{command}.toml"]
+    for name in names:
+        shutil.copy(TOOLS_DIR / name, checkout / name)
+    return checkout
 
 
-class StubLaunchCase(CommandCase):
-    """A launch driven to the session exec against a stub engine that records every call."""
+def a_tool_world(test: unittest.TestCase, command: str) -> tuple[World, Tool]:
+    """Return a world and one command in it."""
+    world = World(a_folder(test))
+    return world, Tool(world, command)
 
-    def setUp(self):
-        super().setUp()
-        self.put_engine_on_path()
 
-    def launch(self, command: str, *flags: str, script: pathlib.Path | None = None):
-        """Run one launch and return its result with the engine calls it made."""
-        result, record = self.run_recorded(script or TOOLS_DIR / command, *flags)
-        return result, record.splitlines()
+def a_command_world(test: unittest.TestCase) -> tuple[World, Commands]:
+    """Return a world and every command in it."""
+    world = World(a_folder(test))
+    return world, Commands(world)
