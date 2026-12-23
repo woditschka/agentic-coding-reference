@@ -5,12 +5,14 @@ The launcher calls this for everything that reads or decides.
 """
 
 import argparse
+import errno
 import json
 import os
 import shlex
 import stat
 import sys
 import tempfile
+import uuid
 from pathlib import Path
 
 from agent_dev_config import (
@@ -66,30 +68,72 @@ def _read_login(path: Path) -> bytes | None:
         return None
     try:
         document = json.loads(content)
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
     return content if isinstance(document, dict) else None
 
 
-def _remove_tree(top: Path) -> None:
-    """Remove a directory a session built, whatever modes it left on the directories inside."""
-    # A directory without its owner's permission bits cannot be listed or
-    # emptied, so each one is opened up first. No link is followed: an entry
-    # is descended into only when it is a directory itself.
-    pending = [top]
-    emptied = []
-    while pending:
-        directory = pending.pop()
-        directory.chmod(0o700)
-        emptied.append(directory)
-        with os.scandir(directory) as entries:
-            for entry in entries:
-                if entry.is_dir(follow_symlinks=False):
-                    pending.append(Path(entry.path))
-                else:
-                    Path(entry.path).unlink()
-    for directory in reversed(emptied):
-        directory.rmdir()
+def _open_directory(name: str, parent: int) -> int:
+    """Open a directory by its name in an open one, following no link, and give the owner its bits."""
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    try:
+        directory = os.open(name, flags, dir_fd=parent)
+    except PermissionError:
+        try:
+            os.chmod(name, 0o700, dir_fd=parent, follow_symlinks=False)
+        except (NotImplementedError, ValueError) as exc:
+            # A system that cannot change a mode without following a link.
+            raise PermissionError(errno.EACCES, os.strerror(errno.EACCES)) from exc
+        directory = os.open(name, flags, dir_fd=parent)
+    os.fchmod(directory, 0o700)
+    return directory
+
+
+def _empty_directory(directory: int, top: int) -> list[str]:
+    """Remove the files of an open directory and move its directories up into the top one.
+
+    Returns the names the directories have there.
+    """
+    moved = []
+    for name in os.listdir(directory):
+        entry = os.stat(name, dir_fd=directory, follow_symlinks=False)
+        if not stat.S_ISDIR(entry.st_mode):
+            os.unlink(name, dir_fd=directory)
+        elif directory == top:
+            moved.append(name)
+        else:
+            # A directory moves only where its owner may write to it.
+            os.close(_open_directory(name, directory))
+            place = f".removed-{uuid.uuid4().hex}"
+            os.rename(name, place, src_dir_fd=directory, dst_dir_fd=top)
+            moved.append(place)
+    return moved
+
+
+def _remove_tree(path: Path) -> None:
+    """Remove a directory a session built, whatever it left inside, touching nothing outside it."""
+    # A session still running can swap any entry for a link between two steps.
+    # Each step therefore names one entry of an open directory, and no path is
+    # looked up again. Moving every level up leaves no nesting too deep to name
+    # and keeps the number of open directories the same at any depth.
+    parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        top = _open_directory(path.name, parent)
+        try:
+            pending = _empty_directory(top, top)
+            while pending:
+                name = pending.pop()
+                directory = _open_directory(name, top)
+                try:
+                    pending += _empty_directory(directory, top)
+                finally:
+                    os.close(directory)
+                os.rmdir(name, dir_fd=top)
+        finally:
+            os.close(top)
+        os.rmdir(path.name, dir_fd=parent)
+    finally:
+        os.close(parent)
 
 
 def _remove(path: Path) -> None:
@@ -102,7 +146,7 @@ def _remove(path: Path) -> None:
     except OSError as exc:
         raise ConfigError(
             f"{path} is in the way of the login file and could not be removed "
-            f"({exc.strerror or exc}). Remove it by hand: rm -rf {shlex.quote(str(path))}"
+            f"({exc.strerror or exc}). Close every other session of the tool, then remove it by hand: rm -rf {shlex.quote(str(path))}"
         ) from exc
 
 
@@ -126,7 +170,13 @@ def _newer(one: Path, other: Path) -> bool:
 
 def _exists(path: Path) -> bool:
     """Tell whether anything sits at the path, a dangling link included."""
-    return path.is_symlink() or path.exists()
+    # A folder the session locked must raise: read as an empty one, it would
+    # pass for a sign-out and end the login of every project.
+    try:
+        path.lstat()
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    return True
 
 
 def link_login(shared: Path, link: Path, phase: str) -> list[str]:

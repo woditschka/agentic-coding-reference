@@ -859,6 +859,9 @@ for i in "${!ROOT_PATHS[@]}"; do
     *)          die "unknown root lifetime from the profile: ${ROOT_LIFETIMES[$i]}";;
   esac
   mkdir -p "$SHADOW"
+  # A session owns this directory and may have taken its own access away,
+  # which would end every later launch of the project.
+  chmod u+rwx "$SHADOW"
   # The file a project's own key would sit in, inside this root's shadow.
   case "$KEY_PROJECT_FILE" in "$rp"/*) KEY_PROJECT_SHADOW_FILE="$SHADOW/${KEY_PROJECT_FILE#"$rp"/}";; esac
   # A tool that keeps its login in a project-lifetime root starts each project
@@ -961,8 +964,8 @@ login_link(){ # <start|exit>  -> reconciles the shadow's login path with the sha
     case "$event" in
       adopted)          warn "this project's login is now the one login for every project. It moved to $LOGIN_SHARED, and no other project needs a login of its own.";;
       project-replaced) warn "this project held a login of its own beside the one held for every project. The project's copy is removed, and the session uses the shared one.";;
-      project-refused)  warn "a login file in this project's data is removed and was not taken over: it is not a regular JSON file of at most 1 MiB. The login held for every project is unchanged.";;
-      shared-refused)   warn "the login held for every project is removed: it was not a regular JSON file of at most 1 MiB. Run '$CMD login --device-auth' to sign in again.";;
+      project-refused)  warn "a login file in this project's data is removed and was not taken over: it is not a readable JSON login of at most 1 MiB. The login held for every project is unchanged.";;
+      shared-refused)   warn "the login held for every project is removed: it was not a readable JSON login of at most 1 MiB. Run '$CMD login --device-auth' to sign in again.";;
       returned)         warn "the session wrote a new login, which is now the one held for every project.";;
       project-newer)    warn "a login in this project's data is newer than the one held for every project, so it is now the shared one. An earlier launch ended before it could take that login over.";;
       signed-out)       warn "the session signed out, so the login file held for every project is removed. $BINARY tries to revoke the token and may not succeed, and a session still open in another project may write the login back. Run '$CMD login --device-auth' before the next session.";;

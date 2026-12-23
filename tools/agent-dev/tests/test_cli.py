@@ -11,12 +11,15 @@ import subprocess
 import sys
 import tomllib
 import unittest
+from collections.abc import Callable
 
 import agent_dev as cli
 import agent_dev_config as c
 import agent_dev_profiles as p
 
 from tests.support import (
+    A_LOGIN,
+    ANOTHER_LOGIN,
     SOME_DOMAIN,
     SOME_MODEL_TAG,
     SOME_SUBNET,
@@ -32,6 +35,8 @@ SOME_EXTRA_DOMAIN = "extra.example.com"
 SOME_GATEWAY = "host.docker.internal"
 UNKNOWN_TOOL = "nonesuch"
 URL_NOT_A_DOMAIN = "https://extra.example.com"
+# Well under the login file's size bound, and too deep for the JSON reader.
+DEEPLY_NESTED_JSON = '{"a":' + "[" * 200_000 + "]" * 200_000 + "}"
 BASIC_POLICY = f'[egress]\nallow = ["{SOME_DOMAIN}"]\n'
 EMPTY_ALLOW_POLICY = "[egress]\nallow = []\n"
 OW_POLICY = (
@@ -256,61 +261,383 @@ class Refusals(unittest.TestCase):
         self.assertIn(URL_NOT_A_DOMAIN, err)
 
 
-class LoginLink(unittest.TestCase):
-    """The verb that keeps one login file, run as the launcher runs it."""
+class Logins:
+    """The login held for every project, the project's own place for one, and a file no launch may touch."""
 
-    def setUp(self):
-        self.folder = a_folder(self)
-        self.shared = self.folder / "auth" / "auth.json"
+    def __init__(self, folder: pathlib.Path) -> None:
+        self.shared = folder / "auth" / "auth.json"
+        self.link = folder / "shadow" / "auth.json"
+        self.outside = folder / "outside.json"
         self.shared.parent.mkdir()
-        self.link = self.folder / "shadow" / "auth.json"
         self.link.parent.mkdir()
+        self.outside.write_text(ANOTHER_LOGIN)
 
-    def run_verb(self, phase: str) -> subprocess.CompletedProcess[str]:
+    def at_the_start(self) -> list[str]:
+        return cli.link_login(self.shared, self.link, "start")
+
+    def at_the_exit(self) -> list[str]:
+        return cli.link_login(self.shared, self.link, "exit")
+
+    def in_a_session(self) -> "Logins":
+        """Hold one login for every project, reached through the project's link."""
+        self.shared.write_text(A_LOGIN)
+        self.link.symlink_to(self.shared)
+        return self
+
+    def written_in_place_of_the_link(self, text: str) -> None:
+        self.link.unlink()
+        self.link.write_text(text)
+
+
+# Runs the command with a hook that sees each file operation just before it
+# happens, and at the chosen one that names the directory puts a link there.
+SWAP_BEFORE_A_STEP = """
+import os, sys
+import agent_dev
+directory, target, step = sys.argv[1], sys.argv[2], int(sys.argv[3])
+seen = 0
+def swap(event, args):
+    global seen
+    if seen >= step or not event.startswith(("os.", "open")):
+        return
+    if not any(os.path.basename(str(a)) == os.path.basename(directory) for a in args):
+        return
+    if os.path.islink(directory) or not os.path.isdir(directory):
+        return
+    seen += 1
+    if seen == step:
+        os.rename(directory, directory + ".aside")
+        os.symlink(target, directory)
+        print("swapped", flush=True)
+sys.addaudithook(swap)
+sys.exit(agent_dev.main(sys.argv[4:]))
+"""
+# More operations than a removal has that name one directory.
+SWAP_STEPS = 8
+HOST_FOLDER_MODE = 0o750
+SOME_HOST_CONTENT = "the operator's own"
+
+
+def nest_directories(top: pathlib.Path, depth: int) -> None:
+    """Build directories inside each other until no path can name the deepest."""
+    top.mkdir()
+    inside = os.open(top, os.O_RDONLY)
+    for _ in range(depth):
+        os.mkdir("d" * 200, dir_fd=inside)
+        deeper = os.open("d" * 200, os.O_RDONLY, dir_fd=inside)
+        os.close(inside)
+        inside = deeper
+    os.close(inside)
+
+
+def some_logins(test: unittest.TestCase) -> Logins:
+    return Logins(a_folder(test))
+
+
+def shapes_that_are_no_login(outside: pathlib.Path) -> dict[str, Callable]:
+    """Map each shape a session can leave to what writes it at a path."""
+    return {
+        "a link to a file outside": lambda path: path.symlink_to(outside),
+        "a second name for a file": lambda path: path.hardlink_to(outside),
+        "a directory": lambda path: path.mkdir(),
+        "a file larger than the bound": lambda path: path.write_text(
+            A_LOGIN + " " * cli.LOGIN_MAX_BYTES
+        ),
+        "text that is no JSON": lambda path: path.write_text("not json"),
+        "a JSON list": lambda path: path.write_text("[1]"),
+        "JSON nested too deeply": lambda path: path.write_text(DEEPLY_NESTED_JSON),
+    }
+
+
+SHAPES_THAT_ARE_NO_LOGIN = tuple(shapes_that_are_no_login(pathlib.Path()))
+
+
+class LoginAtTheStart(unittest.TestCase):
+    """Before the session: the project's path becomes a link to the one login."""
+
+    def test_without_any_login_the_link_waits_for_the_first_one(self):
+        logins = some_logins(self)
+
+        self.assertEqual(logins.at_the_start(), [])
+
+        self.assertEqual(logins.link.readlink(), logins.shared)
+        self.assertFalse(logins.shared.exists())
+
+    def test_a_projects_own_login_becomes_the_shared_one_when_none_exists(self):
+        logins = some_logins(self)
+        logins.link.write_text(A_LOGIN)
+
+        self.assertEqual(logins.at_the_start(), ["adopted"])
+
+        self.assertEqual(logins.shared.read_text(), A_LOGIN)
+        self.assertEqual(stat.S_IMODE(logins.shared.stat().st_mode), 0o600)
+        self.assertEqual(logins.link.readlink(), logins.shared)
+
+    def test_a_stale_project_login_loses_to_the_shared_one(self):
+        logins = some_logins(self)
+        logins.shared.write_text(A_LOGIN)
+        logins.link.write_text(ANOTHER_LOGIN)
+        os.utime(logins.link, (0, 0))
+
+        self.assertEqual(logins.at_the_start(), ["project-replaced"])
+
+        self.assertEqual(logins.shared.read_text(), A_LOGIN)
+        self.assertEqual(logins.link.readlink(), logins.shared)
+
+    def test_a_newer_project_login_becomes_the_shared_one(self):
+        # A launcher killed before its exit phase leaves the session's new
+        # login in the shadow; discarding it would undo the sign-in.
+        logins = some_logins(self)
+        logins.shared.write_text(A_LOGIN)
+        os.utime(logins.shared, (0, 0))
+        logins.link.write_text(ANOTHER_LOGIN)
+
+        self.assertEqual(logins.at_the_start(), ["project-newer"])
+
+        self.assertEqual(logins.shared.read_text(), ANOTHER_LOGIN)
+        self.assertEqual(logins.link.readlink(), logins.shared)
+
+    def test_a_project_file_that_is_no_plain_login_is_replaced_by_the_link(self):
+        for shape in SHAPES_THAT_ARE_NO_LOGIN:
+            with self.subTest(shape=shape):
+                logins = some_logins(self)
+                logins.shared.write_text(A_LOGIN)
+                shapes_that_are_no_login(logins.outside)[shape](logins.link)
+
+                self.assertEqual(logins.at_the_start(), ["project-refused"])
+
+                self.assertEqual(logins.link.readlink(), logins.shared)
+                self.assertEqual(logins.shared.read_text(), A_LOGIN)
+                self.assertEqual(logins.outside.read_text(), ANOTHER_LOGIN)
+
+    def test_a_shared_file_that_is_no_plain_login_is_removed(self):
+        for shape in SHAPES_THAT_ARE_NO_LOGIN:
+            with self.subTest(shape=shape):
+                logins = some_logins(self)
+                shapes_that_are_no_login(logins.outside)[shape](logins.shared)
+
+                self.assertEqual(logins.at_the_start(), ["shared-refused"])
+
+                self.assertFalse(os.path.lexists(logins.shared))
+                self.assertEqual(logins.outside.read_text(), ANOTHER_LOGIN)
+
+
+class LoginAtTheExit(unittest.TestCase):
+    """After the session: what it did to its login becomes the state of the one login."""
+
+    def test_a_refresh_written_beside_the_shared_file_is_what_the_link_reads(self):
+        # Codex replaces the link's target by a rename in the target's directory.
+        logins = some_logins(self).in_a_session()
+        refreshed = logins.shared.with_suffix(".new")
+        refreshed.write_text(ANOTHER_LOGIN)
+        refreshed.replace(logins.shared)
+
+        self.assertEqual(logins.at_the_exit(), [])
+
+        self.assertEqual(logins.link.read_text(), ANOTHER_LOGIN)
+
+    def test_a_login_the_session_wrote_in_place_of_the_link_is_taken_over(self):
+        # Sign-out then sign-in inside one session leaves a file, not a link.
+        logins = some_logins(self).in_a_session()
+        logins.written_in_place_of_the_link(ANOTHER_LOGIN)
+
+        self.assertEqual(logins.at_the_exit(), ["returned"])
+
+        self.assertEqual(logins.shared.read_text(), ANOTHER_LOGIN)
+        self.assertEqual(stat.S_IMODE(logins.shared.stat().st_mode), 0o600)
+
+    def test_a_sign_out_removes_the_login_held_for_every_project(self):
+        # Codex removes the link and revokes the token, so the target is dead.
+        logins = some_logins(self).in_a_session()
+        logins.link.unlink()
+
+        self.assertEqual(logins.at_the_exit(), ["signed-out"])
+
+        self.assertFalse(logins.shared.exists())
+
+    def test_a_project_folder_the_session_locked_is_no_sign_out(self):
+        logins = some_logins(self).in_a_session()
+        folder = logins.link.parent
+        self.addCleanup(folder.chmod, 0o700)
+        folder.chmod(0)
+
+        with self.assertRaises(PermissionError):
+            logins.at_the_exit()
+
+        self.assertEqual(logins.shared.read_text(), A_LOGIN)
+
+    def test_a_file_that_is_no_plain_login_is_removed_and_the_shared_one_kept(self):
+        for shape in SHAPES_THAT_ARE_NO_LOGIN:
+            with self.subTest(shape=shape):
+                logins = some_logins(self).in_a_session()
+                logins.link.unlink()
+                shapes_that_are_no_login(logins.outside)[shape](logins.link)
+
+                self.assertEqual(logins.at_the_exit(), ["project-refused"])
+
+                self.assertFalse(os.path.lexists(logins.link))
+                self.assertEqual(logins.shared.read_text(), A_LOGIN)
+                self.assertEqual(logins.outside.read_text(), ANOTHER_LOGIN)
+
+    def test_a_shared_file_that_is_no_plain_login_is_removed(self):
+        # Every session writes the shared directory, so its content is untrusted.
+        for shape in SHAPES_THAT_ARE_NO_LOGIN:
+            with self.subTest(shape=shape):
+                logins = some_logins(self).in_a_session()
+                logins.shared.unlink()
+                shapes_that_are_no_login(logins.outside)[shape](logins.shared)
+
+                self.assertEqual(logins.at_the_exit(), ["shared-refused"])
+
+                self.assertFalse(os.path.lexists(logins.shared))
+                self.assertEqual(logins.outside.read_text(), ANOTHER_LOGIN)
+
+
+class LoginPathInTheWay(unittest.TestCase):
+    """What a session can leave at a login path to stop the next launch."""
+
+    def verb(self, logins: Logins, phase: str) -> list[str]:
+        return [
+            "--tool",
+            "codex",
+            "login-link",
+            "--phase",
+            phase,
+            str(logins.shared),
+            str(logins.link),
+        ]
+
+    def assert_refused_in_time(self, logins: Logins, phase: str, event: str) -> None:
         # A subprocess with a time limit: an open that waited on a pipe's
         # writer would otherwise hang the suite instead of failing it.
-        return subprocess.run(
+        result = subprocess.run(
             [
                 sys.executable,
                 str(TOOLS_DIR / "agent_dev.py"),
-                "--tool",
-                "codex",
-                "login-link",
-                "--phase",
-                phase,
-                str(self.shared),
-                str(self.link),
+                *self.verb(logins, phase),
             ],
             capture_output=True,
             text=True,
             timeout=VERB_TIMEOUT_S,
             check=False,
         )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.split(), [event])
 
-    def test_a_named_pipe_at_either_path_is_refused_without_waiting_for_a_writer(
+    def test_a_named_pipe_is_refused_without_waiting_for_a_writer(self):
+        for phase in cli.LOGIN_PHASES:
+            with self.subTest(phase=phase, path="the project's"):
+                logins = some_logins(self)
+                os.mkfifo(logins.link)
+                self.assert_refused_in_time(logins, phase, "project-refused")
+            with self.subTest(phase=phase, path="the shared one"):
+                logins = some_logins(self).in_a_session()
+                logins.shared.unlink()
+                os.mkfifo(logins.shared)
+                self.assert_refused_in_time(logins, phase, "shared-refused")
+
+    def test_a_directory_is_removed_whatever_modes_it_holds(self):
+        # A directory the launcher could not remove would end every later launch.
+        for mode in (0o000, 0o500):
+            with self.subTest(mode=oct(mode)):
+                logins = some_logins(self)
+                locked = logins.shared / "locked"
+                (locked / "inner").mkdir(parents=True)
+                (locked / "inner").chmod(mode)
+                locked.chmod(mode)
+
+                self.assertEqual(logins.at_the_start(), ["shared-refused"])
+
+                self.assertFalse(logins.shared.exists())
+
+    def test_a_link_to_a_folder_is_removed_and_the_folder_stays(self):
+        for place in ("the login path", "inside a directory there"):
+            with self.subTest(place=place):
+                logins = some_logins(self)
+                host_folder = a_folder(self)
+                (host_folder / "kept").write_text(SOME_HOST_CONTENT)
+                link = logins.shared
+                if place != "the login path":
+                    logins.shared.mkdir()
+                    link = logins.shared / "link"
+                link.symlink_to(host_folder)
+
+                self.assertEqual(logins.at_the_start(), ["shared-refused"])
+
+                self.assertFalse(logins.shared.is_symlink() or logins.shared.exists())
+                self.assertEqual((host_folder / "kept").read_text(), SOME_HOST_CONTENT)
+
+    def test_a_directory_nested_past_the_path_length_limit_is_removed(self):
+        logins = some_logins(self)
+        nest_directories(logins.shared, depth=30)
+
+        self.assertEqual(logins.at_the_start(), ["shared-refused"])
+
+        self.assertFalse(logins.shared.exists())
+
+    def test_a_directory_swapped_for_a_link_during_the_removal_leaves_its_target_alone(
         self,
     ):
-        for phase in ("start", "exit"):
-            for name, path, event in (
-                ("the link", self.link, "project-refused"),
-                ("the shared path", self.shared, "shared-refused"),
-            ):
-                with self.subTest(phase=phase, path=name):
-                    for leftover in (self.link, self.shared):
-                        leftover.unlink(missing_ok=True)
-                    os.mkfifo(path)
-                    result = self.run_verb(phase)
-                    self.assertEqual(result.returncode, 0, result.stderr)
-                    self.assertIn(event, result.stdout.split())
-                    still_a_pipe = os.path.lexists(path) and stat.S_ISFIFO(
-                        os.lstat(path).st_mode
+        # A session still running can change a directory at any moment, so the
+        # swap is tried at each operation that names the directory.
+        for swapped in ("the login path", "a directory in it"):
+            reached = []
+            for step in range(1, SWAP_STEPS + 1):
+                with self.subTest(swapped=swapped, before_step=step):
+                    logins = some_logins(self)
+                    inside = logins.shared / "some-directory"
+                    (inside / "inner").mkdir(parents=True)
+                    inside.chmod(0)
+                    directory = logins.shared if swapped == "the login path" else inside
+                    host_folder = a_folder(self)
+                    (host_folder / "kept").write_text(SOME_HOST_CONTENT)
+                    host_folder.chmod(HOST_FOLDER_MODE)
+
+                    if self.removal_with_a_swap(logins, directory, host_folder, step):
+                        reached.append(step)
+
+                    self.assertEqual(
+                        (host_folder / "kept").read_text(), SOME_HOST_CONTENT
                     )
-                    self.assertFalse(still_a_pipe)
+                    self.assertEqual(
+                        stat.S_IMODE(host_folder.stat().st_mode), HOST_FOLDER_MODE
+                    )
+            self.assertIn(1, reached)
+            self.assertNotIn(SWAP_STEPS, reached, "a later step was never tried")
+
+    def removal_with_a_swap(
+        self,
+        logins: Logins,
+        directory: pathlib.Path,
+        target: pathlib.Path,
+        step: int,
+    ) -> bool:
+        """Run the start phase with the swap before one step; tell whether that step came."""
+        # A process of its own: an audit hook cannot be taken out again.
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                SWAP_BEFORE_A_STEP,
+                str(directory),
+                str(target),
+                str(step),
+                *self.verb(logins, "start"),
+            ],
+            cwd=TOOLS_DIR,
+            capture_output=True,
+            text=True,
+            timeout=VERB_TIMEOUT_S,
+            check=False,
+        )
+        self.assertNotIn("Traceback", result.stderr)
+        return result.stdout.startswith("swapped")
 
     def test_a_directory_that_cannot_be_removed_is_named_with_the_step(self):
         # A message without the path would leave every later launch refused
         # with nothing to act on.
-        self.shared.mkdir()
+        logins = some_logins(self)
+        logins.shared.mkdir()
         original = cli._remove_tree
         self.addCleanup(setattr, cli, "_remove_tree", original)
 
@@ -318,17 +645,10 @@ class LoginLink(unittest.TestCase):
             raise PermissionError(13, "Permission denied")
 
         cli._remove_tree = refuse
-        status, _, err = run_cli(
-            "--tool",
-            "codex",
-            "login-link",
-            "--phase",
-            "start",
-            str(self.shared),
-            str(self.link),
-        )
+        status, _, err = run_cli(*self.verb(logins, "start"))
         self.assertEqual(status, 1)
-        self.assertIn(str(self.shared), err)
+        self.assertIn(str(logins.shared), err)
+        self.assertIn("Close every other session of the tool, then", err)
         self.assertIn("rm -rf", err)
 
 
