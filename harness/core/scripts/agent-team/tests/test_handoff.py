@@ -525,8 +525,6 @@ class AuditAutofixCommand(unittest.TestCase):
                 **os.environ,
                 "GIT_COMMITTER_DATE": self.SOME_COMMIT_DATE,
                 "GIT_AUTHOR_DATE": self.SOME_COMMIT_DATE,
-                "GIT_CONFIG_GLOBAL": "/dev/null",
-                "GIT_CONFIG_SYSTEM": "/dev/null",
             },
             capture_output=True,
             text=True,
@@ -2603,11 +2601,6 @@ class ScopeLockDelta(unittest.TestCase):
                 ["git", "-c", "user.email=t@t", "-c", "user.name=t", *argv],
                 cwd=self.root,
                 check=True,
-                env={
-                    **os.environ,
-                    "GIT_CONFIG_GLOBAL": "/dev/null",
-                    "GIT_CONFIG_SYSTEM": "/dev/null",
-                },
                 capture_output=True,
                 text=True,
             )

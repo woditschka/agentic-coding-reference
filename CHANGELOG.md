@@ -12,6 +12,7 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 - The testing brief `/init` writes is shorter: the decision checklist is gone, and each rule stands once. It gains rules for keeping decisions apart from I/O, for sharing test code without base classes and for naming what a test varies, a table of test smells and a Language Realization section. Go and Java Spring Boot projects get that section filled, with a worked example; a generic project writes its own.
 - The security brief `/init` writes for a Go or Java Spring Boot project carries the stack's security defaults in its Language Realization section: untrusted input, injection, secrets, transport and resource limits.
 - `/install-dev` updates `claude-dev`, `opencode-dev`, `vibe-dev` and `codex-dev` and rebuilds their images in one run, on a fresh Debian and current toolchains. `tools/agent-dev/install.sh all update` does the same from a terminal.
+- The installed test suites pass on a machine whose git configuration has its own hooks, signing key or ignore file. Git before 2.32 still reads them.
 
 **To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. It proposes the new and the shortened sections for `docs/testing-principles.md` and `docs/security-principles.md`, and the owner accepts or declines each. From a clone of the reference, `/install-dev` updates the dev commands.
 

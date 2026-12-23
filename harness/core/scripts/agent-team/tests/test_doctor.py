@@ -198,14 +198,6 @@ THE_COPY_CHANNEL_BLOCK = (
     "Thumbs.db\n"
 )
 
-GIT_ENV = {
-    "GIT_AUTHOR_NAME": "t",
-    "GIT_AUTHOR_EMAIL": "t@t",
-    "GIT_COMMITTER_NAME": "t",
-    "GIT_COMMITTER_EMAIL": "t@t",
-    "PATH": "/usr/bin:/bin:/usr/local/bin",
-}
-
 
 def matcher_for(hook):
     """The settings.json body that registers one hook script."""
@@ -333,12 +325,12 @@ class Project:
         git = shutil.which("git")
         if git is None:
             raise unittest.SkipTest("git unavailable")
-        subprocess.run([git, "init", "-q"], cwd=self.root, check=True, env=GIT_ENV)
+        subprocess.run([git, "init", "-q"], cwd=self.root, check=True)
         return git
 
     def git_add_all(self):
         git = self.git_init()
-        subprocess.run([git, "add", "."], cwd=self.root, check=True, env=GIT_ENV)
+        subprocess.run([git, "add", "."], cwd=self.root, check=True)
 
 
 def a_project(
@@ -387,6 +379,14 @@ class FreshMaterialization(unittest.TestCase):
 class ProjectData(unittest.TestCase):
     def setUp(self):
         self.project = a_project(self)
+
+    def test_a_list_of_extension_paths_passes(self):
+        project = a_project(self, HarnessTable(extensions=(SOME_EXTENSION_SKILL,)))
+        manifest = doctor.read_manifest(MANIFEST)
+        rows = doctor.check_project_data(
+            manifest, doctor.read_project(manifest, project.root)
+        )
+        self.assertEqual([r for r in rows if r.status == doctor.FAIL], [])
 
     def test_a_missing_layout_fails_without_a_crash(self):
         (self.project.root / "scripts/layout.toml").unlink()
@@ -1626,14 +1626,6 @@ class EngineCopies(unittest.TestCase):
 class CopyChannelIgnores(unittest.TestCase):
     def setUp(self):
         self.project = a_project(self)
-        # The operator's own ignore file would decide what git ignores here.
-        isolation = {
-            "GIT_CONFIG_GLOBAL": os.devnull,
-            "XDG_CONFIG_HOME": str(self.project.root / "no-git-config"),
-        }
-        patcher = unittest.mock.patch.dict(os.environ, isolation)
-        patcher.start()
-        self.addCleanup(patcher.stop)
 
     def test_a_runtime_file_git_ignores_fails_with_the_remedy(self):
         self.project.write(".gitignore", A_RUNTIME_IGNORE_LINE)
@@ -1897,7 +1889,8 @@ class ReviewerRoster(unittest.TestCase):
             ),
         )
         write_reviewer_bodies(project.root, [EXTRA_REVIEWER])
-        self.assertEqual(project.failures(), [])
+        failures = [r for r in reviewer_rows(project) if r.status == doctor.FAIL]
+        self.assertEqual(failures, [])
 
     def test_a_body_reading_the_implementation_plan_fails(self):
         project = a_project(self)

@@ -18,6 +18,8 @@ here="$(cd "$(dirname "$0")" && pwd)"
 samples="$(cd "$here/../../samples" && pwd)"
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
+# A developer's own hook or signing key decides no commit made here.
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 
 copy() {
   # copy <sample>: its files, without build output, as a repository of their own

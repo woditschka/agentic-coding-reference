@@ -8,7 +8,6 @@ an outcome has its cases in the suite of the package that owns it.
 
 import contextlib
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -42,12 +41,6 @@ exclude_globs = []
 docs = ["docs/**", "*.md"]
 """
 LEDGER = Path(".scratch") / "handoff.jsonl"
-# The hooks and identity of the developer's own git configuration stay out of the fixture.
-_GIT_ENV = {
-    **{k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
-    "GIT_CONFIG_GLOBAL": os.devnull,
-    "GIT_CONFIG_SYSTEM": os.devnull,
-}
 
 
 def an_intake(req_id=A_SLICE):
@@ -78,7 +71,6 @@ class ReviewedProject:
             capture_output=True,
             text=True,
             check=False,
-            env=_GIT_ENV,
         )
 
     def append(self, record):
@@ -114,7 +106,7 @@ class ReviewedProject:
 
 def a_reviewed_project(test: unittest.TestCase) -> ReviewedProject:
     """Return a project on its default branch with the runtime committed at the base."""
-    repo = Repo(a_folder(test) / "project", env=_GIT_ENV).init()
+    repo = Repo(a_folder(test) / "project").init()
     shutil.copytree(
         _SCRIPTS,
         repo.path / "scripts" / "agent-team",

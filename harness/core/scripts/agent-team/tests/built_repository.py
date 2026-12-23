@@ -18,11 +18,10 @@ AN_IDENTITY = (
 
 
 class Repo:
-    """A git repository at a path, and the steps a test takes on it, in the given environment."""
+    """A git repository at a path, and the steps a test takes on it."""
 
-    def __init__(self, path: Path, env: dict[str, str] | None = None) -> None:
+    def __init__(self, path: Path) -> None:
         self.path = path
-        self.env = env
 
     def init(self) -> "Repo":
         """Start an empty repository on the branch main."""
@@ -41,7 +40,7 @@ class Repo:
             check=True,
             capture_output=True,
             text=True,
-            **{"cwd": self.path, "env": self.env, **options},
+            **{"cwd": self.path, **options},
         )
         return done.stdout.strip()
 

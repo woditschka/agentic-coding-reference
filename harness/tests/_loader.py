@@ -1,4 +1,7 @@
-"""Load the hyphenated maintainer scripts by path for the harness test suites."""
+"""Load the hyphenated maintainer scripts by path for the harness test suites.
+
+Importing it also takes the developer's own git settings out of the suite's process.
+"""
 
 import importlib.util
 from pathlib import Path
@@ -27,3 +30,8 @@ def load(name: str, relpath: str) -> ModuleType:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+load(
+    "git_settings", "core/scripts/agent-team/tests/git_settings.py"
+).leave_out_personal_git_settings()

@@ -91,7 +91,7 @@ Whether two tests overlap is decided by the defects they catch, never by their n
 Ordered preference, first applicable wins:
 
 1. **Real records.** Construct the frozen dataclass through its constructor. A record is cheap and immutable; a dict stand-in tests the wrong type.
-2. **Real files.** A temporary directory per test holds a real ledger, a real `layout.toml`, a real git repository. The script under test reads them the way it reads a consumer's.
+2. **Real files.** A temporary directory per test holds a real ledger, a real `layout.toml`, a real git repository. The script under test reads them the way it reads a consumer's. The developer's own git settings decide no result: `tests/git_settings.py` of the engine's tests takes them out of the process, called by the test package or the shared loader. A shell suite exports the same variables.
 3. **Real subprocess.** A composition root is tested by running it, through `sys.executable`, against the temporary tree, and asserting on exit code and output.
 4. **Injected fake.** A boundary the code already injects as a callable, such as the planner's git readers, receives a hand-written function returning fixed facts.
 5. **Patched boundary attribute.** `unittest.mock.patch` on a module's `subprocess`, `shutil.which`, `datetime`, or `os.environ`, when a real process, tool, or clock cannot be arranged.

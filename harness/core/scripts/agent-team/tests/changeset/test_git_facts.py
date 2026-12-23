@@ -14,6 +14,7 @@ from changeset.git_facts import (
     numstat,
     prefix_listing,
     prefix_numstat,
+    resolve_changeset,
     resolve_commit,
     resolve_ref,
     resolve_tree,
@@ -253,7 +254,8 @@ def a_workspace(top: Path) -> None:
     for folder in ("product", "product-api"):
         repo = Repo(top / folder).init()
         repo.write("keep.txt", "a\n")
-        repo.commit("base")
+        # Two commits of one content, message and second would share their id.
+        repo.commit(f"base of {folder}")
 
 
 A_WORKSPACE = History(a_workspace)
@@ -284,6 +286,20 @@ class MemberRepository(unittest.TestCase):
         self.assertEqual(names, ["keep.txt", "new.txt"])
         self.assertEqual(self.member.git("status", "--porcelain"), "?? new.txt")
         self.assertFalse(list((self.repo.path / ".scratch" / "tmp").iterdir()))
+
+    def test_a_members_change_starts_where_its_branch_left_a_base_that_moved_on(self):
+        self.member.git("checkout", "-q", "-b", "work")
+        self.member.write("api.txt", "x\n")
+        self.member.commit("the change")
+        fork = self.member.git("rev-parse", "main")
+        self.member.git("checkout", "-q", "main")
+        self.member.write("other.txt", "x\n")
+        self.member.commit("someone else's change")
+        self.member.git("checkout", "-q", "work")
+
+        change = resolve_changeset("main", "HEAD", (), A_MEMBER_PATH)
+
+        self.assertEqual(change.base, fork)
 
     def test_snapshots_taken_at_once_all_name_the_same_tree(self):
         # Reviewers open with the change set in parallel; each call owns its index.

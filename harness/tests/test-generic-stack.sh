@@ -17,6 +17,8 @@ fail=0
 
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
+# A developer's own hook or signing key decides no commit made here.
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 
 # --- 1. init + materialize ---
 python3 "$harness/init.py" generic "$T" "Widget" "A service on an unsupported stack" "" "claude,copilot,opencode,vibe" >/dev/null

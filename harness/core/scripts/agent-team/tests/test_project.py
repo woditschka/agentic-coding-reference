@@ -42,11 +42,6 @@ A_RECORD = {
 A_CHANGED_FILE = "src/cart.txt"
 LEDGER = Path(".scratch") / "handoff.jsonl"
 LEDGER_REFUSED_EXIT = 2
-GIT_ENV = {
-    **{k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
-    "GIT_CONFIG_GLOBAL": os.devnull,
-    "GIT_CONFIG_SYSTEM": os.devnull,
-}
 
 THE_FIVE_TOOLS = ("claude", "copilot", "opencode", "vibe", "codex")
 
@@ -275,7 +270,6 @@ def run_engine(engine, *argv, cwd, stdin=""):
         capture_output=True,
         text=True,
         check=False,
-        env=GIT_ENV,
     )
 
 
@@ -287,7 +281,7 @@ def commit_everything(root):
         ("add", "."),
         ("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "init"),
     ):
-        subprocess.run(["git", *argv], cwd=root, check=True, text=True, env=GIT_ENV)
+        subprocess.run(["git", *argv], cwd=root, check=True, text=True)
 
 
 def assert_refused_in_one_line(case, done, bare):
@@ -585,7 +579,7 @@ class NoBytecode(unittest.TestCase):
         shutil.copytree(
             _ENGINES, engines, ignore=shutil.ignore_patterns("tests", "__pycache__")
         )
-        env = {k: v for k, v in GIT_ENV.items() if k != "PYTHONDONTWRITEBYTECODE"}
+        env = {k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"}
         for script in sorted(engines.glob("*.py")):
             with self.subTest(engine=script.name):
                 subprocess.run(

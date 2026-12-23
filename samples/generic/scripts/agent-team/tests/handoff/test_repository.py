@@ -29,8 +29,6 @@ GIT_ENV = {
     **os.environ,
     "GIT_COMMITTER_DATE": COMMIT_DATE,
     "GIT_AUTHOR_DATE": COMMIT_DATE,
-    "GIT_CONFIG_GLOBAL": "/dev/null",
-    "GIT_CONFIG_SYSTEM": "/dev/null",
 }
 
 
