@@ -9,7 +9,7 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 ## [Unreleased]
 
 - `/harvest` is gone. An improvement a project made to its harness goes into `/harness` of a clone by hand, and `/materialize` carries it to every project.
-- The testing brief `/init` writes is shorter: the decision checklist is gone, and each rule stands once. It gains rules for independent tests, for keeping decisions apart from I/O, for sharing test code without base classes and for naming what a test varies. It also gains a table of test smells and a Language Realization section. Go and Java Spring Boot projects get that section filled, with a worked example; a generic project writes its own.
+- The testing brief `/init` writes states each rule once, and its decision checklist is gone. It gains rules for independent tests, for keeping decisions apart from I/O, for sharing test code without base classes and for naming what a test varies. It also gains a table of test smells and a Language Realization section. Go and Java Spring Boot projects get that section filled, with a worked example; a generic project writes its own.
 - The testing brief, the test reviewer's checklist and `AGENTS.md` agree on each rule. The design decides how an error is handled, a test passes in the clock and any randomness, and edge cases stand in one list.
 - The test reviewer and the implementer take the testing rules from `docs/testing-principles.md` alone. The reviewer raises a finding when the brief has no Language Realization section.
 - The implementer reads a slice's new tests as one set before it reports the build green. Values one rule refuses become one table, and a test goes when the remaining tests catch everything it catches.

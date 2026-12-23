@@ -14,7 +14,6 @@ from unittest import mock
 from _loader import ROOT
 
 sys.path.insert(0, str(ROOT))
-import registry
 from _battery_support import STACKS
 from verify_harness import text
 from verify_harness.checks import sync
@@ -411,21 +410,6 @@ class PreCheckPin(unittest.TestCase):
 class BundledSkillDenylist(unittest.TestCase):
     def test_the_proven_collision_is_pinned(self):
         self.assertIn("security-review", sync.CLAUDE_CODE_BUNDLED_SKILLS)
-
-    def test_no_shipped_preload_names_a_bundled_skill(self):
-        surfaces = ((".claude/agents", ".md"), *registry.mirror_surfaces())
-        layers = [ROOT / "core"] + [ROOT / "stacks" / s for s in STACKS]
-        for layer in layers:
-            for agents_dir, suffix in surfaces:
-                base = layer / agents_dir
-                if not base.is_dir():
-                    continue
-                for path in sorted(base.glob(f"*{suffix}")):
-                    names = sync._frontmatter_skills(path.read_text(encoding="utf-8"))
-                    with self.subTest(path=str(path.relative_to(ROOT))):
-                        self.assertEqual(
-                            set(names) & sync.CLAUDE_CODE_BUNDLED_SKILLS, set()
-                        )
 
 
 class ParityGateHelpers(unittest.TestCase):

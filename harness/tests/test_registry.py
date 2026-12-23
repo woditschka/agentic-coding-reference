@@ -207,5 +207,36 @@ class UnsafeExtensionPath(unittest.TestCase):
             self.assertTrue(registry.unsafe_extension_path(p), repr(p))
 
 
+class StackDetection(unittest.TestCase):
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.addCleanup(self._td.cleanup)
+        self.root = Path(self._td.name)
+
+    def _detect(self, *markers):
+        for m in markers:
+            (self.root / m).write_text("", encoding="utf-8")
+        return registry.detect_stack(self.root)
+
+    def test_each_single_marker_maps_to_its_stack(self):
+        for marker, stack in (
+            ("go.mod", "go"),
+            ("build.gradle", "java-spring-boot"),
+            ("build.gradle.kts", "java-spring-boot"),
+            ("pom.xml", "java-spring-boot"),
+        ):
+            with self.subTest(marker=marker):
+                d = self.root / marker
+                d.write_text("", encoding="utf-8")
+                self.assertEqual(registry.detect_stack(self.root), stack)
+                d.unlink()
+
+    def test_multi_marker_prefers_go(self):
+        self.assertEqual(self._detect("go.mod", "pom.xml"), "go")
+
+    def test_no_marker_falls_back_to_generic(self):
+        self.assertEqual(self._detect(), "generic")
+
+
 if __name__ == "__main__":
     unittest.main()

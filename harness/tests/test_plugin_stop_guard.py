@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """The stop guard in a plugin starts the project's handoff engine only while the engine folders match the plugin's checksum list."""
 
-import hashlib
 import json
 import os
-import shlex
 import shutil
 import subprocess
 import sys
@@ -12,9 +10,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from _loader import ROOT, load
-
-packager = load("package_marketplace", "package-marketplace.py")
+from _loader import ROOT
+from packaged_plugin import (
+    CHECKSUM_LIST,
+    a_plugin_with_its_hooks,
+    checksum_line,
+    registered_commands,
+)
 
 _HOOKS = ROOT / "core" / ".claude" / "hooks"
 _GUARD = "intake-stop-guard.py"
@@ -41,12 +43,9 @@ class PluginStopGuard(unittest.TestCase):
     def setUp(self):
         holder = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, holder)
-        self.plugin = holder / "plugin"
-        self.plugin.mkdir()
-        with packager.write_guard.write_scope(self.plugin):
-            packager._render_hooks(self.plugin)
-        self.listing = f"{hashlib.sha256(ENGINE.encode()).hexdigest()}  {HANDOFF}\n"
-        (self.plugin / "engine.sha256").write_text(self.listing, encoding="utf-8")
+        self.plugin = a_plugin_with_its_hooks(holder)
+        self.listing = checksum_line(ENGINE, HANDOFF)
+        (self.plugin / CHECKSUM_LIST).write_text(self.listing, encoding="utf-8")
         self.project = holder / "project"
         self.engine = self.project / HANDOFF
         self.engine.parent.mkdir(parents=True)
@@ -63,14 +62,8 @@ class PluginStopGuard(unittest.TestCase):
         self.transcript.write_text(json.dumps(typed) + "\n", encoding="utf-8")
 
     def stop_command(self):
-        hooks = json.loads((self.plugin / "hooks/hooks.json").read_text("utf-8"))
-        (command,) = [
-            hook["command"]
-            for entry in hooks["hooks"]["Stop"]
-            for hook in entry["hooks"]
-        ]
-        argv = shlex.split(command.replace("${CLAUDE_PLUGIN_ROOT}", str(self.plugin)))
-        return [sys.executable if argv[0] == "python3" else argv[0], *argv[1:]]
+        (command,) = registered_commands(self.plugin, "Stop")
+        return command
 
     def run_stop(self, argv=None, session="s1"):
         payload = {
@@ -132,7 +125,7 @@ class PluginStopGuard(unittest.TestCase):
         self.assert_engine_never_started(self.run_stop())
 
     def test_a_missing_or_unreadable_checksum_list_keeps_the_engine_from_starting(self):
-        listing = self.plugin / "engine.sha256"
+        listing = self.plugin / CHECKSUM_LIST
         for text in (None, b"\xff\xfe\n"):
             with self.subTest(text=text):
                 if text is None:
@@ -149,10 +142,10 @@ class PluginStopGuard(unittest.TestCase):
 
     def test_a_list_the_project_places_starts_nothing_over_a_difference(self):
         edited = ENGINE + "# edited\n"
-        listed = f"{hashlib.sha256(edited.encode()).hexdigest()}  {HANDOFF}\n"
+        listed = checksum_line(edited, HANDOFF)
         for place in (self.project, self.project / ".claude"):
             place.mkdir(exist_ok=True)
-            (place / "engine.sha256").write_text(listed, encoding="utf-8")
+            (place / CHECKSUM_LIST).write_text(listed, encoding="utf-8")
         self.engine.write_text(edited, encoding="utf-8")
         self.assert_engine_never_started(self.run_stop())
 
@@ -160,8 +153,8 @@ class PluginStopGuard(unittest.TestCase):
         hooks = self.project / ".claude" / "hooks"
         hooks.mkdir(parents=True)
         shutil.copy(_HOOKS / _GUARD, hooks / _GUARD)
-        (self.project / ".claude" / "engine.sha256").write_text("", encoding="utf-8")
-        (self.project / "engine.sha256").write_text("", encoding="utf-8")
+        (self.project / ".claude" / CHECKSUM_LIST).write_text("", encoding="utf-8")
+        (self.project / CHECKSUM_LIST).write_text("", encoding="utf-8")
         self.engine.write_text(ENGINE + "# the project's own\n", encoding="utf-8")
         self.assert_nudged(self.run_stop(argv=[sys.executable, str(hooks / _GUARD)]))
 

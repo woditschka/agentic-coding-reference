@@ -51,11 +51,9 @@ UNPLACEABLE_HARNESS_TABLES = (
 )
 NO_HARNESS_LAYOUT = 'test_name_pattern = "^Test"\n'
 DUPLICATE_KEY_LAYOUT = '[harness]\nchannel = "marketplace"\nchannel = "copy"\n'
-NON_TABLE_LAYOUT = 'harness = "copy"\n'
 TYPO_CHANNEL = "marketplce"
 UNKNOWN_TOOL = "copilott"
 SLUGS_OUTSIDE_REGISTRY = ("java", "", "..", "../core", "/etc")
-MALFORMED_TOOLS_VALUES = ('"claude"', '["claude", 42]', "[]")
 RETIRED_NOTE = "  [retired — harness/retired-paths.txt]"
 A_RETIRED_ENGINE = "scripts/accounting.py"
 A_RETIRED_SKILL = ".claude/skills/ship/SKILL.md"
@@ -361,12 +359,6 @@ class LayoutParsing(unittest.TestCase):
                 self.assertIn("java-spring-boot", result.stderr)
                 self.assertFalse((target / ".claude").exists())
 
-    def test_non_table_harness_key_fails_loud(self):
-        target = a_target(self, NON_TABLE_LAYOUT)
-        result = run_script("go", str(target))
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("scripts/layout.toml is not a table", result.stderr)
-
     def test_invalid_channel_value_fails_loud_and_installs_nothing(self):
         # A typo'd channel would install the full runtime into a marketplace
         # project; the doctor flags the enum only after the damaging install.
@@ -374,22 +366,6 @@ class LayoutParsing(unittest.TestCase):
         result = run_script("go", str(target))
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(TYPO_CHANNEL, result.stderr)
-        self.assertFalse((target / ".claude/skills").exists())
-
-    def test_malformed_tools_value_fails_loud_and_installs_nothing(self):
-        for value in MALFORMED_TOOLS_VALUES:
-            with self.subTest(value=value):
-                target = a_target(self, COPY_LAYOUT + f"tools = {value}\n")
-                result = run_script("go", str(target))
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn("non-empty list of strings", result.stderr)
-                self.assertFalse((target / ".claude/skills").exists())
-
-    def test_unknown_declared_tool_fails_loud_and_installs_nothing(self):
-        target = a_target(self, COPY_LAYOUT + f'tools = ["claude", "{UNKNOWN_TOOL}"]\n')
-        result = run_script("go", str(target))
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn(UNKNOWN_TOOL, result.stderr)
         self.assertFalse((target / ".claude/skills").exists())
 
 

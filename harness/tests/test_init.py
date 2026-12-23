@@ -594,14 +594,6 @@ class Scaffold(unittest.TestCase):
         self.assertNotIn("Traceback", result.stderr)
         self.assertFalse((self.target / "AGENTS.md").exists())
 
-    def test_declared_malformed_extensions_fails_loud_before_writes(self):
-        self.write_layout("[harness]\nextensions = [123]\n")
-        result = init_result(self.target, "go")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("[harness] extensions is not a list of strings", result.stderr)
-        self.assertNotIn("Traceback", result.stderr)
-        self.assertFalse((self.target / "AGENTS.md").exists())
-
     @unittest.skipIf(os.geteuid() == 0, "root reads through chmod 000")
     def test_unreadable_layout_reports_one_clean_line(self):
         self.write_layout('[harness]\nchannel = "copy"\n')

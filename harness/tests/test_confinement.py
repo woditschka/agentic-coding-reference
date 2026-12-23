@@ -1,20 +1,18 @@
 #!/usr/bin/env python3
-"""Pin the confinement gate's detectors, policy manifest, and live-tree premise."""
+"""Pin the confinement gate's detectors, policy manifest, and scan scope."""
 
 import ast
-import contextlib
-import io
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
+from _battery_support import run_check
 from _loader import ROOT
 
 sys.path.insert(0, str(ROOT))
 
-from verify_harness import battery
 from verify_harness.checks import confinement, confinement_ast
 
 SOME_FILE = Path("harness/x.py")
@@ -29,21 +27,10 @@ GITHUB_LS_REMOTE = frozenset({("ls-remote", "https://github.com/")})
 SPAWNER_FLAGS: dict[str, object] = {"is_spawner": True, "allowed": GIT_ONLY}
 
 
-def quiet_battery(check, policy=None) -> tuple[bool, str]:
-    b = battery.Battery(quick=True, strict=False)
-    err = io.StringIO()
-    patch = (
-        mock.patch.object(confinement, "_policy", policy)
-        if policy is not None
-        else contextlib.nullcontext()
-    )
-    with (
-        patch,
-        contextlib.redirect_stdout(io.StringIO()),
-        contextlib.redirect_stderr(err),
-    ):
-        check(b)
-    return b.failed, err.getvalue()
+def run_under(check, policy) -> tuple[bool, str]:
+    """Run one check with the function that reads its policy replaced."""
+    with mock.patch.object(confinement, "_policy", policy):
+        return run_check(check, quick=True)
 
 
 class NoNetworkGate(unittest.TestCase):
@@ -606,7 +593,7 @@ class StaleSanctions(unittest.TestCase):
             spawners=dict(base.spawners) | overrides.get("spawners", {}),
             shell_egress=dict(base.shell_egress) | overrides.get("shell_egress", {}),
         )
-        return quiet_battery(check, lambda: fake)
+        return run_under(check, lambda: fake)
 
     def test_stale_writer_fails(self):
         failed, err = self._run(
@@ -696,20 +683,6 @@ class StaleSanctions(unittest.TestCase):
         )
         self.assertTrue(failed)
         self.assertIn("outside the gate's scan targets", err)
-
-
-class ConfinementGateLiveTree(unittest.TestCase):
-    """Both confinement checks pass on the live tree."""
-
-    def _run(self, check):
-        failed, _err = quiet_battery(check)
-        return failed
-
-    def test_live_tree_has_no_network_egress(self):
-        self.assertFalse(self._run(confinement.check_no_network))
-
-    def test_live_tree_writes_are_confined(self):
-        self.assertFalse(self._run(confinement.check_confined_writes))
 
 
 class ConfinementGateScope(unittest.TestCase):
@@ -823,7 +796,7 @@ class ConfinementPolicyManifest(unittest.TestCase):
 
         for check in (confinement.check_no_network, confinement.check_confined_writes):
             with self.subTest(check=check.__name__):
-                failed, _err = quiet_battery(check, unreadable)
+                failed, _err = run_under(check, unreadable)
                 self.assertTrue(failed)
 
 

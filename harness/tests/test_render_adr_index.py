@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The ADR index renderer: every malformed input fails loud, the live tree renders drift-free, and rows derive their shape exactly."""
+"""The ADR index renderer: every malformed input fails loud, and rows derive their shape exactly."""
 
 import shutil
 import sys
@@ -83,9 +83,6 @@ class Guards(unittest.TestCase):
 
 
 class RenderAndCheck(unittest.TestCase):
-    def test_the_live_tree_is_drift_free(self):
-        self.assertEqual(rai.render(), rai.README.read_text(encoding="utf-8"))
-
     def _render_with_tail(self, extra):
         broken = Path(tempfile.mkdtemp()) / "README.md"
         self.addCleanup(shutil.rmtree, broken.parent, ignore_errors=True)

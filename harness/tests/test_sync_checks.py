@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """Tests for the battery checks that hold two places to one statement: rosters, pins, briefs, and release lists."""
 
-import contextlib
-import io
 import json
 import re
 import shutil
@@ -18,8 +16,8 @@ from _loader import ROOT, load
 
 sys.path.insert(0, str(ROOT))
 import registry
-from _battery_support import STACKS
-from verify_harness import battery, text
+from _battery_support import STACKS, run_check
+from verify_harness import text
 from verify_harness.checks import suites, sync
 
 SOME_TAG = "v9.9.9\n"
@@ -128,37 +126,6 @@ class PlaceholderAllowlist(unittest.TestCase):
                 self.assertNotIn(token, src.read_text(encoding="utf-8"), str(src))
 
 
-class StackDetection(unittest.TestCase):
-    def setUp(self):
-        self._td = tempfile.TemporaryDirectory()
-        self.addCleanup(self._td.cleanup)
-        self.root = Path(self._td.name)
-
-    def _detect(self, *markers):
-        for m in markers:
-            (self.root / m).write_text("", encoding="utf-8")
-        return registry.detect_stack(self.root)
-
-    def test_each_single_marker_maps_to_its_stack(self):
-        for marker, stack in (
-            ("go.mod", "go"),
-            ("build.gradle", "java-spring-boot"),
-            ("build.gradle.kts", "java-spring-boot"),
-            ("pom.xml", "java-spring-boot"),
-        ):
-            with self.subTest(marker=marker):
-                d = self.root / marker
-                d.write_text("", encoding="utf-8")
-                self.assertEqual(registry.detect_stack(self.root), stack)
-                d.unlink()
-
-    def test_multi_marker_prefers_go(self):
-        self.assertEqual(self._detect("go.mod", "pom.xml"), "go")
-
-    def test_no_marker_falls_back_to_generic(self):
-        self.assertEqual(self._detect(), "generic")
-
-
 class HandSyncedConstantParity(unittest.TestCase):
     """Constants the router, the grader, and the doctor manifest carry as hand-owned copies agree."""
 
@@ -217,10 +184,6 @@ class HandSyncedConstantParity(unittest.TestCase):
 class RootGitignore(unittest.TestCase):
     """The root .gitignore names the local files the tools and the system leave behind."""
 
-    def test_the_committed_root_gitignore_holds(self):
-        text = (ROOT.parent / ".gitignore").read_text(encoding="utf-8")
-        self.assertEqual(sync.root_gitignore_problems(text), [])
-
     def test_an_entry_under_any_anchor_counts(self):
         text = (
             "**/__pycache__/\n**/*.pyc\n/.DS_Store\n"
@@ -245,16 +208,12 @@ class RetiredPathsCheck(unittest.TestCase):
     """The retired-paths check fails on a reintroduced entry, an uncovered deletion, and a tagless strict checkout."""
 
     def _run(self, strict, produced_now, retired, describe_rc=0):
-        import contextlib
-        import io
         import subprocess as sp
         import unittest.mock as mock
 
         import retired_paths
 
-        b = battery.Battery(quick=False, strict=strict)
         describe = sp.CompletedProcess([], describe_rc, stdout=SOME_TAG, stderr="")
-        sink = io.StringIO()
         with (
             mock.patch.object(
                 retired_paths, "produced_paths", return_value=produced_now
@@ -263,11 +222,8 @@ class RetiredPathsCheck(unittest.TestCase):
             mock.patch.object(sync.subprocess, "run", return_value=describe),
             # The floor's own check has its own class below.
             mock.patch.object(sync, "check_upgrade_floor"),
-            contextlib.redirect_stdout(sink),
-            contextlib.redirect_stderr(sink),
         ):
-            sync.check_retired_paths(b)
-        return b.failed, sink.getvalue()
+            return run_check(sync.check_retired_paths, strict=strict)
 
     def test_a_reproduced_manifest_entry_fails(self):
         failed, out = self._run(
@@ -331,15 +287,10 @@ class UpgradeFloorCheck(unittest.TestCase):
         self.assertIn("six months", problem or "")
 
     def _run(self, strict, date_lines):
-        b = battery.Battery(quick=False, strict=strict)
-        sink = io.StringIO()
         with (
             mock.patch.object(sync, "_git_lines", return_value=date_lines),
-            contextlib.redirect_stdout(sink),
-            contextlib.redirect_stderr(sink),
         ):
-            sync.check_upgrade_floor(b)
-        return b.failed, sink.getvalue()
+            return run_check(sync.check_upgrade_floor, strict=strict)
 
     def test_the_shipped_floor_passes_against_its_own_tag(self):
         tagged = (ROOT / "UPGRADE-FLOOR").read_text(encoding="utf-8").split()[0]
@@ -364,19 +315,14 @@ class ReleaseListCheck(unittest.TestCase):
     """The changelog's newest release section must be the stamped version and date."""
 
     def _run(self, text):
-        b = battery.Battery(quick=False, strict=False)
-        sink = io.StringIO()
         with tempfile.TemporaryDirectory() as td:
             path = Path(td) / "CHANGELOG.md"
             if text is not None:
                 path.write_text(text, encoding="utf-8")
             with (
                 mock.patch.object(sync.changelog, "CHANGELOG", path),
-                contextlib.redirect_stdout(sink),
-                contextlib.redirect_stderr(sink),
             ):
-                sync.check_release_list(b)
-        return b.failed, sink.getvalue()
+                return run_check(sync.check_release_list)
 
     def _current_heading(self):
         version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
@@ -396,12 +342,6 @@ class ReleaseListCheck(unittest.TestCase):
         failed, out = self._run(None)
         self.assertTrue(failed)
         self.assertIn("CHANGELOG.md missing", out)
-
-    def test_the_committed_changelog_passes(self):
-        b = battery.Battery(quick=False, strict=False)
-        with contextlib.redirect_stdout(io.StringIO()):
-            sync.check_release_list(b)
-        self.assertFalse(b.failed)
 
 
 class AnchorHelpers(unittest.TestCase):
@@ -461,19 +401,12 @@ class PodToolchainPins(unittest.TestCase):
     """The pod Dockerfile's toolchain pins agree with the pyproject and stay ==-pinned."""
 
     def _run(self, root):
-        import contextlib
-        import io
         import unittest.mock as mock
 
-        b = battery.Battery(quick=False, strict=True)
-        err = io.StringIO()
         with (
             mock.patch.object(suites, "ROOT", Path(root)),
-            contextlib.redirect_stdout(io.StringIO()),
-            contextlib.redirect_stderr(err),
         ):
-            suites.check_pod_toolchain_pins(b)
-        return b.failed, err.getvalue()
+            return run_check(suites.check_pod_toolchain_pins, strict=True)
 
     def _write(self, root, dockerfile=None):
         pod = Path(root) / "tools/agent-dev"
@@ -500,10 +433,6 @@ class PodToolchainPins(unittest.TestCase):
             "".join(f'pipx install "{tool}=={version}"\n' for tool, version in pins),
             encoding="utf-8",
         )
-
-    def test_real_repo_pins_agree(self):
-        failed, err = self._run(text.ROOT)
-        self.assertFalse(failed, err)
 
     def test_matching_synthetic_pins_pass(self):
         with tempfile.TemporaryDirectory() as root:
@@ -653,15 +582,10 @@ class ShippedProseGates(unittest.TestCase):
             skill = layer / ".claude" / "skills" / "one"
             skill.mkdir(parents=True)
             (skill / f"SKILL{suffix}").write_text(layer_text, encoding="utf-8")
-            b = battery.Battery(quick=False)
-            err = io.StringIO()
             with (
                 mock.patch.object(sync, "LAYERS", (layer,)),
-                contextlib.redirect_stdout(io.StringIO()),
-                contextlib.redirect_stderr(err),
             ):
-                check(b)
-            return b.failed, err.getvalue()
+                return run_check(check)
 
     def test_clean_prose_passes_both_gates(self):
         text = "---\ntoolCallBudget: 12\n---\nRead docs/adr/ before writing. The placeholder is REQ-XX-001.\n"
@@ -750,19 +674,6 @@ class ShippedProseGates(unittest.TestCase):
                 "missing",
                 sync._pinned_multiset_problems(Path(td) / "none", live, "s", "f")[0],
             )
-
-    def test_the_live_tree_passes_both_gates(self):
-        for check in (
-            sync.check_prose_self_containment,
-            sync.check_runtime_number_free_prose,
-        ):
-            b = battery.Battery(quick=False)
-            with (
-                contextlib.redirect_stdout(io.StringIO()),
-                contextlib.redirect_stderr(io.StringIO()),
-            ):
-                check(b)
-            self.assertFalse(b.failed, check.__name__)
 
 
 class SampleBriefDelta(unittest.TestCase):

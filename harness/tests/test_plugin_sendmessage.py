@@ -3,7 +3,6 @@
 
 import json
 import os
-import shlex
 import shutil
 import subprocess
 import sys
@@ -12,8 +11,8 @@ import unittest
 from pathlib import Path
 
 from _loader import ROOT, load
+from packaged_plugin import a_plugin_with_its_hooks, registered_commands
 
-packager = load("package_marketplace", "package-marketplace.py")
 guard = load("sendmessage_guard", "core/.claude/hooks/sendmessage-continue-only.py")
 project = load("project", "core/scripts/agent-team/project.py")
 
@@ -31,10 +30,7 @@ class PluginSendMessageGuard(unittest.TestCase):
         holder = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, holder)
         self.holder = holder
-        self.plugin = holder / "plugin"
-        self.plugin.mkdir()
-        with packager.write_guard.write_scope(self.plugin):
-            packager._render_hooks(self.plugin)
+        self.plugin = a_plugin_with_its_hooks(holder)
         self.harness = holder / "harness-project"
         (self.harness / ".git").mkdir(parents=True)
         (self.harness / "scripts").mkdir()
@@ -45,15 +41,8 @@ class PluginSendMessageGuard(unittest.TestCase):
         self.project_dir = None
 
     def command(self):
-        hooks = json.loads((self.plugin / "hooks/hooks.json").read_text("utf-8"))
-        (command,) = [
-            hook["command"]
-            for entry in hooks["hooks"]["PreToolUse"]
-            if entry.get("matcher") == "SendMessage"
-            for hook in entry["hooks"]
-        ]
-        argv = shlex.split(command.replace("${CLAUDE_PLUGIN_ROOT}", str(self.plugin)))
-        return [sys.executable if argv[0] == "python3" else argv[0], *argv[1:]]
+        (command,) = registered_commands(self.plugin, "PreToolUse", "SendMessage")
+        return command
 
     def send(self, message, cwd=None, payload=None, argv=None):
         if payload is None:

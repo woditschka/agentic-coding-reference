@@ -84,9 +84,6 @@ class DoctorRoster(unittest.TestCase):
 
 
 class RenderThenCheck(unittest.TestCase):
-    def test_the_committed_block_matches_the_roster(self):
-        self.assertEqual(rgb.main(["render-gitignore-block.py", "--check"]), RENDERED)
-
     def test_a_drifted_copy_fails_the_check_until_rerendered(self):
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / "gitignore-runtime.txt"

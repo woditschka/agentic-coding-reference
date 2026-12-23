@@ -10,6 +10,7 @@ installed doctor free of failures. The floor release itself upgrades with no
 flag.
 """
 
+import functools
 import io
 import json
 import os
@@ -210,22 +211,41 @@ def assert_hook_silent(test, hook, project):
     test.assertEqual((result.returncode, result.stdout), (0, ""), result.stderr)
 
 
+def an_old_install(test, tag, stack, channel):
+    """A project the release tag scaffolded and installed, with text of its own."""
+    old = _releases[tag] / "harness"
+    project = a_project(test, stack)
+    must(scaffold(old, stack, project, channel))
+    must(materialize(old, stack, project))
+    add_project_text(project)
+    return project
+
+
+@functools.cache
+def _old_plugin_install(stack):
+    # The old setup.sh runs the release's own suites, so each stack's install is
+    # built once; a test gets a copy and never writes here.
+    old = _releases[LAST_CLAUDE_MD_RELEASE] / "plugins" / PLUGIN[stack]
+    project = Path(tempfile.mkdtemp(prefix=f"{stack}-", dir=_holders[0].name))
+    if stack in BUILD_MARKER:
+        (project / BUILD_MARKER[stack]).write_text("", encoding="utf-8")
+    must(scaffold(old, stack, project, "marketplace"))
+    must(run("bash", old / "setup.sh", project))
+    add_project_text(project)
+    return project
+
+
+def an_old_plugin_install(test, stack):
+    """A project of its own that the last CLAUDE.md release's plugin set up."""
+    project = a_folder(test) / "project"
+    shutil.copytree(_old_plugin_install(stack), project, symlinks=True)
+    return project
+
+
 class CopyAndManifest(unittest.TestCase):
-    def upgrade(self, tag, stack, channel, *, outside=False):
-        old = _releases[tag] / "harness"
-        project = a_project(self, stack)
-        must(scaffold(old, stack, project, channel))
-        must(materialize(old, stack, project))
-        add_project_text(project)
-        if outside:
-            backdate(project)
-            assert_stopped_untouched(
-                self,
-                materialize(ROOT, stack, project),
-                project,
-            )
+    def assert_upgrades(self, project, stack, channel, *flags):
         scaffold_missing(ROOT, stack, project, channel)
-        result = must(materialize(ROOT, stack, project, *([FRESH] if outside else [])))
+        result = must(materialize(ROOT, stack, project, *flags))
         self.assertIn("rules file: CLAUDE.md → AGENTS.md", result.stdout)
         assert_migrated(self, project)
         settings = (project / ".claude" / "settings.json").read_text(encoding="utf-8")
@@ -259,55 +279,53 @@ class CopyAndManifest(unittest.TestCase):
         for stack in STACKS:
             for channel in ("copy", "manifest"):
                 with self.subTest(stack=stack, channel=channel):
-                    self.upgrade(LAST_CLAUDE_MD_RELEASE, stack, channel)
+                    project = an_old_install(
+                        self, LAST_CLAUDE_MD_RELEASE, stack, channel
+                    )
+                    self.assert_upgrades(project, stack, channel)
 
     def test_every_stack_and_channel_upgrades_from_the_floor_release(self):
         for stack in STACKS:
             for channel in ("copy", "manifest"):
                 with self.subTest(stack=stack, channel=channel):
-                    self.upgrade(FLOOR_RELEASE, stack, channel)
+                    project = an_old_install(self, FLOOR_RELEASE, stack, channel)
+                    self.assert_upgrades(project, stack, channel)
 
     def test_an_install_older_than_the_floor_stops_and_installs_fresh(self):
         for channel in ("copy", "manifest"):
             with self.subTest(channel=channel):
-                self.upgrade(LAST_CLAUDE_MD_RELEASE, "go", channel, outside=True)
+                project = an_old_install(self, LAST_CLAUDE_MD_RELEASE, "go", channel)
+                backdate(project)
+                stopped = materialize(ROOT, "go", project)
+                assert_stopped_untouched(self, stopped, project)
+                self.assert_upgrades(project, "go", channel, FRESH)
 
 
 class Marketplace(unittest.TestCase):
+    def assert_upgrades(self, project, stack, *flags):
+        plugin = _releases[BUILT] / "plugins" / PLUGIN[stack]
+        scaffold_missing(plugin, stack, project, "marketplace")
+        result = must(run("bash", plugin / "setup.sh", project, *flags))
+        self.assertIn("rules file: CLAUDE.md → AGENTS.md", result.stdout)
+        assert_migrated(self, project)
+        assert_hook_silent(self, plugin / PLUGIN_RULES_FILE_GUARD, project)
+
     def test_every_stack_upgrades_through_the_plugin_setup(self):
         for stack in STACKS:
             with self.subTest(stack=stack):
-                self.upgrade(stack, outside=False)
+                project = an_old_plugin_install(self, stack)
+                plugin = _releases[BUILT] / "plugins" / PLUGIN[stack]
+                assert_unmigrated_notice(
+                    self, plugin / PLUGIN_RULES_FILE_GUARD, project
+                )
+                self.assert_upgrades(project, stack)
 
     def test_an_install_older_than_the_floor_stops_and_installs_fresh(self):
-        self.upgrade("go", outside=True)
-
-    def upgrade(self, stack, *, outside):
-        old = _releases[LAST_CLAUDE_MD_RELEASE] / "plugins" / PLUGIN[stack]
-        project = a_project(self, stack)
-        must(scaffold(old, stack, project, "marketplace"))
-        must(run("bash", old / "setup.sh", project))
-        add_project_text(project)
-        assert_unmigrated_notice(
-            self,
-            _releases[BUILT] / "plugins" / PLUGIN[stack] / PLUGIN_RULES_FILE_GUARD,
-            project,
-        )
-        setup = _releases[BUILT] / "plugins" / PLUGIN[stack] / "setup.sh"
-        if outside:
-            backdate(project)
-            assert_stopped_untouched(self, run("bash", setup, project), project)
-        scaffold_missing(
-            _releases[BUILT] / "plugins" / PLUGIN[stack],
-            stack,
-            project,
-            "marketplace",
-        )
-        result = must(run("bash", setup, project, *([FRESH] if outside else [])))
-        self.assertIn("rules file: CLAUDE.md → AGENTS.md", result.stdout)
-        assert_migrated(self, project)
-        plugin = _releases[BUILT] / "plugins" / PLUGIN[stack]
-        assert_hook_silent(self, plugin / PLUGIN_RULES_FILE_GUARD, project)
+        project = an_old_plugin_install(self, "go")
+        backdate(project)
+        setup = _releases[BUILT] / "plugins" / PLUGIN["go"] / "setup.sh"
+        assert_stopped_untouched(self, run("bash", setup, project), project)
+        self.assert_upgrades(project, "go", FRESH)
 
 
 if __name__ == "__main__":

@@ -16,8 +16,13 @@ from pathlib import Path
 
 from _loader import ROOT, load
 from folders import a_folder
+from packaged_plugin import (
+    CHECKSUM_LIST,
+    a_plugin_with_its_hooks,
+    checksum_line,
+    registered_commands,
+)
 
-packager = load("package_marketplace", "package-marketplace.py")
 project = load("project", "core/scripts/agent-team/project.py")
 
 _HOOKS = ROOT / "core" / ".claude" / "hooks"
@@ -73,10 +78,8 @@ def load_hook(path, name):
 
 def plugin_layout(plugin, project):
     """Write a plugin's checksum list over a project holding a matching engine."""
-    (plugin / "engine.sha256").write_text(
-        f"{hashlib.sha256(ENGINE.encode()).hexdigest()}  {HANDOFF}\n",
-        encoding="utf-8",
-    )
+    listing = checksum_line(ENGINE, HANDOFF)
+    (plugin / CHECKSUM_LIST).write_text(listing, encoding="utf-8")
     engine = project / HANDOFF
     engine.parent.mkdir(parents=True)
     engine.write_text(ENGINE, encoding="utf-8")
@@ -89,10 +92,7 @@ class PackagedHooks:
 
     def __init__(self, top: Path) -> None:
         self.holder = top
-        self.plugin = top / "plugin"
-        self.plugin.mkdir()
-        with packager.write_guard.write_scope(self.plugin):
-            packager._render_hooks(self.plugin)
+        self.plugin = a_plugin_with_its_hooks(top)
         self.project = top / "project"
         self.engine = plugin_layout(self.plugin, self.project)
 
@@ -100,17 +100,11 @@ class PackagedHooks:
         return json.loads((self.plugin / "hooks/hooks.json").read_text("utf-8"))
 
     def bash_commands(self):
-        return [
-            hook["command"]
-            for entry in self.hooks_json()["hooks"]["PreToolUse"]
-            if entry.get("matcher") == "Bash"
-            for hook in entry["hooks"]
-        ]
+        return registered_commands(self.plugin, "PreToolUse", "Bash")
 
     def registered(self):
-        (command,) = [c for c in self.bash_commands() if _HOOK in c]
-        argv = shlex.split(command.replace("${CLAUDE_PLUGIN_ROOT}", str(self.plugin)))
-        return [sys.executable if argv[0] == "python3" else argv[0], *argv[1:]]
+        (command,) = [c for c in self.bash_commands() if Path(c[-1]).name == _HOOK]
+        return command
 
     def run_hook(self, command=APPROVED, cwd=None, env_extra=None, argv=None):
         payload = {
@@ -142,7 +136,7 @@ class Registration(unittest.TestCase):
         self.world = packaged_hooks(self)
 
     def test_the_plugin_registers_the_project_install_s_approval_hook(self):
-        names = [Path(shlex.split(c)[-1]).name for c in self.world.bash_commands()]
+        names = [Path(c[-1]).name for c in self.world.bash_commands()]
         self.assertIn(_HOOK, names)
         self.assertTrue((self.world.plugin / "hooks" / _COMPARISON).is_file())
 
@@ -238,7 +232,7 @@ class Approval(unittest.TestCase):
         self.assertEqual(self.world.run_hook(), ASK)
 
     def test_a_missing_or_unreadable_checksum_list_asks(self):
-        listing = self.world.plugin / "engine.sha256"
+        listing = self.world.plugin / CHECKSUM_LIST
         for text in (None, b"\xff\xfe not a list\n", b""):
             with self.subTest(text=text):
                 if text is None:
@@ -304,9 +298,7 @@ class ComparedFolder(unittest.TestCase):
             for place in (self.world.project, self.world.project / "sub"):
                 (place / rel).parent.mkdir(parents=True, exist_ok=True)
                 (place / rel).write_text(text, encoding="utf-8")
-        (self.world.plugin / "engine.sha256").write_text(
-            "".join(lines), encoding="utf-8"
-        )
+        (self.world.plugin / CHECKSUM_LIST).write_text("".join(lines), encoding="utf-8")
 
     def test_a_subfolder_holding_its_own_engine_copies_asks(self):
         # The engine run from sub/ enters the project above it and reads the
@@ -348,11 +340,11 @@ class ProjectPlacedList(unittest.TestCase):
     def place_lists(self, text):
         for place in (self.world.project, self.world.project / ".claude"):
             place.mkdir(exist_ok=True)
-            (place / "engine.sha256").write_text(text, encoding="utf-8")
+            (place / CHECKSUM_LIST).write_text(text, encoding="utf-8")
 
     def test_a_plugin_hook_reads_the_plugin_s_list_alone(self):
         edited = "print('edited')\n"
-        self.place_lists(f"{hashlib.sha256(edited.encode()).hexdigest()}  {HANDOFF}\n")
+        self.place_lists(checksum_line(edited, HANDOFF))
         self.assertEqual(self.world.run_hook(), ALLOW)
         self.world.engine.write_text(edited, encoding="utf-8")
         self.assertEqual(self.world.run_hook(), ASK)

@@ -15,7 +15,7 @@ from unittest import mock
 from _loader import ROOT
 
 sys.path.insert(0, str(ROOT))
-from _battery_support import SOME_MYPY_PATH
+from _battery_support import SOME_MYPY_PATH, run_check
 from verify_harness import battery, suite_runner, text
 from verify_harness.checks import lint, suites, sync
 
@@ -98,18 +98,6 @@ class ShellScriptsWaitForTheirChildren(unittest.TestCase):
             "[ 1 -lt 2 ] && (echo yes)\n"
         )
         self.assertEqual(lint.process_substitutions(script), [])
-
-    def test_the_maintained_scripts_start_none(self):
-        scripts = [
-            *battery.shell_scripts(battery.ROOT / "harness"),
-            *battery.shell_scripts(battery.ROOT / "tools"),
-        ]
-        found = {
-            text.rel(script): lines
-            for script in scripts
-            if (lines := lint.process_substitutions(text.read_text(script)))
-        }
-        self.assertEqual(found, {})
 
 
 class NamingRules(unittest.TestCase):
@@ -294,20 +282,16 @@ class NamingCheck(unittest.TestCase):
         suite.write_text(
             "class TestX:\n    def test_an_x_is_kept(self): ...\n", encoding="utf-8"
         )
-        b = battery.Battery(quick=False)
-        failures = io.StringIO()
-
         with (
             mock.patch.object(lint, "ROOT", root),
             mock.patch.object(text, "ROOT", root),
-            contextlib.redirect_stdout(io.StringIO()),
-            contextlib.redirect_stderr(failures),
         ):
-            lint.check_test_names(b)
+            failed, printed = run_check(lint.check_test_names)
 
+        self.assertTrue(failed)
         self.assertIn(
             "evals/tests/test_x.py:1: class TestX carries a Test affix",
-            failures.getvalue(),
+            printed,
         )
 
 
@@ -397,15 +381,10 @@ class ShippedScriptScan(unittest.TestCase):
 
     def test_the_check_fails_on_a_branch_list_that_names_an_absent_path(self):
         root = self.a_branch_tree({"paths.txt": "harness/gone harness/gone\n"})
-        b = battery.Battery(quick=True)
-        with (
-            mock.patch.object(lint, "BRANCH_PATHS", root / "paths.txt"),
-            contextlib.redirect_stdout(io.StringIO()),
-            contextlib.redirect_stderr(io.StringIO()) as sink,
-        ):
-            lint.check_stdlib_only(b)
-        self.assertTrue(b.failed)
-        self.assertIn("harness/gone", sink.getvalue())
+        with mock.patch.object(lint, "BRANCH_PATHS", root / "paths.txt"):
+            failed, printed = run_check(lint.check_stdlib_only, quick=True)
+        self.assertTrue(failed)
+        self.assertIn("harness/gone", printed)
 
     def test_the_branch_list_names_the_scripts_and_the_folders_it_carries(self):
         self.assertEqual(
@@ -478,8 +457,6 @@ class MypyScope(unittest.TestCase):
         self.assertIsInstance(lint._mypy_scope(), list)
 
     def test_an_empty_scope_still_checks_every_entry_module(self):
-        import contextlib
-        import io
         import types
         import unittest.mock as mock
 
@@ -504,26 +481,19 @@ class MypyScope(unittest.TestCase):
 
 
 class ImportBoundaries(unittest.TestCase):
-    """The import-boundary check passes on the real tree and names a forbidden edge by file and line."""
+    """The import-boundary check passes engines that import as declared and names a forbidden edge by file and line."""
 
     def _run(self, here):
-        import contextlib
-        import io
         import unittest.mock as mock
 
         # The check resolves each file before relative_to(ROOT), so an
         # unresolved macOS tempdir would fall outside the patched root.
         here = Path(here).resolve()
-        b = battery.Battery(quick=False, strict=True)
-        err = io.StringIO()
         with (
             mock.patch.object(lint, "HERE", here),
             mock.patch.object(text, "ROOT", here),
-            contextlib.redirect_stdout(io.StringIO()),
-            contextlib.redirect_stderr(err),
         ):
-            lint.check_import_boundaries(b)
-        return b.failed, err.getvalue()
+            return run_check(lint.check_import_boundaries, strict=True)
 
     def _copy_trees(self, root):
         # The gate fails on a table entry with no file, so both trees are copied.
@@ -537,9 +507,11 @@ class ImportBoundaries(unittest.TestCase):
         )
         return scripts
 
-    def test_real_repo_graph_is_intact(self):
-        failed, err = self._run(lint.HERE)
-        self.assertFalse(failed, err)
+    def test_engines_that_import_as_declared_pass(self):
+        with tempfile.TemporaryDirectory() as td:
+            self._copy_trees(td)
+            failed, err = self._run(td)
+            self.assertFalse(failed, err)
 
     def test_a_forbidden_edge_fails_with_its_file_and_line(self):
         with tempfile.TemporaryDirectory() as td:

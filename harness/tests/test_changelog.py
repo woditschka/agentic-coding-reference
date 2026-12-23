@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from _loader import ROOT, load
+from _loader import load
 
 changelog = load("changelog", "changelog.py")
 
@@ -108,12 +108,6 @@ class Problems(unittest.TestCase):
     def test_prose_above_the_upgrade_line_is_one(self):
         text = WELL_FORMED.replace("- A note.\n", "A paragraph.\n")
         self.assertTrue(any("no list item" in p for p in self.problems(text)))
-
-    def test_the_committed_changelog_describes_the_stamped_release(self):
-        version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-        date = (ROOT / "VERSION-DATE").read_text(encoding="utf-8").strip()
-        text = changelog.CHANGELOG.read_text(encoding="utf-8")
-        self.assertEqual(changelog.problems(text, version, date), [])
 
 
 class Stamp(unittest.TestCase):

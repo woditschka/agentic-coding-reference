@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from _loader import ROOT, load
+from _loader import load
 
 retired_paths = load("retired_paths", "retired_paths.py")
 
@@ -106,14 +106,8 @@ class ConsumerPathMapping(unittest.TestCase):
                 self.assertIsNone(retired_paths._consumer_path(path))
 
 
-class LiveManifest(unittest.TestCase):
-    def test_the_live_manifest_is_well_formed_and_inside_the_window(self):
-        self.assertTrue(retired_paths.read_manifest())
-        floor = (ROOT / "UPGRADE-FLOOR").read_text(encoding="utf-8").split()[1]
-        text = retired_paths.MANIFEST.read_text(encoding="utf-8")
-        self.assertEqual(retired_paths.window_problems(text, floor), [])
-
-    def test_the_worktree_produced_set_is_consumer_relative(self):
+class ProducedByTheWorktree(unittest.TestCase):
+    def test_every_path_is_consumer_relative(self):
         produced = retired_paths.produced_paths(None)
         self.assertIn("scripts/agent-team/handoff.py", produced)
         self.assertIn(".claude/skills/handoff-routing/SKILL.md", produced)

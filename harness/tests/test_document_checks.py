@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """Tests for the battery checks that read the documents and the core tree: stack tokens, links, the spec version."""
 
-import contextlib
-import io
 import sys
 import tempfile
 import unittest
@@ -10,6 +8,7 @@ from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
+from _battery_support import run_check
 from _loader import ROOT
 from marks import parallel_safe
 
@@ -53,15 +52,12 @@ def verdict_of(
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
-    b, printed = Battery(quick=False), io.StringIO()
     with (
         mock.patch.object(sync, "ROOT", root),
         mock.patch.object(sync, "HERE", root / "harness"),
-        contextlib.redirect_stdout(printed),
-        contextlib.redirect_stderr(printed),
     ):
-        check(b)
-    return not b.failed, printed.getvalue()
+        failed, printed = run_check(check)
+    return not failed, printed
 
 
 class StackAgnosticCore(unittest.TestCase):

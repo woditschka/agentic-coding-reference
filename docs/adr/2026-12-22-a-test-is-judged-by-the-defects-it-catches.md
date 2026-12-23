@@ -26,14 +26,14 @@ Option 3.
 - **The count of tests that start a process is limited.** The battery counts them while it runs the suites, so the count costs no run of its own. `harness/pyramid-limits.toml` holds the most each suite may have.
 - **Test names are checked.** Battery step 1j refuses the shapes a scan can judge.
 - **The samples' principle briefs are held to the templates.** Step 3c compares their lines with what an install writes, and `harness/sample-brief-delta.expected` holds the judged differences. This narrows the rule that prose is never gated ([2026-07-02](2026-07-02-tiered-maintainer-workflow.md)): these three briefs are generated text with recorded edits, so a difference is drift until it is judged.
-- **The testing brief is short and carries a language section.** Go and Java ship a fragment for it, and Go ships one for the security brief too ([2026-06-13](2026-06-13-documentation-standards.md) left both empty). The testing and security briefs of a new project together are no longer than the 2,977 words they had before.
+- **The testing brief states each rule once and carries a language section.** Go and Java ship a fragment for it, and Go ships one for the security brief too ([2026-06-13](2026-06-13-documentation-standards.md) left both empty). The implementer and the test reviewer take the rules from the brief alone; the reviewer's skill points at it.
 
 ## Consequences
 
 **Positive**
 
-- A suite can shrink with evidence. `test_review_baseline.py` went from 36 end-to-end tests to six. Of 269 defects planted in five engine modules, none was caught by the old tests alone. A review then found two at the command line, outside those modules; both are tested again.
-- A new project's agents read a shorter testing brief that states each rule once.
+- A suite can shrink with evidence. `test_review_baseline.py` went from 36 end-to-end tests to eight. Of 269 defects planted in five engine modules, none was caught by the old tests alone. A review then found two at the command line, outside those modules; both are tested again.
+- A new project's agents read each testing rule in one place. The test reviewer's skill is 332 to 624 words shorter, by stack.
 - A slow test, an unclear name or a drifting brief fails the battery with the fix in the message.
 
 **Negative**
@@ -43,7 +43,8 @@ Option 3.
 - **A new feature that needs a process test raises the limit** or moves another test down.
 - **A change to a principle template may need an edit of the pinned lines.** 36 lines are pinned today, none of them in a testing brief.
 - **The effect on features is not measured yet.** A dev sweep compares results and cost per feature before the release.
-- **An upgraded project keeps its longer brief** until its owner accepts the shortened sections `/materialize` proposes.
+- **The brief is longer than before.** Its template has 2,707 words where it had 2,602, and the Go and Java sections add 596 and 555. The rules on independent tests, shared test code and named values account for the growth.
+- **An upgraded project keeps its former brief** until its owner accepts the sections `/materialize` proposes.
 
 ## Implementation
 
