@@ -124,6 +124,7 @@ Test classes share code by composition. A test class inherits `unittest.TestCase
 | What is shared | Form | Example |
 |---|---|---|
 | The world a test acts in | a function that takes the test, registers its cleanup there and returns an object the test holds | `self.world = a_world(self)` |
+| The tested object, ready for use | a function that builds a new one per call and hides only what no expectation depends on | `self.ledger = a_ledger(self)` |
 | A step on that world | a method of the object | `self.tool.access("--rw", path)` |
 | A variation of a world | a further function or object that is given the first; never a subclass | `Tool(self.world, "claude-dev")` |
 | An assertion | a function that takes the test first | `assert_refused(self, result, "filesystem root")` |
@@ -132,7 +133,7 @@ Test classes share code by composition. A test class inherits `unittest.TestCase
 
 A `SOME_` constant that a second file needs moves to `support`; a value that decides an outcome stays in the file of its tests, even when two files repeat it.
 
-A shared object holds no test and asserts nothing on its own. A class asks for the parts it uses: a test that needs a folder does not receive a repository.
+A shared object holds no test and asserts nothing about the behavior under test. A step the test depends on raises when it fails. A class asks for the parts it uses: a test that needs a folder does not receive a repository.
 
 Battery step 1j refuses a test class with any other base, including one it cannot find on a class that defines a test. `STANDING_BASES` in `harness/verify_harness/checks/lint.py` lists the project classes that suites still inherit. An entry leaves with its last subclass, and none is added. A new test class inherits none of them.
 
@@ -146,7 +147,9 @@ The three-tier convention applies with Python spelling:
 | Irrelevant | a `SOME_` or `ANY_` constant, or a named default function | `SOME_REQ_ID`, `a_build_pass()` |
 | Mystery | a bare literal in a test body | eliminated |
 
-A named default is a zero-argument function that calls the type's constructor with irrelevant values; a test that cares about one field starts from the default and applies `dataclasses.replace`. A ledger fixture is built from records and written through the same serializer production uses, so a schema change moves one named default, not fifty JSON strings. The exception is a parse-boundary test, where the malformed bytes are the point and are written raw.
+A value that a rule compares or calculates with is meaningful. A value that only passes through, the same going in and coming out, may carry `SOME_`: a policy allows `SOME_DOMAIN`, and the printed list holds `SOME_DOMAIN`.
+
+A named default is a function that calls the type's constructor with irrelevant values. A test that cares about one field starts from the default and applies `dataclasses.replace`. A raw ledger record is a dict, and its default takes the fields as keywords: `a_slice_record("build-pass", author=IMPLEMENTER)`. After the test handle, one positional value is allowed where the function's name makes it plain; every further value is a keyword. A ledger fixture is built from records and written through the same serializer production uses, so a schema change moves one named default, not fifty JSON strings. The exception is a parse-boundary test, where the malformed bytes are the point and are written raw.
 
 An expected value is derived from the inputs in the test body. A literal expected value that a reader cannot trace to an input is a mystery value.
 

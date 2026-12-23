@@ -76,7 +76,7 @@ A name reads as a specification: the class or file names the scenario, the metho
 | **Irrelevant** | Required by the API, no bearing on the outcome | `SOME_` / `ANY_` prefix, or a named default | `SOME_EMAIL`, `anEmployee()` |
 | **Mystery** | Bare literal with no explanation | **Eliminate** | `42`, `"hello@x.com"` |
 
-A value the expected result is computed from is meaningful, so it never carries a `SOME_` or `ANY_` prefix. A named value that copies a production constant is hidden coupling: read the constant, or assert through the behavior it shapes. A value that decides the outcome sits in the method, where the reader needs it, or at the top of its file when several tests there read it. It never moves to the shared module, even when two files repeat it. An irrelevant value sits at the top of its file, and moves to the shared module once a second file needs it.
+A value that a rule compares or calculates with is meaningful and is named for its role, never with a `SOME_` or `ANY_` prefix. A value that only passes through, the same going in and coming out, may carry `SOME_`: `aLoan().withBorrower(SOME_BORROWER)`, where the receipt names `SOME_BORROWER`. A named value that copies a production constant is hidden coupling: read the constant, or assert through the behavior it shapes. A value that decides the outcome sits in the method, where the reader needs it, or at the top of its file when several tests there read it. It never moves to the shared module, even when two files repeat it. An irrelevant value sits at the top of its file, and moves to the shared module once a second file needs it.
 
 ## Test Data Construction
 
@@ -84,10 +84,11 @@ A domain type has one public way to come into being: its constructor, or one nam
 
 Production, persistence mapping, and tests construct the same way. There is no test-only builder, factory, or second construction path.
 
-An instance whose values do not matter hides behind a **named default**, `aShipment()`: a function without logic or parameters that calls the entry point with irrelevant values. A handle the test framework needs is the one parameter it may take. A test that cares about one attribute starts there and applies one wither. A value object with named arguments, `new Money(TEN, EUR)`, needs no default. Where instances share a datastore or run in parallel, the default generates unique values from a counter or UUID.
+An instance whose values do not matter hides behind a **named default**, `aShipment()`: a function without logic that calls the entry point with irrelevant values. A handle the test framework needs is a parameter it may take. A test that cares about one attribute starts there and names it, through one wither or a named argument where the language has them. Where the type has no wither for it, the default may take the one value its name announces: `aLoanStartedOn(LEAP_DAY)`. A value object with named arguments, `new Money(TEN, EUR)`, needs no default. Where instances share a datastore or run in parallel, the default generates unique values from a counter or UUID.
 
 ```text
 BAD:  createShipment("WH-01", "Seattle", "Portland", 12.5, "FastFreight", 2)   -- a test-only factory; which value matters is invisible
+BAD:  aLoan("Ada", 3, true)                                                   -- a default with a list of values; none of them has a name
 BAD:  new Vehicle(anEngine(), aTransmission(), ELECTRIC)                       -- the reader sees objects the outcome ignores
 GOOD: aShipment().withCarrier(FAST_FREIGHT).withWeight(OVERWEIGHT_KG)          -- the type's own API; the varied values are visible
 ```
@@ -119,6 +120,7 @@ Tests share code by composition, never by inheritance. A test class has no base 
 | What is shared | Form |
 |----------------|------|
 | The world a test acts in | A function that builds it and returns an object the test holds; cleanup is registered where it is built |
+| The tested object, ready for use | A function like a named default, `aFeeCalculator()`, that builds a new object per call. It hides only what no expectation depends on; a deciding value or double is passed in: `aFeeCalculatorCharging(DAILY_RATE)` |
 | A step on that world | A method of that object |
 | A repeated check | A function, or a custom assertion |
 | An irrelevant value or named default | A constant or function of one shared module, read by its bare name where the language allows it: `SOME_EMAIL`, `anEmployee()` |

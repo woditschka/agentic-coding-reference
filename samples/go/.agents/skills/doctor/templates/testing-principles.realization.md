@@ -13,14 +13,14 @@ Go imposes the `TestXxx` prefix. Within it, the name still states the outcome: `
 | Failure message | The call, its input, got and want: `Fee(%d) = %v, want %v` |
 | Helpers | `t.Helper()` first; a setup error ends the test with `t.Fatal` |
 | Cleanup | `t.Cleanup()` and `t.TempDir()` |
-| Shared test code | Functions and `some…` constants in a `_test.go` file of the package. Once a second package needs them, they move to `internal/testutil`, exported and qualified: `testutil.SomeEmail`. A named default for a domain type stays in its own package's `_test.go`, which avoids an import cycle. No suite struct is embedded |
+| Shared test code | Functions and `some…` constants in a `_test.go` file of the package. Once a second package needs them, they move to `internal/testutil`, exported and qualified: `testutil.SomeEmail`. A function that builds a domain type or the tested object stays in its own package's `_test.go`, which avoids an import cycle. No suite struct is embedded |
 | Doubles | A small hand-written fake behind the interface its consumer declares |
 
 ### The Go Shape
 
 A type with invariants hides its fields and has one constructor function whose error return is the invariant check: `NewOrder(customer, lines) (Order, error)`. A value type without invariants exposes its fields, and a keyed composite literal names every argument at the call site: `Address{Street: "Alexanderplatz 1", City: "Berlin"}`.
 
-Optional attributes are `With` methods on a value receiver, which return a copy. Functional options belong to infrastructure components, never to domain types. A named default is a test helper that fails the test on a constructor error and returns the value: `func anOrder(t *testing.T) Order`. Table cases carry the varied values as named struct fields.
+Optional attributes are `With` methods on a value receiver, which return a copy. Functional options belong to infrastructure components, never to domain types. A named default is a test helper that fails the test on a constructor error and returns the value: `func anOrder(t *testing.T) Order`. One value may follow the handle when the name announces it: `aLoanStartedOn(t, leapDay)`. Table cases carry the varied values as named struct fields.
 
 ### Worked Example in Go
 
