@@ -231,6 +231,7 @@ class OwFlag(unittest.TestCase):
         result = self.tool.access("--ow")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("[open-weight] table", result.stderr)
+        self.assertIn("claude-dev.toml", result.stderr)
 
     def test_the_plan_names_the_reverse_port_the_shape_and_the_map(self):
         self.write_config(

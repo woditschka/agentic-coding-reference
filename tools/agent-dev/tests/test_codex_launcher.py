@@ -95,12 +95,10 @@ def python_without_the_login_verb() -> str:
 
 
 def a_codex_host(test: unittest.TestCase) -> tuple[World, Tool]:
-    """Return a host with a Codex home: one shareable name, two written directories, a login and a session store."""
+    """Return a host with a Codex home: shareable instructions and skills, a login and a session store."""
     world, tool = a_tool_world(test, COMMAND)
     codex = world.home / ".codex"
-    (codex / "skills").mkdir(parents=True)
-    (codex / "rules").mkdir()
-    (codex / "sessions").mkdir()
+    (codex / "sessions").mkdir(parents=True)
     (codex / "AGENTS.md").write_text("rules")
     (codex / "auth.json").write_text("{}")
     (codex / "config.toml").write_text("")
@@ -250,26 +248,6 @@ class Refusals(unittest.TestCase):
         assert_refused(
             self, self.tool.access("--ide"), "--ide is not offered by codex-dev"
         )
-
-    def test_a_project_inside_the_codex_home_is_refused(self):
-        result = self.tool.access(cwd=self.world.home / ".codex" / "skills")
-        assert_refused(self, result, "not inside ~/.codex")
-
-    def test_a_writable_mount_of_the_codex_home_is_refused_by_every_command(self):
-        # A session that could write ~/.codex/hooks.json would run on the host.
-        target = str(self.world.home / ".codex" / "skills")
-        for profile in p.PROFILES.values():
-            with self.subTest(command=profile.command):
-                result = self.world.run(
-                    TOOLS_DIR / profile.command,
-                    "access",
-                    "--rw",
-                    target,
-                    env=self.tool.env(),
-                )
-                assert_refused(
-                    self, result, "may not mount", "decides how codex runs on the host"
-                )
 
 
 class Help(unittest.TestCase):
@@ -457,11 +435,6 @@ class Launch(unittest.TestCase):
             run,
             rf"{re.escape(str(self.tool.data))}/run/[^ :]+/state/codex-agents:",
         )
-
-    def test_the_run_directory_is_removed_after_the_launch(self):
-        self.start()
-        run_dir = self.tool.data / "run"
-        self.assertEqual(list(run_dir.rglob("*")) if run_dir.exists() else [], [])
 
     def test_an_open_weight_launch_creates_nothing_on_the_engine(self):
         result, calls = self.start("--ow")

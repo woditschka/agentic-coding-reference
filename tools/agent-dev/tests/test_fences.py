@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests for the host fences: what a project or a mount may be, read through links and `..`."""
 
+import itertools
 import os
 import pathlib
 import subprocess
@@ -38,39 +39,15 @@ class ProjectFences(unittest.TestCase):
                 result = self.commands.access(command, cwd=self.world.home / ".config")
                 assert_refused(self, result, "does not contain")
 
-    def test_a_project_inside_the_other_tools_data_dir_is_refused(self):
-        result = self.commands.access(
-            "claude-dev", cwd=self.commands.data["opencode-dev"]
-        )
-        assert_refused(self, result, "not inside")
-
-    def test_a_project_inside_another_tools_protected_path_is_refused(self):
-        config = self.world.home / ".config" / "opencode"
-        config.mkdir(parents=True)
-        result = self.commands.access("claude-dev", cwd=config)
-        assert_refused(self, result, "not inside ~/.config/opencode")
-
-    def test_a_project_inside_the_vibe_home_is_refused_by_every_tool(self):
-        inside = self.world.home / ".vibe" / "skills"
-        inside.mkdir(parents=True)
-        for command in COMMANDS:
-            with self.subTest(command=command):
-                assert_refused(
-                    self,
-                    self.commands.access(command, cwd=inside),
-                    "not inside ~/.vibe",
+    def test_a_project_inside_a_data_dir_is_refused_be_it_the_tools_own_or_anothers(
+        self,
+    ):
+        for owner in ("claude-dev", "opencode-dev"):
+            with self.subTest(owner=owner):
+                result = self.commands.access(
+                    "claude-dev", cwd=self.commands.data[owner]
                 )
-
-    def test_a_project_inside_the_agents_home_is_refused_by_every_tool(self):
-        inside = self.world.home / ".agents" / "skills"
-        inside.mkdir(parents=True)
-        for command in COMMANDS:
-            with self.subTest(command=command):
-                assert_refused(
-                    self,
-                    self.commands.access(command, cwd=inside),
-                    "not inside ~/.agents",
-                )
+                assert_refused(self, result, "not inside")
 
     def test_a_project_that_is_or_contains_the_installed_commands_is_refused(self):
         bin_dir = self.world.home / ".local" / "bin"
@@ -495,7 +472,7 @@ class SymlinkedConfigDirectory(unittest.TestCase):
 
 
 class ProtectedPaths(unittest.TestCase):
-    """Every tool's host config is shareable read-only and never writable, from either tool."""
+    """Every tool's host config is shareable read-only and never writable, from any command."""
 
     def setUp(self):
         self.world, self.commands = a_command_world(self)
@@ -503,6 +480,7 @@ class ProtectedPaths(unittest.TestCase):
         self.opencode_config = self.world.home / ".config" / "opencode"
         self.vibe = self.world.home / ".vibe"
         self.agents = self.world.home / ".agents"
+        self.codex = self.world.home / ".codex"
         self.paths = [
             self.claude,
             self.opencode_config,
@@ -511,18 +489,32 @@ class ProtectedPaths(unittest.TestCase):
             self.world.home / ".cache" / "opencode",
             self.vibe,
             self.agents,
+            self.codex,
         ]
         for path in self.paths:
-            path.mkdir(parents=True)
+            (path / "inside").mkdir(parents=True)
 
-    def test_each_is_refused_as_a_writable_mount_by_both_tools(self):
-        for command in COMMANDS:
-            for path in self.paths:
-                with self.subTest(command=command, path=path.name):
+    def each_path_with_a_command(self) -> list[tuple[str, pathlib.Path]]:
+        # The engine has one rule for every tool, and each tool's list of paths
+        # is held by the profile tests, so one command per path is enough.
+        return list(zip(itertools.cycle(COMMANDS), self.paths, strict=False))
+
+    def test_each_is_refused_as_a_writable_mount_with_what_it_holds(self):
+        for command, path in self.each_path_with_a_command():
+            for mounted in (path, path / "inside"):
+                with self.subTest(command=command, mounted=str(mounted)):
+                    result = self.commands.access(command, "--rw", str(mounted))
+                    assert_refused(self, result, "decides how")
+
+    def test_each_is_refused_as_a_project_with_what_it_holds(self):
+        for command, path in self.each_path_with_a_command():
+            for project in (path, path / "inside"):
+                with self.subTest(command=command, project=str(project)):
+                    result = self.commands.access(command, cwd=project)
                     assert_refused(
                         self,
-                        self.commands.access(command, "--rw", str(path)),
-                        "decides how",
+                        result,
+                        f"not inside ~/{path.relative_to(self.world.home)}",
                     )
 
     def test_a_writable_parent_is_refused(self):

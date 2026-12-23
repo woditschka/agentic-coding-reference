@@ -340,14 +340,6 @@ class Plan(unittest.TestCase):
         self.assertTrue(note.startswith("private shadow <-"), note)
         self.assertTrue(note.endswith(project_key(self.world.project)), note)
 
-    def test_under_ow_the_vibe_home_is_a_different_shadow(self):
-        plain = mount_rows(self.tool.access())["~/.vibe"]
-        open_weight = mount_rows(self.tool.access("--ow"))["~/.vibe"]
-        self.assertNotEqual(plain, open_weight)
-        self.assertTrue(
-            open_weight.endswith(project_key(self.world.project) + ".ow"), open_weight
-        )
-
     def test_the_agents_home_is_discarded_with_the_session(self):
         self.assertEqual(mount_rows(self.tool.access())["~/.agents"], DISCARDED)
 
@@ -796,13 +788,6 @@ class OwPlan(unittest.TestCase):
         )
         self.assertEqual(result.stdout.count("model  "), 1, result.stdout)
 
-    def test_the_flag_refuses_by_name_without_a_table(self):
-        write_ow_policy(self.tool, "")
-        result = self.tool.access("--ow")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("[open-weight] table", result.stderr)
-        self.assertIn("vibe-dev.toml", result.stderr)
-
     def test_a_telemetry_table_is_accepted(self):
         self.tool.write_policy(
             POLICY_WITHOUT_OW.replace("enabled = false", "enabled = true")
@@ -814,47 +799,10 @@ class Fences(unittest.TestCase):
     def setUp(self):
         self.world, self.tool, _ = a_vibe_host(self)
 
-    def test_the_ide_bridge_is_not_offered(self):
-        result = self.tool.access("--ide")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("--ide is not offered by vibe-dev", result.stderr)
-
-    def test_a_project_inside_the_vibe_home_is_refused(self):
-        result = self.tool.run("access", cwd=self.world.home / ".vibe" / "skills")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("not inside ~/.vibe", result.stderr)
-
-    def test_the_vibe_home_is_refused_as_a_writable_mount(self):
-        result = self.tool.access("--rw", str(self.world.home / ".vibe"))
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("~/.vibe decides how vibe runs", result.stderr)
-
-    def test_the_agents_home_is_refused_as_a_writable_mount_and_shared_read_only(self):
-        agents = str(self.world.home / ".agents")
-        result = self.tool.access("--rw", agents)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("~/.agents decides how vibe runs", result.stderr)
-        self.assertEqual(
-            self.tool.access(
-                "--ro", str(self.world.home / ".agents" / "notes")
-            ).returncode,
-            0,
-        )
-
-    def test_a_project_inside_the_agents_home_is_refused(self):
-        result = self.tool.run("access", cwd=self.world.home / ".agents" / "notes")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("not inside ~/.agents", result.stderr)
-
-    def test_the_data_dir_is_refused_in_both_directions(self):
-        for target, needle in (
-            (self.tool.data, "may not mount"),
-            (self.world.tmp, "it contains"),
-        ):
-            with self.subTest(target=target.name):
-                result = self.tool.access("--rw", str(target))
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn(needle, result.stderr)
+    def test_a_folder_of_the_agents_home_can_be_shared_read_only(self):
+        notes = str(self.world.home / ".agents" / "notes")
+        result = self.tool.access("--ro", notes)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 
 class Help(unittest.TestCase):
@@ -1093,11 +1041,6 @@ class Launch(unittest.TestCase):
         build = next(c for c in calls if c[0] == "build")
         self.assertIn("VIBE_VERSION=9.8.7", build)
         self.assertNotIn(f"VIBE_VERSION={p.VIBE_MAJOR}", build)
-
-    def test_the_run_directory_is_removed_after_the_launch(self):
-        self.session.launch()
-        run_dir = self.tool.data / "run"
-        self.assertEqual(list(run_dir.rglob("*")) if run_dir.exists() else [], [])
 
 
 class PrepareStep(unittest.TestCase):

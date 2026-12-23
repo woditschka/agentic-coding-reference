@@ -16,7 +16,6 @@ from tests.support import (
     World,
     a_model_server,
     a_tool_world,
-    assert_mount_refused,
     mount_rows,
 )
 
@@ -86,16 +85,6 @@ class Plan(unittest.TestCase):
         note = rows["~/.local/share/opencode"]
         self.assertTrue(note.startswith("private shadow <-"), note)
         self.assertTrue(note.endswith(project_key(self.world.project)), note)
-
-    def test_under_ow_the_data_directory_is_a_different_shadow(self):
-        write_ow_policy(self.tool, OW_TABLE)
-        plain = mount_rows(self.tool.access())["~/.local/share/opencode"]
-        open_weight = mount_rows(self.tool.access("--ow"))["~/.local/share/opencode"]
-        self.assertNotEqual(plain, open_weight)
-        self.assertTrue(
-            open_weight.endswith(project_key(self.world.project) + ".ow"),
-            open_weight,
-        )
 
     def test_host_config_is_shared_read_only_and_only_what_exists(self):
         rows = mount_rows(self.tool.access())
@@ -229,40 +218,11 @@ class OwPlan(unittest.TestCase):
         )
         self.assertNotIn("cloud tag", self.tool.access("--ow").stdout)
 
-    def test_the_flag_refuses_by_name_without_a_table(self):
-        write_ow_policy(self.tool, "")
-        result = self.tool.access("--ow")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("[open-weight] table", result.stderr)
-        self.assertIn("opencode-dev.toml", result.stderr)
-
     def test_a_telemetry_table_is_refused_by_name(self):
         self.tool.write_policy(POLICY.read_text() + "\n[telemetry]\nenabled = true\n")
         result = self.tool.access()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("[telemetry]", result.stderr)
-
-
-class Fences(unittest.TestCase):
-    def setUp(self):
-        self.world, self.tool = an_opencode_host(self)
-
-    def test_the_ide_bridge_is_not_offered(self):
-        result = self.tool.access("--ide")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("--ide is not offered by opencode-dev", result.stderr)
-
-    def test_a_project_inside_a_protected_path_is_refused(self):
-        inside = self.world.home / ".config" / "opencode" / "agents"
-        result = self.tool.run("access", cwd=inside)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("not inside ~/.config/opencode", result.stderr)
-
-    def test_the_data_dir_is_refused_in_both_directions(self):
-        assert_mount_refused(self, self.tool.access("--rw", str(self.tool.data)))
-        assert_mount_refused(
-            self, self.tool.access("--rw", str(self.world.tmp)), "it contains"
-        )
 
 
 class Help(unittest.TestCase):
@@ -350,6 +310,12 @@ class Launch(unittest.TestCase):
                     rf"{re.escape(str(self.tool.data))}/run/{SOME_HOST_ID}\.[0-9]+\.[A-Za-z0-9]+/state/{shadow}:",
                 )
 
+    def test_a_launch_removes_its_per_run_shadows(self):
+        # claude-dev keeps none, so its suite cannot hold this for the engine.
+        result, _ = self.launch()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(list((self.tool.data / "run").iterdir()), [])
+
     def test_the_data_shadow_is_keyed_by_project_and_separate_under_ow(self):
         key = project_key(self.world.project)
         _, plain = self.launch()
@@ -389,11 +355,6 @@ class Launch(unittest.TestCase):
     def test_a_launch_on_cloud_tags_says_prompts_leave_through_the_peer(self):
         result, _ = self.launch("--ow")
         self.assertIn("--ow note: a cloud tag", result.stderr)
-
-    def test_the_run_directory_is_removed_after_the_launch(self):
-        self.launch()
-        run_dir = self.tool.data / "run"
-        self.assertEqual(list(run_dir.rglob("*")) if run_dir.exists() else [], [])
 
 
 if __name__ == "__main__":
