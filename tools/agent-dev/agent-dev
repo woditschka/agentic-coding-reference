@@ -520,14 +520,17 @@ reap_dead(){
     launcher_dead "$value" && "${DOCKER[@]}" network rm "$net" >/dev/null 2>&1 || true
   done <<< "$("${DOCKER[@]}" network ls --filter "label=$CMD.launcher" --format '{{.Name}}' 2>/dev/null || true)"
   # A SIGKILLed launcher never runs its trap, so its run directory (and the
-  # per-run shadows in it) stays. The name carries the host id and the PID.
+  # per-run shadows in it) stays. The name carries the host id and the PID. A
+  # directory whose container is still there waits for a later launch.
+  local held
+  held="$("${DOCKER[@]}" ps -a --filter "label=$CMD.launcher" --format "{{.Names}}\t{{.Label \"$CMD.launcher\"}}" 2>/dev/null)" || return 0
   for d in "$AGENT_HOME"/run/"$HOST_ID".*; do
     [ -d "$d" ] || continue
     [ "$d" = "${RUNDIR:-}" ] && continue
     name="${d##*/}"; pid="${name#"$HOST_ID".}"; pid="${pid%%.*}"
     launcher_dead "$HOST_ID:$pid" || continue
-    chmod -R u+w "$d" 2>/dev/null || true
-    rm -rf "$d"
+    case "$held"$'\n' in *$'\t'"$HOST_ID:$pid"$'\n'*) continue;; esac
+    config_py remove-tree "$d" || true
   done
   return 0
 }
@@ -751,7 +754,7 @@ RUNDIR="$(mktemp -d "$AGENT_HOME/run/$HOST_ID.$$.XXXXXX")" || die "could not cre
 chmod 700 "$RUNDIR"
 # Own it from creation: a die before the full cleanup trap would otherwise
 # leave the replica behind.
-trap 'chmod -R u+w "$RUNDIR" 2>/dev/null || true; rm -rf "$RUNDIR"' EXIT
+trap 'config_py remove-tree "$RUNDIR" || true' EXIT
 # A project-lifetime shadow is keyed by the project path, and separately under
 # --ow: a session on a peer never shares state with one that holds a real
 # credential.
@@ -775,22 +778,12 @@ SHADOW_KEY="$(config_py project-key "$WORKDIR")" || die "could not derive the pr
 
 # A bind mount needs its target to exist and match the source's kind (an
 # absent target would be auto-created root-owned). The session writes the
-# shadows, so unlink any symlink before acting: `: >` would follow it to a
-# session-chosen host path, and a dangling target aborts every later launch.
-# These two act on a shadow path only, never on the operator's home.
-shadow_dir(){  [ -L "$1" ] && rm -f "$1"; [ -e "$1" ] && [ ! -d "$1" ] && rm -f "$1"; mkdir -p "$1"; }
-shadow_file(){ [ -L "$1" ] && rm -f "$1"; [ -d "$1" ] && rm -rf "$1"; mkdir -p "$(dirname "$1")"; [ -e "$1" ] || : > "$1"; }
-
-# The same holds one level up: a symlink planted as a parent directory inside
-# the shadow would send the mkdir or unlink above to a host path it names, and
-# a regular file there would stop every later launch of the project.
-shadow_parents(){ # <shadow> <relative path>: remove every parent that is no directory
-  local base="$1" rel="$2"
-  while case "$rel" in */*) true;; *) false;; esac; do
-    base="$base/${rel%%/*}"; rel="${rel#*/}"
-    if [ -L "$base" ] || { [ -e "$base" ] && [ ! -d "$base" ]; }; then rm -f "$base"; fi
-  done
-  return 0
+# shadow, and one of the same project may be running, so the config module
+# makes the targets: it follows no link and replaces what is of another kind.
+make_mount_points(){ # <shadow> <dir|path or file|path>...
+  local shadow="$1"; shift
+  [ $# -gt 0 ] || return 0
+  printf '%s\n' "$@" | config_py mount-points "$shadow" || die "the private data of this project could not be prepared for the shared paths, so nothing was started. The line above names the directory and what to do."
 }
 
 # A shared path in the home directory is the operator's own. It is created
@@ -889,37 +882,38 @@ for i in "${!ROOT_PATHS[@]}"; do
     ROOT_NOTES+=("private shadow <- $(home_abbrev "$SHADOW")")
   fi
   ROOT_MOUNTS+=(-v "$SHADOW:$HOME_P/$rp")      # the private shadow; the shared paths below land inside it
+  points=()
   dirs=()
   while IFS= read -r n; do [ -n "$n" ] || continue; dirs+=("$n"); done <<< "$(root_names "$rp" ${SPEC_RW_DIR[@]+"${SPEC_RW_DIR[@]}"})"
   [ -n "${ROOT_PROJECTS[$i]}" ] && dirs+=("${ROOT_PROJECTS[$i]}/$PROJECT_KEY")
   for d in ${dirs[@]+"${dirs[@]}"}; do
-    host_dir "$HOST_ROOT/$d"; shadow_parents "$SHADOW" "$d"; shadow_dir "$SHADOW/$d"
+    host_dir "$HOST_ROOT/$d"; points+=("dir|$d")
     ROOT_MOUNTS+=(-v "$HOST_ROOT/$d:$HOME_P/$rp/$d")
   done
   while IFS= read -r f; do
     [ -n "$f" ] || continue
-    host_file "$HOST_ROOT/$f"; shadow_parents "$SHADOW" "$f"; shadow_file "$SHADOW/$f"
+    host_file "$HOST_ROOT/$f"; points+=("file|$f")
     ROOT_MOUNTS+=(-v "$HOST_ROOT/$f:$HOME_P/$rp/$f")
   done <<< "$(root_names "$rp" ${SPEC_RW_FILE[@]+"${SPEC_RW_FILE[@]}"})"
   # Behavior config: read-only, and only what the host actually has. An absent
   # file is simply not shared — inside, that path stays private.
   while IFS= read -r n; do
     [ -n "$n" ] || continue
-    shadow_parents "$SHADOW" "$n"
     if [ -d "$HOST_ROOT/$n" ]; then
-      shadow_dir "$SHADOW/$n"
+      points+=("dir|$n")
       ROOT_MOUNTS+=(-v "$HOST_ROOT/$n:$HOME_P/$rp/$n:ro")
     elif [ -f "$HOST_ROOT/$n" ]; then
-      shadow_file "$SHADOW/$n"
+      points+=("file|$n")
       ROOT_MOUNTS+=(-v "$HOST_ROOT/$n:$HOME_P/$rp/$n:ro")
     fi
   done <<< "$(root_names "$rp" ${SPEC_RO[@]+"${SPEC_RO[@]}"})"
+  make_mount_points "$SHADOW" ${points[@]+"${points[@]}"}
   # An overlay is a private writable directory beneath a read-only share.
   # Claude Code creates ~/.claude/plugins/data/<plugin> before executing a
   # plugin hook; under the read-only plugins share that mkdir fails EROFS and
   # every plugin hook dies unrun — a 1-exit is a non-blocking hook error, so
   # the guards silently vanish. The overlay restores them: runtime state lands
-  # in the shadow (persists across runs, never on the host), while the code
+  # beside the shadow (persists across runs, never on the host), while the code
   # beneath the read-only mount stays host-owned. The engine applies nested
   # binds by target depth, so the overlay wins regardless of argv order.
   for e in ${SPEC_OVERLAY[@]+"${SPEC_OVERLAY[@]}"}; do
@@ -931,9 +925,12 @@ for i in "${!ROOT_PATHS[@]}"; do
       # host directory aborts the launch. The tool creates the directory on
       # first use; a host that has never run one lacks it.
       host_dir "$HOST_ROOT/$o_under/$o_sub"
-      shadow_dir "$SHADOW/$o_shadow"
-      ROOT_MOUNTS+=(-v "$SHADOW/$o_shadow:$HOME_P/$rp/$o_under/$o_sub")
-      OVERLAY_DSTS+=("$HOME_P/$rp/$o_under/$o_sub"); OVERLAY_SRCS+=("$SHADOW/$o_shadow"); OVERLAY_NOTES+=("$o_note")
+      # Never inside the shadow: a session could put a link at the source of
+      # the next session's mount.
+      overlay="${SHADOW%/*}-overlays/${SHADOW##*/}/$o_shadow"
+      [ "$DO_ACCESS" = 1 ] || config_py place-overlay "$SHADOW" "$o_shadow" "$overlay" || die "the private directory for $HOME_P/$rp/$o_under/$o_sub could not be prepared, so nothing was started. The line above names the directory and what to do."
+      ROOT_MOUNTS+=(-v "$overlay:$HOME_P/$rp/$o_under/$o_sub")
+      OVERLAY_DSTS+=("$HOME_P/$rp/$o_under/$o_sub"); OVERLAY_SRCS+=("$overlay"); OVERLAY_NOTES+=("$o_note")
     fi
   done
 done
@@ -1489,6 +1486,7 @@ reap_dead
 CREATED_POD=0; CREATED_PROXY=0; CREATED_INT=0; CREATED_EXT=0
 # shellcheck disable=SC2329  # invoked via the EXIT trap, not by name
 cleanup(){
+  local state=removed
   if [ "$CREATED_PROXY" = 1 ]; then
     # Save the session's egress record before the container goes (-t: ISO 8601
     # timestamps; concurrent sessions share the file, last exit wins). stdout
@@ -1513,7 +1511,7 @@ cleanup(){
     "${DOCKER[@]}" rm -f "$SESSION_NAME" >/dev/null 2>&1 || true
     # A container the engine did not remove may still write to the project.
     # An engine that does not answer counts as left.
-    local left state=removed
+    local left
     if ! left="$("${DOCKER[@]}" ps -aq --filter "name=^/${SESSION_NAME}\$" 2>/dev/null)" || [ -n "$left" ]; then
       state=left
       echo "$CMD: the session container $SESSION_NAME was not removed, so it may still run and write to the project. Run '$CMD cleanup' once the engine answers." >&2
@@ -1530,8 +1528,9 @@ cleanup(){
   if [ "$CREATED_POD" = 1 ] && [ -n "$LOGIN_LINK_FILE" ]; then (login_link exit) || true; fi
   [ "$CREATED_INT" = 1 ] && { "${DOCKER[@]}" network rm "$NET_INT" >/dev/null 2>&1 || true; }
   [ "$CREATED_EXT" = 1 ] && { "${DOCKER[@]}" network rm "$NET_EXT" >/dev/null 2>&1 || true; }
-  chmod -R u+w "$RUNDIR" 2>/dev/null || true
-  rm -rf "$RUNDIR"
+  # A session that may still run may still write there; a later launch removes
+  # the directory once the container is gone.
+  if [ "$state" = removed ]; then config_py remove-tree "$RUNDIR" || true; fi
 }
 trap cleanup EXIT
 

@@ -13,6 +13,7 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 - The security brief `/init` writes for a Go or Java Spring Boot project carries the stack's security defaults in its Language Realization section: untrusted input, injection, secrets, transport and resource limits.
 - `/install-dev` updates `claude-dev`, `opencode-dev`, `vibe-dev` and `codex-dev` and rebuilds their images in one run, on a fresh Debian and current toolchains. `tools/agent-dev/install.sh all update` does the same from a terminal.
 - `codex-dev` changes and deletes no file of the operator when it clears a directory a session left in place of its login, even while a second session is running. `/install-dev` brings the fix.
+- `claude-dev`, `opencode-dev`, `vibe-dev` and `codex-dev` change, delete and mount no file of the operator that a running session links into its private data. The next launch of `claude-dev` moves its plugin data out of the session's reach.
 - `codex-dev` starts again after a session left a deeply nested JSON file in place of its login. The launcher refuses the file and removes it, where every later launch ended with an error.
 - The installed test suites pass on a machine whose git configuration has its own hooks, signing key or ignore file. Git before 2.32 still reads them.
 

@@ -6,9 +6,12 @@ import os
 import pathlib
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import unittest
+from collections.abc import Sequence
+from typing import NamedTuple
 
 from agent_dev_profiles import PROFILES
 
@@ -291,3 +294,67 @@ def a_command_world(test: unittest.TestCase) -> tuple[World, Commands]:
     """Return a world and every command in it."""
     world = World(a_folder(test))
     return world, Commands(world)
+
+
+# Runs the command with a hook that sees each file operation just before it
+# happens, and at the chosen one that names the directory puts a link there.
+# An absent one gets the link where it is about to be made.
+SWAP_BEFORE_A_STEP = """
+import os, sys
+import agent_dev
+directory, target, step = sys.argv[1], sys.argv[2], int(sys.argv[3])
+seen = 0
+def swap(event, args):
+    global seen
+    if seen >= step or not event.startswith(("os.", "open")):
+        return
+    if not any(os.path.basename(str(a)) == os.path.basename(directory) for a in args):
+        return
+    there = os.path.isdir(directory)
+    if os.path.islink(directory) or not (there or event in ("open", "os.mkdir")):
+        return
+    seen += 1
+    if seen == step:
+        if there:
+            os.rename(directory, directory + ".aside")
+        os.symlink(target, directory)
+        print("swapped", flush=True)
+sys.addaudithook(swap)
+sys.exit(agent_dev.main(sys.argv[4:]))
+"""
+# More operations than a removal has that name one directory.
+SWAP_STEPS = 8
+SWAP_TIMEOUT_S = 30
+
+
+class Swap(NamedTuple):
+    """A directory that becomes a link to the target just before one step of a verb."""
+
+    directory: pathlib.Path
+    target: pathlib.Path
+    step: int
+
+
+def happened(swap: Swap, argv: Sequence[str], stdin: str = "") -> bool:
+    """Run one agent_dev.py verb with the swap; tell whether its step came."""
+    # A process of its own: an audit hook cannot be taken out again.
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            SWAP_BEFORE_A_STEP,
+            str(swap.directory),
+            str(swap.target),
+            str(swap.step),
+            *argv,
+        ],
+        cwd=TOOLS_DIR,
+        input=stdin,
+        capture_output=True,
+        text=True,
+        timeout=SWAP_TIMEOUT_S,
+        check=False,
+    )
+    if "Traceback" in result.stderr:
+        raise AssertionError(result.stderr)
+    return result.stdout.startswith("swapped")

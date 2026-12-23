@@ -24,8 +24,11 @@ from tests.support import (
     SOME_MODEL_TAG,
     SOME_SUBNET,
     SOME_V6_SUBNET,
+    SWAP_STEPS,
     TOOLS_DIR,
+    Swap,
     a_folder,
+    happened,
 )
 
 # A verb answers in well under a second; the limit turns a hang into a failure.
@@ -289,31 +292,6 @@ class Logins:
         self.link.write_text(text)
 
 
-# Runs the command with a hook that sees each file operation just before it
-# happens, and at the chosen one that names the directory puts a link there.
-SWAP_BEFORE_A_STEP = """
-import os, sys
-import agent_dev
-directory, target, step = sys.argv[1], sys.argv[2], int(sys.argv[3])
-seen = 0
-def swap(event, args):
-    global seen
-    if seen >= step or not event.startswith(("os.", "open")):
-        return
-    if not any(os.path.basename(str(a)) == os.path.basename(directory) for a in args):
-        return
-    if os.path.islink(directory) or not os.path.isdir(directory):
-        return
-    seen += 1
-    if seen == step:
-        os.rename(directory, directory + ".aside")
-        os.symlink(target, directory)
-        print("swapped", flush=True)
-sys.addaudithook(swap)
-sys.exit(agent_dev.main(sys.argv[4:]))
-"""
-# More operations than a removal has that name one directory.
-SWAP_STEPS = 8
 HOST_FOLDER_MODE = 0o750
 SOME_HOST_CONTENT = "the operator's own"
 
@@ -593,7 +571,9 @@ class LoginPathInTheWay(unittest.TestCase):
                     (host_folder / "kept").write_text(SOME_HOST_CONTENT)
                     host_folder.chmod(HOST_FOLDER_MODE)
 
-                    if self.removal_with_a_swap(logins, directory, host_folder, step):
+                    if happened(
+                        Swap(directory, host_folder, step), self.verb(logins, "start")
+                    ):
                         reached.append(step)
 
                     self.assertEqual(
@@ -604,34 +584,6 @@ class LoginPathInTheWay(unittest.TestCase):
                     )
             self.assertIn(1, reached)
             self.assertNotIn(SWAP_STEPS, reached, "a later step was never tried")
-
-    def removal_with_a_swap(
-        self,
-        logins: Logins,
-        directory: pathlib.Path,
-        target: pathlib.Path,
-        step: int,
-    ) -> bool:
-        """Run the start phase with the swap before one step; tell whether that step came."""
-        # A process of its own: an audit hook cannot be taken out again.
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-c",
-                SWAP_BEFORE_A_STEP,
-                str(directory),
-                str(target),
-                str(step),
-                *self.verb(logins, "start"),
-            ],
-            cwd=TOOLS_DIR,
-            capture_output=True,
-            text=True,
-            timeout=VERB_TIMEOUT_S,
-            check=False,
-        )
-        self.assertNotIn("Traceback", result.stderr)
-        return result.stdout.startswith("swapped")
 
     def test_a_directory_that_cannot_be_removed_is_named_with_the_step(self):
         # A message without the path would leave every later launch refused

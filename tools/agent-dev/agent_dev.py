@@ -5,6 +5,7 @@ The launcher calls this for everything that reads or decides.
 """
 
 import argparse
+import contextlib
 import errno
 import json
 import os
@@ -13,6 +14,7 @@ import stat
 import sys
 import tempfile
 import uuid
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 from agent_dev_config import (
@@ -38,6 +40,10 @@ from agent_dev_profiles import (
 # A login file is a few kilobytes of JSON. The bound keeps a file a session
 # wrote from being read whole into the launcher.
 LOGIN_MAX_BYTES = 1024 * 1024
+CLOSE_THEN_CORRECT = (
+    "Close every other session of this project and try again. If it fails"
+    " again, correct the owner or the mode there."
+)
 LOGIN_PHASES = ("start", "exit")
 
 
@@ -118,22 +124,135 @@ def _remove_tree(path: Path) -> None:
     # and keeps the number of open directories the same at any depth.
     parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
     try:
-        top = _open_directory(path.name, parent)
-        try:
-            pending = _empty_directory(top, top)
-            while pending:
-                name = pending.pop()
-                directory = _open_directory(name, top)
-                try:
-                    pending += _empty_directory(directory, top)
-                finally:
-                    os.close(directory)
-                os.rmdir(name, dir_fd=top)
-        finally:
-            os.close(top)
-        os.rmdir(path.name, dir_fd=parent)
+        _remove_directory(path.name, parent)
     finally:
         os.close(parent)
+
+
+def _remove_directory(name: str, parent: int) -> None:
+    """Remove a directory by its name in an open one, with everything in it."""
+    top = _open_directory(name, parent)
+    try:
+        pending = _empty_directory(top, top)
+        while pending:
+            inner = pending.pop()
+            directory = _open_directory(inner, top)
+            try:
+                pending += _empty_directory(directory, top)
+            finally:
+                os.close(directory)
+            os.rmdir(inner, dir_fd=top)
+    finally:
+        os.close(top)
+    os.rmdir(name, dir_fd=parent)
+
+
+def _is_directory(name: str, parent: int) -> bool | None:
+    """Tell whether an entry of an open directory is a directory itself; None when it is absent."""
+    try:
+        entry = os.stat(name, dir_fd=parent, follow_symlinks=False)
+    except FileNotFoundError:
+        return None
+    return stat.S_ISDIR(entry.st_mode)
+
+
+def _directory_or_nothing(name: str, parent: int) -> bool:
+    """Tell whether an entry of an open directory is a directory, removing one of any other kind."""
+    kind = _is_directory(name, parent)
+    if kind is False:
+        os.unlink(name, dir_fd=parent)
+    return bool(kind)
+
+
+def _make_directory(name: str, parent: int) -> int:
+    """Open a directory by its name in an open one, putting it in place of whatever else has the name."""
+    if not _directory_or_nothing(name, parent):
+        os.mkdir(name, 0o700, dir_fd=parent)
+    return _open_directory(name, parent)
+
+
+def _make_file(name: str, parent: int) -> None:
+    """Leave a regular file at a name in an open directory: the one there, or an empty one."""
+    kind = _is_directory(name, parent)
+    if kind:
+        _remove_directory(name, parent)
+    elif kind is False:
+        entry = os.stat(name, dir_fd=parent, follow_symlinks=False)
+        if stat.S_ISREG(entry.st_mode):
+            return
+        os.unlink(name, dir_fd=parent)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+    os.close(os.open(name, flags, 0o600, dir_fd=parent))
+
+
+def make_mount_points(shadow: Path, entries: Iterable[str]) -> None:
+    """Give a shadow the entries the shared paths are mounted on, each written `dir|<path>` or `file|<path>`."""
+    # A session of the same project may be running and owns the shadow, so
+    # each part of a path is made in the open directory of the part before it.
+    top = os.open(shadow, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        for entry in entries:
+            kind, _, relative = entry.partition("|")
+            *parents, name = relative.split("/")
+            directory = os.dup(top)
+            try:
+                for part in parents:
+                    inner = _make_directory(part, directory)
+                    os.close(directory)
+                    directory = inner
+                if kind == "dir":
+                    os.close(_make_directory(name, directory))
+                else:
+                    _make_file(name, directory)
+            finally:
+                os.close(directory)
+    finally:
+        os.close(top)
+
+
+def place_overlay(shadow: Path, name: str, overlay: Path) -> None:
+    """Keep an overlay's directory beside the shadow, taking over the one an earlier version kept inside."""
+    # The engine looks the source of a mount up by its path. Inside the shadow
+    # a running session could put a link there first.
+    overlay.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    beside = os.open(overlay.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        if _directory_or_nothing(overlay.name, beside):
+            return
+        # The entry is judged after the move, where no session can change it
+        # any more, and has the overlay's name only once it passed. A launch
+        # that ended in between left it here for this one.
+        taken = f".taken-{overlay.name}"
+        if not _directory_or_nothing(taken, beside):
+            _take_directory(shadow, name, taken, beside)
+        if _directory_or_nothing(taken, beside):
+            os.rename(taken, overlay.name, src_dir_fd=beside, dst_dir_fd=beside)
+        else:
+            os.close(_make_directory(overlay.name, beside))
+    finally:
+        os.close(beside)
+
+
+def _take_directory(shadow: Path, name: str, taken: str, beside: int) -> None:
+    """Move a directory out of a shadow to a name in an open directory, when there is one."""
+    inside = os.open(shadow, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        if _is_directory(name, inside):
+            # A directory moves only where its owner may write to it.
+            os.close(_open_directory(name, inside))
+            os.rename(name, taken, src_dir_fd=inside, dst_dir_fd=beside)
+    finally:
+        os.close(inside)
+
+
+@contextlib.contextmanager
+def _named(path: Path | str, advice: str) -> Iterator[None]:
+    """Name the directory a step failed in: a step on an open one knows no path."""
+    try:
+        yield
+    except OSError as exc:
+        entry = f" at {exc.filename!r}" if exc.filename else ""
+        raise ConfigError(f"{path}: {exc.strerror or exc}{entry}. {advice}") from exc
 
 
 def _remove(path: Path) -> None:
@@ -249,6 +368,18 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     )
     allowlist.add_argument("config")
     allowlist.add_argument("--allow", action="append", default=[])
+    points = verbs.add_parser(
+        "mount-points", help="make the shadow's entries for the shared paths on stdin"
+    )
+    points.add_argument("shadow")
+    overlay = verbs.add_parser(
+        "place-overlay", help="keep an overlay's directory out of the session's shadow"
+    )
+    overlay.add_argument("shadow")
+    overlay.add_argument("name")
+    overlay.add_argument("overlay")
+    remove = verbs.add_parser("remove-tree", help="remove a directory a session wrote")
+    remove.add_argument("path")
     login = verbs.add_parser(
         "login-link", help="keep one login file for every project's shadow"
     )
@@ -336,6 +467,18 @@ def main(argv: list[str] | None = None) -> int:
             # directory, where `mv` would follow a link to one and move the
             # file inside it.
             Path(args.source).replace(args.target)
+        elif args.verb == "mount-points":
+            with _named(Path(args.shadow), CLOSE_THEN_CORRECT):
+                make_mount_points(Path(args.shadow), sys.stdin.read().splitlines())
+        elif args.verb == "place-overlay":
+            places = f"{args.overlay} or {Path(args.shadow) / args.name}"
+            with _named(places, CLOSE_THEN_CORRECT):
+                place_overlay(Path(args.shadow), args.name, Path(args.overlay))
+        elif args.verb == "remove-tree":
+            path = Path(args.path)
+            by_hand = f"A session left it. Close every session of the tool, then remove it by hand: rm -rf {shlex.quote(str(path))}"
+            with _named(path, by_hand), contextlib.suppress(FileNotFoundError):
+                _remove_tree(path)
         elif args.verb == "login-link":
             events = link_login(Path(args.shared), Path(args.link), args.phase)
             sys.stdout.write("".join(f"{event}\n" for event in events))

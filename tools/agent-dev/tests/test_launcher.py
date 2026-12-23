@@ -64,7 +64,8 @@ def docker_stub(*, unlabeled: tuple[str, ...] = ()) -> str:
         'printf \'%s\\n\' "$*" >> "$DOCKER_LOG"\n'
         '[ "$1" = context ] && exit 1\n'
         'if [ "$1" = ps ]; then\n'
-        f"  printf '{STALE_CONTAINER}\\t{SOME_HOST_ID}:{DEAD_PID}\\n'\n"
+        f'  grep -q "^rm -f {STALE_CONTAINER}$" "$DOCKER_LOG" ||'
+        f" printf '{STALE_CONTAINER}\\t{SOME_HOST_ID}:{DEAD_PID}\\n'\n"
         f"  printf '{LIVE_CONTAINER}\\t{SOME_HOST_ID}:{LIVE_PID}\\n'\n"
         f"  printf '{FOREIGN_CONTAINER}\\totherhost:{DEAD_PID}\\n'\n"
         "fi\n"
@@ -73,6 +74,15 @@ def docker_stub(*, unlabeled: tuple[str, ...] = ()) -> str:
         "fi\n"
         "exit 0\n"
     )
+
+
+def earlier_plugin_data(world: World, tool: Tool) -> pathlib.Path:
+    """Write plugin data where versions up to v0.7.3 kept it, inside the project's shadow."""
+    key = project_shadow_key(str(world.project))
+    folder = tool.data / "state" / "claude-state" / key / "plugins-data"
+    folder.mkdir(parents=True)
+    (folder / "state.json").write_text("{}")
+    return folder
 
 
 class MountFence(unittest.TestCase):
@@ -203,6 +213,15 @@ class MountFence(unittest.TestCase):
         )
         self.assertTrue(row.startswith("rw"), row)
         self.assertIn("private plugin state", row)
+        # Inside the shadow, a session could put a link at the next one's mount.
+        self.assertIn("/state/claude-state-overlays/", row)
+
+    def test_the_plan_leaves_an_earlier_versions_plugin_data_where_it_is(self):
+        (self.world.home / ".claude" / "plugins").mkdir(parents=True)
+        earlier = earlier_plugin_data(self.world, self.tool)
+        result = self.tool.access()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(earlier.exists())
 
     def test_no_plugins_dir_means_no_overlay(self):
         result = self.tool.access()
@@ -405,7 +424,11 @@ class SessionContainerLeft(unittest.TestCase):
     NOTICE = "was not removed, so it may still run and write to the project"
 
     def setUp(self):
-        self.world, _, self.session = a_launch_world(self)
+        self.world, self.tool, self.session = a_launch_world(self)
+
+    def run_directories(self) -> list[pathlib.Path]:
+        """Return the run directories that stay: a session may write in one until its container is gone."""
+        return list((self.tool.data / "run").iterdir())
 
     def launch_reporting(self):
         report = self.world.home / "launcher-exit"
@@ -419,6 +442,7 @@ class SessionContainerLeft(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn(self.NOTICE, result.stderr)
         self.assertEqual(word, "removed\n")
+        self.assertEqual(self.run_directories(), [])
 
     def test_a_session_container_still_listed_after_removal_is_reported_as_left(self):
         write_executable(self.world.stubs / "docker", lingering_engine_stub())
@@ -428,6 +452,7 @@ class SessionContainerLeft(unittest.TestCase):
         self.assertIn(self.NOTICE, result.stderr)
         self.assertIn("claude-dev cleanup", result.stderr)
         self.assertEqual(word, "left\n")
+        self.assertEqual(len(self.run_directories()), 1)
         listed = [c for c in calls if c.startswith("ps -aq --filter name=^/")]
         self.assertTrue(listed and all(c.endswith("$") for c in listed), calls)
 
@@ -961,6 +986,20 @@ class OperatorHome(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((self.claude / "todos").is_dir())
         self.assertTrue((self.claude / "history.jsonl").is_file())
+
+    def test_a_launch_moves_an_earlier_versions_plugin_data_and_mounts_it(self):
+        (self.claude / "plugins").mkdir()
+        earlier = earlier_plugin_data(self.world, self.tool)
+        result, calls = self.session.launch()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(earlier.exists())
+        (moved,) = (self.tool.data / "state" / "claude-state-overlays").glob("*/*")
+        self.assertTrue((moved / "state.json").is_file())
+        self.assertIn(f"{moved}:{self.claude}/plugins/data", "\n".join(calls))
+
+    def test_a_launch_creates_the_overlays_mountpoint(self):
+        (self.claude / "plugins").mkdir()
+        self.session.launch()
         # The overlay's mountpoint lives beneath the read-only plugins share,
         # where the engine cannot create it.
         self.assertTrue((self.claude / "plugins" / "data").is_dir())
@@ -1059,6 +1098,29 @@ class RunDirectories(unittest.TestCase):
         dead = self.leftover(DEAD_PID)
         self.session.launch()
         self.assertTrue(dead.exists())
+
+    def test_an_engine_that_lists_no_containers_keeps_every_run_directory(self):
+        write_executable(
+            self.world.stubs / "docker",
+            engine_stub().replace("exit 0\n", '[ "$1" = ps ] && exit 1\nexit 0\n'),
+        )
+        dead = self.leftover(DEAD_PID)
+        self.session.launch()
+        self.assertTrue(dead.exists())
+
+    def test_a_run_directory_whose_container_is_still_there_is_kept(self):
+        # The engine did not remove it, so its session may still write there.
+        write_executable(
+            self.world.stubs / "docker",
+            engine_stub().replace(
+                "exit 0\n",
+                f'[ "$1" = ps ] && printf "some-session\\t{SOME_HOST_ID}:{DEAD_PID}\\n"\n'
+                "exit 0\n",
+            ),
+        )
+        held = self.leftover(DEAD_PID)
+        self.session.launch()
+        self.assertTrue(held.exists())
 
     def test_a_live_launchers_run_directory_is_kept(self):
         live = self.leftover(LIVE_PID)
