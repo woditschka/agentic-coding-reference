@@ -1367,11 +1367,11 @@ class VersionSkew(unittest.TestCase):
 
 
 class ChannelInvariants(unittest.TestCase):
-    def test_a_marketplace_tree_without_git_skips_or_passes(self):
+    def test_a_marketplace_tree_without_git_skips(self):
         project = a_project(self, HarnessTable(channel="marketplace"))
         channel = project.rows("channel")
         self.assertEqual(len(channel), 1)
-        self.assertIn(channel[0].status, (doctor.SKIP, doctor.PASS))
+        self.assertEqual(channel[0].status, doctor.SKIP)
 
     def test_runtime_on_disk_on_marketplace_fails_before_git_state(self):
         project = a_project(self, HarnessTable(channel="marketplace"))
@@ -1850,7 +1850,7 @@ class Suites(unittest.TestCase):
 
     def test_ignored_outside_a_git_work_tree_skips(self):
         project = a_project(self, HarnessTable(suites="ignored"))
-        self.assertIn(project.statuses("suites"), ([doctor.SKIP], [doctor.PASS]))
+        self.assertEqual(project.statuses("suites"), [doctor.SKIP])
 
 
 def reviewer_rows(project):

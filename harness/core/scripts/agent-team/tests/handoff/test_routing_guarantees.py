@@ -243,7 +243,7 @@ class StickyHumanPause(unittest.TestCase):
     def test_the_response_naming_the_human_request_lifts_it(self):
         ledger = self.ledger(a_response(author=HUMAN, in_response_to=6))
 
-        self.assertNotEqual(route(*ledger).rule, "human-consultation")
+        self.assertEqual(route(*ledger).rule, "consultation-return")
 
 
 class MalformedAuthor(unittest.TestCase):

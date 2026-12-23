@@ -33,8 +33,15 @@ class Composition(unittest.TestCase):
         self.assertEqual(rc, SOME_FAILURE_CODE)
         self.assertEqual(ran, [VIEWS_STEP])
 
-    def test_the_default_steps_are_the_two_renderers(self) -> None:
-        self.assertEqual(len(refresh_trend.default_steps()), 2)
+    def test_the_tables_are_written_before_the_figure_that_reads_them(self) -> None:
+        # Both steps write the committed trend, so the test reads them and runs neither.
+        self.assertEqual(
+            [(step.func, *step.args) for step in refresh_trend.default_steps()],
+            [
+                (refresh_trend.summarize.main, []),
+                (refresh_trend.render_figure.main, ["render_figure.py"]),
+            ],
+        )
 
 
 if __name__ == "__main__":

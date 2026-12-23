@@ -107,6 +107,22 @@ class ReaderFailsLoud(unittest.TestCase):
             registry.read_harness_layout(_target_with_layout(td, text))
         return str(ctx.exception)
 
+    def test_a_file_that_is_no_toml_is_refused(self):
+        self.assertIn("is not valid TOML", self._err("[harness\n"))
+
+    def test_a_harness_key_that_is_no_table_is_refused(self):
+        self.assertIn("is not a table", self._err('harness = "copy"\n'))
+
+    def test_a_channel_outside_the_known_ones_is_refused(self):
+        msg = self._err('[harness]\nchannel = "carrier-pigeon"\n')
+        self.assertIn("channel 'carrier-pigeon' is not one of", msg)
+
+    def test_a_tools_value_that_names_no_tool_is_refused(self):
+        for tools in ("[]", '"claude"', "[1]"):
+            with self.subTest(tools=tools):
+                msg = self._err(f"[harness]\ntools = {tools}\n")
+                self.assertIn("tools is not a non-empty list of strings", msg)
+
     def test_an_unknown_tool_is_named_in_the_error(self):
         msg = self._err(UNKNOWN_TOOL_LAYOUT)
         self.assertIn("unknown tool(s) bogus-tool", msg)

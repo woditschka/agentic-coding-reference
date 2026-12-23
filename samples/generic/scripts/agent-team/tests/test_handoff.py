@@ -3115,9 +3115,10 @@ class RefactorFirstFlow(unittest.TestCase):
         self.assertEqual(ended, {AN_ORIGINAL: "feature-complete"})
         self.assertEqual(self.recorded.resumes(), [AN_ORIGINAL])
 
-    @unittest.expectedFailure
-    def test_an_implementer_that_stalls_inside_a_refactor_is_continued(self):
-        # Known limit: a refactor slice has no design-block, so the stall escalates truncation-before-design.
+    def test_an_implementer_that_stalls_inside_a_refactor_is_handed_to_the_operator(
+        self,
+    ):
+        # Known limit: a refactor slice has no design-block, so the stall reads as one before the design.
         self.verdicts = {AN_ORIGINAL: [REFACTOR_FIRST, COVERED]}
         refactor = self.run_until_the_verdict(self.open(AN_ORIGINAL))
         self.recorded.order(IMPLEMENTER, refactor)
@@ -3125,11 +3126,13 @@ class RefactorFirstFlow(unittest.TestCase):
         self.assertEqual(self.recorded.start(IMPLEMENTER, refactor)[0], 0)
         stalled = self.recorded.decide(refactor)
 
-        self.assertEqual(stalled["rule"], "truncation-continue")
+        self.assertEqual(
+            (stalled["decision"], stalled["rule"]),
+            ("escalate", "truncation-before-design"),
+        )
 
-    @unittest.expectedFailure
-    def test_a_build_that_fails_inside_a_refactor_is_retried(self):
-        # Known limit: a refactor slice has no design-block, so the failure escalates failure-without-design.
+    def test_a_build_that_fails_inside_a_refactor_is_handed_to_the_operator(self):
+        # Known limit: a refactor slice has no design-block, so no retry has a design to build on.
         self.verdicts = {AN_ORIGINAL: [REFACTOR_FIRST, COVERED]}
         refactor = self.run_until_the_verdict(self.open(AN_ORIGINAL))
         self.recorded.order(IMPLEMENTER, refactor)
@@ -3140,11 +3143,13 @@ class RefactorFirstFlow(unittest.TestCase):
         )
         failed = self.recorded.decide(refactor)
 
-        self.assertEqual(failed["rule"], "build-retry")
+        self.assertEqual(
+            (failed["decision"], failed["rule"]),
+            ("escalate", "failure-without-design"),
+        )
 
-    @unittest.expectedFailure
-    def test_a_refactor_split_in_two_holds_the_original_until_its_last_slice(self):
-        # Known limit: a refactor that closes its first planned slice resumes the original at once.
+    def test_a_refactor_split_in_two_resumes_the_original_after_its_first_slice(self):
+        # Known limit: the second slice is still open when the original resumes.
         self.verdicts = {AN_ORIGINAL: [REFACTOR_FIRST, COVERED]}
         self.refactor_plan = FIRST_OF_TWO_SLICES
         lane = self.open(AN_ORIGINAL)
@@ -3152,7 +3157,7 @@ class RefactorFirstFlow(unittest.TestCase):
         self.run_until_graded(lane)
         after_the_first_slice = self.peek(AN_ORIGINAL)
 
-        self.assertEqual(after_the_first_slice["rule"], REFACTOR_FIRST)
+        self.assertEqual(after_the_first_slice["rule"], "refactor-resume")
 
     def test_a_new_entry_on_a_waiting_requirement_sends_it_back_to_triage(self):
         self.verdicts = {AN_ORIGINAL: [REFACTOR_FIRST, REFACTOR_FIRST, COVERED]}
@@ -3205,9 +3210,17 @@ class RefactorFirstFlow(unittest.TestCase):
         )
         self.assertEqual(self.recorded.resumes(), [AN_ORIGINAL] * 2)
 
-    @unittest.expectedFailure
-    def test_a_second_refactor_opened_while_another_requirement_waits_is_its_own(self):
-        # Known limit: with two requirements waiting, line order gives the later wait the new slice.
+    def assert_the_later_wait_resumes_on(self, refactor):
+        """Require a closed refactor to resume the requirement that began to wait last."""
+        earlier, later = self.peek(AN_ORIGINAL), self.peek(ANOTHER_ORIGINAL)
+        self.assertEqual(earlier["rule"], REFACTOR_FIRST)
+        self.assertEqual(later["rule"], "refactor-resume")
+        self.assertEqual(later["context"]["refactor_req_id"], refactor)
+
+    def test_a_second_refactor_opened_while_another_requirement_waits_goes_to_the_later_wait(
+        self,
+    ):
+        # Known limit: with two requirements waiting, line order alone says whose refactor a new slice is.
         self.verdicts = {
             AN_ORIGINAL: [REFACTOR_FIRST, COVERED],
             ANOTHER_ORIGINAL: [REFACTOR_FIRST, COVERED],
@@ -3221,13 +3234,14 @@ class RefactorFirstFlow(unittest.TestCase):
         self.play(DESIGNER, AN_ORIGINAL)
         lane.pop()
         self.order_the_refactor(lane)
-        ended = self.run_to_the_end(lane)
+        self.run_until_graded(lane)
 
-        self.assertEqual(ended, {AN_ORIGINAL: "feature-complete"})
+        self.assert_the_later_wait_resumes_on(lane[-1])
 
-    @unittest.expectedFailure
-    def test_refactors_entered_after_two_interleaved_verdicts_are_each_their_own(self):
-        # Known limit: both entries follow both verdicts, and line order gives both to the later wait.
+    def test_the_first_of_two_refactors_entered_after_both_verdicts_goes_to_the_later_wait(
+        self,
+    ):
+        # Known limit: both entries follow both verdicts, so line order gives the first one away.
         self.verdicts = {
             AN_ORIGINAL: [REFACTOR_FIRST, COVERED],
             ANOTHER_ORIGINAL: [REFACTOR_FIRST, COVERED],
@@ -3239,9 +3253,6 @@ class RefactorFirstFlow(unittest.TestCase):
 
         for sibling in self.held_entries:
             self.recorded.record("prd-entry", sibling, author=DESIGNER)
-        ended = self.run_to_the_end(*lanes)
+        self.run_until_graded(lanes[0])
 
-        self.assertEqual(
-            ended,
-            {AN_ORIGINAL: "feature-complete", ANOTHER_ORIGINAL: "feature-complete"},
-        )
+        self.assert_the_later_wait_resumes_on(lanes[0][-1])

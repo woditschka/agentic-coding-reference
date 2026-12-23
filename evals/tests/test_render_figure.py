@@ -217,16 +217,24 @@ class KnownDefectLine(unittest.TestCase):
 
 
 class WallPanel(unittest.TestCase):
+    def the_uneven_cell(self) -> render_figure.Cell:
+        """Return a cell of 10, 20 and 50 minutes and one failed rep; its median is no mean and no ratio of medians."""
+        reps = [
+            a_rep(rep=1, delivery_wall_seconds=600.0, agent_spend_usd=10.0),
+            a_rep(rep=2, delivery_wall_seconds=1200.0, agent_spend_usd=10.0),
+            a_rep(rep=3, delivery_wall_seconds=3000.0, agent_spend_usd=100.0),
+            a_rep(
+                rep=4, delivery_wall_seconds=60.0, agent_spend_usd=9.0, cleared=False
+            ),
+        ]
+        return from_payload(dict(PAYLOAD, reps=reps)).cells[(FEATURE_TASK, FIRST)]
+
     def test_a_cell_wall_is_the_clearing_reps_median_in_minutes(self) -> None:
-        data = from_payload(PAYLOAD)
-        self.assertEqual(data.cells[(FEATURE_TASK, FIRST)].wall, DELIVERY_MINUTES)
+        self.assertEqual(self.the_uneven_cell().wall, 20.0)
 
     def test_a_cell_burn_rate_is_the_median_per_rep_ratio(self) -> None:
-        data = from_payload(PAYLOAD)
-        self.assertEqual(
-            data.cells[(FEATURE_TASK, FIRST)].burn,
-            round(CLEARING_SPEND / DELIVERY_MINUTES, 3),
-        )
+        # Per rep $1.00, $0.50 and $2.00 a minute.
+        self.assertEqual(self.the_uneven_cell().burn, 1.0)
 
     def test_a_refusal_cell_has_no_burn_rate(self) -> None:
         data = from_payload(PAYLOAD)

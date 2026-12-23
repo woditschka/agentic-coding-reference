@@ -825,7 +825,7 @@ class StandingHalt(unittest.TestCase):
         )
 
         self.assertEqual(other.req_id, OTHER_REQ_ID)
-        self.assertNotEqual(other.rule, "halt-standing")
+        self.assertEqual(other.rule, "prd-approved")
         self.assert_stands(halted)
 
     def test_an_explicit_req_id_routes_its_slice_past_another_slices_halt(self):
@@ -994,7 +994,7 @@ class EscalateHalt(unittest.TestCase):
         )
 
         self.assertEqual(decision.kind, "blocked")
-        self.assertIn(decision.rule, ("escalate-on-approved", "escalate-finding-halt"))
+        self.assertEqual(decision.rule, "escalate-on-approved")
         self.assertEqual(decision.context["reviewers"], [ANOTHER_REVIEWER])
 
     def test_the_answered_round_proceeds_as_a_findings_round(self):
@@ -1162,7 +1162,7 @@ class SilentDispatch(unittest.TestCase):
             SILENT_REPEATS - 1, a_start(DESIGNER), a_decision(DESIGNER)
         )
 
-        self.assertNotEqual(decision.rule, "dispatch-silent")
+        self.assertEqual(decision.rule, "expert-stall-retry")
 
     def test_the_answered_halt_lets_the_dispatch_be_decided_again(self):
         halt_line = SILENT_REPEATS + 2
@@ -2632,7 +2632,7 @@ class FeedbackGate(unittest.TestCase):
             dissent(findings=[ESCALATE], verdict="approved"),
         )
 
-        self.assertNotEqual(decision.rule, "review-record-invalid")
+        self.assertEqual(decision.rule, "escalate-on-approved")
 
 
 class ReviewerLadder(unittest.TestCase):
@@ -3463,6 +3463,22 @@ class Completion(unittest.TestCase):
         waiting = route(*ledger, req_id=THIS_REQ_ID)
 
         self.assertEqual(opened_before.rule, "feature-complete")
+        self.assertEqual(waiting.rule, "refactor-first")
+
+    def test_a_new_entry_leaves_the_refactor_ordered_before_it_behind(self):
+        ledger = [
+            a_slice_record("prd-entry"),
+            a_slice_record("design-block", verdict="refactor-first"),
+            a_slice_record("prd-entry", req_id=OTHER_REQ_ID, author=DESIGNER),
+            a_slice_record("prd-entry"),
+            a_slice_record("design-block", verdict="refactor-first"),
+            *self.built_and_closed(OTHER_REQ_ID),
+        ]
+
+        ordered_before = route(*ledger, req_id=OTHER_REQ_ID)
+        waiting = route(*ledger, req_id=THIS_REQ_ID)
+
+        self.assertEqual(ordered_before.rule, "feature-complete")
         self.assertEqual(waiting.rule, "refactor-first")
 
     def test_a_verdict_after_a_new_entry_starts_a_wait_of_its_own(self):
@@ -4588,7 +4604,7 @@ class SliceRevision(unittest.TestCase):
             layout=GRADING_OFF,
         )
 
-        self.assertIn(decision.rule, {"prd-gate-failed", "prd-approved"})
+        self.assertEqual(decision.rule, "prd-gate-failed")
 
     def test_a_subset_plan_with_outstanding_dissent_keeps_the_slice_open(self):
         first, last = FULL_ROSTER[0], FULL_ROSTER[-1]

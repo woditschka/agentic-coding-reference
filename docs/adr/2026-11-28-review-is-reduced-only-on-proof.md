@@ -74,7 +74,7 @@ Two earlier records accepted part of this. [Fresh-eyes review](2026-06-21-fresh-
 - A fix round that touches only tests or only documentation also brings that surface's reviewer.
 - A refactor sibling records no start and takes the full roster.
 - The `refactor-first` path has run in no recorded pipeline. A scripted simulation of its flows through the real router is its evidence.
-- With two requirements waiting on refactors at once, a refactor's owner is inferred from record order and can be the wrong one. No record links a refactor to its requirement. Two tests hold the known cases as expected failures.
+- With two requirements waiting on refactors at once, a refactor's owner is inferred from record order and can be the wrong one. No record links a refactor to its requirement. Two tests state what the router does in the known cases.
 - A refactor slice has no `design-block`, so a stalled implementer or a failed build inside it escalates each time instead of continuing or retrying.
 - A refactor split into slices hands back to its requirement after the first slice.
 - Only a slice the design expert opens with its own `prd-entry` counts as a refactor. The ordinary single-refactor flow is the part of this path that is sound.

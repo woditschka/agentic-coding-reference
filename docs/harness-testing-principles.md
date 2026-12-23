@@ -69,7 +69,7 @@ The shipped runtime is standard-library only, so no coverage tool runs. Coverage
 | Target | Measure | Current |
 |---|---|---|
 | 100% of reachable route rules | breaking the rule fails a test in the routing suites | not measured; a test names 67 of the 68 rules in the generated inventory, and `unroutable-state` is unreachable by construction |
-| 100% of battery checks | every check function has a producer test that drives it on a synthetic tree | the lint, confinement, import-boundary, retired-paths, toolchain-pin, prose, and tools/eval sub-suite checks |
+| 100% of battery checks | every check function has a producer test that drives it on a synthetic tree | the lint, confinement, import-boundary, retired-paths, toolchain-pin, prose, stack-token, root-link, spec-version, and tools/eval sub-suite checks |
 | 100% of decoders | every reader of agent-written input has a test per input shape in [Adversarial Inputs](#adversarial-inputs) | every decoder the design's threat-model table names has its own suite; no gate counts shapes |
 
 A rule the inventory lists and no test names is untested. A rule a test names is covered only once a planted defect shows it. The remaining check functions, the rendered-parity, content-invariant, and sample steps, run against the real tree on every battery invocation; nothing drives them on a synthetic one.

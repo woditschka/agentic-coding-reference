@@ -236,6 +236,14 @@ class Bar(unittest.TestCase):
 
         self.assertIn("| FAIL |", self.bench.row(A_TASK))
 
+    def test_a_run_started_after_the_bar_change_must_record_its_pipeline(self) -> None:
+        self.bench.a_run(A_LABEL, A_TASK, started=A_START_AFTER_BAR_1, pipeline=None)
+
+        row = self.bench.row(A_TASK)
+
+        self.assertIn("| FAIL |", row)
+        self.assertIn("no pipeline record", row)
+
     def test_a_run_without_a_manifest_start_reads_under_the_current_bar(self) -> None:
         folder = self.bench.a_run(
             A_LABEL, A_TASK, pipeline={"incomplete": "review cycle unconverged"}

@@ -3,6 +3,7 @@
 
 import sys
 from collections.abc import Callable, Sequence
+from functools import partial
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -13,11 +14,11 @@ import summarize  # noqa: E402
 Step = Callable[[], int]
 
 
-def default_steps() -> tuple[Step, ...]:
+def default_steps() -> tuple[partial[int], ...]:
     """Return the two steps in order: summarize, then render the figure."""
     return (
-        lambda: summarize.main([]),
-        lambda: render_figure.main(["render_figure.py"]),
+        partial(summarize.main, []),
+        partial(render_figure.main, ["render_figure.py"]),
     )
 
 

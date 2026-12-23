@@ -675,15 +675,35 @@ class ChanceRange(unittest.TestCase):
 
         self.assertIn(f"{SOME_TASK} ±0%", line)
 
-    def test_the_recorded_threshold_sits_between_5_and_30_percent(self) -> None:
-        report = summarize.noise_report(summarize.TREND_DATA)
-
+    def threshold_over(self, spends: tuple[float, ...]) -> float:
+        report = self.report_over(self.priced_reps(A_PIN, THREE_VERSIONS, spends))
         found = re.search(r"threshold: \+([0-9.]+)%", report)
         assert found is not None
-        threshold = float(found.group(1))
-        self.assertGreater(threshold, 5.0)
-        self.assertLess(threshold, 30.0)
-        self.assertEqual(report, summarize.noise_report(summarize.TREND_DATA))
+        return float(found.group(1))
+
+    def test_the_threshold_widens_with_the_spread_of_the_reps(self) -> None:
+        none = self.threshold_over((10.0, 10.0, 10.0))
+        narrow = self.threshold_over((9.0, 10.0, 11.0))
+        wide = self.threshold_over((7.0, 10.0, 13.0))
+
+        self.assertEqual(none, 0.0)
+        self.assertGreater(narrow, none)
+        self.assertGreater(wide, narrow)
+
+    def test_the_threshold_is_the_95th_percentile_of_the_ratio_of_two_arms(
+        self,
+    ) -> None:
+        # Reps of 0.9, 1.0 and 1.1 have a deviation of 0.082. The ratio of two
+        # means of three has 0.082 * sqrt(2 / 3) = 0.067, and 1.645 of those is 11%.
+        threshold = self.threshold_over((9.0, 10.0, 11.0))
+
+        self.assertAlmostEqual(threshold, 11.0, delta=1.0)
+
+    def test_the_same_reps_give_the_same_figure(self) -> None:
+        # The report rounds, so the figure behind it is compared.
+        cells = {SOME_TASK: [[7.3, 9.1, 10.0, 12.9, 16.7]]}
+
+        self.assertEqual(summarize.sweep_noise(cells), summarize.sweep_noise(cells))
 
     def report_over(self, reps: list[dict[str, Any]]) -> str:
         with tempfile.TemporaryDirectory() as tmp:
@@ -692,7 +712,11 @@ class ChanceRange(unittest.TestCase):
             return summarize.noise_report(data)
 
     @staticmethod
-    def priced_reps(pin: str, versions: tuple[str, ...]) -> list[dict[str, Any]]:
+    def priced_reps(
+        pin: str,
+        versions: tuple[str, ...],
+        spends: tuple[float, ...] = (9.0, 10.0, 11.0),
+    ) -> list[dict[str, Any]]:
         return [
             {
                 "task": SOME_TASK,
@@ -702,15 +726,13 @@ class ChanceRange(unittest.TestCase):
                 "spend_known": True,
             }
             for version in versions
-            for spend in (9.0, 10.0, 11.0)
+            for spend in spends
         ]
 
     def test_the_report_does_not_depend_on_the_order_of_the_reps(self) -> None:
-        reps = json.loads(summarize.TREND_DATA.read_text(encoding="utf-8"))["reps"]
-        by_spend = sorted(reps, key=lambda rep: str(rep["agent_spend_usd"]))
+        reps = self.priced_reps(A_PIN, THREE_VERSIONS, (6.0, 10.0, 11.0, 17.0))
 
         self.assertEqual(self.report_over(reps[::-1]), self.report_over(reps))
-        self.assertEqual(self.report_over(by_spend), self.report_over(reps))
 
     def test_the_report_names_the_pin_and_the_number_of_tasks_pooled(self) -> None:
         report = self.report_over(self.priced_reps(A_PIN, THREE_VERSIONS))
@@ -1445,7 +1467,12 @@ class Spend(unittest.TestCase):
         self.assertIsNone(a_run(wall=None, grading_seconds=60.0).delivery_wall)
 
     def test_the_cell_median_wall_is_the_delivery_wall(self) -> None:
-        self.assertEqual(wall_cell([a_run(wall=600.0, grading_seconds=120.0)]), "8m")
+        # 8, 20 and 50 minutes once the grader's two are off each.
+        runs = [
+            a_run(rep=rep, wall=wall, grading_seconds=120.0)
+            for rep, wall in enumerate((600.0, 1320.0, 3120.0), start=1)
+        ]
+        self.assertEqual(wall_cell(runs), "20m")
 
 
 class CostPerPassCell(unittest.TestCase):
@@ -1679,13 +1706,15 @@ class DeltaAndBurnCell(unittest.TestCase):
         self.assertEqual(text.count("- `(bar)` in the Δ cell"), 1)
 
     def test_burn_is_the_median_per_rep_rate_over_clearing_reps(self) -> None:
-        # $3.00 over a 600s wall is $0.30/min; the failed rep is ignored.
+        # Per clearing rep $1.00, $0.50 and $2.00 a minute, so the median is
+        # neither the mean nor the ratio of medians; the failed rep is ignored.
         runs = [
-            a_run(),
-            a_run(rep=2, cost=6.0),
-            a_run(rep=3, cost=9.0, oracle_ok=False),
+            a_run(rep=1, wall=600.0, cost=10.0),
+            a_run(rep=2, wall=1200.0, cost=10.0),
+            a_run(rep=3, wall=3000.0, cost=100.0),
+            a_run(rep=4, wall=600.0, cost=1.0, oracle_ok=False),
         ]
-        self.assertEqual(burn_cell(runs), "$0.45")
+        self.assertEqual(burn_cell(runs), "$1.00")
 
     def test_burn_without_a_clearing_rep_is_a_dash(self) -> None:
         self.assertEqual(burn_cell([a_run(oracle_ok=False)]), "—")
@@ -3694,6 +3723,18 @@ class GraderConcordance(unittest.TestCase):
             " spread.",
             text,
         )
+
+    def test_a_verdicts_judge_quality_is_the_median_of_its_runs(self) -> None:
+        runs = [
+            a_run(
+                rep=rep,
+                grader_verdict="skim",
+                judge_median=dict.fromkeys(JUDGE_FACETS, score),
+            )
+            for rep, score in enumerate((1.0, 4.0, 5.0), start=1)
+        ]
+        text = "\n".join(grader_concordance_section(runs))
+        self.assertIn("| skim | 3 | 3/3 | 4.0 |", text)
 
     def test_a_single_verdict_states_no_spread(self) -> None:
         lines = grader_concordance_section([a_run(grader_verdict="skim")])
