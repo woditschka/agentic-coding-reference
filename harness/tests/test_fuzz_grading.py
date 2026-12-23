@@ -5,6 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from support import ANOTHER_SEED, SOME_COUNT, SOME_SEED
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _loader import ROOT, load
 from marks import parallel_safe
@@ -20,9 +22,6 @@ differential = load("differential", "differential.py")
 
 USAGE_EXIT = 2
 FIRST_PROJECT = 0
-SOME_SEED = 7
-ANOTHER_SEED = 8
-SOME_COUNT = 3
 MAX_PLAN_ATTEMPTS = 60
 
 

@@ -1316,57 +1316,6 @@ class SharedByInheritance(unittest.TestCase):
 
         self.assertEqual(lint.test_name_problems({"test_x.py": source}), [])
 
-
-A_READER_OF_A_LEDGER_CASE = {
-    "tests/support.py": "class LedgerCase(TestCase): ...\n",
-    "tests/test_x.py": "from tests.support import LedgerCase\n"
-    "class Reading(LedgerCase):\n    def test_a_line_is_read(self): ...\n",
-}
-
-
-class StandingBases(unittest.TestCase):
-    """The project classes tests still inherit, a list that only gets shorter."""
-
-    def test_a_listed_base_may_still_be_inherited(self):
-        standing = frozenset({"tests/support.py:LedgerCase"})
-
-        self.assertEqual(
-            lint.test_name_problems(A_READER_OF_A_LEDGER_CASE, standing), []
-        )
-        self.assertEqual(lint.stale_bases(A_READER_OF_A_LEDGER_CASE, standing), [])
-
-    def test_a_listed_base_does_not_cover_another_class_of_its_name(self):
-        modules = {
-            "tests/support.py": "class LedgerCase(TestCase): ...\n",
-            "tests/other.py": "class LedgerCase(TestCase): ...\n",
-            "tests/test_x.py": "from tests import other, support\n"
-            "class Reading(support.LedgerCase, other.LedgerCase): ...\n",
-        }
-
-        (problem,) = lint.test_name_problems(
-            modules, frozenset({"tests/support.py:LedgerCase"})
-        )
-
-        self.assertIn("inherits other.LedgerCase", problem)
-
-    def test_a_base_of_the_same_name_elsewhere_is_not_the_listed_one(self):
-        standing = frozenset({"other/support.py:LedgerCase"})
-
-        self.assertEqual(
-            len(lint.test_name_problems(A_READER_OF_A_LEDGER_CASE, standing)), 1
-        )
-
-    def test_an_entry_nobody_inherits_any_more_has_to_leave(self):
-        standing = frozenset({"tests/support.py:GoneCase"})
-
-        self.assertEqual(
-            lint.stale_bases(A_READER_OF_A_LEDGER_CASE, standing),
-            [
-                "tests/support.py:GoneCase is inherited by no test class: "
-                "remove it from STANDING_BASES"
-            ],
-        )
-
     def test_a_case_that_carries_tests_is_named(self):
         source = (
             "class ReadingCase(TestCase):\n    def test_a_line_is_read(self): ...\n"

@@ -22,6 +22,8 @@ from grading.planner import (
 from handoff.ledger import cycle_start as ledger_cycle_start, typed_log
 from handoff.schema import LogEntry
 
+from tests.support import SOME_LINES
+
 FLOOR = tuple(REVIEWERS)
 CODE_REVIEWER, TEST_REVIEWER, SECURITY_REVIEWER, DOC_REVIEWER = FLOOR
 EXTRA_REVIEWER = "perf-reviewer"
@@ -32,7 +34,6 @@ SOME_PREV_TREE = "t0"
 ANOTHER_PREV_TREE = "t1"
 SOME_LINE = 1
 SIZE_THRESHOLD = 80
-SOME_LINES = 3
 MANY_LINES = SIZE_THRESHOLD + 1
 ONE_BINARY_FILE = 1
 A_SECOND_MODULE = 2

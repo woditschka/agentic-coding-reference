@@ -29,6 +29,8 @@ from run_codex import (
 from run_vibe import declare_copy_with_tools
 from tool_runs import Destination
 
+from tests.folders import a_folder
+
 ROOT = "01a26b79-d537-7041-a4fe-701deb027b98"
 CHILD = "01a26b79-f7d5-7ae1-a440-d9bd99188a53"
 OTHER_ROOT = "01a26b77-ef3a-7c30-b01a-2d6fadf75401"
@@ -123,12 +125,12 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(argv[argv.index("--model") + 1], SOL)
 
 
-class FilesCase(unittest.TestCase):
-    def setUp(self):
-        self.dir = tempfile.TemporaryDirectory()
-        self.addCleanup(self.dir.cleanup)
-        self.state = Path(self.dir.name)
-        self.day = self.state / "work-abc" / "sessions" / "2026" / "12" / "13"
+class CodexStore:
+    """The state folder in which Codex CLI keeps one file per thread."""
+
+    def __init__(self, root):
+        self.root = root
+        self.day = root / "work-abc" / "sessions" / "2026" / "12" / "13"
 
     def plant(self, thread, *records, name=None):
         self.day.mkdir(parents=True, exist_ok=True)
@@ -139,9 +141,12 @@ class FilesCase(unittest.TestCase):
         return path
 
 
-class SessionStream(FilesCase):
+class SessionStream(unittest.TestCase):
+    def setUp(self):
+        self.store = CodexStore(a_folder(self))
+
     def stream(self, *events):
-        return self.plant("stream", *events, name="session.jsonl")
+        return self.store.plant("stream", *events, name="session.jsonl")
 
     def test_the_root_thread_id_is_the_start_events(self):
         stream = self.stream(
@@ -228,9 +233,12 @@ class SessionStream(FilesCase):
         self.assertEqual(reading.spawned, 0)
 
 
-class ThreadFile(FilesCase):
+class ThreadFile(unittest.TestCase):
+    def setUp(self):
+        self.store = CodexStore(a_folder(self))
+
     def test_each_request_is_counted_under_its_model(self):
-        path = self.plant(
+        path = self.store.plant(
             ROOT,
             a_meta(ROOT),
             a_request(ROOT, ASTRA, 100, 40, 10),
@@ -244,7 +252,7 @@ class ThreadFile(FilesCase):
         self.assertEqual(astra.tokens, Tokens(300, 200, 0, 30, 0))
 
     def test_an_agents_file_keeps_its_own_identity_over_its_parents(self):
-        path = self.plant(
+        path = self.store.plant(
             CHILD,
             a_meta(CHILD, agent_role="code-quality-reviewer", forked_from_id=ROOT),
             a_meta(ROOT),
@@ -258,7 +266,7 @@ class ThreadFile(FilesCase):
         self.assertEqual(list(thread.by_model), [SOL])
 
     def test_a_request_of_another_thread_is_not_this_threads(self):
-        path = self.plant(
+        path = self.store.plant(
             CHILD,
             a_meta(CHILD),
             a_request(ROOT, ASTRA, 900, 0, 90),
@@ -269,7 +277,7 @@ class ThreadFile(FilesCase):
         self.assertEqual(list(read_thread(path).by_model), [SOL])
 
     def test_requests_that_do_not_add_up_to_the_stated_total_are_no_reading(self):
-        path = self.plant(
+        path = self.store.plant(
             ROOT,
             a_meta(ROOT),
             a_request(ROOT, ASTRA, 100, 40, 10),
@@ -280,20 +288,20 @@ class ThreadFile(FilesCase):
 
     def test_a_count_record_without_a_total_keeps_the_earlier_one(self):
         empty = {"type": "event_msg", "payload": {"type": "token_count", "info": None}}
-        path = self.plant(ROOT, *a_thread(ROOT, ASTRA, 100, 40, 10), empty)
+        path = self.store.plant(ROOT, *a_thread(ROOT, ASTRA, 100, 40, 10), empty)
 
         self.assertEqual(read_thread(path).by_model[ASTRA].tokens.input, 100)
 
     def test_a_thread_that_made_no_request_used_nothing(self):
-        path = self.plant(CHILD, a_meta(CHILD, agent_role="test-reviewer"))
+        path = self.store.plant(CHILD, a_meta(CHILD, agent_role="test-reviewer"))
 
         self.assertEqual(read_thread(path).by_model, {})
 
     def test_a_file_without_a_thread_record_is_no_thread(self):
-        self.assertIsNone(read_thread(self.plant(ROOT, a_total(0, 0, 0))))
+        self.assertIsNone(read_thread(self.store.plant(ROOT, a_total(0, 0, 0))))
 
     def test_a_line_that_is_not_json_is_skipped(self):
-        path = self.plant(ROOT, *a_thread(ROOT, ASTRA, 100, 40, 10))
+        path = self.store.plant(ROOT, *a_thread(ROOT, ASTRA, 100, 40, 10))
         with path.open("a", encoding="utf-8") as handle:
             handle.write('{"type": "event_msg", "payload": {"type": "token_count"\n')
 
@@ -302,7 +310,7 @@ class ThreadFile(FilesCase):
     def test_a_request_count_that_is_no_whole_number_is_no_reading(self):
         for bad in (-1, 1.5, True, "7", 10**13):
             with self.subTest(bad=bad):
-                path = self.plant(
+                path = self.store.plant(
                     ROOT,
                     a_meta(ROOT),
                     a_request(ROOT, ASTRA, bad, 0, 0),
@@ -325,7 +333,7 @@ class ThreadFile(FilesCase):
             "type": "event_msg",
             "payload": {"type": "token_count", "info": {"total_token_usage": usage}},
         }
-        path = self.plant(ROOT, a_meta(ROOT), request, total)
+        path = self.store.plant(ROOT, a_meta(ROOT), request, total)
 
         self.assertEqual(
             read_thread(path).by_model[ASTRA].tokens, Tokens(100, 40, 7, 10, 3)
@@ -334,7 +342,7 @@ class ThreadFile(FilesCase):
     def test_a_count_that_equals_its_total_and_is_no_plain_count_is_no_reading(self):
         for bad in (True, 10**13):
             with self.subTest(bad=bad):
-                path = self.plant(
+                path = self.store.plant(
                     ROOT,
                     a_meta(ROOT),
                     a_request(ROOT, ASTRA, bad, 0, 0),
@@ -344,61 +352,66 @@ class ThreadFile(FilesCase):
                 self.assertIsNone(read_thread(path))
 
     def test_a_file_past_the_size_bound_is_no_reading(self):
-        path = self.plant(ROOT, *a_thread(ROOT, ASTRA, 100, 40, 10))
+        path = self.store.plant(ROOT, *a_thread(ROOT, ASTRA, 100, 40, 10))
 
         with mock.patch.object(run_codex, "MAX_THREAD_FILE_BYTES", 10):
             self.assertIsNone(read_thread(path))
 
     def test_a_deeply_nested_line_is_skipped(self):
-        path = self.plant(ROOT, *a_thread(ROOT, ASTRA, 100, 40, 10))
+        path = self.store.plant(ROOT, *a_thread(ROOT, ASTRA, 100, 40, 10))
         with path.open("a", encoding="utf-8") as handle:
             handle.write('{"type": "token_count", "payload": ' + "[" * 200_000 + "\n")
 
         self.assertEqual(read_thread(path).by_model[ASTRA].tokens.input, 100)
 
     def test_a_link_under_a_thread_files_name_is_not_followed(self):
-        real = self.plant(ROOT, *a_thread(ROOT, ASTRA, 100, 40, 10), name="elsewhere")
-        link = self.day / f"rollout-2026-12-13T10-00-00-{ROOT}.jsonl"
+        real = self.store.plant(
+            ROOT, *a_thread(ROOT, ASTRA, 100, 40, 10), name="elsewhere"
+        )
+        link = self.store.day / f"rollout-2026-12-13T10-00-00-{ROOT}.jsonl"
         link.symlink_to(real)
 
         self.assertIsNone(read_thread(link))
 
     def test_a_pipe_under_a_thread_files_name_is_not_opened(self):
-        self.day.mkdir(parents=True)
-        pipe = self.day / f"rollout-2026-12-13T10-00-00-{ROOT}.jsonl"
+        self.store.day.mkdir(parents=True)
+        pipe = self.store.day / f"rollout-2026-12-13T10-00-00-{ROOT}.jsonl"
         os.mkfifo(pipe)
 
         self.assertIsNone(read_thread(pipe))
 
     def test_an_empty_first_thread_record_is_not_replaced_by_the_parents(self):
         empty = {"type": "session_meta", "payload": {}}
-        path = self.plant(CHILD, empty, a_meta(ROOT))
+        path = self.store.plant(CHILD, empty, a_meta(ROOT))
 
         self.assertIsNone(read_thread(path).thread_id)
 
     def test_a_request_that_names_no_model_is_no_reading(self):
         request = a_request(ROOT, ASTRA, 100, 0, 10)
         del request["payload"]["model"]
-        path = self.plant(ROOT, a_meta(ROOT), request, a_total(100, 0, 10))
+        path = self.store.plant(ROOT, a_meta(ROOT), request, a_total(100, 0, 10))
 
         self.assertIsNone(read_thread(path))
 
 
-class TokenUsage(FilesCase):
+class TokenUsage(unittest.TestCase):
+    def setUp(self):
+        self.store = CodexStore(a_folder(self))
+
     def test_the_root_and_its_agents_are_summed_by_model(self):
-        self.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000_000, 900_000, 10_000))
-        self.plant(
+        self.store.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000_000, 900_000, 10_000))
+        self.store.plant(
             CHILD,
             *a_thread(CHILD, SOL, 100_000, 80_000, 5_000, agent_role="test-reviewer"),
         )
-        self.plant(
+        self.store.plant(
             OTHER_ROOT,
             *a_thread(
                 OTHER_ROOT, SOL, 100_000, 80_000, 5_000, agent_role="doc-reviewer"
             ),
         )
 
-        usage = read_usage(self.state, ROOT)
+        usage = read_usage(self.store.root, ROOT)
 
         self.assertEqual(usage.threads, 3)
         self.assertEqual(usage.roles, ("doc-reviewer", "test-reviewer"))
@@ -407,10 +420,10 @@ class TokenUsage(FilesCase):
         self.assertEqual(usage.by_model[SOL].output_tokens, 10_000)
 
     def test_the_run_costs_the_sum_over_its_models(self):
-        self.plant(ROOT, *a_thread(ROOT, ASTRA, 100_000, 0, 0))
-        self.plant(CHILD, *a_thread(CHILD, SOL, 100_000, 0, 0))
+        self.store.plant(ROOT, *a_thread(ROOT, ASTRA, 100_000, 0, 0))
+        self.store.plant(CHILD, *a_thread(CHILD, SOL, 100_000, 0, 0))
 
-        usage = read_usage(self.state, ROOT)
+        usage = read_usage(self.store.root, ROOT)
 
         self.assertEqual(
             usage.cost_usd,
@@ -418,18 +431,18 @@ class TokenUsage(FilesCase):
         )
 
     def test_a_request_past_the_short_context_bound_is_counted_and_priced_long(self):
-        self.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000_000, 0, 0))
+        self.store.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000_000, 0, 0))
 
-        astra = read_usage(self.state, ROOT).by_model[ASTRA]
+        astra = read_usage(self.store.root, ROOT).by_model[ASTRA]
 
         self.assertEqual(astra.long_context_requests, 1)
         self.assertEqual(astra.cost_usd, PRICES[ASTRA].long.input)
 
     def test_a_model_the_table_lacks_has_tokens_and_the_run_no_cost(self):
-        self.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000, 0, 10))
-        self.plant(CHILD, *a_thread(CHILD, "gpt-9", 2_000, 0, 20))
+        self.store.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000, 0, 10))
+        self.store.plant(CHILD, *a_thread(CHILD, "gpt-9", 2_000, 0, 20))
 
-        usage = read_usage(self.state, ROOT)
+        usage = read_usage(self.store.root, ROOT)
 
         self.assertEqual(usage.by_model["gpt-9"].input_tokens, 2_000)
         self.assertIsNone(usage.by_model["gpt-9"].cost_usd)
@@ -437,16 +450,16 @@ class TokenUsage(FilesCase):
         self.assertIsNone(usage.cost_usd)
 
     def test_a_thread_that_made_no_request_is_counted_and_adds_nothing(self):
-        self.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000, 0, 10))
-        self.plant(CHILD, a_meta(CHILD, agent_role="test-reviewer"))
+        self.store.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000, 0, 10))
+        self.store.plant(CHILD, a_meta(CHILD, agent_role="test-reviewer"))
 
-        usage = read_usage(self.state, ROOT)
+        usage = read_usage(self.store.root, ROOT)
 
         self.assertEqual(usage.threads, 2)
         self.assertEqual(list(usage.by_model), [ASTRA])
 
     def test_two_requests_within_the_bound_are_not_priced_as_one_past_it(self):
-        self.plant(
+        self.store.plant(
             ROOT,
             a_meta(ROOT),
             a_request(ROOT, ASTRA, 200_000, 0, 0),
@@ -454,80 +467,84 @@ class TokenUsage(FilesCase):
             a_total(400_000, 0, 0),
         )
 
-        astra = read_usage(self.state, ROOT).by_model[ASTRA]
+        astra = read_usage(self.store.root, ROOT).by_model[ASTRA]
 
         self.assertEqual(astra.long_context_requests, 0)
         self.assertEqual(astra.cost_usd, round(PRICES[ASTRA].short.input * 0.4, 4))
 
     def test_a_thread_stored_twice_yields_no_usage(self):
-        self.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000, 0, 10))
-        self.plant(CHILD, *a_thread(CHILD, SOL, 1_000, 0, 10))
-        self.plant(
+        self.store.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000, 0, 10))
+        self.store.plant(CHILD, *a_thread(CHILD, SOL, 1_000, 0, 10))
+        self.store.plant(
             CHILD,
             *a_thread(CHILD, SOL, 1_000, 0, 10),
             name=f"rollout-2026-12-13T10-00-09-{CHILD}.jsonl",
         )
 
-        self.assertIsNone(read_usage(self.state, ROOT))
+        self.assertIsNone(read_usage(self.store.root, ROOT))
 
     def test_a_root_file_that_states_another_thread_yields_no_usage(self):
-        self.plant(ROOT, *a_thread(CHILD, ASTRA, 1_000, 0, 10))
+        self.store.plant(ROOT, *a_thread(CHILD, ASTRA, 1_000, 0, 10))
 
-        self.assertIsNone(read_usage(self.state, ROOT))
+        self.assertIsNone(read_usage(self.store.root, ROOT))
 
     def test_a_started_agent_without_a_thread_file_yields_no_usage(self):
-        self.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000, 0, 10))
+        self.store.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000, 0, 10))
 
-        self.assertIsNone(read_usage(self.state, ROOT, frozenset({CHILD})))
+        self.assertIsNone(read_usage(self.store.root, ROOT, frozenset({CHILD})))
 
     def test_every_started_agent_with_its_file_is_summed(self):
-        self.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000, 0, 10))
-        self.plant(CHILD, *a_thread(CHILD, SOL, 1_000, 0, 10))
+        self.store.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000, 0, 10))
+        self.store.plant(CHILD, *a_thread(CHILD, SOL, 1_000, 0, 10))
 
-        self.assertEqual(read_usage(self.state, ROOT, frozenset({CHILD})).threads, 2)
+        self.assertEqual(
+            read_usage(self.store.root, ROOT, frozenset({CHILD})).threads, 2
+        )
 
     def test_a_store_past_the_size_bound_yields_no_usage(self):
-        self.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000, 0, 10))
-        self.plant(CHILD, *a_thread(CHILD, SOL, 1_000, 0, 10))
+        self.store.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000, 0, 10))
+        self.store.plant(CHILD, *a_thread(CHILD, SOL, 1_000, 0, 10))
 
         with mock.patch.object(run_codex, "MAX_STORE_BYTES", 500):
-            self.assertIsNone(read_usage(self.state, ROOT))
+            self.assertIsNone(read_usage(self.store.root, ROOT))
 
     def test_a_file_that_is_no_thread_file_yields_no_usage(self):
-        self.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000, 0, 10))
-        self.plant(CHILD, *a_thread(CHILD, SOL, 1_000, 0, 10), name="notes.jsonl")
+        self.store.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000, 0, 10))
+        self.store.plant(CHILD, *a_thread(CHILD, SOL, 1_000, 0, 10), name="notes.jsonl")
 
-        self.assertIsNone(read_usage(self.state, ROOT))
+        self.assertIsNone(read_usage(self.store.root, ROOT))
 
     def test_a_store_without_the_root_thread_yields_no_usage(self):
-        self.plant(CHILD, *a_thread(CHILD, ASTRA, 1_000, 0, 10))
+        self.store.plant(CHILD, *a_thread(CHILD, ASTRA, 1_000, 0, 10))
 
-        self.assertIsNone(read_usage(self.state, ROOT))
+        self.assertIsNone(read_usage(self.store.root, ROOT))
 
     def test_a_thread_of_another_root_yields_no_usage(self):
-        self.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000, 0, 10))
-        self.plant(CHILD, a_meta(CHILD, session=OTHER_ROOT))
+        self.store.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000, 0, 10))
+        self.store.plant(CHILD, a_meta(CHILD, session=OTHER_ROOT))
 
-        self.assertIsNone(read_usage(self.state, ROOT))
+        self.assertIsNone(read_usage(self.store.root, ROOT))
 
     def test_one_unreadable_thread_yields_no_usage_instead_of_a_partial_sum(self):
-        self.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000, 0, 10))
-        self.plant(CHILD, a_total(0, 0, 0))
+        self.store.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000, 0, 10))
+        self.store.plant(CHILD, a_total(0, 0, 0))
 
-        self.assertIsNone(read_usage(self.state, ROOT))
+        self.assertIsNone(read_usage(self.store.root, ROOT))
 
     def test_a_compressed_thread_file_yields_no_usage(self):
-        self.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000, 0, 10))
-        self.plant(CHILD, name=f"rollout-2026-12-13T10-00-01-{CHILD}.jsonl.zst")
+        self.store.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000, 0, 10))
+        self.store.plant(CHILD, name=f"rollout-2026-12-13T10-00-01-{CHILD}.jsonl.zst")
 
-        self.assertIsNone(read_usage(self.state, ROOT))
+        self.assertIsNone(read_usage(self.store.root, ROOT))
 
     def test_the_root_thread_in_two_projects_yields_no_usage(self):
-        self.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000, 0, 10))
-        self.day = self.state / "work-def" / "sessions" / "2026" / "12" / "13"
-        self.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000, 0, 10))
+        self.store.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000, 0, 10))
+        self.store.day = (
+            self.store.root / "work-def" / "sessions" / "2026" / "12" / "13"
+        )
+        self.store.plant(ROOT, *a_thread(ROOT, ASTRA, 1_000, 0, 10))
 
-        self.assertIsNone(read_usage(self.state, ROOT))
+        self.assertIsNone(read_usage(self.store.root, ROOT))
 
 
 class Pricing(unittest.TestCase):

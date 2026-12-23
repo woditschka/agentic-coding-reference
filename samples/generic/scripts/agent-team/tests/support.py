@@ -9,9 +9,7 @@ import dataclasses
 import importlib.util
 import io
 import json
-import os
 import sys
-import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -25,6 +23,8 @@ from handoff import (
     route_decision,
     typed_log,
 )
+
+from tests.folders import a_folder, work_in
 
 _HERE = Path(__file__).resolve().parent.parent  # the engine dir
 _REPO_SCHEMAS = _HERE.parents[1] / "schemas" / "scratch"
@@ -44,6 +44,8 @@ def _load_entry():
 entry = _load_entry()
 
 
+SOME_LINES = 3
+SOME_GLOBS = ("vendor/**", "gen/*.generated")
 SOME_REQ_ID = "REQ-DEMO-001"
 A_DESIGN_DOC = "docs/system-design.md"
 SOME_TS = "2026-06-11T10:00:00Z"
@@ -185,38 +187,22 @@ class FakeCostLookup:
         return self._tiers
 
 
-class HandoffCase(unittest.TestCase):
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        root = Path(tmp.name)
+class Ledger:
+    """A project folder with a handoff log, its schemas and its layout file, and the engine's commands on them."""
+
+    def __init__(self, root: Path, schemas: dict[str, dict]) -> None:
         self.log = root / "handoff.jsonl"
         self.schemas = root / "schemas"
         self.schemas.mkdir()
-        for name, schema in (
-            ("test-rec", TEST_SCHEMA),
-            ("strict-rec", STRICT_SCHEMA),
-            ("ref-rec", REF_SCHEMA),
-            ("bad-rec", BAD_SCHEMA),
-            ("num-rec", NUM_SCHEMA),
-            ("badtype-rec", BADTYPE_SCHEMA),
-            ("boolsub-rec", BOOLSUB_SCHEMA),
-            ("tuple-rec", TUPLE_SCHEMA),
-            ("pf-rec", PATTERNFROM_SCHEMA),
-            ("ef-rec", ENUMFROM_SCHEMA),
-        ):
-            (self.schemas / f"{name}.schema.json").write_text(json.dumps(schema))
-        stamp = unittest.mock.patch.object(entry, "ts_now", return_value=SOME_TS)
-        stamp.start()
-        self.addCleanup(stamp.stop)
-        # The entry works on the project of the working directory, so the
-        # fixture is one: a run from a real project would otherwise leak that
-        # project's layout into every suite that never passes --layout.
         self.layout = root / "scripts" / "layout.toml"
         self.layout.parent.mkdir()
         self.layout.write_text("", encoding="utf-8")
-        self.addCleanup(os.chdir, Path.cwd())
-        os.chdir(root)
+        for record_type, schema in schemas.items():
+            self.write_schema(record_type, schema)
+
+    def write_schema(self, record_type, schema):
+        path = self.schemas / f"{record_type}.schema.json"
+        path.write_text(json.dumps(schema))
 
     def run_cli(self, *argv, stdin=""):
         out, err = io.StringIO(), io.StringIO()
@@ -232,6 +218,11 @@ class HandoffCase(unittest.TestCase):
             sys.stdin = old_stdin
         return code, out.getvalue(), err.getvalue()
 
+    def run_on_log(self, command, *argv, stdin=""):
+        """Run a command that reads this log and these schemas."""
+        paths = ("--file", str(self.log), "--schemas", str(self.schemas))
+        return self.run_cli(command, *paths, *argv, stdin=stdin)
+
     def append(self, record, rtype=None, schemas=None):
         return self.run_cli(
             "append",
@@ -243,11 +234,52 @@ class HandoffCase(unittest.TestCase):
             stdin=json.dumps(record),
         )
 
+    def route(self, *extra):
+        """Return the decision the router prints; a run that fails raises."""
+        code, out, err = self.run_on_log("route", *extra)
+        if code != 0:
+            raise AssertionError(f"route ended with {code}: {err}")
+        return json.loads(out)
+
     def log_lines(self):
         return self.log.read_text().splitlines()
 
     def write_log(self, *records):
         self.log.write_text("".join(json.dumps(r) + "\n" for r in records))
+
+
+LEDGER_SCHEMAS = {
+    "test-rec": TEST_SCHEMA,
+    "strict-rec": STRICT_SCHEMA,
+    "ref-rec": REF_SCHEMA,
+    "bad-rec": BAD_SCHEMA,
+    "num-rec": NUM_SCHEMA,
+    "badtype-rec": BADTYPE_SCHEMA,
+    "boolsub-rec": BOOLSUB_SCHEMA,
+    "tuple-rec": TUPLE_SCHEMA,
+    "pf-rec": PATTERNFROM_SCHEMA,
+    "ef-rec": ENUMFROM_SCHEMA,
+}
+
+
+def stop_the_clock(test: unittest.TestCase) -> None:
+    """Stamp every record the engine writes with SOME_TS until the test ends."""
+    stamp = unittest.mock.patch.object(entry, "ts_now", return_value=SOME_TS)
+    stamp.start()
+    test.addCleanup(stamp.stop)
+
+
+def a_ledger(test: unittest.TestCase, schemas: dict[str, dict] = LEDGER_SCHEMAS):
+    """Return an empty ledger in a project of its own, with the clock stopped.
+
+    The entry works on the project of the working directory, so the test works
+    in the ledger's: a real project's layout would otherwise reach every suite
+    that never passes --layout.
+    """
+    ledger = Ledger(a_folder(test), schemas)
+    stop_the_clock(test)
+    work_in(test, ledger.log.parent)
+    return ledger
 
 
 # Route fixtures use permissive schemas: route's own decisions are under test,
@@ -284,18 +316,10 @@ def a_slice_record(record_type, **fields):
     return record
 
 
-class RouteCase(HandoffCase):
-    def setUp(self):
-        super().setUp()
-        for name in PIPELINE_TYPES:
-            (self.schemas / f"{name}.schema.json").write_text(json.dumps(PERMISSIVE))
-
-    def route(self, *extra):
-        code, out, err = self.run_cli(
-            "route", "--file", str(self.log), "--schemas", str(self.schemas), *extra
-        )
-        self.assertEqual(code, 0, err)
-        return json.loads(out)
+def a_routed_ledger(test: unittest.TestCase) -> Ledger:
+    """Return an empty ledger that also takes every pipeline record type, whatever its fields."""
+    permissive = dict.fromkeys(PIPELINE_TYPES, PERMISSIVE)
+    return a_ledger(test, LEDGER_SCHEMAS | permissive)
 
 
 A_READABLE_BASELINE = Baseline(True, None)

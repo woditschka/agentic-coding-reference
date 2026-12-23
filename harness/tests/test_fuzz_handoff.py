@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from support import ANOTHER_SEED, SOME_COUNT, SOME_SEED
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _loader import ROOT, load
 
@@ -18,11 +20,8 @@ differential = load("differential", "differential.py")
 USAGE_EXIT = 2
 DAMAGED_LINE = "not json"
 FIRST_LEDGER = 0
-SOME_SEED = 7
-ANOTHER_SEED = 8
 SOME_LINE = 3
 SOME_KIND = "build-pass"
-SOME_COUNT = 3
 
 
 class Reproducibility(unittest.TestCase):

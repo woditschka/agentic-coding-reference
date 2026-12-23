@@ -19,6 +19,8 @@ from timing_events import PARENT, UNNAMED, Request, SessionSpan, ToolCall
 from vibe_sessions import WatchedRequest, vibe_reading
 from vibe_watch import JournalWatch
 
+from tests.folders import a_folder
+
 START = datetime.datetime(2026, 12, 19, 4, 0, 0, tzinfo=datetime.UTC)
 START_MS = int(START.timestamp() * 1000)
 ROOT = "11111111-2222-3333-4444-555555555555"
@@ -51,15 +53,10 @@ def tool_calls(reading: Any) -> list[ToolCall]:
     return [event for event in reading.events if isinstance(event, ToolCall)]
 
 
-class FolderCase(unittest.TestCase):
-    """A temporary folder the test owns."""
-
+class SessionRecordFiles(unittest.TestCase):
     def setUp(self) -> None:
-        self.folder = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.folder)
+        self.folder = a_folder(self)
 
-
-class SessionRecordFiles(FolderCase):
     def test_a_missing_file_yields_no_line(self) -> None:
         self.assertEqual(
             list(session_records.object_lines(self.folder / "none.jsonl")), []
@@ -143,7 +140,10 @@ def a_tool_use(use: str, name: str, **tool_input: str) -> dict[str, Any]:
     return {"type": "tool_use", "id": use, "name": name, "input": tool_input}
 
 
-class ClaudeTranscript(FolderCase):
+class ClaudeTranscript(unittest.TestCase):
+    def setUp(self) -> None:
+        self.folder = a_folder(self)
+
     def read(self, records: list[dict[str, Any]], name: str = "root.jsonl") -> Any:
         return claude_reading([write_lines(self.folder / name, records)])
 
@@ -270,7 +270,10 @@ def a_codex_usage(thread: str, when: float, output: int = 40) -> dict[str, Any]:
     return {"type": "token_usage_record", "timestamp": at(when), "payload": payload}
 
 
-class CodexThreadFile(FolderCase):
+class CodexThreadFile(unittest.TestCase):
+    def setUp(self) -> None:
+        self.folder = a_folder(self)
+
     def read(self, records: list[dict[str, Any]]) -> Any:
         return codex_reading([write_lines(self.folder / "rollout-a.jsonl", records)])
 
@@ -445,7 +448,10 @@ def a_journal_request(
     ]
 
 
-class VibeStore(FolderCase):
+class VibeStore(unittest.TestCase):
+    def setUp(self) -> None:
+        self.folder = a_folder(self)
+
     def session(self, name: str, entries: list[dict[str, Any]], **stated: str) -> Path:
         folder = self.folder / name
         (folder / "chunks").mkdir(parents=True)
@@ -761,11 +767,11 @@ class VibeStore(FolderCase):
         )
 
 
-class RunningJournal(FolderCase):
+class RunningJournal(unittest.TestCase):
     """A store with one session's journal folder, and a watch polled by the test."""
 
     def setUp(self) -> None:
-        super().setUp()
+        self.folder = a_folder(self)
         self.store = self.folder / "store"
         self.journal = self.store / ROOT / "journal"
         self.journal.mkdir(parents=True)

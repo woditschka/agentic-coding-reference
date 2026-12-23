@@ -73,11 +73,12 @@ from summarize import (
     waste_cell,
 )
 
+from tests.support import SOME_MODEL, UNMEASURED_VERSION
+
 SOME_VERSION = "v0.2.0"
 OLDER_VERSION = "v0.1.0"
 NEWER_VERSION = "v0.3.0"
 DEV_VERSION = "dev-abc1234"
-UNMEASURED_VERSION = "v9.9.9"
 SOME_TASK = "visit-edit"
 REFUSAL_TASK = "visit-cancel"
 SOME_FOLDER = f"runs/{SOME_VERSION}/2026-08-02-{SOME_TASK}-r1"
@@ -87,7 +88,6 @@ SOME_STARTED = "2026-08-02T10:00:00"
 SECOND_STARTED = "2026-08-03T10:00:00"
 SOME_COST = 3.0
 SOME_WALL = 600.0
-SOME_MODEL = "claude-opus-5"
 SOME_RUBRIC = "rubric-v1.md"
 OTHER_RUBRIC = "rubric-v2.md"
 SOME_DATE = "2026-08-07"

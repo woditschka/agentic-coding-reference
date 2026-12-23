@@ -9,12 +9,12 @@ from typing import Any
 import render_figure
 from render_figure import Cell, from_payload, render_figure as render
 
+from tests.support import SOME_MODEL, UNMEASURED_VERSION
+
 VERSIONS = ("v0.1.1", "v0.1.5", "v0.2.0")
 FIRST, MIDDLE, LATEST = VERSIONS
-UNMEASURED_VERSION = "v9.9.9"
 FEATURE_TASK = "a-task"
 REFUSAL_TASK = "r-task"
-SOME_MODEL = "claude-opus-5"
 OLD_MODELS = ["claude-opus-4-8", "claude-sonnet-4-6"]
 NEW_MODELS = ["claude-opus-5", "claude-sonnet-5"]
 SNAPSHOT_DATE = datetime.date(2026, 8, 21)

@@ -22,8 +22,8 @@ from changeset.git_facts import (
 
 from tests.built_repository import History, Repo
 from tests.folders import work_in
+from tests.support import SOME_GLOBS
 
-SOME_GLOBS = ("vendor/**", "gen/*.generated")
 A_MEMBER_PATH = "../product-api"
 A_MEMBER_PREFIX = f"{A_MEMBER_PATH}/"
 A_MEMBER_GLOB = f"{A_MEMBER_PREFIX}gen/**"

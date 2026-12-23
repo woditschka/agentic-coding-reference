@@ -23,6 +23,7 @@ from handoff.gates import MAX_ACCEPTANCE_CRITERIA
 from handoff.records import SHIPPED_AGENTS
 from handoff.routing import SILENT_REPEATS
 
+from tests.folders import a_folder, work_in
 from tests.support import (
     _HERE,
     _REPO_SCHEMAS,
@@ -32,9 +33,10 @@ from tests.support import (
     GOLDEN_RECORDS,
     SOME_REQ_ID,
     SOME_TS,
-    HandoffCase,
-    RouteCase,
+    Ledger,
+    a_ledger,
     a_record,
+    a_routed_ledger,
     a_slice_record,
     entry,
 )
@@ -51,48 +53,52 @@ DOC_REVIEWER = "doc-reviewer"
 A_PRD = "docs/prd.md"
 
 
-class AppendCanonicalForm(HandoffCase):
+class AppendCanonicalForm(unittest.TestCase):
+    def setUp(self):
+        self.ledger = a_ledger(self)
+
     def test_the_receipt_names_the_appended_line(self):
-        _, out, _ = self.append(a_record())
+        _, out, _ = self.ledger.append(a_record())
         self.assertEqual(out, "appended test-rec at line 1\n")
-        _, out, _ = self.append(a_record())
+        _, out, _ = self.ledger.append(a_record())
         self.assertEqual(out, "appended test-rec at line 2\n")
 
     def test_a_supplied_timestamp_is_overwritten(self):
-        code, _, err = self.append(a_record(ts="2020-01-01T00:00:00Z"))
+        code, _, err = self.ledger.append(a_record(ts="2020-01-01T00:00:00Z"))
         self.assertEqual(code, 0, err)
-        self.assertEqual(json.loads(self.log_lines()[0])["ts"], SOME_TS)
+        self.assertEqual(json.loads(self.ledger.log_lines()[0])["ts"], SOME_TS)
 
     def test_a_supplied_bad_timestamp_is_overwritten_before_validation(self):
-        code, _, err = self.append(a_record(ts="yesterday"))
+        code, _, err = self.ledger.append(a_record(ts="yesterday"))
         self.assertEqual(code, 0, err)
-        self.assertEqual(json.loads(self.log_lines()[0])["ts"], SOME_TS)
+        self.assertEqual(json.loads(self.ledger.log_lines()[0])["ts"], SOME_TS)
 
     def test_a_missing_timestamp_is_filled(self):
         record = a_record()
         del record["ts"]
-        code, _, err = self.append(record)
+        code, _, err = self.ledger.append(record)
         self.assertEqual(code, 0, err)
-        self.assertEqual(json.loads(self.log_lines()[0])["ts"], SOME_TS)
+        self.assertEqual(json.loads(self.ledger.log_lines()[0])["ts"], SOME_TS)
 
     def test_append_onto_truncated_tail_warns_and_lands_glued(self):
         # No pre-write repair: a reader cannot tell crash damage from a
         # concurrent write still landing, so the append lands on the damaged
         # line and validate blocks the log until it is repaired.
-        self.log.write_text(json.dumps(a_record()))
-        code, out, err = self.append(a_record(note="second"))
+        self.ledger.log.write_text(json.dumps(a_record()))
+        code, out, err = self.ledger.append(a_record(note="second"))
         self.assertEqual(code, 0)
         self.assertIn("truncated", err)
         self.assertIn("at line 1", out)
-        self.assertEqual(len(self.log_lines()), 1)
-        code, _, err = self.run_cli(
-            "validate", "--file", str(self.log), "--schemas", str(self.schemas)
-        )
+        self.assertEqual(len(self.ledger.log_lines()), 1)
+        code, _, err = self.ledger.run_on_log("validate")
         self.assertEqual(code, 1)
 
 
-class ReviewFeedbackAnchor(HandoffCase):
+class ReviewFeedbackAnchor(unittest.TestCase):
     """The review-anchor gate reaches append: the refusal names the fix and lands nothing."""
+
+    def setUp(self):
+        self.ledger = a_ledger(self)
 
     def _feedback(self):
         return {
@@ -110,15 +116,18 @@ class ReviewFeedbackAnchor(HandoffCase):
         return a_record("dispatch-start", author="test-reviewer", responding_to=[1])
 
     def test_a_re_review_without_its_dispatch_start_is_refused(self):
-        self.write_log(self._build_pass(), self._start(), self._build_pass())
-        code, _, err = self.append(self._feedback(), schemas=_REPO_SCHEMAS)
+        self.ledger.write_log(self._build_pass(), self._start(), self._build_pass())
+        code, _, err = self.ledger.append(self._feedback(), schemas=_REPO_SCHEMAS)
         self.assertEqual(code, 1)
         self.assertIn("no dispatch-start since the build-pass at line 3", err)
-        self.assertEqual(len(self.log_lines()), 3)
+        self.assertEqual(len(self.ledger.log_lines()), 3)
 
 
-class DesignSyncGate(HandoffCase):
+class DesignSyncGate(unittest.TestCase):
     """The design-sync gate reaches append: a malformed line in the log is skipped on the way."""
+
+    def setUp(self):
+        self.ledger = a_ledger(self)
 
     def _build_pass(self):
         return {
@@ -138,17 +147,20 @@ class DesignSyncGate(HandoffCase):
         )
 
     def test_a_prd_change_with_no_design_answer_is_refused(self):
-        self.write_log(self._prd_response())
-        with self.log.open("a", encoding="utf-8") as handle:
+        self.ledger.write_log(self._prd_response())
+        with self.ledger.log.open("a", encoding="utf-8") as handle:
             handle.write("not json\n")
-        code, _, err = self.append(self._build_pass(), schemas=_REPO_SCHEMAS)
+        code, _, err = self.ledger.append(self._build_pass(), schemas=_REPO_SCHEMAS)
         self.assertEqual(code, 1)
         self.assertIn(f"consultation-response at line 1, which changed {A_PRD}", err)
-        self.assertEqual(len(self.log_lines()), 2)
+        self.assertEqual(len(self.ledger.log_lines()), 2)
 
 
-class PrdEntryContract(HandoffCase):
+class PrdEntryContract(unittest.TestCase):
     """What the shipped prd-entry schema and the append gate ask of a requirement's contract."""
+
+    def setUp(self):
+        self.ledger = a_ledger(self)
 
     def _prd_entry(self, criteria=1, **fields):
         return a_record(
@@ -162,111 +174,120 @@ class PrdEntryContract(HandoffCase):
         )
 
     def test_a_prd_entry_naming_no_test_lands(self):
-        code, _, err = self.append(self._prd_entry(), schemas=_REPO_SCHEMAS)
+        code, _, err = self.ledger.append(self._prd_entry(), schemas=_REPO_SCHEMAS)
 
         self.assertEqual(code, 0, err)
 
     def test_a_prd_entry_over_the_criteria_maximum_is_refused_at_append(self):
         over = MAX_ACCEPTANCE_CRITERIA + 1
 
-        code, _, err = self.append(self._prd_entry(over), schemas=_REPO_SCHEMAS)
+        code, _, err = self.ledger.append(self._prd_entry(over), schemas=_REPO_SCHEMAS)
 
         self.assertEqual(code, 1)
         self.assertIn(f"carries {over} acceptance criteria", err)
-        self.assertFalse(self.log.exists())
+        self.assertFalse(self.ledger.log.exists())
 
     def test_a_recorded_prd_entry_over_the_maximum_still_validates(self):
         over = MAX_ACCEPTANCE_CRITERIA + 1
-        self.write_log(self._prd_entry(over, test_names=["aTest"]))
+        self.ledger.write_log(self._prd_entry(over, test_names=["aTest"]))
 
-        code, _, err = self.run_cli(
-            "validate", "--file", str(self.log), "--schemas", str(_REPO_SCHEMAS)
+        code, _, err = self.ledger.run_cli(
+            "validate", "--file", str(self.ledger.log), "--schemas", str(_REPO_SCHEMAS)
         )
 
         self.assertEqual(code, 0, err)
 
 
-class AppendValidation(HandoffCase):
+class AppendValidation(unittest.TestCase):
+    def setUp(self):
+        self.ledger = a_ledger(self)
+
     def test_a_record_type_that_differs_from_the_argument_is_rejected(self):
-        code, _, err = self.append(a_record(), rtype="strict-rec")
+        code, _, err = self.ledger.append(a_record(), rtype="strict-rec")
         self.assertEqual(code, 1)
         self.assertIn("does not match", err)
 
     def test_an_unknown_record_type_is_rejected_naming_the_known_ones(self):
-        code, _, err = self.append({"type": "nope"}, rtype="nope")
+        code, _, err = self.ledger.append({"type": "nope"}, rtype="nope")
         self.assertEqual(code, 1)
         self.assertIn("known types", err)
         self.assertIn("test-rec", err)
 
     def test_a_non_object_record_is_rejected(self):
-        code, _, err = self.run_cli(
+        code, _, err = self.ledger.run_cli(
             "append",
             "test-rec",
             "--file",
-            str(self.log),
+            str(self.ledger.log),
             "--schemas",
-            str(self.schemas),
+            str(self.ledger.schemas),
             stdin="[1, 2]",
         )
         self.assertEqual(code, 1)
         self.assertIn("JSON object", err)
 
 
-class EngineOnlyRecords(RouteCase):
+class EngineOnlyRecords(unittest.TestCase):
     """The records only an engine command writes, offered on the agent-facing append path."""
+
+    def setUp(self):
+        self.ledger = a_routed_ledger(self)
 
     def test_a_review_plan_authored_as_the_engine_is_refused(self):
         forged = a_slice_record(
             "review-plan", author="review-plan-engine", risk="low", roster=FLOOR[:1]
         )
 
-        code, _, err = self.append(forged)
+        code, _, err = self.ledger.append(forged)
 
         self.assertEqual(code, 1)
         self.assertIn("review-plan-engine", err)
-        self.assertFalse(self.log.exists())
+        self.assertFalse(self.ledger.log.exists())
 
     def test_the_planners_own_review_plan_is_accepted(self):
         plan = a_slice_record(
             "review-plan", author="review-planner", risk="low", roster=FLOOR[:1]
         )
 
-        code, _, err = self.append(plan)
+        code, _, err = self.ledger.append(plan)
 
         self.assertEqual(code, 0, err)
 
     def test_a_grader_features_record_is_refused(self):
         forged = a_slice_record("grader-features", author="change-grader", features={})
 
-        code, _, err = self.append(forged)
+        code, _, err = self.ledger.append(forged)
 
         self.assertEqual(code, 1)
         self.assertIn("grading.py extract", err)
-        self.assertFalse(self.log.exists())
+        self.assertFalse(self.ledger.log.exists())
 
 
-class AppendHardening(HandoffCase):
+class AppendHardening(unittest.TestCase):
+    def setUp(self):
+        self.ledger = a_ledger(self)
+
     def test_nan_on_stdin_is_rejected_before_any_write(self):
-        code, _, err = self.run_cli(
+        code, _, err = self.ledger.run_cli(
             "append",
             "test-rec",
             "--file",
-            str(self.log),
+            str(self.ledger.log),
             "--schemas",
-            str(self.schemas),
+            str(self.ledger.schemas),
             stdin='{"type": "test-rec", "extra": NaN}',
         )
         self.assertEqual(code, 1)
         self.assertIn("not valid JSON", err)
-        self.assertFalse(self.log.exists())
+        self.assertFalse(self.ledger.log.exists())
 
     def test_a_type_that_leads_out_of_the_schemas_folder_appends_nothing(self):
-        outside = self.schemas.parent / "elsewhere.schema.json"
+        outside = self.ledger.schemas.parent / "elsewhere.schema.json"
         outside.write_text(json.dumps({"type": "object"}))
-        code, _, err = self.append({"type": "../elsewhere"})
+        code, _, err = self.ledger.append({"type": "../elsewhere"})
         self.assertEqual(code, 1)
         self.assertIn("'../elsewhere' is not a record type name", err)
-        self.assertFalse(self.log.exists())
+        self.assertFalse(self.ledger.log.exists())
 
     def test_next_retry_warns_above_schema_maximum(self):
         retry_schema = {
@@ -275,45 +296,36 @@ class AppendHardening(HandoffCase):
                 "retry": {"type": "integer", "minimum": 1, "maximum": RETRY_MAX}
             },
         }
-        (self.schemas / "build-failure.schema.json").write_text(
-            json.dumps(retry_schema)
-        )
-        self.write_log(
+        self.ledger.write_schema("build-failure", retry_schema)
+        self.ledger.write_log(
             {"type": "design-block", "req_id": A_SLICE},
             *(
                 {"type": "build-failure", "req_id": A_SLICE, "retry": retry}
                 for retry in range(1, RETRY_MAX + 1)
             ),
         )
-        code, out, err = self.run_cli(
-            "next-retry",
-            "--req-id",
-            A_SLICE,
-            "--file",
-            str(self.log),
-            "--schemas",
-            str(self.schemas),
-        )
+        code, out, err = self.ledger.run_on_log("next-retry", "--req-id", A_SLICE)
         self.assertEqual(code, 0)
         self.assertEqual(out, f"{RETRY_MAX + 1}\n")
         self.assertIn("exceeds the schema maximum", err)
 
 
-class ValidateCommand(HandoffCase):
+class ValidateCommand(unittest.TestCase):
+    def setUp(self):
+        self.ledger = a_ledger(self)
+
     def validate(self):
-        return self.run_cli(
-            "validate", "--file", str(self.log), "--schemas", str(self.schemas)
-        )
+        return self.ledger.run_on_log("validate")
 
     def test_a_clean_log_reports_its_record_count(self):
-        self.append(a_record())
-        self.append({"type": "ref-rec", "facet": "skim"})
+        self.ledger.append(a_record())
+        self.ledger.append({"type": "ref-rec", "facet": "skim"})
         code, out, err = self.validate()
         self.assertEqual(code, 0, err)
         self.assertEqual(out, "2 records valid\n")
 
     def test_an_unknown_type_fails_naming_the_missing_schema(self):
-        self.write_log({"type": "mystery"})
+        self.ledger.write_log({"type": "mystery"})
         code, _, err = self.validate()
         self.assertEqual(code, 1)
         self.assertIn("no schema for record type 'mystery'", err)
@@ -324,51 +336,59 @@ class ValidateCommand(HandoffCase):
         self.assertIn("no handoff log", err)
 
 
-class QueryCommands(HandoffCase):
+class QueryCommands(unittest.TestCase):
+    def setUp(self):
+        self.ledger = a_ledger(self)
+
     def test_latest_returns_the_last_matching_record(self):
-        self.write_log(
+        self.ledger.write_log(
             {"type": "design-block", "req_id": A_SLICE, "verdict": "covered"},
             {"type": "design-block", "req_id": A_SLICE, "verdict": "minor"},
             {"type": "design-block", "req_id": ANOTHER_SLICE, "verdict": "new"},
         )
-        code, out, err = self.run_cli(
+        code, out, err = self.ledger.run_cli(
             "latest",
             "--type",
             "design-block",
             "--req-id",
             A_SLICE,
             "--file",
-            str(self.log),
+            str(self.ledger.log),
         )
         self.assertEqual(code, 0, err)
         self.assertEqual(json.loads(out)["verdict"], "minor")
 
     def test_the_with_line_flag_prefixes_the_line_number(self):
-        self.write_log({"type": "design-block", "req_id": A_SLICE})
-        code, out, _ = self.run_cli(
-            "latest", "--type", "design-block", "--with-line", "--file", str(self.log)
+        self.ledger.write_log({"type": "design-block", "req_id": A_SLICE})
+        code, out, _ = self.ledger.run_cli(
+            "latest",
+            "--type",
+            "design-block",
+            "--with-line",
+            "--file",
+            str(self.ledger.log),
         )
         self.assertEqual(code, 0)
         self.assertTrue(out.startswith("1\t"))
 
     def test_latest_without_a_match_exits_no_match(self):
-        self.write_log({"type": "design-block", "req_id": A_SLICE})
-        code, _, err = self.run_cli(
-            "latest", "--type", "build-pass", "--file", str(self.log)
+        self.ledger.write_log({"type": "design-block", "req_id": A_SLICE})
+        code, _, err = self.ledger.run_cli(
+            "latest", "--type", "build-pass", "--file", str(self.ledger.log)
         )
         self.assertEqual(code, NO_MATCH_EXIT)
         self.assertIn("no build-pass record", err)
 
     def test_latest_refuses_a_corrupt_log(self):
-        self.log.write_text("not json\n")
-        code, _, err = self.run_cli(
-            "latest", "--type", "design-block", "--file", str(self.log)
+        self.ledger.log.write_text("not json\n")
+        code, _, err = self.ledger.run_cli(
+            "latest", "--type", "design-block", "--file", str(self.ledger.log)
         )
         self.assertEqual(code, 1)
         self.assertIn("run validate", err)
 
     def test_next_retry_counts_after_latest_design_block(self):
-        self.write_log(
+        self.ledger.write_log(
             {"type": "design-block", "req_id": A_SLICE},
             {"type": "build-failure", "req_id": A_SLICE, "retry": 1},
             {"type": "build-failure", "req_id": ANOTHER_SLICE, "retry": 1},
@@ -376,33 +396,36 @@ class QueryCommands(HandoffCase):
             {"type": "design-block", "req_id": A_SLICE, "supersedes_record_at": 1},
             {"type": "build-failure", "req_id": A_SLICE, "retry": 1},
         )
-        code, out, err = self.run_cli(
-            "next-retry", "--req-id", A_SLICE, "--file", str(self.log)
+        code, out, err = self.ledger.run_cli(
+            "next-retry", "--req-id", A_SLICE, "--file", str(self.ledger.log)
         )
         self.assertEqual(code, 0, err)
         self.assertEqual(out, "2\n")
 
     def test_next_retry_without_a_design_block_exits_no_match(self):
-        self.write_log({"type": "build-failure", "req_id": A_SLICE, "retry": 1})
-        code, _, err = self.run_cli(
-            "next-retry", "--req-id", A_SLICE, "--file", str(self.log)
+        self.ledger.write_log({"type": "build-failure", "req_id": A_SLICE, "retry": 1})
+        code, _, err = self.ledger.run_cli(
+            "next-retry", "--req-id", A_SLICE, "--file", str(self.ledger.log)
         )
         self.assertEqual(code, NO_MATCH_EXIT)
         self.assertIn("no design-block", err)
 
 
-class ShowCommand(HandoffCase):
+class ShowCommand(unittest.TestCase):
+    def setUp(self):
+        self.ledger = a_ledger(self)
+
     def test_show_marks_an_unparseable_line(self):
-        self.log.write_text(json.dumps(a_record()) + "\nnot json\n")
-        code, out, _ = self.run_cli("show", "--file", str(self.log))
+        self.ledger.log.write_text(json.dumps(a_record()) + "\nnot json\n")
+        code, out, _ = self.ledger.run_cli("show", "--file", str(self.ledger.log))
         self.assertEqual(code, 0)
         self.assertIn("UNPARSEABLE", out)
         self.assertIn(f"test-rec · {SOME_REQ_ID}", out)
 
     def test_show_with_no_matching_record_says_so(self):
-        self.write_log({"type": "design-block", "req_id": A_SLICE})
-        code, out, _ = self.run_cli(
-            "show", "--type", "build-pass", "--file", str(self.log)
+        self.ledger.write_log({"type": "design-block", "req_id": A_SLICE})
+        code, out, _ = self.ledger.run_cli(
+            "show", "--type", "build-pass", "--file", str(self.ledger.log)
         )
         self.assertEqual(code, 0)
         self.assertIn("no matching records", out)
@@ -410,9 +433,9 @@ class ShowCommand(HandoffCase):
     def test_show_on_a_directory_at_the_log_path_fails_cleanly(self):
         # Every other reader degrades to the clean error form on a directory
         # at the log path; show follows instead of raising IsADirectoryError.
-        self.log.unlink(missing_ok=True)
-        self.log.mkdir()
-        code, _, err = self.run_cli("show", "--file", str(self.log))
+        self.ledger.log.unlink(missing_ok=True)
+        self.ledger.log.mkdir()
+        code, _, err = self.ledger.run_cli("show", "--file", str(self.ledger.log))
         self.assertNotEqual(code, 0)
         self.assertIn("cannot read", err)
         self.assertNotIn("Traceback", err)
@@ -420,11 +443,11 @@ class ShowCommand(HandoffCase):
     def test_show_never_emits_a_terminal_escape(self):
         # show prints an unparseable line raw and builds a header from record
         # fields; neither may carry an escape byte to the reader's terminal.
-        self.log.write_text(
+        self.ledger.log.write_text(
             json.dumps(a_record(type="test-rec")) + "\n"
             "raw \x1b]0;title\x07\x1b[2J line\n"
         )
-        code, out, _ = self.run_cli("show", "--file", str(self.log))
+        code, out, _ = self.ledger.run_cli("show", "--file", str(self.ledger.log))
         self.assertEqual(code, 0)
         self.assertNotIn("\x1b", out)
         self.assertIn("UNPARSEABLE", out)
@@ -437,37 +460,15 @@ class GoldenCanonicalBytes(unittest.TestCase):
     """The append path writes each golden record's exact bytes."""
 
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
-        stamp = unittest.mock.patch.object(entry, "ts_now", return_value=SOME_TS)
-        stamp.start()
-        self.addCleanup(stamp.stop)
-        (self.root / "scripts").mkdir()
-        (self.root / "scripts" / "layout.toml").write_text("", encoding="utf-8")
-        self.addCleanup(os.chdir, Path.cwd())
-        os.chdir(self.root)
+        self.ledger = a_ledger(self)
 
     def _append(self, rtype, record):
-        log = self.root / f"{rtype}.jsonl"
-        out, err = io.StringIO(), io.StringIO()
-        old_stdin = sys.stdin
-        sys.stdin = io.StringIO(json.dumps(record))
-        try:
-            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-                code = entry.main(
-                    [
-                        "append",
-                        rtype,
-                        "--file",
-                        str(log),
-                        "--schemas",
-                        str(_REPO_SCHEMAS),
-                    ]
-                )
-        finally:
-            sys.stdin = old_stdin
-        self.assertEqual(code, 0, err.getvalue())
+        log = self.ledger.log.with_name(f"{rtype}.jsonl")
+        paths = ("--file", str(log), "--schemas", str(_REPO_SCHEMAS))
+        code, _, err = self.ledger.run_cli(
+            "append", rtype, *paths, stdin=json.dumps(record)
+        )
+        self.assertEqual(code, 0, err)
         return log.read_bytes()
 
     def test_every_golden_type_resolves_to_a_schema(self):
@@ -494,28 +495,26 @@ class GoldenCanonicalBytes(unittest.TestCase):
                 self.assertEqual(write(rtype, record), expected)
 
 
-class AuditAutofixCommand(HandoffCase):
+class AuditAutofixCommand(unittest.TestCase):
     """audit-autofix and the design-block gate reach the command line over a real repository."""
 
     SOME_COMMIT_DATE = "2026-01-01T00:00:00Z"
 
     def setUp(self):
-        super().setUp()
-        self.repo = self.fresh_directory()
-        os.chdir(self.repo)
+        self.ledger = a_ledger(self)
+        self.repo = self.work_in_a_fresh_project()
         (self.repo / "docs" / "adr").mkdir(parents=True)
         (self.repo / A_DESIGN_DOC).write_text("design\n", encoding="utf-8")
         self.git("init", "-q")
         self.git("add", ".")
         self.git("commit", "-q", "-m", "init")
 
-    def fresh_directory(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.addCleanup(os.chdir, Path.cwd())
-        fresh = Path(tmp.name)
+    def work_in_a_fresh_project(self):
+        """Return an empty project folder, the process's own until the test ends."""
+        fresh = a_folder(self)
         (fresh / "scripts").mkdir()
         (fresh / "scripts" / "layout.toml").write_text("", encoding="utf-8")
+        work_in(self, fresh)
         return fresh
 
     def git(self, *argv):
@@ -534,7 +533,7 @@ class AuditAutofixCommand(HandoffCase):
         )
 
     def audit(self):
-        return self.run_cli("audit-autofix", "--file", str(self.log))
+        return self.ledger.run_cli("audit-autofix", "--file", str(self.ledger.log))
 
     def autofix_record(self, **over):
         new_content = "new text"
@@ -565,7 +564,7 @@ class AuditAutofixCommand(HandoffCase):
         (self.repo / A_DESIGN_DOC).write_text("edited\n", encoding="utf-8")
 
     def test_a_clean_log_and_clean_tree_pass(self):
-        self.write_log(self.autofix_record())
+        self.ledger.write_log(self.autofix_record())
         code, out, err = self.audit()
         self.assertEqual(code, 0, err)
         self.assertEqual(
@@ -578,7 +577,7 @@ class AuditAutofixCommand(HandoffCase):
         self.assertEqual(code, 0, err)
 
     def test_a_static_failure_reaches_stderr_with_its_line(self):
-        self.write_log(self.autofix_record(lines_changed=AUTOFIX_LINE_CAP + 1))
+        self.ledger.write_log(self.autofix_record(lines_changed=AUTOFIX_LINE_CAP + 1))
         code, _, err = self.audit()
         self.assertEqual(code, 1)
         self.assertIn(
@@ -587,31 +586,30 @@ class AuditAutofixCommand(HandoffCase):
 
     def test_an_uncovered_path_reaches_stderr(self):
         self.edit_design_doc()
-        self.write_log(a_slice_record("build-pass"))
+        self.ledger.write_log(a_slice_record("build-pass"))
         code, _, err = self.audit()
         self.assertEqual(code, 1)
         self.assertIn(f"{A_DESIGN_DOC}: uncommitted change with no covering", err)
 
     def test_a_dirty_log_fails_before_the_audit(self):
-        self.log.write_text("not json\n", encoding="utf-8")
+        self.ledger.log.write_text("not json\n", encoding="utf-8")
         code, _, err = self.audit()
         self.assertEqual(code, 1)
         self.assertIn("log is not clean", err)
 
     def test_the_unborn_note_reaches_stdout(self):
-        fresh = self.fresh_directory()
-        os.chdir(fresh)
+        fresh = self.work_in_a_fresh_project()
         self.git("init", "-q")
         (fresh / "docs").mkdir()
         (fresh / A_DESIGN_DOC).write_text("new\n", encoding="utf-8")
-        self.write_log(self.autofix_record())
+        self.ledger.write_log(self.autofix_record())
         code, out, err = self.audit()
         self.assertEqual(code, 0, err)
         self.assertIn("no commit yet", out)
 
     def test_no_repository_fails_closed(self):
-        os.chdir(self.fresh_directory())
-        self.write_log(self.autofix_record())
+        self.work_in_a_fresh_project()
+        self.ledger.write_log(self.autofix_record())
         code, _, err = self.audit()
         self.assertEqual(code, 1)
         self.assertIn("cannot read the git worktree state; the audit fails closed", err)
@@ -626,27 +624,27 @@ class AuditAutofixCommand(HandoffCase):
             "primary_paths": ["src/x.py"],
             **paths,
         }
-        return self.append(record, schemas=_REPO_SCHEMAS)
+        return self.ledger.append(record, schemas=_REPO_SCHEMAS)
 
     def test_a_design_block_append_refuses_an_unlisted_dirty_design_doc_path(self):
         self.edit_design_doc()
         code, _, err = self.append_design_block()
         self.assertEqual(code, 1)
         self.assertIn(A_DESIGN_DOC, err)
-        self.assertFalse(self.log.exists())
+        self.assertFalse(self.ledger.log.exists())
 
     def test_a_design_block_append_accepts_the_listed_path(self):
         self.edit_design_doc()
         code, _, err = self.append_design_block(supporting_paths=[A_DESIGN_DOC])
         self.assertEqual(code, 0, err)
-        self.assertEqual(len(self.log_lines()), 1)
+        self.assertEqual(len(self.ledger.log_lines()), 1)
 
     def test_a_design_block_append_on_a_dirty_log_is_refused(self):
-        self.log.write_text("not json\n", encoding="utf-8")
+        self.ledger.log.write_text("not json\n", encoding="utf-8")
         code, _, err = self.append_design_block()
         self.assertEqual(code, 1)
         self.assertIn("log is not clean — run validate", err)
-        self.assertEqual(self.log.read_text(encoding="utf-8"), "not json\n")
+        self.assertEqual(self.ledger.log.read_text(encoding="utf-8"), "not json\n")
 
 
 class AccountingDegradation(unittest.TestCase):
@@ -669,7 +667,7 @@ class AccountingDegradation(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr)
 
 
-class ConcurrentAppends(HandoffCase):
+class ConcurrentAppends(unittest.TestCase):
     """Lock-free appends from parallel writers land exactly once with exact receipts."""
 
     # A failure here means the host filesystem does not honor O_APPEND write
@@ -683,13 +681,16 @@ class ConcurrentAppends(HandoffCase):
     # the size class where atomicity is not free.
     MULTI_PAGE_PAD = "x" * 6000
 
+    def setUp(self):
+        self.ledger = a_ledger(self)
+
     def test_interleaved_descriptors_yield_exact_offsets(self):
         # Each lseek(SEEK_CUR) bounds its own write, so each prefix count
         # names that writer's true line.
         fd_a = os.open(
-            self.log, os.O_WRONLY | os.O_CREAT | os.O_APPEND, self.A_FILE_MODE
+            self.ledger.log, os.O_WRONLY | os.O_CREAT | os.O_APPEND, self.A_FILE_MODE
         )
-        fd_b = os.open(self.log, os.O_WRONLY | os.O_APPEND)
+        fd_b = os.open(self.ledger.log, os.O_WRONLY | os.O_APPEND)
         try:
             os.write(fd_a, b'{"one":1}\n')
             os.write(fd_b, b'{"two":2}\n')
@@ -698,14 +699,12 @@ class ConcurrentAppends(HandoffCase):
         finally:
             os.close(fd_a)
             os.close(fd_b)
-        raw = self.log.read_bytes()
+        raw = self.ledger.log.read_bytes()
         self.assertEqual(raw[:end_a].count(b"\n"), 1)
         self.assertEqual(raw[:end_b].count(b"\n"), 2)
 
     def test_parallel_appends_land_exactly_with_exact_receipts(self):
-        (self.schemas / "stress-rec.schema.json").write_text(
-            json.dumps({"type": "object", "required": ["type"]})
-        )
+        self.ledger.write_schema("stress-rec", {"type": "object", "required": ["type"]})
 
         def worker(w):
             pad = self.MULTI_PAGE_PAD if w % 2 else ""
@@ -724,11 +723,11 @@ class ConcurrentAppends(HandoffCase):
                         "append",
                         "stress-rec",
                         "--file",
-                        str(self.log),
+                        str(self.ledger.log),
                         "--schemas",
-                        str(self.schemas),
+                        str(self.ledger.schemas),
                         "--layout",
-                        str(self.layout),
+                        str(self.ledger.layout),
                     ],
                     input=json.dumps(record),
                     capture_output=True,
@@ -747,11 +746,9 @@ class ConcurrentAppends(HandoffCase):
             ]
 
         total = self.WORKERS * self.APPENDS
-        lines = self.log_lines()
+        lines = self.ledger.log_lines()
         self.assertEqual(len(lines), total)
-        code, _, err = self.run_cli(
-            "validate", "--file", str(self.log), "--schemas", str(self.schemas)
-        )
+        code, _, err = self.ledger.run_on_log("validate")
         self.assertEqual(code, 0, err)
         self.assertEqual(
             sorted(line_no for _, _, line_no in receipts), list(range(1, total + 1))
@@ -761,20 +758,20 @@ class ConcurrentAppends(HandoffCase):
             self.assertEqual((record["worker"], record["seq"]), (w, seq))
 
 
-class BuildPassPlanEngine(HandoffCase):
+class BuildPassPlanEngine(unittest.TestCase):
     """A build-pass append on the default ledger composes the review-plan engine, failing open."""
 
     def setUp(self):
-        super().setUp()
-        (self.schemas / "build-pass.schema.json").write_text(
-            json.dumps({"type": "object", "required": ["type", "req_id"]})
+        self.ledger = a_ledger(self)
+        self.ledger.write_schema(
+            "build-pass", {"type": "object", "required": ["type", "req_id"]}
         )
-        (self.schemas / "prd-entry.schema.json").write_text(
-            json.dumps({"type": "object", "required": ["type", "req_id"]})
+        self.ledger.write_schema(
+            "prd-entry", {"type": "object", "required": ["type", "req_id"]}
         )
         # Point the CLI's default ledger into the fixture, so an append
         # without --file (the runtime shape) lands here, not in the repo.
-        pin = unittest.mock.patch.object(entry, "DEFAULT_LOG", str(self.log))
+        pin = unittest.mock.patch.object(entry, "DEFAULT_LOG", str(self.ledger.log))
         pin.start()
         self.addCleanup(pin.stop)
 
@@ -782,11 +779,11 @@ class BuildPassPlanEngine(HandoffCase):
         with unittest.mock.patch.object(
             subprocess, "run", side_effect=spawn
         ) as spawned:
-            code, out, err = self.run_cli(
+            code, out, err = self.ledger.run_cli(
                 "append",
                 rtype,
                 "--schemas",
-                str(self.schemas),
+                str(self.ledger.schemas),
                 stdin=json.dumps({"type": rtype, "req_id": A_SLICE}),
             )
         return code, out, err, spawned
@@ -825,15 +822,15 @@ class BuildPassPlanEngine(HandoffCase):
         self.assertIn("falls back to the full battery", err)
 
     def test_a_file_redirected_append_never_spawns(self):
-        other = self.log.parent / "redirected.jsonl"
+        other = self.ledger.log.parent / "redirected.jsonl"
         with unittest.mock.patch.object(subprocess, "run") as spawned:
-            code, _, err = self.run_cli(
+            code, _, err = self.ledger.run_cli(
                 "append",
                 "build-pass",
                 "--file",
                 str(other),
                 "--schemas",
-                str(self.schemas),
+                str(self.ledger.schemas),
                 stdin=json.dumps({"type": "build-pass", "req_id": A_SLICE}),
             )
         self.assertEqual(0, code, err)
@@ -841,30 +838,32 @@ class BuildPassPlanEngine(HandoffCase):
         self.assertIn("redirected ledger", err)
         self.assertIn("falls back to the full battery", err)
 
-    def test_an_equivalent_spelling_of_the_default_still_spawns(self):
-        # `--file` naming the default ledger by another spelling is not a
-        # redirect: string equality alone would silently skip the engine.
-        spelled = self.log.parent / "." / self.log.name
+    def test_the_default_reached_through_a_symlinked_folder_still_spawns(self):
+        # Another path to the default ledger is not a redirect: a comparison
+        # of the spellings alone would silently skip the engine.
+        link = a_folder(self) / "project"
+        link.symlink_to(self.ledger.log.parent)
+        spelled = link / self.ledger.log.name
         ok = subprocess.CompletedProcess(
             [], 0, stdout=f"review-plan: appended low plan for {A_SLICE}\n", stderr=""
         )
         with unittest.mock.patch.object(
             subprocess, "run", side_effect=lambda *a, **k: ok
         ) as spawned:
-            code, _, err = self.run_cli(
+            code, _, err = self.ledger.run_cli(
                 "append",
                 "build-pass",
                 "--file",
                 str(spelled),
                 "--schemas",
-                str(self.schemas),
+                str(self.ledger.schemas),
                 stdin=json.dumps({"type": "build-pass", "req_id": A_SLICE}),
             )
         self.assertEqual(0, code, err)
         spawned.assert_called_once()
 
     def _owing_slice(self):
-        self.write_log({"type": "prd-entry", "req_id": A_SLICE})
+        self.ledger.write_log({"type": "prd-entry", "req_id": A_SLICE})
 
     def _check_then_plan(self, check):
         """Return a child double: the coverage check answers as given, the plan engine succeeds."""
@@ -900,22 +899,22 @@ class BuildPassPlanEngine(HandoffCase):
         self.assertIn("criterion 1 has neither tests nor a reason", err)
         self.assertIn("edge case 2 has neither tests nor a reason", err)
         self.assertIn("its coverage trace is incomplete", err)
-        self.assertEqual(len(self.log_lines()), 1)
+        self.assertEqual(len(self.ledger.log_lines()), 1)
 
     def test_a_redirected_ledger_is_gated_like_the_default(self):
-        other = self.log.parent / "redirected.jsonl"
+        other = self.ledger.log.parent / "redirected.jsonl"
         other.write_text(json.dumps({"type": "prd-entry", "req_id": A_SLICE}) + "\n")
         gaps = subprocess.CompletedProcess(
             [], entry.TRACE_GAPS_EXIT, stdout="", stderr="coverage-check: a gap\n"
         )
         with unittest.mock.patch.object(subprocess, "run", return_value=gaps):
-            code, _, err = self.run_cli(
+            code, _, err = self.ledger.run_cli(
                 "append",
                 "build-pass",
                 "--file",
                 str(other),
                 "--schemas",
-                str(self.schemas),
+                str(self.ledger.schemas),
                 stdin=json.dumps({"type": "build-pass", "req_id": A_SLICE}),
             )
 
@@ -933,7 +932,7 @@ class BuildPassPlanEngine(HandoffCase):
 
         self.assertEqual(1, code)
         self.assertIn("the coverage check could not run: no interpreter", err)
-        self.assertEqual(len(self.log_lines()), 1)
+        self.assertEqual(len(self.ledger.log_lines()), 1)
 
     def test_a_check_that_times_out_refuses_the_build_pass(self):
         self._owing_slice()
@@ -946,7 +945,7 @@ class BuildPassPlanEngine(HandoffCase):
         self.assertEqual(1, code)
         self.assertIn("the coverage check could not run", err)
         self.assertIn("timed out", err)
-        self.assertEqual(len(self.log_lines()), 1)
+        self.assertEqual(len(self.ledger.log_lines()), 1)
 
     def test_a_check_that_crashes_is_reported_as_not_run_with_its_last_lines(self):
         self._owing_slice()
@@ -962,17 +961,17 @@ class BuildPassPlanEngine(HandoffCase):
         self.assertIn("the coverage check could not run", err)
         self.assertIn("layout.toml: broken", err)
         self.assertNotIn("its coverage trace is incomplete", err)
-        self.assertEqual(len(self.log_lines()), 1)
+        self.assertEqual(len(self.ledger.log_lines()), 1)
 
     def test_an_unclean_req_id_on_an_owing_slice_is_refused_before_any_child(self):
         unclean = "--flag"
-        self.write_log({"type": "prd-entry", "req_id": unclean})
+        self.ledger.write_log({"type": "prd-entry", "req_id": unclean})
         with unittest.mock.patch.object(subprocess, "run") as spawned:
-            code, _, err = self.run_cli(
+            code, _, err = self.ledger.run_cli(
                 "append",
                 "build-pass",
                 "--schemas",
-                str(self.schemas),
+                str(self.ledger.schemas),
                 stdin=json.dumps({"type": "build-pass", "req_id": unclean}),
             )
 
@@ -1009,11 +1008,11 @@ class BuildPassPlanEngine(HandoffCase):
         for req in (f"{A_SLICE}\n", "--flag", f"{A_SLICE} extra", A_NON_STRING):
             with self.subTest(req=req):
                 with unittest.mock.patch.object(subprocess, "run") as spawned:
-                    code, out, err = self.run_cli(
+                    code, out, err = self.ledger.run_cli(
                         "append",
                         "build-pass",
                         "--schemas",
-                        str(self.schemas),
+                        str(self.ledger.schemas),
                         stdin=json.dumps({"type": "build-pass", "req_id": req}),
                     )
                 self.assertEqual(0, code, err)
@@ -1040,21 +1039,27 @@ class BuildPassPlanEngine(HandoffCase):
         self.assertNotIn("\x1b", err)
 
 
-class ViewCommand(HandoffCase):
+class ViewCommand(unittest.TestCase):
     """The view subcommand's wiring: flags, environment, layout, and the transcript overlay."""
 
     def setUp(self):
-        super().setUp()
+        self.ledger = a_ledger(self)
         # An empty projects tree keeps the cost overlay independent of the host.
         patcher = unittest.mock.patch.dict(
-            os.environ, {"CLAUDE_PROJECTS_ROOT": str(self.log.parent / "no-projects")}
+            os.environ,
+            {"CLAUDE_PROJECTS_ROOT": str(self.ledger.log.parent / "no-projects")},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
 
     def view(self, *extra):
-        return self.run_cli(
-            "view", "--file", str(self.log), "--layout", str(self.layout), *extra
+        return self.ledger.run_cli(
+            "view",
+            "--file",
+            str(self.ledger.log),
+            "--layout",
+            str(self.ledger.layout),
+            *extra,
         )
 
     def a_routine_slice(self):
@@ -1090,20 +1095,26 @@ class ViewCommand(HandoffCase):
         self.assertIn("no handoff log", out)
 
     def test_the_color_flag_forces_ansi_through_a_pipe(self):
-        self.write_log(a_slice_record("prd-entry", title="t"))
+        self.ledger.write_log(a_slice_record("prd-entry", title="t"))
         with unittest.mock.patch.dict(os.environ, {"NO_COLOR": "1"}):
             code, out, err = self.view("--color")
         self.assertEqual(code, 0, err)
         self.assertIn("\x1b[", out)
 
     def test_color_follows_the_tty_unless_no_color_is_set(self):
-        self.write_log(a_slice_record("prd-entry", title="T"))
+        self.ledger.write_log(a_slice_record("prd-entry", title="T"))
 
         class Tty(io.StringIO):
             def isatty(self):
                 return True
 
-        argv = ["view", "--file", str(self.log), "--layout", str(self.layout)]
+        argv = [
+            "view",
+            "--file",
+            str(self.ledger.log),
+            "--layout",
+            str(self.ledger.layout),
+        ]
         with unittest.mock.patch.dict(os.environ, {"NO_COLOR": "1"}):
             os.environ.pop("NO_COLOR")
             out = Tty()
@@ -1117,29 +1128,31 @@ class ViewCommand(HandoffCase):
             self.assertNotIn("\x1b[", out.getvalue())
 
     def test_color_and_no_color_are_mutually_exclusive(self):
-        self.write_log(a_slice_record("prd-entry", title="t"))
+        self.ledger.write_log(a_slice_record("prd-entry", title="t"))
         code, _, err = self.view("--color", "--no-color")
         self.assertEqual(code, USAGE_EXIT)
         self.assertIn("not allowed with", err)
 
     def test_markdown_and_a_color_flag_are_mutually_exclusive(self):
-        self.write_log(a_slice_record("prd-entry", title="t"))
+        self.ledger.write_log(a_slice_record("prd-entry", title="t"))
         for flag in ("--color", "--no-color"):
             code, _, err = self.view("--markdown", flag)
             self.assertEqual(code, USAGE_EXIT)
             self.assertIn("not allowed with", err)
 
     def test_the_layout_turns_grading_off(self):
-        self.layout.write_text("[harness]\nauto_grade = false\n")
-        self.write_log(
+        self.ledger.layout.write_text("[harness]\nauto_grade = false\n")
+        self.ledger.write_log(
             a_slice_record("prd-entry", title="t"), a_slice_record("build-pass")
         )
         _, out, _ = self.view("--no-color")
         self.assertIn("grading disabled", out)
 
     def test_an_extra_reviewer_from_the_layout_gets_a_lane(self):
-        self.layout.write_text('[harness]\nextra_reviewers = ["perf-reviewer"]\n')
-        self.write_log(
+        self.ledger.layout.write_text(
+            '[harness]\nextra_reviewers = ["perf-reviewer"]\n'
+        )
+        self.ledger.write_log(
             a_slice_record(
                 "review-feedback",
                 author="code-quality-reviewer",
@@ -1153,8 +1166,8 @@ class ViewCommand(HandoffCase):
         )
 
     def test_a_malformed_layout_roster_falls_back_to_the_floor(self):
-        self.layout.write_text('[harness]\nextra_reviewers = "oops"\n')
-        self.write_log(
+        self.ledger.layout.write_text('[harness]\nextra_reviewers = "oops"\n')
+        self.ledger.write_log(
             a_slice_record("review-feedback", verdict="approved", findings=[])
         )
         code, out, _ = self.view("--no-color")
@@ -1162,21 +1175,21 @@ class ViewCommand(HandoffCase):
         self.assertIn("code-quality", out)
 
     def test_an_unparseable_layout_fails_closed(self):
-        self.layout.write_text("[harness\n")
-        self.write_log(a_slice_record("prd-entry", title="t"))
+        self.ledger.layout.write_text("[harness\n")
+        self.ledger.write_log(a_slice_record("prd-entry", title="t"))
         code, _, err = self.view("--no-color")
         self.assertEqual(code, 1)
         self.assertIn("cannot be parsed", err)
 
     def test_the_routine_window_of_a_rated_slice_is_annotated(self):
-        self.write_log(*self.a_routine_slice())
+        self.ledger.write_log(*self.a_routine_slice())
         code, out, err = self.view("--no-color")
         self.assertEqual(code, 0, err)
         self.assertIn("(implementer · routine)", out)
         self.assertIn("(implementer)  ", out)
 
     def test_a_routine_rated_initial_is_annotated(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record(
                 "design-block", verdict="covered", implementation_effort="routine"
             ),
@@ -1192,24 +1205,24 @@ class ViewCommand(HandoffCase):
             self.a_routine_slice()
         )
         del design["implementation_effort"]
-        self.write_log(design, dispatch, build, review, fix_dispatch, fix_build)
+        self.ledger.write_log(design, dispatch, build, review, fix_dispatch, fix_build)
         _, out, _ = self.view("--no-color")
         self.assertNotIn("· routine", out)
 
     def test_an_unknown_req_id_exits_no_match_through_main(self):
-        self.write_log(a_slice_record("prd-entry", title="T"))
+        self.ledger.write_log(a_slice_record("prd-entry", title="T"))
         code, out, _ = self.view("--no-color", "--req-id", AN_UNKNOWN_SLICE)
         self.assertEqual(code, NO_MATCH_EXIT)
         self.assertIn(f"no records for {AN_UNKNOWN_SLICE}", out)
 
     def test_markdown_renders_the_selected_slice(self):
-        self.write_log(a_slice_record("prd-entry", title="T"))
+        self.ledger.write_log(a_slice_record("prd-entry", title="T"))
         code, out, err = self.view("--markdown", "--req-id", A_SLICE)
         self.assertEqual(code, 0, err)
         self.assertIn(f"### {A_SLICE} — T", out)
 
     def test_a_dirty_log_renders_with_the_parse_errors_as_a_footer(self):
-        self.log.write_text(
+        self.ledger.log.write_text(
             json.dumps(a_slice_record("prd-entry", title="T")) + "\nnot json\n"
         )
         code, out, _ = self.view("--no-color")
@@ -1219,22 +1232,22 @@ class ViewCommand(HandoffCase):
 
     def test_a_recorded_window_map_outranks_the_derivation(self):
         design, dispatch, build = self.a_routine_slice()[:3]
-        self.write_log(design, dispatch, build)
-        recorded = self.log.parent / "windows.json"
+        self.ledger.write_log(design, dispatch, build)
+        recorded = self.ledger.log.parent / "windows.json"
         recorded.write_text(json.dumps({"2": "feature-implementer-routine"}))
         _, out, _ = self.view("--no-color", "--window-tiers", str(recorded))
         self.assertIn("(implementer · routine)", out)
 
     def test_an_empty_recorded_map_marks_nothing(self):
-        self.write_log(*self.a_routine_slice())
-        recorded = self.log.parent / "windows.json"
+        self.ledger.write_log(*self.a_routine_slice())
+        recorded = self.ledger.log.parent / "windows.json"
         recorded.write_text("{}")
         _, out, _ = self.view("--no-color", "--window-tiers", str(recorded))
         self.assertNotIn("· routine", out)
 
     def test_a_malformed_recorded_map_fails_closed(self):
-        self.write_log(*self.a_routine_slice())
-        recorded = self.log.parent / "windows.json"
+        self.ledger.write_log(*self.a_routine_slice())
+        recorded = self.ledger.log.parent / "windows.json"
         recorded.write_text(json.dumps({"2": "feature-implementer-fast"}))
         code, _, err = self.view("--no-color", "--window-tiers", str(recorded))
         self.assertEqual(code, 1)
@@ -1243,7 +1256,7 @@ class ViewCommand(HandoffCase):
     def test_a_forged_tier_key_is_scrubbed(self):
         design, dispatch, build = self.a_routine_slice()[:3]
         dispatch["_tier"] = "routine"
-        self.write_log(design, dispatch, build)
+        self.ledger.write_log(design, dispatch, build)
         _, out, _ = self.view("--no-color")
         self.assertNotIn("· routine", out)
 
@@ -1259,7 +1272,7 @@ class ViewCommand(HandoffCase):
 
     def _subagents_dir(self):
         slug = accounting.slug_for(str(Path.cwd()))
-        return self.log.parent / "projects" / slug / "sess1" / "subagents"
+        return self.ledger.log.parent / "projects" / slug / "sess1" / "subagents"
 
     def _transcript(self, agent_id, agent_type, usage, ts):
         subagents = self._subagents_dir()
@@ -1279,9 +1292,10 @@ class ViewCommand(HandoffCase):
 
     def _view_with_projects(self):
         with unittest.mock.patch.dict(
-            os.environ, {"CLAUDE_PROJECTS_ROOT": str(self.log.parent / "projects")}
+            os.environ,
+            {"CLAUDE_PROJECTS_ROOT": str(self.ledger.log.parent / "projects")},
         ):
-            self.write_log(
+            self.ledger.write_log(
                 a_slice_record(
                     "dispatch-start",
                     author=IMPLEMENTER,
@@ -1348,23 +1362,28 @@ class ViewCommand(HandoffCase):
         self.assertIn(f"◷ {self.STEP_DURATION}", out)
 
 
-class RouteCommand(RouteCase):
+class RouteCommand(unittest.TestCase):
     """The route subcommand's wiring: the log's damage modes, the layout file, and the slice flag."""
 
+    def setUp(self):
+        self.ledger = a_routed_ledger(self)
+
     def test_a_missing_log_escalates_with_no_active_slice(self):
-        decision = self.route()
+        decision = self.ledger.route()
         self.assertEqual(decision["decision"], "escalate")
         self.assertEqual(decision["rule"], "no-active-slice")
 
     def test_an_empty_log_escalates_with_no_active_slice(self):
-        self.log.write_text("")
-        decision = self.route()
+        self.ledger.log.write_text("")
+        decision = self.ledger.route()
         self.assertEqual(decision["decision"], "escalate")
         self.assertEqual(decision["rule"], "no-active-slice")
 
     def test_a_dirty_log_blocks_with_the_parse_errors(self):
-        self.log.write_text(json.dumps(a_slice_record("prd-entry")) + "\ngarbage\n")
-        decision = self.route()
+        self.ledger.log.write_text(
+            json.dumps(a_slice_record("prd-entry")) + "\ngarbage\n"
+        )
+        decision = self.ledger.route()
         self.assertEqual(decision["decision"], "blocked")
         self.assertEqual(decision["rule"], "dirty-log")
         self.assertIn("line 2: invalid JSON (Expecting value)", decision["errors"][0])
@@ -1372,76 +1391,81 @@ class RouteCommand(RouteCase):
     def test_a_truncated_final_line_blocks(self):
         # An agent dying mid-append leaves no trailing newline; route refuses
         # to guess over it.
-        self.log.write_text(
+        self.ledger.log.write_text(
             json.dumps(a_slice_record("prd-entry")) + "\n" + '{"type": "desi'
         )
-        decision = self.route()
+        decision = self.ledger.route()
         self.assertEqual(decision["decision"], "blocked")
         self.assertEqual(decision["rule"], "dirty-log")
 
     def test_a_directory_at_the_log_path_blocks_with_exit_zero(self):
-        self.log.mkdir()
-        decision = self.route()
+        self.ledger.log.mkdir()
+        decision = self.ledger.route()
         self.assertEqual(decision["decision"], "blocked")
         self.assertEqual(decision["rule"], "dirty-log")
         self.assertIn("cannot read", decision["errors"][0])
 
     def test_an_unparseable_layout_blocks(self):
-        self.layout.write_text("[harness\nbroken = ")
-        self.write_log(a_slice_record("build-pass"))
-        decision = self.route("--layout", str(self.layout))
+        self.ledger.layout.write_text("[harness\nbroken = ")
+        self.ledger.write_log(a_slice_record("build-pass"))
+        decision = self.ledger.route("--layout", str(self.ledger.layout))
         self.assertEqual(decision["decision"], "blocked")
         self.assertEqual(decision["rule"], "layout-unreadable")
 
     def test_the_layout_file_reaches_the_router(self):
-        self.layout.write_text('[harness]\nextra_reviewers = ["perf-reviewer"]\n')
-        self.write_log(a_slice_record("build-pass"))
-        decision = self.route("--layout", str(self.layout))
+        self.ledger.layout.write_text(
+            '[harness]\nextra_reviewers = ["perf-reviewer"]\n'
+        )
+        self.ledger.write_log(a_slice_record("build-pass"))
+        decision = self.ledger.route("--layout", str(self.ledger.layout))
         self.assertEqual(decision["next"][-1], "perf-reviewer")
 
     def test_the_req_id_flag_selects_the_slice(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("prd-entry"),
             a_slice_record("prd-entry", req_id=ANOTHER_SLICE),
         )
-        decision = self.route("--req-id", A_SLICE)
+        decision = self.ledger.route("--req-id", A_SLICE)
         self.assertEqual(decision["req_id"], A_SLICE)
         self.assertEqual(decision["next"], ["system-design-expert"])
 
     def test_a_schema_gate_reads_the_schemas_directory(self):
         strict = {"type": "object", "required": ["type", "title"]}
-        (self.schemas / "prd-entry.schema.json").write_text(json.dumps(strict))
-        self.write_log(a_slice_record("prd-entry"))
-        decision = self.route()
+        self.ledger.write_schema("prd-entry", strict)
+        self.ledger.write_log(a_slice_record("prd-entry"))
+        decision = self.ledger.route()
         self.assertEqual(decision["rule"], "prd-gate-failed")
         self.assertIn("title", " ".join(decision["context"]["errors"]))
 
 
-class RecordedDecisions(RouteCase):
+class RecordedDecisions(unittest.TestCase):
     """route --record writes what it decided; the plain form writes nothing."""
+
+    def setUp(self):
+        self.ledger = a_routed_ledger(self)
 
     def decisions(self):
         return [
             json.loads(line)
-            for line in self.log_lines()
+            for line in self.ledger.log_lines()
             if json.loads(line)["type"] == "route-decision"
         ]
 
     def test_the_plain_form_appends_nothing(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("prd-entry", author="product-requirements-expert")
         )
 
-        self.route()
+        self.ledger.route()
 
         self.assertEqual(self.decisions(), [])
 
     def test_the_recording_form_appends_the_decision_it_prints(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("prd-entry", author="product-requirements-expert")
         )
 
-        printed = self.route("--record")
+        printed = self.ledger.route("--record")
 
         (recorded,) = self.decisions()
         self.assertEqual(recorded["rule"], printed["rule"])
@@ -1450,27 +1474,27 @@ class RecordedDecisions(RouteCase):
         self.assertEqual(recorded["basis"], 1)
 
     def test_a_repeated_dispatch_is_recorded_every_time(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("prd-entry", author="product-requirements-expert")
         )
 
-        self.route("--record")
-        self.route("--record")
+        self.ledger.route("--record")
+        self.ledger.route("--record")
 
         self.assertEqual(
             [d["rule"] for d in self.decisions()], ["prd-approved", "prd-approved"]
         )
 
     def test_a_dispatch_repeated_with_no_record_between_halts_on_the_fourth_call(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("prd-entry", author="product-requirements-expert")
         )
         for _ in range(3):
-            self.route("--record")
+            self.ledger.route("--record")
 
-        fourth = self.route("--record")
-        after_the_halt = self.log_lines()
-        fifth = self.route("--record")
+        fourth = self.ledger.route("--record")
+        after_the_halt = self.ledger.log_lines()
+        fifth = self.ledger.route("--record")
 
         self.assertEqual(fourth["decision"], "blocked")
         self.assertEqual(fourth["rule"], "dispatch-silent")
@@ -1482,25 +1506,25 @@ class RecordedDecisions(RouteCase):
             ["dispatch", "dispatch", "dispatch", "blocked"],
         )
         self.assertEqual(fifth["rule"], "halt-standing")
-        self.assertEqual(self.log_lines(), after_the_halt)
+        self.assertEqual(self.ledger.log_lines(), after_the_halt)
 
     def test_the_answered_silent_halt_lets_the_dispatch_be_recorded_again(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("prd-entry", author="product-requirements-expert")
         )
         for _ in range(3):
-            self.route("--record")
-        halt_line = self.route("--record")["context"]["halt_line"]
-        landed, _, err = self.append(an_answer(halt_line))
+            self.ledger.route("--record")
+        halt_line = self.ledger.route("--record")["context"]["halt_line"]
+        landed, _, err = self.ledger.append(an_answer(halt_line))
 
-        decision = self.route("--record")
+        decision = self.ledger.route("--record")
 
         self.assertEqual(landed, 0, err)
         self.assertEqual(decision["rule"], "prd-approved")
         self.assertEqual(self.decisions()[-1]["rule"], "prd-approved")
 
     def test_a_repeated_halt_that_does_not_stand_is_recorded_once(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("build-pass"),
             *[
                 a_slice_record(
@@ -1511,18 +1535,18 @@ class RecordedDecisions(RouteCase):
             a_slice_record("grader-verdict", author="change-grader", verdict="skim"),
         )
 
-        first = self.route("--record")
-        second = self.route("--record")
+        first = self.ledger.route("--record")
+        second = self.ledger.route("--record")
 
         self.assertEqual(first["rule"], "feature-complete")
         self.assertEqual(second["rule"], "feature-complete")
         self.assertEqual([d["rule"] for d in self.decisions()], ["feature-complete"])
 
     def test_a_repeated_judgment_is_recorded_once(self):
-        self.write_log(a_slice_record("design-block", verdict="refactor-first"))
+        self.ledger.write_log(a_slice_record("design-block", verdict="refactor-first"))
 
-        self.route("--record")
-        self.route("--record")
+        self.ledger.route("--record")
+        self.ledger.route("--record")
 
         self.assertEqual(
             [(d["decision"], d["rule"]) for d in self.decisions()],
@@ -1530,20 +1554,20 @@ class RecordedDecisions(RouteCase):
         )
 
     def test_a_halt_of_another_rule_after_a_recorded_one_is_recorded(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("prd-entry", author="product-requirements-expert"),
             a_slice_record("design-block", verdict="conflicting", escalations=["e"]),
         )
-        self.layout.write_text('[harness]\nextra_reviewers = "perf-reviewer"\n')
-        self.route("--record", "--layout", str(self.layout))
-        self.layout.write_text("")
+        self.ledger.layout.write_text('[harness]\nextra_reviewers = "perf-reviewer"\n')
+        self.ledger.route("--record", "--layout", str(self.ledger.layout))
+        self.ledger.layout.write_text("")
 
-        halt = self.route("--record", "--layout", str(self.layout))
+        halt = self.ledger.route("--record", "--layout", str(self.ledger.layout))
 
         self.assertEqual(
             [d["rule"] for d in self.decisions()], ["layout-invalid", "design-conflict"]
         )
-        self.assertEqual(halt["context"]["halt_line"], len(self.log_lines()))
+        self.assertEqual(halt["context"]["halt_line"], len(self.ledger.log_lines()))
 
     def test_the_owners_that_follow_are_recorded_beside_the_first(self):
         prd_finding = {
@@ -1558,7 +1582,7 @@ class RecordedDecisions(RouteCase):
             "description": "d",
             "severity": "critical",
         }
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("build-pass"),
             *[
                 a_slice_record(
@@ -1574,7 +1598,7 @@ class RecordedDecisions(RouteCase):
             ),
         )
 
-        printed = self.route("--record")
+        printed = self.ledger.route("--record")
 
         (recorded,) = self.decisions()
         self.assertEqual(printed["rule"], "process-findings")
@@ -1582,58 +1606,60 @@ class RecordedDecisions(RouteCase):
         self.assertEqual(recorded["then"], ["feature-implementer"])
 
     def test_a_decision_with_no_owner_to_follow_records_no_then(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("prd-entry", author="product-requirements-expert")
         )
 
-        self.route("--record")
+        self.ledger.route("--record")
 
         self.assertNotIn("then", self.decisions()[0])
 
     def test_a_decision_for_a_req_id_the_ledger_does_not_hold_is_not_recorded(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("prd-entry", author="product-requirements-expert")
         )
-        before = self.log_lines()
+        before = self.ledger.log_lines()
 
-        decision = self.route("--record", "--req-id", "REQ-Z-999")
+        decision = self.ledger.route("--record", "--req-id", "REQ-Z-999")
 
         self.assertEqual(decision["rule"], "unknown-req-id")
-        self.assertEqual(self.log_lines(), before)
+        self.assertEqual(self.ledger.log_lines(), before)
 
     def test_a_dirty_log_decision_is_not_recorded(self):
-        self.log.write_text(json.dumps(a_slice_record("prd-entry")) + "\ngarbage\n")
-        before = self.log.read_text()
+        self.ledger.log.write_text(
+            json.dumps(a_slice_record("prd-entry")) + "\ngarbage\n"
+        )
+        before = self.ledger.log.read_text()
 
-        decision = self.route("--record")
+        decision = self.ledger.route("--record")
 
         self.assertEqual(decision["rule"], "dirty-log")
-        self.assertEqual(self.log.read_text(), before)
+        self.assertEqual(self.ledger.log.read_text(), before)
 
     def test_a_recorded_decision_does_not_change_the_next_one(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("prd-entry", author="product-requirements-expert")
         )
-        before = self.route()
+        before = self.ledger.route()
 
-        self.route("--record")
+        self.ledger.route("--record")
 
-        self.assertEqual(self.route(), before)
+        self.assertEqual(self.ledger.route(), before)
 
     def test_a_halt_is_recorded_without_agents(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("prd-entry", author="product-requirements-expert"),
             a_slice_record("design-block", verdict="conflicting", escalations=["e"]),
         )
 
-        self.route("--record")
+        self.ledger.route("--record")
 
         (recorded,) = self.decisions()
         self.assertEqual(recorded["decision"], "blocked")
         self.assertNotIn("next", recorded)
 
     def test_an_agent_cannot_append_the_record(self):
-        code, _, err = self.append(
+        code, _, err = self.ledger.append(
             a_slice_record("route-decision", decision="dispatch", rule="override")
         )
 
@@ -1641,17 +1667,17 @@ class RecordedDecisions(RouteCase):
         self.assertIn("the engine's record", err)
 
     def test_an_unnamed_start_is_refused_and_a_named_one_lands(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("prd-entry", author="product-requirements-expert")
         )
-        self.route("--record")
+        self.ledger.route("--record")
 
-        refused, _, err = self.append(
+        refused, _, err = self.ledger.append(
             a_slice_record(
                 "dispatch-start", author="feature-implementer", responding_to=[1]
             )
         )
-        landed, _, _ = self.append(
+        landed, _, _ = self.ledger.append(
             a_slice_record(
                 "dispatch-start", author="system-design-expert", responding_to=[1]
             )
@@ -1662,17 +1688,13 @@ class RecordedDecisions(RouteCase):
         self.assertEqual(landed, 0)
 
     def test_an_override_is_recorded_and_lets_its_agent_start(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("prd-entry", author="product-requirements-expert")
         )
-        self.route("--record")
+        self.ledger.route("--record")
 
-        code, out, _ = self.run_cli(
+        code, out, _ = self.ledger.run_on_log(
             "route-override",
-            "--file",
-            str(self.log),
-            "--schemas",
-            str(self.schemas),
             "--req-id",
             A_SLICE,
             "--next",
@@ -1680,7 +1702,7 @@ class RecordedDecisions(RouteCase):
             "--reason",
             "the owner ordered a direct fix",
         )
-        landed, _, _ = self.append(
+        landed, _, _ = self.ledger.append(
             a_slice_record(
                 "dispatch-start", author="feature-implementer", responding_to=[1]
             )
@@ -1702,45 +1724,45 @@ def an_answer(halt_line, outcome="continue", **fields):
     return a_slice_record("human-decision", **{**base, **fields})
 
 
-class StandingHaltCommand(RouteCase):
+class StandingHaltCommand(unittest.TestCase):
     """A recorded halt prints the line its answer names, is recorded once, and takes one answer."""
 
     HALT_LINE = 3
 
     def setUp(self):
-        super().setUp()
-        self.write_log(
+        self.ledger = a_routed_ledger(self)
+        self.ledger.write_log(
             a_slice_record("prd-entry", author="product-requirements-expert"),
             a_slice_record("design-block", verdict="conflicting", escalations=["e"]),
         )
 
     def test_the_printed_halt_carries_the_line_just_written(self):
-        halt = self.route("--record")
+        halt = self.ledger.route("--record")
 
         self.assertEqual(halt["rule"], "design-conflict")
         self.assertEqual(halt["context"]["halt_line"], self.HALT_LINE)
-        self.assertEqual(len(self.log_lines()), self.HALT_LINE)
+        self.assertEqual(len(self.ledger.log_lines()), self.HALT_LINE)
 
     def test_the_plain_form_prints_no_halt_line(self):
-        halt = self.route()
+        halt = self.ledger.route()
 
         self.assertNotIn("halt_line", halt["context"])
 
     def test_a_standing_halt_is_not_recorded_a_second_time(self):
-        self.route("--record")
-        before = self.log_lines()
+        self.ledger.route("--record")
+        before = self.ledger.log_lines()
 
-        standing = self.route("--record")
+        standing = self.ledger.route("--record")
 
         self.assertEqual(standing["rule"], "halt-standing")
         self.assertEqual(standing["context"]["halt_line"], self.HALT_LINE)
-        self.assertEqual(self.log_lines(), before)
+        self.assertEqual(self.ledger.log_lines(), before)
 
     def test_an_answer_naming_the_halt_lands_and_is_then_named_by_the_router(self):
-        self.route("--record")
+        self.ledger.route("--record")
 
-        landed, _, err = self.append(an_answer(self.HALT_LINE))
-        answered = self.route("--record")
+        landed, _, err = self.ledger.append(an_answer(self.HALT_LINE))
+        answered = self.ledger.route("--record")
 
         self.assertEqual(landed, 0, err)
         self.assertEqual(answered["rule"], "halt-answered")
@@ -1748,46 +1770,46 @@ class StandingHaltCommand(RouteCase):
         self.assertNotIn("halt_line", answered["context"])
 
     def test_an_answer_naming_no_halt_is_refused(self):
-        self.route("--record")
-        before = self.log_lines()
+        self.ledger.route("--record")
+        before = self.ledger.log_lines()
 
-        code, _, err = self.append(an_answer(self.HALT_LINE - 1))
+        code, _, err = self.ledger.append(an_answer(self.HALT_LINE - 1))
 
         self.assertEqual(code, 1)
         self.assertIn("halt_line 2 names no recorded halt of REQ-A-001", err)
-        self.assertEqual(self.log_lines(), before)
+        self.assertEqual(self.ledger.log_lines(), before)
 
     def test_an_answer_before_any_halt_is_recorded_is_refused(self):
-        code, _, err = self.append(an_answer(self.HALT_LINE))
+        code, _, err = self.ledger.append(an_answer(self.HALT_LINE))
 
         self.assertEqual(code, 1)
         self.assertIn("names no recorded halt", err)
 
     def test_a_second_answer_to_an_answered_halt_is_refused(self):
-        self.route("--record")
-        self.append(an_answer(self.HALT_LINE))
-        before = self.log_lines()
+        self.ledger.route("--record")
+        self.ledger.append(an_answer(self.HALT_LINE))
+        before = self.ledger.log_lines()
 
-        code, _, err = self.append(an_answer(self.HALT_LINE))
+        code, _, err = self.ledger.append(an_answer(self.HALT_LINE))
 
         self.assertEqual(code, 1)
         self.assertIn("already has its answer", err)
-        self.assertEqual(self.log_lines(), before)
+        self.assertEqual(self.ledger.log_lines(), before)
 
     def test_an_answer_that_stops_lands_and_leaves_the_halt_standing(self):
-        self.route("--record")
+        self.ledger.route("--record")
 
-        landed, _, err = self.append(an_answer(self.HALT_LINE, outcome="stop"))
-        standing = self.route("--record")
+        landed, _, err = self.ledger.append(an_answer(self.HALT_LINE, outcome="stop"))
+        standing = self.ledger.route("--record")
 
         self.assertEqual(landed, 0, err)
         self.assertEqual(standing["rule"], "halt-standing")
         self.assertEqual(standing["context"]["halt_line"], self.HALT_LINE)
 
     def test_no_agent_starts_while_the_halt_stands(self):
-        self.route("--record")
+        self.ledger.route("--record")
 
-        code, _, err = self.append(
+        code, _, err = self.ledger.append(
             a_slice_record(
                 "dispatch-start", author="system-design-expert", responding_to=[1]
             )
@@ -1798,30 +1820,23 @@ class StandingHaltCommand(RouteCase):
         self.assertIn("report this refusal to root", err)
 
 
-class UnwritableLedger(RouteCase):
+class UnwritableLedger(unittest.TestCase):
     """The recording form prints its decision even when the record cannot be written."""
 
     def setUp(self):
-        super().setUp()
-        self.write_log(
+        self.ledger = a_routed_ledger(self)
+        self.ledger.write_log(
             a_slice_record("prd-entry", author="product-requirements-expert")
         )
 
     def record(self):
-        code, out, err = self.run_cli(
-            "route",
-            "--record",
-            "--file",
-            str(self.log),
-            "--schemas",
-            str(self.schemas),
-        )
+        code, out, err = self.ledger.run_on_log("route", "--record")
         return code, json.loads(out), err
 
     def test_a_read_only_ledger_still_prints_the_decision(self):
-        before = self.log.read_text()
-        self.log.chmod(0o444)
-        self.addCleanup(self.log.chmod, 0o644)
+        before = self.ledger.log.read_text()
+        self.ledger.log.chmod(0o444)
+        self.addCleanup(self.ledger.log.chmod, 0o644)
 
         code, decision, err = self.record()
 
@@ -1829,12 +1844,12 @@ class UnwritableLedger(RouteCase):
         self.assertEqual(decision["rule"], "prd-approved")
         self.assertIn("route-decision not recorded: cannot append to", err)
         self.assertNotIn("Traceback", err)
-        self.assertEqual(self.log.read_text(), before)
+        self.assertEqual(self.ledger.log.read_text(), before)
 
     def test_a_symlinked_ledger_still_prints_the_decision(self):
-        real = self.log.with_name("real.jsonl")
-        self.log.rename(real)
-        self.log.symlink_to(real)
+        real = self.ledger.log.with_name("real.jsonl")
+        self.ledger.log.rename(real)
+        self.ledger.log.symlink_to(real)
         before = real.read_text()
 
         code, decision, err = self.record()
@@ -1846,11 +1861,11 @@ class UnwritableLedger(RouteCase):
         self.assertEqual(real.read_text(), before)
 
     def test_a_halt_that_could_not_be_recorded_prints_no_halt_line(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("design-block", verdict="conflicting", escalations=["e"])
         )
-        self.log.chmod(0o444)
-        self.addCleanup(self.log.chmod, 0o644)
+        self.ledger.log.chmod(0o444)
+        self.addCleanup(self.ledger.log.chmod, 0o644)
 
         code, decision, _ = self.record()
 
@@ -1859,39 +1874,29 @@ class UnwritableLedger(RouteCase):
         self.assertNotIn("halt_line", decision["context"])
 
     def test_a_missing_decision_schema_still_prints_the_decision(self):
-        (self.schemas / "route-decision.schema.json").unlink()
-        before = self.log.read_text()
+        (self.ledger.schemas / "route-decision.schema.json").unlink()
+        before = self.ledger.log.read_text()
 
         code, decision, err = self.record()
 
         self.assertEqual(code, 0)
         self.assertEqual(decision["rule"], "prd-approved")
         self.assertIn("route-decision not recorded", err)
-        self.assertEqual(self.log.read_text(), before)
+        self.assertEqual(self.ledger.log.read_text(), before)
 
 
-class OverrideRefusals(RouteCase):
+class OverrideRefusals(unittest.TestCase):
     """route-override records only a named agent for a known slice with no unanswered halt, and says why."""
 
     def setUp(self):
-        super().setUp()
-        self.write_log(
+        self.ledger = a_routed_ledger(self)
+        self.ledger.write_log(
             a_slice_record("prd-entry", author="product-requirements-expert")
         )
 
     def override(self, req_id=A_SLICE, agents=("feature-implementer",), reason="why"):
-        return self.run_cli(
-            "route-override",
-            "--file",
-            str(self.log),
-            "--schemas",
-            str(self.schemas),
-            "--req-id",
-            req_id,
-            "--next",
-            *agents,
-            "--reason",
-            reason,
+        return self.ledger.run_on_log(
+            "route-override", "--req-id", req_id, "--next", *agents, "--reason", reason
         )
 
     def assert_refused(self, result, because):
@@ -1899,35 +1904,35 @@ class OverrideRefusals(RouteCase):
         self.assertEqual(code, 1)
         self.assertEqual(out, "")
         self.assertIn(f"override not recorded: {because}", err)
-        self.assertEqual(len(self.log_lines()), self.lines_before)
+        self.assertEqual(len(self.ledger.log_lines()), self.lines_before)
 
     def refused(self, because, **arguments):
-        self.lines_before = len(self.log_lines())
+        self.lines_before = len(self.ledger.log_lines())
         self.assert_refused(self.override(**arguments), because)
 
     def test_an_unanswered_halt_refuses_the_override(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("design-block", verdict="conflicting", escalations=["e"])
         )
-        self.route("--record")
+        self.ledger.route("--record")
 
         self.refused("the halt recorded at line 2 has no answer")
 
     def test_a_halt_the_human_stopped_on_refuses_the_override(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("design-block", verdict="conflicting", escalations=["e"])
         )
-        self.route("--record")
-        self.append(an_answer(2, outcome="stop"))
+        self.ledger.route("--record")
+        self.ledger.append(an_answer(2, outcome="stop"))
 
         self.refused("the halt recorded at line 2 has no answer")
 
     def test_an_answered_halt_lets_the_override_land(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("design-block", verdict="conflicting", escalations=["e"])
         )
-        self.route("--record")
-        self.append(an_answer(2))
+        self.ledger.route("--record")
+        self.ledger.append(an_answer(2))
 
         code, out, err = self.override(agents=("system-design-expert",))
 
@@ -1935,7 +1940,7 @@ class OverrideRefusals(RouteCase):
         self.assertIn("recorded override: dispatch system-design-expert", out)
 
     def test_another_slices_halt_does_not_refuse_the_override(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("prd-entry", author="product-requirements-expert"),
             a_slice_record(
                 "design-block",
@@ -1944,7 +1949,7 @@ class OverrideRefusals(RouteCase):
                 req_id=ANOTHER_SLICE,
             ),
         )
-        self.route("--record")
+        self.ledger.route("--record")
 
         code, _, err = self.override()
 
@@ -1979,7 +1984,7 @@ class OverrideRefusals(RouteCase):
                 self.assertEqual(code, 0, err)
 
     def test_a_reviewer_the_layout_adds_may_be_named(self):
-        self.layout.write_text(
+        self.ledger.layout.write_text(
             '[harness]\nextra_reviewers = ["api-contract-reviewer"]\n',
             encoding="utf-8",
         )
@@ -2010,7 +2015,7 @@ class OverrideRefusals(RouteCase):
         agents = Path(".claude/agents")
         agents.mkdir(parents=True)
         (agents / "README.md").write_text("x\n", encoding="utf-8")
-        (agents / "linked.md").symlink_to(self.layout)
+        (agents / "linked.md").symlink_to(self.ledger.layout)
         (agents / "folder.md").mkdir()
         for name in ("readme", "linked", "folder"):
             with self.subTest(name=name):
@@ -2040,13 +2045,9 @@ class OverrideRefusals(RouteCase):
     def test_a_layout_given_on_the_command_line_adds_no_agent(self):
         other = Path("other.toml")
         other.write_text('[harness]\nextra_reviewers = ["api-reviewer"]\n')
-        self.lines_before = len(self.log_lines())
-        result = self.run_cli(
+        self.lines_before = len(self.ledger.log_lines())
+        result = self.ledger.run_on_log(
             "route-override",
-            "--file",
-            str(self.log),
-            "--schemas",
-            str(self.schemas),
             "--layout",
             str(other),
             "--req-id",
@@ -2064,8 +2065,8 @@ class OverrideRefusals(RouteCase):
             ('[harness]\nextra_reviewers = "api-reviewer"\n', "extra_reviewers"),
         ):
             with self.subTest(text=text):
-                self.layout.write_text(text, encoding="utf-8")
-                self.lines_before = len(self.log_lines())
+                self.ledger.layout.write_text(text, encoding="utf-8")
+                self.lines_before = len(self.ledger.log_lines())
                 result = self.override(agents=("api-reviewer",))
                 self.assert_refused(result, "")
                 self.assertIn(cause, result[2])
@@ -2080,7 +2081,7 @@ class OverrideRefusals(RouteCase):
     def test_a_malformed_req_id_is_refused_even_when_the_ledger_holds_it(self):
         for req_id in ("REQ-a-001", "REQ-A-1", "REQ-A-001\n", "req"):
             with self.subTest(req_id=req_id):
-                self.write_log(a_slice_record("prd-entry", req_id=req_id))
+                self.ledger.write_log(a_slice_record("prd-entry", req_id=req_id))
 
                 self.refused("--req-id is not a requirement id", req_id=req_id)
 
@@ -2093,8 +2094,8 @@ class OverrideRefusals(RouteCase):
                 self.refused("--reason is empty", reason=reason)
 
     def test_an_override_the_ledger_cannot_take_exits_one(self):
-        self.log.chmod(0o444)
-        self.addCleanup(self.log.chmod, 0o644)
+        self.ledger.log.chmod(0o444)
+        self.addCleanup(self.ledger.log.chmod, 0o644)
 
         code, out, err = self.override()
 
@@ -2104,7 +2105,7 @@ class OverrideRefusals(RouteCase):
         self.assertNotIn("Traceback", err)
 
 
-class MalformedDecisionLines(RouteCase):
+class MalformedDecisionLines(unittest.TestCase):
     """A route-decision line whose strings are lists or numbers never crashes a command that reads the ledger."""
 
     SHAPES = (
@@ -2113,8 +2114,11 @@ class MalformedDecisionLines(RouteCase):
         {"decision": 7, "rule": "prd-approved", "next": ["system-design-expert"]},
     )
 
+    def setUp(self):
+        self.ledger = a_routed_ledger(self)
+
     def ledger_with(self, shape):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("prd-entry", author="product-requirements-expert"),
             a_slice_record("route-decision", author="route-engine", **shape),
         )
@@ -2124,7 +2128,7 @@ class MalformedDecisionLines(RouteCase):
             with self.subTest(shape=shape):
                 self.ledger_with(shape)
 
-                decision = self.route("--record")
+                decision = self.ledger.route("--record")
 
                 self.assertEqual(decision["rule"], "prd-approved")
                 self.assertEqual(decision["next"], ["system-design-expert"])
@@ -2134,7 +2138,7 @@ class MalformedDecisionLines(RouteCase):
             with self.subTest(shape=shape):
                 self.ledger_with(shape)
 
-                code, _, err = self.append(
+                code, _, err = self.ledger.append(
                     a_slice_record(
                         "dispatch-start",
                         author="system-design-expert",
@@ -2151,7 +2155,7 @@ class MalformedDecisionLines(RouteCase):
             with self.subTest(shape=shape):
                 self.ledger_with(shape)
 
-                code, _, err = self.append(an_answer(2))
+                code, _, err = self.ledger.append(an_answer(2))
 
                 self.assertEqual(code, 1)
                 self.assertIn("names no recorded halt", err)
@@ -2161,12 +2165,8 @@ class MalformedDecisionLines(RouteCase):
             with self.subTest(shape=shape):
                 self.ledger_with(shape)
 
-                code, _, err = self.run_cli(
+                code, _, err = self.ledger.run_on_log(
                     "route-override",
-                    "--file",
-                    str(self.log),
-                    "--schemas",
-                    str(self.schemas),
                     "--req-id",
                     A_SLICE,
                     "--next",
@@ -2182,31 +2182,27 @@ def real_schema(record_type):
     return json.loads((_REPO_SCHEMAS / f"{record_type}.schema.json").read_text())
 
 
-class RealDecisionSchemas(RouteCase):
+class RealDecisionSchemas(unittest.TestCase):
     """The records the route commands write, and the human's answer, hold against the shipped schemas."""
 
     SHIPPED = ("route-decision", "human-decision")
     LONGEST_REASON = 500
 
     def setUp(self):
-        super().setUp()
+        self.ledger = a_routed_ledger(self)
         for name in self.SHIPPED:
-            shutil.copy(_REPO_SCHEMAS / f"{name}.schema.json", self.schemas)
+            shutil.copy(_REPO_SCHEMAS / f"{name}.schema.json", self.ledger.schemas)
 
     def written(self, record_type):
-        records = [json.loads(line) for line in self.log_lines()]
+        records = [json.loads(line) for line in self.ledger.log_lines()]
         return [record for record in records if record["type"] == record_type]
 
     def assert_valid(self, record):
         self.assertEqual(validate_record(record, real_schema(record["type"])), [])
 
     def override(self, reason="the owner ordered a direct fix"):
-        return self.run_cli(
+        return self.ledger.run_on_log(
             "route-override",
-            "--file",
-            str(self.log),
-            "--schemas",
-            str(self.schemas),
             "--req-id",
             A_SLICE,
             "--next",
@@ -2216,31 +2212,31 @@ class RealDecisionSchemas(RouteCase):
         )
 
     def test_a_recorded_dispatch_is_valid(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("prd-entry", author="product-requirements-expert")
         )
 
-        self.route("--record")
+        self.ledger.route("--record")
 
         (recorded,) = self.written("route-decision")
         self.assertEqual(recorded["decision"], "dispatch")
         self.assert_valid(recorded)
 
     def test_a_recorded_halt_is_valid(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("design-block", verdict="conflicting", escalations=["e"])
         )
 
-        self.route("--record")
+        self.ledger.route("--record")
 
         (recorded,) = self.written("route-decision")
         self.assertEqual(recorded["decision"], "blocked")
         self.assert_valid(recorded)
 
     def test_a_recorded_judgment_is_valid(self):
-        self.write_log(a_slice_record("design-block", verdict="refactor-first"))
+        self.ledger.write_log(a_slice_record("design-block", verdict="refactor-first"))
 
-        self.route("--record")
+        self.ledger.route("--record")
 
         (recorded,) = self.written("route-decision")
         self.assertEqual(recorded["decision"], "escalate")
@@ -2261,7 +2257,7 @@ class RealDecisionSchemas(RouteCase):
                 "severity": "critical",
             },
         ]
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("build-pass"),
             *[
                 a_slice_record(
@@ -2277,14 +2273,14 @@ class RealDecisionSchemas(RouteCase):
             ),
         )
 
-        self.route("--record")
+        self.ledger.route("--record")
 
         (recorded,) = self.written("route-decision")
         self.assertEqual(recorded["then"], ["feature-implementer"])
         self.assert_valid(recorded)
 
     def test_a_recorded_override_is_valid(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("prd-entry", author="product-requirements-expert")
         )
 
@@ -2298,14 +2294,14 @@ class RealDecisionSchemas(RouteCase):
     def test_an_answer_of_each_outcome_is_valid(self):
         for outcome in ("continue", "stop"):
             with self.subTest(outcome=outcome):
-                self.write_log(
+                self.ledger.write_log(
                     a_slice_record(
                         "design-block", verdict="conflicting", escalations=["e"]
                     )
                 )
-                self.route("--record")
+                self.ledger.route("--record")
 
-                code, _, err = self.append(an_answer(2, outcome))
+                code, _, err = self.ledger.append(an_answer(2, outcome))
 
                 self.assertEqual(code, 0, err)
                 (answer,) = self.written("human-decision")
@@ -2313,7 +2309,7 @@ class RealDecisionSchemas(RouteCase):
                 self.assert_valid(answer)
 
     def test_an_override_reason_at_the_length_cap_lands_and_one_past_it_does_not(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("prd-entry", author="product-requirements-expert")
         )
 
@@ -2382,30 +2378,33 @@ class RealDecisionSchemas(RouteCase):
         self.assertIn("reason", errors[0])
 
     def test_an_append_refuses_an_answer_the_shipped_schema_refuses(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record("design-block", verdict="conflicting", escalations=["e"])
         )
-        self.route("--record")
-        before = self.log_lines()
+        self.ledger.route("--record")
+        before = self.ledger.log_lines()
         missing_outcome = an_answer(2)
         del missing_outcome["outcome"]
 
         for answer in (missing_outcome, an_answer(2, decision="   ")):
             with self.subTest(answer=answer):
-                code, _, _ = self.append(answer)
+                code, _, _ = self.ledger.append(answer)
 
                 self.assertEqual(code, 1)
-                self.assertEqual(self.log_lines(), before)
+                self.assertEqual(self.ledger.log_lines(), before)
 
 
-class TierCommand(RouteCase):
+class TierCommand(unittest.TestCase):
+    def setUp(self):
+        self.ledger = a_routed_ledger(self)
+
     def test_the_tier_command_prints_the_derivation(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record(
                 "design-block", verdict="covered", implementation_effort="routine"
             )
         )
-        code, out, err = self.run_cli("tier", "--file", str(self.log))
+        code, out, err = self.ledger.run_cli("tier", "--file", str(self.ledger.log))
         self.assertEqual(code, 0, err)
         derived = json.loads(out)
         self.assertEqual(derived["req_id"], A_SLICE)
@@ -2413,40 +2412,41 @@ class TierCommand(RouteCase):
         self.assertEqual(derived["reason"], "initial:rated-routine")
 
     def test_an_involved_rating_derives_the_base_initial(self):
-        self.write_log(
+        self.ledger.write_log(
             a_slice_record(
                 "design-block", verdict="covered", implementation_effort="involved"
             )
         )
-        code, out, err = self.run_cli("tier", "--file", str(self.log))
+        code, out, err = self.ledger.run_cli("tier", "--file", str(self.ledger.log))
         self.assertEqual(code, 0, err)
         derived = json.loads(out)
         self.assertEqual(derived["agent"], IMPLEMENTER)
         self.assertEqual(derived["reason"], "initial")
 
     def test_a_missing_log_reads_the_base_tier(self):
-        code, out, err = self.run_cli("tier", "--file", str(self.log))
+        code, out, err = self.ledger.run_cli("tier", "--file", str(self.ledger.log))
         self.assertEqual(code, 0, err)
         derived = json.loads(out)
         self.assertEqual(derived["agent"], IMPLEMENTER)
         self.assertEqual(derived["reason"], "no-records")
 
 
-class ValidateDispatchDiscipline(RouteCase):
+class ValidateDispatchDiscipline(unittest.TestCase):
+    def setUp(self):
+        self.ledger = a_routed_ledger(self)
+
     def validate(self):
-        return self.run_cli(
-            "validate", "--file", str(self.log), "--schemas", str(self.schemas)
-        )
+        return self.ledger.run_on_log("validate")
 
     def test_a_substantive_record_without_a_dispatch_start_warns(self):
-        self.write_log(a_slice_record("build-pass", author=IMPLEMENTER))
+        self.ledger.write_log(a_slice_record("build-pass", author=IMPLEMENTER))
         code, _, err = self.validate()
         self.assertEqual(code, 0, err)
         self.assertIn("no prior dispatch-start", err)
 
     def test_the_warning_sanitizes_agent_authored_fields(self):
         control_bytes = "\x1b]0;title\x07\x1b[31mtext\x1b[0m"
-        self.write_log(a_slice_record("build-pass", author=control_bytes))
+        self.ledger.write_log(a_slice_record("build-pass", author=control_bytes))
         code, _, err = self.validate()
         self.assertEqual(code, 0, err)
         self.assertIn("no prior dispatch-start", err)
@@ -2454,10 +2454,13 @@ class ValidateDispatchDiscipline(RouteCase):
         self.assertNotIn("\x07", err)
 
 
-class AppendRespondingTo(RouteCase):
+class AppendRespondingTo(unittest.TestCase):
+    def setUp(self):
+        self.ledger = a_routed_ledger(self)
+
     def test_a_dangling_pointer_is_rejected(self):
         # Append is the one moment the referent set is known.
-        code, _, err = self.append(
+        code, _, err = self.ledger.append(
             a_slice_record("dispatch-start", responding_to=[A_LINE_NO_LOG_HAS]),
             rtype="dispatch-start",
         )
@@ -2465,37 +2468,38 @@ class AppendRespondingTo(RouteCase):
         self.assertIn("non-existent log line", err)
 
     def test_an_unterminated_last_line_still_counts_as_a_referent(self):
-        self.log.write_text('{"a":1}\n{"b":2}\n{"c":3}', encoding="utf-8")
-        code, _, err = self.append(
+        self.ledger.log.write_text('{"a":1}\n{"b":2}\n{"c":3}', encoding="utf-8")
+        code, _, err = self.ledger.append(
             a_slice_record("dispatch-start", responding_to=[3]), rtype="dispatch-start"
         )
         self.assertEqual(code, 0, err)
 
 
-class DuplicateKeyFailClosed(RouteCase):
+class DuplicateKeyFailClosed(unittest.TestCase):
     """A log line with duplicate keys fails at parse, before any schema check."""
 
     DUP_LINE = '{"type": "prd-entry", "req_id": "REQ-A-001", "req_id": "REQ-A-002"}\n'
 
+    def setUp(self):
+        self.ledger = a_routed_ledger(self)
+
     def test_validate_reports_a_duplicate_key_as_a_parse_error(self):
-        self.log.write_text(self.DUP_LINE, encoding="utf-8")
-        code, _, err = self.run_cli(
-            "validate", "--file", str(self.log), "--schemas", str(self.schemas)
-        )
+        self.ledger.log.write_text(self.DUP_LINE, encoding="utf-8")
+        code, _, err = self.ledger.run_on_log("validate")
         self.assertEqual(code, 1)
         self.assertIn("invalid JSON", err)
         self.assertIn('duplicate key: "req_id"', err)
         self.assertNotIn("Traceback", err)
 
     def test_route_blocks_on_a_duplicate_key_line(self):
-        self.log.write_text(self.DUP_LINE, encoding="utf-8")
-        decision = self.route()
+        self.ledger.log.write_text(self.DUP_LINE, encoding="utf-8")
+        decision = self.ledger.route()
         self.assertEqual(decision["decision"], "blocked")
         self.assertEqual(decision["rule"], "dirty-log")
         self.assertIn('duplicate key: "req_id"', decision["errors"][0])
 
 
-class DuplicateKeyControlBytesSanitized(RouteCase):
+class DuplicateKeyControlBytesSanitized(unittest.TestCase):
     """A control byte in a duplicated key never reaches the terminal raw from any command."""
 
     # A key carrying ESC/BEL/CR, duplicated. The controls are escaped so the
@@ -2505,75 +2509,77 @@ class DuplicateKeyControlBytesSanitized(RouteCase):
         '"k\\u001b\\u0007\\u000dx": 2}\n'
     )
 
+    def setUp(self):
+        self.ledger = a_routed_ledger(self)
+
     def _assert_no_control_bytes(self, text):
         self.assertIn("duplicate key", text)
         for ch in ("\x1b", "\x07", "\r"):
             self.assertNotIn(ch, text)
 
     def test_validate_stderr_is_sanitized(self):
-        self.log.write_text(self.DUP, encoding="utf-8")
-        code, _, err = self.run_cli(
-            "validate", "--file", str(self.log), "--schemas", str(self.schemas)
-        )
+        self.ledger.log.write_text(self.DUP, encoding="utf-8")
+        code, _, err = self.ledger.run_on_log("validate")
         self.assertEqual(code, 1)
         self._assert_no_control_bytes(err)
 
     def test_append_stderr_is_sanitized(self):
-        code, _, err = self.run_cli(
+        code, _, err = self.ledger.run_cli(
             "append",
             "prd-entry",
             "--file",
-            str(self.log),
+            str(self.ledger.log),
             "--schemas",
-            str(self.schemas),
+            str(self.ledger.schemas),
             stdin=self.DUP.strip(),
         )
         self.assertEqual(code, 1)
         self._assert_no_control_bytes(err)
 
     def test_the_route_errors_entry_is_sanitized(self):
-        self.log.write_text(self.DUP, encoding="utf-8")
-        decision = self.route()
+        self.ledger.log.write_text(self.DUP, encoding="utf-8")
+        decision = self.ledger.route()
         self.assertEqual(decision["decision"], "blocked")
         self._assert_no_control_bytes(" ".join(decision.get("errors", [])))
 
 
-class NonUtf8Log(RouteCase):
+class NonUtf8Log(unittest.TestCase):
     """A non-UTF-8 byte in the log is a dirty-log parse error in every command, never a traceback."""
 
     BAD = b'{"type": "prd-entry", "req_id": "REQ-A-001"}\n\xff\xfe\n'
 
+    def setUp(self):
+        self.ledger = a_routed_ledger(self)
+
     def test_route_blocks_with_exit_zero(self):
-        self.log.write_bytes(self.BAD)
-        decision = self.route()
+        self.ledger.log.write_bytes(self.BAD)
+        decision = self.ledger.route()
         self.assertEqual(decision["decision"], "blocked")
         self.assertEqual(decision["rule"], "dirty-log")
         self.assertIn("not valid UTF-8", " ".join(decision.get("errors", [])))
 
     def test_validate_exits_one_cleanly(self):
-        self.log.write_bytes(self.BAD)
-        code, _, err = self.run_cli(
-            "validate", "--file", str(self.log), "--schemas", str(self.schemas)
-        )
+        self.ledger.log.write_bytes(self.BAD)
+        code, _, err = self.ledger.run_on_log("validate")
         self.assertEqual(code, 1)
         self.assertIn("not valid UTF-8", err)
         self.assertNotIn("Traceback", err)
 
     def test_view_renders_the_problem_footer_with_exit_zero(self):
-        self.log.write_bytes(self.BAD)
-        code, out, err = self.run_cli("view", "--file", str(self.log))
+        self.ledger.log.write_bytes(self.BAD)
+        code, out, err = self.ledger.run_cli("view", "--file", str(self.ledger.log))
         self.assertEqual(code, 0, err)
         self.assertIn("not valid UTF-8", out)
 
     def test_show_degrades_without_a_traceback(self):
-        self.log.write_bytes(self.BAD)
-        code, _, err = self.run_cli("show", "--file", str(self.log))
+        self.ledger.log.write_bytes(self.BAD)
+        code, _, err = self.ledger.run_cli("show", "--file", str(self.ledger.log))
         self.assertNotEqual(code, 0)
         self.assertIn("not valid UTF-8", err)
         self.assertNotIn("Traceback", err)
 
 
-class ScopeLockDelta(RouteCase):
+class ScopeLockDelta(unittest.TestCase):
     """The Non-Goals delta reaches the PRD gate through the command line over a real repository."""
 
     PRD = (
@@ -2584,10 +2590,8 @@ class ScopeLockDelta(RouteCase):
     )
 
     def setUp(self):
-        super().setUp()
-        self.root = self.log.parent
-        self.addCleanup(os.chdir, Path.cwd())
-        os.chdir(self.root)
+        self.ledger = a_routed_ledger(self)
+        self.root = self.ledger.log.parent
         (self.root / "docs").mkdir()
         (self.root / A_PRD).write_text(self.PRD, encoding="utf-8")
         for argv in (
@@ -2610,10 +2614,10 @@ class ScopeLockDelta(RouteCase):
         (self.root / A_PRD).write_text(
             self.PRD.replace("Changing a record", "Cancelling only"), encoding="utf-8"
         )
-        self.write_log(a_slice_record("prd-entry"))
+        self.ledger.write_log(a_slice_record("prd-entry"))
 
     def test_a_changed_row_reaches_gate_one(self):
-        decision = self.route()
+        decision = self.ledger.route()
         self.assertEqual(decision["rule"], "prd-gate-failed")
         self.assertIn("NG-5", " ".join(decision["context"]["errors"]))
 
@@ -2621,7 +2625,7 @@ class ScopeLockDelta(RouteCase):
         with unittest.mock.patch.object(
             subprocess, "run", side_effect=OSError("no git")
         ):
-            decision = self.route()
+            decision = self.ledger.route()
         self.assertEqual(decision["rule"], "prd-gate-failed")
         self.assertIn(
             f"cannot read the {A_PRD} scope-lock baseline",
@@ -2629,37 +2633,32 @@ class ScopeLockDelta(RouteCase):
         )
 
 
-class RecordedRefactorCase(RouteCase):
-    """A run that records its decisions, with the grading child answered as passed."""
+DESIGNER = "system-design-expert"
+PRODUCT = "product-requirements-expert"
+GRADER = "change-grader"
 
-    DESIGNER = "system-design-expert"
-    PRODUCT = "product-requirements-expert"
-    GRADER = "change-grader"
 
-    def setUp(self):
-        super().setUp()
-        # The grading child is a process boundary these routing scenarios do
-        # not exercise: every coverage check it asks for is answered as passed.
-        passed = subprocess.CompletedProcess([], 0, stdout="", stderr="")
-        spawn = subprocess.run
+class RecordedRun:
+    """A run that records its decisions: the steps its agents and its coordinator take on the ledger.
 
-        def answer(argv, **kwargs):
-            return passed if "coverage-check" in argv else spawn(argv, **kwargs)
+    A refused record, decision or order raises, so a scenario never plays on
+    past it. `start` returns the answer: whether an agent may start is what
+    some tests ask.
+    """
 
-        child = unittest.mock.patch.object(subprocess, "run", side_effect=answer)
-        child.start()
-        self.addCleanup(child.stop)
+    def __init__(self, ledger: Ledger) -> None:
+        self.ledger = ledger
 
     def record(self, record_type, req_id, **fields):
         raw = {"type": record_type, "req_id": req_id, "author": "tester", **fields}
-        code, _, err = self.append(raw)
-        self.assertEqual(code, 0, err)
+        self._land(self.ledger.append(raw))
 
     def decide(self, req_id):
-        return self.route("--record", "--req-id", req_id)
+        return self.ledger.route("--record", "--req-id", req_id)
 
     def start(self, author, req_id):
-        return self.append(
+        """Append an agent's dispatch-start and return what the engine answered."""
+        return self.ledger.append(
             {
                 "type": "dispatch-start",
                 "req_id": req_id,
@@ -2670,85 +2669,86 @@ class RecordedRefactorCase(RouteCase):
 
     def order(self, agent, req_id):
         """Record the coordinator's order of one agent for a requirement, off the table."""
-        code, _, err = self.run_cli(
-            "route-override",
-            "--req-id",
-            req_id,
-            "--next",
-            agent,
-            "--reason",
-            "the coordinator orders it",
-            "--file",
-            str(self.log),
-            "--schemas",
-            str(self.schemas),
-        )
-        self.assertEqual(code, 0, err)
+        order = ("--req-id", req_id, "--next", agent)
+        why = ("--reason", "the coordinator orders it")
+        self._land(self.ledger.run_on_log("route-override", *order, *why))
 
-    def ledger(self):
-        lines = self.log.read_text(encoding="utf-8").splitlines()
-        return [json.loads(line) for line in lines]
+    def records(self):
+        return [json.loads(line) for line in self.ledger.log_lines()]
 
     def resumes(self):
         """Return the req_id of every recorded refactor-resume decision, in ledger order."""
         return [
-            r["req_id"] for r in self.ledger() if r.get("rule") == "refactor-resume"
+            r["req_id"] for r in self.records() if r.get("rule") == "refactor-resume"
         ]
 
+    def _land(self, answer):
+        code, _, err = answer
+        if code != 0:
+            raise AssertionError(f"the engine refused the record: {err}")
 
-class RefactorResumeRecorded(RecordedRefactorCase):
+
+def a_recorded_run(test: unittest.TestCase) -> RecordedRun:
+    """Return a run on an empty ledger, with the grading child answered as passed.
+
+    The grading child is a process boundary these routing scenarios do not
+    exercise: every coverage check it asks for is answered as passed.
+    """
+    passed = subprocess.CompletedProcess([], 0, stdout="", stderr="")
+    spawn = subprocess.run
+
+    def answer(argv, **kwargs):
+        return passed if "coverage-check" in argv else spawn(argv, **kwargs)
+
+    child = unittest.mock.patch.object(subprocess, "run", side_effect=answer)
+    child.start()
+    test.addCleanup(child.stop)
+    return RecordedRun(a_routed_ledger(test))
+
+
+class RefactorResumeRecorded(unittest.TestCase):
     """A refactor sibling that completes hands the designer back to the original requirement, in a run that records its decisions."""
 
     ORIGINAL = "REQ-AA-001"
     SIBLING = "REQ-BB-001"
 
+    def setUp(self):
+        self.recorded = a_recorded_run(self)
+
     def a_completed_sibling(self):
         original, sibling = self.ORIGINAL, self.SIBLING
-        self.record("intake-decision", original, author="human")
-        self.record("prd-entry", original, author=self.PRODUCT)
-        self.decide(original)
-        self.assertEqual(self.start(self.DESIGNER, original)[0], 0)
-        self.record(
-            "design-block", original, author=self.DESIGNER, verdict="refactor-first"
+        self.recorded.record("intake-decision", original, author="human")
+        self.recorded.record("prd-entry", original, author=PRODUCT)
+        self.recorded.decide(original)
+        self.assertEqual(self.recorded.start(DESIGNER, original)[0], 0)
+        self.recorded.record(
+            "design-block", original, author=DESIGNER, verdict="refactor-first"
         )
-        self.record("prd-entry", sibling, author=self.DESIGNER)
-        self.decide(original)
-        self.decide(sibling)
-        code, _, err = self.run_cli(
-            "route-override",
-            "--req-id",
-            sibling,
-            "--next",
-            IMPLEMENTER,
-            "--reason",
-            "the coordinator orders the refactor slice first",
-            "--file",
-            str(self.log),
-            "--schemas",
-            str(self.schemas),
-        )
-        self.assertEqual(code, 0, err)
-        self.assertEqual(self.start(IMPLEMENTER, sibling)[0], 0)
-        self.record("build-pass", sibling, author=IMPLEMENTER)
-        self.decide(sibling)
+        self.recorded.record("prd-entry", sibling, author=DESIGNER)
+        self.recorded.decide(original)
+        self.recorded.decide(sibling)
+        self.recorded.order(IMPLEMENTER, sibling)
+        self.assertEqual(self.recorded.start(IMPLEMENTER, sibling)[0], 0)
+        self.recorded.record("build-pass", sibling, author=IMPLEMENTER)
+        self.recorded.decide(sibling)
         for reviewer in FLOOR:
-            self.assertEqual(self.start(reviewer, sibling)[0], 0)
-            self.record(
+            self.assertEqual(self.recorded.start(reviewer, sibling)[0], 0)
+            self.recorded.record(
                 "review-feedback",
                 sibling,
                 author=reviewer,
                 verdict="approved",
                 findings=[],
             )
-        self.decide(sibling)
-        self.assertEqual(self.start(self.GRADER, sibling)[0], 0)
-        self.record("grader-verdict", sibling, author=self.GRADER, verdict="skim")
+        self.recorded.decide(sibling)
+        self.assertEqual(self.recorded.start(GRADER, sibling)[0], 0)
+        self.recorded.record("grader-verdict", sibling, author=GRADER, verdict="skim")
 
     def test_the_designer_may_start_under_the_original_requirement(self):
         self.a_completed_sibling()
 
-        resume = self.decide(self.SIBLING)
-        code, _, err = self.start(self.DESIGNER, self.ORIGINAL)
+        resume = self.recorded.decide(self.SIBLING)
+        code, _, err = self.recorded.start(DESIGNER, self.ORIGINAL)
 
         self.assertEqual(resume["rule"], "refactor-resume")
         self.assertEqual(resume["context"]["original_req_id"], self.ORIGINAL)
@@ -2756,22 +2756,22 @@ class RefactorResumeRecorded(RecordedRefactorCase):
 
     def test_a_plain_route_after_the_resume_still_names_the_designer(self):
         self.a_completed_sibling()
-        self.decide(self.SIBLING)
+        self.recorded.decide(self.SIBLING)
 
-        again = self.route("--record")
-        code, _, err = self.start(self.DESIGNER, self.ORIGINAL)
+        again = self.recorded.ledger.route("--record")
+        code, _, err = self.recorded.start(DESIGNER, self.ORIGINAL)
 
         self.assertEqual(
             (again["rule"], again["req_id"]), ("refactor-resume", self.ORIGINAL)
         )
-        self.assertEqual(again["next"], [self.DESIGNER])
+        self.assertEqual(again["next"], [DESIGNER])
         self.assertEqual(code, 0, err)
 
     def test_the_originals_own_routing_resumes_once_the_sibling_closed(self):
         self.a_completed_sibling()
 
-        resume = self.decide(self.ORIGINAL)
-        code, _, err = self.start(self.DESIGNER, self.ORIGINAL)
+        resume = self.recorded.decide(self.ORIGINAL)
+        code, _, err = self.recorded.start(DESIGNER, self.ORIGINAL)
 
         self.assertEqual(resume["rule"], "refactor-resume")
         self.assertEqual(resume["context"]["refactor_req_id"], self.SIBLING)
@@ -2780,17 +2780,17 @@ class RefactorResumeRecorded(RecordedRefactorCase):
     def test_the_resume_is_recorded_under_the_original_alone(self):
         self.a_completed_sibling()
 
-        self.decide(self.SIBLING)
-        self.decide(self.SIBLING)
+        self.recorded.decide(self.SIBLING)
+        self.recorded.decide(self.SIBLING)
 
-        self.assertEqual(self.resumes(), [self.ORIGINAL, self.ORIGINAL])
+        self.assertEqual(self.recorded.resumes(), [self.ORIGINAL, self.ORIGINAL])
 
     def test_a_designer_that_stays_silent_halts_the_original_not_the_sibling(self):
         self.a_completed_sibling()
         for _ in range(SILENT_REPEATS):
-            self.decide(self.SIBLING)
+            self.recorded.decide(self.SIBLING)
 
-        halted = self.decide(self.SIBLING)
+        halted = self.recorded.decide(self.SIBLING)
 
         self.assertEqual(
             (halted["rule"], halted["req_id"]), ("dispatch-silent", self.ORIGINAL)
@@ -2798,33 +2798,33 @@ class RefactorResumeRecorded(RecordedRefactorCase):
 
     def test_the_original_waits_while_its_sibling_is_in_review(self):
         self.a_completed_sibling()
-        self.record("build-pass", self.SIBLING, author=IMPLEMENTER)
+        self.recorded.record("build-pass", self.SIBLING, author=IMPLEMENTER)
 
-        waiting = self.decide(self.ORIGINAL)
+        waiting = self.recorded.decide(self.ORIGINAL)
 
         self.assertEqual(waiting["rule"], "refactor-first")
 
     def test_the_sibling_closes_once_the_original_is_re_triaged(self):
         self.a_completed_sibling()
-        self.decide(self.SIBLING)
-        self.start(self.DESIGNER, self.ORIGINAL)
-        self.record(
-            "design-block", self.ORIGINAL, author=self.DESIGNER, verdict="covered"
+        self.recorded.decide(self.SIBLING)
+        self.assertEqual(self.recorded.start(DESIGNER, self.ORIGINAL)[0], 0)
+        self.recorded.record(
+            "design-block", self.ORIGINAL, author=DESIGNER, verdict="covered"
         )
 
-        closed = self.decide(self.SIBLING)
-        original = self.decide(self.ORIGINAL)
+        closed = self.recorded.decide(self.SIBLING)
+        original = self.recorded.decide(self.ORIGINAL)
 
         self.assertEqual(closed["rule"], "feature-complete")
         self.assertEqual(original["rule"], "design-approved")
 
     def test_the_resume_names_the_designer_under_no_other_requirement(self):
         self.a_completed_sibling()
-        self.record("intake-decision", "REQ-CC-001", author="human")
-        self.route("--record", "--req-id", "REQ-CC-001")
+        self.recorded.record("intake-decision", "REQ-CC-001", author="human")
+        self.recorded.ledger.route("--record", "--req-id", "REQ-CC-001")
 
-        self.decide(self.SIBLING)
-        code, _, _ = self.start(self.DESIGNER, "REQ-CC-001")
+        self.recorded.decide(self.SIBLING)
+        code, _, _ = self.recorded.start(DESIGNER, "REQ-CC-001")
 
         self.assertEqual(code, 1)
 
@@ -2847,7 +2847,7 @@ THE_THIRD_REFACTOR = "REQ-RC-001"
 GRADING_OFF = "[harness]\nauto_grade = false\n"
 
 
-class RefactorFirstFlow(RecordedRefactorCase):
+class RefactorFirstFlow(unittest.TestCase):
     """Whole refactor-first runs through the recording engine: a script of designer verdicts plays the agents.
 
     Each run follows every decision the engine records until each original
@@ -2857,7 +2857,7 @@ class RefactorFirstFlow(RecordedRefactorCase):
     """
 
     def setUp(self):
-        super().setUp()
+        self.recorded = a_recorded_run(self)
         self.verdicts = {}
         self.refactor_of = {}
         self.minted = 0
@@ -2869,28 +2869,28 @@ class RefactorFirstFlow(RecordedRefactorCase):
 
     def peek(self, req_id):
         """Return the requirement's decision without recording it."""
-        return self.route("--req-id", req_id)
+        return self.recorded.ledger.route("--req-id", req_id)
 
     def open(self, req_id):
         """Record the human's intake of a requirement and return its lane."""
-        self.record("intake-decision", req_id, author="human")
+        self.recorded.record("intake-decision", req_id, author="human")
         return [req_id]
 
     def play(self, agent, req_id):
         """Append what one dispatched agent writes for the requirement."""
-        self.assertEqual(self.start(agent, req_id)[0], 0)
-        if agent == self.DESIGNER:
+        self.assertEqual(self.recorded.start(agent, req_id)[0], 0)
+        if agent == DESIGNER:
             self.triage(req_id)
-        elif agent == self.PRODUCT:
-            self.record("prd-entry", req_id, author=agent)
-        elif agent == self.GRADER:
-            self.record("grader-verdict", req_id, author=agent, verdict="skim")
+        elif agent == PRODUCT:
+            self.recorded.record("prd-entry", req_id, author=agent)
+        elif agent == GRADER:
+            self.recorded.record("grader-verdict", req_id, author=agent, verdict="skim")
         elif agent in FLOOR:
-            self.record(
+            self.recorded.record(
                 "review-feedback", req_id, author=agent, verdict="approved", findings=[]
             )
         else:
-            self.record("build-pass", req_id, author=agent)
+            self.recorded.record("build-pass", req_id, author=agent)
 
     def triage(self, req_id):
         """Write the designer's next scripted verdict, with the sibling entry a refactor-first verdict carries."""
@@ -2899,36 +2899,36 @@ class RefactorFirstFlow(RecordedRefactorCase):
             return
         earlier = [
             line
-            for line, raw in enumerate(self.ledger(), 1)
+            for line, raw in enumerate(self.recorded.records(), 1)
             if raw["type"] == "design-block" and raw["req_id"] == req_id
         ]
         supersedes = {"supersedes_record_at": earlier[-1]} if earlier else {}
-        block = {"author": self.DESIGNER, "verdict": verdict, **supersedes}
+        block = {"author": DESIGNER, "verdict": verdict, **supersedes}
         if verdict != REFACTOR_FIRST:
-            self.record("design-block", req_id, **block)
+            self.recorded.record("design-block", req_id, **block)
             return
         self.minted += 1
         sibling = f"REQ-R{chr(ord('A') + self.minted - 1)}-001"
         self.refactor_of[req_id] = sibling
         plan = {"slice_of": self.refactor_plan} if self.refactor_plan else {}
-        entry = {"author": self.DESIGNER, **plan}
+        entry = {"author": DESIGNER, **plan}
         if self.held_entries is not None:
-            self.record("design-block", req_id, **block)
+            self.recorded.record("design-block", req_id, **block)
             self.held_entries.append(sibling)
         elif self.entry_first:
-            self.record("prd-entry", sibling, **entry)
-            self.record("design-block", req_id, **block)
+            self.recorded.record("prd-entry", sibling, **entry)
+            self.recorded.record("design-block", req_id, **block)
         else:
-            self.record("design-block", req_id, **block)
-            self.record("prd-entry", sibling, **entry)
+            self.recorded.record("design-block", req_id, **block)
+            self.recorded.record("prd-entry", sibling, **entry)
 
     def order_the_refactor(self, lane):
         """Play the coordinator on a refactor-first escalation: the sibling's first agent is ordered off the table."""
         sibling = self.refactor_of[lane[-1]]
         lane.append(sibling)
-        self.decide(sibling)
-        agent = self.DESIGNER if self.verdicts.get(sibling) else IMPLEMENTER
-        self.order(agent, sibling)
+        self.recorded.decide(sibling)
+        agent = DESIGNER if self.verdicts.get(sibling) else IMPLEMENTER
+        self.recorded.order(agent, sibling)
         self.play(agent, sibling)
 
     def step(self, lane, *, holds_the_wait=True):
@@ -2938,9 +2938,9 @@ class RefactorFirstFlow(RecordedRefactorCase):
             self.fail(f"no end within {STEP_BUDGET} decisions; latest {self.latest}")
         if holds_the_wait:
             self.assert_the_waits_hold(lane)
-        decision = self.decide(lane[-1])
+        decision = self.recorded.decide(lane[-1])
         agent_records = sum(
-            1 for raw in self.ledger() if raw["type"] != "route-decision"
+            1 for raw in self.recorded.records() if raw["type"] != "route-decision"
         )
         seen = (decision["req_id"], decision["rule"], agent_records)
         self.assertNotEqual(seen, self.latest, "the same decision with no new record")
@@ -2973,7 +2973,11 @@ class RefactorFirstFlow(RecordedRefactorCase):
 
     def built(self):
         """Return the requirement of every build-pass, in ledger order."""
-        return [raw["req_id"] for raw in self.ledger() if raw["type"] == "build-pass"]
+        return [
+            raw["req_id"]
+            for raw in self.recorded.records()
+            if raw["type"] == "build-pass"
+        ]
 
     def run_until_waiting(self, lane):
         """Play the lane until the coordinator has ordered its first refactor."""
@@ -2988,7 +2992,7 @@ class RefactorFirstFlow(RecordedRefactorCase):
 
     def run_until_graded(self, lane):
         """Play the lane until its first slice to be graded has its verdict."""
-        while "grader-verdict" not in [raw["type"] for raw in self.ledger()]:
+        while "grader-verdict" not in [raw["type"] for raw in self.recorded.records()]:
             self.step(lane)
 
     def run_to_the_end(self, *lanes, holds_the_wait=True):
@@ -3012,22 +3016,22 @@ class RefactorFirstFlow(RecordedRefactorCase):
 
         self.assertEqual(ended, {AN_ORIGINAL: "feature-complete"})
         self.assertEqual(self.built(), [THE_FIRST_REFACTOR, AN_ORIGINAL])
-        self.assertEqual(self.resumes(), [AN_ORIGINAL])
+        self.assertEqual(self.recorded.resumes(), [AN_ORIGINAL])
 
     def test_a_verdict_emitted_again_before_the_refactor_closes_still_completes(self):
         self.verdicts = {AN_ORIGINAL: [REFACTOR_FIRST, COVERED]}
         lane = self.open(AN_ORIGINAL)
         self.run_until_waiting(lane)
         the_refactor_under_way = self.refactor_of[AN_ORIGINAL]
-        self.order(self.DESIGNER, AN_ORIGINAL)
+        self.recorded.order(DESIGNER, AN_ORIGINAL)
         self.verdicts[AN_ORIGINAL].insert(0, REFACTOR_FIRST)
 
-        self.play(self.DESIGNER, AN_ORIGINAL)
+        self.play(DESIGNER, AN_ORIGINAL)
         self.refactor_of[AN_ORIGINAL] = the_refactor_under_way
         ended = self.run_to_the_end(lane)
 
         self.assertEqual(ended, {AN_ORIGINAL: "feature-complete"})
-        self.assertEqual(self.resumes(), [AN_ORIGINAL])
+        self.assertEqual(self.recorded.resumes(), [AN_ORIGINAL])
 
     def test_a_second_refactor_ordered_after_the_first_closed_completes(self):
         self.verdicts = {AN_ORIGINAL: [REFACTOR_FIRST, REFACTOR_FIRST, COVERED]}
@@ -3038,7 +3042,7 @@ class RefactorFirstFlow(RecordedRefactorCase):
         self.assertEqual(
             self.built(), [THE_FIRST_REFACTOR, THE_SECOND_REFACTOR, AN_ORIGINAL]
         )
-        self.assertEqual(self.resumes(), [AN_ORIGINAL] * 2)
+        self.assertEqual(self.recorded.resumes(), [AN_ORIGINAL] * 2)
 
     def test_three_refactors_in_a_row_complete(self):
         self.verdicts = {AN_ORIGINAL: [*[REFACTOR_FIRST] * 3, COVERED]}
@@ -3050,7 +3054,7 @@ class RefactorFirstFlow(RecordedRefactorCase):
             self.built(),
             [THE_FIRST_REFACTOR, THE_SECOND_REFACTOR, THE_THIRD_REFACTOR, AN_ORIGINAL],
         )
-        self.assertEqual(self.resumes(), [AN_ORIGINAL] * 3)
+        self.assertEqual(self.recorded.resumes(), [AN_ORIGINAL] * 3)
 
     def test_two_waiting_requirements_each_resume_on_their_own_refactor(self):
         self.verdicts = {
@@ -3064,7 +3068,9 @@ class RefactorFirstFlow(RecordedRefactorCase):
             ended,
             {AN_ORIGINAL: "feature-complete", ANOTHER_ORIGINAL: "feature-complete"},
         )
-        self.assertEqual(sorted(self.resumes()), [AN_ORIGINAL, ANOTHER_ORIGINAL])
+        self.assertEqual(
+            sorted(self.recorded.resumes()), [AN_ORIGINAL, ANOTHER_ORIGINAL]
+        )
 
     def test_a_refactor_that_needs_a_refactor_of_its_own_holds_the_original(self):
         self.verdicts = {
@@ -3078,7 +3084,7 @@ class RefactorFirstFlow(RecordedRefactorCase):
         self.assertEqual(
             self.built(), [THE_SECOND_REFACTOR, THE_FIRST_REFACTOR, AN_ORIGINAL]
         )
-        self.assertEqual(self.resumes(), [THE_FIRST_REFACTOR, AN_ORIGINAL])
+        self.assertEqual(self.recorded.resumes(), [THE_FIRST_REFACTOR, AN_ORIGINAL])
 
     def test_an_unrelated_requirement_completes_beside_the_wait_and_resumes_nothing(
         self,
@@ -3097,7 +3103,7 @@ class RefactorFirstFlow(RecordedRefactorCase):
         self.assertEqual(unrelated, {AN_UNRELATED_REQUIREMENT: "feature-complete"})
         self.assertEqual(still_waiting["rule"], REFACTOR_FIRST)
         self.assertEqual(ended, {AN_ORIGINAL: "feature-complete"})
-        self.assertEqual(self.resumes(), [AN_ORIGINAL])
+        self.assertEqual(self.recorded.resumes(), [AN_ORIGINAL])
 
     def test_a_slice_the_implementer_opened_beside_the_wait_completes_and_resumes_nothing(
         self,
@@ -3114,17 +3120,17 @@ class RefactorFirstFlow(RecordedRefactorCase):
         self.assertEqual(beside, {A_BUG_FIX: "feature-complete"})
         self.assertEqual(still_waiting["rule"], REFACTOR_FIRST)
         self.assertEqual(ended, {AN_ORIGINAL: "feature-complete"})
-        self.assertEqual(self.resumes(), [AN_ORIGINAL])
+        self.assertEqual(self.recorded.resumes(), [AN_ORIGINAL])
 
     @unittest.expectedFailure
     def test_an_implementer_that_stalls_inside_a_refactor_is_continued(self):
         # Known limit: a refactor slice has no design-block, so the stall escalates truncation-before-design.
         self.verdicts = {AN_ORIGINAL: [REFACTOR_FIRST, COVERED]}
         refactor = self.run_until_the_verdict(self.open(AN_ORIGINAL))
-        self.order(IMPLEMENTER, refactor)
+        self.recorded.order(IMPLEMENTER, refactor)
 
-        self.assertEqual(self.start(IMPLEMENTER, refactor)[0], 0)
-        stalled = self.decide(refactor)
+        self.assertEqual(self.recorded.start(IMPLEMENTER, refactor)[0], 0)
+        stalled = self.recorded.decide(refactor)
 
         self.assertEqual(stalled["rule"], "truncation-continue")
 
@@ -3133,11 +3139,13 @@ class RefactorFirstFlow(RecordedRefactorCase):
         # Known limit: a refactor slice has no design-block, so the failure escalates failure-without-design.
         self.verdicts = {AN_ORIGINAL: [REFACTOR_FIRST, COVERED]}
         refactor = self.run_until_the_verdict(self.open(AN_ORIGINAL))
-        self.order(IMPLEMENTER, refactor)
-        self.assertEqual(self.start(IMPLEMENTER, refactor)[0], 0)
+        self.recorded.order(IMPLEMENTER, refactor)
+        self.assertEqual(self.recorded.start(IMPLEMENTER, refactor)[0], 0)
 
-        self.record("build-failure", refactor, author=IMPLEMENTER, retry=FIRST_RETRY)
-        failed = self.decide(refactor)
+        self.recorded.record(
+            "build-failure", refactor, author=IMPLEMENTER, retry=FIRST_RETRY
+        )
+        failed = self.recorded.decide(refactor)
 
         self.assertEqual(failed["rule"], "build-retry")
 
@@ -3157,30 +3165,32 @@ class RefactorFirstFlow(RecordedRefactorCase):
         self.verdicts = {AN_ORIGINAL: [REFACTOR_FIRST, REFACTOR_FIRST, COVERED]}
         lane = self.open(AN_ORIGINAL)
         self.run_until_waiting(lane)
-        self.order(self.PRODUCT, AN_ORIGINAL)
+        self.recorded.order(PRODUCT, AN_ORIGINAL)
 
-        self.play(self.PRODUCT, AN_ORIGINAL)
+        self.play(PRODUCT, AN_ORIGINAL)
         re_entered = self.peek(AN_ORIGINAL)
         ended = self.run_to_the_end(lane, holds_the_wait=False)
 
         self.assertEqual(
-            (re_entered["rule"], re_entered["next"]), ("prd-approved", [self.DESIGNER])
+            (re_entered["rule"], re_entered["next"]), ("prd-approved", [DESIGNER])
         )
         self.assertEqual(ended, {AN_ORIGINAL: "feature-complete"})
         self.assertEqual(
             self.built(), [THE_FIRST_REFACTOR, THE_SECOND_REFACTOR, AN_ORIGINAL]
         )
-        self.assertEqual(self.resumes(), [AN_ORIGINAL])
+        self.assertEqual(self.recorded.resumes(), [AN_ORIGINAL])
 
     def test_with_grading_off_the_rosters_approval_closes_the_refactor(self):
-        self.layout.write_text(GRADING_OFF, encoding="utf-8")
+        self.recorded.ledger.layout.write_text(GRADING_OFF, encoding="utf-8")
         self.verdicts = {AN_ORIGINAL: [REFACTOR_FIRST, COVERED]}
 
         ended = self.run_to_the_end(self.open(AN_ORIGINAL))
 
         self.assertEqual(ended, {AN_ORIGINAL: "feature-complete"})
-        self.assertEqual(self.resumes(), [AN_ORIGINAL])
-        self.assertNotIn("grader-verdict", [raw["type"] for raw in self.ledger()])
+        self.assertEqual(self.recorded.resumes(), [AN_ORIGINAL])
+        self.assertNotIn(
+            "grader-verdict", [raw["type"] for raw in self.recorded.records()]
+        )
 
     def test_a_designer_silent_after_the_resume_halts_the_original(self):
         self.verdicts = {AN_ORIGINAL: [REFACTOR_FIRST, *[SILENT] * STEP_BUDGET]}
@@ -3188,7 +3198,7 @@ class RefactorFirstFlow(RecordedRefactorCase):
         ended = self.run_to_the_end(self.open(AN_ORIGINAL))
 
         self.assertEqual(ended, {AN_ORIGINAL: "expert-stalled"})
-        self.assertEqual(self.resumes(), [AN_ORIGINAL])
+        self.assertEqual(self.recorded.resumes(), [AN_ORIGINAL])
 
     def test_a_refactor_entered_before_its_verdict_is_built_and_resumes(self):
         self.entry_first = True
@@ -3200,7 +3210,7 @@ class RefactorFirstFlow(RecordedRefactorCase):
         self.assertEqual(
             self.built(), [THE_FIRST_REFACTOR, THE_SECOND_REFACTOR, AN_ORIGINAL]
         )
-        self.assertEqual(self.resumes(), [AN_ORIGINAL] * 2)
+        self.assertEqual(self.recorded.resumes(), [AN_ORIGINAL] * 2)
 
     @unittest.expectedFailure
     def test_a_second_refactor_opened_while_another_requirement_waits_is_its_own(self):
@@ -3212,10 +3222,10 @@ class RefactorFirstFlow(RecordedRefactorCase):
         lane = self.open(AN_ORIGINAL)
         self.run_until_waiting(lane)
         self.run_until_waiting(self.open(ANOTHER_ORIGINAL))
-        self.order(self.DESIGNER, AN_ORIGINAL)
+        self.recorded.order(DESIGNER, AN_ORIGINAL)
         self.verdicts[AN_ORIGINAL].insert(0, REFACTOR_FIRST)
 
-        self.play(self.DESIGNER, AN_ORIGINAL)
+        self.play(DESIGNER, AN_ORIGINAL)
         lane.pop()
         self.order_the_refactor(lane)
         ended = self.run_to_the_end(lane)
@@ -3235,7 +3245,7 @@ class RefactorFirstFlow(RecordedRefactorCase):
             self.step(lane)
 
         for sibling in self.held_entries:
-            self.record("prd-entry", sibling, author=self.DESIGNER)
+            self.recorded.record("prd-entry", sibling, author=DESIGNER)
         ended = self.run_to_the_end(*lanes)
 
         self.assertEqual(

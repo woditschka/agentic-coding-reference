@@ -6,7 +6,6 @@ import json
 import shutil
 import signal
 import sys
-import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -29,6 +28,8 @@ from compare_tools import (
     run_cells,
     typical_cells,
 )
+
+from tests.folders import a_folder
 
 A_VERSION = "v0.1.0"
 A_TASK = "widget-edit"
@@ -57,18 +58,16 @@ def a_run(**overrides: Any) -> Any:
     return SimpleNamespace(**{**fields, **overrides})
 
 
-class VersionFolderCase(unittest.TestCase):
+class VersionFolder:
     """A version's results folder, filled the way the runners fill it."""
 
-    def setUp(self) -> None:
-        holder = tempfile.TemporaryDirectory()
-        self.addCleanup(holder.cleanup)
-        self.runs = Path(holder.name)
-        self.version_dir = self.runs / A_VERSION
+    def __init__(self, runs: Path) -> None:
+        self.runs = runs
+        self.path = runs / A_VERSION
 
     def add(self, cell: Cell, rep: int = 1, **recorded: Any) -> Path:
         """Record a run; `status=None` leaves it without a result."""
-        folder = self.version_dir / f"2026-01-01-{cell.task}-{cell.tool}-r{rep}"
+        folder = self.path / f"2026-01-01-{cell.task}-{cell.tool}-r{rep}"
         folder.mkdir(parents=True)
         manifest: dict[str, Any] = {
             "task": {"id": cell.task},
@@ -85,37 +84,45 @@ class VersionFolderCase(unittest.TestCase):
         return folder
 
 
-class ReadRecord(VersionFolderCase):
-    def test_finished_runs_are_counted_per_cell(self) -> None:
-        self.add(CODEX, 1)
-        self.add(CODEX, 2)
-        self.add(VIBE)
+def a_version_folder(test: unittest.TestCase) -> VersionFolder:
+    """Return the folder of a version without a run; it is not on disk yet."""
+    return VersionFolder(a_folder(test))
 
-        finished = read_record(self.version_dir).finished
+
+class ReadRecord(unittest.TestCase):
+    def setUp(self) -> None:
+        self.version = a_version_folder(self)
+
+    def test_finished_runs_are_counted_per_cell(self) -> None:
+        self.version.add(CODEX, 1)
+        self.version.add(CODEX, 2)
+        self.version.add(VIBE)
+
+        finished = read_record(self.version.path).finished
 
         self.assertEqual((finished[CODEX], finished[VIBE]), (2, 1))
 
     def test_a_folder_without_a_result_is_an_interrupted_run(self) -> None:
-        folder = self.add(CODEX, status=None)
+        folder = self.version.add(CODEX, status=None)
 
-        record = read_record(self.version_dir)
+        record = read_record(self.version.path)
 
         self.assertEqual(record.interrupted, [folder])
         self.assertEqual(record.finished[CODEX], 0)
 
     def test_a_result_cut_off_while_written_is_an_interrupted_run(self) -> None:
-        folder = self.add(CODEX)
+        folder = self.version.add(CODEX)
         (folder / "result.json").write_text('{"status": "comp', encoding="utf-8")
 
-        self.assertEqual(read_record(self.version_dir).interrupted, [folder])
+        self.assertEqual(read_record(self.version.path).interrupted, [folder])
 
     def test_a_manifest_without_a_tool_is_a_claude_code_run(self) -> None:
-        self.add(CLAUDE)
+        self.version.add(CLAUDE)
 
-        self.assertEqual(read_record(self.version_dir).finished[CLAUDE], 1)
+        self.assertEqual(read_record(self.version.path).finished[CLAUDE], 1)
 
     def test_a_version_without_a_folder_has_no_runs(self) -> None:
-        self.assertFalse(read_record(self.version_dir).finished)
+        self.assertFalse(read_record(self.version.path).finished)
 
 
 class OwedCells(unittest.TestCase):
@@ -227,7 +234,10 @@ class StopRequests(unittest.TestCase):
         self.assertEqual(code, 5)
 
 
-class RunCells(VersionFolderCase):
+class RunCells(unittest.TestCase):
+    def setUp(self) -> None:
+        self.version = a_version_folder(self)
+
     def run_cells(
         self, *results: str | None, stop_in: int | None = None
     ) -> tuple[int, int]:
@@ -236,12 +246,12 @@ class RunCells(VersionFolderCase):
         def run(_command: list[str]) -> None:
             rep = len(runner.commands)
             if status := results[rep - 1]:
-                self.add(CODEX, rep, status=status)
+                self.version.add(CODEX, rep, status=status)
             runner.stopping = rep == stop_in
 
         runner = StubRunner(run)
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            code = run_cells([CODEX] * len(results), self.version_dir, {}, runner)
+            code = run_cells([CODEX] * len(results), self.version.path, {}, runner)
         return code, len(runner.commands)
 
     def test_a_stop_request_ends_the_comparison_after_the_run(self) -> None:
@@ -250,11 +260,11 @@ class RunCells(VersionFolderCase):
         self.assertEqual(outcome, (compare_tools.STOPPED, 1))
 
     def test_a_tool_keeps_the_time_limit_of_its_recorded_runs(self) -> None:
-        self.add(CODEX, 1, limit=60)
-        runner = StubRunner(lambda _command: self.add(CODEX, 2))
+        self.version.add(CODEX, 1, limit=60)
+        runner = StubRunner(lambda _command: self.version.add(CODEX, 2))
 
         with redirect_stdout(io.StringIO()):
-            run_cells([CODEX], self.version_dir, {}, runner)
+            run_cells([CODEX], self.version.path, {}, runner)
 
         self.assertEqual(runner.commands[0][-1], "60")
 
@@ -270,13 +280,13 @@ class RunCells(VersionFolderCase):
     def test_a_broken_run_stops_the_comparison(self) -> None:
         for status in ("error", "agent-error"):
             with self.subTest(status=status):
-                shutil.rmtree(self.version_dir, ignore_errors=True)
+                shutil.rmtree(self.version.path, ignore_errors=True)
                 self.assertEqual(self.run_cells(status, "complete"), (1, 1))
 
 
-class Main(VersionFolderCase):
+class Main(unittest.TestCase):
     def setUp(self) -> None:
-        super().setUp()
+        self.version = a_version_folder(self)
         self.runner = StubRunner(self.run_one)
         self.commands = self.runner.commands
         self.recorded = [a_run()]
@@ -286,9 +296,9 @@ class Main(VersionFolderCase):
             A_REFUSAL: SimpleNamespace(kind="refusal"),
         }
         for name, value in {
-            "RUNS_DIR": self.runs,
-            "SCRATCH": self.runs / "scratch",
-            "BENCH_LOCK": self.runs / "bench.lock",
+            "RUNS_DIR": self.version.runs,
+            "SCRATCH": self.version.runs / "scratch",
+            "BENCH_LOCK": self.version.runs / "bench.lock",
             "load_config": lambda: None,
             "resolve_base": lambda _cfg, *, offline: (
                 self.local_base if offline else A_BASE
@@ -310,7 +320,7 @@ class Main(VersionFolderCase):
     def run_one(self, command: list[str]) -> None:
         if "--task" in command:
             task = command[command.index("--task") + 1]
-            self.add(Cell("codex", task), len(self.commands))
+            self.version.add(Cell("codex", task), len(self.commands))
 
     def main(self, *options: str, answer: str = "") -> tuple[int, str]:
         argv = ["--version", A_VERSION, "--tool", "codex", "--reps", "1", *options]
@@ -334,8 +344,8 @@ class Main(VersionFolderCase):
         self.assertEqual(self.commands, [])
 
     def test_the_plan_prices_the_runs_that_still_owe_a_score(self) -> None:
-        self.add(CODEX)
-        self.add(Cell("codex", A_REFUSAL))
+        self.version.add(CODEX)
+        self.version.add(Cell("codex", A_REFUSAL))
         scored = a_run(version="v0.0.9", judge_cost=0.5, judge_median={"tests": 4.0})
         self.recorded = [
             scored,
@@ -360,8 +370,8 @@ class Main(VersionFolderCase):
         self.assertEqual(len(self.commands), 3)
 
     def test_a_complete_version_goes_straight_to_the_judge(self) -> None:
-        self.add(CODEX)
-        self.add(Cell("codex", A_REFUSAL))
+        self.version.add(CODEX)
+        self.version.add(Cell("codex", A_REFUSAL))
 
         self.main("--yes")
 
@@ -369,7 +379,7 @@ class Main(VersionFolderCase):
         self.assertIn("--judge-runs", self.commands[0])
 
     def test_an_interrupted_run_is_named_and_nothing_starts(self) -> None:
-        folder = self.add(CODEX, status=None)
+        folder = self.version.add(CODEX, status=None)
 
         code, out = self.main("--yes")
 
@@ -389,7 +399,7 @@ class Main(VersionFolderCase):
         self.assertIn(f"no tag {A_VERSION}", out)
 
     def test_a_broken_run_on_record_needs_the_owners_word(self) -> None:
-        self.add(CODEX, status="agent-error")
+        self.version.add(CODEX, status="agent-error")
 
         self.assertEqual(self.main("--yes")[0], 2)
         self.assertEqual(self.commands, [])
@@ -398,7 +408,7 @@ class Main(VersionFolderCase):
         self.assertEqual(len(self.commands), 2)
 
     def test_a_bench_run_in_progress_keeps_the_comparison_from_starting(self) -> None:
-        with (self.runs / "bench.lock").open("a") as held:
+        with (self.version.runs / "bench.lock").open("a") as held:
             fcntl.flock(held, fcntl.LOCK_EX)
             code, out = self.main("--yes")
 
@@ -406,7 +416,7 @@ class Main(VersionFolderCase):
         self.assertIn("in progress", out)
 
     def test_another_fixture_commit_than_the_recorded_runs_is_refused(self) -> None:
-        self.add(CODEX, base=ANOTHER_BASE)
+        self.version.add(CODEX, base=ANOTHER_BASE)
 
         code, out = self.main("--yes")
 

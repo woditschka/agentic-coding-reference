@@ -77,7 +77,9 @@ from run_eval import (
     write_session_pins,
 )
 
-SOME_MODEL = "claude-opus-5"
+from tests.folders import a_folder
+from tests.support import SOME_MODEL, UNMEASURED_VERSION
+
 SOME_PROMPT = "Fix it."
 SUT_PLUGIN = "agent-team-spring-boot"
 EVAL_PLUGIN = f"{SUT_PLUGIN}@agent-team-eval"
@@ -85,7 +87,6 @@ OPERATOR_PLUGIN = f"{SUT_PLUGIN}@agent-team"
 SOME_PLUGIN_VERSION = "0.2.0"
 OTHER_PLUGIN_VERSION = "0.3.0"
 SOME_VERSION_LABEL = "v0.2.0"
-UNMEASURED_VERSION = "v9.9.9"
 FEATURE_TASK_ID = "visit-edit"
 PAGED_TASK_ID = "owners-page-param"
 REFUSAL_TASK_ID = "visit-cancel"
@@ -420,58 +421,53 @@ class SanitizePatch(unittest.TestCase):
         self.assertEqual(sanitize_patch(""), ("", 0))
 
 
-class LedgerWorkdirCase(unittest.TestCase):
-    """A run's ledger in a folder of its own, and usage rows on one clock."""
+def a_ledger_of(test: unittest.TestCase, records: list[dict[str, Any]]) -> Path:
+    """Return the ledger file of a working copy that holds these records."""
+    ledger = a_folder(test) / ".scratch" / "handoff.jsonl"
+    ledger.parent.mkdir()
+    ledger.write_text("\n".join(json.dumps(r) for r in records), encoding="utf-8")
+    return ledger
 
+
+def minute_stamp(minute: int) -> str:
+    """Return a minute of the one hour the records and usage rows share."""
+    return f"2026-08-02T10:{minute:02d}:00Z"
+
+
+def a_usage_row(
+    acc: ModuleType, minute: int, output_tokens: int
+) -> tuple[float, Any, dict[str, Any]]:
+    secs = acc.parse_ts(minute_stamp(minute))
+    assert secs is not None
+    usage = {"input_tokens": 100, "output_tokens": output_tokens}
+    return (float(secs), SOME_MODEL, usage)
+
+
+class StageSlices(unittest.TestCase):
     acc: ModuleType
 
     @classmethod
     def setUpClass(cls) -> None:
         cls.acc = load_accounting()
 
-    def a_workdir(self) -> Path:
-        holder = tempfile.TemporaryDirectory()
-        self.addCleanup(holder.cleanup)
-        return Path(holder.name)
-
-    def workdir_with_ledger(self, records: list[dict[str, Any]]) -> Path:
-        """Returns the ledger path itself — stage_slices reads a ledger file."""
-        workdir = self.a_workdir()
-        (workdir / ".scratch").mkdir()
-        text = "\n".join(json.dumps(r) for r in records)
-        ledger = workdir / ".scratch" / "handoff.jsonl"
-        ledger.write_text(text, encoding="utf-8")
-        return ledger
-
-    @staticmethod
-    def ts(minute: int) -> str:
-        return f"2026-08-02T10:{minute:02d}:00Z"
-
-    def row(self, minute: int, output_tokens: int) -> tuple[float, Any, dict[str, Any]]:
-        secs = self.acc.parse_ts(self.ts(minute))
-        assert secs is not None
-        usage = {"input_tokens": 100, "output_tokens": output_tokens}
-        return (float(secs), SOME_MODEL, usage)
-
-
-class StageSlices(LedgerWorkdirCase):
     def test_ledger_records_partition_usage_rows_without_double_count(self) -> None:
-        workdir = self.workdir_with_ledger(
+        ledger = a_ledger_of(
+            self,
             [
-                {"type": "spec-ready", "ts": self.ts(10), "author": "spec"},
-                {"type": "tests-ready", "ts": self.ts(20), "author": "td"},
-            ]
+                {"type": "spec-ready", "ts": minute_stamp(10), "author": "spec"},
+                {"type": "tests-ready", "ts": minute_stamp(20), "author": "td"},
+            ],
         )
         # The row at minute 10 sits exactly on a boundary: it lands once, in
         # the stage that record closes.
         first, on_boundary, second, third = 10, 20, 40, 80
         rows = [
-            self.row(2, first),
-            self.row(10, on_boundary),
-            self.row(15, second),
-            self.row(25, third),
+            a_usage_row(self.acc, 2, first),
+            a_usage_row(self.acc, 10, on_boundary),
+            a_usage_row(self.acc, 15, second),
+            a_usage_row(self.acc, 25, third),
         ]
-        slices = stage_slices(self.acc, workdir, rows)
+        slices = stage_slices(self.acc, ledger, rows)
         self.assertEqual(
             [s["closes"] for s in slices], ["spec-ready", "tests-ready", None]
         )
@@ -482,73 +478,98 @@ class StageSlices(LedgerWorkdirCase):
         self.assertEqual(slices[0]["wall_seconds"], float((10 - 2) * 60))
 
     def test_a_non_string_author_is_dropped_not_embedded(self) -> None:
-        workdir = self.workdir_with_ledger(
-            [{"type": "spec-ready", "ts": self.ts(10), "author": {"nested": "object"}}]
+        ledger = a_ledger_of(
+            self,
+            [
+                {
+                    "type": "spec-ready",
+                    "ts": minute_stamp(10),
+                    "author": {"nested": "object"},
+                }
+            ],
         )
-        slices = stage_slices(self.acc, workdir, [self.row(2, 10)])
+        slices = stage_slices(self.acc, ledger, [a_usage_row(self.acc, 2, 10)])
         self.assertIsNone(slices[0]["author"])
 
     def test_a_ledger_over_the_mark_cap_is_refused_whole(self) -> None:
         records = [
-            {"type": "noise", "ts": self.ts(10)} for _ in range(MAX_STAGE_MARKS + 1)
+            {"type": "noise", "ts": minute_stamp(10)}
+            for _ in range(MAX_STAGE_MARKS + 1)
         ]
-        workdir = self.workdir_with_ledger(records)
-        self.assertEqual(stage_slices(self.acc, workdir, [self.row(1, 1)]), [])
+        ledger = a_ledger_of(self, records)
+        self.assertEqual(
+            stage_slices(self.acc, ledger, [a_usage_row(self.acc, 1, 1)]), []
+        )
 
     def test_no_ledger_yields_no_slices(self) -> None:
         self.assertEqual(
             stage_slices(
-                self.acc, self.a_workdir() / "handoff.jsonl", [self.row(1, 1)]
+                self.acc,
+                a_folder(self) / "handoff.jsonl",
+                [a_usage_row(self.acc, 1, 1)],
             ),
             [],
         )
 
     def test_records_without_timestamps_yield_no_slices(self) -> None:
-        workdir = self.workdir_with_ledger([{"type": "spec-ready", "author": "spec"}])
-        self.assertEqual(stage_slices(self.acc, workdir, [self.row(1, 1)]), [])
+        ledger = a_ledger_of(self, [{"type": "spec-ready", "author": "spec"}])
+        self.assertEqual(
+            stage_slices(self.acc, ledger, [a_usage_row(self.acc, 1, 1)]), []
+        )
 
 
-class ImplementerWindows(LedgerWorkdirCase):
+class ImplementerWindows(unittest.TestCase):
     """The recorded tier per implement window: what a transcript says ran."""
+
+    acc: ModuleType
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.acc = load_accounting()
 
     ROUTINE = "agent-team:feature-implementer-routine"
     BASE = "agent-team:feature-implementer"
 
     def secs(self, minute: int) -> float:
-        value = self.acc.parse_ts(self.ts(minute))
+        value = self.acc.parse_ts(minute_stamp(minute))
         assert value is not None
         return float(value)
 
     def a_ledger(self) -> Path:
-        return self.workdir_with_ledger(
+        return a_ledger_of(
+            self,
             [
                 {
                     "type": "design-block",
-                    "ts": self.ts(1),
+                    "ts": minute_stamp(1),
                     "author": "system-design-expert",
                 },
                 {
                     "type": "dispatch-start",
-                    "ts": self.ts(2),
+                    "ts": minute_stamp(2),
                     "author": "feature-implementer",
                 },
                 {
                     "type": "build-pass",
-                    "ts": self.ts(8),
+                    "ts": minute_stamp(8),
                     "author": "feature-implementer",
                 },
-                {"type": "review-feedback", "ts": self.ts(9), "author": "doc-reviewer"},
+                {
+                    "type": "review-feedback",
+                    "ts": minute_stamp(9),
+                    "author": "doc-reviewer",
+                },
                 {
                     "type": "dispatch-start",
-                    "ts": self.ts(10),
+                    "ts": minute_stamp(10),
                     "author": "feature-implementer",
                 },
                 {
                     "type": "build-pass",
-                    "ts": self.ts(14),
+                    "ts": minute_stamp(14),
                     "author": "feature-implementer",
                 },
-            ]
+            ],
         )
 
     def test_each_window_records_the_one_tier_whose_transcript_overlaps_it(
@@ -576,14 +597,15 @@ class ImplementerWindows(LedgerWorkdirCase):
         self.assertEqual(implementer_windows(self.acc, self.a_ledger(), spans), {})
 
     def test_an_open_last_window_reads_to_the_end(self) -> None:
-        ledger = self.workdir_with_ledger(
+        ledger = a_ledger_of(
+            self,
             [
                 {
                     "type": "dispatch-start",
-                    "ts": self.ts(2),
+                    "ts": minute_stamp(2),
                     "author": "feature-implementer",
                 }
-            ]
+            ],
         )
         spans = [(self.ROUTINE, self.secs(3), self.secs(40))]
         self.assertEqual(
@@ -592,7 +614,7 @@ class ImplementerWindows(LedgerWorkdirCase):
         )
 
     def test_no_ledger_records_nothing(self) -> None:
-        missing = self.a_workdir() / "handoff.jsonl"
+        missing = a_folder(self) / "handoff.jsonl"
         self.assertEqual(implementer_windows(self.acc, missing, []), {})
 
     def a_ledger_with_a_line(self, line: bytes) -> Path:
@@ -607,7 +629,7 @@ class ImplementerWindows(LedgerWorkdirCase):
             implementer_windows(self.acc, ledger, spans),
             {"2": "feature-implementer-routine"},
         )
-        rows = [self.row(3, 100)]
+        rows = [a_usage_row(self.acc, 3, 100)]
         self.assertEqual(
             run_eval.stage_slices(self.acc, ledger, rows),
             run_eval.stage_slices(self.acc, self.a_ledger(), rows),
@@ -620,7 +642,7 @@ class ImplementerWindows(LedgerWorkdirCase):
             implementer_windows(self.acc, ledger, spans),
             {"2": "feature-implementer-routine"},
         )
-        rows = [self.row(3, 100)]
+        rows = [a_usage_row(self.acc, 3, 100)]
         self.assertEqual(
             run_eval.stage_slices(self.acc, ledger, rows),
             run_eval.stage_slices(self.acc, self.a_ledger(), rows),

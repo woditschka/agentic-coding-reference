@@ -11,6 +11,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 import summarize
 from summarize import (
@@ -25,6 +26,8 @@ from summarize import (
     trend_views,
     validate_tool_notes,
 )
+
+from tests.folders import a_folder
 
 VERSION = "v9.9.9"
 OLDER_VERSION = "v9.9.8"
@@ -98,26 +101,13 @@ def write_folder(
     return folder
 
 
-class RunsDirCase(unittest.TestCase):
-    """A temp results tree the loader and the views read in place of the recorded one."""
+class ResultsTree:
+    """A results tree the loader and the views read in place of the recorded one."""
 
-    def setUp(self) -> None:
-        results = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, results, ignore_errors=True)
-        self.runs_dir = results / "runs"
-        self.runs_dir.mkdir()
-        self.tools_page = results / "TOOLS.md"
-        for name, path in (
-            ("RUNS_DIR", self.runs_dir),
-            ("EVALS", results.parent),
-            ("TREND", results / "TREND.md"),
-            ("TREND_DEV", results / "TREND-dev.md"),
-            ("TREND_DATA", results / "trend-data.json"),
-            ("TOOLS_PAGE", self.tools_page),
-            ("NOTES", results / "notes.toml"),
-        ):
-            self.addCleanup(setattr, summarize, name, getattr(summarize, name))
-            setattr(summarize, name, path)
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self.runs = root / "runs"
+        self.tools_page = root / "TOOLS.md"
 
     def scan(self) -> tuple[list[Run], dict[str, str]]:
         with redirect_stderr(io.StringIO()):
@@ -131,88 +121,110 @@ class RunsDirCase(unittest.TestCase):
         return code, stderr.getvalue()
 
 
-class FolderNameCarriesTheTool(RunsDirCase):
+def a_results_tree(test: unittest.TestCase) -> ResultsTree:
+    """Return an empty results tree that the summary reads until the test ends."""
+    results = ResultsTree(a_folder(test) / "results")
+    results.runs.mkdir(parents=True)
+    read_from = mock.patch.multiple(
+        summarize,
+        RUNS_DIR=results.runs,
+        EVALS=results.root.parent,
+        TREND=results.root / "TREND.md",
+        TREND_DEV=results.root / "TREND-dev.md",
+        TREND_DATA=results.root / "trend-data.json",
+        TOOLS_PAGE=results.tools_page,
+        NOTES=results.root / "notes.toml",
+    )
+    read_from.start()
+    test.addCleanup(read_from.stop)
+    return results
+
+
+class FolderNameCarriesTheTool(unittest.TestCase):
+    def setUp(self) -> None:
+        self.results = a_results_tree(self)
+
     RESULT: dict[str, Any] = {"status": "complete"}  # noqa: RUF012
 
     def test_a_folder_named_for_its_manifests_tool_loads(self) -> None:
-        write_folder(self.runs_dir, a_manifest("codex"), self.RESULT)
+        write_folder(self.results.runs, a_manifest("codex"), self.RESULT)
 
-        runs, unloaded = self.scan()
+        runs, unloaded = self.results.scan()
 
         self.assertEqual([r.tool for r in runs], ["codex"])
         self.assertEqual(unloaded, {})
 
     def test_a_manifest_without_a_tool_is_a_claude_code_run(self) -> None:
-        write_folder(self.runs_dir, a_manifest(), self.RESULT)
+        write_folder(self.results.runs, a_manifest(), self.RESULT)
 
-        runs, _unloaded = self.scan()
+        runs, _unloaded = self.results.scan()
 
         self.assertEqual([r.tool for r in runs], ["claude"])
 
     def test_a_tool_run_in_a_folder_named_without_the_tool_is_refused(self) -> None:
         folder = write_folder(
-            self.runs_dir, a_manifest("codex"), self.RESULT, name=f"{DAY}-{TASK}-r1"
+            self.results.runs, a_manifest("codex"), self.RESULT, name=f"{DAY}-{TASK}-r1"
         )
 
-        runs, unloaded = self.scan()
+        runs, unloaded = self.results.scan()
 
         self.assertEqual(runs, [])
         self.assertIn("folder name is not", unloaded[folder.name])
 
     def test_a_claude_code_run_in_a_folder_named_for_a_tool_is_refused(self) -> None:
         folder = write_folder(
-            self.runs_dir, a_manifest(), self.RESULT, name=f"{DAY}-{TASK}-vibe-r1"
+            self.results.runs, a_manifest(), self.RESULT, name=f"{DAY}-{TASK}-vibe-r1"
         )
 
-        _runs, unloaded = self.scan()
+        _runs, unloaded = self.results.scan()
 
         self.assertIn("folder name is not", unloaded[folder.name])
 
     def test_a_folder_named_for_another_tool_than_its_manifest_is_refused(self) -> None:
         folder = write_folder(
-            self.runs_dir,
+            self.results.runs,
             a_manifest("codex"),
             self.RESULT,
             name=f"{DAY}-{TASK}-vibe-r1",
         )
 
-        _runs, unloaded = self.scan()
+        _runs, unloaded = self.results.scan()
 
         self.assertIn("folder name is not", unloaded[folder.name])
 
     def test_an_unknown_tool_is_refused(self) -> None:
-        folder = write_folder(self.runs_dir, a_manifest("cursor"), self.RESULT)
+        folder = write_folder(self.results.runs, a_manifest("cursor"), self.RESULT)
 
-        _runs, unloaded = self.scan()
+        _runs, unloaded = self.results.scan()
 
         self.assertIn("unknown tool", unloaded[folder.name])
 
     def test_a_tool_run_under_a_dev_label_is_refused(self) -> None:
         manifest = a_manifest("codex")
         manifest["version"] = {"label": "dev-abc", "kind": "dev"}
-        folder = write_folder(self.runs_dir, manifest, self.RESULT)
+        folder = write_folder(self.results.runs, manifest, self.RESULT)
 
-        _runs, unloaded = self.scan()
+        _runs, unloaded = self.results.scan()
 
         self.assertEqual(unloaded[folder.name], "a codex run under a dev label")
 
     def test_the_same_repetition_on_two_tools_is_no_duplicate(self) -> None:
         for tool in (None, "codex", "vibe"):
-            write_folder(self.runs_dir, a_manifest(tool), self.RESULT)
+            write_folder(self.results.runs, a_manifest(tool), self.RESULT)
 
-        runs, unloaded = self.scan()
+        runs, unloaded = self.results.scan()
 
         self.assertEqual(sorted(r.tool for r in runs), ["claude", "codex", "vibe"])
         self.assertEqual(unloaded, {})
 
     def test_a_second_folder_for_one_tools_repetition_is_a_duplicate(self) -> None:
-        write_folder(self.runs_dir, a_manifest("codex"), self.RESULT)
+        write_folder(self.results.runs, a_manifest("codex"), self.RESULT)
         manifest = a_manifest("codex")
         copy = write_folder(
-            self.runs_dir, manifest, self.RESULT, name=f"2026-08-05-{TASK}-codex-r1"
+            self.results.runs, manifest, self.RESULT, name=f"2026-08-05-{TASK}-codex-r1"
         )
 
-        runs, unloaded = self.scan()
+        runs, unloaded = self.results.scan()
 
         self.assertEqual(len(runs), 1)
         self.assertIn("duplicate of", unloaded[copy.name])
@@ -244,39 +256,46 @@ class HowARunEnded(unittest.TestCase):
         self.assertIsNone(run_outcome("complete", None))
 
 
-class OutcomeOnTheLoadedRun(RunsDirCase):
+class OutcomeOnTheLoadedRun(unittest.TestCase):
+    def setUp(self) -> None:
+        self.results = a_results_tree(self)
+
     def test_the_results_own_word_is_kept(self) -> None:
         write_folder(
-            self.runs_dir, a_manifest("vibe"), {"status": "timeout", "outcome": "cut"}
+            self.results.runs,
+            a_manifest("vibe"),
+            {"status": "timeout", "outcome": "cut"},
         )
 
-        runs, _unloaded = self.scan()
+        runs, _unloaded = self.results.scan()
 
         self.assertEqual(runs[0].outcome, "cut")
 
     def test_a_word_the_reader_does_not_know_is_read_from_the_facts(self) -> None:
         write_folder(
-            self.runs_dir, a_manifest("vibe"), {"status": "timeout", "outcome": "fine"}
+            self.results.runs,
+            a_manifest("vibe"),
+            {"status": "timeout", "outcome": "fine"},
         )
 
-        runs, _unloaded = self.scan()
+        runs, _unloaded = self.results.scan()
 
         self.assertEqual(runs[0].outcome, "cut")
 
     def test_a_claude_code_run_recorded_before_the_router_rule_has_no_outcome(
         self,
     ) -> None:
-        write_folder(self.runs_dir, a_manifest(), {"status": "complete"})
+        write_folder(self.results.runs, a_manifest(), {"status": "complete"})
 
-        runs, _unloaded = self.scan()
+        runs, _unloaded = self.results.scan()
 
         self.assertIsNone(runs[0].outcome)
 
     def test_a_run_that_recorded_the_router_rule_is_read_from_it(self) -> None:
         result = {"status": "complete", "pipeline": {"route_rule": "halt-standing"}}
-        write_folder(self.runs_dir, a_manifest(), result)
+        write_folder(self.results.runs, a_manifest(), result)
 
-        runs, _unloaded = self.scan()
+        runs, _unloaded = self.results.scan()
 
         self.assertEqual(runs[0].outcome, "paused")
 
@@ -478,15 +497,18 @@ class TrendStaysWithClaudeCode(unittest.TestCase):
         )
 
 
-class ReviewCountsOnTheLoadedRun(RunsDirCase):
+class ReviewCountsOnTheLoadedRun(unittest.TestCase):
+    def setUp(self) -> None:
+        self.results = a_results_tree(self)
+
     def loaded(self, *records: dict[str, Any]) -> Run:
         folder = write_folder(
-            self.runs_dir, a_manifest("codex"), {"status": "complete"}
+            self.results.runs, a_manifest("codex"), {"status": "complete"}
         )
         (folder / "handoff.jsonl").write_text(
             "".join(json.dumps(record) + "\n" for record in records), encoding="utf-8"
         )
-        runs, _unloaded = self.scan()
+        runs, _unloaded = self.results.scan()
         return runs[0]
 
     def test_a_requested_change_and_a_block_each_send_the_work_back(self) -> None:
@@ -1820,80 +1842,83 @@ class TestingPrinciples(unittest.TestCase):
         self.assertNotIn(summarize.PRINCIPLES_HEADING, page)
 
 
-class ToolsPageOnDisk(RunsDirCase):
+class ToolsPageOnDisk(unittest.TestCase):
+    def setUp(self) -> None:
+        self.results = a_results_tree(self)
+
     def test_the_page_is_written_beside_the_trend(self) -> None:
-        write_folder(self.runs_dir, a_manifest("codex"), {"status": "complete"})
+        write_folder(self.results.runs, a_manifest("codex"), {"status": "complete"})
 
-        self.run_main()
+        self.results.run_main()
 
-        self.assertIn("Codex CLI", self.tools_page.read_text(encoding="utf-8"))
+        self.assertIn("Codex CLI", self.results.tools_page.read_text(encoding="utf-8"))
 
     def test_the_page_reads_each_folders_patch_and_the_tool_notes(self) -> None:
         folder = write_folder(
-            self.runs_dir, a_manifest("codex"), {"status": "complete"}
+            self.results.runs, a_manifest("codex"), {"status": "complete"}
         )
         (folder / "change.patch").write_text(
             a_file_diff(TESTS_FILE, *A_TEST), encoding="utf-8"
         )
         summarize.NOTES.write_text(ToolNotesFile.ENTRY, encoding="utf-8")
 
-        self.run_main()
+        self.results.run_main()
 
-        page = self.tools_page.read_text(encoding="utf-8")
+        page = self.results.tools_page.read_text(encoding="utf-8")
         self.assertIn("`OwnerControllerTests.theOwnerShouldBeFound`", page)
         self.assertEqual(glance(page)["Codex CLI"]["In short"], "why")
 
     def test_a_freshly_written_page_passes_the_check(self) -> None:
         folder = write_folder(
-            self.runs_dir, a_manifest("codex"), {"status": "complete"}
+            self.results.runs, a_manifest("codex"), {"status": "complete"}
         )
         (folder / "change.patch").write_text(
             a_file_diff(TESTS_FILE, *A_TEST), encoding="utf-8"
         )
-        self.run_main()
+        self.results.run_main()
 
-        code, _stderr = self.run_main("--check")
+        code, _stderr = self.results.run_main("--check")
 
         self.assertEqual(code, 0)
 
     def test_a_tool_note_for_an_unrecorded_version_aborts_the_render(self) -> None:
-        write_folder(self.runs_dir, a_manifest(), {"status": "complete"})
+        write_folder(self.results.runs, a_manifest(), {"status": "complete"})
         summarize.NOTES.write_text(ToolNotesFile.ENTRY, encoding="utf-8")
 
-        code, stderr = self.run_main()
+        code, stderr = self.results.run_main()
 
         self.assertEqual(code, 1)
         self.assertIn("no recorded run of that tool in that version", stderr)
-        self.assertFalse(self.tools_page.exists())
+        self.assertFalse(self.results.tools_page.exists())
 
     def test_a_page_no_run_backs_fails_the_check(self) -> None:
-        write_folder(self.runs_dir, a_manifest(), {"status": "complete"})
-        self.run_main()
-        self.tools_page.write_text("# stale\n", encoding="utf-8")
+        write_folder(self.results.runs, a_manifest(), {"status": "complete"})
+        self.results.run_main()
+        self.results.tools_page.write_text("# stale\n", encoding="utf-8")
 
-        code, stderr = self.run_main("--check")
+        code, stderr = self.results.run_main("--check")
 
         self.assertEqual(code, 1)
         self.assertIn("TOOLS.md (orphaned)", stderr)
 
     def test_a_page_no_run_backs_is_removed_on_regeneration(self) -> None:
-        write_folder(self.runs_dir, a_manifest(), {"status": "complete"})
-        self.tools_page.write_text("# stale\n", encoding="utf-8")
+        write_folder(self.results.runs, a_manifest(), {"status": "complete"})
+        self.results.tools_page.write_text("# stale\n", encoding="utf-8")
 
-        self.run_main()
+        self.results.run_main()
 
-        self.assertFalse(self.tools_page.exists())
+        self.assertFalse(self.results.tools_page.exists())
 
     def test_a_broken_tool_folder_under_a_tag_fails_the_check(self) -> None:
         write_folder(
-            self.runs_dir,
+            self.results.runs,
             a_manifest("codex"),
             {"status": "complete"},
             name=f"{DAY}-{TASK}-r1",
         )
-        self.run_main()
+        self.results.run_main()
 
-        code, stderr = self.run_main("--check")
+        code, stderr = self.results.run_main("--check")
 
         self.assertEqual(code, 1)
         self.assertIn("the views leave out", stderr)

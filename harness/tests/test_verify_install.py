@@ -5,11 +5,11 @@ import contextlib
 import hashlib
 import io
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
 from _loader import ROOT, load
+from folders import a_folder
 
 # In a plugin the comparison sits in hooks/ beside the install check; here it
 # is read from the source the packager copies.
@@ -35,12 +35,12 @@ HEALTHY = {
 }
 
 
-class InstallCase(unittest.TestCase):
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.plugin = Path(tmp.name) / "plugin"
-        self.target = Path(tmp.name) / "project"
+class InstalledProject:
+    """A project holding engine files, beside a plugin whose manifest lists them."""
+
+    def __init__(self, top: Path) -> None:
+        self.plugin = top / "plugin"
+        self.target = top / "project"
         self.plugin.mkdir()
         self.install(HEALTHY)
 
@@ -63,61 +63,74 @@ class InstallCase(unittest.TestCase):
         return code, out.getvalue(), err.getvalue()
 
 
-class HealthyInstall(InstallCase):
+def a_healthy_install(test: unittest.TestCase) -> InstalledProject:
+    return InstalledProject(a_folder(test))
+
+
+class HealthyInstall(unittest.TestCase):
+    def setUp(self):
+        self.installed = a_healthy_install(self)
+
     def test_a_matching_copy_that_starts_passes_and_says_what_was_checked(self):
-        code, out, err = self.run_check()
+        code, out, err = self.installed.run_check()
         self.assertEqual((code, err), (0, ""))
         self.assertIn("4 engine file(s) match the plugin", out)
         self.assertIn("3 module(s) import and 1 command(s) answer --help", out)
 
     def test_the_check_leaves_no_bytecode_in_the_project(self):
-        self.run_check()
-        self.assertEqual(list(self.target.rglob("__pycache__")), [])
+        self.installed.run_check()
+        self.assertEqual(list(self.installed.target.rglob("__pycache__")), [])
 
 
-class DamagedCopy(InstallCase):
+class DamagedCopy(unittest.TestCase):
+    def setUp(self):
+        self.installed = a_healthy_install(self)
+
     def test_a_changed_engine_file_is_named(self):
-        (self.target / A_MODULE).write_text("VALUE = 2\n", encoding="utf-8")
-        code, _, err = self.run_check()
+        (self.installed.target / A_MODULE).write_text("VALUE = 2\n", encoding="utf-8")
+        code, _, err = self.installed.run_check()
         self.assertEqual(code, verify.FAILURE_EXIT)
         self.assertIn(f"{A_MODULE}: differs from the plugin's copy", err)
 
     def test_a_missing_engine_file_is_named(self):
-        (self.target / A_SCHEMA).unlink()
-        code, _, err = self.run_check()
+        (self.installed.target / A_SCHEMA).unlink()
+        code, _, err = self.installed.run_check()
         self.assertEqual(code, verify.FAILURE_EXIT)
         self.assertIn(f"{A_SCHEMA}: missing", err)
 
     def test_a_link_at_an_engine_path_is_named_though_its_target_matches(self):
-        module = self.target / A_MODULE
-        aside = self.target / "aside.py"
+        module = self.installed.target / A_MODULE
+        aside = self.installed.target / "aside.py"
         aside.write_text(HEALTHY[A_MODULE], encoding="utf-8")
         module.unlink()
         module.symlink_to(aside)
-        code, _, err = self.run_check()
+        code, _, err = self.installed.run_check()
         self.assertEqual(code, verify.FAILURE_EXIT)
         self.assertIn(f"{A_MODULE}: differs from the plugin's copy", err)
 
     def test_a_long_list_of_problems_is_cut_with_the_count_of_the_rest(self):
         many = {f"{ENGINES}/m{n}.py": "" for n in range(verify.SHOWN_PROBLEMS + 2)}
-        self.install(HEALTHY | many)
+        self.installed.install(HEALTHY | many)
         for rel in many:
-            (self.target / rel).unlink()
-        _, _, err = self.run_check()
+            (self.installed.target / rel).unlink()
+        _, _, err = self.installed.run_check()
         self.assertIn("and 2 more", err)
 
 
-class UnlistedEntries(InstallCase):
+class UnlistedEntries(unittest.TestCase):
+    def setUp(self):
+        self.installed = a_healthy_install(self)
+
     def test_a_file_the_list_does_not_name_stops_the_check_before_any_engine_starts(
         self,
     ):
-        marker = self.target / "loaded"
+        marker = self.installed.target / "loaded"
         # The command imports argparse, which imports this file in its place
         # when the engine folder comes first on the import path.
-        (self.target / ENGINES / "argparse.py").write_text(
+        (self.installed.target / ENGINES / "argparse.py").write_text(
             f"open({str(marker)!r}, 'w').close()\n", encoding="utf-8"
         )
-        code, out, err = self.run_check()
+        code, out, err = self.installed.run_check()
         self.assertEqual((code, out), (verify.FAILURE_EXIT, ""))
         self.assertFalse(marker.exists(), "an engine started beside the file")
         self.assertIn(f"{ENGINES}/argparse.py", err)
@@ -125,42 +138,52 @@ class UnlistedEntries(InstallCase):
         self.assertNotIn("do not start on this machine", err)
 
     def test_a_bytecode_folder_stops_the_check_by_name(self):
-        cache = self.target / ENGINES / "__pycache__"
+        cache = self.installed.target / ENGINES / "__pycache__"
         cache.mkdir()
         (cache / "tool.cpython-311.pyc").write_bytes(b"\0")
-        code, _, err = self.run_check()
+        code, _, err = self.installed.run_check()
         self.assertEqual(code, verify.FAILURE_EXIT)
         self.assertIn(f"{ENGINES}/__pycache__/", err)
 
 
-class EnginesThatDoNotStart(InstallCase):
+class EnginesThatDoNotStart(unittest.TestCase):
+    def setUp(self):
+        self.installed = a_healthy_install(self)
+
     def test_a_module_that_does_not_import_is_named(self):
-        self.install(HEALTHY | {A_MODULE: "import a_module_that_is_not_there\n"})
-        code, _, err = self.run_check()
+        self.installed.install(
+            HEALTHY | {A_MODULE: "import a_module_that_is_not_there\n"}
+        )
+        code, _, err = self.installed.run_check()
         self.assertEqual(code, verify.FAILURE_EXIT)
         self.assertIn("do not start on this machine", err)
         self.assertIn("import pkg.part: No module named", err)
 
     def test_a_command_that_refuses_help_is_named(self):
-        self.install(HEALTHY | {A_COMMAND: "raise SystemExit('no help here')\n"})
-        code, _, err = self.run_check()
+        self.installed.install(
+            HEALTHY | {A_COMMAND: "raise SystemExit('no help here')\n"}
+        )
+        code, _, err = self.installed.run_check()
         self.assertEqual(code, verify.FAILURE_EXIT)
         self.assertIn("tool.py --help: no help here", err)
 
 
-class Manifest(InstallCase):
+class Manifest(unittest.TestCase):
+    def setUp(self):
+        self.installed = a_healthy_install(self)
+
     def write_manifest(self, text):
-        (self.plugin / verify.MANIFEST).write_text(text, encoding="utf-8")
+        (self.installed.plugin / verify.MANIFEST).write_text(text, encoding="utf-8")
 
     def test_a_missing_manifest_fails(self):
-        (self.plugin / verify.MANIFEST).unlink()
-        code, _, err = self.run_check()
+        (self.installed.plugin / verify.MANIFEST).unlink()
+        code, _, err = self.installed.run_check()
         self.assertEqual(code, verify.FAILURE_EXIT)
         self.assertIn("unreadable", err)
 
     def test_an_empty_manifest_fails_instead_of_passing(self):
         self.write_manifest("")
-        code, _, err = self.run_check()
+        code, _, err = self.installed.run_check()
         self.assertEqual(code, verify.FAILURE_EXIT)
         self.assertIn("lists no engine file", err)
 
@@ -168,13 +191,13 @@ class Manifest(InstallCase):
         for rel in ("../outside.py", "/etc/passwd"):
             with self.subTest(rel=rel):
                 self.write_manifest(f"{'0' * 64}  {rel}\n")
-                code, _, err = self.run_check()
+                code, _, err = self.installed.run_check()
                 self.assertEqual(code, verify.FAILURE_EXIT)
                 self.assertIn("malformed line", err)
 
     def test_a_wrong_argument_count_is_a_usage_error(self):
         with contextlib.redirect_stderr(io.StringIO()) as err:
-            code = verify.main(["verify-install.py", str(self.plugin)])
+            code = verify.main(["verify-install.py", str(self.installed.plugin)])
         self.assertEqual(code, verify.USAGE_EXIT)
         self.assertIn("usage:", err.getvalue())
 

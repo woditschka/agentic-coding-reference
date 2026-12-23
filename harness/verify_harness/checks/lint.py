@@ -959,51 +959,10 @@ _FRAMEWORK_BASES = frozenset(
         "unittest.IsolatedAsyncioTestCase",
     }
 )
-# The project classes test classes still inherit, as path:name. An entry leaves
-# with its last subclass; none is added.
-STANDING_BASES = frozenset(
-    {
-        "evals/tests/test_compare_tools.py:VersionFolderCase",
-        "evals/tests/test_progress.py:SweepCase",
-        "evals/tests/test_run_codex.py:FilesCase",
-        "evals/tests/test_run_eval.py:LedgerWorkdirCase",
-        "evals/tests/test_session_timing.py:FolderCase",
-        "evals/tests/test_tool_runs.py:RecordedRunCase",
-        "evals/tests/test_tool_runs.py:RecordedRunContract",
-        "evals/tests/test_tools_page.py:RunsDirCase",
-        "harness/core/.claude/hooks/test_rules_file_guard.py:GuardCase",
-        "harness/core/.codex/hooks/test_codex_agent_guard.py:ProjectCase",
-        "harness/core/.vibe/hooks/test_vibe_spawn_guard.py:ProjectCase",
-        "harness/core/scripts/agent-team/tests/support.py:HandoffCase",
-        "harness/core/scripts/agent-team/tests/support.py:RouteCase",
-        "harness/core/scripts/agent-team/tests/test_accounting.py:TranscriptCase",
-        "harness/core/scripts/agent-team/tests/test_doctor.py:DoctorCase",
-        "harness/core/scripts/agent-team/tests/test_handoff.py:RecordedRefactorCase",
-        "harness/core/scripts/agent-team/tests/test_project.py:EngineCase",
-        "harness/core/scripts/agent-team/tests/test_review_baseline.py:ReviewCase",
-        "harness/tests/rules-file/test_migrate_rules_file.py:MigrationCase",
-        "harness/tests/test_agent_team_branch.py:AgentTeamCase",
-        "harness/tests/test_engine_copies.py:CopiesCase",
-        "harness/tests/test_engines_notice.py:NoticeCase",
-        "harness/tests/test_plugin_approval.py:ApprovalCase",
-        "harness/tests/test_push_gate.py:PushGateCase",
-        "harness/tests/test_release_branch.py:BranchCase",
-        "harness/tests/test_release_version.py:ReleaseCase",
-        "harness/tests/test_render_branch_baseline.py:BranchBaselineCase",
-        "harness/tests/test_scan_baseline.py:ScanBaselineCase",
-        "harness/tests/test_scan_record.py:ScanRecordCase",
-        "harness/tests/test_setup.py:SetupCase",
-        "harness/tests/test_skills_tree.py:InstallCase",
-        "harness/tests/test_upgrade_from_release.py:UpgradeCase",
-        "harness/tests/test_verify_install.py:InstallCase",
-    }
-)
 
 
-def test_name_problems(
-    modules: dict[str, str], standing: frozenset[str] = frozenset()
-) -> list[str]:
-    """List what breaks the testing brief's rules in a test tree's modules, by path: a name, or a test class that inherits a project class not in `standing`."""
+def test_name_problems(modules: dict[str, str]) -> list[str]:
+    """List what breaks the testing brief's rules in a test tree's modules, by path: a name, or a test class that inherits a project class."""
     nodes = {path: list(ast.walk(ast.parse(text))) for path, text in modules.items()}
     classes = _classes(nodes)
     imports = {path: _imported_names(found) for path, found in nodes.items()}
@@ -1016,26 +975,9 @@ def test_name_problems(
         methods = _test_methods(node)
         found = _test_class_problems(node, methods) if methods else []
         if methods or _is_test_case(key, classes, parents):
-            found += _foreign_base_problems(node, parents[key], standing)
+            found += _foreign_base_problems(node, parents[key])
         problems += [f"{key[0]}:{problem}" for problem in found]
     return problems
-
-
-def stale_bases(modules: dict[str, str], standing: frozenset[str]) -> list[str]:
-    """List the entries of `standing` whose class no scanned class inherits any more."""
-    nodes = {path: list(ast.walk(ast.parse(text))) for path, text in modules.items()}
-    classes = _classes(nodes)
-    inherited = {
-        f"{path}:{name}"
-        for key, node in classes.items()
-        for path, name in _parents(
-            key[0], node, _imported_names(nodes[key[0]]), classes
-        ).values()
-    }
-    return [
-        f"{entry} is inherited by no test class: remove it from STANDING_BASES"
-        for entry in sorted(standing - inherited)
-    ]
 
 
 def _classes(nodes: dict[str, list[ast.AST]]) -> dict[tuple[str, str], ast.ClassDef]:
@@ -1112,16 +1054,14 @@ def _test_methods(c: ast.ClassDef) -> list[TestMethod]:
 
 
 def _foreign_base_problems(
-    c: ast.ClassDef, parents: dict[str, tuple[str, str]], standing: frozenset[str]
+    c: ast.ClassDef, parents: dict[str, tuple[str, str]]
 ) -> list[str]:
-    """List the bases of a test class that are neither unittest's own nor in `standing`."""
-    allowed = {base for base, (p, n) in parents.items() if f"{p}:{n}" in standing}
-    allowed |= _FRAMEWORK_BASES - parents.keys()
+    """List the bases of a test class that are not unittest's own."""
     return [
         f"{c.lineno}: test class {c.name} inherits {base}; what tests share is "
         "a function or an object the test holds"
         for base in map(ast.unparse, c.bases)
-        if base not in allowed
+        if base in parents or base not in _FRAMEWORK_BASES
     ]
 
 
@@ -1146,7 +1086,6 @@ def check_test_names(b: Battery) -> None:
     """Hold the Python tests to the testing brief's rules on names and shared code."""
     b.note("test names")
     problems = []
-    scanned: dict[str, str] = {}
     for target in TEST_NAME_TARGETS:
         modules = {
             rel(file): read_text(file)
@@ -1154,9 +1093,7 @@ def check_test_names(b: Battery) -> None:
             if (file.name.startswith("test_") or "tests" in file.parts)
             and not any(p in ("__pycache__", ".runs") for p in file.parts)
         }
-        problems += test_name_problems(modules, STANDING_BASES)
-        scanned |= modules
-    problems += stale_bases(scanned, STANDING_BASES)
+        problems += test_name_problems(modules)
     b.report(problems, "every scanned test name and test class fits the brief")
 
 

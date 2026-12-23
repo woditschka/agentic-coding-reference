@@ -4,7 +4,7 @@
 # one, or a process moved to setUpClass, pass the count and hold no rule better.
 
 [starts-a-process]
-"samples/generic/scripts/agent-team test discovery" = 606
+"samples/generic/scripts/agent-team test discovery" = 601
 # 588 and four: the mutation check's answer is what git and the suites it starts say.
 "harness/tests" = 592
 "evals/tests" = 90

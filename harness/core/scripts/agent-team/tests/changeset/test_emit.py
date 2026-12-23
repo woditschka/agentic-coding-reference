@@ -26,7 +26,7 @@ from tests.folders import work_in
 
 SOME_COMMIT = "abc1234"
 NO_GLOBS = ()
-SOME_GLOBS = ("vendor/**",)
+THE_VENDOR_GLOB = ("vendor/**",)
 A_MEMBER_PATH = "../product-api"
 A_TREE = "a" * 40
 ANOTHER_TREE = "b" * 40
@@ -352,7 +352,7 @@ class ChangeSetForArguments(unittest.TestCase):
         earlier = snapshot_worktree()
         self.repo.write("keep.txt", "d\n")
 
-        (project,) = changesets_for(arguments(base_tree=earlier), SOME_GLOBS)
+        (project,) = changesets_for(arguments(base_tree=earlier), THE_VENDOR_GLOB)
 
         self.assertIn("layout-changed", project.forced)
         self.assertEqual(project.exclude_globs, ())
@@ -408,7 +408,7 @@ class ProjectBelowTheRepositoryTop(unittest.TestCase):
     def test_an_edit_to_the_projects_layout_file_forces_and_drops_the_filter(self):
         (self.project / "scripts" / "layout.toml").write_text("sensitive = ['x']\n")
 
-        (project,) = changesets_for(arguments(), SOME_GLOBS)
+        (project,) = changesets_for(arguments(), THE_VENDOR_GLOB)
 
         self.assertIn("layout-changed", project.forced)
         self.assertEqual(project.exclude_globs, ())
@@ -416,11 +416,11 @@ class ProjectBelowTheRepositoryTop(unittest.TestCase):
     def test_an_edit_to_the_top_folders_layout_file_is_not_the_projects(self):
         self.repo.write("scripts/layout.toml", "sensitive = ['x']\n")
 
-        (project,) = changesets_for(arguments(), SOME_GLOBS)
+        (project,) = changesets_for(arguments(), THE_VENDOR_GLOB)
 
         self.assertNotIn("layout-changed", project.forced)
         self.assertIn("outside-project", project.forced)
-        self.assertEqual(project.exclude_globs, SOME_GLOBS)
+        self.assertEqual(project.exclude_globs, THE_VENDOR_GLOB)
 
     def emitted(self, globs=NO_GLOBS, **kwargs):
         """Return what the command prints for the working tree; its messages land in self.stderr."""
@@ -458,12 +458,12 @@ class ProjectBelowTheRepositoryTop(unittest.TestCase):
         self.repo.write("other/app.py", "x\n")
         self.repo.write("other/more.py", "x\n")
 
-        (project,) = changesets_for(arguments(), SOME_GLOBS)
+        (project,) = changesets_for(arguments(), THE_VENDOR_GLOB)
         listing = self.emitted(name_only=True)
 
         self.assertIn("outside-project", project.forced)
         self.assertEqual(project.outside_paths, 2)
-        self.assertEqual(project.exclude_globs, SOME_GLOBS)
+        self.assertEqual(project.exclude_globs, THE_VENDOR_GLOB)
         self.assertEqual(listing, "src/app.py\n")
         self.assertEqual(
             self.stderr.getvalue().splitlines()[-1],
@@ -483,7 +483,7 @@ class ProjectBelowTheRepositoryTop(unittest.TestCase):
         self.repo.write("proj/src/vendor/app.py", "x\n")
 
         self.assertEqual(
-            self.emitted(SOME_GLOBS, name_only=True), "src/vendor/app.py\n"
+            self.emitted(THE_VENDOR_GLOB, name_only=True), "src/vendor/app.py\n"
         )
 
 

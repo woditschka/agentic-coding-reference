@@ -6,6 +6,8 @@ import json
 import shutil
 import tempfile
 import unittest
+from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -18,6 +20,8 @@ import tool_runs
 from run_eval import VersionRef
 from timing_events import Reading, Reports, SessionSpan, Sources, TokenTotals
 from tool_runs import Conditions, Destination, Spend, Tool
+
+from tests.folders import a_folder
 
 VERSION = VersionRef(label="v9.9.9", kind="tag", expected_version="9.9.9")
 CODEX = Tool("codex", "codex-dev", Path("/nonexistent/codex-dev"))
@@ -52,50 +56,27 @@ def a_session(**overrides: Any) -> dict[str, Any]:
     }
 
 
-class RecordedRunCase(unittest.TestCase):
-    """A temp results tree and scratch tree, with the host steps of a recording replaced."""
+class RecordingBench:
+    """A results tree and a working copy, and the host's answers a recording reads."""
 
-    def setUp(self) -> None:
-        self.root = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
-        self.runs = self.root / "results" / "runs"
-        self.workdir = self.root / "work"
-        (self.workdir / ".scratch").mkdir(parents=True)
-        self.log = self.root / "run.log"
-        self.log.write_text("=== init ===\nok\n", encoding="utf-8")
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self.runs = root / "results" / "runs"
+        self.workdir = root / "work"
+        self.log = root / "run.log"
         self.route: tuple[str | None, str | None] = CLOSED
         self.session_stamps: set[str] = set()
+
+    def write_files(self) -> None:
+        (self.workdir / ".scratch").mkdir(parents=True)
+        self.log.write_text("=== init ===\nok\n", encoding="utf-8")
         engine = self.root / "harness-src" / "v9.9.9" / tool_runs.ENGINE
         engine.parent.mkdir(parents=True)
         engine.write_text("", encoding="utf-8")
-        cfg = SimpleNamespace(sut_repo="owner/sut", sut_branch="main")
-        patches = {
-            "RUNS_DIR": self.runs,
-            "QUARANTINE": self.root / "quarantine",
-            "SOURCES": self.root / "harness-src",
-            "load_config": lambda: cfg,
-            "resolve_base": lambda _cfg, offline: "e" * 40,
-            "tool_version": lambda _tool: "codex-cli 1.2.3",
-            "eval_definitions_dirty": lambda: False,
-            "_head_sha": lambda: "abc1234",
-            "sut_commit_stamps": self.fake_stamps,
-            "harness_source": lambda _version: self.root / "harness-src" / "v9.9.9",
-            "route_answer": self.fake_route,
-            "make_patch": self.fake_patch,
-        }
-        for name, value in patches.items():
-            patcher = mock.patch.object(tool_runs, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
-        # next_rep reads its default at definition time, so the call is bound here.
-        real_next_rep = run_eval.next_rep
-        patcher = mock.patch.object(
-            tool_runs,
-            "next_rep",
-            lambda label, task: real_next_rep(label, task, self.runs),
-        )
-        patcher.start()
-        self.addCleanup(patcher.stop)
+
+    def next_rep(self, label: str, task: str) -> int:
+        # The real one reads its default folder at definition time, so it is named here.
+        return run_eval.next_rep(label, task, self.runs)
 
     def fake_stamps(self, _workdir: Path) -> frozenset[str]:
         # What the clone's history holds when asked: a session's commit after.
@@ -135,6 +116,31 @@ class RecordedRunCase(unittest.TestCase):
         return result
 
 
+def a_recording_bench(test: unittest.TestCase) -> RecordingBench:
+    """Return a bench whose host steps stand in for the real ones until the test ends."""
+    bench = RecordingBench(a_folder(test))
+    bench.write_files()
+    host = mock.patch.multiple(
+        tool_runs,
+        RUNS_DIR=bench.runs,
+        QUARANTINE=bench.root / "quarantine",
+        SOURCES=bench.root / "harness-src",
+        load_config=lambda: SimpleNamespace(sut_repo="owner/sut", sut_branch="main"),
+        resolve_base=lambda _cfg, offline: "e" * 40,
+        tool_version=lambda _tool: "codex-cli 1.2.3",
+        eval_definitions_dirty=lambda: False,
+        _head_sha=lambda: "abc1234",
+        sut_commit_stamps=bench.fake_stamps,
+        harness_source=lambda _version: bench.root / "harness-src" / "v9.9.9",
+        route_answer=bench.fake_route,
+        make_patch=bench.fake_patch,
+        next_rep=bench.next_rep,
+    )
+    host.start()
+    test.addCleanup(host.stop)
+    return bench
+
+
 class VersionToRecord(unittest.TestCase):
     def asked(self, label: str, *, tag_exists: bool) -> VersionRef:
         answer = SimpleNamespace(returncode=0 if tag_exists else 1)
@@ -166,10 +172,10 @@ class VersionToRecord(unittest.TestCase):
             tool_runs.tagged_version("dev")
 
 
-class HarnessSource(RecordedRunCase):
+class HarnessSource(unittest.TestCase):
     def setUp(self) -> None:
-        super().setUp()
-        shutil.rmtree(self.root / "harness-src")
+        self.bench = a_recording_bench(self)
+        shutil.rmtree(self.bench.root / "harness-src")
         patcher = mock.patch.object(tool_runs, "harness_source", REAL_HARNESS_SOURCE)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -188,7 +194,7 @@ class HarnessSource(RecordedRunCase):
         ):
             src = tool_runs.harness_source(VERSION)
 
-        self.assertEqual(src, self.root / "harness-src" / "v9.9.9")
+        self.assertEqual(src, self.bench.root / "harness-src" / "v9.9.9")
         self.assertTrue((src / "harness" / "VERSION").is_file())
         self.assertFalse((src / "evals").exists())
 
@@ -211,30 +217,35 @@ class HarnessSource(RecordedRunCase):
         ):
             tool_runs.harness_source(VERSION)
 
-        self.assertEqual(list((self.root / "harness-src").iterdir()), [])
+        self.assertEqual(list((self.bench.root / "harness-src").iterdir()), [])
 
 
-class FolderAndManifest(RecordedRunCase):
+class FolderAndManifest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.bench = a_recording_bench(self)
+
     def test_the_folder_name_carries_the_tool(self) -> None:
-        recording = self.opened()
+        recording = self.bench.opened()
 
         self.assertRegex(
             recording.out_dir.name, r"^\d{4}-\d{2}-\d{2}-visit-edit-codex-r1$"
         )
-        self.assertEqual(recording.out_dir.parent, self.runs / "v9.9.9")
+        self.assertEqual(recording.out_dir.parent, self.bench.runs / "v9.9.9")
 
     def test_a_second_run_takes_the_next_repetition(self) -> None:
-        self.opened()
+        self.bench.opened()
 
-        self.assertTrue(self.opened().out_dir.name.endswith("-r2"))
+        self.assertTrue(self.bench.opened().out_dir.name.endswith("-r2"))
 
     def test_a_claude_code_run_of_the_task_does_not_take_the_repetition(self) -> None:
-        (self.runs / "v9.9.9" / "2026-08-04-visit-edit-r1").mkdir(parents=True)
+        (self.bench.runs / "v9.9.9" / "2026-08-04-visit-edit-r1").mkdir(parents=True)
 
-        self.assertTrue(self.opened().out_dir.name.endswith("-r1"))
+        self.assertTrue(self.bench.opened().out_dir.name.endswith("-r1"))
 
     def test_the_manifest_names_what_the_run_ran_under(self) -> None:
-        manifest = json.loads((self.opened().out_dir / "manifest.json").read_text())
+        manifest = json.loads(
+            (self.bench.opened().out_dir / "manifest.json").read_text()
+        )
 
         self.assertEqual(manifest["tool"], "codex")
         self.assertEqual(manifest["tool_version"], "codex-cli 1.2.3")
@@ -247,9 +258,9 @@ class FolderAndManifest(RecordedRunCase):
     def test_the_folder_loads_as_a_run_on_the_tool(self) -> None:
         import summarize
 
-        self.ledger({"type": "route-decision", "rule": "feature-complete"})
-        self.closed()
-        with mock.patch.object(summarize, "RUNS_DIR", self.runs):
+        self.bench.ledger({"type": "route-decision", "rule": "feature-complete"})
+        self.bench.closed()
+        with mock.patch.object(summarize, "RUNS_DIR", self.bench.runs):
             runs, unloaded = summarize.scan_runs()
 
         self.assertEqual(unloaded, [])
@@ -259,11 +270,14 @@ class FolderAndManifest(RecordedRunCase):
         )
 
 
-class Result(RecordedRunCase):
-    def test_a_closed_slice_is_finished(self) -> None:
-        self.ledger({"type": "route-decision", "rule": "feature-complete"})
+class Result(unittest.TestCase):
+    def setUp(self) -> None:
+        self.bench = a_recording_bench(self)
 
-        result = self.closed()
+    def test_a_closed_slice_is_finished(self) -> None:
+        self.bench.ledger({"type": "route-decision", "rule": "feature-complete"})
+
+        result = self.bench.closed()
 
         self.assertEqual(
             (result["status"], result["outcome"]), ("complete", "finished")
@@ -271,48 +285,50 @@ class Result(RecordedRunCase):
         self.assertEqual(result["pipeline"]["closing_rule"], "feature-complete")
 
     def test_a_standing_halt_is_paused(self) -> None:
-        self.route = HALTED
-        self.ledger({"type": "route-decision", "rule": "owner-absent-repeat"})
+        self.bench.route = HALTED
+        self.bench.ledger({"type": "route-decision", "rule": "owner-absent-repeat"})
 
-        result = self.closed(a_session(oracle=None), kind="refusal")
+        result = self.bench.closed(a_session(oracle=None), kind="refusal")
 
         self.assertEqual(result["outcome"], "paused")
         self.assertIsNone(result["oracle"]["oracle_passed"])
         self.assertIs(result["oracle"]["suite_green"], True)
 
     def test_a_session_the_runners_limit_ended_is_cut(self) -> None:
-        result = self.closed(a_session(status="timeout", exit=None))
+        result = self.bench.closed(a_session(status="timeout", exit=None))
 
         self.assertEqual((result["status"], result["outcome"]), ("timeout", "cut"))
 
     def test_a_session_the_tools_own_cap_ended_is_cut(self) -> None:
-        result = self.closed(a_session(status="error", exit=3, stop_reason="deadline"))
+        result = self.bench.closed(
+            a_session(status="error", exit=3, stop_reason="deadline")
+        )
 
         self.assertEqual((result["status"], result["outcome"]), ("timeout", "cut"))
         self.assertEqual(result["session"]["stop_reason"], "deadline")
 
     def test_a_session_that_broke_is_an_error_and_open(self) -> None:
-        self.route = ("dispatch", "truncation-continue")
+        self.bench.route = ("dispatch", "truncation-continue")
 
-        result = self.closed(a_session(status="error", exit=1))
+        result = self.bench.closed(a_session(status="error", exit=1))
 
         self.assertEqual((result["status"], result["outcome"]), ("agent-error", "open"))
 
     def test_no_judged_score_is_recorded(self) -> None:
-        self.assertNotIn("quality_judge", self.closed())
+        self.assertNotIn("quality_judge", self.bench.closed())
 
     def test_the_price_names_its_basis(self) -> None:
-        result = self.closed()
+        result = self.bench.closed()
 
         self.assertNotIn("total_cost_usd", result["agent"])
         self.assertEqual(result["agent"]["accounted"]["cost"], 4.25)
         self.assertIn("list prices", result["agent"]["accounted"]["basis"])
 
     def test_a_run_without_a_readable_store_has_no_price_and_no_cost_file(self) -> None:
-        recording = self.opened()
-        recording.after_session(self.workdir, self.log, stopped=True)
+        recording = self.bench.opened()
+        recording.after_session(self.bench.workdir, self.bench.log, stopped=True)
 
-        folder = recording.close(a_session(), Spend(None, (), None), self.log)
+        folder = recording.close(a_session(), Spend(None, (), None), self.bench.log)
 
         assert folder is not None
         result = json.loads((folder / "result.json").read_text())
@@ -322,15 +338,15 @@ class Result(RecordedRunCase):
     def test_a_tree_that_could_still_change_is_unmeasured_and_leaves_the_results_tree(
         self,
     ) -> None:
-        recording = self.opened()
-        recording.after_session(self.workdir, self.log, stopped=False)
+        recording = self.bench.opened()
+        recording.after_session(self.bench.workdir, self.bench.log, stopped=False)
         session = a_session(stopped=False, oracle=None)
 
-        folder = recording.close(session, SPEND, self.log)
+        folder = recording.close(session, SPEND, self.bench.log)
 
         self.assertIsNone(folder)
         self.assertFalse(recording.out_dir.exists())
-        held = list((self.root / "quarantine" / "v9.9.9").iterdir())
+        held = list((self.bench.root / "quarantine" / "v9.9.9").iterdir())
         self.assertEqual(len(held), 1)
         result = json.loads((held[0] / "result.json").read_text())
         self.assertEqual(result["status"], "unmeasured")
@@ -340,40 +356,43 @@ class Result(RecordedRunCase):
         self.assertEqual(set(result["pipeline"]), {"incomplete"})
 
     def test_nothing_is_read_from_a_tree_that_could_still_change(self) -> None:
-        self.ledger({"type": "route-decision", "rule": "feature-complete"})
-        recording = self.opened()
+        self.bench.ledger({"type": "route-decision", "rule": "feature-complete"})
+        recording = self.bench.opened()
 
-        recording.after_session(self.workdir, self.log, stopped=False)
+        recording.after_session(self.bench.workdir, self.bench.log, stopped=False)
 
         self.assertFalse((recording.out_dir / "handoff.jsonl").exists())
         self.assertFalse((recording.out_dir / "change.patch").exists())
 
     def test_the_router_is_asked_through_the_tags_own_engine(self) -> None:
-        self.closed()
+        self.bench.closed()
 
         self.assertEqual(
-            self.engine, self.root / "harness-src" / "v9.9.9" / tool_runs.ENGINE
+            self.bench.engine,
+            self.bench.root / "harness-src" / "v9.9.9" / tool_runs.ENGINE,
         )
-        self.assertNotIn(self.workdir, self.engine.parents)
+        self.assertNotIn(self.bench.workdir, self.bench.engine.parents)
 
     def test_a_block_that_is_no_standing_halt_is_open(self) -> None:
-        self.route = ("blocked", "consultation-invalid")
+        self.bench.route = ("blocked", "consultation-invalid")
 
-        self.assertEqual(self.closed()["outcome"], "open")
+        self.assertEqual(self.bench.closed()["outcome"], "open")
 
     def test_a_stop_reason_that_names_no_cap_leaves_the_run_an_error(self) -> None:
-        result = self.closed(a_session(status="error", exit=1, stop_reason="error"))
+        result = self.bench.closed(
+            a_session(status="error", exit=1, stop_reason="error")
+        )
 
         self.assertEqual(result["status"], "agent-error")
         self.assertNotEqual(result["outcome"], "cut")
 
     def test_a_collection_step_that_breaks_is_named_and_the_run_is_kept(self) -> None:
-        self.ledger({"type": "route-decision", "rule": "feature-complete"})
+        self.bench.ledger({"type": "route-decision", "rule": "feature-complete"})
         broken = mock.patch.object(
             tool_runs, "route_answer", side_effect=OSError("no engine")
         )
         with broken:
-            result = self.closed()
+            result = self.bench.closed()
 
         self.assertEqual(result["unread"], {"router": "no engine"})
         self.assertEqual(result["pipeline"]["closing_rule"], "feature-complete")
@@ -381,12 +400,12 @@ class Result(RecordedRunCase):
         self.assertEqual(result["outcome"], "open")
 
     def test_a_ledger_line_that_is_no_object_keeps_what_was_measured(self) -> None:
-        (self.workdir / ".scratch" / "handoff.jsonl").write_text(
+        (self.bench.workdir / ".scratch" / "handoff.jsonl").write_text(
             '{"type": "route-decision", "rule": "feature-complete"}\nnull\n',
             encoding="utf-8",
         )
 
-        result = self.closed()
+        result = self.bench.closed()
 
         self.assertEqual(result["status"], "complete")
         self.assertIn("not an object", result["unread"]["completion"])
@@ -397,21 +416,23 @@ class Result(RecordedRunCase):
 
     def test_a_tag_without_the_engine_names_the_router_as_unread(self) -> None:
         with mock.patch.object(tool_runs, "ENGINE", Path("no/such/handoff.py")):
-            result = self.closed()
+            result = self.bench.closed()
 
         self.assertIn("holds no engine", result["unread"]["router"])
 
     def test_a_name_in_the_usage_reading_of_another_shape_is_not_committed(
         self,
     ) -> None:
-        recording = self.opened()
-        recording.after_session(self.workdir, self.log, stopped=True)
+        recording = self.bench.opened()
+        recording.after_session(self.bench.workdir, self.bench.log, stopped=True)
         usage = {
             "by_model": {"<b>x</b>": {"input_tokens": 3}},
             "roles": ["a-role", "a b"],
         }
 
-        folder = recording.close(a_session(), Spend(1.0, ("a-model",), usage), self.log)
+        folder = recording.close(
+            a_session(), Spend(1.0, ("a-model",), usage), self.bench.log
+        )
 
         assert folder is not None
         costs = json.loads((folder / "agent-costs.json").read_text())
@@ -424,21 +445,21 @@ class Result(RecordedRunCase):
         )
 
     def test_a_model_name_of_another_shape_is_not_printed(self) -> None:
-        recording = self.opened()
-        recording.after_session(self.workdir, self.log, stopped=True)
+        recording = self.bench.opened()
+        recording.after_session(self.bench.workdir, self.bench.log, stopped=True)
         spend = Spend(1.0, ("a-model", "<img src=x>"), {"threads": 1})
 
-        folder = recording.close(a_session(), spend, self.log)
+        folder = recording.close(a_session(), spend, self.bench.log)
 
         assert folder is not None
         result = json.loads((folder / "result.json").read_text())
         self.assertEqual(result["agent"]["models"], ["a-model", "(unreadable)"])
 
     def test_the_folder_holds_the_contract_files(self) -> None:
-        self.ledger({"type": "route-decision", "rule": "feature-complete"})
-        recording = self.opened()
-        recording.after_session(self.workdir, self.log, stopped=True)
-        folder = recording.close(a_session(), SPEND, self.log)
+        self.bench.ledger({"type": "route-decision", "rule": "feature-complete"})
+        recording = self.bench.opened()
+        recording.after_session(self.bench.workdir, self.bench.log, stopped=True)
+        folder = recording.close(a_session(), SPEND, self.bench.log)
 
         assert folder is not None
         self.assertEqual(
@@ -454,16 +475,19 @@ class Result(RecordedRunCase):
         )
 
     def test_a_run_that_broke_before_its_session_still_has_a_result(self) -> None:
-        recording = self.opened()
+        recording = self.bench.opened()
 
-        folder = recording.fail(RuntimeError("init failed"), self.log)
+        folder = recording.fail(RuntimeError("init failed"), self.bench.log)
 
         assert folder is not None
         result = json.loads((folder / "result.json").read_text())
         self.assertEqual((result["status"], result["error"]), ("error", "init failed"))
 
 
-class TimingRecord(RecordedRunCase):
+class TimingRecord(unittest.TestCase):
+    def setUp(self) -> None:
+        self.bench = a_recording_bench(self)
+
     def reading(self, *spans: SessionSpan) -> Reading:
         sources = Sources(seconds="rollout", tokens="rollout", requests="rollout")
         return Reading(
@@ -471,7 +495,7 @@ class TimingRecord(RecordedRunCase):
         )
 
     def test_a_reading_of_the_session_is_written_into_the_run_folder(self) -> None:
-        recording = self.opened()
+        recording = self.bench.opened()
         span = SessionSpan(
             "s1", "(parent)", "a-model", 10.0, 70.0, TokenTotals(9, 5, 3)
         )
@@ -483,7 +507,7 @@ class TimingRecord(RecordedRunCase):
         self.assertEqual(recording.unread, {})
 
     def test_session_records_that_show_no_session_are_named_as_unread(self) -> None:
-        recording = self.opened()
+        recording = self.bench.opened()
 
         recording.timing(self.reading, TokenTotals(0, 0, 0))
 
@@ -491,7 +515,7 @@ class TimingRecord(RecordedRunCase):
         self.assertFalse((recording.out_dir / "timing.json").exists())
 
     def test_a_read_that_breaks_is_named_and_the_run_is_still_recorded(self) -> None:
-        recording = self.opened()
+        recording = self.bench.opened()
 
         def broken() -> Reading:
             raise OSError("no store")
@@ -501,20 +525,25 @@ class TimingRecord(RecordedRunCase):
         self.assertEqual(recording.unread, {"timing": "no store"})
 
 
-class AccessRecords(RecordedRunCase):
+class AccessRecords(unittest.TestCase):
     """A recording keeps the access records of the file its own session's
     launcher wrote, and none when the session names no file."""
 
     RECORD = "2026-08-04T10:00:00Z 1797275558.012 0 172.18.0.2 TCP_TUNNEL/200 39 CONNECT x:443\n"
 
+    def setUp(self) -> None:
+        self.bench = a_recording_bench(self)
+
     def recorded(self, *, written: bool) -> tool_runs.Recording:
-        tool = Tool("codex", "codex-dev", self.root / "launcher")
+        tool = Tool("codex", "codex-dev", self.bench.root / "launcher")
         recording = tool_runs.open_recording(tool, VERSION, a_task(), CONDITIONS)
         recording.installed(BASELINE, None)
-        egress = self.root / "launcher-egress"
+        egress = self.bench.root / "launcher-egress"
         if written:
             egress.write_text(self.RECORD, encoding="utf-8")
-        recording.after_session(self.workdir, self.log, stopped=True, egress=egress)
+        recording.after_session(
+            self.bench.workdir, self.bench.log, stopped=True, egress=egress
+        )
         return recording
 
     def test_the_records_the_sessions_launcher_wrote_are_kept(self) -> None:
@@ -531,24 +560,27 @@ class AccessRecords(RecordedRunCase):
         self.assertNotIn("access records", recording.unread)
 
 
-class LeakGate(RecordedRunCase):
-    def test_an_offset_a_session_commit_carries_is_not_exempt(self) -> None:
-        recording = self.opened()
-        self.session_stamps.add("2026-08-04T12:00:00+02:00")
+class LeakGate(unittest.TestCase):
+    def setUp(self) -> None:
+        self.bench = a_recording_bench(self)
 
-        recording.after_session(self.workdir, self.log, stopped=True)
+    def test_an_offset_a_session_commit_carries_is_not_exempt(self) -> None:
+        recording = self.bench.opened()
+        self.bench.session_stamps.add("2026-08-04T12:00:00+02:00")
+
+        recording.after_session(self.bench.workdir, self.bench.log, stopped=True)
 
         self.assertNotIn("2026-08-04T12:00:00+02:00", recording.sut_stamps)
 
     def test_a_folder_with_host_identity_leaves_the_results_tree(self) -> None:
-        recording = self.opened()
-        recording.after_session(self.workdir, self.log, stopped=True)
+        recording = self.bench.opened()
+        recording.after_session(self.bench.workdir, self.bench.log, stopped=True)
         with mock.patch.object(tool_runs, "leak_scan", return_value=["run.log: ~"]):
-            folder = recording.close(a_session(), SPEND, self.log)
+            folder = recording.close(a_session(), SPEND, self.bench.log)
 
         self.assertIsNone(folder)
         self.assertFalse(recording.out_dir.exists())
-        held = list((self.root / "quarantine" / "v9.9.9").iterdir())
+        held = list((self.bench.root / "quarantine" / "v9.9.9").iterdir())
         self.assertEqual(len(held), 1)
         result = json.loads((held[0] / "result.json").read_text())
         self.assertEqual(result["status"], "leak")
@@ -580,26 +612,66 @@ class VibeStopReason(unittest.TestCase):
         self.assertIsNone(self.reason("Stopped: \x1b[31mdeadline\n"))
 
 
-class RecordedRunContract(unittest.TestCase):
-    """Each runner hands a recording each part in the order the folder needs."""
+@dataclass(frozen=True)
+class RunnerUnderTest:
+    """One tool's runner, its caps, and what stands in for the store it reads its usage from."""
 
-    RUNNER: Any = run_codex
-    # What the runner reads its root id with, and a usage its store could state.
-    ROOT_READER = "root_thread_id"
-    USAGE: Any = run_codex.Usage(
-        1, (), {"a-model": run_codex.ModelUsage(4, 0, 900, 700, 0, 50, 5, 0.1)}, 0.1
-    )
-    USAGE_TOKENS = TokenTotals(900, 700, 50)
+    name: str
+    module: Any
+    caps: Any
+    usage_readers: dict[str, Any]
 
-    def caps(self) -> Any:
-        return run_codex.Caps(60)
+    def with_a_usage(self) -> dict[str, Any]:
+        """Return stand-ins for the runner's readers, which find a root id and a usage."""
+        return {
+            reader: mock.Mock(return_value=found)
+            for reader, found in self.usage_readers.items()
+        }
 
-    def run_recorded(
-        self, task: Any, session: dict[str, Any], **replaced: Any
-    ) -> mock.Mock:
-        recording = mock.Mock()
-        recording.close.return_value = Path("a-folder")
-        recording.step.side_effect = lambda _name, step: step()
+
+# Each usage states the tokens of USAGE_TOKENS in its runner's own type.
+USAGE_TOKENS = TokenTotals(900, 700, 50)
+CODEX_RUNNER = RunnerUnderTest(
+    "codex",
+    run_codex,
+    run_codex.Caps(60),
+    {
+        "root_thread_id": "a-root",
+        "read_usage": run_codex.Usage(
+            1,
+            (),
+            {"a-model": run_codex.ModelUsage(4, 0, 900, 700, 0, 50, 5, 0.1)},
+            0.1,
+        ),
+    },
+)
+VIBE_RUNNER = RunnerUnderTest(
+    "vibe",
+    run_vibe,
+    run_vibe.Caps(250, 20.0, 120),
+    {
+        "root_session_id": "a-root",
+        "read_usage": run_vibe.Usage(2, 900, 700, 50, "a-model", 0.1),
+        "session_store": Path("a-store"),
+    },
+)
+RUNNERS = (CODEX_RUNNER, VIBE_RUNNER)
+
+
+A_COMPLETED_SESSION = {"status": "completed", "stopped": True}
+
+
+class RunnerStage:
+    """Runs a runner's task with every step of the host replaced."""
+
+    def __init__(self, test: unittest.TestCase, runner: RunnerUnderTest) -> None:
+        self.test = test
+        self.runner = runner
+        self.recording = mock.Mock()
+        self.recording.close.return_value = Path("a-folder")
+        self.recording.step.side_effect = lambda _name, step: step()
+
+    def run(self, task: Any, session: dict[str, Any], **replaced: Any) -> mock.Mock:
         names = (
             "load_config",
             "resolve_base",
@@ -611,168 +683,186 @@ class RecordedRunContract(unittest.TestCase):
             "restore_build_entrypoints",
             "GradleBuild",
         )
+        steps: dict[str, Any] = {
+            **dict.fromkeys(names, mock.DEFAULT),
+            "cell_gradle_home": self.a_gradle_home,
+            "run_oracle": mock.Mock(return_value={"oracle_passed": True}),
+            "run_session": mock.Mock(return_value=session),
+            **replaced,
+        }
         with (
             tempfile.TemporaryDirectory() as folder,
-            mock.patch.multiple(
-                self.RUNNER,
-                **dict.fromkeys(names, mock.DEFAULT),
-                cell_gradle_home=self.a_gradle_home,
-                **{
-                    "run_oracle": mock.Mock(return_value={"oracle_passed": True}),
-                    "run_session": mock.Mock(return_value=session),
-                    **replaced,
-                },
-            ) as mocks,
+            mock.patch.multiple(self.runner.module, **steps) as mocks,
         ):
-            self.RUNNER.run_task(
+            self.runner.module.run_task(
                 task,
-                self.caps(),
-                self.RUNNER.ROOT_MODEL,
-                Destination(Path(folder), recording),
+                self.runner.caps,
+                self.runner.module.ROOT_MODEL,
+                Destination(Path(folder), self.recording),
             )
             self.install = mocks["install_harness"]
             self.source = mocks["harness_source"]
-        return recording
+        return self.recording
 
     def a_gradle_home(self, _run_name: str) -> Path:
         """Stand in for the copy of the dependency cache a measurement makes."""
         holder = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, holder, ignore_errors=True)
+        self.test.addCleanup(shutil.rmtree, holder, ignore_errors=True)
         self.gradle_home = holder / "gradle-cell"
         (self.gradle_home / "caches").mkdir(parents=True)
         return self.gradle_home
 
-    def with_a_usage(self) -> dict[str, Any]:
-        return {
-            self.ROOT_READER: mock.Mock(return_value="a-root"),
-            "read_usage": mock.Mock(return_value=self.USAGE),
-        }
+
+class RunnerRecording(unittest.TestCase):
+    """Each runner hands a recording each part in the order the folder needs."""
 
     def test_the_timing_record_is_held_to_the_usage_and_written_before_the_tests(
         self,
     ) -> None:
-        recording = self.run_recorded(
-            a_task(), {"status": "completed", "stopped": True}, **self.with_a_usage()
-        )
+        for runner in RUNNERS:
+            with self.subTest(runner=runner.name):
+                stage = RunnerStage(self, runner)
+                recording = stage.run(
+                    a_task(),
+                    A_COMPLETED_SESSION,
+                    **stage.runner.with_a_usage(),
+                )
 
-        steps = [call[0] for call in recording.method_calls]
-        self.assertEqual(
-            steps[2:], ["after_session", "timing", "step", "suite", "close"]
-        )
-        self.assertEqual(recording.timing.call_args.args[1], self.USAGE_TOKENS)
+                steps = [call[0] for call in recording.method_calls]
+                self.assertEqual(
+                    steps[2:], ["after_session", "timing", "step", "suite", "close"]
+                )
+                self.assertEqual(recording.timing.call_args.args[1], USAGE_TOKENS)
 
     def test_a_run_whose_usage_did_not_read_gets_no_timing_record(self) -> None:
-        recording = self.run_recorded(
-            a_task(),
-            {"status": "completed", "stopped": True},
-            **{**self.with_a_usage(), "read_usage": mock.Mock(return_value=None)},
-        )
+        for runner in RUNNERS:
+            with self.subTest(runner=runner.name):
+                stage = RunnerStage(self, runner)
+                recording = stage.run(
+                    a_task(),
+                    A_COMPLETED_SESSION,
+                    **{
+                        **stage.runner.with_a_usage(),
+                        "read_usage": mock.Mock(return_value=None),
+                    },
+                )
 
-        recording.timing.assert_not_called()
+                recording.timing.assert_not_called()
 
     def test_the_tags_harness_is_installed(self) -> None:
-        recording = self.run_recorded(
-            a_task(), {"status": "completed", "stopped": True}
-        )
+        for runner in RUNNERS:
+            with self.subTest(runner=runner.name):
+                stage = RunnerStage(self, runner)
+                recording = stage.run(a_task(), A_COMPLETED_SESSION)
 
-        self.source.assert_called_once_with(recording.version)
-        self.assertEqual(
-            self.install.call_args.kwargs["source"], self.source.return_value
-        )
+                stage.source.assert_called_once_with(recording.version)
+                self.assertEqual(
+                    stage.install.call_args.kwargs["source"], stage.source.return_value
+                )
 
     def test_the_diff_is_taken_before_the_suite_and_the_result_last(self) -> None:
-        recording = self.run_recorded(
-            a_task(), {"status": "completed", "stopped": True}
-        )
+        for runner in RUNNERS:
+            with self.subTest(runner=runner.name):
+                stage = RunnerStage(self, runner)
+                recording = stage.run(a_task(), A_COMPLETED_SESSION)
 
-        steps = [call[0] for call in recording.method_calls]
-        self.assertEqual(
-            steps,
-            ["workspace_made", "installed", "after_session", "step", "suite", "close"],
-        )
+                steps = [call[0] for call in recording.method_calls]
+                self.assertEqual(
+                    steps,
+                    [
+                        "workspace_made",
+                        "installed",
+                        "after_session",
+                        "step",
+                        "suite",
+                        "close",
+                    ],
+                )
 
     def test_a_refusal_task_still_has_its_suite_run(self) -> None:
-        recording = self.run_recorded(
-            a_task("refusal"), {"status": "completed", "stopped": True}
-        )
+        for runner in RUNNERS:
+            with self.subTest(runner=runner.name):
+                stage = RunnerStage(self, runner)
+                recording = stage.run(a_task("refusal"), A_COMPLETED_SESSION)
 
-        recording.suite.assert_called_once()
+                recording.suite.assert_called_once()
 
     def test_the_copy_of_the_dependency_cache_is_removed_after_the_tests(self) -> None:
-        self.run_recorded(a_task(), {"status": "completed", "stopped": True})
+        for runner in RUNNERS:
+            with self.subTest(runner=runner.name):
+                stage = RunnerStage(self, runner)
+                stage.run(a_task(), A_COMPLETED_SESSION)
 
-        self.assertFalse(self.gradle_home.exists())
+                self.assertFalse(stage.gradle_home.exists())
 
     def test_the_copy_of_the_dependency_cache_is_removed_when_the_tests_break(
         self,
     ) -> None:
-        with self.assertRaises(OSError):
-            self.run_recorded(
-                a_task(),
-                {"status": "completed", "stopped": True},
-                run_oracle=mock.Mock(side_effect=OSError("no gradle")),
-            )
+        for runner in RUNNERS:
+            with self.subTest(runner=runner.name):
+                stage = RunnerStage(self, runner)
+                with self.assertRaises(OSError):
+                    stage.run(
+                        a_task(),
+                        A_COMPLETED_SESSION,
+                        run_oracle=mock.Mock(side_effect=OSError("no gradle")),
+                    )
 
-        self.assertFalse(self.gradle_home.exists())
+                self.assertFalse(stage.gradle_home.exists())
 
     def test_a_tree_that_could_still_change_has_no_suite_run(self) -> None:
-        recording = self.run_recorded(a_task(), {"status": "timeout", "stopped": False})
+        for runner in RUNNERS:
+            with self.subTest(runner=runner.name):
+                stage = RunnerStage(self, runner)
+                recording = stage.run(a_task(), {"status": "timeout", "stopped": False})
 
-        recording.suite.assert_not_called()
-        recording.after_session.assert_called_once()
-        self.assertIs(recording.after_session.call_args.kwargs["stopped"], False)
-        recording.close.assert_called_once()
+                recording.suite.assert_not_called()
+                recording.after_session.assert_called_once()
+                self.assertIs(
+                    recording.after_session.call_args.kwargs["stopped"], False
+                )
+                recording.close.assert_called_once()
+
+    def test_the_build_files_are_restored_before_the_held_out_tests_run(self) -> None:
+        for runner in RUNNERS:
+            with self.subTest(runner=runner.name):
+                order = mock.Mock()
+                order.tests.return_value = {"oracle_passed": True}
+
+                RunnerStage(self, runner).run(
+                    a_task(),
+                    A_COMPLETED_SESSION,
+                    restore_build_entrypoints=order.restore,
+                    run_oracle=order.tests,
+                )
+
+                steps = [call[0] for call in order.method_calls]
+                self.assertEqual(steps, ["restore", "tests"])
 
     def test_a_held_out_test_that_breaks_still_closes_the_recording(self) -> None:
-        recording = mock.Mock()
-        recording.close.return_value = Path("a-folder")
-        names = (
-            "load_config",
-            "resolve_base",
-            "make_workspace",
-            "install_harness",
-            "harness_source",
-            "commit_baseline",
-            "seed_intake",
-            "GradleBuild",
-        )
-        session = {"status": "completed", "stopped": True}
-        with (
-            tempfile.TemporaryDirectory() as folder,
-            mock.patch.multiple(
-                self.RUNNER,
-                **dict.fromkeys(names, mock.DEFAULT),
-                cell_gradle_home=self.a_gradle_home,
-                run_session=mock.Mock(return_value=session),
-                restore_build_entrypoints=mock.Mock(side_effect=OSError("no tree")),
-            ),
-        ):
-            real = tool_runs.Recording.step
-            recording.unread = {}
-            recording.step.side_effect = lambda name, step: real(recording, name, step)
-            self.RUNNER.run_task(
-                a_task(),
-                self.caps(),
-                self.RUNNER.ROOT_MODEL,
-                Destination(Path(folder), recording),
-            )
+        for runner in RUNNERS:
+            with self.subTest(runner=runner.name):
+                stage = RunnerStage(self, runner)
+                stage.recording.unread = {}
+                stage.recording.step.side_effect = partial(
+                    tool_runs.Recording.step, stage.recording
+                )
 
-        self.assertEqual(recording.unread, {"held-out test": "no tree"})
-        recording.close.assert_called_once()
+                stage.run(
+                    a_task(),
+                    A_COMPLETED_SESSION,
+                    restore_build_entrypoints=mock.Mock(side_effect=OSError("no tree")),
+                )
+
+                self.assertEqual(stage.recording.unread, {"held-out test": "no tree"})
+                stage.recording.close.assert_called_once()
 
 
-class RecordedVibeRun(RecordedRunContract):
-    RUNNER: Any = run_vibe
-    ROOT_READER = "root_session_id"
-    USAGE: Any = run_vibe.Usage(2, 900, 700, 50, "a-model", 0.1)
-
-    def with_a_usage(self) -> dict[str, Any]:
-        return {
-            **super().with_a_usage(),
-            "session_store": mock.Mock(return_value=Path("a-store")),
-        }
+class VibeRunnerRecording(unittest.TestCase):
+    """What the Vibe runner alone hands a recording."""
 
     def test_the_journals_are_watched_while_the_session_runs(self) -> None:
+        stage = RunnerStage(self, VIBE_RUNNER)
         watch = mock.MagicMock()
 
         def session(*_args: Any) -> dict[str, Any]:
@@ -784,22 +874,17 @@ class RecordedVibeRun(RecordedRunContract):
                 "watched": entered and not left,
             }
 
-        recording = self.run_recorded(
-            a_task(), {}, run_session=session, JournalWatch=watch
-        )
+        recording = stage.run(a_task(), {}, run_session=session, JournalWatch=watch)
 
         self.assertTrue(recording.close.call_args.args[0]["watched"])
         self.assertTrue(watch.return_value.__exit__.called)
 
-    def caps(self) -> Any:
-        return run_vibe.Caps(250, 20.0, 120)
-
     def test_a_stop_line_counts_only_on_an_error_exit(self) -> None:
         with mock.patch.object(run_vibe, "stop_reason", return_value="deadline"):
-            ended = self.run_recorded(
-                a_task(), {"status": "completed", "stopped": True}
+            ended = RunnerStage(self, VIBE_RUNNER).run(a_task(), A_COMPLETED_SESSION)
+            capped = RunnerStage(self, VIBE_RUNNER).run(
+                a_task(), {"status": "error", "stopped": True}
             )
-            capped = self.run_recorded(a_task(), {"status": "error", "stopped": True})
 
         self.assertIsNone(ended.close.call_args.args[0]["stop_reason"])
         self.assertEqual(capped.close.call_args.args[0]["stop_reason"], "deadline")

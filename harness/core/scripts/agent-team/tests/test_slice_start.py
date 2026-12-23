@@ -5,7 +5,7 @@ import os
 import subprocess
 import unittest
 
-from tests.support import A_SLICE, RouteCase, a_slice_record
+from tests.support import A_SLICE, a_routed_ledger, a_slice_record
 
 # A second before and a second after the time every record carries.
 BEFORE_THE_INTAKE = "2026-06-11T09:59:59Z"
@@ -17,14 +17,14 @@ def an_intake():
     return a_slice_record("intake-decision", author="human")
 
 
-class SliceStart(RouteCase):
+class SliceStart(unittest.TestCase):
     """A project committed before its slice opened, its ledger at the default path."""
 
     def setUp(self):
-        super().setUp()
-        self.root = self.log.parent
-        self.log = self.root / ".scratch" / "handoff.jsonl"
-        self.log.parent.mkdir()
+        self.ledger = a_routed_ledger(self)
+        self.root = self.ledger.log.parent
+        self.ledger.log = self.root / ".scratch" / "handoff.jsonl"
+        self.ledger.log.parent.mkdir()
         self.base = self.a_repository(self.root, BEFORE_THE_INTAKE)
 
     def a_repository(self, folder, committed_at):
@@ -55,24 +55,24 @@ class SliceStart(RouteCase):
 
     def recorded_starts(self):
         """Record the next decision; return the start of every decision on the ledger."""
-        self.route("--record", "--req-id", A_SLICE)
-        records = [json.loads(line) for line in self.log_lines()]
+        self.ledger.route("--record", "--req-id", A_SLICE)
+        records = [json.loads(line) for line in self.ledger.log_lines()]
         return [r.get("start") for r in records if r["type"] == "route-decision"]
 
     def test_the_first_decision_of_a_slice_carries_the_commit_it_starts_from(self):
-        self.write_log(an_intake())
+        self.ledger.write_log(an_intake())
 
         self.assertEqual(self.recorded_starts(), [{"commit": self.base}])
 
     def test_a_later_decision_carries_no_start(self):
-        self.write_log(an_intake())
+        self.ledger.write_log(an_intake())
         self.recorded_starts()
 
         self.assertEqual(self.recorded_starts(), [{"commit": self.base}, None])
 
     def test_a_decision_on_another_ledger_carries_no_start(self):
-        self.log = self.root / "elsewhere.jsonl"
-        self.write_log(an_intake())
+        self.ledger.log = self.root / "elsewhere.jsonl"
+        self.ledger.write_log(an_intake())
 
         self.assertEqual(self.recorded_starts(), [None])
 
@@ -82,11 +82,11 @@ class SliceStart(RouteCase):
             key: self.a_repository(self.root / key, committed_at)
             for key, committed_at in members.items()
         }
-        self.layout.write_text(
+        self.ledger.layout.write_text(
             "".join(f'[workspace.members.{k}]\npath = "{k}"\n' for k in members),
             encoding="utf-8",
         )
-        self.write_log(an_intake())
+        self.ledger.write_log(an_intake())
 
         self.assertEqual(
             self.recorded_starts(),

@@ -5,11 +5,12 @@ import importlib.util
 import io
 import json
 import os
-import tempfile
 import unittest
 import unittest.mock
 from contextlib import redirect_stdout
 from pathlib import Path
+
+from tests.folders import a_folder
 
 _HERE = Path(__file__).resolve().parent.parent
 
@@ -414,38 +415,36 @@ class TimestampParsing(unittest.TestCase):
         self.assertIsNone(cc.parse_ts(A_NON_STRING))
 
 
-class TranscriptCase(unittest.TestCase):
+def write_transcript(path, messages):
+    """Write (model, usage, ts[, request_id]) assistant lines behind a user line and a blank line."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = ['{"type":"user","message":{"role":"user"}}', ""]
+    for entry in messages:
+        model, u, ts = entry[0], entry[1], entry[2]
+        rec = {
+            "type": "assistant",
+            "timestamp": ts,
+            "message": {"model": model, "usage": u},
+        }
+        if len(entry) > 3:
+            rec["requestId"] = entry[3]
+        lines.append(json.dumps(rec))
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def write_meta(transcript, agent_type):
+    meta = Path(str(transcript)[: -len(cc.TRANSCRIPT_SUFFIX)] + cc.META_SUFFIX)
+    payload = {} if agent_type is None else {"agentType": agent_type}
+    meta.write_text(json.dumps(payload), encoding="utf-8")
+
+
+class AssistantCalls(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
+        self.root = a_folder(self)
 
-    def write_transcript(self, path, messages):
-        """Write (model, usage, ts[, request_id]) assistant lines behind a user line and a blank line."""
-        path.parent.mkdir(parents=True, exist_ok=True)
-        lines = ['{"type":"user","message":{"role":"user"}}', ""]
-        for entry in messages:
-            model, u, ts = entry[0], entry[1], entry[2]
-            rec = {
-                "type": "assistant",
-                "timestamp": ts,
-                "message": {"model": model, "usage": u},
-            }
-            if len(entry) > 3:
-                rec["requestId"] = entry[3]
-            lines.append(json.dumps(rec))
-        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-    def write_meta(self, transcript, agent_type):
-        meta = Path(str(transcript)[: -len(cc.TRANSCRIPT_SUFFIX)] + cc.META_SUFFIX)
-        payload = {} if agent_type is None else {"agentType": agent_type}
-        meta.write_text(json.dumps(payload), encoding="utf-8")
-
-
-class AssistantCalls(TranscriptCase):
     def test_only_an_assistant_record_with_usage_yields(self):
         p = self.root / "t.jsonl"
-        self.write_transcript(p, [(OPUS, a_usage(inp=SOME_TOKENS), SOME_TS)])
+        write_transcript(p, [(OPUS, a_usage(inp=SOME_TOKENS), SOME_TS)])
         rows = list(cc.iter_assistant(p))
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0][0], OPUS)
@@ -477,7 +476,7 @@ class AssistantCalls(TranscriptCase):
             a_usage(out=final_output, read=CACHE_READ_TOKENS, cc1=WRITE_1H_TOKENS),
             a_usage(out=partial_output, read=CACHE_READ_TOKENS, cc1=WRITE_1H_TOKENS),
         ]
-        self.write_transcript(p, [(OPUS, u, SOME_TS, request) for u in blocks])
+        write_transcript(p, [(OPUS, u, SOME_TS, request) for u in blocks])
         rows = list(cc.iter_assistant(p))
         self.assertEqual(len(rows), 1)
         u = rows[0][1]
@@ -489,7 +488,7 @@ class AssistantCalls(TranscriptCase):
 
     def test_distinct_request_ids_stay_separate(self):
         p = self.root / "t.jsonl"
-        self.write_transcript(
+        write_transcript(
             p,
             [
                 (OPUS, a_usage(inp=SOME_TOKENS), SOME_TS, "req_1"),
@@ -500,7 +499,7 @@ class AssistantCalls(TranscriptCase):
 
     def test_records_without_ids_each_count_alone(self):
         p = self.root / "t.jsonl"
-        self.write_transcript(
+        write_transcript(
             p,
             [
                 (OPUS, a_usage(inp=SOME_TOKENS), SOME_TS),
@@ -510,12 +509,15 @@ class AssistantCalls(TranscriptCase):
         self.assertEqual(len(list(cc.iter_assistant(p))), 2)
 
 
-class SessionTree(TranscriptCase):
+class SessionTree(unittest.TestCase):
+    def setUp(self):
+        self.root = a_folder(self)
+
     def test_the_parent_and_its_subagents_are_discovered(self):
         parent = self.root / "sess.jsonl"
-        self.write_transcript(parent, [(OPUS, a_usage(inp=SOME_TOKENS), SOME_TS)])
+        write_transcript(parent, [(OPUS, a_usage(inp=SOME_TOKENS), SOME_TS)])
         sub = self.root / "sess" / "subagents"
-        self.write_transcript(
+        write_transcript(
             sub / "agent-a.jsonl", [(HAIKU, a_usage(inp=SOME_TOKENS), A_LATER_TS)]
         )
         (sub / "notes.txt").write_text("x", encoding="utf-8")
@@ -524,11 +526,11 @@ class SessionTree(TranscriptCase):
 
     def test_session_totals_sum_the_whole_tree(self):
         parent = self.root / "sess.jsonl"
-        self.write_transcript(
+        write_transcript(
             parent, [(OPUS, a_usage(inp=INPUT_TOKENS, out=OUTPUT_TOKENS), SOME_TS)]
         )
         sub = self.root / "sess" / "subagents"
-        self.write_transcript(
+        write_transcript(
             sub / "agent-a.jsonl",
             [(HAIKU, a_usage(inp=INPUT_TOKENS, out=OUTPUT_TOKENS), A_LATER_TS)],
         )
@@ -540,14 +542,17 @@ class SessionTree(TranscriptCase):
         self.assertEqual(t["input"], INPUT_TOKENS * 2)
 
 
-class WindowQueries(TranscriptCase):
+class WindowQueries(unittest.TestCase):
     SLUG = "-proj-x"
+
+    def setUp(self):
+        self.root = a_folder(self)
 
     def _agent(self, session, agent_id, agent_type, messages):
         sub = self.root / self.SLUG / session / "subagents"
         path = sub / f"{cc.TRANSCRIPT_PREFIX}{agent_id}{cc.TRANSCRIPT_SUFFIX}"
-        self.write_transcript(path, messages)
-        self.write_meta(path, agent_type)
+        write_transcript(path, messages)
+        write_meta(path, agent_type)
         return path
 
     def index(self):
@@ -1001,7 +1006,10 @@ class SlugAndFormatting(unittest.TestCase):
         self.assertEqual(cc.format_cost(0), "0.00")
 
 
-class CommandLine(TranscriptCase):
+class CommandLine(unittest.TestCase):
+    def setUp(self):
+        self.root = a_folder(self)
+
     def _run(self, argv):
         buf = io.StringIO()
         with redirect_stdout(buf):
@@ -1010,7 +1018,7 @@ class CommandLine(TranscriptCase):
 
     def test_the_session_mode_emits_json_totals(self):
         parent = self.root / "sess.jsonl"
-        self.write_transcript(
+        write_transcript(
             parent, [(OPUS, a_usage(inp=INPUT_TOKENS, out=OUTPUT_TOKENS), SOME_TS)]
         )
         rc, out = self._run(

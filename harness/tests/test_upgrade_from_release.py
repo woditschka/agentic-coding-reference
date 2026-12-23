@@ -23,6 +23,7 @@ import unittest
 from pathlib import Path
 
 from _loader import ROOT
+from folders import a_folder
 from marks import parallel_safe
 
 # Every test here writes only under its own temporary folder and only reads
@@ -106,180 +107,138 @@ def run(*argv, cwd=None):
     )
 
 
-class UpgradeCase(unittest.TestCase):
-    def a_project(self, stack):
-        holder = tempfile.TemporaryDirectory()
-        self.addCleanup(holder.cleanup)
-        project = Path(holder.name) / "project"
-        project.mkdir()
-        if stack in BUILD_MARKER:
-            (project / BUILD_MARKER[stack]).write_text("", encoding="utf-8")
-        return project
-
-    def must(self, result):
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        return result
-
-    def scaffold_missing(self, init, stack, project, channel):
-        """Run the procedure's scaffold step, which adds the files a release brought."""
-        self.must(
-            run(
-                sys.executable,
-                "-B",
-                init,
-                stack,
-                project,
-                SOME_NAME,
-                SOME_DESCRIPTION,
-                "",
-                "claude",
-                channel,
-            )
-        )
-        self.assertTrue((project / "scripts" / "stack.sh").is_file())
-
-    def assert_stopped_untouched(self, result, project):
-        # An install older than the floor stops before the first write.
-        self.assertEqual(result.returncode, OUTSIDE_WINDOW_EXIT, result.stderr)
-        self.assertIn("CLAUDE.md records a harness of", result.stderr)
-        self.assertIn(FRESH, result.stderr)
-        self.assertFalse((project / "AGENTS.md").exists())
-        self.assertIn(OWNED_LINE, (project / "CLAUDE.md").read_text(encoding="utf-8"))
-        self.assertFalse((project / "scripts" / "agent-team").exists())
-
-    def assert_unmigrated_notice(self, hook, project):
-        # Before the upgrade the new hook names the file still to rename.
-        result = subprocess.run(
-            [sys.executable, "-B", str(hook)],
-            input=json.dumps({"cwd": str(project)}),
-            capture_output=True,
-            text=True,
-            check=False,
-            env={"HOME": str(project.parent), "PATH": os.environ.get("PATH", "")},
-        )
-        self.assertIn("rules file is still", result.stdout)
-
-    def add_project_text(self, project):
-        rules = project / "CLAUDE.md"
-        self.assertTrue(rules.is_file(), "the release did not scaffold CLAUDE.md")
-        rules.write_text(
-            rules.read_text(encoding="utf-8") + f"\n## Our Own\n\n{OWNED_LINE}\n",
-            encoding="utf-8",
-        )
-
-    def backdate(self, project):
-        """Give the project the stamp of a release older than the floor."""
-        rules = project / "CLAUDE.md"
-        dated, found = re.subn(
-            r"<!-- harness: \d{4}-\d{2}-\d{2} -->",
-            f"<!-- harness: {BEFORE_THE_WINDOW} -->",
-            rules.read_text(encoding="utf-8"),
-        )
-        self.assertEqual(found, 1)
-        rules.write_text(dated, encoding="utf-8")
-
-    def assert_migrated(self, project):
-        self.assertFalse((project / "CLAUDE.md").exists())
-        rules = (project / "AGENTS.md").read_text(encoding="utf-8")
-        self.assertIn(OWNED_LINE, rules)
-        self.assertIn("Never create `CLAUDE.md`", rules)
-        report = run(
-            sys.executable, "-B", "scripts/agent-team/doctor.py", "check", cwd=project
-        )
-        self.assertRegex(report.stdout, r"(?m)^\s*0 failure\(s\)", report.stdout[-600:])
-        # The doctor that ran is the upgraded one: it holds the rules-file check.
-        self.assertIn("rules-file-shadow", report.stdout)
-
-    def assert_hook_silent(self, hook, project):
-        # The guard that ships with the upgrade has nothing to say afterwards.
-        home = project.parent / "home"
-        home.mkdir(exist_ok=True)
-        result = subprocess.run(
-            [sys.executable, "-B", str(hook)],
-            input=json.dumps({"cwd": str(project)}),
-            capture_output=True,
-            text=True,
-            check=False,
-            env={"HOME": str(home), "PATH": os.environ.get("PATH", "")},
-        )
-        self.assertEqual((result.returncode, result.stdout), (0, ""), result.stderr)
+def scaffold(harness, stack, project, channel):
+    about = (SOME_NAME, SOME_DESCRIPTION, "", "claude", channel)
+    return run(sys.executable, "-B", harness / "init.py", stack, project, *about)
 
 
-class CopyAndManifest(UpgradeCase):
+def materialize(harness, stack, project, *flags):
+    script = harness / "materialize.py"
+    return run(sys.executable, "-B", script, stack, project, "--no-verify", *flags)
+
+
+def a_project(test, stack):
+    project = a_folder(test) / "project"
+    project.mkdir()
+    if stack in BUILD_MARKER:
+        (project / BUILD_MARKER[stack]).write_text("", encoding="utf-8")
+    return project
+
+
+def must(result):
+    if result.returncode != 0:
+        raise AssertionError(result.stdout + result.stderr)
+    return result
+
+
+def scaffold_missing(harness, stack, project, channel):
+    """Run the procedure's scaffold step, which adds the files a release brought."""
+    must(scaffold(harness, stack, project, channel))
+    bindings = project / "scripts" / "stack.sh"
+    assert bindings.is_file(), "the scaffold step left scripts/stack.sh out"
+
+
+def assert_stopped_untouched(test, result, project):
+    # An install older than the floor stops before the first write.
+    test.assertEqual(result.returncode, OUTSIDE_WINDOW_EXIT, result.stderr)
+    test.assertIn("CLAUDE.md records a harness of", result.stderr)
+    test.assertIn(FRESH, result.stderr)
+    test.assertFalse((project / "AGENTS.md").exists())
+    test.assertIn(OWNED_LINE, (project / "CLAUDE.md").read_text(encoding="utf-8"))
+    test.assertFalse((project / "scripts" / "agent-team").exists())
+
+
+def assert_unmigrated_notice(test, hook, project):
+    # Before the upgrade the new hook names the file still to rename.
+    result = subprocess.run(
+        [sys.executable, "-B", str(hook)],
+        input=json.dumps({"cwd": str(project)}),
+        capture_output=True,
+        text=True,
+        check=False,
+        env={"HOME": str(project.parent), "PATH": os.environ.get("PATH", "")},
+    )
+    test.assertIn("rules file is still", result.stdout)
+
+
+def add_project_text(project):
+    rules = project / "CLAUDE.md"
+    assert rules.is_file(), "the release did not scaffold CLAUDE.md"
+    rules.write_text(
+        rules.read_text(encoding="utf-8") + f"\n## Our Own\n\n{OWNED_LINE}\n",
+        encoding="utf-8",
+    )
+
+
+def backdate(project):
+    """Give the project the stamp of a release older than the floor."""
+    rules = project / "CLAUDE.md"
+    dated, found = re.subn(
+        r"<!-- harness: \d{4}-\d{2}-\d{2} -->",
+        f"<!-- harness: {BEFORE_THE_WINDOW} -->",
+        rules.read_text(encoding="utf-8"),
+    )
+    assert found == 1, f"the rules file carries {found} stamps, not one"
+    rules.write_text(dated, encoding="utf-8")
+
+
+def assert_migrated(test, project):
+    test.assertFalse((project / "CLAUDE.md").exists())
+    rules = (project / "AGENTS.md").read_text(encoding="utf-8")
+    test.assertIn(OWNED_LINE, rules)
+    test.assertIn("Never create `CLAUDE.md`", rules)
+    report = run(
+        sys.executable, "-B", "scripts/agent-team/doctor.py", "check", cwd=project
+    )
+    test.assertRegex(report.stdout, r"(?m)^\s*0 failure\(s\)", report.stdout[-600:])
+    # The doctor that ran is the upgraded one: it holds the rules-file check.
+    test.assertIn("rules-file-shadow", report.stdout)
+
+
+def assert_hook_silent(test, hook, project):
+    # The guard that ships with the upgrade has nothing to say afterwards.
+    home = project.parent / "home"
+    home.mkdir(exist_ok=True)
+    result = subprocess.run(
+        [sys.executable, "-B", str(hook)],
+        input=json.dumps({"cwd": str(project)}),
+        capture_output=True,
+        text=True,
+        check=False,
+        env={"HOME": str(home), "PATH": os.environ.get("PATH", "")},
+    )
+    test.assertEqual((result.returncode, result.stdout), (0, ""), result.stderr)
+
+
+class CopyAndManifest(unittest.TestCase):
     def upgrade(self, tag, stack, channel, *, outside=False):
         old = _releases[tag] / "harness"
-        project = self.a_project(stack)
-        self.must(
-            run(
-                sys.executable,
-                "-B",
-                old / "init.py",
-                stack,
-                project,
-                SOME_NAME,
-                SOME_DESCRIPTION,
-                "",
-                "claude",
-                channel,
-            )
-        )
-        self.must(
-            run(
-                sys.executable,
-                "-B",
-                old / "materialize.py",
-                stack,
-                project,
-                "--no-verify",
-            )
-        )
-        self.add_project_text(project)
+        project = a_project(self, stack)
+        must(scaffold(old, stack, project, channel))
+        must(materialize(old, stack, project))
+        add_project_text(project)
         if outside:
-            self.backdate(project)
-            self.assert_stopped_untouched(
-                run(
-                    sys.executable,
-                    "-B",
-                    ROOT / "materialize.py",
-                    stack,
-                    project,
-                    "--no-verify",
-                ),
+            backdate(project)
+            assert_stopped_untouched(
+                self,
+                materialize(ROOT, stack, project),
                 project,
             )
-        self.scaffold_missing(ROOT / "init.py", stack, project, channel)
-        result = self.must(
-            run(
-                sys.executable,
-                "-B",
-                ROOT / "materialize.py",
-                stack,
-                project,
-                "--no-verify",
-                *([FRESH] if outside else []),
-            )
-        )
+        scaffold_missing(ROOT, stack, project, channel)
+        result = must(materialize(ROOT, stack, project, *([FRESH] if outside else [])))
         self.assertIn("rules file: CLAUDE.md → AGENTS.md", result.stdout)
-        self.assert_migrated(project)
+        assert_migrated(self, project)
         settings = (project / ".claude" / "settings.json").read_text(encoding="utf-8")
         # The hooks an older release registered stay where they are.
         self.assertIn(RULES_FILE_GUARD, settings)
         self.assertNotIn("}/scripts/agent-team/", settings)
-        self.assert_hook_silent(
+        assert_hook_silent(
+            self,
             (project if channel == "copy" else ROOT / "core") / RULES_FILE_GUARD,
             project,
         )
         # A second upgrade is inside the window and finds nothing left to migrate.
-        again = self.must(
-            run(
-                sys.executable,
-                "-B",
-                ROOT / "materialize.py",
-                stack,
-                project,
-                "--no-verify",
-            )
-        )
+        again = must(materialize(ROOT, stack, project))
         self.assertNotIn("rules file:", again.stdout)
 
     def test_every_stack_and_channel_upgrades_from_the_first_agents_md_release(self):
@@ -287,42 +246,11 @@ class CopyAndManifest(UpgradeCase):
         for stack in STACKS:
             for channel in ("copy", "manifest"):
                 with self.subTest(stack=stack, channel=channel):
-                    project = self.a_project(stack)
-                    self.must(
-                        run(
-                            sys.executable,
-                            "-B",
-                            old / "init.py",
-                            stack,
-                            project,
-                            SOME_NAME,
-                            SOME_DESCRIPTION,
-                            "",
-                            "claude",
-                            channel,
-                        )
-                    )
-                    self.must(
-                        run(
-                            sys.executable,
-                            "-B",
-                            old / "materialize.py",
-                            stack,
-                            project,
-                            "--no-verify",
-                        )
-                    )
-                    self.scaffold_missing(ROOT / "init.py", stack, project, channel)
-                    self.must(
-                        run(
-                            sys.executable,
-                            "-B",
-                            ROOT / "materialize.py",
-                            stack,
-                            project,
-                            "--no-verify",
-                        )
-                    )
+                    project = a_project(self, stack)
+                    must(scaffold(old, stack, project, channel))
+                    must(materialize(old, stack, project))
+                    scaffold_missing(ROOT, stack, project, channel)
+                    must(materialize(ROOT, stack, project))
                     self.assertTrue(
                         (project / "scripts" / "agent-team" / "doctor.py").is_file()
                     )
@@ -345,7 +273,7 @@ class CopyAndManifest(UpgradeCase):
                 self.upgrade(LAST_CLAUDE_MD_RELEASE, "go", channel, outside=True)
 
 
-class Marketplace(UpgradeCase):
+class Marketplace(unittest.TestCase):
     def test_every_stack_upgrades_through_the_plugin_setup(self):
         for stack in STACKS:
             with self.subTest(stack=stack):
@@ -356,42 +284,30 @@ class Marketplace(UpgradeCase):
 
     def upgrade(self, stack, *, outside):
         old = _releases[LAST_CLAUDE_MD_RELEASE] / "plugins" / PLUGIN[stack]
-        project = self.a_project(stack)
-        self.must(
-            run(
-                sys.executable,
-                "-B",
-                old / "init.py",
-                stack,
-                project,
-                SOME_NAME,
-                SOME_DESCRIPTION,
-                "",
-                "claude",
-                "marketplace",
-            )
-        )
-        self.must(run("bash", old / "setup.sh", project))
-        self.add_project_text(project)
-        self.assert_unmigrated_notice(
+        project = a_project(self, stack)
+        must(scaffold(old, stack, project, "marketplace"))
+        must(run("bash", old / "setup.sh", project))
+        add_project_text(project)
+        assert_unmigrated_notice(
+            self,
             _releases[BUILT] / "plugins" / PLUGIN[stack] / PLUGIN_RULES_FILE_GUARD,
             project,
         )
         setup = _releases[BUILT] / "plugins" / PLUGIN[stack] / "setup.sh"
         if outside:
-            self.backdate(project)
-            self.assert_stopped_untouched(run("bash", setup, project), project)
-        self.scaffold_missing(
-            _releases[BUILT] / "plugins" / PLUGIN[stack] / "init.py",
+            backdate(project)
+            assert_stopped_untouched(self, run("bash", setup, project), project)
+        scaffold_missing(
+            _releases[BUILT] / "plugins" / PLUGIN[stack],
             stack,
             project,
             "marketplace",
         )
-        result = self.must(run("bash", setup, project, *([FRESH] if outside else [])))
+        result = must(run("bash", setup, project, *([FRESH] if outside else [])))
         self.assertIn("rules file: CLAUDE.md → AGENTS.md", result.stdout)
-        self.assert_migrated(project)
+        assert_migrated(self, project)
         plugin = _releases[BUILT] / "plugins" / PLUGIN[stack]
-        self.assert_hook_silent(plugin / PLUGIN_RULES_FILE_GUARD, project)
+        assert_hook_silent(self, plugin / PLUGIN_RULES_FILE_GUARD, project)
 
 
 if __name__ == "__main__":

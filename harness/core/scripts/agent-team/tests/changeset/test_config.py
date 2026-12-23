@@ -6,7 +6,7 @@ from pathlib import Path
 
 from changeset.config import ChangeSetError, load_exclude_globs
 
-SOME_GLOBS = ("vendor/**", "gen/*.generated")
+from tests.support import SOME_GLOBS
 
 
 def load_from_text(text):

@@ -13,6 +13,8 @@ import unittest
 from argparse import Namespace
 from pathlib import Path
 
+from tests.support import SOME_LINES
+
 _HERE = Path(__file__).resolve().parent.parent
 _SCHEMAS = _HERE.parents[1] / "schemas" / "scratch"
 
@@ -44,7 +46,6 @@ SOME_TS = "2026-09-09T00:00:00Z"
 SOME_TREE = "a" * 40
 SOME_PREV_TREE = "b" * 40
 A_PROD_FILE = "src/a.txt"
-SOME_LINES = 3
 SOME_HUNKS = 2
 A_MEMBER_FILE = "../product-api/src/a.txt"
 HOST_PATHS = (

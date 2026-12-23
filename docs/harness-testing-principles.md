@@ -135,7 +135,7 @@ A `SOME_` constant that a second file needs moves to `support`; a value that dec
 
 A shared object holds no test and asserts nothing about the behavior under test. A step the test depends on raises when it fails. A class asks for the parts it uses: a test that needs a folder does not receive a repository.
 
-Battery step 1j refuses a test class with any other base, including one it cannot find on a class that defines a test. `STANDING_BASES` in `harness/verify_harness/checks/lint.py` lists the project classes that suites still inherit. An entry leaves with its last subclass, and none is added. A new test class inherits none of them.
+Battery step 1j refuses a test class with any other base, including one it cannot find on a class that defines a test.
 
 ## Test Data
 
