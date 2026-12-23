@@ -67,7 +67,7 @@ PH_ALLOW = re.compile(
     # The eval runner fills the init skeletons' tokens per arm; it and its
     # tests name them literally.
     r"|evals/run_eval\.py$"
-    r"|evals/tests/test_run_eval\.py$)"
+    r"|evals/tests/test_run_setup\.py$)"
 )
 
 TREND_PAGE = "evals/results/TREND.md"

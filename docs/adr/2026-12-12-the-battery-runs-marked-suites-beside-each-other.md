@@ -59,7 +59,7 @@ Tests in this repository were written to run alone. A test may share a port, a f
 - `harness/verify_harness/battery.py`, `harness/verify-harness.py`: the step times, the run record, the printed summary.
 - `harness/tests/marks.py`, `tools/agent-dev/tests/marks.py`: the mark.
 - `evals/summarize.py`: the run folders load on threads.
-- `harness/tests/test_suite_runner.py`, `harness/tests/test_verify_harness.py`: the suites.
+- `harness/tests/test_suite_runner.py`, `harness/tests/test_verify_harness.py`, `harness/tests/test_code_checks.py`: the suites.
 
 ## References
 
