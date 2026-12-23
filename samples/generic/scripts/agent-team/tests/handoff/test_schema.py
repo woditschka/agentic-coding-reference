@@ -73,6 +73,13 @@ class StrictParsing(unittest.TestCase):
 
         self.assertIn("NaN is not valid JSON", str(caught.exception))
 
+    def test_a_number_past_the_largest_float_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "1e999 is not finite"):
+            loads_strict('{"cost": 1e999}')
+
+    def test_a_fraction_parses_as_written(self):
+        self.assertEqual(loads_strict('{"cost": 1.5}'), {"cost": 1.5})
+
     def test_distinct_keys_parse_as_written(self):
         line = (
             '{"type": "build-pass", "req_id": "REQ-A-001", "nested": {"x": 1, "y": 2}}'
@@ -278,10 +285,52 @@ class RecordValidation(unittest.TestCase):
             self.errors(a_record(tags=[])), ["$.tags: fewer than minItems 1"]
         )
 
+    def test_an_array_past_max_items_is_a_violation(self):
+        schema = {"type": "array", "maxItems": 1}
+
+        self.assertEqual(self.errors(["a"], schema), [])
+        self.assertEqual(self.errors(["a", "b"], schema), ["$: more than maxItems 1"])
+
+    def test_a_value_of_another_type_is_named_and_checked_no_further(self):
+        schema = {"type": "string", "minimum": 9}
+
+        self.assertEqual(self.errors(5, schema), ["$: expected type string, got int"])
+
+    def test_a_final_newline_does_not_pass_an_anchored_pattern(self):
+        schema = {"type": "string", "pattern": "^REQ-[A-Z]+$"}
+
+        self.assertEqual(self.errors("REQ-A", schema), [])
+        self.assertEqual(len(self.errors("REQ-A\n", schema)), 1)
+
+    def test_an_escaped_dollar_at_the_end_of_a_pattern_is_a_literal(self):
+        schema = {"type": "string", "pattern": r"^cost\$"}
+
+        self.assertEqual(self.errors("cost$", schema), [])
+
+    def test_a_field_the_schema_does_not_name_is_checked_against_its_schema_for_the_rest(
+        self,
+    ):
+        schema = {"type": "object", "additionalProperties": {"type": "string"}}
+
+        self.assertEqual(
+            self.errors({"a": 1}, schema), ["$.a: expected type string, got int"]
+        )
+
+    def test_a_format_outside_the_subset_is_an_unsupported_keyword(self):
+        schema = {"type": "string", "format": "email"}
+
+        self.assertEqual(unsupported_keywords(schema), ["#/format=email"])
+
     def test_a_string_shorter_than_min_length_is_a_violation(self):
         self.assertEqual(
             self.errors(a_record(note="")), ["$.note: shorter than minLength 1"]
         )
+
+    def test_a_string_past_max_length_is_a_violation(self):
+        schema = {"type": "string", "maxLength": 3}
+
+        self.assertEqual(self.errors("four", schema), ["$: longer than maxLength 3"])
+        self.assertEqual(self.errors("max", schema), [])
 
     def test_a_nested_object_is_checked_against_its_subschema(self):
         self.assertEqual(

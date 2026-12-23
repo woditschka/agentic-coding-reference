@@ -10,9 +10,12 @@ from pathlib import Path
 from changeset.git_facts import ChangeSet
 from grading.config import NAMED_MODULE_LAYOUTS, Layout, ModuleRule, validate_review
 from grading.features import (
+    basis_files,
+    classify_kind,
     delta_numstat,
     diff_features,
     hunkless_text_paths,
+    is_sensitive,
     module_of,
     parse_numstat,
     review_kind,
@@ -77,6 +80,23 @@ def module_under(strategy, path):
     """Derive the path's module through one rule that matches everything."""
     layout = replace(a_layout(), module_rules=(ModuleRule("*", strategy),))
     return module_of(path, layout)
+
+
+class SourceTreeClassification(unittest.TestCase):
+    """What the layout alone says about a path: its tree, and the sensitive overlay."""
+
+    def test_a_test_under_a_production_root_is_a_test(self):
+        self.assertEqual(classify_kind("src/orders/a_test.txt", a_layout()), "test")
+        self.assertEqual(classify_kind("src/orders/a.txt", a_layout()), "prod")
+
+    def test_a_path_no_rule_names_is_unknown_and_never_production(self):
+        self.assertEqual(classify_kind("notes.dat", a_layout()), "unknown")
+
+    def test_production_code_and_its_test_are_both_sensitive(self):
+        for path in ("src/auth/a.txt", "src/auth/a_test.txt"):
+            with self.subTest(path=path):
+                self.assertTrue(is_sensitive(path, a_layout()))
+        self.assertFalse(is_sensitive("src/orders/a.txt", a_layout()))
 
 
 class ReviewKind(unittest.TestCase):
@@ -191,6 +211,81 @@ class NamedModuleLayouts(unittest.TestCase):
                     self.assertEqual(
                         module_under(name, path), module_under(f"regex:{pattern}", path)
                     )
+
+
+class ModuleStrategies(unittest.TestCase):
+    """The rules a layout names by shape: the folder, or the segment after a prefix."""
+
+    def test_the_folder_of_a_file_is_its_module(self):
+        self.assertEqual(module_under("dir", "src/orders/a.txt"), "src/orders")
+
+    def test_a_file_in_no_folder_is_its_own_module(self):
+        self.assertEqual(module_under("dir", "a.txt"), "a.txt")
+
+    def test_the_segment_after_the_prefix_is_the_module_however_deep_the_file(self):
+        module = module_under("first-segment-after:src/", "src/orders/api/a.txt")
+
+        self.assertEqual(module, "src/orders")
+
+    def test_a_prefix_with_nothing_after_it_names_no_module(self):
+        self.assertIsNone(module_under("first-segment-after:src/", "src/"))
+
+
+class ModuleRuleChoice(unittest.TestCase):
+    """Which of a layout's module rules decides for a path."""
+
+    def test_the_first_rule_that_matches_decides(self):
+        rules = (ModuleRule("src/api/**", "first-segment-after:src/"),)
+        rules += (ModuleRule("src/**", "dir"),)
+        layout = replace(a_layout(), module_rules=rules)
+
+        self.assertEqual(module_of("src/api/v1/a.txt", layout), "src/api")
+        self.assertEqual(module_of("src/orders/v1/a.txt", layout), "src/orders/v1")
+
+    def test_a_path_no_rule_matches_has_no_module(self):
+        layout = replace(a_layout(), module_rules=(ModuleRule("src/**", "dir"),))
+
+        self.assertIsNone(module_of("docs/a.txt", layout))
+
+
+class PlanBasis(unittest.TestCase):
+    """The files a review plan carries, each with its classification."""
+
+    LARGEST_CARRIED = 25
+
+    def basis_of(self, count):
+        file = {"path": "src/auth/a.txt", "module": "src/auth", "sensitive": True}
+        return basis_files({"files": [file] * count}, a_layout(), a_review_config())
+
+    def test_a_file_carries_its_review_kind_module_and_sensitivity(self):
+        self.assertEqual(
+            self.basis_of(1),
+            [
+                {
+                    "path": "src/auth/a.txt",
+                    "review_kind": "prod",
+                    "module": "src/auth",
+                    "sensitive": True,
+                }
+            ],
+        )
+
+    def test_the_largest_diff_is_carried_whole(self):
+        self.assertEqual(len(self.basis_of(self.LARGEST_CARRIED)), self.LARGEST_CARRIED)
+
+    def test_a_larger_diff_is_not_carried(self):
+        self.assertIsNone(self.basis_of(self.LARGEST_CARRIED + 1))
+
+    def test_an_unread_diff_is_not_carried(self):
+        self.assertIsNone(basis_files({"files": None}, a_layout(), a_review_config()))
+
+
+class TreesOfAFixDelta(unittest.TestCase):
+    """The two snapshots a fix cycle compares, named by an agent's record."""
+
+    def test_a_name_that_is_no_object_id_yields_no_delta_and_no_files(self):
+        self.assertIsNone(delta_numstat("HEAD", "HEAD", ()))
+        self.assertIsNone(tree_files("HEAD", "HEAD", ()))
 
 
 class ParseNumstat(unittest.TestCase):
@@ -428,10 +523,13 @@ class DiffFeatures(BuiltRepositoryCase):
 
 class SecuritySurfaceProbe(unittest.TestCase):
     DIFF = (
+        "diff --git a/src/app/handler.txt b/src/app/handler.txt\n"
         "--- a/src/app/handler.txt\n+++ b/src/app/handler.txt\n@@ -1,0 +1,2 @@\n"
         '+@GetMapping("/owners")\n+int x = 1;\n'
+        "diff --git a/src/app/handler_test.txt b/src/app/handler_test.txt\n"
         "--- a/src/app/handler_test.txt\n+++ b/src/app/handler_test.txt\n@@ -1,0 +1,1 @@\n"
         '+@GetMapping("/nope")\n'
+        "diff --git a/src/app/quiet.txt b/src/app/quiet.txt\n"
         "--- a/src/app/quiet.txt\n+++ b/src/app/quiet.txt\n@@ -1,0 +1,1 @@\n+int y = 2;\n"
     )
 
@@ -498,9 +596,10 @@ class WorkspaceDiffFeatures(BuiltWorkspaceCase):
         for repo, name in ((self.repo, "project"), (self.member, "member")):
             self.init(repo)
             (repo / "src").mkdir()
-            (repo / "src" / "a.txt").write_text("one\n")
+            # Content of its own: a read in the wrong repository finds other objects.
+            (repo / "src" / "a.txt").write_text(f"{name}\n")
             commits[f"{name}_base"] = self.commit_all(repo, "base")
-            (repo / "src" / "a.txt").write_text("one\ntwo\n")
+            (repo / "src" / "a.txt").write_text(f"{name}\nchanged\n")
             commits[f"{name}_head"] = self.commit_all(repo, "change")
         return commits
 

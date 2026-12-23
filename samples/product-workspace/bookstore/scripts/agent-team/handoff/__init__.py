@@ -105,7 +105,6 @@ from .ledger import (
     recorded_halts as recorded_halts,
     refactor_owner as refactor_owner,
     refactor_siblings as refactor_siblings,
-    refactor_waits as refactor_waits,
     silent_starts as silent_starts,
     superseded_design_block as superseded_design_block,
     truncation_run as truncation_run,

@@ -585,8 +585,8 @@ class _RefactorWaits:
         self.triage_started.pop(req_id, None)
 
 
-def refactor_waits(log: Sequence[Entry], closed: RefactorClosed) -> dict[str, int]:
-    """Return each requirement waiting on a refactor with the line its wait began at.
+def _waits(log: Sequence[Entry], closed: RefactorClosed) -> _RefactorWaits:
+    """Read the ledger in order into the waits standing at its end.
 
     A requirement waits while its latest design-block says refactor-first. A
     verdict emitted again moves no line while the refactor is still to come;
@@ -594,11 +594,6 @@ def refactor_waits(log: Sequence[Entry], closed: RefactorClosed) -> dict[str, in
     prd-entry, begins a wait of its own. A wait begins at the designer's
     dispatch-start that led to its verdict, or at the verdict without one.
     """
-    return _waits(log, closed).began
-
-
-def _waits(log: Sequence[Entry], closed: RefactorClosed) -> _RefactorWaits:
-    """Read the ledger in order into the waits standing at its end."""
     waits = _RefactorWaits()
     for index, entry in enumerate(log):
         req_id, record = entry.req_id, entry.record

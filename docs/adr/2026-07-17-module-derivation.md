@@ -41,7 +41,7 @@ Its pattern captured through the source-set segment, so `src/main/java` and `src
 
 ## Implementation
 
-`NAMED_MODULE_LAYOUTS` and `_SRC_TREE_PATTERN` in `harness/core/scripts/grading/config.py`; the primitive, equivalence, and prod/test-pair pins in `harness/core/scripts/tests/grading/test_features.py`; the per-stack layout pins in `harness/stacks/{go,java-spring-boot}/scripts/tests/grading/test_features_layout.py`; the `[[module]]` rules and their module-root comment in `harness/init/stacks/*/scripts/layout.toml`.
+`NAMED_MODULE_LAYOUTS` and `_SRC_TREE_PATTERN` in `harness/core/scripts/agent-team/grading/config.py`; the primitive, equivalence, and prod/test-pair pins in `harness/core/scripts/agent-team/tests/grading/test_features.py`; the per-stack layout pins in `harness/tests/test_stack_layouts.py`; the `[[module]]` rules and their module-root comment in `harness/init/stacks/*/scripts/layout.toml`.
 
 ## References
 

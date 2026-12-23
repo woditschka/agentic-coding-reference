@@ -1543,6 +1543,15 @@ class RefactorSibling(unittest.TestCase):
                 self.assertEqual(decision.next, (DESIGNER,))
                 self.assertEqual(decision.context["original_req_id"], THIS_REQ_ID)
 
+    def test_a_review_repeated_after_the_verdict_still_resumes_the_original(self):
+        verdict = a_slice_record("grader-verdict", author=GRADER, verdict="skim")
+        opening = self.openings()["entry alone"]
+
+        decision = self.built(opening, *approvals(), verdict, approvals()[0])
+
+        self.assertEqual(decision.rule, "refactor-resume")
+        self.assertEqual(decision.context["original_req_id"], THIS_REQ_ID)
+
     def test_a_graded_slice_its_design_block_opened_is_no_refactor(self):
         verdict = a_slice_record("grader-verdict", author=GRADER, verdict="skim")
         opening = self.openings()["design then entry"]

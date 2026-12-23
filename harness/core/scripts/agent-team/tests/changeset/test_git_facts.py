@@ -270,7 +270,8 @@ class MemberRepository(BuiltWorkspaceCase):
 
         tree = snapshot_worktree(Path(A_MEMBER_PATH))
 
-        self.assertNotEqual(tree, self.git("rev-parse", "HEAD^{tree}", cwd=self.member))
+        names = self.git("ls-tree", "--name-only", tree, cwd=self.member).split()
+        self.assertEqual(names, ["keep.txt", "new.txt"])
         self.assertEqual(
             self.git("status", "--porcelain", cwd=self.member), "?? new.txt"
         )

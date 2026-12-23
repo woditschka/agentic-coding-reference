@@ -219,7 +219,7 @@ A test is marked after repeated runs beside the others pass. A test that fails o
 | Suite | Location | Loads the source how | Battery step |
 |---|---|---|---|
 | Runtime | `harness/core/scripts/agent-team/tests/`, mirroring `handoff/`, `grading/`, `changeset/` | package import from the engine directory | 4, per materialized sample |
-| Stack slices | `harness/stacks/<stack>/scripts/agent-team/tests/grading/` | same, on synthetic layouts and the stack's shipped defaults; the project's layout only through the loader | 4 |
+| Stack slices | `harness/stacks/<stack>/scripts/agent-team/tests/grading/` | same, on the stack's shipped defaults; the project's layout only through the loader | 4 |
 | Hooks | `harness/core/.claude/hooks/test_<hook>.py`, `harness/core/.vibe/hooks/test_<hook>.py`, `harness/core/.codex/hooks/test_<hook>.py` | runs the hook as a subprocess on stdin JSON | 4 |
 | Producer | `harness/tests/`, one file per script plus the skeleton-layout pin | `_loader.load` by path, since the scripts keep hyphenated names; the pin imports the core package | 6 |
 | Tools | `tools/agent-dev/tests/` | direct import | 6b |
