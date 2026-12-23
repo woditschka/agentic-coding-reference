@@ -11,6 +11,10 @@ A reader sees in seconds what world a test lives in, what action triggers the be
 
 Every test arranges its world, acts, asserts, and cleans up, ideally automatically. Blank lines separate the phases. The body is a straight line: no branch and no loop decides what is asserted.
 
+## Independent Tests
+
+Each test stands on its own: it passes alone and in any order, whichever tests ran before it. It builds the state it needs and reads nothing another test left behind. A fixture is shared only when no test can change it. Where one is slow to build, it is built once and each test works on its own copy. A database, server or framework context may be shared as infrastructure; the data and state a test puts in it belong to that test alone.
+
 ## Test Pyramid
 
 | Layer | Scope | I/O | Share |
@@ -111,7 +115,7 @@ A value the type computes itself is asserted on its own, against that explicit f
 
 ## Cleanup
 
-Fixtures are in memory where nothing persists, and cleanup is then empty. Each test builds its own state; a fixture is shared only when it is immutable. A persistent object is registered when it is created, and shared code cleans every registered object in reverse order, children before parents, catching errors one by one. No test writes its own teardown.
+Fixtures are in memory where nothing persists, and cleanup is then empty. A persistent object is registered when it is created, and shared code cleans every registered object in reverse order, children before parents, catching errors one by one. No test writes its own teardown.
 
 ## Shared Test Code
 
@@ -151,6 +155,7 @@ Most names follow Gerard Meszaros, *xUnit Test Patterns*. A review names the sme
 | General Fixture | The setup builds more than the test reads | Named defaults for the minimal world |
 | Test Code Duplication | The same setup, check or irrelevant constant in several suites | The shared vocabulary |
 | Test Base Class | A test class inherits setup, helpers or tests from the project | An object or function the test calls |
+| Interacting Tests | The result of a test depends on which tests ran before it | Its own state, built by the test |
 | Eager Test | One test drives several behaviors | One test per behavior |
 | Conditional Test Logic | A loop or branch decides what is asserted | A straight-line body |
 | Slow Test | A rule assigned below the boundary is proven through a framework, database or process | The decision apart from its I/O |

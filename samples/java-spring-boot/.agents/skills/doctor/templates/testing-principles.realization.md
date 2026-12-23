@@ -21,6 +21,7 @@ The style is behavior-driven and inspired by John Ferguson Smart's *JUnit Kung F
 | Amounts | `isEqualByComparingTo` for a lone `BigDecimal`, since `equals` also compares the scale |
 | Data-driven tests | `@ParameterizedTest` with `@CsvSource`; the method name covers every row |
 | Repeated checks | AssertJ's own vocabulary first; a custom assertion class at the third repeat |
+| Independence | No `static` field a test changes, no `@TestMethodOrder`, no `Lifecycle.PER_CLASS`. JUnit builds a new object per test, so an instance field is its own. An injected bean is not: it lives in the cached context, so each test sets a stateful fake before it acts |
 | Cleanup | `@TempDir` for files; a persistent object is registered when it is created, and one extension, held in a non-static `@RegisterExtension` field, runs the registered deletions in reverse order, children before parents: `cleanup.register(() -> loans.delete(loan))` |
 | Shared test code | A `final` class of static functions and constants, used through `import static`: `SOME_EMAIL`, `aLoan()`, `aFeeCalculator()`. A test varies a default through withers, `aLoan().withBorrower(BLOCKED_BORROWER)`. No abstract test class. A shared Spring setup is a composed annotation that carries the slice and imports a `@TestConfiguration`; a container is a `@ServiceConnection` bean there |
 

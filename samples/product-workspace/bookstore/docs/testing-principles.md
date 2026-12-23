@@ -11,6 +11,10 @@ A reader sees in seconds what world a test lives in, what action triggers the be
 
 Every test arranges its world, acts, asserts, and cleans up, ideally automatically. Blank lines separate the phases. The body is a straight line: no branch and no loop decides what is asserted.
 
+## Independent Tests
+
+Each test stands on its own: it passes alone and in any order, whichever tests ran before it. It builds the state it needs and reads nothing another test left behind. A fixture is shared only when no test can change it. Where one is slow to build, it is built once and each test works on its own copy. A database, server or framework context may be shared as infrastructure; the data and state a test puts in it belong to that test alone.
+
 ## Test Pyramid
 
 | Layer | Scope | I/O | Share |
@@ -111,7 +115,7 @@ A value the type computes itself is asserted on its own, against that explicit f
 
 ## Cleanup
 
-Fixtures are in memory where nothing persists, and cleanup is then empty. Each test builds its own state; a fixture is shared only when it is immutable. A persistent object is registered when it is created, and shared code cleans every registered object in reverse order, children before parents, catching errors one by one. No test writes its own teardown.
+Fixtures are in memory where nothing persists, and cleanup is then empty. A persistent object is registered when it is created, and shared code cleans every registered object in reverse order, children before parents, catching errors one by one. No test writes its own teardown.
 
 ## Shared Test Code
 
@@ -151,6 +155,7 @@ Most names follow Gerard Meszaros, *xUnit Test Patterns*. A review names the sme
 | General Fixture | The setup builds more than the test reads | Named defaults for the minimal world |
 | Test Code Duplication | The same setup, check or irrelevant constant in several suites | The shared vocabulary |
 | Test Base Class | A test class inherits setup, helpers or tests from the project | An object or function the test calls |
+| Interacting Tests | The result of a test depends on which tests ran before it | Its own state, built by the test |
 | Eager Test | One test drives several behaviors | One test per behavior |
 | Conditional Test Logic | A loop or branch decides what is asserted | A straight-line body |
 | Slow Test | A rule assigned below the boundary is proven through a framework, database or process | The decision apart from its I/O |
@@ -182,6 +187,7 @@ The style is behavior-driven and inspired by John Ferguson Smart's *JUnit Kung F
 | Amounts | `isEqualByComparingTo` for a lone `BigDecimal`, since `equals` also compares the scale |
 | Data-driven tests | `@ParameterizedTest` with `@CsvSource`; the method name covers every row |
 | Repeated checks | AssertJ's own vocabulary first; a custom assertion class at the third repeat |
+| Independence | No `static` field a test changes, no `@TestMethodOrder`, no `Lifecycle.PER_CLASS`. JUnit builds a new object per test, so an instance field is its own. An injected bean is not: it lives in the cached context, so each test sets a stateful fake before it acts |
 | Cleanup | `@TempDir` for files; a persistent object is registered when it is created, and one extension, held in a non-static `@RegisterExtension` field, runs the registered deletions in reverse order, children before parents: `cleanup.register(() -> loans.delete(loan))` |
 | Shared test code | A `final` class of static functions and constants, used through `import static`: `SOME_EMAIL`, `aLoan()`, `aFeeCalculator()`. A test varies a default through withers, `aLoan().withBorrower(BLOCKED_BORROWER)`. No abstract test class. A shared Spring setup is a composed annotation that carries the slice and imports a `@TestConfiguration`; a container is a `@ServiceConnection` bean there |
 

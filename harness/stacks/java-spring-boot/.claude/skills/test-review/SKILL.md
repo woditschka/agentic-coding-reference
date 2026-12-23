@@ -15,7 +15,7 @@ metadata:
 
 ## Project Testing Policy (read from the brief)
 
-The policy values this review enforces are project-owned and live in [`docs/testing-principles.md`](../../../docs/testing-principles.md): the test pyramid ratios (§ Test Pyramid), the coverage measure (§ Coverage), the mocking policy (§ Mocking Policy), and the naming school (§ Test Naming). Read them before reviewing and enforce what the brief says, not remembered defaults — the brief is the contract that survives harness upgrades. If the brief contradicts itself or the code under review reveals a gap in it, raise a `clarify` finding against the brief instead of silently substituting your own values.
+The policy values this review enforces are project-owned and live in [`docs/testing-principles.md`](../../../docs/testing-principles.md): the test pyramid ratios (§ Test Pyramid), the coverage measure (§ Coverage), the mocking policy (§ Mocking Policy), and the naming school (§ Test Naming). Every other section of the brief is binding too. Read the brief in full before reviewing and enforce what it says, not remembered defaults — the brief is the contract that survives harness upgrades. If the brief contradicts itself or the code under review reveals a gap in it, raise a `clarify` finding against the brief instead of silently substituting your own values.
 
 ## Test Placement
 
@@ -59,7 +59,6 @@ The policy is the brief's (§ Mocking Policy) — enforce what it declares, not 
 - [ ] Tests are straight-line code: no `if/else`, `switch`, or loops in test bodies
 - [ ] Test method names describe behavior (`theResultShouldContainNewItems`, not `test1`)
 - [ ] No test logic in production code (`@VisibleForTesting` is a code smell)
-- [ ] Tests are independent (no shared mutable state, no ordering dependencies)
 - [ ] The brief binds where it speaks (naming school, mocking policy, data tiers, construction); a host file that predates the brief is debt, not a pattern. New tests follow the host file's conventions only where the brief is silent (`consistent-with-codebase`): stubbing idiom (`given(...)` vs `when(...)`), helpers, assertion patterns; copied setup renamed to its actual role
 
 ### Test Data Naming (see testing-principles.md, Three-Tier Convention)

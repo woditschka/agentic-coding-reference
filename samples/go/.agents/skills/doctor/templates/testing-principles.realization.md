@@ -12,6 +12,7 @@ Go imposes the `TestXxx` prefix. Within it, the name still states the outcome: `
 | Data-driven tests | A table with named fields and `t.Run()`; the body has no branch per case |
 | Failure message | The call, its input, got and want: `Fee(%d) = %v, want %v` |
 | Helpers | `t.Helper()` first; a setup error ends the test with `t.Fatal` |
+| Independence | No test changes a package-level variable. `t.Setenv()` and `t.TempDir()` give a test its own environment and files |
 | Cleanup | `t.Cleanup()` and `t.TempDir()` |
 | Shared test code | Functions and `some…` constants in a `_test.go` file of the package. Once a second package needs them, they move to `internal/testutil`, exported and qualified: `testutil.SomeEmail`. A function that builds a domain type or the tested object stays in its own package's `_test.go`, which avoids an import cycle. No suite struct is embedded |
 | Doubles | A small hand-written fake behind the interface its consumer declares |
