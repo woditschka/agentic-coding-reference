@@ -8,6 +8,7 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 
 ## [Unreleased]
 
+- `/harvest` is gone. An improvement a project made to its harness goes into `/harness` of a clone by hand, and `/materialize` carries it to every project.
 - The testing brief `/init` writes is shorter: the decision checklist is gone, and each rule stands once. It gains a rule for keeping decisions apart from I/O, a table of test smells and a Language Realization section. Go and Java Spring Boot projects get that section filled, with a worked example; a generic project writes its own.
 - The security brief `/init` writes for a Go or Java Spring Boot project carries the stack's security defaults in its Language Realization section: untrusted input, injection, secrets, transport and resource limits.
 - `/install-dev` updates `claude-dev`, `opencode-dev`, `vibe-dev` and `codex-dev` and rebuilds their images in one run, on a fresh Debian and current toolchains. `tools/agent-dev/install.sh all update` does the same from a terminal.

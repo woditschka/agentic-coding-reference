@@ -179,7 +179,7 @@ harness/
 
 ## The two operations
 
-A greenfield setup runs both. The `/init` and `/materialize` skills are the interactive front-ends; `/materialize` runs `/init` first when the project-owned files are missing, so it covers a greenfield target in one step. To pull a downstream improvement back into this tree, use `/harvest`.
+A greenfield setup runs both. The `/init` and `/materialize` skills are the interactive front-ends; `/materialize` runs `/init` first when the project-owned files are missing, so it covers a greenfield target in one step. An improvement found in a project is made in this tree by hand and reaches every project with the next `/materialize`.
 
 | Command | Delivers | Tracked in consumer? |
 |---|---|---|

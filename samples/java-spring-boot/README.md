@@ -55,12 +55,11 @@ Agents are thin wrappers. Workflow logic lives in portable skills under `.agents
 
 ## Template Skills
 
-This implementation doubles as a project template. Materializing and harvesting run from the monorepo root, which auto-detects the target's stack. See the [Adoption Guide](../../docs/adoption-guide.md).
+This implementation doubles as a project template. Materializing runs from the monorepo root, which auto-detects the target's stack. See the [Adoption Guide](../../docs/adoption-guide.md).
 
 | Skill | Purpose |
 |---------|---------|
 | `/materialize <path>` (root) | Push agent pipeline into a new project (init) or raise the bar on an existing one (upgrade) |
-| `/harvest <path>` (root) | Pull generic improvements back from a real project |
 
 ## Customization After Materializing
 

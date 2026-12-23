@@ -55,7 +55,7 @@ from verify_harness.text import (
 # matches itself.
 PH_TOKENS = tuple("{{" + t + "}}" for t in ("PROJECT_NAME", "PROJECT_DESCRIPTION"))
 PH_ALLOW = re.compile(
-    r"^(\.claude/skills/(init|harvest)/SKILL\.md$"
+    r"^(\.claude/skills/init/SKILL\.md$"
     r"|harness/init/"
     r"|harness/core/\.claude/skills/doctor/"
     r"|harness/core/scripts/agent-team/tests/test_doctor\.py$"
@@ -345,7 +345,7 @@ CODEX_ROUTINE_TIER_PIN = "gpt-6.2-sol"
 CODEX_HIGHER_TIER_FAMILIES = ("opus", "fable")
 CODEX_EFFORT_PIN = "medium"
 
-ADOPTION_TRIO = ("init", "materialize", "harvest")
+ADOPTION_SKILLS = ("init", "materialize")
 ADOPTION_CHAPTER = "## Adopt in a Project"
 VERBATIM_OWNED_FILES = frozenset(
     {
@@ -2112,7 +2112,7 @@ def _root_skill_table_problems() -> list[str]:
     problems.extend(
         f"docs/adoption-guide.md Adopt in a Project chapter never mentions '{name}'"
         for name in root_skills
-        if name in ADOPTION_TRIO
+        if name in ADOPTION_SKILLS
         and f"`{name}`" not in adoption
         and f"`/{name}`" not in adoption
     )

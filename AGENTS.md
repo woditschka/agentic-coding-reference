@@ -82,7 +82,6 @@ Each skill's `SKILL.md` states when it runs and its limits.
 | `install-codex-dev` | Install or update the codex-dev tooling |
 | `init` | Scaffold the project-owned files a consumer commits; never installs the runtime |
 | `materialize` | Install or upgrade a consumer by replacing its harness-owned runtime |
-| `harvest` | Pull generalizable improvements from a downstream project back into `/harness` |
 
 **Maintainer loop** — the canonical statement of the order; other docs reference it, never restate it:
 

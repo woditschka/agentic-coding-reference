@@ -44,7 +44,7 @@ Three forces then acted on the briefs the standard governs. First, size: a downs
 - The standard loads about 330 lines into agent context whenever the skill is invoked, and is less prominent as a human document.
 - A migrating project's docs fail the new checks until reworked; the budget defaults are calibration estimates.
 - Provenance marking is judgment-enforced, and a derived `system-design.md` gates new code from the moment it lands.
-- The marketplace channel has no `/materialize`, so its fragment upgrade is a human reading a diff. `/harvest` compares only each brief's `## Language Realization` section against the stack's fragment; an improvement elsewhere in a brief stays project-owned with no path back. The pin is a vocabulary match; a tactic phrased without the catalog's words passes it.
+- The marketplace channel has no `/materialize`, so its fragment upgrade is a human reading a diff. An improvement in a project's brief stays project-owned; nothing carries it back. The pin is a vocabulary match; a tactic phrased without the catalog's words passes it.
 - The Go and generic samples carry an empty realization slot; a Go fragment arrives with a Go preference, never as a placeholder.
 
 ## Implementation

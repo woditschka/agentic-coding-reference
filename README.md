@@ -116,7 +116,7 @@ claude
 ```
 
 - **Source.** The team is written once, in [`harness/`](harness/README.md). [`AGENTS.md`](AGENTS.md) holds the maintainer loop.
-- **To and from a project.** `/materialize ../my-service` installs the team as it stands in the clone. `/harvest ../my-service` pulls a project's improvements back.
+- **To a project.** `/materialize ../my-service` installs the team as it stands in the clone.
 - **Samples.** Each runs in all five tools, to try the team or a change to it. [`go`](samples/go/) is explicit, [`java-spring-boot`](samples/java-spring-boot/) convention-driven, [`generic`](samples/generic/) carries no build toolchain. [`product-workspace`](samples/product-workspace/) runs one product across four repositories (partly built). Each sample's `AGENTS.md` is its guide.
 
 ### Go further

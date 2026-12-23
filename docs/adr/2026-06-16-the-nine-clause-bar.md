@@ -49,7 +49,7 @@ Four constraints bound every addition. Reviewers judge against the project brief
 - Every slice walks the ninth clause, including slices with no security surface, where it holds trivially; the one-line self-review question bounds the cost.
 - A consumer's architecture and system-design briefs are project-owned. The consistency sentence and the Scale and Load section arrive only when the owner edits them, and the doctor does not prompt. The harness-owned clauses govern regardless.
 - The planner remap changes the fix-round roster wherever `operationally-honest` is filed by a reviewer other than code-quality. Neither oracle covers it: the ledger replay routes recorded plans without recomputing them, and the grading fuzz emits no `bar_clause`. One recorded ledger, v0.3.5 vets-specialty-filter r1, would plan a different roster; the unit suite pins the mapping.
-- The stack shape lists drift as idioms move; `harvest` and `review-harness` refresh them. A benchmark harness is not a project dependency by default, so a Spring Boot claim is more often reasoned than measured.
+- The stack shape lists drift as idioms move; `review-harness` refreshes them. A benchmark harness is not a project dependency by default, so a Spring Boot claim is more often reasoned than measured.
 
 ## Implementation
 

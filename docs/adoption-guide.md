@@ -30,7 +30,7 @@ $ cd agent-team && claude --add-dir ../my-service      # the other tools: the br
 
 Each path ends the same way: open the project in the chosen tool, describe a feature, and the pipeline takes it from there. The install validates itself. `/materialize` lays the harness test suites down, runs them, and runs the blocking doctor. On the copy channel `[harness] suites` in `scripts/layout.toml` says whether the project commits those suites: `ignored`, the default, keeps them out of git, and `committed` tracks them for a project that changes the engines. Under `committed` an upgrade first shows what the project changed in the engines since its installed release, replaces the runtime, and proposes each change again on the new engines, one yes at a time. The plugin's install compares the copied engines with the plugin's checksums and starts each one; a plugin carries no test suite. Each install or upgrade, on either path, ends with `/audit-docs` over the briefs, and the owner decides on its findings; it also runs on demand. A project with existing code drafts its briefs from the source first with `/derive-briefs` ([Brownfield](#brownfield-fill-the-briefs-from-the-code)). The clone path's full procedure: [Onboard or upgrade: the steps](#onboard-or-upgrade-the-steps).
 
-The monorepo root ships skills that form a bidirectional loop between this reference and real projects. They run from the root in Claude Code, `/materialize` also from the [installer branch](#installer-branch) in any of the five tools, and detect the stack from the target's build marker. The marker table lives in the [`init` skill](../.claude/skills/init/SKILL.md), its code home in `harness/registry.py`. `/materialize` runs reference → project; `/harvest` runs the opposite direction, pulling generalizable improvements from the project back into `/harness`: language-agnostic findings land in `core/`, stack-specific ones in `stacks/<stack>/`.
+The monorepo root ships the skills that carry the harness into real projects. They run from the root in Claude Code, `/materialize` also from the [installer branch](#installer-branch) in any of the five tools, and detect the stack from the target's build marker. The marker table lives in the [`init` skill](../.claude/skills/init/SKILL.md), its code home in `harness/registry.py`.
 
 Complete replacement of the harness-owned runtime makes onboarding and upgrading the same operation; the command table below names the entry points. Both run the ten steps of [`harness/materialize-procedure.md`](../harness/materialize-procedure.md); each skill binds them to its installer. Project-owned files (briefs, `layout.toml`, `stack.sh`, `backlog.sh`, `AGENTS.md`) are never rewritten; two exceptions hold. The harness-managed chapters inside `AGENTS.md` are refreshed in place on every upgrade. A project that still carries its rules as `CLAUDE.md` has the file renamed to `AGENTS.md`, content unchanged. Two authored rules files stop the upgrade for a merge. Claude Code 2.1.281 is the lowest supported version ([cross-tool-strategy.md § Rules Files](cross-tool-strategy.md#rules-files)).
 
@@ -38,9 +38,8 @@ Complete replacement of the harness-owned runtime makes onboarding and upgrading
 |---------|-----------|--------------|
 | `/materialize <project-path>` | Reference → project | Detect the stack; scaffold project-owned files via `/init` if missing; **completely replace** the runtime from `/harness`; remove stale orphans; keep project extensions (ask when unsure); fold a legacy `CLAUDE.md` into `AGENTS.md`; respect the project's declared channel; verify the installed suites; validate with the doctor. |
 | `/agent-team:materialize` | Plugin → project | The same ten steps from the installed plugin, in the project's own session: scaffold via the plugin's `init` if missing, install the engine sliver with `setup.sh`, classify what an older release left, compare the seeded files with their templates, run the doctor. |
-| `/harvest <project-path>` | Project → reference | Diff a real project against the materialized harness. Classify each change as **harvest** (generic improvement), **skip** (domain-specific), or **ask** (ambiguous). Auto-generalize domain patterns on the way back (`REQ-DL-*` → `REQ-XX-*`, `internal/render/render.go` → `internal/example/handler.go`); route language-agnostic improvements to `core/`, stack-specific ones to `stacks/<stack>/`, and a brief's Language Realization rules to the stack's fragment. |
 
-<a id="installer-branch"></a>**The installer alone.** Each release after v0.6.5 also publishes the installer on the branch `agent-team`, without the samples, the evals and the documentation ([ADR](adr/2026-12-16-the-agent-team-ships-as-files-on-a-branch.md)). Its `/materialize` is the command above, and each of the five tools finds it there. A clone of the branch follows each release through `git pull`. The tag `cp-v<version>` names one release. The branch serves the copy and the manifest channel and refuses a marketplace project. Its README holds the start command per tool. `/harvest` runs from the main branch alone.
+<a id="installer-branch"></a>**The installer alone.** Each release after v0.6.5 also publishes the installer on the branch `agent-team`, without the samples, the evals and the documentation ([ADR](adr/2026-12-16-the-agent-team-ships-as-files-on-a-branch.md)). Its `/materialize` is the command above, and each of the five tools finds it there. A clone of the branch follows each release through `git pull`. The tag `cp-v<version>` names one release. The branch serves the copy and the manifest channel and refuses a marketplace project. Its README holds the start command per tool.
 
 ### What the machine needs
 
@@ -83,9 +82,6 @@ $ claude
 # Upgrade an existing project — same command. Reinstalls the runtime, prunes
 # orphans, keeps project skills/agents, runs the doctor and the docs audit.
 > /materialize ../my-existing-service
-
-# Harvest — pull improvements from the project back into the reference.
-> /harvest ../my-existing-service
 ```
 
 An upgrade works from v0.2.0 or later; an older install is offered a fresh one ([§ The upgrade window](#the-upgrade-window)).
@@ -141,7 +137,7 @@ The scaffolded files are the project's to fill; `/materialize` never rewrites th
 6. **Run `/audit-docs`** once the briefs have content. It runs the doctor (structure) then the judgment review, auditing each doc on its own and against the others.
 7. **Start the first slice.** Open the project in the chosen tool, `cd <project>` then `claude` (or `copilot`, `opencode`, `vibe`, `codex`), and describe the feature. To run on an open-weight provider instead of the pinned Anthropic models, map the pins first ([open-weight models](open-weight-models.md#the-mapping)). The pipeline takes it from there; `/next` recommends the next requirement from PRD coverage.
 
-Improvements discovered while shipping real features flow back into the template via `/harvest`. Template improvements flow out to every downstream project via `/materialize`. Neither direction overwrites domain work.
+Improvements to the harness flow out to every downstream project via `/materialize`, which overwrites no domain work. An improvement found in a project that fits every project is made in `/harness` first.
 
 ## The Harness–Project Contract
 
@@ -176,7 +172,7 @@ Facts enforced by judgment live in briefs. Facts consumed by deterministic engin
 The contract holds on every distribution channel; only the delivery of the runtime differs, and the project-owned files stay committed on all of them. The section serves four situations: choosing a channel (the table), installing from the marketplace, switching channels, and upgrading a marketplace install.
 
 <p align="center">
-  <img src="images/harness-lifecycle.drawio.png" width="720" alt="One /harness source fans into three channels — copy, manifest, and one marketplace plugin per stack — feeding a consumer project, with a harvest return path back to the source.">
+  <img src="images/harness-lifecycle.drawio.png" width="720" alt="One /harness source fans into three channels — copy, manifest, and one marketplace plugin per stack — feeding a consumer project.">
 </p>
 
 | Channel | Runtime delivery | Git state | When |

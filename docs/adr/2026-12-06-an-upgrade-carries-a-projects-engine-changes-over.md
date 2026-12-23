@@ -25,7 +25,7 @@ For that project an upgrade deleted its changes. The owner found them again in `
 - **Each change returns after its own yes.** The agent reads the new file, says whether the change applies as it was, needs adapting, or is no longer needed, and proposes the edit. A no leaves the release's file.
 - **The suites run over the result.** The project's committed suites are the check on the carried changes.
 - **An unreadable baseline stops for a question.** A rules file without a date, or a date no tag in the reference carries, is named, and the owner decides before the engines are overwritten.
-- **A generic change is pointed at `/harvest`.** The carry-over keeps a project's change in the project; it does not move it upstream.
+- **A generic change is pointed at `/harness`.** The carry-over keeps a project's change in the project; it does not move it upstream.
 
 ## Consequences
 

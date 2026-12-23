@@ -87,7 +87,7 @@ Pipeline routing, quality gates, and templates live in portable skills.
 | `prepare-ship` | Fold a feature's draft ADRs and unpushed commits into their shipped shape, then read the feature's bar, before it ships | root (user-invoked) |
 | `next` | Reset scratch, recommend next PRD requirement to implement | Human / any agent |
 
-**Project-specific extensions** (this project only; not harvested into the universal harness):
+**Project-specific extensions** (this project only; not part of the universal harness):
 
 A downstream project lists its domain-specific skills here, separating them from the portable harness skills above. The template ships only universal skills, so this section is an empty placeholder.
 
