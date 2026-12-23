@@ -5,7 +5,6 @@ import io
 import json
 import os
 import shutil
-import subprocess
 import tempfile
 import unittest
 from argparse import Namespace
@@ -23,7 +22,7 @@ from changeset.emit import (
 from changeset.git_facts import WORKTREE, numstat, snapshot_worktree
 from changeset.workspace import Member
 
-from tests.built_repository import BuiltRepositoryCase
+from tests.built_repository import BuiltRepositoryCase, BuiltWorkspaceCase
 
 SOME_COMMIT = "abc1234"
 NO_GLOBS = ()
@@ -494,33 +493,17 @@ class ProjectBelowTheRepositoryTop(BuiltRepositoryCase):
         )
 
 
-class WorkspaceChangeSets(unittest.TestCase):
+class WorkspaceChangeSets(BuiltWorkspaceCase):
     """A project repository and one sibling member, each with a base commit and a working-tree edit."""
 
-    def setUp(self):
-        parent = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, parent)
-        self.project = parent / "product"
-        self.member = parent / "product-api"
-        for repo, name in ((self.project, "keep.txt"), (self.member, "api.txt")):
-            repo.mkdir()
-            self.git(repo, "init", "-q")
-            self.git(repo, "config", "user.email", "t@example.com")
-            self.git(repo, "config", "user.name", "t")
+    def build(self):
+        for repo, name in ((self.repo, "keep.txt"), (self.member, "api.txt")):
+            self.init(repo)
             (repo / ".gitignore").write_text(".scratch/\n")
             (repo / name).write_text("a\n")
-            self.git(repo, "add", "-A")
-            self.git(repo, "commit", "-qm", "base")
+            self.commit_all(repo, "base")
             (repo / name).write_text("b\n")
-        cwd = Path.cwd()
-        os.chdir(self.project)
-        self.addCleanup(os.chdir, cwd)
-
-    def git(self, repo, *args):
-        done = subprocess.run(
-            ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True
-        )
-        return done.stdout.strip()
+        return {}
 
     def emitted(self, members, **kwargs):
         stdout, self.stderr = io.StringIO(), io.StringIO()
@@ -560,7 +543,7 @@ class WorkspaceChangeSets(unittest.TestCase):
             changesets_for(arguments(), ("../nobody/**",), (a_member(),))
 
     def test_a_keyed_tree_override_rebases_the_member_only(self):
-        member_tree = self.git(self.member, "rev-parse", "HEAD^{tree}")
+        member_tree = self.git("rev-parse", "HEAD^{tree}", cwd=self.member)
 
         sets = changesets_for(
             arguments(base_tree=[f"api={member_tree}"]), NO_GLOBS, (a_member(),)

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Tests for the vibe-dev command through the shipped scripts: the plan, the settings variables, the prepare step and the launch."""
 
-import http.server
 import os
 import pathlib
 import pty
@@ -12,7 +11,6 @@ import subprocess
 import sys
 import tempfile
 import termios
-import threading
 import time
 import unittest
 
@@ -20,19 +18,23 @@ import agent_dev_profiles as p
 from agent_dev_config import project_shadow_key
 
 from tests.marks import parallel_safe
-from tests.test_launcher import _Listing, ps_stub, write_executable
+from tests.support import (
+    LAUNCH_TIMEOUT_S,
+    SOME_HOST_ID,
+    TOOLS_DIR,
+    OneToolCase,
+    mount_rows,
+    write_executable,
+)
 
 # Every test here writes only under its own temporary folder and reads the
 # source checkout, so the battery runs this file's classes side by side.
 suite_mark = parallel_safe
 
-TOOLS_DIR = pathlib.Path(__file__).resolve().parent.parent
 LAUNCHER = TOOLS_DIR / "vibe-dev"
 POLICY = TOOLS_DIR / "vibe-dev.toml"
-LAUNCH_TIMEOUT_S = 60
 HIDDEN_ENTRY_POLL_S = 0.01
 
-SOME_HOST_ID = "testhost"
 SOME_ALIAS = "mistral-5-flash"
 SOME_TAG = "glm-5.3:cloud"
 SOME_HOST_KEY = "host-key-that-must-stay-on-the-host"
@@ -140,14 +142,14 @@ def prepare_shells() -> list[str]:
     return ["sh", *(["dash"] if shutil.which("dash") else [])]
 
 
-def mktemp_stub() -> str:
-    """Create an untemplated directory under TMPDIR; pass every other call through."""
+def mktemp_stub(folder: pathlib.Path) -> str:
+    """Create an untemplated directory in the folder; pass every other call through."""
     # The build verb asks for `mktemp -d` with no template. macOS then picks
     # the per-user temp directory whatever TMPDIR says, outside the fixture.
     return (
         "#!/bin/sh\n"
         'PATH="${PATH#*:}"\n'
-        'if [ "$#" = 1 ] && [ "$1" = -d ]; then exec mktemp -d "$TMPDIR/ctx.XXXXXX"; fi\n'
+        f'if [ "$#" = 1 ] && [ "$1" = -d ]; then exec mktemp -d "{folder}/ctx.XXXXXX"; fi\n'
         'exec mktemp "$@"\n'
     )
 
@@ -176,16 +178,11 @@ def probed_environment(result: subprocess.CompletedProcess[str]) -> dict[str, st
     return dict(record.split("=", 1) for record in records)
 
 
-class VibeLauncherCase(unittest.TestCase):
+class VibeLauncherCase(OneToolCase):
+    COMMAND = "vibe-dev"
+
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.tmp = pathlib.Path(tmp.name).resolve()
-        self.home = self.tmp / "home"
-        self.data = self.tmp / "data"
-        self.project = self.tmp / "project"
-        for d in (self.home, self.data, self.project):
-            d.mkdir(parents=True)
+        super().setUp()
         vibe = self.home / ".vibe"
         for name in ("agents", "hooks", "plugins", "prompts", "skills", "logs/session"):
             (vibe / name).mkdir(parents=True)
@@ -206,8 +203,6 @@ class VibeLauncherCase(unittest.TestCase):
         (agents / "notes").mkdir()
         # Every run finds this `security` first: an empty Keychain of the
         # fixture's own, never the user's.
-        self.stubs = self.tmp / "stubs"
-        self.stubs.mkdir()
         self.keychain_item = self.tmp / "keychain-item"
         self.security_log = self.tmp / "security.log"
         write_executable(
@@ -313,66 +308,26 @@ class VibeLauncherCase(unittest.TestCase):
         text = POLICY.read_text() if ow_table is None else POLICY_WITHOUT_OW + ow_table
         (self.data / "vibe-dev.toml").write_text(text)
 
-    def env(self) -> dict[str, str]:
-        return {
-            "PATH": f"{self.stubs}:{os.environ.get('PATH', '/usr/bin:/bin')}",
-            "HOME": str(self.home),
-            "VIBE_DEV_HOME": str(self.data),
-            "TMPDIR": str(self.tmp),
-            # The sibling tools' data dirs are fenced too; keep them outside
-            # every path a test mounts.
-            "CLAUDE_DEV_HOME": str(self.tmp / "claude-data"),
-            "OPENCODE_DEV_HOME": str(self.tmp / "opencode-data"),
-        }
-
-    def run_command(
-        self, *args: str, cwd: pathlib.Path | None = None, **env_extra: str
-    ):
-        return subprocess.run(
-            [str(LAUNCHER), *args],
-            cwd=str(cwd or self.project),
-            env={**self.env(), **env_extra},
-            # Never the caller's terminal: the key verb asks at one when
-            # projects hold keys of their own.
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=LAUNCH_TIMEOUT_S,
-            check=False,
-        )
-
-    def access(self, *flags: str):
-        return self.run_command("access", *flags)
-
-    def rows(self, result) -> dict[str, str]:
-        """Map each destination row of the mount table to its note."""
-        table = {}
-        for line in result.stdout.splitlines():
-            parts = line.split(None, 2)
-            if len(parts) == 3 and parts[0] in ("rw", "ro"):
-                table[parts[1]] = parts[2]
-        return table
-
 
 class Plan(VibeLauncherCase):
     def test_the_vibe_home_is_a_private_shadow_for_this_project_alone(self):
-        note = self.rows(self.access())["~/.vibe"]
+        note = mount_rows(self.access())["~/.vibe"]
         self.assertTrue(note.startswith("private shadow <-"), note)
         self.assertTrue(note.endswith(project_key(self.project)), note)
 
     def test_under_ow_the_vibe_home_is_a_different_shadow(self):
-        plain = self.rows(self.access())["~/.vibe"]
-        open_weight = self.rows(self.access("--ow"))["~/.vibe"]
+        plain = mount_rows(self.access())["~/.vibe"]
+        open_weight = mount_rows(self.access("--ow"))["~/.vibe"]
         self.assertNotEqual(plain, open_weight)
         self.assertTrue(
             open_weight.endswith(project_key(self.project) + ".ow"), open_weight
         )
 
     def test_the_agents_home_is_discarded_with_the_session(self):
-        self.assertEqual(self.rows(self.access())["~/.agents"], DISCARDED)
+        self.assertEqual(mount_rows(self.access())["~/.agents"], DISCARDED)
 
     def test_every_named_share_the_host_has_crosses_read_only(self):
-        rows = self.rows(self.access())
+        rows = mount_rows(self.access())
         shared = [f"~/.vibe/{name}" for name in p.VIBE.roots[0].share_ro]
         self.assertEqual(len(shared), 8)
         for path in (*shared, "~/.agents/skills"):
@@ -382,19 +337,19 @@ class Plan(VibeLauncherCase):
     def test_a_share_the_host_lacks_is_not_mounted(self):
         shutil.rmtree(self.home / ".vibe" / "plugins")
         (self.home / ".vibe" / "skills.toml").unlink()
-        rows = self.rows(self.access())
+        rows = mount_rows(self.access())
         self.assertNotIn("~/.vibe/plugins", rows)
         self.assertNotIn("~/.vibe/skills.toml", rows)
 
     def test_nothing_under_either_root_is_shared_read_write(self):
         # The session store holds every project's sessions, so no part of it
         # crosses; the project directory is the one writable share.
-        rows = self.rows(self.access())
+        rows = mount_rows(self.access())
         writable = [path for path, note in rows.items() if note == READ_WRITE]
         self.assertEqual(writable, [str(self.project)])
 
     def test_the_key_the_trust_file_the_config_and_the_history_never_cross(self):
-        rows = self.rows(self.access())
+        rows = mount_rows(self.access())
         for name in (
             ".env",
             "trusted_folders.toml",
@@ -406,7 +361,7 @@ class Plan(VibeLauncherCase):
                 self.assertNotIn(f"~/.vibe/{name}", rows)
 
     def test_nothing_else_of_the_agents_home_crosses(self):
-        self.assertNotIn("~/.agents/notes", self.rows(self.access()))
+        self.assertNotIn("~/.agents/notes", mount_rows(self.access()))
 
     def test_no_separate_credential_directory_exists(self):
         result = self.access()
@@ -877,18 +832,9 @@ class LaunchCase(VibeLauncherCase):
 
     def setUp(self):
         super().setUp()
-        self.bin_dir = self.tmp / "bin"
-        self.bin_dir.mkdir()
-        (self.data / "host-id").write_text(f"{SOME_HOST_ID}\n")
-        self.log = self.tmp / "docker.log"
-        write_executable(self.bin_dir / "ps", ps_stub())
-        write_executable(self.bin_dir / "docker", argv_stub())
-        write_executable(self.bin_dir / "mktemp", mktemp_stub())
-        server = http.server.HTTPServer(("127.0.0.1", 0), _Listing)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        self.addCleanup(server.server_close)
-        self.addCleanup(server.shutdown)
-        self.peer_port = server.server_address[1]
+        self.put_launch_world_up()
+        write_executable(self.stubs / "docker", argv_stub())
+        write_executable(self.stubs / "mktemp", mktemp_stub(self.tmp))
 
     def launch(self, *flags: str, policy: str | None = None, **env_extra: str):
         """Run one launch; return the result and every docker call as an argument list."""
@@ -897,22 +843,7 @@ class LaunchCase(VibeLauncherCase):
             + f'\n[open-weight]\npeer = "127.0.0.1"\nport = {self.peer_port}\n'
             f'[open-weight.models]\n"{SOME_ALIAS}" = "{SOME_TAG}"\n'
         )
-        env = self.env()
-        env["PATH"] = f"{self.bin_dir}:{env['PATH']}"
-        env["DOCKER_LOG"] = str(self.log)
-        env.update(env_extra)
-        self.log.unlink(missing_ok=True)
-        result = subprocess.run(
-            [str(LAUNCHER), *flags],
-            cwd=str(self.project),
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=LAUNCH_TIMEOUT_S,
-            check=False,
-            stdin=subprocess.DEVNULL,
-        )
-        text = self.log.read_text() if self.log.exists() else ""
+        result, text = self.run_launch(*flags, **env_extra)
         calls = [
             call.split(ARG_END)[:-1] for call in text.split(CALL_END) if call.strip()
         ]
@@ -1184,7 +1115,7 @@ class HeldKeyLaunch(LaunchCase):
 
     def setUp(self):
         super().setUp()
-        write_executable(self.bin_dir / "docker", key_seeing_stub())
+        write_executable(self.stubs / "docker", key_seeing_stub())
         self.keys_seen = pathlib.Path(f"{self.log}.keys")
 
     def seen(self) -> list[tuple[str, str]]:

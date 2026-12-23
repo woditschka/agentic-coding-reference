@@ -12,8 +12,13 @@ import agent_dev_profiles as p
 from agent_dev_config import project_shadow_key
 
 from tests.marks import parallel_safe
-from tests.support import TOOLS_DIR, CommandCase, StubLaunchCase
-from tests.test_launcher import write_executable
+from tests.support import (
+    TOOLS_DIR,
+    CommandCase,
+    StubLaunchCase,
+    mount_rows,
+    write_executable,
+)
 
 # Every test here writes only under its own temporary folder and reads the
 # source checkout, so the battery runs this file's classes side by side.
@@ -77,16 +82,6 @@ def settings_stub() -> str:
     )
 
 
-def rows(result) -> dict[str, str]:
-    """Map each destination row of the mount table to its note."""
-    table = {}
-    for line in result.stdout.splitlines():
-        parts = line.split(None, 2)
-        if len(parts) == 3 and parts[0] in ("rw", "ro"):
-            table[parts[1]] = parts[2]
-    return table
-
-
 class CodexCase(CommandCase):
     """A host with a Codex home: one shareable name, two written directories, a login and a session store."""
 
@@ -114,15 +109,15 @@ class CodexCase(CommandCase):
 
 class Plan(CodexCase):
     def test_the_codex_home_is_a_private_shadow_for_this_project_alone(self):
-        note = rows(self.plan())["~/.codex"]
+        note = mount_rows(self.plan())["~/.codex"]
         self.assertTrue(note.startswith("private shadow <-"), note)
         self.assertTrue(note.endswith(project_shadow_key(str(self.project))), note)
 
     def test_the_agents_home_is_discarded_with_the_session(self):
-        self.assertEqual(rows(self.plan())["~/.agents"], DISCARDED)
+        self.assertEqual(mount_rows(self.plan())["~/.agents"], DISCARDED)
 
     def test_host_config_is_shared_read_only_and_only_what_exists(self):
-        table = rows(self.plan())
+        table = mount_rows(self.plan())
         for path in ("~/.codex/AGENTS.md", "~/.agents/skills"):
             with self.subTest(path=path):
                 self.assertEqual(table[path], SHARED_READ_ONLY)
@@ -132,7 +127,7 @@ class Plan(CodexCase):
     def test_the_hosts_login_config_and_sessions_are_never_mounted(self):
         # A mounted auth.json would hand the host's login to the session, and
         # a refresh inside would replace the token the host holds.
-        table = rows(self.plan())
+        table = mount_rows(self.plan())
         for name in ("auth.json", "config.toml", "sessions"):
             with self.subTest(name=name):
                 self.assertNotIn(f"~/.codex/{name}", table)
@@ -140,8 +135,10 @@ class Plan(CodexCase):
     def test_the_settings_document_is_planned_as_a_read_only_mount(self):
         # Without the row, `access` would hide the one mount outside the home.
         result = self.plan()
-        self.assertIn(SETTINGS_ROW, rows(result))
-        self.assertIn("the launcher's settings for codex", rows(result)[SETTINGS_ROW])
+        self.assertIn(SETTINGS_ROW, mount_rows(result))
+        self.assertIn(
+            "the launcher's settings for codex", mount_rows(result)[SETTINGS_ROW]
+        )
         self.assertRegex(result.stdout, rf"(?m)^ro\s+{re.escape(SETTINGS_ROW)}\s")
 
     def test_the_login_directory_is_planned_and_no_key_is_held(self):
@@ -406,16 +403,10 @@ class Launch(StubLaunchCase):
         self.assertNotIn("-e http_proxy=", run)
 
     def test_a_host_api_key_never_crosses(self):
-        self.log.unlink(missing_ok=True)
-        env = self.env(
-            PATH=f"{self.stubs}:{os.environ.get('PATH', '/usr/bin:/bin')}",
-            DOCKER_LOG=str(self.log),
-            OPENAI_API_KEY=SOME_HOST_KEY,
-            CODEX_API_KEY=SOME_HOST_KEY,
-        )
-        result = self.run_script(TOOLS_DIR / COMMAND, env=env)
+        env = self.env(OPENAI_API_KEY=SOME_HOST_KEY, CODEX_API_KEY=SOME_HOST_KEY)
+        result, log = self.run_recorded(TOOLS_DIR / COMMAND, env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
-        log = self.log.read_text()
+        self.assertIn("exec ", log)
         self.assertNotIn(SOME_HOST_KEY, log)
         self.assertNotIn("OPENAI_API_KEY", log)
         self.assertNotIn("CODEX_API_KEY", log)

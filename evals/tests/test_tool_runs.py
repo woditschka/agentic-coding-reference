@@ -580,7 +580,7 @@ class VibeStopReason(unittest.TestCase):
         self.assertIsNone(self.reason("Stopped: \x1b[31mdeadline\n"))
 
 
-class RecordedRun(unittest.TestCase):
+class RecordedRunContract(unittest.TestCase):
     """Each runner hands a recording each part in the order the folder needs."""
 
     RUNNER: Any = run_codex
@@ -761,7 +761,7 @@ class RecordedRun(unittest.TestCase):
         recording.close.assert_called_once()
 
 
-class RecordedVibeRun(RecordedRun):
+class RecordedVibeRun(RecordedRunContract):
     RUNNER: Any = run_vibe
     ROOT_READER = "root_session_id"
     USAGE: Any = run_vibe.Usage(2, 900, 700, 50, "a-model", 0.1)

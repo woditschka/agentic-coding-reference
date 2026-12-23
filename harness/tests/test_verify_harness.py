@@ -1245,6 +1245,80 @@ class FixtureBaseNames(unittest.TestCase):
             ["tests/support.py:1: fixture base LedgerFixture does not end in Case"],
         )
 
+    @staticmethod
+    def runs_again(place, name):
+        return (
+            f"{place}: class {name} carries tests that a subclass runs again; "
+            "a Case base holds what they share, a Contract is meant to run again"
+        )
+
+    def test_a_class_whose_tests_a_subclass_inherits_is_named(self):
+        for name in ("Reading", "ContractReading"):
+            with self.subTest(name=name):
+                reader = self.A_READER.format(base="TestCase").replace("Reading", name)
+                source = reader + f"class Writing({name}): ...\n"
+
+                self.assertEqual(
+                    lint.test_name_problems({"test_x.py": source}),
+                    [self.runs_again("test_x.py:1", name)],
+                )
+
+    def test_a_base_reached_through_its_module_is_named(self):
+        modules = {
+            "tests/support.py": self.A_READER.format(base="TestCase"),
+            "tests/test_x.py": "from tests import support as shared\n"
+            "class Writing(shared.Reading): ...\n",
+        }
+
+        self.assertEqual(
+            lint.test_name_problems(modules),
+            [self.runs_again("tests/support.py:1", "Reading")],
+        )
+
+    def test_a_base_that_inherits_its_tests_from_a_contract_is_named(self):
+        contract = self.A_READER.format(base="TestCase").replace(
+            "Reading", "ReadingContract"
+        )
+        for name in ("FileReading", "FileCase"):
+            with self.subTest(name=name):
+                source = (
+                    contract
+                    + f"class {name}(ReadingContract): ...\nclass Fast({name}): ...\n"
+                )
+
+                self.assertEqual(
+                    lint.test_name_problems({"test_x.py": source}),
+                    [self.runs_again("test_x.py:3", name)],
+                )
+
+    def test_a_case_that_carries_tests_is_named_once(self):
+        source = (
+            "class ReadingCase(TestCase):\n    def test_a_line_is_read(self): ...\n"
+        )
+
+        self.assertEqual(
+            lint.test_name_problems(
+                {"test_x.py": source + "class Writing(ReadingCase): ...\n"}
+            ),
+            ["test_x.py:1: class ReadingCase is named a base and carries tests"],
+        )
+
+    def test_a_mixin_that_is_no_test_case_runs_nothing_again(self):
+        source = (
+            "class Reading:\n    def test_a_line_is_read(self): ...\n"
+            "class FileReading(Reading, TestCase): ...\n"
+        )
+
+        self.assertEqual(lint.test_name_problems({"test_x.py": source}), [])
+
+    def test_a_contract_that_each_implementation_runs_passes(self):
+        contract = self.A_READER.format(base="TestCase").replace(
+            "Reading", "ReadingContract"
+        )
+        source = contract + "class FileReading(ReadingContract): ...\n"
+
+        self.assertEqual(lint.test_name_problems({"test_x.py": source}), [])
+
     def test_a_fake_that_another_fake_inherits_is_no_fixture_base(self):
         source = "class FakeClock: ...\nclass StoppedClock(FakeClock): ...\n"
 

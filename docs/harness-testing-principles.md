@@ -109,6 +109,7 @@ The class is the context, and the method is what holds in it. Class and method r
 | Module | `test_<seam family>.py`; the suite imports the seam it tests, through the package surface where the package declares one | `tests/handoff/test_routing.py` |
 | Class | the subject or scenario as a bare noun phrase: no article, no `Test` affix | `ReviewRoundConvergence`, `WriteGate` |
 | Shared fixture base | `<Subject>Case`: the world and the assertion helpers several classes share; it carries no test | `HandoffCase`, `DoctorCase` |
+| Contract | `<Subject>Contract`: tests that several implementations run; it holds the first, and a subclass names each further one. No other class with tests is inherited | `RecordedRunContract` |
 | Method | `test_` plus the outcome in plain words | `test_two_silent_starts_block_as_stalled` |
 | Rule test | the method states the outcome and its body asserts the route rule or check name it pins | `test_an_unknown_abort_reason_escalates`, asserting `abort-unknown` |
 
@@ -116,7 +117,7 @@ The bash end-to-end suites follow the same style. Each check hands its helper on
 
 A suite groups its tests by the subject a class names: one class per check, rule family, or scenario, so a report reads by subject. A method name says what is true, not what is looked at: `test_a_folder_without_commits_has_no_head`, never `test_head_commit`.
 
-Battery step 1j holds the part a scan can judge under `harness/`, `tools/`, and `evals/`. It reads every module of the test trees and follows a base imported by name across files. It refuses a `Test` affix, a leading article, a fixture base without the `Case` suffix, a `Case` class that carries tests, and a method name of one or two words. Whether a longer name states an outcome is the reviewer's question.
+Battery step 1j holds the part a scan can judge under `harness/`, `tools/`, and `evals/`. It reads every module of the test trees and follows a base imported by name across files. It refuses a `Test` affix, a leading article, a fixture base without the `Case` suffix, a `Case` class that carries tests, and a method name of one or two words. It also refuses a class whose tests a subclass runs again, unless its name ends in `Contract`. Whether a longer name states an outcome is the reviewer's question.
 
 ## Test Data
 

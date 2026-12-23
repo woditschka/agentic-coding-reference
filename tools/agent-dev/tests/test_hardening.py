@@ -8,8 +8,7 @@ import unittest
 
 from agent_dev_profiles import PROFILES, Profile
 
-from tests.support import StubLaunchCase
-from tests.test_launcher import write_executable
+from tests.support import StubLaunchCase, write_executable
 
 GIT_CONFIG_NAMES = ("config", "ignore", "attributes")
 DROPPED_CAPABILITIES = "--cap-drop=ALL"

@@ -401,12 +401,9 @@ class SymlinkedConfigDirectory(CommandCase):
             (self.real / name).mkdir(parents=True)
         (self.home / ".config").symlink_to(self.real)
 
-    def env(self, **overrides: str) -> dict[str, str]:
+    def data_dirs(self) -> dict[str, pathlib.Path]:
         # Unrelocated: each tool's data dir is ~/.config/<command>, behind the link.
-        env = super().env(**overrides)
-        for command in COMMANDS:
-            env.pop(command.upper().replace("-", "_") + "_HOME", None)
-        return env
+        return {}
 
     def test_the_other_tools_data_dir_is_refused_through_the_link(self):
         for flag in ("--rw", "--ro"):

@@ -8,5 +8,5 @@
 # 588 and four: the mutation check's answer is what git and the suites it starts say.
 "harness/tests" = 592
 "evals/tests" = 90
-"tools/agent-dev/tests" = 400
+"tools/agent-dev/tests" = 370
 "tools/deck/tests" = 0

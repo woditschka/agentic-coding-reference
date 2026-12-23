@@ -1,30 +1,22 @@
 #!/usr/bin/env python3
 """Tests for the opencode-dev command through the shipped scripts: the plan, the state lifetimes and the launch."""
 
-import http.server
 import os
 import pathlib
 import re
-import subprocess
-import tempfile
-import threading
 import unittest
 
 from agent_dev_config import project_shadow_key
 
 from tests.marks import parallel_safe
-from tests.test_launcher import _Listing, engine_stub, ps_stub, write_executable
+from tests.support import SOME_HOST_ID, TOOLS_DIR, OneToolCase, mount_rows
 
 # Every test here writes only under its own temporary folder and reads the
 # source checkout, so the battery runs this file's classes side by side.
 suite_mark = parallel_safe
 
-TOOLS_DIR = pathlib.Path(__file__).resolve().parent.parent
-LAUNCHER = TOOLS_DIR / "opencode-dev"
 POLICY = TOOLS_DIR / "opencode-dev.toml"
-LAUNCH_TIMEOUT_S = 60
 
-SOME_HOST_ID = "testhost"
 # The shipped policy without its [open-weight] table, which is its last table.
 POLICY_WITHOUT_OW = POLICY.read_text().split("\n[open-weight]\n")[0] + "\n"
 OW_TABLE = (
@@ -41,16 +33,11 @@ def project_key(path: pathlib.Path) -> str:
     return project_shadow_key(str(path))
 
 
-class OpenCodeLauncherCase(unittest.TestCase):
+class OpenCodeLauncherCase(OneToolCase):
+    COMMAND = "opencode-dev"
+
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.tmp = pathlib.Path(tmp.name).resolve()
-        self.home = self.tmp / "home"
-        self.data = self.tmp / "data"
-        self.project = self.tmp / "project"
-        for d in (self.home, self.data, self.project):
-            d.mkdir(parents=True)
+        super().setUp()
         config = self.home / ".config" / "opencode"
         (config / "agents").mkdir(parents=True)
         (config / "AGENTS.md").write_text("rules")
@@ -70,43 +57,10 @@ class OpenCodeLauncherCase(unittest.TestCase):
         text = POLICY.read_text() if ow_table is None else POLICY_WITHOUT_OW + ow_table
         (self.data / "opencode-dev.toml").write_text(text)
 
-    def env(self) -> dict[str, str]:
-        return {
-            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-            "HOME": str(self.home),
-            "OPENCODE_DEV_HOME": str(self.data),
-            # The sibling tool's data dir is fenced too; keep it outside every
-            # path a test mounts.
-            "CLAUDE_DEV_HOME": str(self.tmp / "claude-data"),
-        }
-
-    def run_command(self, *args: str, cwd: pathlib.Path | None = None):
-        return subprocess.run(
-            [str(LAUNCHER), *args],
-            cwd=str(cwd or self.project),
-            env=self.env(),
-            capture_output=True,
-            text=True,
-            timeout=LAUNCH_TIMEOUT_S,
-            check=False,
-        )
-
-    def access(self, *flags: str):
-        return self.run_command("access", *flags)
-
-    def rows(self, result) -> dict[str, str]:
-        """Map each destination row of the mount table to its note."""
-        table = {}
-        for line in result.stdout.splitlines():
-            parts = line.split(None, 2)
-            if len(parts) == 3 and parts[0] in ("rw", "ro"):
-                table[parts[1]] = parts[2]
-        return table
-
 
 class Plan(OpenCodeLauncherCase):
     def test_config_state_cache_and_claude_are_discarded_with_the_session(self):
-        rows = self.rows(self.access())
+        rows = mount_rows(self.access())
         for path in (
             "~/.config/opencode",
             "~/.local/state/opencode",
@@ -117,15 +71,15 @@ class Plan(OpenCodeLauncherCase):
                 self.assertEqual(rows[path], DISCARDED)
 
     def test_the_data_directory_is_a_private_shadow_for_this_project_alone(self):
-        rows = self.rows(self.access())
+        rows = mount_rows(self.access())
         note = rows["~/.local/share/opencode"]
         self.assertTrue(note.startswith("private shadow <-"), note)
         self.assertTrue(note.endswith(project_key(self.project)), note)
 
     def test_under_ow_the_data_directory_is_a_different_shadow(self):
         self.write_policy(OW_TABLE)
-        plain = self.rows(self.access())["~/.local/share/opencode"]
-        open_weight = self.rows(self.access("--ow"))["~/.local/share/opencode"]
+        plain = mount_rows(self.access())["~/.local/share/opencode"]
+        open_weight = mount_rows(self.access("--ow"))["~/.local/share/opencode"]
         self.assertNotEqual(plain, open_weight)
         self.assertTrue(
             open_weight.endswith(project_key(self.project) + ".ow"),
@@ -133,7 +87,7 @@ class Plan(OpenCodeLauncherCase):
         )
 
     def test_host_config_is_shared_read_only_and_only_what_exists(self):
-        rows = self.rows(self.access())
+        rows = mount_rows(self.access())
         for path in (
             "~/.config/opencode/AGENTS.md",
             "~/.config/opencode/agents",
@@ -146,12 +100,12 @@ class Plan(OpenCodeLauncherCase):
         self.assertNotIn("~/.config/opencode/plugins", rows)
 
     def test_nothing_else_of_the_claude_tree_crosses(self):
-        rows = self.rows(self.access())
+        rows = mount_rows(self.access())
         self.assertNotIn("~/.claude/settings.json", rows)
         self.assertNotIn("~/.claude/projects", rows)
 
     def test_the_hosts_own_credential_file_is_never_mounted(self):
-        rows = self.rows(self.access())
+        rows = mount_rows(self.access())
         self.assertFalse([p for p in rows if p.endswith("auth.json")])
 
     def test_no_separate_credential_directory_exists(self):
@@ -216,7 +170,7 @@ class ProjectShadowKeys(OpenCodeLauncherCase):
         flat.mkdir()
         nested.mkdir(parents=True)
         notes = {
-            self.rows(self.run_command("access", cwd=cwd))["~/.local/share/opencode"]
+            mount_rows(self.run_command("access", cwd=cwd))["~/.local/share/opencode"]
             for cwd in (flat, nested)
         }
         self.assertEqual(len(notes), 2)
@@ -269,11 +223,6 @@ class OwPlan(OpenCodeLauncherCase):
 
 
 class Fences(OpenCodeLauncherCase):
-    def assert_refused(self, result, *needles: str):
-        self.assertNotEqual(result.returncode, 0)
-        for needle in ("may not mount", *needles):
-            self.assertIn(needle, result.stderr)
-
     def test_the_ide_bridge_is_not_offered(self):
         result = self.access("--ide")
         self.assertNotEqual(result.returncode, 0)
@@ -286,8 +235,8 @@ class Fences(OpenCodeLauncherCase):
         self.assertIn("not inside ~/.config/opencode", result.stderr)
 
     def test_the_data_dir_is_refused_in_both_directions(self):
-        self.assert_refused(self.access("--rw", str(self.data)))
-        self.assert_refused(self.access("--rw", str(self.tmp)), "it contains")
+        self.assert_mount_refused(self.access("--rw", str(self.data)))
+        self.assert_mount_refused(self.access("--rw", str(self.tmp)), "it contains")
 
 
 class Help(OpenCodeLauncherCase):
@@ -306,17 +255,7 @@ class Launch(OpenCodeLauncherCase):
 
     def setUp(self):
         super().setUp()
-        self.bin_dir = self.tmp / "bin"
-        self.bin_dir.mkdir()
-        (self.data / "host-id").write_text(f"{SOME_HOST_ID}\n")
-        self.log = self.tmp / "docker.log"
-        write_executable(self.bin_dir / "ps", ps_stub())
-        write_executable(self.bin_dir / "docker", engine_stub())
-        server = http.server.HTTPServer(("127.0.0.1", 0), _Listing)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        self.addCleanup(server.server_close)
-        self.addCleanup(server.shutdown)
-        self.peer_port = server.server_address[1]
+        self.put_launch_world_up()
 
     def launch(self, *flags: str):
         (self.data / "opencode-dev.toml").write_text(
@@ -324,22 +263,8 @@ class Launch(OpenCodeLauncherCase):
             + f'\n[open-weight]\npeer = "127.0.0.1"\nport = {self.peer_port}\n'
             '[open-weight.models]\n"claude-opus-5.6" = "glm-5.3:cloud"\n'
         )
-        env = self.env()
-        env["PATH"] = f"{self.bin_dir}:{env['PATH']}"
-        env["DOCKER_LOG"] = str(self.log)
-        self.log.unlink(missing_ok=True)
-        result = subprocess.run(
-            [str(LAUNCHER), *flags],
-            cwd=str(self.project),
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=LAUNCH_TIMEOUT_S,
-            check=False,
-            stdin=subprocess.DEVNULL,
-        )
-        calls = self.log.read_text().splitlines() if self.log.exists() else []
-        return result, calls
+        result, record = self.run_launch(*flags)
+        return result, record.splitlines()
 
     def session_run(self, calls: list[str]) -> str:
         return next(c for c in calls if c.startswith("run --rm"))

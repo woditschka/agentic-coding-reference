@@ -1,5 +1,6 @@
-"""A test case whose git repository is built once for the class and copied for each test."""
+"""Test cases whose git repositories are built once for the class and copied for each test."""
 
+import os
 import shutil
 import subprocess
 import tempfile
@@ -41,15 +42,16 @@ class BuiltRepositoryCase(unittest.TestCase):
         """Build the repository at `repo` and return its facts by attribute name."""
         raise NotImplementedError
 
-    def init(self):
+    def init(self, repo: Path | None = None):
         """Start an empty repository on the branch main."""
-        self.repo.mkdir()
-        self.git("init", "-q", "-b", "main")
-        self.identify()
+        repo = repo or self.repo
+        repo.mkdir()
+        self.git("init", "-q", "-b", "main", cwd=repo)
+        self.identify(repo)
 
-    def identify(self):
+    def identify(self, repo: Path | None = None):
         for key, value in AN_IDENTITY:
-            self.git("config", key, value)
+            self.git("config", key, value, cwd=repo or self.repo)
 
     def git(self, *args, **options):
         done = subprocess.run(
@@ -70,3 +72,27 @@ class BuiltRepositoryCase(unittest.TestCase):
             case._built = (self.top, self.build())
             case.addClassCleanup(delattr, case, "_built")
         return case._built
+
+
+class BuiltWorkspaceCase(BuiltRepositoryCase):
+    """A project repository with a member repository beside it; the process runs in the project."""
+
+    def setUp(self):
+        super().setUp()
+        self.git("update-index", "-q", "--refresh", cwd=self.member)
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(self.repo)
+
+    @property
+    def repo(self) -> Path:
+        return self.top / "product"
+
+    @property
+    def member(self) -> Path:
+        return self.top / "product-api"
+
+    def commit_all(self, repo: Path, message: str) -> str:
+        """Commit everything in one of the two repositories and return the commit's id."""
+        self.git("add", "-A", cwd=repo)
+        self.git("commit", "-qm", message, cwd=repo)
+        return self.git("rev-parse", "HEAD", cwd=repo)

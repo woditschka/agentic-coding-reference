@@ -969,16 +969,13 @@ def test_name_problems(modules: dict[str, str]) -> list[str]:
     problems = []
     for key, node in classes.items():
         methods = _test_methods(node)
-        if methods:
-            found = _test_class_problems(node, methods)
-        elif (
-            key in inherited
-            and not node.name.endswith("Case")
-            and _is_test_case(key, classes, parents)
-        ):
-            found = [f"{node.lineno}: fixture base {node.name} does not end in Case"]
-        else:
-            found = []
+        found = _test_class_problems(node, methods) if methods else []
+        if key in inherited and _is_test_case(key, classes, parents):
+            found += _base_problems(
+                node,
+                own_tests=bool(methods),
+                carries_tests=_carries_tests(key, classes, parents),
+            )
         problems += [f"{key[0]}:{problem}" for problem in found]
     return problems
 
@@ -1005,9 +1002,13 @@ def _parents(
     """Return the scanned classes a class inherits: from its own module, else from the one its import names."""
     found = []
     for base in node.bases:
-        if not isinstance(base, ast.Name):
+        if isinstance(base, ast.Name):
+            stem, name = imported.get(base.id, (Path(path).stem, base.id))
+        elif isinstance(base, ast.Attribute) and isinstance(base.value, ast.Name):
+            module = base.value.id
+            stem, name = imported.get(module, ("", module))[1], base.attr
+        else:
             continue
-        stem, name = imported.get(base.id, (Path(path).stem, base.id))
         named = [k for k in classes if k[1] == name and Path(k[0]).stem == stem]
         # Two trees may hold a support module of one name; the nearest is meant.
         if named:
@@ -1030,6 +1031,34 @@ def _test_methods(c: ast.ClassDef) -> list[TestMethod]:
     """Return the test methods a class defines itself."""
     return [
         n for n in c.body if isinstance(n, TestMethod) and n.name.startswith("test")
+    ]
+
+
+def _carries_tests(
+    key: tuple[str, str],
+    classes: dict[tuple[str, str], ast.ClassDef],
+    parents: dict[tuple[str, str], list[tuple[str, str]]],
+) -> bool:
+    """Return whether a class defines a test or inherits one from a scanned class."""
+    if _test_methods(classes[key]):
+        return True
+    return any(_carries_tests(p, classes, parents) for p in parents[key] if p != key)
+
+
+def _base_problems(
+    c: ast.ClassDef, *, own_tests: bool, carries_tests: bool
+) -> list[str]:
+    """List what is wrong with a test case that other test classes inherit."""
+    if not carries_tests:
+        if c.name.endswith("Case"):
+            return []
+        return [f"{c.lineno}: fixture base {c.name} does not end in Case"]
+    # A Case with tests of its own is refused by its name already.
+    if c.name.endswith("Contract") or (own_tests and c.name.endswith("Case")):
+        return []
+    return [
+        f"{c.lineno}: class {c.name} carries tests that a subclass runs again; "
+        "a Case base holds what they share, a Contract is meant to run again"
     ]
 
 

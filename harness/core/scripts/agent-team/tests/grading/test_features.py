@@ -3,7 +3,6 @@
 import os
 import shutil
 import subprocess
-import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
@@ -21,7 +20,7 @@ from grading.features import (
     tree_files,
 )
 
-from tests.built_repository import BuiltRepositoryCase
+from tests.built_repository import BuiltRepositoryCase, BuiltWorkspaceCase
 
 # An external diff driver or text converter that hides every change it is asked to show.
 A_COMMAND_THAT_PRINTS_NOTHING = shutil.which("true") or "/usr/bin/true"
@@ -491,46 +490,26 @@ class SecuritySurfaceProbe(unittest.TestCase):
         self.assertEqual(security_surface_paths(self.DIFF, [], self.kind_of), [])
 
 
-class WorkspaceDiffFeatures(unittest.TestCase):
+class WorkspaceDiffFeatures(BuiltWorkspaceCase):
     """A project repository and a sibling member, each with one committed base and one changed file."""
 
-    def setUp(self):
-        parent = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, parent)
-        self.project = parent / "product"
-        self.member = parent / "product-api"
-        self.base = {}
-        for repo in (self.project, self.member):
-            (repo / "src").mkdir(parents=True)
-            self.git(repo, "init", "-q")
-            self.git(repo, "config", "user.email", "t@example.com")
-            self.git(repo, "config", "user.name", "t")
+    def build(self):
+        commits = {}
+        for repo, name in ((self.repo, "project"), (self.member, "member")):
+            self.init(repo)
+            (repo / "src").mkdir()
             (repo / "src" / "a.txt").write_text("one\n")
-            self.git(repo, "add", "-A")
-            self.git(repo, "commit", "-qm", "base")
-            self.base[repo] = self.git(repo, "rev-parse", "HEAD")
+            commits[f"{name}_base"] = self.commit_all(repo, "base")
             (repo / "src" / "a.txt").write_text("one\ntwo\n")
-            self.git(repo, "add", "-A")
-            self.git(repo, "commit", "-qm", "change")
-        cwd = Path.cwd()
-        os.chdir(self.project)
-        self.addCleanup(os.chdir, cwd)
-
-    def git(self, repo, *args):
-        done = subprocess.run(
-            ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True
-        )
-        return done.stdout.strip()
+            commits[f"{name}_head"] = self.commit_all(repo, "change")
+        return commits
 
     def sets(self):
-        head = {repo: self.git(repo, "rev-parse", "HEAD") for repo in self.base}
         project = a_changeset(
-            self.base[self.project], head[self.project], tip=head[self.project]
+            self.project_base, self.project_head, tip=self.project_head
         )
         member = replace(
-            a_changeset(
-                self.base[self.member], head[self.member], tip=head[self.member]
-            ),
+            a_changeset(self.member_base, self.member_head, tip=self.member_head),
             member_path=A_MEMBER_PATH,
         )
         return [project, member]
@@ -563,11 +542,11 @@ class WorkspaceDiffFeatures(unittest.TestCase):
         self.assertIsNone(row["files"])
 
     def test_a_members_delta_and_reviewed_paths_are_spelled_from_the_project(self):
-        prev = self.git(self.member, "rev-parse", "HEAD~1^{tree}")
-        cur = self.git(self.member, "rev-parse", "HEAD^{tree}")
+        prev = self.git("rev-parse", "HEAD~1^{tree}", cwd=self.member)
+        cur = self.git("rev-parse", "HEAD^{tree}", cwd=self.member)
 
         numstat = delta_numstat(prev, cur, (), A_MEMBER_PATH)
-        reviewed = tree_files(self.base[self.member], cur, (), A_MEMBER_PATH)
+        reviewed = tree_files(self.member_base, cur, (), A_MEMBER_PATH)
 
         self.assertEqual(numstat, f"1\t0\t{A_MEMBER_PATH}/src/a.txt\n")
         self.assertEqual(reviewed, [f"{A_MEMBER_PATH}/src/a.txt"])

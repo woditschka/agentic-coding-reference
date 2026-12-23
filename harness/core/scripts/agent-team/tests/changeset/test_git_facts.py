@@ -1,9 +1,7 @@
 """The change set's git gateway: the exclude pathspecs, the ref hardening, and the set's own reads."""
 
 import os
-import shutil
 import subprocess
-import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -22,7 +20,7 @@ from changeset.git_facts import (
     snapshot_worktree,
 )
 
-from tests.built_repository import BuiltRepositoryCase
+from tests.built_repository import BuiltRepositoryCase, BuiltWorkspaceCase
 
 SOME_GLOBS = ("vendor/**", "gen/*.generated")
 A_MEMBER_PATH = "../product-api"
@@ -249,36 +247,19 @@ class PathSpelling(unittest.TestCase):
         self.assertEqual(prefix_numstat("3\t1\ta.txt\n", ""), "3\t1\ta.txt\n")
 
 
-class MemberRepository(unittest.TestCase):
-    """A project repository with a sibling member repository beside it; the process runs in the project."""
+class MemberRepository(BuiltWorkspaceCase):
+    """The git facts of a member, asked for from the project."""
 
-    def setUp(self):
-        parent = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, parent)
-        self.project = parent / "product"
-        self.member = parent / "product-api"
-        for repo in (self.project, self.member):
-            repo.mkdir()
-            self.git(repo, "init", "-q")
-            self.git(repo, "config", "user.email", "t@example.com")
-            self.git(repo, "config", "user.name", "t")
+    def build(self):
+        for repo in (self.repo, self.member):
+            self.init(repo)
             (repo / "keep.txt").write_text("a\n")
-            self.git(repo, "add", "-A")
-            self.git(repo, "commit", "-qm", "base")
-        cwd = Path.cwd()
-        os.chdir(self.project)
-        self.addCleanup(os.chdir, cwd)
-
-    def git(self, repo, *args):
-        done = subprocess.run(
-            ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True
-        )
-        return done.stdout.strip()
+            self.commit_all(repo, "base")
+        return {}
 
     def test_a_root_runs_the_command_in_the_member_not_the_project(self):
         (self.member / "api.txt").write_text("x\n")
-        self.git(self.member, "add", "-A")
-        self.git(self.member, "commit", "-qm", "api")
+        self.commit_all(self.member, "api")
 
         names = gitcall.changed_paths("HEAD~1", "HEAD", Path(A_MEMBER_PATH))
 
@@ -289,9 +270,11 @@ class MemberRepository(unittest.TestCase):
 
         tree = snapshot_worktree(Path(A_MEMBER_PATH))
 
-        self.assertNotEqual(tree, self.git(self.member, "rev-parse", "HEAD^{tree}"))
-        self.assertEqual(self.git(self.member, "status", "--porcelain"), "?? new.txt")
-        self.assertFalse(list((self.project / ".scratch" / "tmp").iterdir()))
+        self.assertNotEqual(tree, self.git("rev-parse", "HEAD^{tree}", cwd=self.member))
+        self.assertEqual(
+            self.git("status", "--porcelain", cwd=self.member), "?? new.txt"
+        )
+        self.assertFalse(list((self.repo / ".scratch" / "tmp").iterdir()))
 
     def test_snapshots_taken_at_once_all_name_the_same_tree(self):
         # Reviewers open with the change set in parallel; each call owns its index.
@@ -305,7 +288,7 @@ class MemberRepository(unittest.TestCase):
             )
 
         self.assertEqual(set(trees), {alone})
-        self.assertFalse(list((self.project / ".scratch" / "tmp").iterdir()))
+        self.assertFalse(list((self.repo / ".scratch" / "tmp").iterdir()))
 
 
 class RefHardening(unittest.TestCase):

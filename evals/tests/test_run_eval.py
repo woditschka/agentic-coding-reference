@@ -420,7 +420,9 @@ class SanitizePatch(unittest.TestCase):
         self.assertEqual(sanitize_patch(""), ("", 0))
 
 
-class StageSlices(unittest.TestCase):
+class LedgerWorkdirCase(unittest.TestCase):
+    """A run's ledger in a folder of its own, and usage rows on one clock."""
+
     acc: ModuleType
 
     @classmethod
@@ -451,6 +453,8 @@ class StageSlices(unittest.TestCase):
         usage = {"input_tokens": 100, "output_tokens": output_tokens}
         return (float(secs), SOME_MODEL, usage)
 
+
+class StageSlices(LedgerWorkdirCase):
     def test_ledger_records_partition_usage_rows_without_double_count(self) -> None:
         workdir = self.workdir_with_ledger(
             [
@@ -504,7 +508,7 @@ class StageSlices(unittest.TestCase):
         self.assertEqual(stage_slices(self.acc, workdir, [self.row(1, 1)]), [])
 
 
-class ImplementerWindows(StageSlices):
+class ImplementerWindows(LedgerWorkdirCase):
     """The recorded tier per implement window: what a transcript says ran."""
 
     ROUTINE = "agent-team:feature-implementer-routine"

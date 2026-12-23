@@ -1,34 +1,38 @@
 #!/usr/bin/env python3
 """Tests for the launcher's mount fence and cleanup verb, driven through the shipped script."""
 
-import http.server
 import json
 import os
 import pathlib
 import re
 import shutil
 import subprocess
-import tempfile
-import threading
 import unittest
 
 from agent_dev_config import project_shadow_key
 
 from tests.marks import parallel_safe
+from tests.support import (
+    DEAD_PID,
+    LAUNCH_TIMEOUT_S,
+    LIVE_PID,
+    SOME_HOST_ID,
+    TOOLS_DIR,
+    OneToolCase,
+    engine_stub,
+    ps_stub,
+    write_executable,
+)
 
 # Every test here writes only under its own temporary folder and reads the
 # source checkout, so the battery runs this file's classes side by side.
 suite_mark = parallel_safe
 
-TOOLS_DIR = pathlib.Path(__file__).resolve().parent.parent
-LAUNCHER = TOOLS_DIR / "claude-dev"
-LAUNCH_TIMEOUT_S = 60
+COMMAND = "claude-dev"
 
-SOME_HOST_ID = "testhost"
-LIVE_PID = 4242
-DEAD_PID = 99999
 LIVE_CONTAINER = "claude-dev-live"
 STALE_CONTAINER = "claude-dev-stale"
+FOREIGN_CONTAINER = "claude-dev-foreign"
 GIT_CONFIG_NAMES = ("config", "ignore", "attributes")
 GIT_CREDENTIAL_STORE = "credentials"
 SOME_HOST_CONTENT = "the operator's own"
@@ -47,13 +51,8 @@ def operator_tmpfs(path: pathlib.Path) -> str:
     return rf"--tmpfs {re.escape(str(path))}:\S*mode=700,{owner}( |$)"
 
 
-def write_executable(path: pathlib.Path, script: str) -> None:
-    path.write_text(script)
-    path.chmod(0o755)
-
-
 def docker_stub(*, unlabeled: tuple[str, ...] = ()) -> str:
-    """Log every call; answer ps with one dead and one live launcher container."""
+    """Log every call; answer ps with a dead launcher's container, a live one's and another install's."""
     # `image inspect -f <template> <tag>` prints the shared label's value: empty
     # for a tag named as unlabeled.
     return (
@@ -63,6 +62,7 @@ def docker_stub(*, unlabeled: tuple[str, ...] = ()) -> str:
         'if [ "$1" = ps ]; then\n'
         f"  printf '{STALE_CONTAINER}\\t{SOME_HOST_ID}:{DEAD_PID}\\n'\n"
         f"  printf '{LIVE_CONTAINER}\\t{SOME_HOST_ID}:{LIVE_PID}\\n'\n"
+        f"  printf '{FOREIGN_CONTAINER}\\totherhost:{DEAD_PID}\\n'\n"
         "fi\n"
         'if [ "$1" = image ] && [ "$2" = inspect ]; then\n'
         f'  case " {" ".join(unlabeled)} " in *" $5 "*) echo;; *) echo 1;; esac\n'
@@ -71,70 +71,29 @@ def docker_stub(*, unlabeled: tuple[str, ...] = ()) -> str:
     )
 
 
-def ps_stub(*, usable: bool = True) -> str:
-    """Report every PID but one as alive, independent of the sandbox's process view."""
-    if not usable:
-        return "#!/usr/bin/env bash\nexit 127\n"
-    return (
-        "#!/usr/bin/env bash\n"
-        f'[ "$1" = -p ] && [ "$2" = {DEAD_PID} ] && exit 1\n'
-        "exit 0\n"
-    )
-
-
-class MountFence(unittest.TestCase):
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.tmp = pathlib.Path(tmp.name).resolve()
-        self.home = self.tmp / "home"
-        self.data = self.tmp / "data"
-        self.project = self.tmp / "project"
-        for d in (self.home, self.data, self.project):
-            d.mkdir(parents=True)
-
-    def access(self, *flags: str, data: pathlib.Path | None = None):
-        env = {
-            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-            "HOME": str(self.home),
-            "CLAUDE_DEV_HOME": str(data if data is not None else self.data),
-            # The sibling tool's data dir is fenced too; keep it outside any
-            # path a test mounts.
-            "OPENCODE_DEV_HOME": str(self.tmp / "opencode-data"),
-        }
-        return subprocess.run(
-            [str(LAUNCHER), "access", *flags],
-            cwd=str(self.project),
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=LAUNCH_TIMEOUT_S,
-            check=False,
-        )
-
-    def assert_refused(self, result, *needles: str):
-        self.assertNotEqual(result.returncode, 0)
-        for needle in ("may not mount", *needles):
-            self.assertIn(needle, result.stderr)
+class MountFence(OneToolCase):
+    COMMAND = COMMAND
 
     def test_a_rw_source_inside_the_data_dir_is_refused(self):
         inside = self.data / "auth"
         inside.mkdir()
-        self.assert_refused(self.access("--rw", str(inside)))
+        self.assert_mount_refused(self.access("--rw", str(inside)))
 
     def test_a_rw_source_containing_the_data_dir_is_refused(self):
         outer = self.tmp / "outer"
         nested = outer / "claude-dev-home"
         nested.mkdir(parents=True)
-        result = self.access("--rw", str(outer), data=nested)
-        self.assert_refused(result, "it contains", str(nested))
+        self.data = nested
+        result = self.access("--rw", str(outer))
+        self.assert_mount_refused(result, "it contains", str(nested))
 
     def test_a_ro_source_containing_the_data_dir_is_refused(self):
         outer = self.tmp / "outer"
         nested = outer / "claude-dev-home"
         nested.mkdir(parents=True)
-        result = self.access("--ro", str(outer), data=nested)
-        self.assert_refused(result, "it contains", str(nested))
+        self.data = nested
+        result = self.access("--ro", str(outer))
+        self.assert_mount_refused(result, "it contains", str(nested))
 
     def test_a_rw_source_containing_home_claude_is_refused(self):
         # The data dir stays outside the nest, so only the ~/.claude rule fires.
@@ -142,7 +101,7 @@ class MountFence(unittest.TestCase):
         self.home = nest / "home"
         self.home.mkdir(parents=True)
         result = self.access("--rw", str(nest))
-        self.assert_refused(result, "it contains", str(self.home / ".claude"))
+        self.assert_mount_refused(result, "it contains", str(self.home / ".claude"))
 
     def test_a_ro_source_containing_home_claude_is_shareable(self):
         # The ~/.claude fence is write-only: read-only sharing of behavior
@@ -211,7 +170,7 @@ class MountFence(unittest.TestCase):
         self.assertTrue((shadow / "projects").is_dir())
 
     def test_the_filesystem_root_is_refused_as_a_rw_source(self):
-        self.assert_refused(self.access("--rw", "/"), "filesystem root")
+        self.assert_mount_refused(self.access("--rw", "/"), "filesystem root")
 
     def test_a_plain_extra_ro_source_is_listed(self):
         extra = self.tmp / "shared-assets"
@@ -245,38 +204,14 @@ class MountFence(unittest.TestCase):
         self.assertFalse((self.home / ".claude" / "plugins" / "data").exists())
 
 
-class OwFlag(unittest.TestCase):
+class OwFlag(OneToolCase):
     """--ow through the access verb: the plan it prints and the refusal without a table."""
 
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.tmp = pathlib.Path(tmp.name).resolve()
-        self.home = self.tmp / "home"
-        self.data = self.tmp / "data"
-        self.project = self.tmp / "project"
-        for d in (self.home, self.data, self.project):
-            d.mkdir(parents=True)
+    COMMAND = COMMAND
 
     def write_config(self, ow_table: str) -> None:
         (self.data / "claude-dev.toml").write_text(
             '[egress]\nallow = ["api.anthropic.com"]\n' + ow_table
-        )
-
-    def access(self, *flags: str):
-        env = {
-            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-            "HOME": str(self.home),
-            "CLAUDE_DEV_HOME": str(self.data),
-        }
-        return subprocess.run(
-            [str(LAUNCHER), "access", *flags],
-            cwd=str(self.project),
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=LAUNCH_TIMEOUT_S,
-            check=False,
         )
 
     def test_without_a_table_the_flag_refuses_by_name(self):
@@ -327,84 +262,27 @@ class OwFlag(unittest.TestCase):
         self.assertIn("open-weight.models", result.stderr)
 
 
-class _Listing(http.server.BaseHTTPRequestHandler):
-    body = json.dumps({"models": [{"name": "glm-5.3:cloud"}]}).encode()
+class LaunchCase(OneToolCase):
+    """A launch driven to the session exec against a stub engine, with a model server to reach."""
 
-    def do_GET(self):
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.end_headers()
-        self.wfile.write(self.body)
-
-    def log_message(self, *_):
-        pass
-
-
-def engine_stub() -> str:
-    """Accept every call; answer the subnet read so the launch reaches the session."""
-    return (
-        "#!/usr/bin/env bash\n"
-        'printf \'%s\\n\' "$*" >> "$DOCKER_LOG"\n'
-        '[ "$1" = context ] && exit 1\n'
-        # The replica is discarded with the run directory, so keep a copy.
-        'for a in "$@"; do case "$a" in */replica.json:*) cp "${a%%:*}" "$DOCKER_LOG.replica";; esac; done\n'
-        'if [ "$1" = network ] && [ "$2" = inspect ] && [ "$3" = -f ] && [[ "$4" == *Subnet* ]]; then\n'
-        "  echo 172.30.0.0/16\n"
-        "fi\n"
-        "exit 0\n"
-    )
-
-
-class OwLaunch(unittest.TestCase):
-    """A --ow launch driven to the session exec against a stub engine and a local listing."""
+    COMMAND = COMMAND
 
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.tmp = pathlib.Path(tmp.name).resolve()
-        self.home = self.tmp / "home"
-        self.data = self.tmp / "data"
-        self.project = self.tmp / "project"
-        self.bin_dir = self.tmp / "bin"
-        for d in (self.home, self.data, self.project, self.bin_dir):
-            d.mkdir()
-        (self.data / "host-id").write_text(f"{SOME_HOST_ID}\n")
-        self.log = self.tmp / "docker.log"
-        write_executable(self.bin_dir / "ps", ps_stub())
-        write_executable(self.bin_dir / "docker", engine_stub())
-        server = http.server.HTTPServer(("127.0.0.1", 0), _Listing)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        self.addCleanup(server.server_close)
-        self.addCleanup(server.shutdown)
-        self.peer_port = server.server_address[1]
+        super().setUp()
+        self.put_launch_world_up()
 
-    def launch(self, *flags: str, cwd: pathlib.Path | None = None, **env_extra: str):
+    def launch(self, *flags: str, cwd: pathlib.Path | None = None, **env: str):
         (self.data / "claude-dev.toml").write_text(
             '[egress]\nallow = ["api.anthropic.com"]\n'
             f'[open-weight]\npeer = "127.0.0.1"\nport = {self.peer_port}\n'
             '[open-weight.models]\n"claude-opus-5-6" = "glm-5.3:cloud"\n'
         )
-        env = {
-            "PATH": f"{self.bin_dir}:{os.environ.get('PATH', '/usr/bin:/bin')}",
-            "HOME": str(self.home),
-            "CLAUDE_DEV_HOME": str(self.data),
-            "DOCKER_LOG": str(self.log),
-            **env_extra,
-        }
-        # One launch, one record: a second launch in the same test starts clean.
-        self.log.unlink(missing_ok=True)
-        result = subprocess.run(
-            [str(LAUNCHER), *flags],
-            cwd=str(cwd or self.project),
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=LAUNCH_TIMEOUT_S,
-            check=False,
-            stdin=subprocess.DEVNULL,
-        )
-        calls = self.log.read_text().splitlines() if self.log.exists() else []
-        return result, calls
+        result, record = self.run_launch(*flags, cwd=cwd, **env)
+        return result, record.splitlines()
+
+
+class OwLaunch(LaunchCase):
+    """What a session receives with a model server, and without one."""
 
     def test_the_session_gets_the_settings_document_and_no_credential(self):
         result, calls = self.launch("--ow")
@@ -463,7 +341,7 @@ def logging_engine_stub() -> str:
     return engine_stub().replace("exit 0\n", records + "exit 0\n")
 
 
-class SessionAccessRecords(OwLaunch):
+class SessionAccessRecords(LaunchCase):
     """The exit path saves the proxy's access records, and also to a file the caller names."""
 
     RECORDS = (
@@ -473,7 +351,7 @@ class SessionAccessRecords(OwLaunch):
 
     def setUp(self):
         super().setUp()
-        write_executable(self.bin_dir / "docker", logging_engine_stub())
+        write_executable(self.stubs / "docker", logging_engine_stub())
 
     def test_the_records_land_in_the_file_the_caller_names_and_in_the_fixed_one(self):
         own = self.home / "session-egress.log"
@@ -497,7 +375,7 @@ class SessionAccessRecords(OwLaunch):
         self.assertEqual(fixed.read_text(encoding="ascii"), self.RECORDS)
 
 
-class SessionContainerLeft(OwLaunch):
+class SessionContainerLeft(LaunchCase):
     """The exit path states the fate of the session container: to a person on stderr, to a caller in the file it names."""
 
     NOTICE = "was not removed, so it may still run and write to the project"
@@ -516,7 +394,7 @@ class SessionContainerLeft(OwLaunch):
         self.assertEqual(word, "removed\n")
 
     def test_a_session_container_still_listed_after_removal_is_reported_as_left(self):
-        write_executable(self.bin_dir / "docker", lingering_engine_stub())
+        write_executable(self.stubs / "docker", lingering_engine_stub())
 
         result, calls, word = self.launch_reporting()
 
@@ -527,7 +405,7 @@ class SessionContainerLeft(OwLaunch):
         self.assertTrue(listed and all(c.endswith("$") for c in listed), calls)
 
     def test_an_engine_that_does_not_answer_counts_as_left(self):
-        write_executable(self.bin_dir / "docker", silent_engine_stub())
+        write_executable(self.stubs / "docker", silent_engine_stub())
 
         result, _, word = self.launch_reporting()
 
@@ -541,7 +419,7 @@ class SessionContainerLeft(OwLaunch):
         self.assertEqual(list(self.home.glob("launcher-exit")), [])
 
 
-class PermissionPosture(OwLaunch):
+class PermissionPosture(LaunchCase):
     """The launcher injects auto mode unless a passed-through flag names the posture."""
 
     def session_exec(self, *flags: str) -> str:
@@ -603,7 +481,7 @@ class PermissionPosture(OwLaunch):
         self.assertTrue(call.endswith("--model x"), call)
 
 
-class SessionEnvironment(OwLaunch):
+class SessionEnvironment(LaunchCase):
     def session_run(self, *flags: str) -> str:
         result, calls = self.launch(*flags)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -678,12 +556,12 @@ def dual_stack_engine_stub() -> str:
     return DUAL_STACK_ENGINE % {"subnets": (V4_SUBNET, V6_SUBNET)}
 
 
-class DualStackNetwork(OwLaunch):
+class DualStackNetwork(LaunchCase):
     """An engine with IPv6 enabled gives the internal network two subnets."""
 
     def setUp(self):
         super().setUp()
-        write_executable(self.bin_dir / "docker", dual_stack_engine_stub())
+        write_executable(self.stubs / "docker", dual_stack_engine_stub())
 
     def test_both_subnets_reach_the_proxys_client_acl(self):
         result, _ = self.launch()
@@ -692,7 +570,7 @@ class DualStackNetwork(OwLaunch):
         self.assertIn(f"acl session src {V4_SUBNET} {V6_SUBNET}\n", conf)
 
 
-class ProjectShadow(OwLaunch):
+class ProjectShadow(LaunchCase):
     """The private ~/.claude is one shadow per project, and another under --ow."""
 
     def shadow(self, *flags: str, cwd: pathlib.Path | None = None) -> str:
@@ -726,7 +604,7 @@ class ProjectShadow(OwLaunch):
         self.assertNotIn("first run", result.stderr)
 
 
-class SessionTerminal(OwLaunch):
+class SessionTerminal(LaunchCase):
     """The session exec gets a terminal only when the launcher has one at both ends."""
 
     def exec_flags(
@@ -742,16 +620,10 @@ class SessionTerminal(OwLaunch):
             self.skipTest(f"no pseudo-terminal can be opened here: {exc}")
         self.addCleanup(os.close, controller)
         self.addCleanup(os.close, terminal)
-        env = {
-            "PATH": f"{self.bin_dir}:{os.environ.get('PATH', '/usr/bin:/bin')}",
-            "HOME": str(self.home),
-            "CLAUDE_DEV_HOME": str(self.data),
-            "DOCKER_LOG": str(self.log),
-        }
         result = subprocess.run(
-            [str(LAUNCHER), "-p", "say ok"],
+            [str(TOOLS_DIR / COMMAND), "-p", "say ok"],
             cwd=str(self.project),
-            env=env,
+            env=self.env(),
             stdin=terminal if stdin_is_a_terminal else subprocess.DEVNULL,
             stdout=terminal if stdout_is_a_terminal else subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -783,7 +655,7 @@ class SessionTerminal(OwLaunch):
         self.assertEqual(self.exec_flags(stdout_is_a_terminal=True), "exec -it")
 
 
-class SharedProjectDirectory(OwLaunch):
+class SharedProjectDirectory(LaunchCase):
     """The host directory Claude Code keeps for this project is the one the session writes."""
 
     def test_a_two_byte_letter_keys_as_one_dash_in_a_single_byte_locale(self):
@@ -810,7 +682,7 @@ class SharedProjectDirectory(OwLaunch):
         self.assertIn(f" -v {shared}:{shared} ", session_run)
 
 
-class Replica(OwLaunch):
+class Replica(LaunchCase):
     """The ~/.claude.json replica a session receives, with and without --ow."""
 
     def replica(self, *flags: str) -> dict:
@@ -855,7 +727,7 @@ class Replica(OwLaunch):
         self.assertIn("mcpServers", replica["projects"][str(self.project)])
 
 
-class GitConfiguration(OwLaunch):
+class GitConfiguration(LaunchCase):
     """Git's own configuration crosses read-only; a credential store beside it never does."""
 
     def test_the_three_named_files_cross_and_a_credential_store_stays_on_the_host(
@@ -904,14 +776,14 @@ class GitConfiguration(OwLaunch):
         self.assertEqual(run.count("--tmpfs "), 1)
 
 
-class DefaultDataDirectory(OwLaunch):
+class DefaultDataDirectory(LaunchCase):
     """An unrelocated data dir sits under ~/.config, and the login is mounted from inside it."""
 
     def setUp(self):
         super().setUp()
         self.data = self.home / ".config" / "claude-dev"
         self.data.mkdir(parents=True)
-        (self.data / "host-id").write_text(f"{SOME_HOST_ID}\n")
+        self.name_the_host()
 
     def test_the_parents_of_the_login_directory_are_operator_owned_tmpfs(self):
         result, calls = self.launch()
@@ -926,10 +798,11 @@ class DefaultDataDirectory(OwLaunch):
         result, calls = self.launch("--ow")
         self.assertEqual(result.returncode, 0, result.stderr)
         run = next(c for c in calls if c.startswith("run --rm"))
+        self.assertNotIn(f"{self.data}/auth", run)
         self.assertEqual(run.count("--tmpfs "), 1)
 
 
-class OperatorHome(OwLaunch):
+class OperatorHome(LaunchCase):
     """The host home is the operator's: a shared path is created when absent and never replaced."""
 
     def setUp(self):
@@ -938,22 +811,6 @@ class OperatorHome(OwLaunch):
         self.claude.mkdir()
         self.elsewhere = self.tmp / "dotfiles"
         self.elsewhere.mkdir()
-
-    def access(self):
-        env = {
-            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-            "HOME": str(self.home),
-            "CLAUDE_DEV_HOME": str(self.data),
-        }
-        return subprocess.run(
-            [str(LAUNCHER), "access"],
-            cwd=str(self.project),
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=LAUNCH_TIMEOUT_S,
-            check=False,
-        )
 
     def test_a_linked_shared_file_stays_a_link_to_its_content(self):
         target = self.elsewhere / "history.jsonl"
@@ -1068,13 +925,13 @@ def python_recorder(real_python: str) -> str:
     )
 
 
-class HostHelpers(OwLaunch):
+class HostHelpers(LaunchCase):
     """The host-side helpers run with the hostile project out of reach."""
 
     def test_every_helper_runs_from_the_filesystem_root(self):
         python_log = self.tmp / "python.log"
         write_executable(
-            self.bin_dir / "python3", python_recorder(shutil.which("python3"))
+            self.stubs / "python3", python_recorder(shutil.which("python3"))
         )
         (self.home / ".claude.json").write_text("{}")
         result, _ = self.launch("--ow", PYTHON_LOG=str(python_log))
@@ -1086,7 +943,7 @@ class HostHelpers(OwLaunch):
         self.assertEqual({cwd for cwd, _ in runs}, {NEUTRAL_DIRECTORY})
 
 
-class LinkedPaths(OwLaunch):
+class LinkedPaths(LaunchCase):
     """What a launch mounts when a path is reached through a link."""
 
     def test_a_linked_file_mounts_its_target_at_the_links_own_path(self):
@@ -1117,7 +974,7 @@ class LinkedPaths(OwLaunch):
         self.assertNotIn("the project directory is", result.stderr)
 
 
-class RunDirectories(OwLaunch):
+class RunDirectories(LaunchCase):
     """A killed launcher leaves its run directory; the next launch of this install reaps it."""
 
     def leftover(self, pid: int) -> pathlib.Path:
@@ -1139,7 +996,7 @@ class RunDirectories(OwLaunch):
 
     def test_a_ps_that_cannot_run_keeps_every_run_directory(self):
         # A probe that cannot see this launcher cannot call another one dead.
-        write_executable(self.bin_dir / "ps", ps_stub(usable=False))
+        write_executable(self.stubs / "ps", ps_stub(usable=False))
         dead = self.leftover(DEAD_PID)
         self.launch()
         self.assertTrue(dead.exists())
@@ -1160,43 +1017,20 @@ class RunDirectories(OwLaunch):
         self.assertEqual(list((self.data / "run").iterdir()), [])
 
 
-class CleanupVerb(unittest.TestCase):
+class CleanupVerb(OneToolCase):
     """The cleanup verb against a stub docker and a stub ps, run from $HOME."""
 
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.tmp = pathlib.Path(tmp.name).resolve()
-        self.home = self.tmp / "home"
-        self.data = self.tmp / "data"
-        self.bin_dir = self.tmp / "bin"
-        for d in (self.home, self.data, self.bin_dir):
-            d.mkdir()
-        (self.data / "host-id").write_text(f"{SOME_HOST_ID}\n")
-        self.log = self.tmp / "docker.log"
-        write_executable(self.bin_dir / "ps", ps_stub())
+    COMMAND = COMMAND
 
-    def _run_cleanup(
-        self, *flags: str, unlabeled: tuple[str, ...] = ()
-    ) -> tuple["subprocess.CompletedProcess[str]", list[str]]:
-        write_executable(self.bin_dir / "docker", docker_stub(unlabeled=unlabeled))
-        env = {
-            "PATH": f"{self.bin_dir}:{os.environ.get('PATH', '/usr/bin:/bin')}",
-            "HOME": str(self.home),
-            "CLAUDE_DEV_HOME": str(self.data),
-            "DOCKER_LOG": str(self.log),
-        }
-        result = subprocess.run(
-            [str(LAUNCHER), "cleanup", *flags],
-            cwd=str(self.home),
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=LAUNCH_TIMEOUT_S,
-            check=False,
-        )
-        calls = self.log.read_text().splitlines() if self.log.exists() else []
-        return result, calls
+    def setUp(self):
+        super().setUp()
+        self.name_the_host()
+        write_executable(self.stubs / "ps", ps_stub())
+
+    def _run_cleanup(self, *flags: str, unlabeled: tuple[str, ...] = ()):
+        write_executable(self.stubs / "docker", docker_stub(unlabeled=unlabeled))
+        result, record = self.run_launch("cleanup", *flags, cwd=self.home)
+        return result, record.splitlines()
 
     def test_cleanup_reaps_dead_launchers_and_prunes_by_label_only(self):
         result, calls = self._run_cleanup()
@@ -1209,6 +1043,7 @@ class CleanupVerb(unittest.TestCase):
         )
         self.assertIn(f"rm -f {STALE_CONTAINER}", calls)
         self.assertNotIn(f"rm -f {LIVE_CONTAINER}", calls)
+        self.assertNotIn(f"rm -f {FOREIGN_CONTAINER}", calls)
         unscoped = [c for c in calls if "prune" in c and IMAGE_LABEL not in c]
         self.assertEqual(unscoped, [])
 
@@ -1238,7 +1073,6 @@ class CleanupVerb(unittest.TestCase):
         # the other tool's, which the same engine-wide prune would take.
         for tool in ("claude-dev", "opencode-dev", "vibe-dev"):
             with self.subTest(tool=tool):
-                self.log.unlink(missing_ok=True)
                 result, calls = self._run_cleanup(
                     "--all", unlabeled=(f"{tool}:latest",)
                 )
@@ -1250,7 +1084,7 @@ class CleanupVerb(unittest.TestCase):
                 self.assertEqual([c for c in calls if c.startswith("system prune")], [])
 
     def test_a_ps_that_cannot_run_reaps_no_container(self):
-        write_executable(self.bin_dir / "ps", ps_stub(usable=False))
+        write_executable(self.stubs / "ps", ps_stub(usable=False))
         result, calls = self._run_cleanup()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([c for c in calls if c.startswith("rm -f")], [])
