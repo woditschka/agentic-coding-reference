@@ -8,6 +8,8 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-24
+
 - `/harvest` is gone. An improvement a project made to its harness goes into `/harness` of a clone by hand, and `/materialize` carries it to every project.
 - The testing brief `/init` writes states each rule once, and its decision checklist is gone. It gains rules for independent tests, for keeping decisions apart from I/O, for sharing test code without base classes and for naming what a test varies. It also gains a table of test smells and a Language Realization section. Go and Java Spring Boot projects get that section filled, with a worked example; a generic project writes its own.
 - The TDD cycle follows established practice more closely ([sources](docs/references.md#principles-and-practice)). The implementer first reads the tests a project already has, then adds its own one at a time to the last one, each before its code.
